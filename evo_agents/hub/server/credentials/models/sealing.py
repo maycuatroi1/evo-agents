@@ -28,6 +28,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import os
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -46,6 +47,9 @@ TAG_BYTES = 16  # at the end of the ciphertext
 KEY_ID_CHARS = 8
 TRANSFER_KEY_BYTES = 32  # an X25519 public or private key, raw
 TRANSFER_INFO = b"evo-agents secret transfer v1"  # the HKDF info of a transfer, before its token and both public keys
+# The hub's sealer while it serves a request (``app.RequestContext`` sets it from ``app.state.sealer``), for code a
+# request reaches without the app, such as a chat message whose value becomes a secret (``chats.service.secrets``).
+CURRENT: ContextVar[Sealer | None] = ContextVar("hub_sealer", default=None)
 
 
 class Unsealable(Exception):
@@ -114,6 +118,11 @@ def market_purchase_aad(seller_url: str, number: str) -> bytes:
     """The associated data of the secret of order ``number`` placed with the seller at ``seller_url``: it opens only as
     that order's."""
     return f"market-purchase:{seller_url}:{number}".encode()
+
+
+def scrub_aad(scrub_id: int) -> bytes:
+    """The associated data of the value a scrub's transcript scan reads: it opens only as that scrub's."""
+    return f"secret-scrub:{scrub_id}".encode()
 
 
 def auth_app_aad(name: str) -> bytes:

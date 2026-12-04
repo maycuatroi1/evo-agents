@@ -11,7 +11,7 @@ from evo_agents.kg.glossary import english_terms
 from evo_agents.kg.rank import core as learned
 from evo_agents.kg.rank import locate, ppr, semantic
 from evo_agents.kg.rank.explore import MARK, POOL
-from evo_agents.kg.refs import readable
+from evo_agents.kg.refs import UNCOVERED_MARK, readable
 from evo_agents.kg.search import (
     CODE_LEAD,
     SNIPPET_KINDS,
@@ -40,6 +40,9 @@ TERM_SLOTS = 2  # how many of that code kg_search lists there, each of a file no
 TERM_POOL = 30  # the code search of those terms reads this many candidates (SnapshotView.search_any)
 TERM_KINDS = ["File"]
 TERM_PREFIX = 6  # a word of the code search this long also matches as a prefix: ``redact`` finds ``redaction``
+UNCOVERED_SHOWN = (
+    5  # the words of "no shown result holds:" the header names, at most: it costs a few tokens, not a list
+)
 
 
 def in_repo(node: dict, repo: str | None) -> bool:
@@ -178,7 +181,10 @@ class KgSearch(Tool):
             self.session.saw(reached["label"])
         listed = {n["id"] for n in results}
         stood = {nid: why for nid, why in stood.items() if nid in listed}
-        lines = self._search_lines(query, results, via, matched, code, repo, self._stood_names(store, stood), limit)
+        uncovered = self._uncovered(store, query, results, code)
+        lines = self._search_lines(
+            query, results, via, matched, code, repo, self._stood_names(store, stood), limit, uncovered
+        )
         if explored is not None:
             lines.append(MARK.format(rank=explored[0], p=explored[1], ref=readable(results[explored[0] - 1]["id"])))
         return "\n".join(lines), {
@@ -189,8 +195,29 @@ class KgSearch(Tool):
             "matched": matched,
             "code": {nid: found_lines for nid, found_lines in code.items() if any(n["id"] == nid for n in results)},
             "terms": terms,
+            "uncovered": uncovered,
             "summary": f"{len(results)} results",
         }
+
+    @staticmethod
+    def _uncovered(store: SnapshotView, query: str, results: list[dict], code: dict[str, list[int]]) -> list[str]:
+        """The words of ``query`` that no shown result holds: in its name, path or body (whole, as a prefix or as a
+        substring), in the code lines of a listed file, or, for a word the glossary translates, by an English term it
+        gives. [] when every word is held or nothing is shown."""
+        if not results:
+            return []
+        ids = [n["id"] for n in results]
+        missing = store.uncovered(ids, query)
+        listed = [nid for nid in ids if nid in code]
+        out = []
+        for word in missing:
+            if any(store.code_lines(nid, [word], 1) for nid in listed):
+                continue
+            terms = english_terms(word)
+            if terms and len(store.uncovered(ids, " ".join(terms))) < len(query_words(" ".join(terms))):
+                continue
+            out.append(word)
+        return out
 
     def _with_terms(
         self, store: SnapshotView, query: str, terms: list[str], results: list[dict], limit: int, repo: str | None
@@ -284,11 +311,13 @@ class KgSearch(Tool):
         repo: str | None,
         stood: dict[str, str] | None = None,
         limit: int | None = None,
+        uncovered: list[str] | None = None,
     ) -> list[str]:
         """The text of kg_search: a header with the label most results have, their status unless it is SHARED_STATUS,
         the count of results only when it is short of ``limit`` (the build is in the structured result), and a line
         for each result, the first FULL_LINES whole and the others by id alone, the nodes of one file under the first
-        of them (``grouped``); ``stood`` names the entities a document stands for."""
+        of them (``grouped``); ``stood`` names the entities a document stands for; ``uncovered`` the words of the query no
+        shown result holds, at most UNCOVERED_SHOWN of them, in place of "none holds all N words"."""
         stood = stood or {}
         words = len(query_words(query))
         # No result holds the whole query: the header says so, and the results stay at ``limit``, since
@@ -302,7 +331,9 @@ class KgSearch(Tool):
         parts = [f"{count} result{'' if count == 1 else 's'}"] if limit is None or count < limit else []
         if statuses and status != SHARED_STATUS:  # what a line does not say is the header's
             parts.append(f"{'mostly' if len(statuses) > 1 else 'all'} {status}")
-        if partial:
+        if uncovered:
+            parts.append(f"{UNCOVERED_MARK} {', '.join(uncovered[:UNCOVERED_SHOWN])}")
+        elif partial:
             parts.append(f"none holds all {words} words")
         if statuses:
             parts.append(f"label {shared}")

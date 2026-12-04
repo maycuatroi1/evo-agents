@@ -4,7 +4,8 @@ attributes (``tables.secrets``, ``tables.secret_bindings``, ``tables.credential_
 secrets holds each sealed secret of a member or of an agent profile (0104), secret_bindings the projects, workers and
 pools (0150) a secret is bound to, and credential_leases each credential a run was handed, with its sealed value
 while the worker has not fetched it and the run's own hub token for a lease of provider run-access (0166).
-secret_transfers (0288) holds each request to copy a secret to this hub from another one, with the X25519 key pair
+secret_scrubs (0285, ``tables.secret_scrubs``) holds each scrub of a leaked value from a project and its transcript scan.
+secret_transfers (0289) holds each request to copy a secret to this hub from another one, with the X25519 key pair
 the value is sealed to: its public half, and its private half sealed under the hub's key until the request is used.
 """
 
@@ -26,6 +27,7 @@ from sqlalchemy import (
     func,
     or_,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 
 from evo_agents.hub.tables.columns import id_column, stamp, when
 
@@ -160,8 +162,46 @@ def credential_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
     return secrets, secret_bindings, credential_leases
 
 
+SCRUB_STATES = ("scanning", "done", "failed")  # where the transcript scan of a scrub is (0285)
+
+
+def scrub_table(metadata: MetaData) -> Table:
+    """secret_scrubs (0285), added to ``metadata``: each ``hub secret scrub`` of a project, from the request to the end
+    of its transcript scan (``evo_agents.hub.server.credentials.service.scrubs``). ``value_sha256`` is the first 8 hex
+    digits of the SHA-256 of the value, never more; ``counts`` the rows it masked by kind; ``sealed``, ``nonce`` and
+    ``key_id`` the value sealed for the scan job alone, dropped once the scan ends; ``sessions`` the ids of the
+    sessions whose transcripts hold it, NULL until the scan is done."""
+    scrubs = Table(
+        "secret_scrubs",
+        metadata,
+        id_column(),
+        Column("project_id", BigInteger, nullable=False),
+        Column("requested_by", BigInteger, nullable=False),
+        Column("value_sha256", Text, nullable=False),
+        Column("counts", JSONB, nullable=False, server_default="{}"),
+        Column("kg_build_id", BigInteger),
+        Column("state", Text, nullable=False, server_default="scanning"),
+        Column("sealed", LargeBinary),
+        Column("nonce", LargeBinary),
+        Column("key_id", Text),
+        Column("sessions", JSONB),
+        Column("error", Text),
+        stamp("created_at"),
+        when("scanned_at"),
+        ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="CASCADE", name="secret_scrubs_project_id_fkey"),
+        ForeignKeyConstraint(
+            ["requested_by"], ["users.id"], ondelete="RESTRICT", name="secret_scrubs_requested_by_fkey"
+        ),
+        PrimaryKeyConstraint("id", name="secret_scrubs_pkey"),
+        CheckConstraint(column("state").in_(SCRUB_STATES), name="secret_scrubs_state_check"),
+        CheckConstraint(func.length(column("value_sha256")) == 8, name="secret_scrubs_value_sha256_check"),
+        Index("secret_scrubs_project_idx", "project_id", "id"),
+    )
+    return scrubs
+
+
 def secret_transfer_table(metadata: MetaData) -> Table:
-    """secret_transfers (0288), added to ``metadata``: one row a request to copy a secret to this hub
+    """secret_transfers (0289), added to ``metadata``: one row a request to copy a secret to this hub
     (``evo_agents.hub.server.credentials.service.transfers``). ``token`` names it in URLs; ``public_key`` is the X25519
     key the other hub seals the value to; ``sealed_key``, ``nonce`` and ``key_id`` hold its private key sealed under the
     hub's key, NULL from the moment the request is used or found expired; ``secret_id`` is the secret it wrote."""

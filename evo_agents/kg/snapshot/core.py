@@ -638,6 +638,10 @@ class SnapshotView:
         """The word counts of what matched, without its snippet and passage lines (not made from a snapshot yet)."""
         return self.ranker.matched(ids, query)
 
+    def uncovered(self, ids: list[str], query: str) -> list[str]:
+        """The words of ``query`` that none of the nodes ``ids`` the reader reads holds (whole, prefix or substring)."""
+        return self.ranker.uncovered(ids, query)
+
     def plain_search(self, query: str, limit: int, kinds: list[str] | None = None) -> list[str]:
         """Ids of the nodes plain BM25 ranks for ``query``, best first, from the rows without an audience."""
         from evo_agents.kg import search as text_search

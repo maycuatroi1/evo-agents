@@ -3,7 +3,7 @@ and the retention of built graphs. (The admins of a self-managed project give gr
 ``evo_agents.hub.server.project_registry.routes.project_admin``.)
 
 PUT /v1/admin/users/{login}/admin makes a member a hub admin beside those EVO_HUB_ADMINS lists (users.admin_granted_at,
-revision 0287), and DELETE takes it back; neither takes the flag from a login the config lists, which wins, nor from
+revision 0288), and DELETE takes it back; neither takes the flag from a login the config lists, which wins, nor from
 the last hub admin. Each change writes the audit row ``user.admin``. A credential the api process holds
 (``security.HELD_TTL``) is read again once the change commits.
 

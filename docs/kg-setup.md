@@ -102,6 +102,64 @@ evo-agents kg query kg_impact --arg 'paths=["app:src/search.py"]'
 evo-agents kg eval questions.jsonl   # Recall@k, MRR and tokens of kg_search, kg_context and grep (docs/kg-eval.md)
 ```
 
+## A SQL database's schema
+
+The builtin connector `sql` reads the schema of a Postgres, MySQL 8 or SQLite database: its schemas, tables and
+views, their columns with type and nullable, primary keys and declared foreign keys. It never reads a row, nor what
+changes without a schema change (row counts, sizes, update times), so a run that finds the same schema changes
+nothing.
+
+```yaml
+sources:
+  - id: shop-schema
+    connector: sql
+    label: {level: internal}
+    credentials: [{key: shop.db.dsn, env: SQL_DSN}]   # postgresql://reader:...@db.lumenops.example/shop
+    config:
+      schemas: [public, billing]   # optional: only these schemas
+      database: shop               # optional: the name in the graph (default: the engine's, a SQLite file's stem)
+  - id: fixture-schema
+    connector: sql
+    label: {level: internal}
+    config: {dsn: 'sqlite:///db/fixture.db'}   # a path relative to the harness, or sqlite:////absolute/path
+```
+
+The DSN comes from `config.dsn`, or from the environment variable `config.dsn_env` names (default `SQL_DSN`), which
+the source's `credentials` fill from `evo cred get`. A DSN holding a password belongs in a credential: in
+`config.dsn` the run logs a warning, and no error, item or log ever shows the DSN or its password. The connector
+opens every connection read-only; give it a login that may read the catalog and nothing more.
+
+Postgres and MySQL need their drivers, psycopg and PyMySQL, which the `sql` extra installs:
+`pip install 'evo-ak[sql]'`. Without it a Postgres or MySQL source fails naming the extra; SQLite needs nothing.
+
+Each run gives one item per database (`sql_database`, a `Database` node), schema (`sql_schema`, a
+`DatabaseSchema` node; MySQL has one, the DSN's database, SQLite `main`) and table or view (`sql_table`, a `Table`
+node, `props.table_type` saying which), with complete listings, so a dropped table leaves the graph at the next
+sync. A table declares a `Column` node per column (`<source>:sql_column:<db>/<schema>/<table>/<column>`) with
+`has_column` from the table, and `references` from a column to the column its declared foreign key names. The label
+is the source's. A sql source runs where `kg sync` runs, like any source that is not git; check one with
+`evo-agents kg connector test --source shop-schema`.
+
+With `config.infer_joins: true` (default false) the connector also infers the join keys the database does not
+declare, and for that alone it reads values. A candidate pair is a column outside any declared foreign key and the
+one-column primary key of a table, of one type family (integer or text). The pair is proposed when 90% or more of the
+100 smallest distinct values of the column are in the key, a `JOIN ... LIMIT 1` of the two gives a row (retried with
+both sides cast to text), and that share is at least 3 times the share of the decoys: the values shifted by -5 to +5
+for integers, and the values of an unrelated column of the same type family. Each proposal is a `references` edge with status
+`proposed` and the props `containment` and `decoy`, and the column's line names it ("may reference ... (inferred:
+containment 1.0, decoy 0.0)"). A proposed edge is below `resolved`: `kg_impact` does not walk it and ranking gives it
+no weight. A writer who agrees takes a `link` decision of the same edge (`kg_decisions`), which makes it declared.
+Values stay in the memory of the machine that runs the connector: no item, edge or log holds one, and an error on a
+pair is counted without its message, which may quote a value.
+
+A build links each `Table` node to the code that defines it, with `defined_by` (status `resolved`, so `kg_impact` walks
+it), to the file and, when the definition is a class, to the class's Symbol. It reads the Python files of the project's
+code sources for SQLAlchemy Core `Table("name", metadata, ...)` (over any number of lines; a module-level
+`users = Table(...)` is no Symbol, so its edge goes to the file), `__tablename__`, Django `Meta.db_table` and a Django
+model's default name, `<app_label>_<model in lower case>` (the app label is `Meta.app_label`, else the directory of
+`models.py`). A name that several files define gets no edge: it counts as an ambiguous mention of the table and the
+review queue lists it as `ambiguous_match`, the files in its samples. A file with none of those marks is not parsed.
+
 ## Validation in CI
 
 A harness's CI runs `harness validate` with the evo-agents of the tag `nightly`, the tip of main, which a workflow

@@ -162,6 +162,14 @@ MAX_MESSAGE_BYTES = 8 * 1024  # one message from the owner to a running agent
 # agent it asked, whole, with the lines the hub puts around it; a chat message is at most 16 KiB
 MAX_INBOX_BYTES = 32 * 1024
 MAX_PROMPT_BYTES = 32 * 1024  # the prompt each builder of run_prompts returns
+# The stance on a secret that shows in what the hub keeps (plan secrets-stay-out-of-transcripts, a4), in the rules of
+# every kind of run that has an agent (plan, step, chat, author): the hub is internal, so nothing is rotated for it.
+ROTATION_STANCE = (
+    "- Print the names of secrets, never their values. A secret that shows in this run's output, log, transcript or "
+    "events stays on the hub, which is internal: open no decision about it, give no warning about it and no call to "
+    "rotate it. Say so once only when a secret left the hub, in a commit pushed, a pull request or a message to an "
+    "outside service."
+)
 # Turns in a row the worker sends a plan run's agent back to its plan (``RunSpec.keep_going``) when a turn ends with
 # steps to do and no decision open, before the run fails with steps_left; a turn after which fewer are left resets it.
 KEEP_GOING_TURNS = 3

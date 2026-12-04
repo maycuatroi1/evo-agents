@@ -18,7 +18,16 @@ from evo_agents.kg.health import SAMPLES, positive_int, ratio
 from evo_agents.kg.review import ONTOLOGY_RULES
 
 RETRIEVAL_KEYS = ("calls", "lookups", "empty", "searches", "fallbacks", "edited", "in_results", "in_top")
-LABEL_KEYS = ("chains", "grep_after", "queries", "clicked")  # of the facets' kg since FACET_VERSION 3
+LABEL_KEYS = (
+    "chains",
+    "grep_after",
+    "queries",
+    "clicked",
+    "chains_uncovered",
+    "chains_covered",
+    "grep_after_uncovered",
+    "grep_after_covered",
+)  # of the facets' kg since FACET_VERSION 3
 
 
 def lag_hours(oldest_unread: str | None, now: datetime) -> float | None:
@@ -67,7 +76,12 @@ def retrieval(bodies: Iterable[tuple[str, Mapping | None]]) -> dict:
     lookups with no other call between them, ``grep_after`` those a grep, rg or find followed right away, and
     ``grep_after_rate`` their share; ``queries``, the kg_search calls with a result, ``clicked`` those with a file of
     their results read or edited within ``facets.KG_WINDOW`` calls, ``click_rate`` their share, and ``click_ranks``,
-    per rank, the searches whose best clicked result had it."""
+    per rank, the searches whose best clicked result had it.
+
+    ``grep_after_uncovered`` and ``grep_after_covered``: the chains a grep followed right away, split by whether a
+    kg_search of the chain named words no shown result holds (``chains_uncovered``, ``chains_covered`` count each kind;
+    a facet made before the split counts in neither), and their rates ``grep_after_uncovered_rate`` and
+    ``grep_after_covered_rate``."""
     sums = dict.fromkeys(RETRIEVAL_KEYS, 0)
     more = dict.fromkeys(LABEL_KEYS, 0)
     used, worst = 0, []
@@ -109,6 +123,8 @@ def retrieval(bodies: Iterable[tuple[str, Mapping | None]]) -> dict:
         "lookups_to_answer": _spread([n for _, n in answers]),
         **more,
         "grep_after_rate": ratio(more["grep_after"], more["chains"]),
+        "grep_after_uncovered_rate": ratio(more["grep_after_uncovered"], more["chains_uncovered"]),
+        "grep_after_covered_rate": ratio(more["grep_after_covered"], more["chains_covered"]),
         "click_rate": ratio(more["clicked"], more["queries"]),
         "click_ranks": {str(rank): ranks[rank] for rank in sorted(ranks)},
     }

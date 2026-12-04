@@ -14,10 +14,9 @@ from typing import Any, Literal
 from fastapi import HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import attachments, chats, features, outputs
+from evo_agents.hub import attachments, chat_secrets, chats, features, outputs
 from evo_agents.hub.blobs import gc as blob_gc
 from evo_agents.hub.blobs.core import BlobStore, BlobStoreUnavailable
-from evo_agents.hub.redact import redact
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.attachments import repository as attachment_store
 from evo_agents.hub.server.blob_store.service.store import blob_store, fetch_bytes, put_bytes
@@ -228,7 +227,7 @@ async def _going_out(conn: AsyncConnection, plugin: Plugin, bridge_id: int, mess
         thread_root_id=root,
         author_kind=author_kind,
         author=author,
-        body=redact(message.body),
+        body=chat_secrets.kept_text(message.body, {}),  # a value of one stored before chats kept them masked
         run_id=message.run_id,
         via=message.via,
         reply_to=reply_to,
@@ -244,8 +243,10 @@ async def bridge_message(
 ) -> BridgeMessage | None:
     """Message ``message_id`` of the bridge's chat as its group may read it: None while a chat admin paused the bridge,
     unless the sink of kind channel of the bridge's kind allows its label in every project the label names (none:
-    nothing goes out), or for a message of another chat; 403 unless the project of every agent of the chat grants the plugin chats:read. Its text goes
-    through the hub's redaction. ``files`` are the files its author attached to it, which ``bridge_file`` reads under
+    nothing goes out), or for a message of another chat; 403 unless the project of every agent of the chat grants the
+    plugin chats:read. Its text holds no secret: a value its author wrote is ``[secret:NAME]``
+    (``chats.service.secrets``), and what else the hub's redaction finds is masked. ``files`` are the files its author
+    attached to it, which ``bridge_file`` reads under
     the same checks; a run's outputs never go this way, so neither does a tool's source. ``reply_to`` is the group's
     message its thread started from, when the bridge carried that one."""
     found = await _going_out(conn, plugin, bridge_id, message_id)
@@ -382,7 +383,13 @@ async def bridge_guest(
     for replied in await message_rows(conn, row.chat_id, [] if answered is None else [answered]):
         root = replied.thread_root_id or replied.id
     message_id, seq = await insert_message(
-        conn, chat, message.body, thread_root_id=root, via=row.kind, via_bridge=row.id, guest_name=guest
+        conn,
+        chat,
+        chat_secrets.kept_text(message.body, {}),  # a guest keeps no secret on the hub: a value is masked
+        thread_root_id=root,
+        via=row.kind,
+        via_bridge=row.id,
+        guest_name=guest,
     )
     await bridge_store.carry(conn, row.id, message_id, "in", group_message)
     target = f"chat:{chat.chat_id} message:{message_id} plugin:{plugin.id}"

@@ -206,7 +206,8 @@ TABLES |= {"cron_offers"}  # migration 0274
 TABLES |= {"machine_samples"}  # migration 0278
 TABLES |= {"machine_stops"}  # migration 0279
 TABLES |= {"remote_outages"}  # migration 0281
-TABLES |= {"secret_transfers"}  # migration 0288
+TABLES |= {"secret_scrubs"}  # migration 0285
+TABLES |= {"secret_transfers"}  # migration 0289
 ALL = revisions()  # every revision the package ships, in order
 HEAD = ALL[-1]
 # The catalogs the tests read, as much of each as they use.
@@ -297,8 +298,8 @@ def plugin_tables(db, *names: str) -> SimpleNamespace:
     return SimpleNamespace(**metadata.tables)
 
 
-def test_a_fresh_database_gets_the_two_hundred_and_seventy_three_tables(hub_db):
-    assert len(TABLES) == 273  # the name of this test counts them: a new table renames it
+def test_a_fresh_database_gets_the_two_hundred_and_seventy_four_tables(hub_db):
+    assert len(TABLES) == 274  # the name of this test counts them: a new table renames it
     result = migrate(hub_db.dsn)
     assert result.before == ()
     assert result.applied == ALL and result.after == (head_revision(),) == (HEAD,)
@@ -307,8 +308,8 @@ def test_a_fresh_database_gets_the_two_hundred_and_seventy_three_tables(hub_db):
     # skills and skill_versions keep metadata and the blob key, never the bundle's bytes: the only bytes the hub keeps
     # are the sealed values of credentials (0011) and their nonces, the sealed tokens of OAuth accounts (0066), the
     # sealed data keys of browser profiles (0117), whose profiles are in the bucket, sealed, and the screenshot (at
-    # most 2 MiB) a browser script took of a marketing post (0126), and the public key and sealed private key of a
-    # request to copy a secret here (0288)
+    # most 2 MiB) a browser script took of a marketing post (0126), the value of a scrub, sealed until its scan
+    # ends (0285), and the public key and sealed private key of a request to copy a secret here (0289)
     columns = INFO_COLUMNS.c
     public = select(columns.table_name, columns.column_name).where(columns.table_schema == "public")
     assert sorted(query(hub_db, public.where(columns.data_type == "bytea"))) == [
@@ -324,6 +325,8 @@ def test_a_fresh_database_gets_the_two_hundred_and_seventy_three_tables(hub_db):
         ("kg_embeddings", "vector"),  # a float16 vector, as the store file's node_vec holds it
         ("kg_vector_cache", "vector"),  # the same, kept by digest of its text for the next build (0254)
         ("marketing_posts", "screenshot"),
+        ("secret_scrubs", "nonce"),
+        ("secret_scrubs", "sealed"),
         ("secret_transfers", "nonce"),
         ("secret_transfers", "public_key"),
         ("secret_transfers", "sealed_key"),
@@ -7019,44 +7022,113 @@ def test_0284_counts_the_retries_of_a_release_cycle_and_going_back_drops_them(hu
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0284") :]
 
 
-def test_0285_keeps_the_version_at_nightly_and_since_when_the_hub_runs_behind_and_going_back_drops_them(hub_db):
-    """0285 adds hub_nightly.version, behind_since and behind_told_at, null on the row it finds; going back deletes the
+def test_0285_keeps_the_scrubs_of_a_leaked_value_and_going_back_drops_the_table(hub_db):
+    """0285 adds the table secret_scrubs, its states checked and 8 hex digits of the value's SHA-256 at most; going
+    back drops its index and the table, and going up again makes them anew."""
+    move_to(hub_db, "0284")
+    assert columns(hub_db, "secret_scrubs") == set()
+    move_to(hub_db, "0285")
+    assert columns(hub_db, "secret_scrubs") == {
+        "id",
+        "project_id",
+        "requested_by",
+        "value_sha256",
+        "counts",
+        "kg_build_id",
+        "state",
+        "sealed",
+        "nonce",
+        "key_id",
+        "sessions",
+        "error",
+        "created_at",
+        "scanned_at",
+    }
+    assert _index_named(hub_db, "secret_scrubs_project_idx")
+    s = hub_tables.secret_scrubs
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+        row = {"project_id": ids["project"], "requested_by": ids["user"], "value_sha256": "0a1b2c3d"}
+        conn.execute(insert(s).values(row))
+    for refused in ({"value_sha256": "0a1b2c3d4e5f"}, {"state": "scrubbed"}):
+        with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+            conn.execute(insert(s).values(row | refused))
+    assert query(hub_db, select(s.c.state, s.c.counts, s.c.sealed)) == [("scanning", {}, None)]
+    move_to(hub_db, "0284", down=True)
+    assert columns(hub_db, "secret_scrubs") == set()
+    assert not _index_named(hub_db, "secret_scrubs_project_idx")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0285") :]
+    assert columns(hub_db, "secret_scrubs") and _index_named(hub_db, "secret_scrubs_project_idx")
+
+
+def test_0286_keeps_the_version_at_nightly_and_since_when_the_hub_runs_behind_and_going_back_drops_them(hub_db):
+    """0286 adds hub_nightly.version, behind_since and behind_told_at, null on the row it finds; going back deletes the
     notices hub_behind and drops the columns."""
     added = {"version", "behind_since", "behind_told_at"}
-    move_to(hub_db, "0284")
+    move_to(hub_db, "0285")
     n = table("hub_nightly", column("id"), column("commit_sha"), column("read_at"))
     with live.connect(hub_db) as conn:
         conn.execute(insert(n).values(id=1, commit_sha="a" * 40, read_at=func.now()))
     assert not added & columns(hub_db, "hub_nightly")
-    move_to(hub_db, "0285")
+    move_to(hub_db, "0286")
     t = hub_tables.hub_nightly
     assert query(hub_db, select(t.c.version, t.c.behind_since, t.c.behind_told_at)) == [(None, None, None)]
-    move_to(hub_db, "0284", down=True)
-    assert not added & columns(hub_db, "hub_nightly")
-    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0285") :]
-
-
-def test_0286_adds_the_pause_of_a_chat_bridge_and_going_back_drops_it(hub_db):
-    """0286 adds chat_bridges.paused_at and paused_by, null on the rows it finds (each bridge stays active); going back
-    drops them."""
-    added = {"paused_at", "paused_by"}
-    move_to(hub_db, "0285")
-    assert not added & columns(hub_db, "chat_bridges")
-    move_to(hub_db, "0286")
-    assert added <= columns(hub_db, "chat_bridges")
     move_to(hub_db, "0285", down=True)
-    assert not added & columns(hub_db, "chat_bridges")
+    assert not added & columns(hub_db, "hub_nightly")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0286") :]
 
 
-def test_0287_adds_the_admin_grant_of_an_account_and_going_back_drops_it(hub_db):
-    """0287 adds users.admin_granted_at and admin_granted_by, null on the rows it finds (the hub admins stay those of
+def test_0287_adds_the_pause_of_a_chat_bridge_and_going_back_drops_it(hub_db):
+    """0287 adds chat_bridges.paused_at and paused_by, null on the rows it finds (each bridge stays active); going back
+    drops them."""
+    added = {"paused_at", "paused_by"}
+    move_to(hub_db, "0286")
+    assert not added & columns(hub_db, "chat_bridges")
+    move_to(hub_db, "0287")
+    assert added <= columns(hub_db, "chat_bridges")
+    move_to(hub_db, "0286", down=True)
+    assert not added & columns(hub_db, "chat_bridges")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0287") :]
+
+
+def test_0288_adds_the_admin_grant_of_an_account_and_going_back_drops_it(hub_db):
+    """0288 adds users.admin_granted_at and admin_granted_by, null on the rows it finds (the hub admins stay those of
     the config); going back drops them."""
     added = {"admin_granted_at", "admin_granted_by"}
-    move_to(hub_db, "0286")
-    assert not added & columns(hub_db, "users")
     move_to(hub_db, "0287")
-    assert added <= columns(hub_db, "users")
-    move_to(hub_db, "0286", down=True)
     assert not added & columns(hub_db, "users")
-    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0287") :]
+    move_to(hub_db, "0288")
+    assert added <= columns(hub_db, "users")
+    move_to(hub_db, "0287", down=True)
+    assert not added & columns(hub_db, "users")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0288") :]
+
+
+def test_0289_keeps_the_requests_to_copy_a_secret_here_and_going_back_drops_the_table(hub_db):
+    """0289 adds the table secret_transfers, one token per request; going back drops its indexes and the table, and
+    going up again makes them anew."""
+    move_to(hub_db, "0288")
+    assert columns(hub_db, "secret_transfers") == set()
+    move_to(hub_db, "0289")
+    assert {"token", "public_key", "sealed_key", "nonce", "key_id", "expires_at", "used_at", "secret_id"} <= columns(
+        hub_db, "secret_transfers"
+    )
+    t = hub_tables.secret_transfers
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+        row = {
+            "token": "t1",
+            "owner_id": ids["user"],
+            "name": "LUMEN_KEY",
+            "source_url": "https://hub.lumenops.example",
+            "public_key": b"\x00" * 32,
+            "expires_at": func.now(),
+        }
+        conn.execute(insert(t).values(row))
+    with live.connect(hub_db) as conn, pytest.raises(errors.UniqueViolation):
+        conn.execute(insert(t).values(row))
+    move_to(hub_db, "0288", down=True)
+    assert columns(hub_db, "secret_transfers") == set()
+    assert not _index_named(hub_db, "secret_transfers_token_key")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0289") :]
+    assert _index_named(hub_db, "secret_transfers_token_key") and _index_named(hub_db, "secret_transfers_owner_idx")

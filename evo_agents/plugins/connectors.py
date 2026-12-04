@@ -34,6 +34,7 @@ BUILTINS = (
     Builtin("harness", "evo_agents.kg.connectors.harness:HarnessConnector", directory=True),
     Builtin("git", "evo_agents.kg.connectors.git:GitConnector", directory=True),
     Builtin("exec", "evo_agents.kg.connectors.command:CommandConnector"),
+    Builtin("sql", "evo_agents.kg.connectors.sql:SqlConnector"),
 )
 
 

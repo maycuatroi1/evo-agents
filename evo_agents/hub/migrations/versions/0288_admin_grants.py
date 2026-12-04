@@ -1,7 +1,7 @@
 """A hub admin made one by another hub admin, beside those EVO_HUB_ADMINS lists.
 
-Revision ID: 0287
-Revises: 0286
+Revision ID: 0288
+Revises: 0287
 Create Date: 2026-12-04
 
 Plan customer-hub-ops-from-cli, step 5. users gains admin_granted_at, when a hub admin made the account a hub admin
@@ -16,8 +16,8 @@ Going back drops both columns: the accounts made admins here are admins no more.
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0287"
-down_revision = "0286"
+revision = "0288"
+down_revision = "0287"
 branch_labels = None
 depends_on = None
 

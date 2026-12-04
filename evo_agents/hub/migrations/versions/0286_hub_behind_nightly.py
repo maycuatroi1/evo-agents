@@ -1,7 +1,7 @@
 """Whether the hub runs behind the tag nightly, and the notice its hub admins get after 24 hours of it.
 
-Revision ID: 0285
-Revises: 0284
+Revision ID: 0286
+Revises: 0285
 Create Date: 2026-12-04
 
 Plan customer-hub-ops-from-cli, step 4. hub_nightly gains version, the package version at the commit nightly points to
@@ -15,8 +15,8 @@ Going back deletes the notices hub_behind and drops the three columns.
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0285"
-down_revision = "0284"
+revision = "0286"
+down_revision = "0285"
 branch_labels = None
 depends_on = None
 

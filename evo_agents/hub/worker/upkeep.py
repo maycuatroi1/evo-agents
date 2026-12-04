@@ -135,6 +135,16 @@ class PruneTranscripts(Job):
         return await prune(hub_engine(context), found.blobs, found.config.transcript_days)
 
 
+class SecretScrubScan(Job):
+    name = jobs.SECRET_SCRUB_SCAN
+
+    async def run(self, context: JobContext, scrub_id: int) -> dict:
+        from evo_agents.hub.server.credentials.service.scrubs import scan
+
+        found = hub(context)
+        return await scan(hub_engine(context), found.blobs, found.sealer, scrub_id, found.data_dir / "scrubs")
+
+
 class PruneJobs(Job):
     name = jobs.PRUNE_JOBS
     cron = "43 3 * * *"

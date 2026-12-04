@@ -267,7 +267,8 @@ def test_a_hub_message_goes_out_redacted_threaded_and_once_while_the_channel_sin
     answer = sent(client, headers["owner"], chat["id"], "token API_TOKEN=abc123secret here", reply_to=first)
     core.deliver_events(client)
     (line,) = out(fake)
-    assert line["text"] == f"{OWNER}: token API_TOKEN=*** here" and line["reply_to"] == "n-1", line
+    kept = f"[secret:chat-{chat['id']}-{answer['id']}-1]"  # the value kept as the owner's secret (chat_secrets)
+    assert line["text"] == f"{OWNER}: token API_TOKEN={kept} here" and line["reply_to"] == "n-1", line
     core.deliver_events(client)
     assert len(out(fake)) == 1, "once"
     shown = page(client, headers["owner"], chat["id"])["messages"]

@@ -193,7 +193,7 @@ def admin_login(users=None):
 
 def admin_granted(users=None):
     """Whether a users row holds the grant of a hub admin another hub admin gave it (users.admin_granted_at, revision
-    0287), as a column for ``is_hub_admin``."""
+    0288), as a column for ``is_hub_admin``."""
     users = tables.users if users is None else users
     return users.c.admin_granted_at.is_not(None)
 

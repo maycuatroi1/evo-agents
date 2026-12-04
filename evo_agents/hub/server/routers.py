@@ -279,6 +279,7 @@ def members() -> Routers:
     from evo_agents.hub.server.chats.routes import read as chat_read
     from evo_agents.hub.server.credentials.routes import claude_sign_in
     from evo_agents.hub.server.credentials.routes import leases as credential_leases
+    from evo_agents.hub.server.credentials.routes import scrubs as secret_scrubs
     from evo_agents.hub.server.credentials.routes import secrets as secret_routes
     from evo_agents.hub.server.credentials.routes import shares as credential_shares
     from evo_agents.hub.server.credentials.routes import transfers as secret_transfers
@@ -299,6 +300,7 @@ def members() -> Routers:
 
     return (
         secret_routes.router,
+        secret_scrubs.router,  # the scrubs of a leaked value from a project
         credential_shares.router,  # the shares of secrets and accounts
         secret_transfers.router,  # copies of a secret between two hubs
         secret_transfers.key_router,

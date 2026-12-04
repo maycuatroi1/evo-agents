@@ -48,6 +48,7 @@ from evo_agents.hub.log import redact_dsn, scrub_data
 from evo_agents.hub.migrate import migrate
 from evo_agents.hub.plugin.calls import PluginHostClient
 from evo_agents.hub.server import errors, routers, security
+from evo_agents.hub.server.credentials.models.sealing import CURRENT as sealer
 from evo_agents.hub.server.cron.service.fire import (
     cron_pass as cron_pass,  # handed down to the hub worker, as those below
 )
@@ -98,7 +99,8 @@ class ApiGZip:
 class RequestContext:
     """Pure ASGI middleware: an X-Request-ID for every request (the caller's when well formed), echoed in
     the response and in error bodies, and one access log line per request. It names the request's method and path
-    as the ``holder`` of the pooled connections it takes (``evo_agents.hub.db.TimedPool``)."""
+    as the ``holder`` of the pooled connections it takes (``evo_agents.hub.db.TimedPool``), and the app's sealer as the
+    one of the request (``sealing.CURRENT``)."""
 
     def __init__(self, app):
         self.app = app
@@ -113,6 +115,7 @@ class RequestContext:
         scope.setdefault("state", {}).update(request_id=request_id, started=started)  # started: kg call timing
         status = 500  # what the client gets if the app fails before starting a response
         held_by = holder.set(f"{scope['method']} {scope['path']}")
+        sealing = sealer.set(getattr(getattr(scope.get("app"), "state", None), "sealer", None))
 
         async def send_with_id(message):
             nonlocal status
@@ -125,6 +128,7 @@ class RequestContext:
             await self.app(scope, receive, send_with_id)
         finally:
             holder.reset(held_by)
+            sealer.reset(sealing)
             level = logging.DEBUG if scope["path"] in QUIET_PATHS and status < 500 else logging.INFO
             log.log(
                 level,

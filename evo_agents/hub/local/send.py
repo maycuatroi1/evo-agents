@@ -117,9 +117,10 @@ def prune(now: float) -> None:
 
 def redacted(data: bytes, token: str) -> bytes:
     """``data`` as text, its secrets replaced as the run's events are; bytes that are not UTF-8 stay as they are."""
+    from evo_agents.hub.prompt_secrets import held
     from evo_agents.hub.redact import redact_data
 
-    return redact_data(data.decode("utf-8", "surrogateescape"), [token]).encode("utf-8", "surrogateescape")
+    return redact_data(data.decode("utf-8", "surrogateescape"), held(token)).encode("utf-8", "surrogateescape")
 
 
 def _copy(path: Path, target, digest, media_type: str, token: str) -> None:

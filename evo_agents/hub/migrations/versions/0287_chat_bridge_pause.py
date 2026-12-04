@@ -1,7 +1,7 @@
 """A bridge of a group chat paused by a chat admin or a hub admin.
 
-Revision ID: 0286
-Revises: 0285
+Revision ID: 0287
+Revises: 0286
 Create Date: 2026-12-04
 
 Plan customer-hub-ops-from-cli, step 5. chat_bridges gains paused_at, when a chat admin or a hub admin paused the
@@ -15,8 +15,8 @@ Going back drops both columns: every bridge is active again.
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0286"
-down_revision = "0285"
+revision = "0287"
+down_revision = "0286"
 branch_labels = None
 depends_on = None
 

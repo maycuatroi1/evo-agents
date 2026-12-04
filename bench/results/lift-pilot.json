@@ -1,0 +1,4475 @@
+{
+ "format": "evo-kg-bench/1",
+ "created_at": "2026-12-03T21:17:57.641990Z",
+ "evo_ak": {
+  "version": "0.78.3",
+  "sha": "a01dfcbcf8816fc9a2c903aab79d60d2bd3b29ea"
+ },
+ "extractor": "af70acef2bdbd4b7",
+ "split": "lift",
+ "arms": [
+  "bare",
+  "kg",
+  "bare-rerun"
+ ],
+ "settings": {
+  "model": "claude-sonnet-5-5",
+  "max_turns": 30,
+  "max_files": 10,
+  "k": 5,
+  "prompt_sha256": "d82b30361a97b69bfcd7461bd54eacd9ad9b5c04d92048e4ce25f76e372bf980",
+  "arms": [
+   "bare",
+   "kg"
+  ],
+  "rerun": 10,
+  "since": "2026-11-04",
+  "repo": "evo-agents",
+  "seed": 0,
+  "tasks": 30,
+  "cost_max": 24.89,
+  "jobs": 1,
+  "search": "graph",
+  "parts": [
+   "lift"
+  ]
+ },
+ "cost": {
+  "usd": 6.9933,
+  "model_calls": 70,
+  "per_pair_usd": 0.1565,
+  "pairs": {
+   "agent-centric-run-page#4": 0.1689,
+   "code-quality-upgrade#7": 0.0934,
+   "creative-flow-skills-enterprise#1": 0.1309,
+   "curator-63-kg-search-shared-names#2": 0.1506,
+   "curator-67-kg-walk-hub-penalty#2": 0.1606,
+   "curator-67-kg-walk-hub-penalty#3": 0.1438,
+   "curator-83-kg-query-default-tool#1": 0.1266,
+   "curator-86-kg-entity-sources-word-gate#s1": 0.1522,
+   "events-out-in-seconds#3": 0.268,
+   "events-out-in-seconds#5": 0.0778,
+   "hub-ideas-from-orca#1": 0.0814,
+   "hub-kg-packages#5": 0.0949,
+   "hub-steward#3": 0.2441,
+   "kg-data-profile-curator#8": 0.0859,
+   "kg-entity-graph#1": 0.3449,
+   "kg-entity-graph#2": 0.1824,
+   "kg-entity-relation-view#1": 0.156,
+   "kg-entity-relation-view#3": 0.1867,
+   "kg-hub-serve-latency-2#2": 0.2078,
+   "kg-hub-serve-latency-2#4": 0.1333,
+   "kg-sound-fast-optimal#2": 0.1521,
+   "kg-upload-archive#3": 0.1498,
+   "kg-zip-to-answers#3": 0.1984,
+   "kg-zip-to-answers#7": 0.121,
+   "multi-agent-systems#6": 0.068,
+   "runs-survive-bad-machines#1": 0.1231,
+   "runs-survive-bad-machines#6": 0.1343,
+   "task-run-cost-floor#2": 0.2321,
+   "task-run-cost-floor#3": 0.1202,
+   "worker-machine-health#2": 0.2055
+  }
+ },
+ "stopped": null,
+ "benches": {
+  "lift": {
+   "primary": "recall@5",
+   "method": "kg",
+   "arms": {
+    "bare": {
+     "n": 30,
+     "primary": 0.3859,
+     "precision": 0.3652,
+     "metrics": {
+      "all_files@5": 0.0667,
+      "answered": 6.4667,
+      "precision": 0.3652,
+      "recall@10": 0.4732,
+      "recall@5": 0.3859
+     },
+     "tools": {
+      "total": 7.5667,
+      "grep_read": 5.4667,
+      "kg": 0.0
+     },
+     "usage": {
+      "input": 14.0,
+      "cache_read": 79094.5,
+      "cache_write": 12104.8667,
+      "output": 1499.5
+     },
+     "mean_tokens": 92712.8667,
+     "cost_usd": 0.0793,
+     "turns": 8.5667,
+     "seconds": 18.5767,
+     "p95_ms": null,
+     "memory_peak_mb": {
+      "build_mb": null,
+      "cgroup_anon_mb": 455
+     },
+     "stops": {
+      "success": 30
+     }
+    },
+    "kg": {
+     "n": 30,
+     "primary": 0.4057,
+     "precision": 0.3558,
+     "metrics": {
+      "all_files@5": 0.1333,
+      "answered": 7.3667,
+      "precision": 0.3558,
+      "recall@10": 0.4999,
+      "recall@5": 0.4057
+     },
+     "tools": {
+      "total": 7.2667,
+      "grep_read": 5.0,
+      "kg": 0.2667
+     },
+     "usage": {
+      "input": 13.3333,
+      "cache_read": 88234.8333,
+      "cache_write": 11144.9333,
+      "output": 1497.8333
+     },
+     "mean_tokens": 100890.9333,
+     "cost_usd": 0.0772,
+     "turns": 8.2667,
+     "seconds": 24.4867,
+     "p95_ms": null,
+     "memory_peak_mb": {
+      "build_mb": 2162,
+      "cgroup_anon_mb": 1357
+     },
+     "stops": {
+      "success": 30
+     }
+    },
+    "bare-rerun": {
+     "n": 10,
+     "primary": 0.3102,
+     "precision": 0.3075,
+     "metrics": {
+      "all_files@5": 0.0,
+      "answered": 7.3,
+      "precision": 0.3075,
+      "recall@10": 0.4227,
+      "recall@5": 0.3102
+     },
+     "tools": {
+      "total": 6.7,
+      "grep_read": 3.7,
+      "kg": 0.0
+     },
+     "usage": {
+      "input": 12.6,
+      "cache_read": 68085.9,
+      "cache_write": 7092.3,
+      "output": 1289.6
+     },
+     "mean_tokens": 76480.4,
+     "cost_usd": 0.0549,
+     "turns": 7.7,
+     "seconds": 16.69,
+     "p95_ms": null,
+     "memory_peak_mb": {
+      "build_mb": null,
+      "cgroup_anon_mb": 457
+     },
+     "stops": {
+      "success": 10
+     }
+    }
+   },
+   "parts": {
+    "lift": {
+     "n": 30,
+     "primary": 0.4057,
+     "precision": 0.3558,
+     "metrics": {
+      "all_files@5": 0.1333,
+      "answered": 7.3667,
+      "precision": 0.3558,
+      "recall@10": 0.4999,
+      "recall@5": 0.4057
+     },
+     "tools": {
+      "total": 7.2667,
+      "grep_read": 5.0,
+      "kg": 0.2667
+     },
+     "usage": {
+      "input": 13.3333,
+      "cache_read": 88234.8333,
+      "cache_write": 11144.9333,
+      "output": 1497.8333
+     },
+     "mean_tokens": 100890.9333,
+     "cost_usd": 0.0772,
+     "turns": 8.2667,
+     "seconds": 24.4867,
+     "p95_ms": null,
+     "memory_peak_mb": {
+      "build_mb": 2162,
+      "cgroup_anon_mb": 1357
+     },
+     "stops": {
+      "success": 30
+     }
+    }
+   }
+  }
+ },
+ "task_set": [
+  {
+   "id": "agent-centric-run-page#4",
+   "title": "Hàng Agents trên trục thời gian",
+   "question": "Hàng Agents trên trục thời gian",
+   "base": "aab98234a6569a694252603ed924439f1035a0c4",
+   "commits": [
+    "4aa3ef53f75b51bde3528a714447558dcf3992fb",
+    "bf474a1ae5aa16cf3f9820952db665c523586990"
+   ],
+   "files": [
+    "web/DESIGN.md",
+    "web/e2e/run-tasks.spec.ts",
+    "web/messages/en.json",
+    "web/messages/vi.json",
+    "web/src/components/runs/run-detail.tsx",
+    "web/src/components/runs/run-tasks-panel.tsx",
+    "web/src/components/runs/use-run-agents.ts"
+   ],
+   "done_at": "2026-11-26"
+  },
+  {
+   "id": "kg-entity-relation-view#1",
+   "title": "Chiến lược rút thực thể và quan hệ kiểu LightRAG",
+   "question": "Chiến lược rút thực thể và quan hệ kiểu LightRAG",
+   "base": "7a0dd957a73732a073dbdcd636d9a6a046a3b3c5",
+   "commits": [
+    "d7f3620957dc9402afbd767bf2d5e4e749087634"
+   ],
+   "files": [
+    "docs/kg-strategies.md",
+    "evo_agents/hub/kg_entity_relay.py",
+    "evo_agents/kg/claude_code.py",
+    "evo_agents/kg/entities.py",
+    "evo_agents/kg/init_run.py",
+    "evo_agents/kg/review.py"
+   ],
+   "done_at": "2026-11-05"
+  },
+  {
+   "id": "kg-entity-relation-view#3",
+   "title": "API graph thực thể theo quyền người đọc",
+   "question": "API graph thực thể theo quyền người đọc",
+   "base": "2244d4a5de1d6705fdeded79902524a8376ae43f",
+   "commits": [
+    "6142e17d499ea2464798564eaba3bffc7e588021"
+   ],
+   "files": [
+    "docs/hub.md",
+    "docs/kg.md",
+    "evo_agents/hub/kg_map.py",
+    "evo_agents/hub/kg_web.py",
+    "evo_agents/hub/server/kg_web.py",
+    "evo_agents/kg/store.py"
+   ],
+   "done_at": "2026-11-05"
+  },
+  {
+   "id": "kg-entity-graph#2",
+   "title": "Gộp thực thể trùng và nối thực thể tới code",
+   "question": "Gộp thực thể trùng và nối thực thể tới code",
+   "base": "60ba4aa29dc22018f89b4fee4c8648f9fcebb659",
+   "commits": [
+    "ac7bd7f30f55f5a7fd117ede1e894949a3ad2bf8"
+   ],
+   "files": [
+    "docs/kg-strategies.md",
+    "evo_agents/kg/build.py",
+    "evo_agents/kg/entities.py",
+    "evo_agents/kg/schema.py",
+    "tests/kg/test_serve.py"
+   ],
+   "done_at": "2026-11-04"
+  },
+  {
+   "id": "multi-agent-systems#6",
+   "title": "Curator tối ưu agent và KG của hệ thống",
+   "question": "Curator tối ưu agent và KG của hệ thống",
+   "base": "1ea807abc293b3e4b6d539cad5183ccf81156548",
+   "commits": [
+    "1e648a067711281debeef175a6fa712370ae8181"
+   ],
+   "files": [
+    "evo_agents/hub/migrations/versions/0220_curator_agent_system.py"
+   ],
+   "done_at": "2026-11-07"
+  },
+  {
+   "id": "kg-data-profile-curator#8",
+   "title": "Merge, deploy hub và phát hành bản có kg_init",
+   "question": "Merge, deploy hub và phát hành bản có kg_init",
+   "base": "f7371c6579eaec660ace3004a2faa140d64a06d8",
+   "commits": [
+    "a500e15b46d8eaa36f2e57bfaf754833fdc66aa2",
+    "1ccf31b909cb7d706d11e5531798673649119c15",
+    "7e384958a996b8e2ebdb5ba068033e5db0ac7b65"
+   ],
+   "files": [
+    "evo_agents/hub/server/runs/service/claims.py",
+    "tests/hub/test_pool_scheduling.py",
+    "tests/hub/test_runs.py",
+    "evo_agents/hub/kg_graph.py",
+    "tests/hub/test_kg_semantic_default.py",
+    "tests/kg/test_entities_claude_code.py",
+    "web/bundle-budget.json",
+    "evo_agents/hub/server/kg.py",
+    "tests/hub/test_compose.py",
+    "tests/hub/test_kg.py"
+   ],
+   "done_at": "2026-11-04"
+  },
+  {
+   "id": "kg-hub-serve-latency-2#4",
+   "title": "Small build served within 1 s through the delta",
+   "question": "Small build served within 1 s through the delta",
+   "base": "1918150da791ea39d84c56c0e0fe937dee313b74",
+   "commits": [
+    "967e25cc1160cd7c9b7c4fd417175f363a7fd435",
+    "fdd64b68ec2a63a4f87301276e8e41bb1c9cbe76",
+    "8b21285f91fb2c9062e50b3d4aa5f982db40d583"
+   ],
+   "files": [
+    "evo_agents/hub/kg_snapshots.py",
+    "evo_agents/kg/snapshot.py",
+    "evo_agents/kg/snapshot_carry.py",
+    "evo_agents/kg/snapshot_delta.py",
+    "evo_agents/kg/snapshot_fts.py",
+    "evo_agents/kg/snapshot_walk.py",
+    "tests/kg/test_snapshot_fast.py",
+    "evo_agents/kg/snapshot_csr.py",
+    "evo_agents/kg/snapshot_text_update.py"
+   ],
+   "done_at": "2026-11-30"
+  },
+  {
+   "id": "kg-zip-to-answers#7",
+   "title": "Chạy thật MultiHop-RAG từ zip tới answers.jsonl",
+   "question": "Chạy thật MultiHop-RAG từ zip tới [path]",
+   "base": "3266e67b3ec494fc83f85d81622368a1f8afad6b",
+   "commits": [
+    "fce80820c420fd95e731dbe2b67bef59fa4b8044",
+    "73fb215b6b5c5942810101f9b206d1a2090f96b6",
+    "d507a141632f1acb031842f20c3278cf3c667194"
+   ],
+   "files": [
+    "docs/kg.md",
+    "evo_agents/kg/search.py",
+    "evo_agents/kg/serve.py",
+    "evo_agents/kg/store_fts.py",
+    "tests/hub/test_kg_upload_sources.py",
+    "tests/kg/test_serve.py",
+    "docs/hub.md",
+    "evo_agents/hub/kg_answer_cli.py",
+    "evo_agents/hub/server/kg_answers.py",
+    "tests/hub/test_kg_answers.py"
+   ],
+   "done_at": "2026-11-05"
+  },
+  {
+   "id": "kg-upload-archive#3",
+   "title": "Tạo project mới từ một upload",
+   "question": "Tạo project mới từ một upload",
+   "base": "0c50026f4f76b61e6dfe37a9c04d890d3fd57770",
+   "commits": [
+    "ac76dbf1aba3d8e75e4448463146089a268d9edc"
+   ],
+   "files": [
+    "docs/hub.md",
+    "evo_agents/hub/kg_upload_cli.py",
+    "evo_agents/hub/server/kg_uploads.py",
+    "evo_agents/hub/server/projects.py"
+   ],
+   "done_at": "2026-11-04"
+  },
+  {
+   "id": "curator-67-kg-walk-hub-penalty#3",
+   "title": "Measure again and keep the change only if it wins",
+   "question": "Measure again and keep the change only if it wins",
+   "base": "2e9818badb6c83bd5bb666513fd213bbedeb385e",
+   "commits": [
+    "9792144f2393dd958214eadec1f33bd43bc5b3fa"
+   ],
+   "files": [
+    "evo_agents/kg/ppr.py",
+    "tests/kg/test_walk.py"
+   ],
+   "done_at": "2026-11-08"
+  },
+  {
+   "id": "creative-flow-skills-enterprise#1",
+   "title": "Agent chạy trên hub dùng được skill của mình",
+   "question": "Agent chạy trên hub dùng được skill của mình",
+   "base": "9d27a37214b57152b6edbe0e88dc2950fdae6b74",
+   "commits": [
+    "295286e846daa54c6c38b70aef0f1f17ae645486",
+    "b3901f6af798f23d56b2bb4faed6f1c53db572fc"
+   ],
+   "files": [
+    "docs/hub.md",
+    "evo_agents/hub/server/hub_runtime.py",
+    "evo_agents/hub/server/hub_tools.py",
+    "evo_agents/hub/server/skills.py",
+    "tests/hub/test_hub_runtime.py",
+    "tests/hub/test_skills_api.py"
+   ],
+   "done_at": "2026-11-27"
+  },
+  {
+   "id": "kg-entity-graph#1",
+   "title": "Bước đi PPR bật bằng cấu hình KG",
+   "question": "Bước đi PPR bật bằng cấu hình KG",
+   "base": "07746307d969139aae1135d5995be60ad2d2b287",
+   "commits": [
+    "60ba4aa29dc22018f89b4fee4c8648f9fcebb659"
+   ],
+   "files": [
+    "evo_agents/kg/bench/run.py",
+    "evo_agents/kg/serve.py",
+    "evo_agents/kg/settings.py",
+    "pyproject.toml"
+   ],
+   "done_at": "2026-11-04"
+  },
+  {
+   "id": "kg-sound-fast-optimal#2",
+   "title": "Bộ trích xuất phân giải kiểu tĩnh SCIP cho Python và TS",
+   "question": "Bộ trích xuất phân giải kiểu tĩnh SCIP cho Python và TS",
+   "base": "66a813ad7954e0b9217a831a66fc52dcebb118b0",
+   "commits": [
+    "2247c50a2c3a2877352c93101c0b97a7de01b79c"
+   ],
+   "files": [
+    "docs/kg.md",
+    "evo_agents/harness/schemas/knowledge.schema.json",
+    "evo_agents/kg/connectors/git.py",
+    "evo_agents/kg/connectors/harness.py",
+    "evo_agents/kg/pipeline/link_index.py",
+    "evo_agents/kg/pipeline/link_refs.py",
+    "evo_agents/kg/pipeline/stages.py"
+   ],
+   "done_at": "2026-11-24"
+  },
+  {
+   "id": "kg-zip-to-answers#3",
+   "title": "Node thực thể không chiếm chỗ tài liệu trong kết quả",
+   "question": "Node thực thể không chiếm chỗ tài liệu trong kết quả",
+   "base": "baf77db33e3a149a460d93557e42ddcf43832d41",
+   "commits": [
+    "37b7507beb08770930783b8598d8302c95966a5c",
+    "b419a08741656e171a77676f73b7c1cd443992bc"
+   ],
+   "files": [
+    "docs/kg-bench.md",
+    "docs/kg-strategies.md",
+    "docs/kg.md",
+    "evo_agents/kg/search.py",
+    "evo_agents/kg/serve.py",
+    "tests/kg/test_review_fixes.py"
+   ],
+   "done_at": "2026-11-05"
+  },
+  {
+   "id": "code-quality-upgrade#7",
+   "title": "basedpyright chạy được với baseline chỉ được giảm",
+   "question": "basedpyright chạy được với baseline chỉ được giảm",
+   "base": "bb59b7b824139de4e772be7863fefbfdbe91aff2",
+   "commits": [
+    "2922272ae45158d4b5bf3104f32f39db81d59fae"
+   ],
+   "files": [
+    "docs/structure.md",
+    "pyproject.toml",
+    "tests/structure.py",
+    "tests/test_structure.py"
+   ],
+   "done_at": "2026-11-04"
+  },
+  {
+   "id": "hub-steward#3",
+   "title": "Không còn hai run chờ nhau",
+   "question": "Không còn hai run chờ nhau",
+   "base": "8be4a3197ceadc40c346759e35529f0dcd57b389",
+   "commits": [
+    "9b197902ba2c76090c972145f7e5b877a59ad37c"
+   ],
+   "files": [
+    "docs/hub.md",
+    "docs/workers.md",
+    "evo_agents/hub/server/agent_asks.py",
+    "evo_agents/hub/server/orchestrator_actions.py",
+    "evo_agents/hub/server/run_reaper.py",
+    "evo_agents/hub/triage_rules.py",
+    "tests/hub/test_system_orchestrator.py"
+   ],
+   "done_at": "2026-11-11"
+  },
+  {
+   "id": "curator-67-kg-walk-hub-penalty#2",
+   "title": "Reached nodes rank by their walk score per edge, and none outranks the best text matches by mass alone",
+   "question": "Reached nodes rank by their walk score per edge, and none outranks the best text matches by mass alone",
+   "base": "2e9818badb6c83bd5bb666513fd213bbedeb385e",
+   "commits": [
+    "9792144f2393dd958214eadec1f33bd43bc5b3fa"
+   ],
+   "files": [
+    "evo_agents/kg/ppr.py",
+    "tests/kg/test_walk.py"
+   ],
+   "done_at": "2026-11-08"
+  },
+  {
+   "id": "curator-63-kg-search-shared-names#2",
+   "title": "Measure on the tune split before merging",
+   "question": "Measure on the tune split before merging",
+   "base": "f5258a2f60cbbc57bc84ac5a64dfa572466ee507",
+   "commits": [
+    "7a0dd957a73732a073dbdcd636d9a6a046a3b3c5"
+   ],
+   "files": [
+    "docs/workers.md",
+    "evo_agents/worker/daemon.py",
+    "evo_agents/worker/selfupdate/detached.py",
+    "evo_agents/worker/selfupdate/updater.py",
+    "tests/worker/test_self_update.py"
+   ],
+   "done_at": "2026-11-06"
+  },
+  {
+   "id": "hub-ideas-from-orca#1",
+   "title": "Worker dọn worktree không mất việc chưa push",
+   "question": "Worker dọn worktree không mất việc chưa push",
+   "base": "cdd13287128d7a98a56d5c376562541b86b4e85f",
+   "commits": [
+    "a1ff11636d1bbe6810c2da71034190097b36fead",
+    "5e4a40663d9622a0061074a2e8f773f14a620207"
+   ],
+   "files": [
+    "docs/workers.md",
+    "evo_agents/worker/cli/__init__.py",
+    "evo_agents/worker/daemon_cleanup.py",
+    "evo_agents/worker/gitops.py",
+    "tests/worker/test_worktree_gc.py"
+   ],
+   "done_at": "2026-11-30"
+  },
+  {
+   "id": "curator-83-kg-query-default-tool#1",
+   "title": "Accept a bare query and short tool names in kg query",
+   "question": "Accept a bare query and short tool names in kg query",
+   "base": "f288752c7cd285cd086bf1c661df63b9f24f29c8",
+   "commits": [
+    "800b47ca97c1dda6b9cff3f40afa1339b280be15"
+   ],
+   "files": [
+    "docs/kg-setup.md",
+    "evo_agents/kg/cli_graph.py"
+   ],
+   "done_at": "2026-11-20"
+  },
+  {
+   "id": "task-run-cost-floor#3",
+   "title": "Đặt sàn qua API, CLI, hợp đồng và tài liệu",
+   "question": "Đặt sàn qua API, CLI, hợp đồng và tài liệu",
+   "base": "5f995520d283c4527cc6bc1fe80154d914ebf1cf",
+   "commits": [
+    "4c70327c9a4b8b9f91af0a59e723a6a925958e26",
+    "5388e29ff77e675f859eec99a4e32c1e1557b2ed"
+   ],
+   "files": [
+    "docs/hub.md",
+    "docs/plugins.md",
+    "evo_agents/hub/cli_plugin_agent_types.py",
+    "evo_agents/hub/server/agent_types.py",
+    "tests/hub/test_cli_plugin_agent_types.py"
+   ],
+   "done_at": "2026-11-19"
+  },
+  {
+   "id": "events-out-in-seconds#5",
+   "title": "Compose có profile bus, tài liệu bật broker và Redis",
+   "question": "Compose có profile bus, tài liệu bật broker và Redis",
+   "base": "d58ba58c581b8036f5749193f70530e6c4a9ee9a",
+   "commits": [
+    "e741a9a19ab34edfe448d3b8a910b718af747ce0"
+   ],
+   "files": [
+    "deploy/hub/.env.example",
+    "deploy/hub/docker-compose.yml",
+    "docs/hub-deployment.md",
+    "docs/hub.md"
+   ],
+   "done_at": "2026-11-09"
+  },
+  {
+   "id": "events-out-in-seconds#3",
+   "title": "Agent đánh thức nhau qua bus, kể cả khác tiến trình api",
+   "question": "Agent đánh thức nhau qua bus, kể cả khác tiến trình api",
+   "base": "4961b833d82af69ca8311184f59db5a71ebfe7f0",
+   "commits": [
+    "a8c4f8235c51cf15235479ddd8281a098e5d3abd"
+   ],
+   "files": [
+    "docs/hub.md",
+    "evo_agents/hub/server/app.py",
+    "evo_agents/hub/server/chat_store.py",
+    "evo_agents/hub/server/listen.py",
+    "evo_agents/hub/server/run_state.py",
+    "evo_agents/hub/server/system_traces.py"
+   ],
+   "done_at": "2026-11-09"
+  },
+  {
+   "id": "curator-86-kg-entity-sources-word-gate#s1",
+   "title": "Add the entity_words setting, off by default",
+   "question": "Add the entity_words setting, off by default",
+   "base": "bbd391341f724790cb84bdde1ed73229ddffcae2",
+   "commits": [
+    "0cd0f853e6cbeec177b1d08d5b6cad71fd9b09c1"
+   ],
+   "files": [
+    "evo_agents/kg/cli_bench.py",
+    "evo_agents/kg/search.py",
+    "evo_agents/kg/serve_search.py",
+    "evo_agents/kg/serve_walk.py",
+    "evo_agents/kg/settings.py",
+    "evo_agents/kg/snapshot_search.py",
+    "tests/kg/test_entity_results.py",
+    "tests/kg/test_settings.py"
+   ],
+   "done_at": "2026-11-24"
+  },
+  {
+   "id": "hub-kg-packages#5",
+   "title": "Build và nguồn của hub chạy bằng class",
+   "question": "Build và nguồn của hub chạy bằng class",
+   "base": "1cbb99512c15d5eb23f67d3370361a450e98e473",
+   "commits": [
+    "40eccf6eb548f3924252b56c3af7a0e8748a8c71",
+    "6803a836f8b0f019b151239e272f31a614665ca8",
+    "2cf260e60a90a89f46662b98ea057ae18356cc30",
+    "b70dd71d0a6d3e20473dcb63f6aa14517da51229"
+   ],
+   "files": [
+    "evo_agents/hub/kg/build/build.py",
+    "evo_agents/hub/kg/build/queue.py",
+    ".gitignore",
+    "evo_agents/hub/kg/build/entity_relay.py",
+    "evo_agents/hub/kg/sources/plugins.py",
+    "tests/hub/test_kg_branches.py",
+    "tests/hub/test_kg_entity_relay.py"
+   ],
+   "done_at": "2026-12-01"
+  },
+  {
+   "id": "task-run-cost-floor#2",
+   "title": "Giao run của agent type theo sàn và giữ chỗ",
+   "question": "Giao run của agent type theo sàn và giữ chỗ",
+   "base": "e33528e9facbab23fd372e25cd4e1da564be0164",
+   "commits": [
+    "d6d25f69d496ade94f2bf629fcb3c9c8bedb8961",
+    "5f995520d283c4527cc6bc1fe80154d914ebf1cf"
+   ],
+   "files": [
+    "evo_agents/hub/question_runs.py",
+    "evo_agents/hub/server/agent_types.py",
+    "evo_agents/hub/server/question_dispatch.py",
+    "evo_agents/hub/server/task_dispatch.py",
+    "evo_agents/hub/task_runs.py",
+    "tests/hub/test_question_runs.py",
+    "tests/hub/test_runs_model.py",
+    "tests/hub/test_srs_auto_review.py",
+    "tests/hub/test_task_runs.py"
+   ],
+   "done_at": "2026-11-19"
+  },
+  {
+   "id": "worker-machine-health#2",
+   "title": "Daemon gửi CPU, RAM, tổng disk và khoá máy",
+   "question": "Daemon gửi CPU, RAM, tổng disk và khoá máy",
+   "base": "fd68f380034c571afc94b0778cbe43f1bc7eaed2",
+   "commits": [
+    "9246ff03dbe084b496e245cfae11d6ceb273d995"
+   ],
+   "files": [
+    "evo_agents/worker/daemon.py",
+    "evo_agents/worker/daemon_claims.py",
+    "evo_agents/worker/daemon_heartbeat.py",
+    "evo_agents/worker/health.py"
+   ],
+   "done_at": "2026-12-01"
+  },
+  {
+   "id": "runs-survive-bad-machines#6",
+   "title": "Postgres của hub hết deadlock và vòng insert trùng",
+   "question": "Postgres của hub hết deadlock và vòng insert trùng",
+   "base": "24725f315ff7a3e1bae6d1a03ced8cf4e0b28148",
+   "commits": [
+    "640d055fd29d61909fe76806fb70f5d746a4ce62"
+   ],
+   "files": [
+    "docs/hub.md",
+    "evo_agents/hub/db.py",
+    "evo_agents/hub/server/runs/repository/run_events.py",
+    "evo_agents/hub/server/runs/service/claims.py",
+    "evo_agents/hub/server/runs/service/dispatch.py",
+    "evo_agents/hub/server/runs/service/reports.py",
+    "evo_agents/hub/spend_store.py",
+    "tests/hub/test_pool_holders.py"
+   ],
+   "done_at": "2026-12-02"
+  },
+  {
+   "id": "runs-survive-bad-machines#1",
+   "title": "Migration cộng thêm bảng outage của remote",
+   "question": "Migration cộng thêm bảng outage của remote",
+   "base": "662a35199960baf4c364652a1ca2aa89b7b8adf9",
+   "commits": [
+    "69ec00e49bf1d9a8895fe1aadb3b14e2aa60b072"
+   ],
+   "files": [
+    "evo_agents/hub/tables.py",
+    "evo_agents/hub/tables_workers.py",
+    "tests/hub/test_migrate.py",
+    "tests/hub/test_schema_metadata.py"
+   ],
+   "done_at": "2026-12-02"
+  },
+  {
+   "id": "kg-hub-serve-latency-2#2",
+   "title": "Rank without a Python loop per candidate",
+   "question": "Rank without a Python loop per candidate",
+   "base": "2c122d58d88c1cd53fa3af54fd02c867258f2d05",
+   "commits": [
+    "1918150da791ea39d84c56c0e0fe937dee313b74",
+    "9d5fd063242e60cfde48a26e8ff3276ccee91abc"
+   ],
+   "files": [
+    "evo_agents/kg/ppr.py",
+    "evo_agents/kg/snapshot.py",
+    "evo_agents/kg/snapshot_carry.py",
+    "tests/kg/test_snapshot_fast.py",
+    "tests/kg/test_walk.py"
+   ],
+   "done_at": "2026-11-30"
+  }
+ ],
+ "tasks": [
+  {
+   "bench": "lift",
+   "id": "agent-centric-run-page#4",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.2857,
+    "recall@10": 0.5714,
+    "precision": 0.5,
+    "all_files@5": 0.0,
+    "answered": 8
+   },
+   "answer": [
+    "web/src/components/runs/run-timeline.tsx",
+    "web/src/components/runs/run-detail.tsx",
+    "web/src/components/runs/run-model.ts",
+    "web/src/components/runs/run-tasks.ts",
+    "web/messages/en.json",
+    "web/messages/vi.json",
+    "web/src/components/runs/use-run-agents.ts",
+    "web/src/components/runs/run-panels.test.tsx"
+   ],
+   "tools": {
+    "total": 8,
+    "grep_read": 7,
+    "kg": 0,
+    "by_name": {
+     "Bash": 1,
+     "Grep": 5,
+     "Read": 2
+    }
+   },
+   "usage": {
+    "input": 12,
+    "cache_read": 59639,
+    "cache_write": 10922,
+    "output": 1660
+   },
+   "cost_usd": 0.07224,
+   "turns": 9,
+   "seconds": 17.7,
+   "stop": "success",
+   "tokens": 72233,
+   "ms": 17700.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 436
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "agent-centric-run-page#4",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare-rerun",
+   "metrics": {
+    "recall@5": 0.2857,
+    "recall@10": 0.5714,
+    "precision": 0.5,
+    "all_files@5": 0.0,
+    "answered": 8
+   },
+   "answer": [
+    "web/src/components/runs/run-timeline.tsx",
+    "web/src/components/runs/run-detail.tsx",
+    "web/src/components/runs/run-tasks.ts",
+    "web/src/components/runs/use-run-agents.ts",
+    "web/src/components/runs/run-model.ts",
+    "web/messages/en.json",
+    "web/messages/vi.json",
+    "web/src/components/runs/run-panels.test.tsx"
+   ],
+   "tools": {
+    "total": 7,
+    "grep_read": 6,
+    "kg": 0,
+    "by_name": {
+     "Bash": 1,
+     "Grep": 5,
+     "Read": 1
+    }
+   },
+   "usage": {
+    "input": 10,
+    "cache_read": 49449,
+    "cache_write": 7401,
+    "output": 1222
+   },
+   "cost_usd": 0.051734,
+   "turns": 8,
+   "seconds": 14.1,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 58082,
+   "ms": 14100.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 449
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "agent-centric-run-page#4",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.2857,
+    "recall@10": 0.5714,
+    "precision": 0.4444,
+    "all_files@5": 0.0,
+    "answered": 9
+   },
+   "answer": [
+    "web/src/components/runs/run-timeline.tsx",
+    "web/src/components/runs/run-model.ts",
+    "web/src/components/runs/run-detail.tsx",
+    "web/src/components/runs/run-tasks.ts",
+    "web/messages/en.json",
+    "web/messages/vi.json",
+    "web/src/components/runs/run-panels.test.tsx",
+    "web/src/components/runs/run-model.test.ts",
+    "web/src/components/runs/use-run-agents.ts"
+   ],
+   "tools": {
+    "total": 8,
+    "grep_read": 5,
+    "kg": 0,
+    "by_name": {
+     "Bash": 3,
+     "Grep": 4,
+     "Read": 1
+    }
+   },
+   "usage": {
+    "input": 14,
+    "cache_read": 78713,
+    "cache_write": 16300,
+    "output": 1571
+   },
+   "cost_usd": 0.096681,
+   "turns": 9,
+   "seconds": 23.5,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 96598,
+   "ms": 23500.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 1880,
+    "cgroup_anon_mb": 1260
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "code-quality-upgrade#7",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.75,
+    "recall@10": 0.75,
+    "precision": 0.5,
+    "all_files@5": 0.0,
+    "answered": 6
+   },
+   "answer": [
+    "pyproject.toml",
+    "docs/structure.md",
+    "CONTRIBUTING.md",
+    "AGENTS.md",
+    "tests/test_structure.py",
+    ".github/workflows/ci.yml"
+   ],
+   "tools": {
+    "total": 3,
+    "grep_read": 0,
+    "kg": 0,
+    "by_name": {
+     "Bash": 3
+    }
+   },
+   "usage": {
+    "input": 8,
+    "cache_read": 32170,
+    "cache_write": 6965,
+    "output": 692
+   },
+   "cost_usd": 0.04123,
+   "turns": 4,
+   "seconds": 11.9,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 39835,
+   "ms": 11900.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 378
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "code-quality-upgrade#7",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "precision": 0.6667,
+    "all_files@5": 1.0,
+    "answered": 6
+   },
+   "answer": [
+    "pyproject.toml",
+    "tests/structure.py",
+    "tests/test_structure.py",
+    "docs/structure.md",
+    "tests/structure_baseline.json",
+    ".github/workflows/ci.yml"
+   ],
+   "tools": {
+    "total": 4,
+    "grep_read": 0,
+    "kg": 0,
+    "by_name": {
+     "Bash": 4
+    }
+   },
+   "usage": {
+    "input": 10,
+    "cache_read": 55195,
+    "cache_write": 7607,
+    "output": 1072
+   },
+   "cost_usd": 0.052207,
+   "turns": 5,
+   "seconds": 18.7,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 63884,
+   "ms": 18700.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 1543,
+    "cgroup_anon_mb": 1113
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "creative-flow-skills-enterprise#1",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "precision": 0.0,
+    "all_files@5": 0.0,
+    "answered": 10
+   },
+   "answer": [
+    "evo_agents/hub/server/runs/service/run_specs.py",
+    "evo_agents/hub/server/runs/service/claims.py",
+    "evo_agents/worker/runner/author.py",
+    "evo_agents/hub/server/runs/models/spec.py",
+    "evo_agents/worker/runtimes/claude_home.py",
+    "evo_agents/worker/runner/agent.py",
+    "evo_agents/hub/server/runs/models/run_parts.py",
+    "evo_agents/hub/server/runs/service/profiles.py",
+    "evo_agents/worker/packs.py",
+    "evo_agents/worker/runtimes/profiles.py"
+   ],
+   "tools": {
+    "total": 8,
+    "grep_read": 8,
+    "kg": 0,
+    "by_name": {
+     "Grep": 8
+    }
+   },
+   "usage": {
+    "input": 14,
+    "cache_read": 85231,
+    "cache_write": 13225,
+    "output": 1713
+   },
+   "cost_usd": 0.087104,
+   "turns": 9,
+   "seconds": 20.0,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 100183,
+   "ms": 20000.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 385
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "creative-flow-skills-enterprise#1",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.1667,
+    "recall@10": 0.1667,
+    "precision": 0.1,
+    "all_files@5": 0.0,
+    "answered": 10
+   },
+   "answer": [
+    "evo_agents/worker/runtimes/claude_home.py",
+    "evo_agents/worker/runtimes/profiles.py",
+    "evo_agents/worker/packs.py",
+    "evo_agents/worker/skill_sync_loop.py",
+    "evo_agents/hub/server/skills.py",
+    "evo_agents/hub/skill_sync.py",
+    "evo_agents/worker/adapter.py",
+    "evo_agents/plugins/agent_packs.py",
+    "evo_agents/worker/runtimes/codex.py",
+    "evo_agents/hub/skills.py"
+   ],
+   "tools": {
+    "total": 4,
+    "grep_read": 3,
+    "kg": 1,
+    "by_name": {
+     "Grep": 3,
+     "mcp__kg__kg_search": 1
+    }
+   },
+   "usage": {
+    "input": 6,
+    "cache_read": 30573,
+    "cache_write": 6563,
+    "output": 1142
+   },
+   "cost_usd": 0.043799,
+   "turns": 5,
+   "seconds": 22.1,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 38284,
+   "ms": 22100.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 2056,
+    "cgroup_anon_mb": 1333
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "curator-63-kg-search-shared-names#2",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "precision": 0.0,
+    "all_files@5": 0.0,
+    "answered": 4
+   },
+   "answer": [
+    "plugins/evo-hub/skills/answering-curator-proposals/SKILL.md",
+    "evo_agents/kg/search.py",
+    "docs/kg-eval.md",
+    "tests/kg/test_rank.py"
+   ],
+   "tools": {
+    "total": 5,
+    "grep_read": 5,
+    "kg": 0,
+    "by_name": {
+     "Grep": 4,
+     "Read": 1
+    }
+   },
+   "usage": {
+    "input": 10,
+    "cache_read": 43543,
+    "cache_write": 8089,
+    "output": 1067
+   },
+   "cost_usd": 0.051755,
+   "turns": 6,
+   "seconds": 14.4,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 52709,
+   "ms": 14400.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 385
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "curator-63-kg-search-shared-names#2",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "precision": 0.0,
+    "all_files@5": 0.0,
+    "answered": 8
+   },
+   "answer": [
+    "evo_agents/hub/server/kg_optimize.py",
+    "evo_agents/hub/server/kg_health.py",
+    "evo_agents/hub/kg_optimize.py",
+    "evo_agents/kg/evaluate.py",
+    "evo_agents/hub/kg_eval_set_cli.py",
+    "docs/kg-eval.md",
+    "plugins/evo-hub/skills/answering-curator-proposals/SKILL.md",
+    "evo_agents/kg/bench/curator.py"
+   ],
+   "tools": {
+    "total": 16,
+    "grep_read": 13,
+    "kg": 1,
+    "by_name": {
+     "Glob": 2,
+     "Grep": 12,
+     "Read": 1,
+     "mcp__kg__kg_search": 1
+    }
+   },
+   "usage": {
+    "input": 22,
+    "cache_read": 148262,
+    "cache_write": 10258,
+    "output": 2816
+   },
+   "cost_usd": 0.098888,
+   "turns": 17,
+   "seconds": 38.0,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 161358,
+   "ms": 38000.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 1610,
+    "cgroup_anon_mb": 1098
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "curator-67-kg-walk-hub-penalty#2",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "precision": 0.3333,
+    "all_files@5": 0.0,
+    "answered": 3
+   },
+   "answer": [
+    "evo_agents/kg/ppr.py",
+    "evo_agents/kg/serve_walk.py",
+    "evo_agents/kg/search.py"
+   ],
+   "tools": {
+    "total": 6,
+    "grep_read": 6,
+    "kg": 0,
+    "by_name": {
+     "Grep": 4,
+     "Read": 2
+    }
+   },
+   "usage": {
+    "input": 14,
+    "cache_read": 87926,
+    "cache_write": 13424,
+    "output": 1267
+   },
+   "cost_usd": 0.083979,
+   "turns": 7,
+   "seconds": 21.0,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 102631,
+   "ms": 21000.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 386
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "curator-67-kg-walk-hub-penalty#2",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "precision": 0.5,
+    "all_files@5": 1.0,
+    "answered": 4
+   },
+   "answer": [
+    "evo_agents/kg/ppr.py",
+    "evo_agents/kg/serve_walk.py",
+    "tests/kg/test_walk.py",
+    "evo_agents/kg/serve_search.py"
+   ],
+   "tools": {
+    "total": 5,
+    "grep_read": 5,
+    "kg": 0,
+    "by_name": {
+     "Grep": 4,
+     "Read": 1
+    }
+   },
+   "usage": {
+    "input": 10,
+    "cache_read": 56048,
+    "cache_write": 14183,
+    "output": 861
+   },
+   "cost_usd": 0.076572,
+   "turns": 6,
+   "seconds": 16.5,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 71102,
+   "ms": 16500.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 1700,
+    "cgroup_anon_mb": 1152
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "curator-67-kg-walk-hub-penalty#3",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "precision": 0.1667,
+    "all_files@5": 0.0,
+    "answered": 6
+   },
+   "answer": [
+    "evo_agents/kg/ppr.py",
+    "evo_agents/kg/serve_walk.py",
+    "evo_agents/kg/settings.py",
+    "evo_agents/kg/bench/run.py",
+    "evo_agents/kg/cli_bench.py",
+    "evo_agents/kg/evaluate.py"
+   ],
+   "tools": {
+    "total": 8,
+    "grep_read": 6,
+    "kg": 0,
+    "by_name": {
+     "Bash": 2,
+     "Grep": 6
+    }
+   },
+   "usage": {
+    "input": 14,
+    "cache_read": 66039,
+    "cache_write": 10255,
+    "output": 1597
+   },
+   "cost_usd": 0.070226,
+   "turns": 9,
+   "seconds": 23.4,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 77905,
+   "ms": 23400.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 388
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "curator-67-kg-walk-hub-penalty#3",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare-rerun",
+   "metrics": {
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "precision": 0.2,
+    "all_files@5": 0.0,
+    "answered": 5
+   },
+   "answer": [
+    "evo_agents/kg/ppr.py",
+    "evo_agents/kg/settings.py",
+    "evo_agents/kg/bench/curator.py",
+    "evo_agents/kg/bench/run.py",
+    "evo_agents/kg/serve_walk.py"
+   ],
+   "tools": {
+    "total": 7,
+    "grep_read": 2,
+    "kg": 0,
+    "by_name": {
+     "Bash": 5,
+     "Grep": 2
+    }
+   },
+   "usage": {
+    "input": 16,
+    "cache_read": 88996,
+    "cache_write": 9055,
+    "output": 1677
+   },
+   "cost_usd": 0.070821,
+   "turns": 8,
+   "seconds": 24.0,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 99744,
+   "ms": 24000.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 397
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "curator-67-kg-walk-hub-penalty#3",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "precision": 0.1667,
+    "all_files@5": 0.0,
+    "answered": 6
+   },
+   "answer": [
+    "evo_agents/kg/ppr.py",
+    "evo_agents/kg/bench/run.py",
+    "evo_agents/kg/bench/compare.py",
+    "evo_agents/kg/bench/curator.py",
+    "evo_agents/kg/settings.py",
+    "evo_agents/kg/cli_bench.py"
+   ],
+   "tools": {
+    "total": 8,
+    "grep_read": 4,
+    "kg": 1,
+    "by_name": {
+     "Bash": 3,
+     "Grep": 3,
+     "Read": 1,
+     "mcp__kg__kg_search": 1
+    }
+   },
+   "usage": {
+    "input": 12,
+    "cache_read": 76066,
+    "cache_write": 11289,
+    "output": 1314
+   },
+   "cost_usd": 0.073533,
+   "turns": 9,
+   "seconds": 23.7,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 88681,
+   "ms": 23700.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 1692,
+    "cgroup_anon_mb": 1171
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "curator-83-kg-query-default-tool#1",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "precision": 0.2,
+    "all_files@5": 0.0,
+    "answered": 5
+   },
+   "answer": [
+    "evo_agents/kg/cli_graph.py",
+    "tests/hub/golden/cli-contract.json",
+    "tests/kg/test_thin_client.py",
+    "docs/hub.md",
+    "docs/getting-started.md"
+   ],
+   "tools": {
+    "total": 8,
+    "grep_read": 6,
+    "kg": 0,
+    "by_name": {
+     "Bash": 1,
+     "Glob": 1,
+     "Grep": 4,
+     "Read": 2
+    }
+   },
+   "usage": {
+    "input": 14,
+    "cache_read": 65353,
+    "cache_write": 8690,
+    "output": 1349
+   },
+   "cost_usd": 0.061349,
+   "turns": 9,
+   "seconds": 15.8,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 75406,
+   "ms": 15800.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 442
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "curator-83-kg-query-default-tool#1",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "precision": 0.3333,
+    "all_files@5": 0.0,
+    "answered": 3
+   },
+   "answer": [
+    "evo_agents/kg/cli_graph.py",
+    "docs/kg.md",
+    "tests/kg/test_thin_client.py"
+   ],
+   "tools": {
+    "total": 7,
+    "grep_read": 7,
+    "kg": 0,
+    "by_name": {
+     "Grep": 5,
+     "Read": 2
+    }
+   },
+   "usage": {
+    "input": 12,
+    "cache_read": 70178,
+    "cache_write": 9364,
+    "output": 1369
+   },
+   "cost_usd": 0.065206,
+   "turns": 8,
+   "seconds": 21.3,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 80923,
+   "ms": 21300.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 1860,
+    "cgroup_anon_mb": 1214
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "curator-86-kg-entity-sources-word-gate#s1",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "precision": 0.8,
+    "all_files@5": 0.0,
+    "answered": 5
+   },
+   "answer": [
+    "evo_agents/kg/settings.py",
+    "docs/kg-strategies.md",
+    "evo_agents/kg/search.py",
+    "evo_agents/kg/snapshot_search.py",
+    "evo_agents/kg/serve_search.py"
+   ],
+   "tools": {
+    "total": 8,
+    "grep_read": 7,
+    "kg": 0,
+    "by_name": {
+     "Bash": 1,
+     "Grep": 6,
+     "Read": 1
+    }
+   },
+   "usage": {
+    "input": 16,
+    "cache_read": 81407,
+    "cache_write": 12155,
+    "output": 1427
+   },
+   "cost_usd": 0.079203,
+   "turns": 9,
+   "seconds": 18.5,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 95005,
+   "ms": 18500.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 386
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "curator-86-kg-entity-sources-word-gate#s1",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.25,
+    "recall@10": 0.25,
+    "precision": 0.5,
+    "all_files@5": 0.0,
+    "answered": 4
+   },
+   "answer": [
+    "evo_agents/kg/settings.py",
+    "docs/kg-strategies.md",
+    "evo_agents/kg/cli_bench.py",
+    "tests/kg/test_entity_code_search.py"
+   ],
+   "tools": {
+    "total": 7,
+    "grep_read": 7,
+    "kg": 0,
+    "by_name": {
+     "Grep": 6,
+     "Read": 1
+    }
+   },
+   "usage": {
+    "input": 14,
+    "cache_read": 81545,
+    "cache_write": 10859,
+    "output": 1319
+   },
+   "cost_usd": 0.072963,
+   "turns": 8,
+   "seconds": 24.1,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 93737,
+   "ms": 24100.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 1896,
+    "cgroup_anon_mb": 1223
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "events-out-in-seconds#3",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.3333,
+    "recall@10": 0.5,
+    "precision": 0.3333,
+    "all_files@5": 0.0,
+    "answered": 9
+   },
+   "answer": [
+    "evo_agents/hub/bus.py",
+    "evo_agents/hub/server/run_state.py",
+    "evo_agents/hub/server/listen.py",
+    "evo_agents/hub/deliverer.py",
+    "evo_agents/hub/server/runs/service/claims.py",
+    "evo_agents/hub/server/run_events.py",
+    "evo_agents/hub/config.py",
+    "docs/hub.md",
+    "tests/hub/test_event_bus.py"
+   ],
+   "tools": {
+    "total": 7,
+    "grep_read": 1,
+    "kg": 0,
+    "by_name": {
+     "Bash": 6,
+     "Grep": 1
+    }
+   },
+   "usage": {
+    "input": 16,
+    "cache_read": 88760,
+    "cache_write": 13780,
+    "output": 1560
+   },
+   "cost_usd": 0.088504,
+   "turns": 8,
+   "seconds": 20.1,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 104116,
+   "ms": 20100.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 385
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "events-out-in-seconds#3",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.3333,
+    "recall@10": 0.8333,
+    "precision": 0.5,
+    "all_files@5": 0.0,
+    "answered": 10
+   },
+   "answer": [
+    "evo_agents/hub/bus.py",
+    "evo_agents/hub/deliverer.py",
+    "evo_agents/hub/server/run_state.py",
+    "evo_agents/hub/server/listen.py",
+    "evo_agents/hub/server/runs/service/claims.py",
+    "evo_agents/hub/server/chat_store.py",
+    "evo_agents/hub/server/run_waits.py",
+    "evo_agents/hub/server/app.py",
+    "evo_agents/hub/config.py",
+    "docs/hub.md"
+   ],
+   "tools": {
+    "total": 15,
+    "grep_read": 15,
+    "kg": 0,
+    "by_name": {
+     "Grep": 12,
+     "Read": 3
+    }
+   },
+   "usage": {
+    "input": 24,
+    "cache_read": 235307,
+    "cache_write": 24349,
+    "output": 3502
+   },
+   "cost_usd": 0.179525,
+   "turns": 16,
+   "seconds": 41.0,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 263182,
+   "ms": 41000.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 1693,
+    "cgroup_anon_mb": 1148
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "events-out-in-seconds#5",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "precision": 0.6667,
+    "all_files@5": 1.0,
+    "answered": 6
+   },
+   "answer": [
+    "deploy/hub/docker-compose.yml",
+    "deploy/hub/.env.example",
+    "docs/hub-deployment.md",
+    "docs/hub.md",
+    "deploy/hub/docker-compose.single.yml",
+    "deploy/hub/single.env.example"
+   ],
+   "tools": {
+    "total": 3,
+    "grep_read": 0,
+    "kg": 0,
+    "by_name": {
+     "Bash": 3
+    }
+   },
+   "usage": {
+    "input": 8,
+    "cache_read": 32551,
+    "cache_write": 6615,
+    "output": 473
+   },
+   "cost_usd": 0.037716,
+   "turns": 4,
+   "seconds": 10.3,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 39647,
+   "ms": 10300.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 376
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "events-out-in-seconds#5",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "precision": 0.5714,
+    "all_files@5": 1.0,
+    "answered": 7
+   },
+   "answer": [
+    "deploy/hub/docker-compose.yml",
+    "deploy/hub/.env.example",
+    "docs/hub-deployment.md",
+    "tests/hub/test_compose.py",
+    "docs/hub.md",
+    "deploy/hub/docker-compose.dev.yml",
+    "deploy/hub/single.env.example"
+   ],
+   "tools": {
+    "total": 3,
+    "grep_read": 0,
+    "kg": 0,
+    "by_name": {
+     "Bash": 3
+    }
+   },
+   "usage": {
+    "input": 8,
+    "cache_read": 42117,
+    "cache_write": 5755,
+    "output": 867
+   },
+   "cost_usd": 0.040129,
+   "turns": 4,
+   "seconds": 18.8,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 48747,
+   "ms": 18800.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 1704,
+    "cgroup_anon_mb": 1133
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "hub-ideas-from-orca#1",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.4,
+    "recall@10": 0.6,
+    "precision": 0.5,
+    "all_files@5": 0.0,
+    "answered": 6
+   },
+   "answer": [
+    "evo_agents/worker/daemon_cleanup.py",
+    "evo_agents/worker/gitops.py",
+    "evo_agents/worker/daemon_leftovers.py",
+    "evo_agents/worker/git_replay.py",
+    "evo_agents/worker/daemon.py",
+    "docs/workers.md"
+   ],
+   "tools": {
+    "total": 4,
+    "grep_read": 4,
+    "kg": 0,
+    "by_name": {
+     "Grep": 4
+    }
+   },
+   "usage": {
+    "input": 8,
+    "cache_read": 32193,
+    "cache_write": 7078,
+    "output": 722
+   },
+   "cost_usd": 0.041987,
+   "turns": 5,
+   "seconds": 12.9,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 40001,
+   "ms": 12900.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 367
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "hub-ideas-from-orca#1",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.4,
+    "recall@10": 0.8,
+    "precision": 0.5,
+    "all_files@5": 0.0,
+    "answered": 8
+   },
+   "answer": [
+    "evo_agents/worker/daemon_cleanup.py",
+    "evo_agents/worker/gitops.py",
+    "evo_agents/worker/daemon.py",
+    "evo_agents/worker/runner/branch_work.py",
+    "evo_agents/worker/orphans.py",
+    "tests/worker/test_worktree_gc.py",
+    "tests/worker/test_unpushed.py",
+    "docs/workers.md"
+   ],
+   "tools": {
+    "total": 3,
+    "grep_read": 3,
+    "kg": 0,
+    "by_name": {
+     "Grep": 3
+    }
+   },
+   "usage": {
+    "input": 8,
+    "cache_read": 42773,
+    "cache_write": 6311,
+    "output": 558
+   },
+   "cost_usd": 0.039395,
+   "turns": 4,
+   "seconds": 18.5,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 49650,
+   "ms": 18500.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 2110,
+    "cgroup_anon_mb": 1287
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "hub-kg-packages#5",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.2857,
+    "recall@10": 0.4286,
+    "precision": 0.3333,
+    "all_files@5": 0.0,
+    "answered": 9
+   },
+   "answer": [
+    "evo_agents/hub/kg/build/build.py",
+    "evo_agents/hub/kg/sources/plugins.py",
+    "evo_agents/hub/kg/sources/problems.py",
+    "evo_agents/hub/kg/sources/opportunities.py",
+    "evo_agents/hub/kg/sources/decisions.py",
+    "evo_agents/hub/kg/sources/uploads.py",
+    "evo_agents/hub/kg/build/queue.py",
+    "evo_agents/hub/server/runs/service/build_now.py",
+    "evo_agents/hub/server/build_now.py"
+   ],
+   "tools": {
+    "total": 2,
+    "grep_read": 0,
+    "kg": 0,
+    "by_name": {
+     "Bash": 2
+    }
+   },
+   "usage": {
+    "input": 6,
+    "cache_read": 22548,
+    "cache_write": 8469,
+    "output": 546
+   },
+   "cost_usd": 0.043858,
+   "turns": 3,
+   "seconds": 9.3,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 31569,
+   "ms": 9300.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 369
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "hub-kg-packages#5",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.2857,
+    "recall@10": 0.4286,
+    "precision": 0.3,
+    "all_files@5": 0.0,
+    "answered": 10
+   },
+   "answer": [
+    "evo_agents/hub/kg/build/build.py",
+    "evo_agents/hub/kg/sources/plugins.py",
+    "evo_agents/hub/worker/kg.py",
+    "evo_agents/hub/kg/sources/problems.py",
+    "evo_agents/hub/kg/sources/decisions.py",
+    "evo_agents/hub/kg/sources/opportunities.py",
+    "evo_agents/hub/kg/sources/uploads.py",
+    "evo_agents/hub/kg/build/queue.py",
+    "evo_agents/hub/worker/upkeep.py",
+    "evo_agents/hub/server/kg_config.py"
+   ],
+   "tools": {
+    "total": 3,
+    "grep_read": 0,
+    "kg": 0,
+    "by_name": {
+     "Bash": 3
+    }
+   },
+   "usage": {
+    "input": 8,
+    "cache_read": 44318,
+    "cache_write": 8239,
+    "output": 918
+   },
+   "cost_usd": 0.051016,
+   "turns": 4,
+   "seconds": 19.9,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 53483,
+   "ms": 19900.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 2113,
+    "cgroup_anon_mb": 1303
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "hub-steward#3",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.1429,
+    "recall@10": 0.1429,
+    "precision": 0.25,
+    "all_files@5": 0.0,
+    "answered": 4
+   },
+   "answer": [
+    "evo_agents/hub/server/agent_asks.py",
+    "evo_agents/hub/chat_runs.py",
+    "evo_agents/hub/server/work_chats.py",
+    "evo_agents/hub/server/run_waits.py"
+   ],
+   "tools": {
+    "total": 14,
+    "grep_read": 12,
+    "kg": 0,
+    "by_name": {
+     "Bash": 2,
+     "Grep": 11,
+     "Read": 1
+    }
+   },
+   "usage": {
+    "input": 26,
+    "cache_read": 169359,
+    "cache_write": 20505,
+    "output": 2946
+   },
+   "cost_usd": 0.145404,
+   "turns": 15,
+   "seconds": 30.0,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 192836,
+   "ms": 30000.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 392
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "hub-steward#3",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.1429,
+    "recall@10": 0.1429,
+    "precision": 0.1667,
+    "all_files@5": 0.0,
+    "answered": 6
+   },
+   "answer": [
+    "evo_agents/hub/server/runs/service/overlap.py",
+    "evo_agents/hub/overlap.py",
+    "evo_agents/hub/server/run_waits.py",
+    "evo_agents/hub/server/runs/service/queue_fit.py",
+    "evo_agents/hub/server/run_reaper.py",
+    "evo_agents/hub/server/decision_resume.py"
+   ],
+   "tools": {
+    "total": 9,
+    "grep_read": 9,
+    "kg": 0,
+    "by_name": {
+     "Grep": 6,
+     "Read": 3
+    }
+   },
+   "usage": {
+    "input": 16,
+    "cache_read": 106814,
+    "cache_write": 14180,
+    "output": 2060
+   },
+   "cost_usd": 0.098715,
+   "turns": 10,
+   "seconds": 30.3,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 123070,
+   "ms": 30300.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 1730,
+    "cgroup_anon_mb": 1208
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-data-profile-curator#8",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "precision": 0.0,
+    "all_files@5": 0.0,
+    "answered": 7
+   },
+   "answer": [
+    "evo_agents/__init__.py",
+    "plugins/evo-hub/.claude-plugin/plugin.json",
+    "plugins/evo-kg/.claude-plugin/plugin.json",
+    "plugins/evo-hub/.mcp.json",
+    "plugins/evo-kg/.mcp.json",
+    "plugins/evo-hub/hooks/hooks.json",
+    "plugins/evo-kg/hooks/hooks.json"
+   ],
+   "tools": {
+    "total": 4,
+    "grep_read": 1,
+    "kg": 0,
+    "by_name": {
+     "Bash": 3,
+     "Grep": 1
+    }
+   },
+   "usage": {
+    "input": 8,
+    "cache_read": 31883,
+    "cache_write": 6063,
+    "output": 680
+   },
+   "cost_usd": 0.037445,
+   "turns": 5,
+   "seconds": 10.5,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 38634,
+   "ms": 10500.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 413
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-data-profile-curator#8",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare-rerun",
+   "metrics": {
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "precision": 0.0,
+    "all_files@5": 0.0,
+    "answered": 7
+   },
+   "answer": [
+    "evo_agents/__init__.py",
+    "plugins/evo-kg/.claude-plugin/plugin.json",
+    "plugins/evo-kg/.mcp.json",
+    "plugins/evo-kg/hooks/hooks.json",
+    "plugins/evo-hub/.claude-plugin/plugin.json",
+    "plugins/evo-hub/.mcp.json",
+    "plugins/evo-hub/hooks/hooks.json"
+   ],
+   "tools": {
+    "total": 4,
+    "grep_read": 1,
+    "kg": 0,
+    "by_name": {
+     "Bash": 3,
+     "Grep": 1
+    }
+   },
+   "usage": {
+    "input": 8,
+    "cache_read": 35391,
+    "cache_write": 2326,
+    "output": 619
+   },
+   "cost_usd": 0.022588,
+   "turns": 5,
+   "seconds": 9.4,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 38344,
+   "ms": 9400.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 380
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-data-profile-curator#8",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "precision": 0.0,
+    "all_files@5": 0.0,
+    "answered": 7
+   },
+   "answer": [
+    "evo_agents/__init__.py",
+    "plugins/evo-kg/.claude-plugin/plugin.json",
+    "plugins/evo-hub/.claude-plugin/plugin.json",
+    "plugins/evo-kg/.mcp.json",
+    "plugins/evo-hub/.mcp.json",
+    "plugins/evo-kg/hooks/hooks.json",
+    "plugins/evo-hub/hooks/hooks.json"
+   ],
+   "tools": {
+    "total": 6,
+    "grep_read": 2,
+    "kg": 0,
+    "by_name": {
+     "Bash": 4,
+     "Grep": 2
+    }
+   },
+   "usage": {
+    "input": 10,
+    "cache_read": 56144,
+    "cache_write": 7283,
+    "output": 809
+   },
+   "cost_usd": 0.048471,
+   "turns": 7,
+   "seconds": 17.4,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 64246,
+   "ms": 17400.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 1529,
+    "cgroup_anon_mb": 1101
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-entity-graph#1",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "precision": 0.2,
+    "all_files@5": 0.0,
+    "answered": 10
+   },
+   "answer": [
+    "evo_agents/kg/settings.py",
+    "evo_agents/kg/rank.py",
+    "evo_agents/kg/serve.py",
+    "evo_agents/kg/locate.py",
+    "evo_agents/kg/strategy.py",
+    "evo_agents/kg/store.py",
+    "evo_agents/kg/search.py",
+    "evo_agents/kg/cli_bench.py",
+    "docs/kg-bench.md",
+    "tests/kg/test_settings.py"
+   ],
+   "tools": {
+    "total": 23,
+    "grep_read": 23,
+    "kg": 0,
+    "by_name": {
+     "Grep": 22,
+     "Read": 1
+    }
+   },
+   "usage": {
+    "input": 28,
+    "cache_read": 203838,
+    "cache_write": 18960,
+    "output": 4388
+   },
+   "cost_usd": 0.160544,
+   "turns": 24,
+   "seconds": 35.2,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 227214,
+   "ms": 35200.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 388
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-entity-graph#1",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "precision": 0.25,
+    "all_files@5": 0.0,
+    "answered": 8
+   },
+   "answer": [
+    "evo_agents/kg/settings.py",
+    "evo_agents/kg/rank.py",
+    "evo_agents/kg/store.py",
+    "evo_agents/kg/locate.py",
+    "evo_agents/kg/serve.py",
+    "evo_agents/hub/kg_settings.py",
+    "evo_agents/hub/server/kg_settings.py",
+    "tests/kg/test_rank.py"
+   ],
+   "tools": {
+    "total": 20,
+    "grep_read": 19,
+    "kg": 0,
+    "by_name": {
+     "Glob": 1,
+     "Grep": 17,
+     "Read": 2
+    }
+   },
+   "usage": {
+    "input": 32,
+    "cache_read": 277543,
+    "cache_write": 21208,
+    "output": 4400
+   },
+   "cost_usd": 0.184405,
+   "turns": 21,
+   "seconds": 44.9,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 303183,
+   "ms": 44900.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 1494,
+    "cgroup_anon_mb": 1081
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-entity-graph#2",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.4,
+    "recall@10": 0.4,
+    "precision": 0.2857,
+    "all_files@5": 0.0,
+    "answered": 7
+   },
+   "answer": [
+    "evo_agents/kg/entities.py",
+    "evo_agents/kg/build.py",
+    "evo_agents/kg/pipeline/curation.py",
+    "evo_agents/kg/settings.py",
+    "tests/kg/test_extract_entities.py",
+    "evo_agents/kg/pipeline/link.py",
+    "evo_agents/kg/strategy.py"
+   ],
+   "tools": {
+    "total": 8,
+    "grep_read": 1,
+    "kg": 0,
+    "by_name": {
+     "Bash": 7,
+     "Grep": 1
+    }
+   },
+   "usage": {
+    "input": 18,
+    "cache_read": 107113,
+    "cache_write": 16936,
+    "output": 1203
+   },
+   "cost_usd": 0.101233,
+   "turns": 9,
+   "seconds": 16.5,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 125270,
+   "ms": 16500.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 437
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-entity-graph#2",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare-rerun",
+   "metrics": {
+    "recall@5": 0.4,
+    "recall@10": 0.6,
+    "precision": 0.375,
+    "all_files@5": 0.0,
+    "answered": 8
+   },
+   "answer": [
+    "evo_agents/kg/entities.py",
+    "evo_agents/kg/build.py",
+    "evo_agents/kg/strategy.py",
+    "evo_agents/kg/settings.py",
+    "evo_agents/kg/pipeline/curation.py",
+    "evo_agents/kg/pipeline/link.py",
+    "docs/kg-strategies.md",
+    "tests/kg/test_entities.py"
+   ],
+   "tools": {
+    "total": 11,
+    "grep_read": 10,
+    "kg": 0,
+    "by_name": {
+     "Glob": 1,
+     "Grep": 8,
+     "Read": 2
+    }
+   },
+   "usage": {
+    "input": 16,
+    "cache_read": 99671,
+    "cache_write": 12142,
+    "output": 1623
+   },
+   "cost_usd": 0.084764,
+   "turns": 12,
+   "seconds": 18.0,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 113452,
+   "ms": 18000.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 425
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-entity-graph#2",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.4,
+    "recall@10": 0.6,
+    "precision": 0.4286,
+    "all_files@5": 0.0,
+    "answered": 7
+   },
+   "answer": [
+    "evo_agents/kg/entities.py",
+    "evo_agents/kg/build.py",
+    "evo_agents/kg/pipeline/curation.py",
+    "evo_agents/kg/settings.py",
+    "evo_agents/kg/strategy.py",
+    "tests/kg/test_entities.py",
+    "docs/kg-strategies.md"
+   ],
+   "tools": {
+    "total": 6,
+    "grep_read": 0,
+    "kg": 0,
+    "by_name": {
+     "Bash": 6
+    }
+   },
+   "usage": {
+    "input": 14,
+    "cache_read": 90649,
+    "cache_write": 13218,
+    "output": 1017
+   },
+   "cost_usd": 0.0812,
+   "turns": 7,
+   "seconds": 22.0,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 104898,
+   "ms": 22000.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 1497,
+    "cgroup_anon_mb": 1108
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-entity-relation-view#1",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.3333,
+    "recall@10": 0.3333,
+    "precision": 0.3333,
+    "all_files@5": 0.0,
+    "answered": 6
+   },
+   "answer": [
+    "evo_agents/kg/strategies/lightrag.yaml",
+    "evo_agents/kg/entities.py",
+    "docs/kg-strategies.md",
+    "evo_agents/kg/strategy.py",
+    "tests/kg/test_strategy.py",
+    "tests/kg/test_extract_entities.py"
+   ],
+   "tools": {
+    "total": 8,
+    "grep_read": 3,
+    "kg": 0,
+    "by_name": {
+     "Bash": 5,
+     "Grep": 3
+    }
+   },
+   "usage": {
+    "input": 14,
+    "cache_read": 76604,
+    "cache_write": 12540,
+    "output": 1320
+   },
+   "cost_usd": 0.078709,
+   "turns": 9,
+   "seconds": 19.0,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 90478,
+   "ms": 19000.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 455
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-entity-relation-view#1",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare-rerun",
+   "metrics": {
+    "recall@5": 0.3333,
+    "recall@10": 0.5,
+    "precision": 0.375,
+    "all_files@5": 0.0,
+    "answered": 8
+   },
+   "answer": [
+    "evo_agents/kg/entities.py",
+    "evo_agents/kg/strategies/multi-hop.yaml",
+    "evo_agents/kg/strategy.py",
+    "docs/kg-strategies.md",
+    "evo_agents/kg/strategies/multi-hop-api.yaml",
+    "tests/kg/test_extract_entities.py",
+    "tests/kg/test_strategy.py",
+    "evo_agents/kg/claude_code.py"
+   ],
+   "tools": {
+    "total": 7,
+    "grep_read": 2,
+    "kg": 0,
+    "by_name": {
+     "Bash": 5,
+     "Grep": 2
+    }
+   },
+   "usage": {
+    "input": 14,
+    "cache_read": 81335,
+    "cache_write": 9729,
+    "output": 1097
+   },
+   "cost_usd": 0.066181,
+   "turns": 8,
+   "seconds": 14.8,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 92175,
+   "ms": 14800.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 434
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-entity-relation-view#1",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.3333,
+    "recall@10": 0.5,
+    "precision": 0.375,
+    "all_files@5": 0.0,
+    "answered": 8
+   },
+   "answer": [
+    "evo_agents/kg/strategies/lightrag.yaml",
+    "evo_agents/kg/entities.py",
+    "docs/kg-strategies.md",
+    "evo_agents/kg/strategy.py",
+    "tests/kg/test_strategy.py",
+    "evo_agents/kg/strategies/multi-hop.yaml",
+    "evo_agents/kg/init_run.py",
+    "evo_agents/hub/kg_build.py"
+   ],
+   "tools": {
+    "total": 7,
+    "grep_read": 2,
+    "kg": 1,
+    "by_name": {
+     "Bash": 4,
+     "Grep": 2,
+     "mcp__kg__kg_search": 1
+    }
+   },
+   "usage": {
+    "input": 14,
+    "cache_read": 93200,
+    "cache_write": 11330,
+    "output": 1332
+   },
+   "cost_usd": 0.077308,
+   "turns": 8,
+   "seconds": 20.8,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 105876,
+   "ms": 20800.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 1609,
+    "cgroup_anon_mb": 1142
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-entity-relation-view#3",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "precision": 0.4286,
+    "all_files@5": 0.0,
+    "answered": 7
+   },
+   "answer": [
+    "evo_agents/hub/server/kg_web.py",
+    "evo_agents/hub/kg_web.py",
+    "evo_agents/hub/server/kg_map.py",
+    "evo_agents/hub/kg_map.py",
+    "evo_agents/hub/server/app.py",
+    "evo_agents/hub/openapi.py",
+    "evo_agents/hub/server/kg_entities.py"
+   ],
+   "tools": {
+    "total": 10,
+    "grep_read": 1,
+    "kg": 0,
+    "by_name": {
+     "Bash": 9,
+     "Grep": 1
+    }
+   },
+   "usage": {
+    "input": 22,
+    "cache_read": 131631,
+    "cache_write": 15151,
+    "output": 1451
+   },
+   "cost_usd": 0.101484,
+   "turns": 11,
+   "seconds": 19.1,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 148255,
+   "ms": 19100.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 444
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-entity-relation-view#3",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare-rerun",
+   "metrics": {
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "precision": 0.4286,
+    "all_files@5": 0.0,
+    "answered": 7
+   },
+   "answer": [
+    "evo_agents/hub/server/kg_map.py",
+    "evo_agents/hub/kg_web.py",
+    "evo_agents/hub/kg_map.py",
+    "evo_agents/hub/server/kg_entities.py",
+    "evo_agents/hub/server/kg_web.py",
+    "evo_agents/hub/server/app.py",
+    "tests/hub/test_contract.py"
+   ],
+   "tools": {
+    "total": 6,
+    "grep_read": 1,
+    "kg": 0,
+    "by_name": {
+     "Bash": 5,
+     "Grep": 1
+    }
+   },
+   "usage": {
+    "input": 14,
+    "cache_read": 71369,
+    "cache_write": 6102,
+    "output": 1459
+   },
+   "cost_usd": 0.0533,
+   "turns": 7,
+   "seconds": 16.8,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 78944,
+   "ms": 16800.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 429
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-entity-relation-view#3",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.3333,
+    "recall@10": 0.3333,
+    "precision": 0.2222,
+    "all_files@5": 0.0,
+    "answered": 9
+   },
+   "answer": [
+    "evo_agents/hub/server/kg_web.py",
+    "evo_agents/hub/kg_web.py",
+    "evo_agents/hub/server/kg_entities.py",
+    "evo_agents/hub/server/kg_audience.py",
+    "evo_agents/kg/entities.py",
+    "tests/hub/test_kg_api.py",
+    "tests/hub/test_kg_audience.py",
+    "web/src/lib/api/schema.d.ts",
+    "evo_agents/hub/server/app.py"
+   ],
+   "tools": {
+    "total": 10,
+    "grep_read": 8,
+    "kg": 0,
+    "by_name": {
+     "Bash": 1,
+     "Glob": 1,
+     "Grep": 8
+    }
+   },
+   "usage": {
+    "input": 16,
+    "cache_read": 106845,
+    "cache_write": 10470,
+    "output": 2189
+   },
+   "cost_usd": 0.085171,
+   "turns": 11,
+   "seconds": 30.0,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 119520,
+   "ms": 30000.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 1619,
+    "cgroup_anon_mb": 1152
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-hub-serve-latency-2#2",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.2,
+    "recall@10": 0.2,
+    "precision": 0.1667,
+    "all_files@5": 0.0,
+    "answered": 6
+   },
+   "answer": [
+    "evo_agents/kg/rank.py",
+    "evo_agents/kg/locate.py",
+    "evo_agents/kg/ppr.py",
+    "evo_agents/kg/serve_search.py",
+    "evo_agents/kg/snapshot_search.py",
+    "evo_agents/kg/learned.py"
+   ],
+   "tools": {
+    "total": 9,
+    "grep_read": 9,
+    "kg": 0,
+    "by_name": {
+     "Grep": 3,
+     "Read": 6
+    }
+   },
+   "usage": {
+    "input": 18,
+    "cache_read": 123561,
+    "cache_write": 21786,
+    "output": 2096
+   },
+   "cost_usd": 0.132852,
+   "turns": 10,
+   "seconds": 23.3,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 147461,
+   "ms": 23300.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 380
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-hub-serve-latency-2#2",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.2,
+    "recall@10": 0.2,
+    "precision": 0.25,
+    "all_files@5": 0.0,
+    "answered": 4
+   },
+   "answer": [
+    "evo_agents/kg/locate.py",
+    "evo_agents/kg/rank.py",
+    "evo_agents/kg/serve_search.py",
+    "evo_agents/kg/ppr.py"
+   ],
+   "tools": {
+    "total": 6,
+    "grep_read": 5,
+    "kg": 1,
+    "by_name": {
+     "Grep": 2,
+     "Read": 3,
+     "mcp__kg__kg_search": 1
+    }
+   },
+   "usage": {
+    "input": 10,
+    "cache_read": 65245,
+    "cache_write": 12298,
+    "output": 1269
+   },
+   "cost_usd": 0.074951,
+   "turns": 7,
+   "seconds": 25.5,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 78822,
+   "ms": 25500.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 2104,
+    "cgroup_anon_mb": 1307
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-hub-serve-latency-2#4",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.2222,
+    "recall@10": 0.4444,
+    "precision": 0.5714,
+    "all_files@5": 0.0,
+    "answered": 7
+   },
+   "answer": [
+    "evo_agents/hub/kg_snapshots.py",
+    "tests/hub/test_kg_snapshot_serve.py",
+    "evo_agents/kg/snapshot_delta.py",
+    "tests/hub/test_kg_snapshot_delta.py",
+    "evo_agents/hub/kg_graph_delta.py",
+    "tests/kg/test_snapshot_fast.py",
+    "evo_agents/kg/snapshot.py"
+   ],
+   "tools": {
+    "total": 6,
+    "grep_read": 6,
+    "kg": 0,
+    "by_name": {
+     "Grep": 6
+    }
+   },
+   "usage": {
+    "input": 12,
+    "cache_read": 53110,
+    "cache_write": 6733,
+    "output": 1388
+   },
+   "cost_usd": 0.051458,
+   "turns": 7,
+   "seconds": 21.2,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 61243,
+   "ms": 21200.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 393
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-hub-serve-latency-2#4",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare-rerun",
+   "metrics": {
+    "recall@5": 0.3333,
+    "recall@10": 0.5556,
+    "precision": 0.625,
+    "all_files@5": 0.0,
+    "answered": 8
+   },
+   "answer": [
+    "evo_agents/hub/kg_snapshots.py",
+    "evo_agents/hub/kg_graph_delta.py",
+    "evo_agents/kg/snapshot_delta.py",
+    "evo_agents/kg/snapshot_carry.py",
+    "tests/hub/test_kg_snapshot_delta.py",
+    "evo_agents/kg/snapshot.py",
+    "tests/kg/test_snapshot_fast.py",
+    "docs/kg-rank-design.md"
+   ],
+   "tools": {
+    "total": 9,
+    "grep_read": 3,
+    "kg": 0,
+    "by_name": {
+     "Bash": 6,
+     "Grep": 3
+    }
+   },
+   "usage": {
+    "input": 16,
+    "cache_read": 90292,
+    "cache_write": 6694,
+    "output": 1838
+   },
+   "cost_usd": 0.063246,
+   "turns": 10,
+   "seconds": 27.0,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 98840,
+   "ms": 27000.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 391
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-hub-serve-latency-2#4",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.3333,
+    "recall@10": 0.4444,
+    "precision": 0.5714,
+    "all_files@5": 0.0,
+    "answered": 7
+   },
+   "answer": [
+    "tests/hub/test_kg_snapshot_delta.py",
+    "evo_agents/hub/kg_graph_delta.py",
+    "evo_agents/hub/kg_snapshots.py",
+    "evo_agents/kg/snapshot_delta.py",
+    "evo_agents/kg/snapshot_carry.py",
+    "evo_agents/kg/snapshot.py",
+    "docs/kg.md"
+   ],
+   "tools": {
+    "total": 7,
+    "grep_read": 7,
+    "kg": 0,
+    "by_name": {
+     "Grep": 7
+    }
+   },
+   "usage": {
+    "input": 14,
+    "cache_read": 93772,
+    "cache_write": 12300,
+    "output": 1384
+   },
+   "cost_usd": 0.081822,
+   "turns": 8,
+   "seconds": 26.6,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 107470,
+   "ms": 26600.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 2115,
+    "cgroup_anon_mb": 1357
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-sound-fast-optimal#2",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.2857,
+    "recall@10": 0.2857,
+    "precision": 0.2857,
+    "all_files@5": 0.0,
+    "answered": 7
+   },
+   "answer": [
+    "evo_agents/kg/extract/scip.py",
+    "evo_agents/kg/pipeline/stages.py",
+    "evo_agents/kg/build.py",
+    "evo_agents/kg/connectors/git.py",
+    "pyproject.toml",
+    "evo_agents/kg/extract/pytypes.py",
+    "evo_agents/kg/extract/languages.py"
+   ],
+   "tools": {
+    "total": 8,
+    "grep_read": 1,
+    "kg": 0,
+    "by_name": {
+     "Bash": 6,
+     "Glob": 1,
+     "Grep": 1
+    }
+   },
+   "usage": {
+    "input": 16,
+    "cache_read": 88454,
+    "cache_write": 10997,
+    "output": 1619
+   },
+   "cost_usd": 0.077901,
+   "turns": 9,
+   "seconds": 23.5,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 101086,
+   "ms": 23500.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 408
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-sound-fast-optimal#2",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.2857,
+    "recall@10": 0.4286,
+    "precision": 0.375,
+    "all_files@5": 0.0,
+    "answered": 8
+   },
+   "answer": [
+    "evo_agents/kg/extract/scip.py",
+    "evo_agents/kg/pipeline/stages.py",
+    "evo_agents/kg/build.py",
+    "evo_agents/kg/connectors/git.py",
+    "evo_agents/kg/extract/languages.py",
+    "evo_agents/kg/extract/xref.py",
+    "evo_agents/kg/extract/pytypes.py",
+    "evo_agents/kg/pipeline/link_refs.py"
+   ],
+   "tools": {
+    "total": 7,
+    "grep_read": 1,
+    "kg": 1,
+    "by_name": {
+     "Bash": 5,
+     "Grep": 1,
+     "mcp__kg__kg_search": 1
+    }
+   },
+   "usage": {
+    "input": 14,
+    "cache_read": 88076,
+    "cache_write": 10245,
+    "output": 1558
+   },
+   "cost_usd": 0.074203,
+   "turns": 8,
+   "seconds": 24.7,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 99893,
+   "ms": 24700.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 1879,
+    "cgroup_anon_mb": 1254
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-upload-archive#3",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.75,
+    "recall@10": 1.0,
+    "precision": 0.5714,
+    "all_files@5": 0.0,
+    "answered": 7
+   },
+   "answer": [
+    "evo_agents/hub/server/kg_uploads.py",
+    "evo_agents/hub/server/projects.py",
+    "evo_agents/hub/kg_upload_cli.py",
+    "evo_agents/hub/kg_cli.py",
+    "tests/hub/test_kg_uploads.py",
+    "tests/hub/golden/cli-contract.json",
+    "docs/hub.md"
+   ],
+   "tools": {
+    "total": 7,
+    "grep_read": 7,
+    "kg": 0,
+    "by_name": {
+     "Grep": 5,
+     "Read": 2
+    }
+   },
+   "usage": {
+    "input": 12,
+    "cache_read": 58429,
+    "cache_write": 11366,
+    "output": 1799
+   },
+   "cost_usd": 0.075164,
+   "turns": 8,
+   "seconds": 18.6,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 71606,
+   "ms": 18600.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 384
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-upload-archive#3",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare-rerun",
+   "metrics": {
+    "recall@5": 0.75,
+    "recall@10": 1.0,
+    "precision": 0.5714,
+    "all_files@5": 0.0,
+    "answered": 7
+   },
+   "answer": [
+    "evo_agents/hub/server/kg_uploads.py",
+    "evo_agents/hub/server/projects.py",
+    "evo_agents/hub/kg_upload_cli.py",
+    "tests/hub/test_kg_uploads.py",
+    "evo_agents/hub/kg_cli.py",
+    "docs/hub.md",
+    "tests/hub/golden/cli-contract.json"
+   ],
+   "tools": {
+    "total": 5,
+    "grep_read": 5,
+    "kg": 0,
+    "by_name": {
+     "Grep": 5
+    }
+   },
+   "usage": {
+    "input": 10,
+    "cache_read": 48414,
+    "cache_write": 3468,
+    "output": 1283
+   },
+   "cost_usd": 0.036405,
+   "turns": 6,
+   "seconds": 14.8,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 53175,
+   "ms": 14800.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 390
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-upload-archive#3",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.75,
+    "recall@10": 1.0,
+    "precision": 0.4,
+    "all_files@5": 0.0,
+    "answered": 10
+   },
+   "answer": [
+    "evo_agents/hub/server/kg_uploads.py",
+    "evo_agents/hub/kg_upload_cli.py",
+    "evo_agents/hub/server/projects.py",
+    "evo_agents/hub/kg_upload_sources.py",
+    "evo_agents/hub/worker.py",
+    "evo_agents/hub/kg_upload_extract.py",
+    "evo_agents/hub/server/kg.py",
+    "tests/hub/test_kg_uploads.py",
+    "docs/hub.md",
+    "tests/hub/golden/cli-contract.json"
+   ],
+   "tools": {
+    "total": 9,
+    "grep_read": 9,
+    "kg": 0,
+    "by_name": {
+     "Grep": 8,
+     "Read": 1
+    }
+   },
+   "usage": {
+    "input": 12,
+    "cache_read": 78015,
+    "cache_write": 11004,
+    "output": 1498
+   },
+   "cost_usd": 0.074623,
+   "turns": 10,
+   "seconds": 23.6,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 90529,
+   "ms": 23600.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 1502,
+    "cgroup_anon_mb": 1096
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-zip-to-answers#3",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.3333,
+    "recall@10": 0.3333,
+    "precision": 0.6667,
+    "all_files@5": 0.0,
+    "answered": 3
+   },
+   "answer": [
+    "evo_agents/kg/search.py",
+    "evo_agents/kg/serve.py",
+    "evo_agents/kg/ppr.py"
+   ],
+   "tools": {
+    "total": 10,
+    "grep_read": 10,
+    "kg": 0,
+    "by_name": {
+     "Grep": 8,
+     "Read": 2
+    }
+   },
+   "usage": {
+    "input": 18,
+    "cache_read": 104768,
+    "cache_write": 15568,
+    "output": 2067
+   },
+   "cost_usd": 0.103932,
+   "turns": 11,
+   "seconds": 24.1,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 122421,
+   "ms": 24100.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 390
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-zip-to-answers#3",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.1667,
+    "recall@10": 0.1667,
+    "precision": 0.2,
+    "all_files@5": 0.0,
+    "answered": 5
+   },
+   "answer": [
+    "evo_agents/kg/locate.py",
+    "evo_agents/kg/ppr.py",
+    "evo_agents/kg/rank.py",
+    "evo_agents/kg/search.py",
+    "evo_agents/kg/store.py"
+   ],
+   "tools": {
+    "total": 10,
+    "grep_read": 9,
+    "kg": 1,
+    "by_name": {
+     "Grep": 6,
+     "Read": 3,
+     "mcp__kg__kg_search": 1
+    }
+   },
+   "usage": {
+    "input": 20,
+    "cache_read": 135185,
+    "cache_write": 12592,
+    "output": 1705
+   },
+   "cost_usd": 0.094495,
+   "turns": 11,
+   "seconds": 27.2,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 149502,
+   "ms": 27200.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 1566,
+    "cgroup_anon_mb": 1116
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-zip-to-answers#7",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.0,
+    "recall@10": 0.1,
+    "precision": 0.1667,
+    "all_files@5": 0.0,
+    "answered": 6
+   },
+   "answer": [
+    "evo_agents/kg/bench/datasets.py",
+    "evo_agents/kg/bench/corpus.py",
+    "evo_agents/kg/cli_bench.py",
+    "docs/kg-bench.md",
+    "evo_agents/hub/server/kg_pipeline.py",
+    "evo_agents/hub/server/kg_answers.py"
+   ],
+   "tools": {
+    "total": 8,
+    "grep_read": 7,
+    "kg": 0,
+    "by_name": {
+     "Glob": 1,
+     "Grep": 6,
+     "Read": 1
+    }
+   },
+   "usage": {
+    "input": 10,
+    "cache_read": 46601,
+    "cache_write": 9783,
+    "output": 1460
+   },
+   "cost_usd": 0.063072,
+   "turns": 9,
+   "seconds": 17.7,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 57854,
+   "ms": 17700.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 395
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-zip-to-answers#7",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare-rerun",
+   "metrics": {
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "precision": 0.0,
+    "all_files@5": 0.0,
+    "answered": 5
+   },
+   "answer": [
+    "evo_agents/kg/bench/datasets.py",
+    "evo_agents/kg/bench/corpus.py",
+    "evo_agents/kg/cli_bench.py",
+    "docs/kg-bench.md",
+    "tests/kg/test_bench.py"
+   ],
+   "tools": {
+    "total": 7,
+    "grep_read": 6,
+    "kg": 0,
+    "by_name": {
+     "Glob": 1,
+     "Grep": 6
+    }
+   },
+   "usage": {
+    "input": 12,
+    "cache_read": 60752,
+    "cache_write": 5397,
+    "output": 1273
+   },
+   "cost_usd": 0.046492,
+   "turns": 8,
+   "seconds": 14.7,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 67434,
+   "ms": 14700.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 393
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "kg-zip-to-answers#7",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.1,
+    "recall@10": 0.2,
+    "precision": 0.2,
+    "all_files@5": 0.0,
+    "answered": 10
+   },
+   "answer": [
+    "scripts/kg_upload_fixture.py",
+    "evo_agents/hub/kg_upload_cli.py",
+    "evo_agents/hub/kg_answer_cli.py",
+    "evo_agents/kg/bench/corpus.py",
+    "evo_agents/kg/bench/datasets.py",
+    "evo_agents/kg/cli_bench.py",
+    "docs/kg-bench.md",
+    "tests/kg/test_bench.py",
+    "tests/hub/test_kg_answers.py",
+    "tests/hub/test_kg_pipeline.py"
+   ],
+   "tools": {
+    "total": 7,
+    "grep_read": 5,
+    "kg": 1,
+    "by_name": {
+     "Glob": 1,
+     "Grep": 5,
+     "mcp__kg__kg_search": 1
+    }
+   },
+   "usage": {
+    "input": 10,
+    "cache_read": 57782,
+    "cache_write": 8618,
+    "output": 1189
+   },
+   "cost_usd": 0.057938,
+   "turns": 8,
+   "seconds": 21.3,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 67599,
+   "ms": 21300.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 1615,
+    "cgroup_anon_mb": 1103
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "multi-agent-systems#6",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.0,
+    "recall@10": 1.0,
+    "precision": 0.1111,
+    "all_files@5": 0.0,
+    "answered": 9
+   },
+   "answer": [
+    "evo_agents/hub/server/system_curation.py",
+    "evo_agents/hub/server/proposals.py",
+    "evo_agents/hub/server/proposal_models.py",
+    "evo_agents/hub/server/collect.py",
+    "evo_agents/worker/agent_input.py",
+    "docs/curator.md",
+    "evo_agents/hub/server/proposal_reads.py",
+    "tests/hub/test_curator_system_lens.py",
+    "evo_agents/hub/migrations/versions/0220_curator_agent_system.py"
+   ],
+   "tools": {
+    "total": 3,
+    "grep_read": 2,
+    "kg": 0,
+    "by_name": {
+     "Bash": 1,
+     "Grep": 2
+    }
+   },
+   "usage": {
+    "input": 6,
+    "cache_read": 22886,
+    "cache_write": 6172,
+    "output": 655
+   },
+   "cost_usd": 0.035827,
+   "turns": 4,
+   "seconds": 11.4,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 29719,
+   "ms": 11400.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 411
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "multi-agent-systems#6",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare-rerun",
+   "metrics": {
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "precision": 0.0,
+    "all_files@5": 0.0,
+    "answered": 10
+   },
+   "answer": [
+    "evo_agents/hub/server/system_curation.py",
+    "evo_agents/hub/server/proposals.py",
+    "evo_agents/hub/server/proposal_models.py",
+    "evo_agents/hub/review.py",
+    "evo_agents/worker/agent_input.py",
+    "evo_agents/worker/agent_cli.py",
+    "evo_agents/hub/server/collect.py",
+    "docs/curator.md",
+    "evo_agents/hub/tables.py",
+    "evo_agents/hub/server/curator_threads.py"
+   ],
+   "tools": {
+    "total": 4,
+    "grep_read": 1,
+    "kg": 0,
+    "by_name": {
+     "Bash": 3,
+     "Grep": 1
+    }
+   },
+   "usage": {
+    "input": 10,
+    "cache_read": 55190,
+    "cache_write": 8609,
+    "output": 805
+   },
+   "cost_usd": 0.053544,
+   "turns": 5,
+   "seconds": 13.3,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 64614,
+   "ms": 13300.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 457
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "multi-agent-systems#6",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "precision": 0.0,
+    "all_files@5": 0.0,
+    "answered": 10
+   },
+   "answer": [
+    "evo_agents/hub/server/system_curation.py",
+    "docs/curator.md",
+    "evo_agents/hub/server/curator_threads.py",
+    "evo_agents/hub/server/proposals.py",
+    "evo_agents/hub/server/proposal_models.py",
+    "evo_agents/hub/review.py",
+    "evo_agents/hub/server/system_traces.py",
+    "evo_agents/worker/agent_cli.py",
+    "evo_agents/hub/curator_cli.py",
+    "tests/hub/test_curator_system_lens.py"
+   ],
+   "tools": {
+    "total": 1,
+    "grep_read": 0,
+    "kg": 0,
+    "by_name": {
+     "Bash": 1
+    }
+   },
+   "usage": {
+    "input": 4,
+    "cache_read": 17935,
+    "cache_write": 6336,
+    "output": 324
+   },
+   "cost_usd": 0.032179,
+   "turns": 2,
+   "seconds": 13.6,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 24599,
+   "ms": 13600.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 1673,
+    "cgroup_anon_mb": 1140
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "runs-survive-bad-machines#1",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "precision": 0.8,
+    "all_files@5": 1.0,
+    "answered": 5
+   },
+   "answer": [
+    "evo_agents/hub/migrations/versions/0280_remote_outages.py",
+    "evo_agents/hub/tables_workers.py",
+    "evo_agents/hub/tables.py",
+    "tests/hub/test_migrate.py",
+    "tests/hub/test_schema_metadata.py"
+   ],
+   "tools": {
+    "total": 5,
+    "grep_read": 1,
+    "kg": 0,
+    "by_name": {
+     "Bash": 3,
+     "Glob": 1,
+     "Grep": 1
+    }
+   },
+   "usage": {
+    "input": 10,
+    "cache_read": 52062,
+    "cache_write": 11054,
+    "output": 1324
+   },
+   "cost_usd": 0.067888,
+   "turns": 6,
+   "seconds": 16.2,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 64450,
+   "ms": 16200.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 390
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "runs-survive-bad-machines#1",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "precision": 0.6667,
+    "all_files@5": 1.0,
+    "answered": 6
+   },
+   "answer": [
+    "evo_agents/hub/migrations/versions/0280_remote_outages.py",
+    "evo_agents/hub/tables_workers.py",
+    "evo_agents/hub/tables.py",
+    "tests/hub/test_migrate.py",
+    "tests/hub/test_schema_metadata.py",
+    "docs/hub.md"
+   ],
+   "tools": {
+    "total": 5,
+    "grep_read": 2,
+    "kg": 0,
+    "by_name": {
+     "Bash": 3,
+     "Grep": 2
+    }
+   },
+   "usage": {
+    "input": 10,
+    "cache_read": 56033,
+    "cache_write": 8329,
+    "output": 1071
+   },
+   "cost_usd": 0.055253,
+   "turns": 6,
+   "seconds": 22.2,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 65443,
+   "ms": 22200.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 2132,
+    "cgroup_anon_mb": 1315
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "runs-survive-bad-machines#6",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "precision": 0.0,
+    "all_files@5": 0.0,
+    "answered": 6
+   },
+   "answer": [
+    "evo_agents/hub/server/canvas/repository/claims.py",
+    "evo_agents/hub/server/canvas/routes.py",
+    "evo_agents/hub/server/hub_runtime.py",
+    "evo_agents/hub/server/canvas/service/writes.py",
+    "evo_agents/hub/server/canvas/repository/baselines.py",
+    "evo_agents/hub/server/signals/repository.py"
+   ],
+   "tools": {
+    "total": 6,
+    "grep_read": 6,
+    "kg": 0,
+    "by_name": {
+     "Grep": 5,
+     "Read": 1
+    }
+   },
+   "usage": {
+    "input": 14,
+    "cache_read": 76535,
+    "cache_write": 11378,
+    "output": 1236
+   },
+   "cost_usd": 0.073207,
+   "turns": 7,
+   "seconds": 14.8,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 89163,
+   "ms": 14800.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 420
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "runs-survive-bad-machines#6",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.0,
+    "recall@10": 0.125,
+    "precision": 0.1,
+    "all_files@5": 0.0,
+    "answered": 10
+   },
+   "answer": [
+    "evo_agents/hub/server/hub_runtime.py",
+    "evo_agents/hub/server/canvas/routes.py",
+    "evo_agents/hub/server/loop/tick.py",
+    "evo_agents/hub/server/signals/repository.py",
+    "evo_agents/hub/server/workers/repository/workers.py",
+    "evo_agents/hub/server/runs/service/dispatch.py",
+    "evo_agents/hub/server/history/service/runs.py",
+    "evo_agents/hub/server/collect.py",
+    "evo_agents/hub/server/run_state.py",
+    "evo_agents/hub/server/workers/repository/pools.py"
+   ],
+   "tools": {
+    "total": 5,
+    "grep_read": 5,
+    "kg": 0,
+    "by_name": {
+     "Grep": 5
+    }
+   },
+   "usage": {
+    "input": 12,
+    "cache_read": 71252,
+    "cache_write": 7951,
+    "output": 1497
+   },
+   "cost_usd": 0.061048,
+   "turns": 6,
+   "seconds": 25.4,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 80712,
+   "ms": 25400.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 2162,
+    "cgroup_anon_mb": 1321
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "task-run-cost-floor#2",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.5556,
+    "recall@10": 0.5556,
+    "precision": 0.7143,
+    "all_files@5": 0.0,
+    "answered": 7
+   },
+   "answer": [
+    "evo_agents/hub/task_runs.py",
+    "evo_agents/hub/server/task_dispatch.py",
+    "evo_agents/hub/server/question_dispatch.py",
+    "evo_agents/hub/question_runs.py",
+    "evo_agents/hub/server/agent_types.py",
+    "evo_agents/hub/cli_plugin_agent_types.py",
+    "tests/hub/test_task_dispatch.py"
+   ],
+   "tools": {
+    "total": 15,
+    "grep_read": 15,
+    "kg": 0,
+    "by_name": {
+     "Grep": 13,
+     "Read": 2
+    }
+   },
+   "usage": {
+    "input": 22,
+    "cache_read": 179092,
+    "cache_write": 21911,
+    "output": 2428
+   },
+   "cost_usd": 0.147786,
+   "turns": 16,
+   "seconds": 24.9,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 203453,
+   "ms": 24900.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 390
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "task-run-cost-floor#2",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.5556,
+    "recall@10": 0.5556,
+    "precision": 0.8333,
+    "all_files@5": 0.0,
+    "answered": 6
+   },
+   "answer": [
+    "evo_agents/hub/server/task_dispatch.py",
+    "evo_agents/hub/task_runs.py",
+    "evo_agents/hub/server/agent_types.py",
+    "evo_agents/hub/server/question_dispatch.py",
+    "evo_agents/hub/question_runs.py",
+    "tests/hub/test_task_dispatch.py"
+   ],
+   "tools": {
+    "total": 7,
+    "grep_read": 3,
+    "kg": 0,
+    "by_name": {
+     "Bash": 4,
+     "Grep": 3
+    }
+   },
+   "usage": {
+    "input": 14,
+    "cache_read": 93199,
+    "cache_write": 12749,
+    "output": 1465
+   },
+   "cost_usd": 0.084314,
+   "turns": 8,
+   "seconds": 22.7,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 107427,
+   "ms": 22700.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 1845,
+    "cgroup_anon_mb": 1208
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "task-run-cost-floor#3",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.8,
+    "recall@10": 0.8,
+    "precision": 0.5714,
+    "all_files@5": 0.0,
+    "answered": 7
+   },
+   "answer": [
+    "evo_agents/hub/server/agent_types.py",
+    "evo_agents/hub/cli_plugin_agent_types.py",
+    "tests/hub/golden/cli-contract.json",
+    "docs/plugins.md",
+    "tests/hub/test_cli_plugin_agent_types.py",
+    "web/src/lib/api/schema.d.ts",
+    "evo_agents/hub/task_runs.py"
+   ],
+   "tools": {
+    "total": 4,
+    "grep_read": 0,
+    "kg": 0,
+    "by_name": {
+     "Bash": 4
+    }
+   },
+   "usage": {
+    "input": 10,
+    "cache_read": 44364,
+    "cache_write": 8758,
+    "output": 1080
+   },
+   "cost_usd": 0.054725,
+   "turns": 5,
+   "seconds": 13.7,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 54212,
+   "ms": 13700.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 394
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "task-run-cost-floor#3",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.6,
+    "recall@10": 1.0,
+    "precision": 0.625,
+    "all_files@5": 0.0,
+    "answered": 8
+   },
+   "answer": [
+    "evo_agents/hub/server/agent_types.py",
+    "evo_agents/hub/cli_plugin_agent_types.py",
+    "tests/hub/golden/cli-contract.json",
+    "docs/plugins.md",
+    "web/src/lib/api/schema.d.ts",
+    "tests/hub/test_cli_plugin_agent_types.py",
+    "evo_agents/hub/task_runs.py",
+    "docs/hub.md"
+   ],
+   "tools": {
+    "total": 5,
+    "grep_read": 0,
+    "kg": 0,
+    "by_name": {
+     "Bash": 5
+    }
+   },
+   "usage": {
+    "input": 12,
+    "cache_read": 72551,
+    "cache_write": 10178,
+    "output": 1024
+   },
+   "cost_usd": 0.065486,
+   "turns": 6,
+   "seconds": 19.3,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 83765,
+   "ms": 19300.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 1860,
+    "cgroup_anon_mb": 1217
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "worker-machine-health#2",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "bare",
+   "metrics": {
+    "recall@5": 0.5,
+    "recall@10": 0.75,
+    "precision": 0.5,
+    "all_files@5": 0.0,
+    "answered": 6
+   },
+   "answer": [
+    "evo_agents/worker/health.py",
+    "evo_agents/hub/server/runs/models/heartbeat.py",
+    "evo_agents/worker/daemon.py",
+    "evo_agents/hub/server/runs/service/reports.py",
+    "evo_agents/hub/server/workers/models/workers.py",
+    "evo_agents/worker/daemon_heartbeat.py"
+   ],
+   "tools": {
+    "total": 9,
+    "grep_read": 9,
+    "kg": 0,
+    "by_name": {
+     "Grep": 6,
+     "Read": 3
+    }
+   },
+   "usage": {
+    "input": 16,
+    "cache_read": 105185,
+    "cache_write": 17818,
+    "output": 1772
+   },
+   "cost_usd": 0.110061,
+   "turns": 10,
+   "seconds": 22.3,
+   "stop": "success",
+   "mcp": {},
+   "tokens": 124791,
+   "ms": 22300.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": null,
+    "cgroup_anon_mb": 386
+   }
+  },
+  {
+   "bench": "lift",
+   "id": "worker-machine-health#2",
+   "part": "lift",
+   "repo": "",
+   "language": "",
+   "method": "kg",
+   "metrics": {
+    "recall@5": 0.75,
+    "recall@10": 0.75,
+    "precision": 0.4286,
+    "all_files@5": 0.0,
+    "answered": 7
+   },
+   "answer": [
+    "evo_agents/worker/health.py",
+    "evo_agents/hub/server/runs/models/heartbeat.py",
+    "evo_agents/hub/server/runs/service/reports.py",
+    "evo_agents/worker/daemon.py",
+    "evo_agents/worker/daemon_heartbeat.py",
+    "evo_agents/hub/server/workers/models/workers.py",
+    "evo_agents/hub/server/runs/service/claim_rules.py"
+   ],
+   "tools": {
+    "total": 8,
+    "grep_read": 2,
+    "kg": 0,
+    "by_name": {
+     "Bash": 6,
+     "Grep": 2
+    }
+   },
+   "usage": {
+    "input": 18,
+    "cache_read": 125710,
+    "cache_write": 12982,
+    "output": 1835
+   },
+   "cost_usd": 0.095456,
+   "turns": 9,
+   "seconds": 31.0,
+   "stop": "success",
+   "mcp": {
+    "kg": "connected"
+   },
+   "tokens": 140545,
+   "ms": 31000.0,
+   "error": null,
+   "skipped": null,
+   "memory": {
+    "build_mb": 2111,
+    "cgroup_anon_mb": 1319
+   }
+  }
+ ]
+}

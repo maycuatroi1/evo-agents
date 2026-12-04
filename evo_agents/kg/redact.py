@@ -12,7 +12,10 @@ alone what an earlier one replaced:
 3. the password of a URI: ``postgres://app:[redacted:uri_password]@db:5432/app``;
 4. the literal value of a variable or key whose name ends with the word password, passwd, passphrase, secret, token,
    api_key, access_key or private_key, in any case, after ``_``, ``-``, ``.`` or a lower-to-upper case change:
-   ``DB_PASSWORD: [redacted:password]``, ``"apiKey": "[redacted:api_key]"``.
+   ``DB_PASSWORD: [redacted:password]``, ``"apiKey": "[redacted:api_key]"``;
+5. a password written in a sentence, in Vietnamese or English, with or without marks, after ``:``, ``=``, ``là`` or
+   ``is`` (``mật khẩu là [redacted:password]``), with the placeholders and plain words of step 4 left alone
+   (``evo_agents.secret_patterns.sentence_password``). Telegram bot tokens are a provider key of step 2.
 
 What is not a secret stays, since the patterns favour precision over recall:
 
@@ -46,7 +49,7 @@ from collections import Counter
 from pathlib import PurePosixPath
 
 from evo_agents.kg.connectors._files import CONFIG_NAMES, KIND_BY_SUFFIX
-from evo_agents.secret_patterns import PROVIDER_KEYS, URI_PASSWORD
+from evo_agents.secret_patterns import PROVIDER_KEYS, SENTENCE_PASSWORD, URI_PASSWORD, sentence_password
 
 MARKER = "[redacted:{}]"
 MARKER_PREFIX = "[redacted:"
@@ -118,6 +121,7 @@ def redact_file(text: str, path: str) -> tuple[str, dict[str, int]]:
         text = pattern.sub(lambda m, kind=kind: _provider_key(m, kind, found), text)
     text = URI_PASSWORD.sub(lambda m: _uri_password(m, style, found), text)
     text = NAMED.sub(lambda m: _named(m, style, found), text)
+    text = SENTENCE_PASSWORD.sub(lambda m: _sentence_password(m, found), text)
     return text, dict(sorted(found.items()))
 
 
@@ -185,6 +189,14 @@ def _uri_password(match: re.Match, style: str, found: Counter) -> str:
         return match[0]
     found["uri_password"] += 1
     return f"{match['head']}{MARKER.format('uri_password')}@"
+
+
+def _sentence_password(match: re.Match, found: Counter) -> str:
+    value = sentence_password(match)
+    if value is None:
+        return match[0]
+    found["password"] += 1
+    return match["head"] + MARKER.format("password") + match["value"][len(value) :]
 
 
 def _named(match: re.Match, style: str, found: Counter) -> str:

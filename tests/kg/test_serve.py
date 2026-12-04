@@ -688,7 +688,9 @@ def test_search_lines_say_once_what_every_result_shares_and_when_none_holds_the_
     assert all(re.fullmatch(r"\[[^\]]+\]", lines[ref]) for ref in ranked[FULL_LINES:])  # past the 5th: the id alone
     weak = session.call("kg_search", {"query": "server search zebra", "limit": 10})
     lines = weak["content"][0]["text"].splitlines()
-    assert lines[0] == "none holds all 3 words, label internal,U"
+    assert lines[0] == "no shown result holds: zebra, label internal,U"  # the word, not a count of them
+    assert weak["structuredContent"]["uncovered"] == ["zebra"]
+    assert result["structuredContent"]["uncovered"] == []  # every word held: the text says nothing of it
     assert len(weak["structuredContent"]["results"]) == 10  # none holds the query: still the limit asked
     listed = result_lines(lines[1:])
     ranked = [readable(r["id"]) for r in weak["structuredContent"]["results"]]
@@ -788,7 +790,8 @@ def test_search_says_when_no_result_holds_every_word_and_counts_them_in_its_data
     session = hub_session(project, "agent")
     result = session.call("kg_search", {"query": "zephyr quarry tuesday", "limit": 3})
     lines = result["content"][0]["text"].splitlines()
-    assert "none holds all 3 words" in lines[0].split(", ")
+    assert "no shown result holds: tuesday" in lines[0].split(", ")
+    assert result["structuredContent"]["uncovered"] == ["tuesday"]
     # a document's line names no kind its bare repo:path spells, and no count of words: the data has it
     quarry = next(line for line in lines if line.startswith("[app:docs/quarry.md]"))
     assert " Document" not in quarry and not any("words=" in line for line in lines)
@@ -797,6 +800,9 @@ def test_search_says_when_no_result_holds_every_word_and_counts_them_in_its_data
     # every word held: no note
     both = session.call("kg_search", {"query": "zephyr quarry"})["content"][0]["text"]
     assert "none holds" not in both and " words=" not in both
+    prefix = session.call("kg_search", {"query": "zephyr quar"})  # a prefix of a held word is held
+    assert prefix["structuredContent"]["uncovered"] == []
+    assert "no shown result holds" not in prefix["content"][0]["text"]
     one = session.call("kg_search", {"query": "zephyr"})["content"][0]["text"].splitlines()
     assert any(line.startswith("[app:docs/quarry.md]") for line in one)
 

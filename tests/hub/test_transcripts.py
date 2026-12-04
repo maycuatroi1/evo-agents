@@ -313,3 +313,14 @@ def test_a_secret_inside_a_tool_input_is_redacted_and_the_line_stays_json(own_ho
     text = unpacked(part).decode()
     assert ANTHROPIC_KEY not in text
     assert json.loads(text)["message"]["content"][0]["input"]["command"] == "export ANTHROPIC_API_KEY=***"
+
+
+def test_prompt_secret_held_on_the_machine_is_masked_in_a_part_though_it_shows_without_a_label(own_home):
+    from evo_agents.hub import prompt_secrets
+
+    password = "Zq8xT27vPq"
+    prompt_secrets.remember(f"mat khau: {password}")
+    path = lines_of(own_home / "t.jsonl", [said(f"run sshpass -p {password} ssh app@northwind.example", 1)])
+    part = read_part(found_at(path), 0, 1, prompt_secrets.held(HUB_TOKEN), into=own_home / "parts")
+    text = unpacked(part).decode()
+    assert password not in text and "sshpass -p ***" in text

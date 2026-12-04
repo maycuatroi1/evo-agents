@@ -3,6 +3,8 @@
 The hub masks what they match with ``***``: in a session digest before the Stop hook of the evo-hub plugin sends it
 (``evo_agents.hub.redact``) and in every log line it writes (``evo_agents.hub.log``). The git connector of the
 knowledge graph replaces it with a marker naming its kind before a file enters the corpus (``evo_agents.kg.redact``).
+A password written in a sentence ("mật khẩu là ...", "password is ...") is found by ``SENTENCE_PASSWORD`` and
+kept apart from a placeholder or a plain word by ``is_sentence_password``.
 A pattern names the part a mask keeps, such as a token's prefix, as group ``head``; ``PROVIDER_KEYS`` names the kind of
 each key format.
 
@@ -34,8 +36,47 @@ GITHUB_TOKEN = re.compile(r"\b(?P<head>gh[opsur]_|github_pat_)[A-Za-z0-9_]{16,}"
 # hub, web, worker, run, signal ingest, invite, join, app session, app secret and webhook secret tokens
 HUB_TOKEN = re.compile(r"\b(?P<head>ev[hswrinjakx]_)[A-Za-z0-9_-]{8,}")
 
-# The password of a URI, scheme://user:password@host, any scheme
-URI_PASSWORD = re.compile(r"(?P<head>\b[A-Za-z][A-Za-z0-9+.-]*://[^:/@\s]*:)(?P<value>[^@\s/]+)@")
+# A Telegram bot token: the bot's numeric id, a colon, 35 characters
+TELEGRAM_BOT_TOKEN = re.compile(r"(?<![\w:-])\d{8,10}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])")
+
+# A password written in a sentence, in Vietnamese (with or without marks) or English, after ``:``, ``=``, ``là`` or
+# ``is``; the value is group ``value``, up to the next space, quote or comma.
+SENTENCE_PASSWORD = re.compile(
+    r"(?P<head>\b(?:m[ậa]t\s+kh[ẩa]u|password|passwd|pwd)(?:\s+(?:m[ớo]i|new))?\s*(?::|=|\bl[àa]\b|\bis\b)\s*)"
+    r"(?P<value>[^\s\"'`,;]{6,})",
+    re.IGNORECASE,
+)
+_TRAILING = ".!?:)]}>"  # punctuation that ends a sentence, not a password
+_PLACEHOLDER = (
+    # a placeholder, a value made up for a test, one character repeated, a reference to a secret
+    re.compile(
+        r"x{3,}|\*{2,}|\.{3}|\u2026|^<.*>$|your|example|sample|placeholder|change[_-]?me|dummy|fake|mock|test|redacted"
+        r"|^(.)\1+$|^(?:admin|root|guest|minioadmin)$|\$[{(A-Za-z_]|[{}]|%\(|^%[sdr]$|<%|^!|process\.env|os\.environ"
+        r"|^\[secret:",
+        re.I,
+    ),
+    # a path or a URL
+    re.compile(r"^(?:/|\./|\.\./|~/)|://", re.I),
+    # an expression of code: an attribute chain, a call or an index opened
+    re.compile(r"^[A-Za-z_]+(?:\.[A-Za-z_]+)+$|[(\[]$"),
+)
+
+
+def sentence_password(match: re.Match) -> str | None:
+    """The password ``SENTENCE_PASSWORD`` found in ``match``, trailing sentence punctuation left out; None when what
+    follows the words is not one: a placeholder, a word (letters alone), a number."""
+    value = match["value"].rstrip(_TRAILING)
+    if len(value) < 6 or any(pattern.search(value) for pattern in _PLACEHOLDER):
+        return None
+    if value.isalpha() and not re.search(r"[a-z][A-Z]", value):  # a word of the sentence
+        return None
+    if value.isdigit() and len(value) < 8:  # a number, a year, a count
+        return None
+    return value
+
+
+# The password of a URI, scheme://user:password@host, any scheme, unless it is a reference to a hub secret
+URI_PASSWORD = re.compile(r"(?P<head>\b[A-Za-z][A-Za-z0-9+.-]*://[^:/@\s]*:)(?!\[secret:)(?P<value>[^@\s/]+)@")
 
 PROVIDER_KEYS = (
     ("anthropic_key", ANTHROPIC_KEY),
@@ -48,6 +89,7 @@ PROVIDER_KEYS = (
     ("gitlab_token", GITLAB_TOKEN),
     ("hugging_face_token", HUGGING_FACE_TOKEN),
     ("npm_token", NPM_TOKEN),
+    ("telegram_bot_token", TELEGRAM_BOT_TOKEN),
     ("github_token", GITHUB_TOKEN),
     ("hub_token", HUB_TOKEN),
 )

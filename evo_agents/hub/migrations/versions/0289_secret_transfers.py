@@ -1,7 +1,7 @@
 """The requests to copy a secret to this hub from another one.
 
-Revision ID: 0288
-Revises: 0287
+Revision ID: 0289
+Revises: 0288
 Create Date: 2026-12-04
 
 Plan customer-hub-ops-from-cli, step 3. The names below are copies of ``evo_agents.hub.tables.areas.credentials`` as of
@@ -21,8 +21,8 @@ Going back drops the indexes, then the table.
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0288"
-down_revision = "0287"
+revision = "0289"
+down_revision = "0288"
 branch_labels = None
 depends_on = None
 

@@ -1216,7 +1216,7 @@ def test_credential_request_answered_takes_the_leases_again_and_worker_env_print
         run_of = SimpleNamespace(
             id=RUN, daemon=SimpleNamespace(home=machine.worker), credentials=leases, note=machine.note
         )
-        agent = SimpleNamespace(run=run_of, credentials_seen=set())
+        agent = SimpleNamespace(run=run_of, credentials_seen=set(), chat_secrets_seen=set())
         await Agent.credentials_answered(agent, [answer(4), {"id": 9, "decision_id": None, "text": "go on"}])
         asks_after_other = hub.asks
         await Agent.credentials_answered(agent, [answer(5)])
@@ -1259,9 +1259,82 @@ def test_credential_request_answered_while_the_hub_does_not_lease_says_so(machin
         run_of = SimpleNamespace(
             id=RUN, daemon=SimpleNamespace(home=machine.worker), credentials=leases, note=machine.note
         )
-        await Agent.credentials_answered(SimpleNamespace(run=run_of, credentials_seen=set()), [{"decision_id": 5}])
+        agent = SimpleNamespace(run=run_of, credentials_seen=set(), chat_secrets_seen=set())
+        await Agent.credentials_answered(agent, [{"decision_id": 5}])
         await leases.release()
 
     asyncio.run(go())
     said = [text for text, _ in machine.notes]
     assert any("the hub did not lease the run its credentials again" in text for text in said), said
+
+
+@needs_worker
+def test_chat_secret_referred_to_in_a_message_takes_the_leases_again_once(machine):
+    from types import SimpleNamespace
+
+    from evo_agents.worker.runner.agent import Agent
+
+    value = sample("chat-value-")
+    hub = StubHub({"leases": []}, {"leases": [env_lease(1, "CHAT_SECRET_7_42_1", value)]})
+
+    async def go():
+        leases = machine.leases()
+        await leases.take(hub, {})
+        run_of = SimpleNamespace(
+            id=RUN, daemon=SimpleNamespace(home=machine.worker), credentials=leases, note=machine.note
+        )
+        agent = SimpleNamespace(run=run_of, credentials_seen=set(), chat_secrets_seen=set())
+        await Agent.credentials_answered(agent, [{"id": 9, "text": "northwind wrote: go on"}])
+        asks_before = hub.asks
+        message = {"id": 10, "text": "northwind wrote: deploy with [secret:chat-7-42-1]"}
+        await Agent.credentials_answered(agent, [message])
+        await Agent.credentials_answered(agent, [message])  # the same reference again: taken once
+        held = dict(leases.agent_vars)
+        await leases.release()
+        return asks_before, held
+
+    asks_before, held = asyncio.run(go())
+    assert asks_before == 1, "a message without a reference takes nothing again"
+    assert hub.asks == 2 and held["CHAT_SECRET_7_42_1"] == value
+    assert all(value not in text for text, _ in machine.notes)
+
+
+MULTILINE_KEY_LINES = [
+    "b3BlbnNzaC1rZXktdjEAAAAA" + secrets.token_hex(12),
+    "AAAAMwAAAAtzc2gtZWQyNTUx" + secrets.token_hex(12),
+]
+MULTILINE_KEY = "-----BEGIN FAKE KEY-----\n" + "\n".join(MULTILINE_KEY_LINES) + "\n-----END FAKE KEY-----"
+
+
+@needs_worker
+def test_multiline_lease_lines_are_masked_in_events_and_the_log_while_a_run_holds_the_lease(machine):
+    from evo_agents.worker import logs
+
+    hub = StubHub({"leases": [env_lease(1, "DEPLOY_KEY", MULTILINE_KEY)]})
+    log_path = machine.tmp / "worker.log"
+    logs.configure(log_path, stderr=False)
+    other = "VGhpcyBpcyBzb21lIG90aGVyIGJhc2U2NCBkYXRhIHRoYXQ="
+
+    async def go():
+        leases = machine.leases(7)
+        await leases.take(hub, {})
+        body = {"text": f"KEY={MULTILINE_KEY_LINES[1]}", "output": {"lines": [MULTILINE_KEY_LINES[0], "short", other]}}
+        assert credentials.scrub(body) == {"text": "KEY=***", "output": {"lines": ["***", "short", other]}}
+        assert credentials.redact(body) == {"text": "KEY=***", "output": {"lines": ["***", "short", other]}}
+        assert credentials.scrub(MULTILINE_KEY) == "***", "the whole value is masked as before"
+        logging.getLogger("evo_agents.worker").warning("printed %s", MULTILINE_KEY_LINES[1])
+        assert MULTILINE_KEY_LINES[1] not in log_path.read_text(encoding="utf-8")
+        await leases.release()
+        assert credentials.scrub(MULTILINE_KEY_LINES[0]) == MULTILINE_KEY_LINES[0]
+        logging.getLogger("evo_agents.worker").warning("after %s", MULTILINE_KEY_LINES[1])
+        assert MULTILINE_KEY_LINES[1] in log_path.read_text(encoding="utf-8").splitlines()[-1]
+
+    asyncio.run(go())
+
+
+@needs_worker
+def test_multiline_event_redaction_adds_the_patterns_of_the_digest_to_the_lease_values(machine):
+    token = "gl" + "pat-" + secrets.token_hex(12)
+    body = {"text": f"mật khẩu là Zq8xT27vPq and {token}", "n": 3}
+    assert credentials.redact(body) == {"text": "mật khẩu là *** and glpat-***", "n": 3}
+    assert credentials.scrub(body) == body, "scrub still takes lease values alone"

@@ -77,7 +77,7 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 
-from evo_agents.hub import hooks
+from evo_agents.hub import hooks, prompt_secrets
 from evo_agents.hub.client import Hub, HubError, hub_dir, load_credentials, transient
 from evo_agents.hub.local import outputs as local_outputs
 from evo_agents.hub.local import usage as local_usage
@@ -300,12 +300,13 @@ def agent_words(rec: dict, transcript: Path) -> list[str]:
 
 
 def _append(rec: dict, events: list[tuple[str, dict]], token: str) -> None:
+    from evo_agents.hub.prompt_secrets import held
     from evo_agents.hub.redact import redact_data
 
     stamp = datetime.now(UTC).isoformat()
     for kind, body in events:
         rec["seq"] += 1
-        rec["events"].append({"seq": rec["seq"], "at": stamp, "kind": kind, "body": redact_data(body, [token])})
+        rec["events"].append({"seq": rec["seq"], "at": stamp, "kind": kind, "body": redact_data(body, held(token))})
     del rec["events"][:-MAX_PENDING]
 
 
@@ -325,9 +326,10 @@ def _title(payload: dict) -> str | None:
     prompt = payload.get("prompt")
     if not isinstance(prompt, str):
         return None
+    from evo_agents.hub.prompt_secrets import held
     from evo_agents.hub.redact import redact
 
-    line = " ".join(redact(prompt).split())
+    line = " ".join(redact(prompt, held()).split())
     return shorten(line, TITLE_CHARS) if line else None
 
 
@@ -600,7 +602,11 @@ def _sweep_from_elsewhere(hub: Hub, login: str, skip: str, now: float) -> None:
 
 def hook_run(hook: str, payload: dict) -> list[str]:
     """``sync`` with the credentials of this machine; nothing when sync is off, nobody is signed in, or the hub URL is
-    refused. Returns what ``sync`` does. Raises nothing but OutOfTime."""
+    refused. Returns what ``sync`` does. Raises nothing but OutOfTime. Whatever the switch says, the secrets of a prompt
+    are held on this machine (``evo_agents.hub.prompt_secrets``): the digest and the transcript leave without them."""
+    if hook == "user-prompt" and isinstance(payload.get("prompt"), str):
+        with contextlib.suppress(Exception):
+            prompt_secrets.remember(payload["prompt"])
     if not enabled():
         return []
     try:
