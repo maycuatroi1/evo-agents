@@ -77,7 +77,7 @@ def decision_tables(metadata: MetaData) -> tuple[Table, Table]:
         when("reminded_at"),  # when the hub reminded the person asked and asked the backup answerers (0285)
         when("reversed_at"),  # when a person reversed the answer the hub gave in their place (0285)
         Column("merged_into", BigInteger),  # the open decision asking the same, whose answer this one takes (0286)
-        Column("rule_id", BigInteger),  # the answer rule of the project that answered it (0286)
+        Column("rule_id", BigInteger),  # the answer rule that answered it, or its answer set (0286)
         ForeignKeyConstraint(["answered_by"], ["users.id"], ondelete="RESTRICT", name="decisions_answered_by_fkey"),
         ForeignKeyConstraint(["asked_of"], ["users.id"], ondelete="RESTRICT", name="decisions_asked_of_fkey"),
         ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="RESTRICT", name="decisions_project_id_fkey"),

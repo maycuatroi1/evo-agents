@@ -842,7 +842,9 @@ async def loop_item_of(conn: AsyncConnection, run_id: int, limit: int = 100) -> 
 def _rule_columns():
     dr, d, p = tables.decision_rules, tables.decisions, tables.projects
     made, dropped = tables.users.alias("m"), tables.users.alias("x")
-    answered = select(func.count()).select_from(d).where(d.c.rule_id == dr.c.id).scalar_subquery()
+    answered = (
+        select(func.count()).select_from(d).where(d.c.rule_id == dr.c.id, d.c.answered_via == "rule").scalar_subquery()
+    )
     return select(
         dr.c.id,
         p.c.name.label("project"),
