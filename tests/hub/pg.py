@@ -454,7 +454,7 @@ def _empty_the_queue(conn, revision: str) -> None:
     (current,) = conn.execute(select(version.c.version_num)).one()
     if current >= QUEUE_REVISION and (revision == "base" or revision < QUEUE_REVISION):
         conn.execute(delete(table("procrastinate_jobs")))
-        conn.commit()
+    conn.commit()  # the read began a transaction too: left open, the steps of the downgrade would never commit
 
 
 def migrate_in_steps(db: Database, revision: str = "head", *, down: bool = False) -> tuple[str, ...]:
