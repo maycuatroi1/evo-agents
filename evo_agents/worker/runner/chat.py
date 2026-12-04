@@ -64,7 +64,7 @@ from evo_agents.worker.runner import access, clones, transitions, verify
 from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runner.branch_work import CHAT, BranchWork
 from evo_agents.worker.runner.common import HARD_STOP_TRIES, Parked, RunFailed, Stopped, wait_or
-from evo_agents.worker.runner.conversation import Conversation, post_last_message
+from evo_agents.worker.runner.conversation import Conversation, post_reply
 from evo_agents.worker.runner.directory import RunDirectory
 from evo_agents.worker.runner.inbox import receive
 from evo_agents.worker.runner.kind import RunKind
@@ -94,6 +94,7 @@ class ChatRun(RunKind):
             resume_prompt=chat_runs.RESUME_PROMPT,
             lost_prompt=chat_runs.LOST_PROMPT,
             after_turn=self.after_turn,
+            prompt_for=self.prompt_for,
         )
         self.branch = str(run.spec.get("branch") or chat_runs.branch_of(run.id))
         self.work = BranchWork(run, self.directory, self.branch, CHAT)  # its worktrees and their push
@@ -183,7 +184,10 @@ class ChatRun(RunKind):
         it meanwhile (``transitions.author_wakes``: one of the thread, or the answers to every decision the agent
         asked that is open); else, while a decision is open, the run waits for them; none ends the run."""
         run = self.run
-        said = await post_last_message(run)
+        said, back = await post_reply(run)
+        if back is not None:  # the reply was not posted: a turn to write it again, whatever else came in
+            run.note("The hub sent the agent's reply back, to be written again shorter.")
+            return [{"text": back, "send_back": True}, *await run.inbox.unread()]
         if said is not None:
             self.last_said = said
         asked = self.conversation.open_asked()
@@ -192,6 +196,14 @@ class ChatRun(RunKind):
             run.note(f"{len(unread)} message(s) came in the thread while the agent worked: a new turn takes them.")
             return unread
         return await self.conversation.wait_for_owner(asked, lambda found: transitions.author_wakes(found, asked))
+
+    @staticmethod
+    def prompt_for(messages: list[dict]) -> str:
+        """What starts the next turn: the hub's send-back of the reply (``chat_runs.SEND_BACK_PROMPT``, whose text is
+        the message) is no message of the thread, so it brings no REPLY_PROMPT."""
+        if messages and messages[0].get("send_back"):
+            return "" if len(messages) == 1 else chat_runs.REPLY_PROMPT
+        return chat_runs.REPLY_PROMPT
 
     async def prompt(self) -> str:
         """The run's prompt, with where each repo's worktree is when a folder is not named as its repo, and the repos

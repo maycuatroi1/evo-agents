@@ -39,6 +39,10 @@ class AgentMessageIn(BaseModel):
         description="outputs of the run the message carries (POST .../runs/{id}/outputs), none of source tool",
     )
 
+    long: bool = Field(
+        False, description="post it though it is long or names bare ids, since the person asked for detail"
+    )
+
     _body = field_validator("body")(_bounded)
 
 

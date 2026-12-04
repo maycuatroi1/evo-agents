@@ -67,6 +67,7 @@ from evo_agents.hub.server.agents.service import asks as agent_asks
 from evo_agents.hub.server.blob_store.service.store import put_bytes
 from evo_agents.hub.server.chats.models.agents import AgentMessageIn
 from evo_agents.hub.server.chats.service import agents as chat_agents
+from evo_agents.hub.server.chats.service import length
 from evo_agents.hub.server.cron.models import CronCreateIn
 from evo_agents.hub.server.cron.service import offers as cron_offers
 from evo_agents.hub.server.mcp.run import hub_principal
@@ -395,9 +396,17 @@ async def kg_search(turn: Turn, arguments: dict) -> str:
 
 
 async def chat_post(turn: Turn, arguments: dict) -> str:
-    body = AgentMessageIn(body=arguments.get("body") or "", chat_id=None, reply_to=arguments.get("reply_to"))
+    body = AgentMessageIn(
+        body=arguments.get("body") or "",
+        chat_id=None,
+        reply_to=arguments.get("reply_to"),
+        long=bool(arguments.get("long")),
+    )
     async with turn.engine.begin() as conn:
         run = await _agent_run(conn, turn)
+        back = await length.sent_back(conn, turn.run_id, body.body, long=body.long)
+        if back is not None:
+            return back
         chat, message_id = await chat_agents.agent_message(conn, turn.sealer, run, body)
     return f"posted message #{message_id} in chat {chat.chat_id}"
 

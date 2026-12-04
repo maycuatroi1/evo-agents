@@ -1,10 +1,13 @@
 """``evo-agents worker chat post|react|read|create|mention``: the commands of a run's agent in group chats
 (``evo_agents.hub.chat_runs``), which the agent of a chat run uses, and the agent of a step, plan or author run too.
 
-- ``post TEXT [--chat ID] [--reply-to MESSAGE] [--attach FILE]``: a message of the run's agent, in the thread of a
+- ``post TEXT [--chat ID] [--reply-to MESSAGE] [--attach FILE] [--long]``: a message of the run's agent, in the thread of a
   chat run, else in a chat its agent is in (``--chat``), in the thread of ``--reply-to`` when given. An @ of an agent
   in it hands no work. Each ``--attach`` file goes to the run's outputs first and under the message
   (``outputs.files.attached``); ``--interactive`` marks them interactive answers, HTML the web shows inside the message.
+  A message over ``chat_runs.MAX_AGENT_CHARS`` characters, or with ``chat_runs.MAX_BARE_IDS`` bare ids or more, is sent
+  back once, an error that says why (the hub's 409); ``--long`` posts it as it is, for a person who asked for detail,
+  and the hub records that in the run's log (``chats.service.length``).
 - ``react MESSAGE EMOJI [--remove]``: an emoji of the run's agent on a message, or taken off.
 - ``create --title TEXT [--person LOGIN ...] [--agent HANDLE ...]``: a new chat of the run's agent and the person who
   dispatched the run, with the people and agents named; the hub tells each person.
@@ -62,6 +65,12 @@ class ChatPost(ChatCommand):
         REPLY_TO,
         attach_arg("the message"),
         interactive_arg("each file of --attach"),
+        Arg(
+            "--long",
+            action="store_true",
+            help="post a message over 800 characters or with 5 or more bare ids as it is: only when the person asked "
+            "for detail; the hub records it (without it, the hub sends such a message back once)",
+        ),
     )
 
     def run(self, ctx: AgentRunContext) -> Result:
@@ -70,6 +79,8 @@ class ChatPost(ChatCommand):
         args = ctx.args
         ctx.check()
         body = {"body": text_of(args.text), **_where(args)}
+        if getattr(args, "long", False):
+            body["long"] = True
         interactive = bool(getattr(args, "interactive", False))
         body.update(attached(ctx.home, ctx.run_id, args.attach, interactive=interactive))  # the outputs it carries
         answer = ctx.in_chats("chat/messages", body)
