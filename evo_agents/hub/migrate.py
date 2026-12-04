@@ -1,8 +1,9 @@
 """Alembic migrations of the hub database, applied under a Postgres advisory lock.
 
 The api and the worker both migrate when they start, and ``evo-agents hub migrate`` does the same on its
-own. Whoever runs first takes ``pg_advisory_lock`` on a connection of its own and applies every pending
-revision in one transaction; the others wait on the lock, then find the schema at head and change nothing.
+own. Whoever runs first takes the advisory lock on a connection of its own and applies every pending
+revision in one transaction (a revision that must run a statement outside a transaction commits what came before it:
+0292); the others try the lock again until they take it, then find the schema at head and change nothing.
 A database at a revision this package does not know (written by a newer release) is refused before
 anything runs: a hub never writes to a schema it cannot read.
 
@@ -20,6 +21,8 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
@@ -30,7 +33,6 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import BigInteger, column, create_engine, func, literal, select, table
 from sqlalchemy.engine import Connection
-from sqlalchemy.exc import OperationalError
 from sqlalchemy.pool import NullPool
 
 from evo_agents import __version__
@@ -41,6 +43,7 @@ log = logging.getLogger(__name__)
 
 LOCK_KEY = 0x65766F2D687562  # "evo-hub" in ASCII; advisory locks are per database
 LOCK_TIMEOUT = 300.0  # seconds to wait for another process's migration before giving up
+LOCK_POLL = 0.2  # seconds between two tries of the lock while another process holds it
 CONNECT_TIMEOUT = 10
 # What one revision, of the hub's chain or a core plugin's, may wait for a lock and take for one statement, in
 # seconds: a revision blocked behind a running query fails and rolls back instead of holding up the hub's start and
@@ -159,22 +162,25 @@ def _key():
 
 
 def _lock(conn: Connection, timeout: float) -> None:
-    if conn.execute(select(func.pg_try_advisory_lock(_key()))).scalar():
-        conn.commit()
+    """Take the migration lock for the session, trying again every LOCK_POLL seconds for up to ``timeout``. Between
+    two tries no transaction stays open: a CREATE INDEX CONCURRENTLY of the process migrating (0292) waits for every
+    transaction older than it in the database, a wait on ``pg_advisory_lock`` too, which waits for that process: a
+    deadlock."""
+    if _try_lock(conn):
         return
     log.info("waiting for the migration lock held by another hub process", extra={"timeout_s": timeout})
     started = time.monotonic()
-    # lock_timeout holds for this transaction only: the commit once the lock is taken resets it, and the lock, taken
-    # for the session, stays.
-    conn.execute(select(func.set_config("lock_timeout", f"{int(timeout * 1000)}ms", True)))
-    try:
-        conn.execute(select(func.pg_advisory_lock(_key())))
-    except OperationalError as exc:
-        if isinstance(exc.orig, psycopg.errors.LockNotAvailable):
-            raise MigrationError(f"another process held the migration lock for more than {timeout:.0f}s") from None
-        raise
-    conn.commit()
+    while not _try_lock(conn):
+        if time.monotonic() - started >= timeout:
+            raise MigrationError(f"another process held the migration lock for more than {timeout:.0f}s")
+        time.sleep(LOCK_POLL)
     log.info("migration lock acquired", extra={"waited_s": round(time.monotonic() - started, 3)})
+
+
+def _try_lock(conn: Connection) -> bool:
+    taken = bool(conn.execute(select(func.pg_try_advisory_lock(_key()))).scalar())
+    conn.commit()  # the lock, taken for the session, stays
+    return taken
 
 
 def _recorded(conn: Connection, name: str = "alembic_version") -> tuple[str, ...]:
@@ -239,6 +245,21 @@ def _unlock(conn: Connection) -> None:
         log.warning("could not release the migration lock: %s", type(exc).__name__)
 
 
+@contextmanager
+def _chain_transaction(conn: Connection) -> Iterator[None]:
+    """The transaction of the hub's chain: committed when it ends, rolled back on an error. A revision whose
+    statements Postgres runs outside a transaction (CREATE INDEX CONCURRENTLY, in Alembic's autocommit block, as 0292
+    does) commits what came before it and leaves a new transaction open for the rest, which this commits or rolls back
+    in turn; ``with conn.begin()`` refuses a transaction committed inside it."""
+    conn.begin()
+    try:
+        yield
+    except BaseException:
+        conn.rollback()
+        raise
+    conn.commit()
+
+
 def migrate(dsn: str, *, lock_timeout: float = LOCK_TIMEOUT, plugins=None, only: str | None = None) -> MigrationResult:
     """Bring the database at ``dsn`` to head, then the chain of each installed core plugin (``plugins``: the core
     plugins to read the chains of, those installed when None). With ``only``, the chain of that plugin alone, on a
@@ -257,7 +278,9 @@ def migrate(dsn: str, *, lock_timeout: float = LOCK_TIMEOUT, plugins=None, only:
         with engine.connect() as conn:
             _lock(conn, lock_timeout)
             try:
-                with conn.begin():  # every pending revision commits together or not at all
+                with _chain_transaction(
+                    conn
+                ):  # the pending revisions commit together or not at all, but an autocommit block
                     before = _recorded(conn)
                     unknown = sorted(set(before) - known)
                     if unknown:
