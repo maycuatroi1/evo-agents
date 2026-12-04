@@ -32509,7 +32509,7 @@
     "openapi": "3.1.0",
     "info": {
       "title": "evo-agents hub",
-      "version": "0.79.0"
+      "version": "0.80.0"
     },
     "paths": {
       "/v1/health": {
@@ -96810,7 +96810,7 @@
             "agents"
           ],
           "summary": "Quota Of Agent Provider Account",
-          "description": "Read the quota the agent's Z.ai account ``name`` has left and keep it as the account's last usage; any member\nof the project may.",
+          "description": "Read the quota the agent's Z.ai or Kimi Code account ``name`` has left and keep it as the account's last usage; any member\nof the project may.",
           "operationId": "quota_of_agent_provider_account_v1_projects__project__agents__handle__provider_accounts__name__quota_post",
           "parameters": [
             {
@@ -115381,7 +115381,7 @@
             "provider-accounts"
           ],
           "summary": "Quota Of Provider Account",
-          "description": "Read the quota the caller's Z.ai account ``name`` has left and keep it as the account's last usage.",
+          "description": "Read the quota the caller's Z.ai or Kimi Code account ``name`` has left and keep it as the account's last usage.",
           "operationId": "quota_of_provider_account_v1_provider_accounts__name__quota_post",
           "parameters": [
             {
@@ -183811,7 +183811,7 @@
                 }
               ],
               "title": "Status",
-              "description": "Z.ai's HTTP status; null when no answer came"
+              "description": "the provider's HTTP status; null when no answer came"
             },
             "error": {
               "anyOf": [
@@ -184851,7 +184851,7 @@
               },
               "type": "object",
               "title": "Windows",
-              "description": "five_hour and seven_day, as read"
+              "description": "five_hour, seven_day and monthly, as read"
             }
           },
           "type": "object",
