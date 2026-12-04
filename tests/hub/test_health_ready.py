@@ -1,15 +1,12 @@
 """``GET /v1/health/ready`` (plan hub-deploy-zero-downtime, criterion a3): 503 until the api opened and warmed the
-graphs it needs, then 200 for good, through an outage of Postgres, until it is drained; and the warm takes the
-projects the process before it held, from the file it left in the snapshot directory."""
+graphs it needs, then 200 for good, through an outage of Postgres, until it is drained."""
 
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import os
 import time
-from dataclasses import replace
 
 import pytest
 
@@ -158,39 +155,30 @@ class Engine:
         return Connected()
 
 
-def test_the_warm_takes_the_projects_the_api_before_it_held(tmp_path, monkeypatch):
-    """The api before writes HELD_FILE as it holds snapshots; the next one warms those still with a graph, the read
-    last first, instead of the one searched most."""
+def test_the_warm_loads_the_projects_searched_most_past_a_failed_load(monkeypatch):
+    """The warm loads the projects searched most that have a graph, one at a time; one whose load fails is logged and
+    left unwarmed, and the next one still loads."""
     monkeypatch.setattr(kg_snapshots, "memory_limit", lambda: None)
     loaded = []
 
     async def load(engine, project_id):
         loaded.append(project_id)
+        if project_id == 2:
+            raise RuntimeError("the rows could not be read")
         return kg_snapshots.Held(1, None)
 
     monkeypatch.setattr(kg_snapshots, "load", load)
 
     async def run():
-        before = kg_snapshots.SnapshotCoordinator(Engine(set()), cache_dir=tmp_path)
-        for project_id in (4, 2, 8):  # read least recently first
-            before._keep(project_id, kg_snapshots.Held(1, None))
-        written = json.loads((tmp_path / kg_snapshots.HELD_FILE).read_text())["projects"]
-        after = kg_snapshots.SnapshotCoordinator(Engine({2, 4}), cache_dir=tmp_path)  # 8 lost its graph
+        coordinator = kg_snapshots.SnapshotCoordinator(Engine({2, 4}))
         try:
-            await after.warm(delay=0)
-            return written, after.warming, list(after._held), after.unwarmed()
+            await coordinator.warm(delay=0)
+            return coordinator.warming, list(coordinator._held), coordinator.unwarmed()
         finally:
-            await after.close()
+            await coordinator.close()
 
-    written, warming, held, unwarmed = asyncio.run(run())
-    assert written == [4, 2, 8]
-    assert warming == [2, 4] and loaded == [2, 4] and held == [2, 4] and unwarmed == []
-
-
-def test_an_unreadable_held_file_falls_back_to_the_projects_searched_most(tmp_path):
-    (tmp_path / kg_snapshots.HELD_FILE).write_text("{not json")
-    assert kg_snapshots.SnapshotCoordinator(cache_dir=tmp_path)._held_before() == []
-    assert kg_snapshots.SnapshotCoordinator(cache_dir=None)._held_before() == []
+    warming, held, unwarmed = asyncio.run(run())
+    assert warming == [2, 4] and loaded == [2, 4] and held == [4] and unwarmed == [2]
 
 
 @needs_pg
@@ -201,7 +189,7 @@ def test_the_api_is_ready_once_open_and_stays_ready_while_postgres_is_away(hub_d
     from evo_agents.hub.server.app import create_app
 
     config = HubConfig(dsn=hub_db.dsn, data_dir=tmp_path / "cache", pool_min_size=1, pool_max_size=3, pool_timeout=5.0)
-    app = create_app(replace(config, kg_snapshot_dir=tmp_path / "snapshots"))
+    app = create_app(config)
     unopened = TestClient(app).get("/v1/health/ready")  # no lifespan: public, and not ready
     assert unopened.status_code == 503 and unopened.json()["status"] == "starting"
     with TestClient(app) as client:

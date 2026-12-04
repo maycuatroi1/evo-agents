@@ -1,10 +1,9 @@
-"""Whether a process of the hub takes traffic: ``GET /v1/health/ready`` of the api and of kg-serve, without sign-in, which
-the compose file's healthchecks probe (plan hub-deploy-zero-downtime, criterion a3).
+"""Whether a process of the hub takes traffic: ``GET /v1/health/ready`` of the api, without sign-in, which the compose
+file's healthchecks probe (plan hub-deploy-zero-downtime, criterion a3).
 
 A process is ``starting`` until its lifespan opened (migrated, pools open) and the warm of its knowledge graphs ended
-(``SnapshotCoordinator.warm``: the projects the process before it held, else the one searched most), or until
-WARM_DEADLINE passed, past which it is ready all the same and logs ``ready before the kg warm finished`` with the
-projects not held yet. An api that forwards the kg_* calls to kg-serve warms nothing, and is ready once it opened.
+(``SnapshotCoordinator.warm``: the project searched most), or until WARM_DEADLINE passed, past which it is ready all
+the same and logs ``ready before the kg warm finished`` with the projects not held yet.
 Once ready it stays ready: the route reads no database, blob store or gateway, so an outage of Postgres or R2 does not
 turn a container unhealthy while it still answers from what it holds. It answers 503 again only once ``drain`` ran:
 on DRAIN_SIGNAL, which reaches the process from the host alone (``docker kill --signal USR1 <container>``), or as its

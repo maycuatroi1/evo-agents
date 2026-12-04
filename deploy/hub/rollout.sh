@@ -24,7 +24,7 @@ set -eu
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 LABEL=evo-agents.rollout
-DEFAULT_SERVICES="kg-serve api plugins web"  # the order: the api before what calls it, the web last
+DEFAULT_SERVICES="api plugins web"  # the order: the api before what calls it, the web last
 DEPLOYER=deployer
 
 project="" files="" env_file="" project_dir="" services="" recreate="" build=1 others=1
@@ -36,7 +36,7 @@ usage: rollout.sh [-p PROJECT] [-f FILE]... [--env-file FILE] [--project-directo
                   [--service NAME]... [--recreate NAME]... [--no-build] [--only]
                   [--ready-timeout SECONDS] [--settle SECONDS] [--memory-reserve MB] [--host-memory-kb KB]
 
-  --service NAME       roll this service out (repeatable); default: kg-serve api plugins web, those the
+  --service NAME       roll this service out (repeatable); default: api plugins web, those the
                        compose project has
   --recreate NAME      take the recreate path for this service: stop the old container, then start the new
   --no-build           do not run `docker compose build` first

@@ -59,7 +59,6 @@ from evo_agents.hub.server.hub_admin.service.settings import FeatureGate
 from evo_agents.hub.server.hub_runtime.core import take_turn as hub_turn  # noqa: F401
 from evo_agents.hub.server.kg.repository.entity_key import find as entity_key  # noqa: F401
 from evo_agents.hub.server.kg.service import held_reads
-from evo_agents.hub.server.kg.service import remote as kg_remote
 
 # The hub worker runs the tick of a project's Loop, the release pass and the upkeep of agents' memories, but
 # evo_agents.hub.worker imports no server module beyond its job list (docs/structure.md, section Package boundaries):
@@ -244,9 +243,9 @@ async def _open(app: FastAPI, config: HubConfig):
     app.state.jobs = await JobQueue.open(pool)
     app.state.kg_handles = Handles()  # kg_more continuations, per user and project
     app.state.kg_snapshots.serve(app.state.engine)  # what a core plugin's graph read uses too (kg_snapshots.held_for)
-    # the projects the api before this one held, else the one searched most, so the first kg call after a deploy finds
-    # them held; with kg-serve, kg-serve warms its own. /v1/health/ready answers 503 until the warm ends (``readiness``)
-    warm = app.state.kg_snapshots.warm() if app.state.kg_serve is None else None
+    # the project searched most, so the first kg call after a deploy finds it held. /v1/health/ready answers 503 until
+    # the warm ends (``readiness``)
+    warm = app.state.kg_snapshots.warm()
     pacing.free_aside(
         kg_snapshots.requests_waiting
     )  # a snapshot replaced or dropped is freed in a thread, a part at a time, not on the loop
@@ -302,8 +301,6 @@ async def _close(app: FastAPI, pool) -> None:
     await app.state.browser_views.close_all()
     await app.state.listener.close()
     await app.state.kg_snapshots.close()
-    if app.state.kg_serve is not None:
-        await app.state.kg_serve.aclose()
     await app.state.cache.close()
     await wake.close()
     await app.state.github.aclose()
@@ -346,11 +343,9 @@ def _run_state(app: FastAPI, config: HubConfig) -> None:
     app.state.trace_streams = system_trace_views.TraceStreams(app.state.listener)  # the live traces of systems
     # the in-RAM graphs of the projects, swapped on each build's notice on kg_graph
     app.state.kg_snapshots = kg_snapshots.SnapshotCoordinator(
-        listener=app.state.listener, cache_dir=config.kg_snapshot_dir, warm_bytes=config.kg_warm_bytes
+        listener=app.state.listener, warm_bytes=config.kg_warm_bytes
     )
     app.state.readiness = readiness.Readiness()  # what /v1/health/ready answers: starting, ready, draining
-    # the KG serving process the kg_* calls are forwarded to, with EVO_HUB_KG_SERVE_URL; None: answered here
-    app.state.kg_serve = kg_remote.KgServe.of(config)
     # the cache, on Redis with EVO_HUB_REDIS_URL, else this process's; dropped by the listener's wake-ups
     app.state.cache = cache.Cache(config.redis_url, listener=app.state.listener)
     # what each request (its features, ``hub_admin.service.settings.FeatureGate``) and each kg_* call read first, in memory

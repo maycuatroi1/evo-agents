@@ -165,8 +165,8 @@ versions runs on that commit.
 
 `docker compose up -d --build` stops each container whose image or configuration changed before it starts the new
 one: the proxy has no target for the seconds between, and the requests under way end with the old process. The
-service `deployer` of `deploy/hub/docker-compose.yml` replaces api, web and plugins (and kg-serve, when its profile
-is on) without dropping a request. It runs `deploy/hub/rollout.sh` in the Docker CLI image, pinned by digest, with the
+service `deployer` of `deploy/hub/docker-compose.yml` replaces api, web and plugins without dropping a
+request. It runs `deploy/hub/rollout.sh` in the Docker CLI image, pinned by digest, with the
 Docker socket and the checkout mounted, and lives only while the deploy runs:
 
 1. `docker compose build`, as `--build` does.
@@ -186,13 +186,13 @@ What each service asks for is written as labels in the compose file, and the scr
 
 | Label | On | What it does |
 |---|---|---|
-| `evo-agents.rollout.drain=signal:USR1` | api, kg-serve | drain by the signal: `/v1/health/ready` then answers 503 while the process keeps serving |
+| `evo-agents.rollout.drain=signal:USR1` | api | drain by the signal: `/v1/health/ready` then answers 503 while the process keeps serving |
 | `evo-agents.rollout.drain=exec:touch /tmp/drain` | web | drain by a file its healthcheck reads; its healthcheck runs every 10 s, so the old web leaves the proxy within about 30 s |
 | `evo-agents.rollout.memory-env=EVO_HUB_KG_WARM_BYTES` | api | before the second api starts, compare the host's `MemAvailable` less 1 GiB with the old api's resident memory; when short, the new api starts with `EVO_HUB_KG_WARM_BYTES` set to what fits, warms only that much, and the deploy logs it |
 | `evo-agents.rollout.migrations=evo_agents/hub/migrations/versions` | api | a revision of this commit that the running api lacks and that sets `EXPAND_ONLY_EXCEPTION` (AGENTS.md, section Migrations): the old code cannot run on that schema, so the api takes the recreate path, stop then start |
 
 A service without a drain label, plugins, which api and worker reach by name, leaves DNS once its new container
-starts and stops after the settle time. While two apis run, both warm from `held.json`, and the gateway's sync round
+starts and stops after the settle time. While two apis run, both warm the project searched most, and the gateway's sync round
 runs in one of them at a time (a Postgres advisory lock).
 
 ### Turning it on in Dokploy
@@ -406,45 +406,6 @@ To turn them off, empty `EVO_HUB_BROKER_URL` and `EVO_HUB_REDIS_URL`, deploy aga
 (`docker compose --profile bus stop rabbitmq redis deliver`) and drop `COMPOSE_PROFILES`. Nothing is lost:
 Postgres holds every delivery's state, and the jobs deliver what the bus had not. `/v1/health` then reads `off` for
 both. The volume `rabbitmq-data` may be removed once the services are gone.
-
-## KG serving process
-
-Optional. Without it the api holds each project's knowledge graph in its own memory and answers the kg_* calls itself:
-after a deploy the first calls wait while the api reads the graph's rows, and loading a large graph shares the api's
-memory and event loop with every other request. The KG serving process, `evo-agents hub kg-serve`, holds the graphs in
-a process of its own and answers the kg_* calls the api forwards to it, so neither a load nor a build's changes slow the
-api.
-
-The api still decides every read: it checks the caller's grant on the project, reads the reader's audience, the search
-settings and the named graph, and computes the label the reader may see through the call's sink, exactly as when it
-answers the call itself. It sends that decided read to kg-serve as JSON with the shared secret, and kg-serve reads its
-graph under the label it was given. The route `POST /v1/kg/{project}/tools/{tool}`, the hub's `/mcp` and `kg serve
---backend hub` do not change, and each answer keeps its `Server-Timing` header and `timing_ms`, with a `serve` phase for
-the round trip to kg-serve.
-
-kg-serve keeps each graph it holds as a file in the volume `kg-snapshots`, keyed by the build and the file's format, and
-reads that file back at its next start instead of every row: the first calls after a deploy are answered within
-seconds, from the build the file holds while a load catches up with a newer one. `kg_status` shows each load, its path
-(`cache`, `whole`, `delta`) and its reason in `structuredContent.snapshot.loads`. A file of another format or code is
-read whole, with the reason; deleting the volume is safe.
-
-The compose file runs it under the profile `kg-serve`, on the stack's network as `evo-agents-hub-kg-serve`, with no
-published port, its own memory limit `EVO_HUB_KG_SERVE_MEMORY` (default `6g`, the largest graph and the request of the
-moment), a readiness healthcheck and 15 s to stop. Its `GET /v1/health/ready` answers 503 until it warmed the graphs the
-kg-serve before it held (`held.json` in the volume, else the project searched most) or 240 s passed, then 200; `docker
-kill --signal USR1` turns it back to 503 (draining), as for the api (`docs/hub.md`, section Health). To turn it on:
-
-1. Generate a secret (`python -c 'import secrets; print(secrets.token_urlsafe(32))'`) and set it in the platform's
-   environment as `EVO_HUB_KG_SERVE_SECRET`; kg-serve refuses every call without it.
-2. Set `EVO_HUB_KG_SERVE_URL=http://evo-agents-hub-kg-serve:8070`: the api then forwards the kg_* calls.
-3. Deploy with the profile: `COMPOSE_PROFILES=kg-serve` (with `bus` too: `COMPOSE_PROFILES=bus,kg-serve`).
-4. Call `kg_status`: `structuredContent.snapshot` is kg-serve's report.
-
-Keep `EVO_HUB_API_MEMORY` as it is: the api's graph pages, decision queue and change tiers still read graphs in the
-api. Without a graph the api's resident memory is about 330 MB after its start.
-
-To turn it off, empty `EVO_HUB_KG_SERVE_URL`, deploy again, then stop the service. The api answers the kg_* calls itself
-again.
 
 ## Starting and setting it up
 

@@ -8,7 +8,7 @@ The client commands need nothing beyond the core package, so they work on a core
 (``pm``, ``crm`` and ``marketing`` of the core plugins installed with the CLI among them) come from their manifests,
 attached last by ``cli.extensions``.
 
-``hub serve``, ``hub kg-serve``, ``hub worker``, ``hub deliver``, ``hub migrate``, ``hub plugin-host`` and ``hub storage``, written
+``hub serve``, ``hub worker``, ``hub deliver``, ``hub migrate``, ``hub plugin-host`` and ``hub storage``, written
 here, need the hub-server extra, as do ``hub openapi`` and ``hub contract print`` for the API document
 (:class:`ServerCommand`). This module imports none of it when loaded, so ``evo-agents`` keeps starting on a core
 install; each command imports the extra when it runs and names the pip command when it is missing. These commands
@@ -155,39 +155,6 @@ class Serve(ServerCommand):
             log_config=None,  # uvicorn's loggers propagate to the JSON handler
             access_log=False,  # replaced by the app's own access line, which leaves out query strings
             forwarded_allow_ips=settings.forwarded_allow_ips,  # None keeps uvicorn's default: the loopback addresses
-            server_header=False,
-            timeout_graceful_shutdown=10,
-        )
-        return Result(None)
-
-
-class KgServe(ServerCommand):
-    name = "kg-serve"
-    help = "hold the projects' knowledge graphs and answer the api's kg_* calls (hub-server extra and Postgres)"
-    arguments = (
-        DSN,
-        DATA_DIR,
-        Arg("--host", default="0.0.0.0", help="interface to listen on (default: 0.0.0.0)"),
-        Arg("--port", type=int, default=8070, help="port to listen on (default: 8070)"),
-    )
-
-    def run(self, ctx: Context) -> Result:
-        settings = config(ctx.args)
-        try:
-            import uvicorn
-
-            from evo_agents.hub.server.app import init_sentry
-            from evo_agents.hub.server.kg.routes.serving import create_serving_app
-        except ImportError as exc:
-            raise MissingExtra(exc) from exc
-        init_sentry(settings)
-        uvicorn.run(
-            create_serving_app(settings),
-            host=ctx.args.host,
-            port=ctx.args.port,
-            lifespan="on",
-            log_config=None,
-            access_log=False,
             server_header=False,
             timeout_graceful_shutdown=10,
         )
@@ -476,20 +443,13 @@ class StorageMigrate(StorageCommand):
         return Result(None, status=EXIT_FAILED if report.failed else 0)
 
 
-SERVE, KG_SERVE, WORKER, DELIVER, MIGRATE, PLUGIN_HOST = (
-    Serve(),
-    KgServe(),
-    Worker(),
-    Deliver(),
-    Migrate(),
-    PluginHost(),
-)
+SERVE, WORKER, DELIVER, MIGRATE, PLUGIN_HOST = Serve(), Worker(), Deliver(), Migrate(), PluginHost()
 STORAGE = Group(
     "storage",
     "check the blob store, or copy its blobs to another S3 store (hub-server extra)",
     (StorageCheck(), StorageMigrate()),
 )
-SERVER = (SERVE, KG_SERVE, WORKER, DELIVER, MIGRATE, PLUGIN_HOST, STORAGE)
+SERVER = (SERVE, WORKER, DELIVER, MIGRATE, PLUGIN_HOST, STORAGE)
 
 OWN_COMMANDS: set[str] = set()  # the hub commands of the CLI itself, the plugins' left out (cli_plugin_commands)
 

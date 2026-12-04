@@ -398,12 +398,6 @@ class Handles:
         # owner: (made, nodes kg_context gave, times): the session discount of ``evo_agents.kg.context_pack``
         self._given: dict[tuple, tuple[float, Counter]] = {}
 
-    def holds(self, owner: tuple, handle) -> bool:
-        """Whether ``owner`` holds kg_more handle ``handle`` here (an api that forwards kg_* calls asks kg-serve for the
-        handles of their answers)."""
-        with self._lock:
-            return isinstance(handle, str) and handle in self._owned.get(owner, {})
-
     def call(self, session: Session, owner: tuple, name: str, arguments: dict) -> dict:
         handle = arguments.get("handle") if name == "kg_more" else None
         with self._lock:

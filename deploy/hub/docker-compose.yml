@@ -40,10 +40,7 @@ x-hub-environment: &hub-environment
   EVO_HUB_BLOB_CONCURRENCY: ${EVO_HUB_BLOB_CONCURRENCY:-32}
   EVO_HUB_KG_KEEP_ARTIFACTS: ${EVO_HUB_KG_KEEP_ARTIFACTS:-3}
   EVO_HUB_KG_UPLOAD_MAX_BYTES: ${EVO_HUB_KG_UPLOAD_MAX_BYTES:-21474836480}
-  EVO_HUB_KG_SNAPSHOT_DIR: ${EVO_HUB_KG_SNAPSHOT_DIR:-}
   EVO_HUB_KG_WARM_BYTES: ${EVO_HUB_KG_WARM_BYTES:-}
-  EVO_HUB_KG_SERVE_URL: ${EVO_HUB_KG_SERVE_URL:-}
-  EVO_HUB_KG_SERVE_SECRET: ${EVO_HUB_KG_SERVE_SECRET:-}
   EVO_HUB_RUN_LOG_DAYS: ${EVO_HUB_RUN_LOG_DAYS:-30}
   EVO_HUB_AUDIT_DAYS: ${EVO_HUB_AUDIT_DAYS:-}
   EVO_HUB_TRANSCRIPT_DAYS: ${EVO_HUB_TRANSCRIPT_DAYS:-}
@@ -229,50 +226,6 @@ services:
     depends_on:
       api:
         condition: service_healthy
-
-  # The KG serving process (profile kg-serve, docs/hub-deployment.md section KG serving process): it holds the
-  # projects' graphs in its own memory and answers the kg_* calls the api forwards to it, so loading a whole graph
-  # after a deploy, or applying a build's changes, takes neither the api's memory nor its event loop. The api decides
-  # every read (grant, audience, sink, label) and sends it with EVO_HUB_KG_SERVE_SECRET; kg-serve reads its graph under
-  # the ceiling it was given. It keeps each graph it holds as a file in the kg-snapshots volume, keyed by build and
-  # format, and reads it back at its next start instead of every row: a cache, safe to delete. Turn it on with
-  # COMPOSE_PROFILES=kg-serve, EVO_HUB_KG_SERVE_URL=http://evo-agents-hub-kg-serve:8070 and EVO_HUB_KG_SERVE_SECRET;
-  # off, the api answers the kg_* calls itself, as before. Its memory limit holds the largest graph (about 4.4 GB) and
-  # the request of the moment. The api keeps EVO_HUB_API_MEMORY: its graph pages, decision queue and change tiers
-  # still read graphs in the api.
-  kg-serve:
-    <<: *hardening
-    image: ghcr.io/maycuatroi1/evo-agents-hub:${EVO_HUB_VERSION:-unset-EVO_HUB_VERSION}
-    build: *hub-build
-    profiles: [kg-serve]
-    command: ["evo-agents", "hub", "kg-serve", "--data-dir", "/cache", "--port", "8070"]
-    restart: unless-stopped
-    environment:
-      <<: *hub-environment
-      EVO_HUB_KG_SNAPSHOT_DIR: /snapshots
-    volumes:
-      - kg-snapshots:/snapshots
-      - models:/models
-    expose: ["8070"]
-    networks:
-      default:
-        aliases: [evo-agents-hub-kg-serve]
-      platform: {}
-    labels:
-      - evo-agents.rollout.drain=signal:USR1
-    healthcheck:
-      test:
-        - CMD
-        - python
-        - -c
-        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8070/v1/health/ready', timeout=4)"
-      interval: 30s
-      timeout: 5s
-      start_period: 300s  # ready once it warmed the graphs the kg-serve before it held, at most 240 s
-      start_interval: 2s
-      retries: 3
-    stop_grace_period: 15s
-    mem_limit: ${EVO_HUB_KG_SERVE_MEMORY:-6g}
 
   # The backends of isolated plugins run here, not in api or worker (docs/plugins.md). This service gets none of the
   # hub's variables (no *hub-environment): no DSN, no EVO_HUB_SECRETS_KEY, no blob store keys. It takes only the shared
@@ -499,7 +452,7 @@ services:
         condition: service_healthy
 
   # Runs deploy/hub/rollout.sh once, under the profile deploy: `docker compose run --rm deployer` replaces api, web,
-  # plugins (and kg-serve) without dropping a request, then brings the other services up as `up -d` does
+  # plugins without dropping a request, then brings the other services up as `up -d` does
   # (docs/hub-deployment.md, section Deploying without downtime). The Docker socket is root on the host, so this
   # container lives only while a deploy runs; it joins no network, since it talks to the daemon alone. The image is
   # the Docker CLI with compose, pinned by digest. The checkout is mounted at /src, where the script reads the
@@ -525,8 +478,6 @@ volumes:
   api-cache:
   worker-cache:
   models:
-  # kg-serve's files of the graphs it holds (profile kg-serve): a cache, rebuilt from Postgres when lost.
-  kg-snapshots:
   plugins-cache:
   gateway-data:
   # RabbitMQ's queues and definitions (profile bus).
