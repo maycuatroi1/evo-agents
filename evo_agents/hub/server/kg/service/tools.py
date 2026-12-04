@@ -15,6 +15,7 @@ from evo_agents.hub.kg.build.queue import no_graph_reason
 from evo_agents.hub.kg.serve import pool as kg_pool
 from evo_agents.hub.kg.serve.graph import BuiltGraph, GraphUnavailable, ReadScope, UnknownRefs
 from evo_agents.hub.kg.serve.snapshots import Held, requests_waiting
+from evo_agents.hub.kg.serve.wire import Call
 from evo_agents.hub.kg.store import branches as kg_branches
 from evo_agents.hub.kg.store import named_graphs as kg_named_graphs
 from evo_agents.hub.server import rankers
@@ -160,8 +161,16 @@ async def tool_result(
                 with phase("db_rankers"):
                     enabled = await held_reads.plugins(state, reads, access.project_id)
                     found = await rankers.project_rankers(None, access.name, access.project_id, access.rules, enabled)
+    served = getattr(state, "kg_serve", None)  # kg-serve reads the branch: its snapshot is kg-serve's to make
+    asked_branch = None
+    if served is not None and isinstance(arguments, dict) and "branch" in arguments:
+        arguments = dict(arguments)
+        asked_branch = arguments.pop("branch")
     with phase("branch"):
-        arguments, branch = await on_branch(state, access.project_id, arguments) if graphs else (arguments, None)
+        if graphs and served is None:
+            arguments, branch = await on_branch(state, access.project_id, arguments)
+        else:
+            branch = None
     refused = _refusal(project, arguments, why if not graphs else None, named, branch)
     if refused is not None:
         return refused
@@ -171,19 +180,25 @@ async def tool_result(
         ceiling = rules.ceiling(access.max_level, read_sink(access, sink), audience)
         if narrow is not None:
             ceiling = narrow(ceiling)
-    with phase("snapshot"):
-        if isinstance(branch, Held):  # a message was refused above
-            snapshot = branch.view(ceiling.audience if ceiling is not None else frozenset()), graphs[0]
-        else:
-            snapshot = await snapshot_view(state, access.project_id, graphs, ceiling)
-    try:
-        with pacing(busy=requests_waiting):
-            scope = ReadScope(project, rules.policy, ceiling, sink, graphs, snapshot)
-            result = await kg_pool.run(
-                scope.answer, state.kg_handles, (user.user_id, project), tool, arguments, explore, tuning, whole, named
-            )
-    except GraphUnavailable as exc:
-        raise HTTPException(503, str(exc)) from None
+    owner = (user.user_id, project)
+    if served is not None:  # the read as decided here, answered from kg-serve's snapshot
+        call = Call(project, access.project_id, rules.policy, ceiling, sink, graphs, owner, tool, arguments)
+        call.explore, call.tuning, call.whole, call.named, call.branch = explore, tuning, whole, named, asked_branch
+        result = await served.call(call)
+    else:
+        with phase("snapshot"):
+            if isinstance(branch, Held):  # a message was refused above
+                snapshot = branch.view(ceiling.audience if ceiling is not None else frozenset()), graphs[0]
+            else:
+                snapshot = await snapshot_view(state, access.project_id, graphs, ceiling)
+        try:
+            with pacing(busy=requests_waiting):
+                scope = ReadScope(project, rules.policy, ceiling, sink, graphs, snapshot)
+                result = await kg_pool.run(
+                    scope.answer, state.kg_handles, owner, tool, arguments, explore, tuning, whole, named
+                )
+        except GraphUnavailable as exc:
+            raise HTTPException(503, str(exc)) from None
     if run_id is not None and narrow is None:
         graph = arguments.get("graph") if isinstance(arguments, dict) else None
         _trace_later(state.engine, run_id, tool, graph if isinstance(graph, str) else None, result)

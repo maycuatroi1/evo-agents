@@ -27,6 +27,8 @@ The phases, in the order a call meets them (each in milliseconds; a phase the ca
   to the documents that mention it), ``mentions`` (what the hits mention) and ``terms`` (the code a Vietnamese
   query's English terms find, ``evo_agents.kg.glossary``); the rest of ``search`` is the full-text
   retrieval.
+- ``serve``: with the KG serving process (``evo_agents.hub.server.kg.service.remote``), the round trip to it less the
+  phases it timed, which join the call's.
 - ``trace``: a run's call recorded in its system's traces; ``rerank``: the project's plugins' rankers;
   ``note``: what a run's call revealed, noted.
 - ``total``: from the request's arrival (or the start of ``timing()`` without one) to the result, before it is

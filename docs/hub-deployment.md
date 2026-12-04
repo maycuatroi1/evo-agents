@@ -330,6 +330,43 @@ To turn them off, empty `EVO_HUB_BROKER_URL` and `EVO_HUB_REDIS_URL`, deploy aga
 Postgres holds every delivery's state, and the jobs deliver what the bus had not. `/v1/health` then reads `off` for
 both. The volume `rabbitmq-data` may be removed once the services are gone.
 
+## KG serving process
+
+Optional. Without it the api holds each project's knowledge graph in its own memory and answers the kg_* calls itself:
+after a deploy the first calls wait while the api reads the graph's rows, and loading a large graph shares the api's
+memory and event loop with every other request. The KG serving process, `evo-agents hub kg-serve`, holds the graphs in
+a process of its own and answers the kg_* calls the api forwards to it, so neither a load nor a build's changes slow the
+api.
+
+The api still decides every read: it checks the caller's grant on the project, reads the reader's audience, the search
+settings and the named graph, and computes the label the reader may see through the call's sink, exactly as when it
+answers the call itself. It sends that decided read to kg-serve as JSON with the shared secret, and kg-serve reads its
+graph under the label it was given. The route `POST /v1/kg/{project}/tools/{tool}`, the hub's `/mcp` and `kg serve
+--backend hub` do not change, and each answer keeps its `Server-Timing` header and `timing_ms`, with a `serve` phase for
+the round trip to kg-serve.
+
+kg-serve keeps each graph it holds as a file in the volume `kg-snapshots`, keyed by the build and the file's format, and
+reads that file back at its next start instead of every row: the first calls after a deploy are answered within
+seconds, from the build the file holds while a load catches up with a newer one. `kg_status` shows each load, its path
+(`cache`, `whole`, `delta`) and its reason in `structuredContent.snapshot.loads`. A file of another format or code is
+read whole, with the reason; deleting the volume is safe.
+
+The compose file runs it under the profile `kg-serve`, on the stack's network as `evo-agents-hub-kg-serve`, with no
+published port, its own memory limit `EVO_HUB_KG_SERVE_MEMORY` (default `6g`, the largest graph and the request of the
+moment), a liveness healthcheck and 15 s to stop. To turn it on:
+
+1. Generate a secret (`python -c 'import secrets; print(secrets.token_urlsafe(32))'`) and set it in the platform's
+   environment as `EVO_HUB_KG_SERVE_SECRET`; kg-serve refuses every call without it.
+2. Set `EVO_HUB_KG_SERVE_URL=http://evo-agents-hub-kg-serve:8070`: the api then forwards the kg_* calls.
+3. Deploy with the profile: `COMPOSE_PROFILES=kg-serve` (with `bus` too: `COMPOSE_PROFILES=bus,kg-serve`).
+4. Call `kg_status`: `structuredContent.snapshot` is kg-serve's report.
+
+Keep `EVO_HUB_API_MEMORY` as it is: the api's graph pages, decision queue and change tiers still read graphs in the
+api. Without a graph the api's resident memory is about 330 MB after its start.
+
+To turn it off, empty `EVO_HUB_KG_SERVE_URL`, deploy again, then stop the service. The api answers the kg_* calls itself
+again.
+
 ## Starting and setting it up
 
 1. Start the stack and check `GET /v1/health`: `status` ok, `db` ok, `r2` ok, and the schema of the release.
