@@ -1,0 +1,204 @@
+# The workspace as a SaaS of many organizations behind the platform's proxy (Dokploy's Traefik): PostgreSQL, a MinIO
+# bucket service, the control plane's migrations, the app and the render service. The same images as
+# deploy/docker-compose.vpc.yml; what differs is the mode (docs/ops-handover.md, "Two modes"): WORKSPACE_SINGLE_ORG is
+# empty, so the app serves <slug>.WORKSPACE_ROOT_DOMAIN for each organization of the control plane, and sign-up and the
+# platform console on the root domain. The proxy routes the root domain and the wildcard *.WORKSPACE_ROOT_DOMAIN (a
+# certificate by DNS-01) to the app's port 3000, and the media host S3_PUBLIC_ENDPOINT to MinIO's port 9000.
+#
+# One Postgres holds `control`, the control plane, and one database per organization, each owned by a role of its own
+# that the provisioning role (PROVISION_DB_USER, CREATEDB and CREATEROLE, no superuser) makes when a sign-up's address
+# is verified. Make `control` once before the first start (`CREATE DATABASE control OWNER workspace` as the stack's
+# superuser): the migrate service applies the control plane's and every organization's migrations, then exits, and the
+# app starts after it. An installation of one organization comes in once by hand with
+# `docker compose run --rm migrate pnpm org:import <slug>`, which reads the old deployment's settings from this file
+# (DATABASE_URL is the stack's `workspace` database, HUB_APP_*, OIDC_*, CONNECTOR_MASTER_KEY).
+#
+# Settings come from the .env next to this file (Dokploy writes it), on top of those of the private installation:
+#   PROVISION_DB_USER, PROVISION_DB_PASSWORD   the provisioning role
+#   S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY     a MinIO admin of the platform (not the root user) that makes each
+#                                              organization's bucket and its access key
+#   HUB_ADMIN_TOKEN, SAAS_WORKER_ID            the platform's hub admin token and the worker of the SaaS organizations
+#   MAILGUN_API_KEY, MAILGUN_DOMAIN, MAIL_FROM sign-up, invitation and password mail
+
+name: creative-workspace
+
+x-app-env: &app-env
+  HUB_URL: ${HUB_URL:-https://hub.example.org}
+  EVO_HUB_TOKEN: ${EVO_HUB_TOKEN:-}
+  SESSION_KEY: ${SESSION_KEY:-}
+  CONTROL_DATABASE_URL: postgresql://workspace:${POSTGRES_PASSWORD:-}@postgres:5432/control
+  PLATFORM_MASTER_KEY: ${PLATFORM_MASTER_KEY:-${CONNECTOR_MASTER_KEY:-}}
+  PLATFORM_MASTER_KEY_PREVIOUS: ${PLATFORM_MASTER_KEY_PREVIOUS:-}
+  WORKSPACE_ROOT_DOMAIN: ${WORKSPACE_ROOT_DOMAIN:-workspace.lumenops.example}
+  WORKSPACE_SINGLE_ORG: ""
+  WORKSPACE_PUBLIC_SCHEME: ${WORKSPACE_PUBLIC_SCHEME:-https}
+  WORKSPACE_PUBLIC_PORT: ${WORKSPACE_PUBLIC_PORT:-}
+  MAILGUN_API_KEY: ${MAILGUN_API_KEY:-}
+  MAILGUN_DOMAIN: ${MAILGUN_DOMAIN:-}
+  MAILGUN_API_URL: ${MAILGUN_API_URL:-https://api.mailgun.net}
+  MAIL_FROM: ${MAIL_FROM:-}
+  S3_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://minio:9000}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+  # Provisioning at a sign-up's verification, and the console's approval on the hub.
+  PROVISION_DATABASE_URL: postgresql://${PROVISION_DB_USER:-cw_provisioner}:${PROVISION_DB_PASSWORD:-}@postgres:5432/postgres
+  HUB_ADMIN_TOKEN: ${HUB_ADMIN_TOKEN:-}
+  SAAS_WORKER_ID: ${SAAS_WORKER_ID:-}
+  CONNECTOR_WEBHOOK_BASE: ${CONNECTOR_WEBHOOK_BASE:-}
+  CONNECTOR_WORKER: ${CONNECTOR_WORKER:-}
+  # The render service, and the bucket's address on the stack's own network: the presigned addresses it is handed
+  # are signed for minio:9000, which only it reads (browsers use S3_PUBLIC_ENDPOINT).
+  RENDER_URL: http://render:8080
+  RENDER_TOKEN: ${RENDER_TOKEN:-}
+  S3_INTERNAL_ENDPOINT: http://minio:9000
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: workspace
+      POSTGRES_USER: workspace
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    entrypoint:
+      - sh
+      - -c
+      - '[ -n "$$POSTGRES_PASSWORD" ] || { echo "POSTGRES_PASSWORD is required: set it in deploy/.env" >&2; exit 1; }; exec docker-entrypoint.sh postgres'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U workspace -d workspace"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # MinIO's own images are no longer on Docker Hub; Chainguard's build of the same server carries a shell and mc. Pinned
+  # to a digest: `latest` is the only tag Chainguard publishes for free, so a pull would otherwise change the server.
+  minio:
+    image: chainguard/minio:latest@sha256:304e0bbeb70a9aa0c40ff26d5a9c0a24296019c6d326ba8b75214fb73441d6e9
+    restart: unless-stopped
+    entrypoint:
+      - sh
+      - -c
+      - '[ $${#MINIO_ROOT_PASSWORD} -ge 8 ] || { echo "MINIO_ROOT_PASSWORD is required, 8 characters or more: set it in deploy/.env" >&2; exit 1; }; exec minio server /data --console-address :9001'
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-workspace}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-}
+    # Browsers upload and download media on presigned URLs, so the bucket's API port faces the users' network.
+    ports:
+      - "${MINIO_BIND:-127.0.0.1}:9000:9000"
+    volumes:
+      - media:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  bucket:
+    image: chainguard/minio:latest@sha256:304e0bbeb70a9aa0c40ff26d5a9c0a24296019c6d326ba8b75214fb73441d6e9
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-workspace}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-}
+      S3_BUCKET: ${S3_BUCKET:-workspace-media}
+    entrypoint:
+      - sh
+      - -c
+      - mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" && mc mb --ignore-existing "local/$$S3_BUCKET"
+    restart: "no"
+
+  migrate:
+    build:
+      context: ..
+      target: tools
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # The tools image's default: pnpm migrate --control, then pnpm migrate --all-orgs, then the preset's seed when PRESET
+    # names one. The variables below the app's are the input of a one-time `pnpm org:import` run by hand.
+    environment:
+      <<: *app-env
+      PROVISION_DATABASE_URL: postgresql://workspace:${POSTGRES_PASSWORD:-}@postgres:5432/workspace
+      DATABASE_URL: postgresql://workspace:${POSTGRES_PASSWORD:-}@postgres:5432/workspace
+      S3_BUCKET: ${S3_BUCKET:-workspace-media}
+      ORG_NAME: ${ORG_NAME:-}
+      HUB_APP_NAME: ${HUB_APP_NAME:-creative-workspace}
+      HUB_APP_SECRET: ${HUB_APP_SECRET:-}
+      HUB_WEBHOOK_SECRET: ${HUB_WEBHOOK_SECRET:-}
+      HUB_PROJECT: ${HUB_PROJECT:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      CONNECTOR_MASTER_KEY: ${CONNECTOR_MASTER_KEY:-}
+      CONNECTOR_MASTER_KEY_PREVIOUS: ${CONNECTOR_MASTER_KEY_PREVIOUS:-}
+      PRESET: ${PRESET:-}
+    restart: "no"
+
+  # MP4 export: ffmpeg (a static build pinned by digest in the Dockerfile) behind a queue of RENDER_CONCURRENCY jobs
+  # (1 or 2). It reads the clips and writes the MP4 straight on the bucket through presigned URLs, so no media byte goes
+  # through the app, and reports to the app's callback with an HMAC of RENDER_TOKEN. No port faces any network; the
+  # CPU, memory and process limits keep an export from starving the app.
+  render:
+    build:
+      context: ..
+      target: render
+    restart: unless-stopped
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      RENDER_TOKEN: ${RENDER_TOKEN:-}
+      RENDER_CONCURRENCY: ${RENDER_CONCURRENCY:-1}
+      RENDER_MAX_QUEUED: ${RENDER_MAX_QUEUED:-4}
+      RENDER_CALLBACK_URL: http://app:3000/api/render/callback
+      RENDER_MEDIA_HOSTS: ${RENDER_MEDIA_HOSTS:-minio:9000}
+      RENDER_TIMEOUT_MS: ${RENDER_TIMEOUT_MS:-900000}
+    cpus: ${RENDER_CPUS:-2}
+    mem_limit: ${RENDER_MEMORY:-2g}
+    memswap_limit: ${RENDER_MEMORY:-2g}
+    pids_limit: 256
+    read_only: true
+    tmpfs:
+      - /work:size=${RENDER_SCRATCH:-4g},uid=100,gid=101,mode=0700
+      - /tmp:size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  app:
+    build:
+      context: ..
+      target: app
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      bucket:
+        condition: service_completed_successfully
+      render:
+        condition: service_started
+    env_file:
+      - path: .env
+        required: false
+    environment: *app-env
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health?live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  pgdata:
+  media:
