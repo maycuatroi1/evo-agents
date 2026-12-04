@@ -19,6 +19,12 @@ def _no_worker_of_this_machine(monkeypatch):
     for name in list(os.environ):
         if name.startswith(("EVO_WORKER_", "EVO_RUN_")):
             monkeypatch.delenv(name)
+        # nor the git config a run of this machine's worker gives its commands (its hooksPath, its credential helper):
+        # the daemons of a test add their own and count them from 0
+        if name in ("GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS") or name.startswith(
+            ("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")
+        ):
+            monkeypatch.delenv(name)
     # the daemons of a test claim on a machine with less free disk than the default reserve (test_worktree_gc tests it)
     monkeypatch.setenv("EVO_WORKER_DISK_RESERVE_GB", "0")
     # nor ask this machine's user manager for a scope for each run's agent (runner.scope; test_run_scope gives its own)

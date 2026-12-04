@@ -7,6 +7,10 @@ import asyncio
 import socket
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
+pytest.importorskip("sqlalchemy", reason="needs the hub-server extra, evo-ak[hub-server]")
+
 from evo_agents.hub.server.workers.service.views import red_networks
 from evo_agents.worker.daemon import networks
 from evo_agents.worker.daemon.networks import NetworkProbes

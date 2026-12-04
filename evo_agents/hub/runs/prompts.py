@@ -273,8 +273,8 @@ def _plan_rules(autonomy) -> list[str]:
         NETWORK_RULE.format(step=" --step KEY"),
         CREDENTIAL_RULE.format(step="KEY"),
         RELAY_RULE,
-        PROPOSE_RULE,
         ATTACH_RULE,
+        PROPOSE_RULE,
         "- A step blocked by what only the owner can change (a permission of the GitHub App, access to a service, a "
         "push the remote refuses; a credential it lacks is asked as above) is a scope decision, not a stop: ask it, "
         "naming what the owner must do, with a way around the block among the options when there is one, and end "
@@ -452,8 +452,8 @@ def _step_session_rules(key: str, autonomy) -> list[str]:
         NETWORK_RULE.format(step=f" --step {key}"),
         CREDENTIAL_RULE.format(step=key),
         RELAY_RULE,
-        PROPOSE_RULE,
         ATTACH_RULE,
+        PROPOSE_RULE,
         _push_rule(autonomy),
         ROTATION_STANCE,
         OUTPUTS_RULE,

@@ -7,6 +7,8 @@ The gateway is ``Talking`` of test_hub_runtime.py, whose /v1/chat/completions an
 
 from __future__ import annotations
 
+import itertools
+
 import pytest
 
 from tests.hub import pg
@@ -90,7 +92,10 @@ def test_a_long_answer_goes_in_few_parts_each_within_the_event_limit(client, hub
     gateway.script = [{"content": long}]
     turn(client, gateway, run_id)  # its events are written as the answer arrives, whatever the reply in the thread
 
-    chunks = [event for event in events(client, hub["owner"], run_id) if event["kind"] == "agent_message_chunk"]
+    # the first round's batch: the long answer goes back to the model once (chats.service.length), which answers again
+    found = events(client, hub["owner"], run_id)
+    first = next(n for n, event in enumerate(found) if event["kind"] == "agent_message_chunk")
+    chunks = list(itertools.takewhile(lambda event: event["kind"] == "agent_message_chunk", found[first:]))
     assert 1 < len(chunks) <= 2 * len(long) // hub_run_events.MESSAGE_PART + 1  # each part past half of one
     assert not any(event["truncated"] for event in chunks)
     assert "".join(event["body"]["content"]["text"] for event in chunks) == long

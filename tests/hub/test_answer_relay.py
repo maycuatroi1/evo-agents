@@ -103,6 +103,8 @@ if pg.DSN:
         assert claim(client, fixer)["id"] == child
         moved(client, fixer, child, "running", session_id="sess-fix")
         said = reply(client, fixer, child, answer)
+        if said["sent_back"]:  # a long answer goes back once (chats.service.length), and the same again posts
+            said = reply(client, fixer, child, answer)
         branch = f"chat/{child}"
         github.hold(MINE, REPO, "main", "1" * 40)  # the agent's commits went into main another way
         github.push(MINE, REPO, branch, "1" * 40)

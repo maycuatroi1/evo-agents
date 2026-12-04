@@ -73,7 +73,7 @@ def _rules() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
         _key("rules", "project_id", "projects", "CASCADE"),
         _key("rules", "owner_id", "users", "RESTRICT"),
-        _key("rules", "memory_id", "memories", "SET NULL"),
+        _key("rules", "memory_id", "memories", ondelete="SET NULL"),
         _key("rules", "created_by", "users", "RESTRICT"),
         sa.PrimaryKeyConstraint("id", name="rules_pkey"),
         sa.CheckConstraint(

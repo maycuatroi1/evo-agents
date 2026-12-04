@@ -8,6 +8,8 @@ from datetime import timedelta
 
 import pytest
 
+pytest.importorskip("sqlalchemy", reason="needs the hub-server extra, evo-ak[hub-server]")
+
 from evo_agents import __version__
 from evo_agents.hub import nightly
 from tests.hub import pg

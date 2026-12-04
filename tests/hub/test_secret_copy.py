@@ -13,7 +13,10 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import select, update
+
+pytest.importorskip("sqlalchemy", reason="needs the hub-server extra, evo-ak[hub-server]")
+
+from sqlalchemy import select, update  # noqa: E402
 
 from evo_agents.hub import client as hub_client
 from evo_agents.hub.tables import core as tables

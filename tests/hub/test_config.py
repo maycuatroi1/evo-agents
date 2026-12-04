@@ -126,8 +126,11 @@ def test_serve_hands_uvicorn_the_proxies_it_may_believe(monkeypatch, tmp_path):
 
     from evo_agents.hub.cli import SERVE
 
+    from evo_agents.hub.server import app
+
     calls = []
-    monkeypatch.setattr(uvicorn, "run", lambda app, **kwargs: calls.append(kwargs))
+    monkeypatch.setattr(uvicorn, "Config", lambda app, **kwargs: calls.append(kwargs))
+    monkeypatch.setattr(app, "serve", lambda config: None)
     for name in [name for name in os.environ if name.startswith("EVO_HUB_")]:
         monkeypatch.delenv(name)
     monkeypatch.setenv("EVO_HUB_DSN", "postgresql://hub@db/hub")
