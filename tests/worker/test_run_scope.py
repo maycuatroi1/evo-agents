@@ -114,9 +114,12 @@ def test_the_limit_is_the_workers_share_of_the_slices_ceiling(tmp_path):
     (tree.slice / "evo-agents-worker-codex.service").mkdir()
     (tree.slice / "evo-agents-worker-lumen.service").mkdir()
     (tree.slice / "evo-agents-run-4-77.scope").mkdir()  # a run's scope is no worker
-    assert limit() == int(10 * 1024 / 3)
+    assert limit() == run_scope.RUN_MEMORY_MIN_MB  # a third of 10 GB is less than the floor: the floor
+    (tree.slice / "memory.high").write_text("max\n")
+    (tree.cgroups / MANAGER / "memory.max").write_text(f"{24 * GB}\n")
+    assert limit() == 8 * 1024  # a third of 24 GB is over it: the share
     (tree.cgroups / MANAGER / "memory.max").write_text(f"{2 * GB}\n")
-    assert limit() == run_scope.RUN_MEMORY_MIN_MB  # never less than that, whatever the share
+    assert limit() == 2 * 1024  # the floor never goes over the ceiling
     assert limit({run_scope.MEMORY_VARIABLE: "3000"}) == 3000
     assert limit({run_scope.MEMORY_VARIABLE: "0"}) is None
 
