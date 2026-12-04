@@ -310,6 +310,7 @@ class Agent:
         if not run.spec.get("environment"):  # its commands, not its CLI, go when memory runs out (oom)
             env.update(oom.agent_env(env, run.daemon.home.root))
             env.update(run_scope.spec(self.scope, run.id, self.scope_limit_mb))  # in a scope of its own (Linux)
+            env.update(run_scope.xdist_env(self.scope_limit_mb, env))  # and `pytest -n auto` held to its room
         if claude_home.wanted(run.spec, run.runtime, route is not None) and run.worktree:  # a config dir of its own
             env["CLAUDE_CONFIG_DIR"] = str(claude_home.config_dir(run.worktree))
             env["GH_CONFIG_DIR"] = str(claude_home.gh_dir(run.worktree))  # empty: none of the owner's gh logins
