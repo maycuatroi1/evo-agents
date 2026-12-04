@@ -235,7 +235,7 @@ def notification_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         stamp("created_at"),
         Column("token_id", BigInteger),  # the web session that linked the channel, which it lives no longer than (0016)
         Column("linked_by", BigInteger),  # the hub admin who linked it, with no session of the member's (0268)
-        Column("digest_slot", DateTime),  # the local date and time of the last digest slot it was claimed for (0299)
+        Column("digest_slot", DateTime),  # the local date and time of the last digest slot it was claimed for (0301)
         ForeignKeyConstraint(
             ["token_id"], ["tokens.id"], ondelete="CASCADE", name="notification_channels_token_id_fkey"
         ),
@@ -270,7 +270,7 @@ def notification_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         Column("withheld", Text),  # why the message went without the notification's content (0265)
         when("settled_at"),  # when the hub needed nothing more of it: no edit to queue (0265)
         # the delivery whose message carried this one's notification: a channel's digest, or the first notice of a
-        # gathered group (state carried, 0299)
+        # gathered group (state carried, 0301)
         Column("carried_by", BigInteger),
         ForeignKeyConstraint(
             ["edit_of"], ["notification_deliveries.id"], ondelete="CASCADE", name="notification_deliveries_edit_of_fkey"
@@ -327,12 +327,12 @@ def notification_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         notification_deliveries.c.next_at,
         postgresql_where=notification_deliveries.c.state == "pending",
     )
-    Index(  # the deliveries a channel's digest takes (0299)
+    Index(  # the deliveries a channel's digest takes (0301)
         "notification_deliveries_digest_idx",
         notification_deliveries.c.channel_id,
         postgresql_where=notification_deliveries.c.state == "digest",
     )
-    Index(  # the deliveries another one carried (0299)
+    Index(  # the deliveries another one carried (0301)
         "notification_deliveries_carried_idx",
         notification_deliveries.c.carried_by,
         postgresql_where=notification_deliveries.c.carried_by.is_not(None),

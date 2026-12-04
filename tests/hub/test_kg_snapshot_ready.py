@@ -41,6 +41,7 @@ def test_a_tool_call_waits_for_a_first_load_no_longer_than_first_wait(monkeypatc
             cold = await coordinator.ready(7, 1, wait=0.2)
             waited = asyncio.get_running_loop().time() - started
             ran, told = coordinator.loading(7), coordinator.unready(7)
+            assert coordinator.retry_after(7) == 60, "no load to go by: a minute"
             gate.set()
             await asyncio.gather(*coordinator._tasks)
             started = asyncio.get_running_loop().time()
@@ -57,6 +58,7 @@ def test_a_tool_call_waits_for_a_first_load_no_longer_than_first_wait(monkeypatc
     coordinator._began[7], coordinator._loop = 0.0, asyncio.new_event_loop()
     try:
         assert "the last load took" in coordinator.unready(7)
+        assert coordinator.retry_after(7) >= 10, "what the last load took, at least 10 s"
     finally:
         coordinator._loop.close()
 

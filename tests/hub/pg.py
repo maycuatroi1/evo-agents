@@ -408,12 +408,15 @@ def _create_copy(db: Database, template: Database) -> None:
         )
 
 
-def move(db: Database, revision: str, *, down: bool = False, in_steps: bool = False) -> tuple[str, ...]:
+def move(
+    db: Database, revision: str, *, down: bool = False, in_steps: bool = False, keep_queue: bool = False
+) -> tuple[str, ...]:
     """Upgrade ``db`` to ``revision`` with Alembic, or downgrade it, as ``alembic.command`` does but over scripts
     loaded once per process (loading them costs some 60 ms a move); the revisions upgraded, in order. Every revision
     commits together, as ``evo_agents.hub.migrate.migrate`` applies them, or with ``in_steps`` each on its own: one
     transaction keeps a lock on each table, index and sequence its revisions touch until it commits, some 2,700 for the
-    whole chain, where one revision takes at most a few hundred."""
+    whole chain, where one revision takes at most a few hundred. Going down, the jobs in procrastinate's queue are
+    deleted first (``_empty_the_queue``), unless ``keep_queue``."""
     from alembic.runtime.environment import EnvironmentContext
 
     from evo_agents.hub import migrate as hub_migrate
@@ -427,6 +430,8 @@ def move(db: Database, revision: str, *, down: bool = False, in_steps: bool = Fa
     engine = hub_migrate._engine(db.dsn)
     try:
         with engine.connect() as conn:
+            if down and not keep_queue:
+                _empty_the_queue(conn, revision)
             config = hub_migrate.alembic_config()
             config.attributes.update(connection=conn, applied=applied, transaction_per_migration=in_steps)
             with EnvironmentContext(config, script, fn=steps, destination_rev=revision):
@@ -434,6 +439,22 @@ def move(db: Database, revision: str, *, down: bool = False, in_steps: bool = Fa
     finally:
         engine.dispose()
     return tuple(applied)
+
+
+QUEUE_REVISION = "0298"  # procrastinate 3.12.0, whose downgrade refuses a queue holding a job
+
+
+def _empty_the_queue(conn, revision: str) -> None:
+    """Delete the procrastinate jobs of a database going down from QUEUE_REVISION or later to below it: its
+    downgrade refuses while a job is queued and tells the operator to restore the backup, and the jobs a test's api
+    queued matter to no test going down."""
+    from sqlalchemy import column, delete, select, table
+
+    version = table("alembic_version", column("version_num"))
+    (current,) = conn.execute(select(version.c.version_num)).one()
+    if current >= QUEUE_REVISION and (revision == "base" or revision < QUEUE_REVISION):
+        conn.execute(delete(table("procrastinate_jobs")))
+    conn.commit()  # the read began a transaction too: left open, the steps of the downgrade would never commit
 
 
 def migrate_in_steps(db: Database, revision: str = "head", *, down: bool = False) -> tuple[str, ...]:

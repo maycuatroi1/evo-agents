@@ -1,7 +1,7 @@
 """A chat channel's digest at a member's digest times, notices of one piece of work gathered, quiet hours per channel.
 
-Revision ID: 0299
-Revises: 0298
+Revision ID: 0301
+Revises: 0300
 Create Date: 2026-12-04
 
 notification_preferences gains four columns, with the defaults every row before this revision keeps:
@@ -23,10 +23,10 @@ goes); such a delivery has a channel, as a digest's does. Two partial indexes fi
 those a delivery carries.
 
 The names below are copies of ``evo_agents.hub.tables.areas.push`` and ``evo_agents.plugins.manifest`` as of this
-revision, never imports, so a later change to them takes a new revision. Each change only adds: an api of 0298 never
+revision, never imports, so a later change to them takes a new revision. Each change only adds: an api of 0300 never
 reads the new columns and never writes the new state, and reads a delivery in a state it does not know as pending.
 
-Going back marks the carried deliveries delivered, now, puts the state check of 0298 back, and drops the indexes and the
+Going back marks the carried deliveries delivered, now, puts the state check of 0300 back, and drops the indexes and the
 six columns.
 """
 
@@ -34,8 +34,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "0299"
-down_revision = "0298"
+revision = "0301"
+down_revision = "0300"
 branch_labels = None
 depends_on = None
 
@@ -46,8 +46,8 @@ CARRIED_CHECK = "notification_deliveries_carried_check"
 CARRIED_KEY = "notification_deliveries_carried_by_fkey"
 CARRIED_INDEX = "notification_deliveries_carried_idx"
 DIGEST_INDEX = "notification_deliveries_digest_idx"
-STATES_0298 = ("pending", "delivered", "failed", "digest")
-STATES = (*STATES_0298, "carried")
+STATES_0300 = ("pending", "delivered", "failed", "digest")
+STATES = (*STATES_0300, "carried")
 MAX_DIGEST_TIMES = 6  # evo_agents.hub.tables.areas.push.MAX_DIGEST_TIMES
 MAX_QUIET_CHANNELS = 32  # evo_agents.hub.tables.areas.push.MAX_QUIET_CHANNELS
 TIME_OF_DAY = r"^([01][0-9]|2[0-3]):[0-5][0-9]$"  # evo_agents.hub.curator.TIME_OF_DAY
@@ -109,7 +109,7 @@ def downgrade() -> None:
     op.drop_index(CARRIED_INDEX, table_name=DELIVERIES)
     op.drop_constraint(CARRIED_CHECK, DELIVERIES, type_="check")
     op.drop_constraint(STATE_CHECK, DELIVERIES, type_="check")
-    op.create_check_constraint(STATE_CHECK, DELIVERIES, col("state").in_(STATES_0298))
+    op.create_check_constraint(STATE_CHECK, DELIVERIES, col("state").in_(STATES_0300))
     op.drop_constraint(CARRIED_KEY, DELIVERIES, type_="foreignkey")
     op.drop_column(DELIVERIES, "carried_by")
     op.drop_column(CHANNELS, "digest_slot")

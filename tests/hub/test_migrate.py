@@ -214,7 +214,7 @@ TABLES |= {"srs_acceptance_results"}  # migration 0291
 TABLES |= {"decision_rules"}  # migration 0293
 TABLES |= {"rules", "rule_revisions", "rule_recurrences"}  # migration 0294
 TABLES |= {"rule_loads"}  # migration 0296
-TABLES |= {"project_notification_defaults"}  # migration 0298
+TABLES |= {"project_notification_defaults"}  # migration 0300
 ALL = revisions()  # every revision the package ships, in order
 HEAD = ALL[-1]
 # The catalogs the tests read, as much of each as they use.
@@ -234,8 +234,6 @@ PG_CONSTRAINT = table(
 )
 PG_INDEXES = table("pg_indexes", column("schemaname", Text), column("indexdef", Text))
 PG_TRIGGER = table("pg_trigger", column("tgrelid"), column("tgname", Text), column("tgisinternal", Boolean))
-PG_LOCKS = table("pg_locks", column("database"), column("locktype", Text), column("granted", Boolean))
-PG_DATABASE = table("pg_database", column("oid"), column("datname", Text))
 PG_PROC = table("pg_proc", column("proname", Text))
 ALEMBIC_VERSION = table("alembic_version", column("version_num", Text))
 
@@ -363,16 +361,6 @@ def test_a_second_migrate_changes_nothing(hub_db):
     assert query(hub_db, SNAPSHOT) == before
 
 
-def _waiting_on_lock(db) -> int:
-    locks, databases = PG_LOCKS, PG_DATABASE
-    waiting = (
-        select(func.count())
-        .select_from(locks.join(databases, databases.c.oid == locks.c.database))
-        .where(locks.c.locktype == "advisory", not_(locks.c.granted), databases.c.datname == db.name)
-    )
-    return query(db, waiting)[0][0]
-
-
 def outcome(lines: list[dict]) -> dict:
     """The line where a migrate process says what it did."""
     (line,) = [line for line in lines if line["msg"] in ("migrations applied", "schema already at head")]
@@ -384,7 +372,7 @@ def test_two_processes_migrating_at_once_both_exit_zero_and_apply_once(hub_db, w
     # Each process writes to files, not pipes: the whole chain logs more than a pipe holds (66 KB at v0.65.4), and the
     # process migrating would block on a pipe nobody reads while the test waits on the other, which waits on its lock.
     streams = [(tmp_path / f"{i}.out", tmp_path / f"{i}.err") for i in range(2)]
-    # Hold the lock until both processes wait on it, so they really race for it when it is released.
+    # Hold the lock until both processes wait for it, so they really race for it when it is released.
     with live.connect(hub_db) as holder:
         holder.execute(select(func.pg_advisory_lock(LOCK_KEY)))
         procs = []
@@ -396,7 +384,7 @@ def test_two_processes_migrating_at_once_both_exit_zero_and_apply_once(hub_db, w
                     )
                 )
         deadline = time.monotonic() + 60
-        while _waiting_on_lock(hub_db) < 2:
+        while sum("waiting for the migration lock" in err.read_text(encoding="utf-8") for _, err in streams) < 2:
             assert time.monotonic() < deadline, "the two migrate processes never queued on the lock"
             assert all(p.poll() is None for p in procs), "a migrate process exited before taking the lock"
             time.sleep(0.1)
@@ -7363,19 +7351,61 @@ def test_0297_keeps_what_a_proposed_rule_was_proposed_from_and_going_back_drops_
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0297") :]
 
 
-def test_0298_keeps_the_tiers_of_chat_channels_and_a_digests_deliveries_and_going_back_drops_them(hub_db):
-    """0298 adds notification_preferences.channel_tiers, channel_off_projects and watch, with defaults a row before it
+def test_0298_moves_procrastinate_to_3_12_with_the_jobs_and_going_back_refuses_while_one_is_queued(hub_db):
+    """0298 runs procrastinate's migrations from 3.10.0 to 3.12.0 on a queue holding a job, which keeps it and gets
+    lock_mode; run again after a stop between its two autocommit blocks, it ends the same. Going back refuses while a
+    job is queued, telling to restore the backup, and on an empty queue loads the schema of 3.10.0 again."""
+    jobs = table("procrastinate_jobs", column("id"), column("queue_name"), column("task_name"), column("lock_mode"))
+    move_to(hub_db, "0297")
+    before = query(hub_db, SNAPSHOT)
+    with live.connect(hub_db) as conn:
+        job_id = one(conn, insert(jobs).values(queue_name="default", task_name="hub.ping").returning(jobs.c.id))
+    move_to(hub_db, "0298")
+    assert query(hub_db, select(jobs.c.id, cast(jobs.c.lock_mode, Text))) == [(job_id, "ordered")]
+    after = query(hub_db, SNAPSHOT)
+    assert any(" procrastinate_jobs_todo_doing_lock_idx_v1 " in detail for what, detail in after if what == "index")
+    query(hub_db, update(ALEMBIC_VERSION).values(version_num="0297"))  # stopped after its first autocommit block
+    move_to(hub_db, "0298")
+    assert query(hub_db, SNAPSHOT) == after
+    with pytest.raises(RuntimeError, match="Restore the backup"):
+        pg.move(hub_db, "0297", down=True, in_steps=True, keep_queue=True)
+    assert query(hub_db, select(ALEMBIC_VERSION.c.version_num)) == [("0298",)]
+    query(hub_db, delete(jobs))
+    move_to(hub_db, "0297", down=True)
+    assert query(hub_db, SNAPSHOT) == before
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0298") :]
+
+
+def test_0299_lets_a_task_run_resume_another_and_going_back_clears_it(hub_db):
+    """0299 lets a task run go on from a parked one (resume_of_run_id); going back clears it on the task runs."""
+    r = hub_tables.runs
+    move_to(hub_db, "0298")
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+        old = one(conn, _task_run(ids, None))
+    with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+        conn.execute(_task_run(ids, None, resume_of_run_id=old))
+    move_to(hub_db, "0299")
+    with live.connect(hub_db) as conn:
+        new = one(conn, _task_run(ids, None, resume_of_run_id=old))
+    move_to(hub_db, "0298", down=True)
+    assert query(hub_db, select(r.c.resume_of_run_id).where(r.c.id == new)) == [(None,)]
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0299") :]
+
+
+def test_0300_keeps_the_tiers_of_chat_channels_and_a_digests_deliveries_and_going_back_drops_them(hub_db):
+    """0300 adds notification_preferences.channel_tiers, channel_off_projects and watch, with defaults a row before it
     takes, under a check of their shapes; project_notification_defaults, which goes with its project; and the state
     digest of notification_deliveries, of a delivery on a channel alone. Going back deletes the deliveries kept for a
     digest and drops the rest."""
-    move_to(hub_db, "0297")
+    move_to(hub_db, "0299")
     assert "channel_tiers" not in columns(hub_db, "notification_preferences")
     t = hub_tables
     p, d = t.notification_preferences, t.notification_deliveries
     with live.connect(hub_db) as conn:
         ids = seed(conn)
         conn.execute(insert(p).values(user_id=ids["user"], hide_details=True))
-    move_to(hub_db, "0298")
+    move_to(hub_db, "0300")
     assert query(hub_db, select(p.c.channel_tiers, p.c.channel_off_projects, p.c.watch)) == [({}, [], "mine")]
     tiers = {"telegram": {"decision": "now", "northwind_ledger_overdue": "off", "plan_finished": "digest"}}
     for wrong in (
@@ -7405,20 +7435,20 @@ def test_0298_keeps_the_tiers_of_chat_channels_and_a_digests_deliveries_and_goin
         conn.execute(insert(d).values(notification_id=notification, state="digest"))  # a digest of no channel
     assert query(hub_db, select(defaults.c.channel_tiers)) == [(tiers,)]
     assert query(hub_db, select(d.c.state)) == [("digest",)]
-    move_to(hub_db, "0297", down=True)
+    move_to(hub_db, "0299", down=True)
     assert {"channel_tiers", "channel_off_projects", "watch"}.isdisjoint(columns(hub_db, "notification_preferences"))
     assert not columns(hub_db, "project_notification_defaults")
     assert query(hub_db, select(d.c.id)) == [], "the delivery kept for a digest goes"
     assert "digest" not in _constraint(hub_db, "notification_deliveries_state_check")
-    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0298") :]
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0300") :]
 
 
-def test_0299_keeps_digest_times_gathering_quiet_channels_and_carried_deliveries_and_going_back_drops_them(hub_db):
-    """0299 adds notification_preferences.digest_times, digest_skip_weekend, coalesce_notices and quiet_channels, with
+def test_0301_keeps_digest_times_gathering_quiet_channels_and_carried_deliveries_and_going_back_drops_them(hub_db):
+    """0301 adds notification_preferences.digest_times, digest_skip_weekend, coalesce_notices and quiet_channels, with
     defaults a row before it takes, under a check of their shapes; notification_channels.digest_slot; and the state
     carried of notification_deliveries, of a delivery on a channel alone, with carried_by, NULL once its carrier goes.
     Going back marks the carried deliveries delivered and drops the rest."""
-    move_to(hub_db, "0298")
+    move_to(hub_db, "0300")
     assert "digest_times" not in columns(hub_db, "notification_preferences")
     t = hub_tables
     p, c, d, n = t.notification_preferences, t.notification_channels, t.notification_deliveries, t.notifications
@@ -7430,7 +7460,7 @@ def test_0299_keeps_digest_times_gathering_quiet_channels_and_carried_deliveries
         first, second = (one(conn, insert(n).values(**notice).returning(n.c.id)) for _ in range(2))
         carrier = one(conn, insert(d).values(notification_id=first, channel_id=channel).returning(d.c.id))
         carried = one(conn, insert(d).values(notification_id=second, channel_id=channel).returning(d.c.id))
-    move_to(hub_db, "0299")
+    move_to(hub_db, "0301")
     shown = select(p.c.digest_times, p.c.digest_skip_weekend, p.c.coalesce_notices, p.c.quiet_channels)
     assert query(hub_db, shown) == [(None, True, True, None)]
     for wrong in (
@@ -7454,7 +7484,7 @@ def test_0299_keeps_digest_times_gathering_quiet_channels_and_carried_deliveries
     with live.connect(hub_db) as conn:
         conn.execute(delete(d).where(d.c.id == carrier))
     assert query(hub_db, select(d.c.state, d.c.carried_by)) == [("carried", None)], "its carrier went"
-    move_to(hub_db, "0298", down=True)
+    move_to(hub_db, "0300", down=True)
     assert {"digest_times", "digest_skip_weekend", "coalesce_notices", "quiet_channels"}.isdisjoint(
         columns(hub_db, "notification_preferences")
     )
@@ -7462,7 +7492,7 @@ def test_0299_keeps_digest_times_gathering_quiet_channels_and_carried_deliveries
     assert "carried_by" not in columns(hub_db, "notification_deliveries")
     assert query(hub_db, select(d.c.state)) == [("delivered",)], "a carried delivery reads delivered"
     assert "carried" not in _constraint(hub_db, "notification_deliveries_state_check")
-    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0299") :]
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0301") :]
 
 
 # Expand only: during a rollout the old api runs on the schema the new api just migrated, so upgrade() may add but
@@ -7486,14 +7516,19 @@ def _kwarg(node: ast.Call, name: str):
     return next((k.value for k in node.keywords if k.arg == name), None)
 
 
+def _marked(source: str) -> bool:
+    """Whether the revision sets EXPAND_ONLY_MARK at module level."""
+    return any(
+        isinstance(s, ast.Assign) and any(isinstance(t, ast.Name) and t.id == EXPAND_ONLY_MARK for t in s.targets)
+        for s in ast.parse(source).body
+    )
+
+
 def _expand_only_breaks(source: str) -> list[str]:
     """What upgrade() of one revision does that the old api cannot live with."""
-    tree = ast.parse(source)
-    if any(
-        isinstance(s, ast.Assign) and any(isinstance(t, ast.Name) and t.id == EXPAND_ONLY_MARK for t in s.targets)
-        for s in tree.body
-    ):
+    if _marked(source):
         return []
+    tree = ast.parse(source)
     upgrade = next((s for s in tree.body if isinstance(s, ast.FunctionDef) and s.name == "upgrade"), None)
     if upgrade is None:
         return []
@@ -7541,6 +7576,15 @@ def test_expand_only_refuses_what_the_old_api_cannot_live_with(body):
     assert _expand_only_breaks(f"def upgrade():\n    {body}\n")
     assert _expand_only_breaks(f'{EXPAND_ONLY_MARK} = "why"\ndef upgrade():\n    {body}\n') == []
     assert _expand_only_breaks(f"def downgrade():\n    {body}\n") == []
+
+
+def test_expand_only_marks_a_revision_that_runs_a_post_migration_of_procrastinate():
+    """procrastinate's post migrations drop what its previous release calls, and the check reads no SQL file a revision
+    loads: a revision naming one carries EXPAND_ONLY_MARK, so the deploy takes the recreate path."""
+    running_post = [p for p in sorted(VERSIONS.glob("[0-9]*.py")) if re.search(r"_\d\d_post_\w+\.sql", p.read_text())]
+    assert any(p.name.startswith("0298") for p in running_post)
+    unmarked = [p.name for p in running_post if not _marked(p.read_text())]
+    assert not unmarked, f"run a post migration of procrastinate without {EXPAND_ONLY_MARK}: {unmarked}"
 
 
 def test_expand_only_allows_additions():

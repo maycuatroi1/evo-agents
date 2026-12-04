@@ -353,12 +353,13 @@ def _overriding_system_value(element, compiler, **kw):
 
 
 def _resume_run(new_id: int, parked_id: int):
-    """The run that resumes parked run ``parked_id`` (a plan run or an author run, ``runs.RESUME_KINDS``), with id
+    """The run that resumes parked run ``parked_id`` (a plan, author or task run, ``runs.RESUME_KINDS``), with id
     ``new_id``, of its kind: pinned to its worker, in its session, with the agent time it used and the credential it
     was dispatched with, at the plan's current revision (the one it was dispatched from when the plan is gone; none for
     an author run that has put no plan); a run the night shift queued keeps its schedule, night and caps, an author
-    run its request, a plan run its session per step, and every run its agent profile and version, and whether it runs
-    as its owner (``runs.service.access``), with a token of its own."""
+    run its request, a plan run its session per step, a task run its request, agent type, branch and pull requests,
+    and every run its agent profile and version, and whether it runs as its owner (``runs.service.access``), with a
+    token of its own."""
     r, pl = tables.runs, tables.plans
     source = _OverridingSystemValue(
         literal(new_id, BigInteger).label("id"),
@@ -377,7 +378,10 @@ def _resume_run(new_id: int, parked_id: int):
         r.c.approval,
         r.c.timeout_s,
         r.c.max_attempts,
+        r.c.branch,
         r.c.repos,
+        r.c.agent_type_id,
+        r.c.pulls,
         r.c.id.label("resume_of_run_id"),
         r.c.run_seconds,
         r.c.session_id,

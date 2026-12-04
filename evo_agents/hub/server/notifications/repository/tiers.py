@@ -1,5 +1,5 @@
 """The SQL of the tiers of chat channels (``service.channel_tiers``): a member's channels, the defaults a project's
-admins chose (project_notification_defaults, schema 0298), how many notifications a member got of each kind lately,
+admins chose (project_notification_defaults, schema 0300), how many notifications a member got of each kind lately,
 and the projects a member holds a grant on. What a member chose is a row of notification_preferences, which
 ``evo_agents.hub.server.push.repository`` reads and writes."""
 

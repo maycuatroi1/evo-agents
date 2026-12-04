@@ -1,12 +1,18 @@
 # syntax=docker/dockerfile:1.7
 # The hub's Python image: `evo-agents hub serve` (the api, the default command), `evo-agents hub worker` (the worker)
 # and `evo-agents hub plugin-host` (the plugins service, as root with four capabilities, its volume at /plugins), same
-# image, their own commands in docker-compose.yml. Build it from the repository root:
+# image, their own commands in docker-compose.yml. /logs holds a directory per service for their log files
+# (EVO_HUB_LOG_DIR, evo_agents.hub.log_files), which a new volume takes over with their owners: hub's own, and
+# /logs/plugins root's, which the plugins service writes without CAP_DAC_OVERRIDE, group hub so the api reads it.
+# Build it from the repository root:
 #
 #   docker build -f deploy/hub/Dockerfile -t evo-agents-hub:local .
 #
-# Only pyproject.toml, README.md, LICENSE, MANIFEST.in, evo_agents/ and deploy/hub/core-plugins.txt reach the build
-# (Dockerfile.dockerignore). The base image is pinned by tag and digest; bump both together, in both stages.
+# Only pyproject.toml, uv.lock, README.md, LICENSE, MANIFEST.in, evo_agents/ and deploy/hub/core-plugins.txt reach the
+# build (Dockerfile.dockerignore). The base image and uv's are pinned by tag and digest; bump both together.
+#
+# The dependencies are the versions uv.lock holds, each against its hash: a new release on PyPI changes the image only
+# once uv.lock names it (docs/hub-deployment.md, section Dependencies from uv.lock).
 #
 # Core plugins (docs/hub-deployment.md, section Core plugins in the image) go into the same virtualenv: those pinned
 # in deploy/hub/core-plugins.txt, from PyPI, then a hub's own, the requirements of the build argument
@@ -16,17 +22,26 @@
 #     --secret id=core_plugin_index,env=EVO_HUB_CORE_PLUGIN_INDEX_URL -t evo-agents-hub:local .
 
 ARG PYTHON_IMAGE=python:3.12.15-slim-trixie@sha256:29113dcae7aad06daa8e95260fa09f27d62be33b9687ea3774f771d601a02256
+ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.12.24@sha256:3af4716e991d6956a41e573eab705d0ee08500cd829ed30293eb8472f372c65a
+
+FROM ${UV_IMAGE} AS uv
 
 FROM ${PYTHON_IMAGE} AS build
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_NO_CACHE_DIR=1
 RUN python -m venv /opt/venv
 WORKDIR /src
-COPY pyproject.toml README.md LICENSE MANIFEST.in ./
+COPY pyproject.toml uv.lock README.md LICENSE MANIFEST.in ./
 COPY evo_agents ./evo_agents
-# A wheel, not an editable install: the runtime stage gets the virtualenv and nothing of /src. entities: the client of
-# an OpenAI-compatible endpoint the entities step of a build calls (strategy multi-hop-api, evo_agents.kg.entities).
-RUN /opt/venv/bin/pip install '.[hub-server,graphify,semantic,ingest,entities]' \
+# uv exports the dependencies of the extras from uv.lock as it is (--frozen: no resolve), with their hashes, and pip
+# installs exactly those (--require-hashes, --no-deps), then evo-ak itself without its dependencies. uv stays in this
+# stage. A wheel, not an editable install: the runtime stage gets the virtualenv and nothing of /src. entities: the
+# client of an OpenAI-compatible endpoint the entities step of a build calls (strategy multi-hop-api, evo_agents.kg.entities).
+RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
+    uv export --frozen --no-emit-project --no-dev --format requirements.txt \
+      --extra hub-server --extra graphify --extra semantic --extra ingest --extra entities > /tmp/locked.txt \
+    && /opt/venv/bin/pip install --no-deps --require-hashes -r /tmp/locked.txt \
+    && /opt/venv/bin/pip install --no-deps . \
     && /opt/venv/bin/evo-agents --version
 # pip installs exactly the lines evo_agents.plugins.core_install wrote (--no-deps), each wheel against its hash, and
 # never builds a source distribution. -I keeps /src off the path: the helper is the installed one. The pin of a new
@@ -75,7 +90,10 @@ RUN groupadd --system --gid 10001 hub \
     && useradd --system --uid 10001 --gid hub --home-dir /home/hub --create-home --shell /usr/sbin/nologin hub \
     && install -d -o hub -g hub -m 0750 /cache \
     && install -d -o hub -g hub -m 0750 /models \
-    && install -d -o root -g root -m 0755 /plugins
+    && install -d -o root -g root -m 0755 /plugins \
+    && install -d -o hub -g hub -m 0755 /logs \
+    && install -d -o hub -g hub -m 0750 /logs/api /logs/worker /logs/worker-kg /logs/deliver \
+    && install -d -o root -g hub -m 2750 /logs/plugins
 COPY --from=build /opt/venv /opt/venv
 # The commit the image is built from, for /v1/health (commit, behind_nightly; evo_agents.hub.nightly), late so that a
 # new commit rebuilds no layer above: a build that knows it passes it (--build-arg EVO_HUB_COMMIT=$(git rev-parse

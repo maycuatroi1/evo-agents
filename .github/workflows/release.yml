@@ -1,8 +1,9 @@
 name: release
 
-# A v* tag runs ci (ci.yml: the Python suite on Linux with Python 3.12 and an import of every module on Python 3.11),
-# and only once it passes builds the wheel and publishes it to PyPI. It is the one ci run: pull requests and main run
-# none, and the team's machines follow main through the nightly tag (nightly.yml).
+# A v* tag runs ci (ci.yml: the Python suite on Linux with Python 3.12 and an import of every module on Python 3.11)
+# and the audit of known advisories (audit.yml: pip-audit over uv.lock, pnpm audit of web/), and only once both pass
+# builds the wheel and publishes it to PyPI. It is the one ci run: pull requests and main run none, and the team's
+# machines follow main through the nightly tag (nightly.yml).
 on:
   push:
     tags: ["v*"]
@@ -30,8 +31,16 @@ jobs:
       pull-requests: read
     uses: ./.github/workflows/ci.yml
 
+  # A critical advisory of the web, any advisory of the Python dependencies, or a line of .github/audit-ignore.txt past
+  # its expiry stops the release here: nothing is published.
+  audit:
+    needs: version
+    permissions:
+      contents: read
+    uses: ./.github/workflows/audit.yml
+
   build:
-    needs: ci
+    needs: [ci, audit]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

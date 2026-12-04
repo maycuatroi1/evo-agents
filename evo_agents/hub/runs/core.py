@@ -56,7 +56,9 @@ AUTHOR_DECISIONS among its ``features``, an author run's agent asks decisions to
 ``architecture``), before its run has a plan (the decision's ``plan_id`` is then null) or after; a turn that ends with
 one of them open waits until each is answered, the owner replies in the chat or ends it, so one answer alone does not
 wake the agent, and a parked author run resumes only once none of its decisions is open, or on a reply. A plan run wakes
-at the first answer, as before.
+at the first answer, as before. A task run's agent asks decisions of DECISION_CATEGORIES too when its task tells it to:
+a turn that ends with one open leaves the run waiting, parked and resumed as a plan run is, at the first answer, on the
+task's branch (``evo_agents.hub.tasks.runs``).
 
 TRANSITIONS names, for each move, who may do it: the ``worker`` that holds the run, the ``owner`` (the member who
 dispatched it, who is the owner of the worker), or the ``reaper``, the hub itself acting on an expired lease, a revoked
@@ -378,7 +380,8 @@ DEFAULT_PRIORITY = "medium"
 # the longest timeout the runs table takes for a run of a kind other than step (schema 0014): that of a chat, task or
 # question run, which no time cap stops before
 LONGEST_TIMEOUT_MIN = 24 * 60
-RESUME_KINDS = ("plan", "author", "chat")  # the kinds of run that wait for their owner, are parked and resumed
+# the kinds of run that wait for their owner, are parked and resumed; a task run once its agent asked a decision
+RESUME_KINDS = ("plan", "author", "chat", "task")
 # the kinds whose run may go on in the session and worktrees of an earlier one (resume_of_run_id); a chat run that
 # waits for nothing ends done with its turn, and its next turn is a new run too (``evo_agents.hub.chat_runs``)
 SESSION_KINDS = RESUME_KINDS
@@ -599,8 +602,8 @@ MUTABLE_NOTICE_KINDS = (OUTPUT_NOTICE, MACHINE_STOPPED_NOTICE)
 OUTPUT_NOTICE_SECONDS = 60  # a notice of a run's files waits this long for more before any channel sends it
 NOTIFICATION_KINDS = ("decision", "notice", "proposal")  # proposal: a tier 2 proposal of the Curator, in the Inbox
 # Of one notification on one channel. digest: kept for the digest of a chat channel, which the job of deliveries never
-# takes (schema 0298); carried: gone out inside another delivery's message, the channel's digest or the first notice of
-# a gathered group, which its carried_by names (schema 0299)
+# takes (schema 0300); carried: gone out inside another delivery's message, the channel's digest or the first notice of
+# a gathered group, which its carried_by names (schema 0301)
 DIGEST_DELIVERY, CARRIED_DELIVERY = "digest", "carried"
 DELIVERY_STATES = ("pending", "delivered", "failed", DIGEST_DELIVERY, CARRIED_DELIVERY)
 MAX_DELIVERY_ATTEMPTS = 5

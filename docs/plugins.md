@@ -1363,7 +1363,9 @@ a worker of `run_as` that:
 The audit log keeps `task.dispatch`, with `run_as` as its actor.
 
 **A task run changes code on the branch `task/<task_id>` of each repo** (or the branch its task names, for that repo) of the project its worker has a checkout of, in
-one headless turn of the agent, which asks nobody anything (`docs/workers.md`, Task runs). At its end the worker:
+one headless turn of the agent (`docs/workers.md`, Task runs). A task that tells the agent to ask a person a
+decision (`evo-agents worker ask`) keeps the run waiting for the answer, parked when it comes late, and the answer goes
+on in the same session on the same branch. At its end the worker:
 
 - commits what the agent left;
 - pushes that branch of each repo it changed, never a default branch and never forced;

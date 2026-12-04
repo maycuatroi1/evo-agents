@@ -274,8 +274,8 @@ async def _ask_access(conn: AsyncConnection, run_id: int, row, body: DecisionAsk
 
 
 async def ask(engine: AsyncEngine, user: Principal, run_id: int, body: DecisionAsk) -> Decision:
-    """Ask the owner of a plan run, an author run or a chat run the worker ``user`` holds a decision, in a transaction
-    of its own, and notify them: 404 for any other run (``held_plan_run``)."""
+    """Ask the owner of a plan, author, chat or task run the worker ``user`` holds a decision, in a transaction of its
+    own, and notify them: 404 for any other run (``held_plan_run``)."""
     async with UnitOfWork(engine) as conn:
         _, row = await held_plan_run(conn, user, run_id, lock=True, kinds=runs.RESUME_KINDS)
         card = await principals.card(conn, run_id) if row.kind in CREDENTIAL_GATED_KINDS else None

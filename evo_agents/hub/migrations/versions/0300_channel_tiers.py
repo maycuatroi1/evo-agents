@@ -1,7 +1,7 @@
 """A member chooses a tier for each kind of notification on each chat channel; a project's admins choose the default.
 
-Revision ID: 0298
-Revises: 0297
+Revision ID: 0300
+Revises: 0299
 Create Date: 2026-12-04
 
 notification_preferences gains three columns, with the defaults every row before this revision keeps:
@@ -23,7 +23,7 @@ deliveries never takes as it takes only ``pending``; such a delivery has a chann
 
 The names below are copies of ``evo_agents.hub.tables.areas.push`` and ``evo_agents.plugins.manifest`` as of this
 revision, never imports, so a later change to them takes a new revision. Every statement is an Alembic operation on
-SQLAlchemy Core expressions. Each change only adds: an api of 0297 never reads the new columns and never writes the new
+SQLAlchemy Core expressions. Each change only adds: an api of 0299 never reads the new columns and never writes the new
 state.
 
 Going back deletes the deliveries kept for a digest, puts the state check of 0010 back, and drops the table and the
@@ -34,8 +34,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "0298"
-down_revision = "0297"
+revision = "0300"
+down_revision = "0299"
 branch_labels = None
 depends_on = None
 

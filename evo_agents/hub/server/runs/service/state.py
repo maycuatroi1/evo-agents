@@ -690,7 +690,7 @@ async def record_move(
     if found.kind == "task":  # it writes no step: its plugin gets the event task.result when it ends
         from evo_agents.hub.server.runs.service.task_dispatch import task_run_ended
 
-        await task_run_ended(conn, run_id, new)
+        await task_run_ended(conn, run_id, new, old)
         return None
     if found.kind == "question":  # it writes no step: its plugin gets the event agent.answer when it ends
         from evo_agents.hub.server.question_dispatch import question_run_ended  # it queues runs through the routes too

@@ -450,8 +450,8 @@ transaction is open, and a hub that stops between the two loses nothing.
 | Table | Columns |
 | --- | --- |
 | `notifications` | user, kind (`decision`, `notice` or `proposal`), the decision, the notice's kind and details (repo, branch, commits), or the proposal, project, run, title, body, link (a path of the hub's site), `created_at`, `read_at` |
-| `notification_channels` | user, kind (not `web`, at most one of a kind per member), `config` (JSON the channel's class reads), `enabled`, `created_at`; from schema 0299 `digest_slot`, the local date and time of the last digest slot claimed for it |
-| `notification_deliveries` | notification, channel (none for the web) or push device (`device_id`, schema 0156; never both, by a CHECK), state (`pending`, `delivered`, `failed`, and from schema 0298 `digest`: kept for the digest of its channel, which the job never takes; from schema 0299 `carried`: gone out inside the message of the delivery its `carried_by` names, a digest or a gathered group; both only a delivery on a channel), attempts, `next_at`, `last_error`, `delivered_at`; from schema 0265 `edit_of` (the delivery whose message this one edits), `withheld` (why the message went without its content: `label`, `default_label` or `project`) and `settled_at` (when the hub needed nothing more of it) |
+| `notification_channels` | user, kind (not `web`, at most one of a kind per member), `config` (JSON the channel's class reads), `enabled`, `created_at`; from schema 0301 `digest_slot`, the local date and time of the last digest slot claimed for it |
+| `notification_deliveries` | notification, channel (none for the web) or push device (`device_id`, schema 0156; never both, by a CHECK), state (`pending`, `delivered`, `failed`, and from schema 0300 `digest`: kept for the digest of its channel, which the job never takes; from schema 0301 `carried`: gone out inside the message of the delivery its `carried_by` names, a digest or a gathered group; both only a delivery on a channel), attempts, `next_at`, `last_error`, `delivered_at`; from schema 0265 `edit_of` (the delivery whose message this one edits), `withheld` (why the message went without its content: `label`, `default_label` or `project`) and `settled_at` (when the hub needed nothing more of it) |
 
 A notification of kind `proposal` (schema 0014) is a tier 2 proposal of the Curator's review run in its owner's Inbox:
 when a review run ends, its open tier 2 proposals with the most evidence become such notifications, as many as the
@@ -517,7 +517,7 @@ contributes to `notice_kinds`) is of one tier on each chat channel of a member
 
 The tier of one notification on one channel is, in this order:
 
-1. the member's own choice for the kind on the channel's kind (`notification_preferences.channel_tiers`, schema 0298, a
+1. the member's own choice for the kind on the channel's kind (`notification_preferences.channel_tiers`, schema 0300, a
    JSON object of a channel's kind to an object of a kind to its tier);
 2. the default the admins of the notification's project chose (`project_notification_defaults`, shaped the same);
 3. the hub's: `now` for a decision asked of the member, a `release` that went wrong (any event but `published`), a
@@ -559,7 +559,7 @@ digest takes it join it, as they join one whose web delivery waits its minute.
 (`evo_agents/hub/server/notifications/service/channel_digests.py`, through `brief.send_channel_digests`) and sends each
 chat channel that holds deliveries in state `digest` one message at each of its member's `digest_times`, in their time
 zone: `08:30`, `12:00` and `17:30` until they choose others (one to six `HH:MM`, kept in
-`notification_preferences.digest_times`, schema 0299). While `digest_skip_weekend` holds (the default), a Saturday or a
+`notification_preferences.digest_times`, schema 0301). While `digest_skip_weekend` holds (the default), a Saturday or a
 Sunday has no digest, and what waits goes into Monday's first. A slot is due from its time until three hours later; the
 latest due slot is claimed on the channel (`notification_channels.digest_slot`) before anything is read, so a second
 pass or a second worker sends nothing for it, and a slot the hub missed by more than three hours leaves what waits to
@@ -582,7 +582,7 @@ one line a kind of notification with how many and their short codes, at most fiv
 
 A short code is the piece of work a notification's details name (`details.group`), else its decision's, proposal's or
 run's number. Each delivery the digest takes moves to state `carried`, with `carried_by` naming the digest's delivery
-(schema 0299), so no later digest takes it again, and a decision's view reads it as sent. A slot with nothing left sends
+(schema 0301), so no later digest takes it again, and a decision's view reads it as sent. A slot with nothing left sends
 no message. The digest has one delivery, on its channel alone, which the job of deliveries sends as any other: quiet
 hours hold it, and the channel's class renders it as a notice. The details keep the counts and codes by project
 (`channel`, `count`, `projects`), and a channel's `prepare` writes the body again for that channel: a project its
