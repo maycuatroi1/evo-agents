@@ -65,6 +65,7 @@ from evo_agents.hub.server.chats.repository.store import (
     take_reaction,
 )
 from evo_agents.hub.server.chats.repository.views import message_rows
+from evo_agents.hub.server.chats.service import length
 from evo_agents.hub.server.chats.service.access import label_reader, uncleared
 from evo_agents.hub.server.chats.service.groups import open_from
 from evo_agents.hub.server.chats.service.members import (
@@ -207,8 +208,11 @@ async def post_message(
     thread for a chat run. (The message as the run's dispatcher reads it, its chat's id, its id.)"""
     async with UnitOfWork(engine) as conn:
         run = await agent_run(conn, user, run_id)
-        chat, message_id = await agent_message(conn, sealer, run, body)
-        return await _view(conn, chat, message_id), chat.chat_id, message_id
+        back = await length.sent_back(conn, run_id, body.body, long=body.long)
+        if back is None:
+            chat, message_id = await agent_message(conn, sealer, run, body)
+            return await _view(conn, chat, message_id), chat.chat_id, message_id
+    raise HTTPException(409, back)  # the event of the send-back is kept: the unit of work committed it
 
 
 async def agent_message(conn: AsyncConnection, sealer, run: AgentRun, body: AgentMessageIn) -> tuple[ChatAccess, int]:
@@ -219,6 +223,7 @@ async def agent_message(conn: AsyncConnection, sealer, run: AgentRun, body: Agen
     text = await mask_values(conn, sealer, run.profile.id, body.body)
     text = await mask_run(conn, sealer, run.run_id, text)
     message_id, _ = await post_agent(conn, chat, run.profile, run.run_id, text, root, output_ids=body.output_ids)
+    await length.posted(conn, run.run_id, message_id, body.body, long=body.long)
     await _audit(conn, run, audit.CHAT_MESSAGE, f"chat:{chat.chat_id} message:{message_id} run:{run.run_id}")
     return chat, message_id
 
