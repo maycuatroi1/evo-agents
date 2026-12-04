@@ -95,7 +95,7 @@ The PyPI distribution is `evo-ak` and the CLI command is `evo-agents`. evo-agent
 | --- | --- |
 | Set up a project, upload data and run a plan | [Getting started](docs/getting-started.md) |
 | Configure knowledge sources and query tools | [Graph setup](docs/kg-setup.md), [query reference](docs/kg.md), [evaluation](docs/kg-eval.md) |
-| Build, isolate, sign and publish plugins | [Plugin protocol and host](docs/plugins.md), [Plugin market](docs/market.md) |
+| Build, isolate, sign and publish plugins | [Plugin protocol and host](docs/plugins.md), [Notices of a plugin](docs/plugin-notices.md), [Plugin market](docs/market.md) |
 | Product cycle workflows (Canvas, SRS, Tasks, Loop) | [Problems](docs/problems.md), [Canvas](docs/canvas-plugin.md), [SRS](docs/srs-plugin.md), [Tasks](docs/tasks-plugin.md), [Loop](docs/loop.md) |
 | Run workers, manage credentials and set autonomy | [Operations](docs/operations.md), [workers](docs/workers.md), [credentials](docs/credentials.md), [autonomy](docs/autonomy.md) |
 | Self-host or deploy a branded client hub | [Single server](docs/self-host.md), [hub deployment](docs/hub-deployment.md) |

@@ -8431,6 +8431,7 @@
       "hub_behind": "Hub đã chạy sau bản nightly hơn một ngày",
       "agent_pool_empty": "Một run đang chờ: pool của agent chưa có node nào sẵn sàng",
       "srs_adopt": "Một plan giữ use case ngoài các bản build của Loop",
+      "tasks_assigned": "Được giao task",
       "rule_proposed": "Một agent đề xuất luật từ lần bạn sửa",
       "channel_digest": "Bản tóm tắt của một kênh chat"
     },

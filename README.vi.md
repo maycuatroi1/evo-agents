@@ -95,7 +95,7 @@ Tên gói trên PyPI là `evo-ak`, tên lệnh CLI là `evo-agents`. evo-agents 
 | --- | --- |
 | Tạo dự án, tải dữ liệu lên và chạy kế hoạch đầu tiên | [Getting started](docs/getting-started.md) |
 | Cấu hình nguồn tri thức và bộ công cụ truy vấn | [Graph setup](docs/kg-setup.md), [query reference](docs/kg.md), [evaluation](docs/kg-eval.md) |
-| Viết, cô lập, ký số và phát hành plugin | [Plugin protocol and host](docs/plugins.md), [Plugin market](docs/market.md) |
+| Viết, cô lập, ký số và phát hành plugin | [Plugin protocol and host](docs/plugins.md), [Thông báo của plugin](docs/plugin-notices.md), [Plugin market](docs/market.md) |
 | Quy trình chu trình sản phẩm (Canvas, SRS, Tasks, Loop) | [Problems](docs/problems.md), [Canvas](docs/canvas-plugin.md), [SRS](docs/srs-plugin.md), [Tasks](docs/tasks-plugin.md), [Loop](docs/loop.md) |
 | Vận hành worker, quản lý thông tin xác thực và mức tự chủ | [Operations](docs/operations.md), [workers](docs/workers.md), [credentials](docs/credentials.md), [autonomy](docs/autonomy.md) |
 | Tự vận hành trên một máy chủ hoặc triển khai Hub riêng | [Single server](docs/self-host.md), [hub deployment](docs/hub-deployment.md) |

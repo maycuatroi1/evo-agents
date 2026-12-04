@@ -8,7 +8,8 @@ leaves out is a warning: a person with no GitHub login or no grant, a use case c
 task's ``external_ref``), a plan step that is not there, a parent the file does not have. A task whose source
 (``external``: system and id) an import brought in already is skipped. ``apply`` writes what ``plan`` found, every
 task numbered in the file's order, its done date a row of its history, and each emits ``tasks.status`` (cause
-``import``) once the parents are set.
+``import``) once the parents are set. Each member the import puts in a slot of its tasks is told once
+(``notices.tell_batch``), not once a task.
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ from evo_agents.hub.server.tasks.models.files import ERROR, WARNING, Plan, Plann
 from evo_agents.hub.server.tasks.models.values import SLOTS, SprintInput, TaskInput, TasksError, Writer
 from evo_agents.hub.server.tasks.repository import history, sprints
 from evo_agents.hub.server.tasks.repository import tasks as task_rows
-from evo_agents.hub.server.tasks.service import links, writes
+from evo_agents.hub.server.tasks.service import links, notices, writes
 from evo_agents.hub.tables.areas.tasks import MAX_EXTERNAL_KEY_CHARS
 from evo_agents.hub.tasks import status as task_status
 
@@ -191,8 +192,9 @@ async def apply(conn: AsyncConnection, writer: Writer, found: Plan) -> list[int]
     numbers = {key: number for key, number in found.skipped}
     made = []
     project_id = writer.access.project_id
+    told = notices.Batch()
     for item in found.tasks:
-        number = await writes.create(conn, writer, item.task, targets=item.targets, cause=None)
+        number = await writes.create(conn, writer, item.task, targets=item.targets, cause=None, batch=told)
         numbers[item.key] = number
         made.append(number)
         if item.done_on is not None:
@@ -208,6 +210,7 @@ async def apply(conn: AsyncConnection, writer: Writer, found: Plan) -> list[int]
         task_id = await task_rows.task_id(conn, project_id, numbers[item.key])
         status = item.task.status or writer.settings.statuses[0].key  # as ``writes.create`` chose it
         await writes.announce(conn, writer, task_id, None, status, task_status.IMPORT)
+    await notices.tell_batch(conn, writer, told)  # once per member, whatever the number of tasks that name them
     return made
 
 

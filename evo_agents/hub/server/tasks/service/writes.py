@@ -1,7 +1,8 @@
 """Keeping tasks: a new task (``create``), a change of one (``edit``), its people, its links, sprints and comments.
 Every change of a task is a row of its history (``repository.history.record``), with the member who made it, or the
 hub (no actor) and why. A new task and a change of its status emit ``tasks.status`` too (``announce``,
-``evo_agents.hub.tasks.status``).
+``evo_agents.hub.tasks.status``). A member a write puts in a slot of a task is told (``notices``), in the same
+transaction, unless they made the write themselves.
 
 A task's status is a key of the config's statuses and its type one of its types; its people hold a grant on the
 project; its sprint is one of the project's that is not closed; its parent is another task of the project, never one
@@ -33,7 +34,7 @@ from evo_agents.hub.server.tasks.models.values import (
 from evo_agents.hub.server.tasks.repository import history, sprints
 from evo_agents.hub.server.tasks.repository import links as link_rows
 from evo_agents.hub.server.tasks.repository import tasks as task_rows
-from evo_agents.hub.server.tasks.service import links
+from evo_agents.hub.server.tasks.service import links, notices
 from evo_agents.hub.server.tasks.service.project import members
 from evo_agents.hub.tasks import status as task_status
 
@@ -128,8 +129,15 @@ async def _targets(conn: AsyncConnection, writer: Writer, given: LinksIn) -> lis
 
 
 async def _set_people(
-    conn: AsyncConnection, writer: Writer, task_id: int, slots: dict[str, list[str]], held: People
+    conn: AsyncConnection,
+    writer: Writer,
+    task_id: int,
+    slots: dict[str, list[str]],
+    held: People,
+    told: notices.Assigned,
 ) -> None:
+    """Put ``slots`` on task ``task_id``, whose people were ``held``, and note in ``told`` who got a slot they did not
+    hold."""
     ids = await members(conn, writer.access, {login for logins in slots.values() for login in logins})
     for role, logins in slots.items():
         before = held.assignees if role == "assignee" else held.roles[role]
@@ -137,6 +145,9 @@ async def _set_people(
             continue
         await task_rows.replace_people(conn, task_id, role, [ids[n] for n in logins])
         await history.record(conn, task_id, writer.user_id, role, ", ".join(before) or None, ", ".join(logins) or None)
+        for login in logins:
+            if login not in before:
+                told.add(ids[login], role)
 
 
 async def _add_links(conn: AsyncConnection, writer: Writer, task_id: int, targets: list[Target]) -> None:
@@ -163,10 +174,11 @@ async def create(
     *,
     targets: list[Target] | None = None,
     cause: str | None = task_status.CREATE,
+    batch: notices.Batch | None = None,
 ) -> int:
     """Keep a new task, linked to ``targets`` when given (found already), else to what ``task.links`` names, and emit
     its status with ``cause`` (None: the caller emits it once it has set what is left, as an import sets parents); its
-    number."""
+    number. Its people are told at once, or with ``batch`` when given, which the caller tells once it is done."""
     settings, access = writer.settings, writer.access
     values = {
         "project_id": access.project_id,
@@ -188,10 +200,15 @@ async def create(
     targets = await _targets(conn, writer, task.links) if targets is None else targets
     task_id = await task_rows.insert_task(conn, values)
     await history.record(conn, task_id, writer.user_id, "created", None, settings.ref(values["number"]))
-    await _set_people(conn, writer, task_id, _slots(task.assignees, task.roles), People())
+    told = notices.Assigned(task_id, values["number"], task.title, values["label"])
+    await _set_people(conn, writer, task_id, _slots(task.assignees, task.roles), People(), told)
     await _add_links(conn, writer, task_id, targets)
     if cause is not None:
         await announce(conn, writer, task_id, None, values["status"], cause)
+    if batch is not None:
+        batch.items.append(told)
+    else:
+        await notices.tell(conn, writer, told)
     return values["number"]
 
 
@@ -247,15 +264,18 @@ async def edit(conn: AsyncConnection, writer: Writer, row: TaskRow, changes: Tas
             else:
                 await history.record(conn, row.id, writer.user_id, shown, old, new)
     slots = _slots(changes.assignees, changes.roles)
+    title = found["title"][1] if "title" in found else row.title
+    told = notices.Assigned(row.id, row.number, title, row.label)
     if slots or targets or changes.unlink:
         held = (await task_rows.people(conn, [row.id]))[row.id]
-        await _set_people(conn, writer, row.id, slots, held)
+        await _set_people(conn, writer, row.id, slots, held, told)
         await _unlink(conn, writer, row.id, changes.unlink)
         await _add_links(conn, writer, row.id, targets)
         await task_rows.update_task(conn, row.id, {})
     if "status" in found:  # with the links and parent the edit leaves
         old, new, _ = found["status"]
         await announce(conn, writer, row.id, old, new, task_status.EDIT)
+    await notices.tell(conn, writer, told)
 
 
 async def comment(conn: AsyncConnection, writer: Writer, task_id: int, body: str) -> int:

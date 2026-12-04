@@ -19,6 +19,10 @@ JSON once, linking its tasks to use cases by code. The tables are the hub's
 is a Ticket of the project's knowledge graph (``kg``), which implements the use cases and requirements it links to and
 is implemented by the plan steps it links to.
 
+A member put in a slot of a task by someone else is told: the notice ``tasks_assigned`` (``NOTICE_KINDS``, sent
+through the core plugin API like any core plugin's, ``service.notices``) reaches their Inbox and every channel of theirs
+that is on. An import tells each member once, whatever the number of tasks.
+
 The tool ``tasks__create`` of the hub's /mcp (``agent``) makes a task for the member an agent works for: the agent
 of a chat run, such as @ba of the plugin srs making a task of a use case, for the member who mentioned it, while that
 member holds writer; and the run of @ba that splits the frame tasks of an approved SRS version into child tasks
@@ -156,6 +160,18 @@ PAGES = {
     "import": {"title": "Import tasks", "icon": "kanban", "menu": False},
 }
 
+# The kinds of notice the plugin sends (``service.notices``), which members' notification settings list
+# (docs/plugin-notices.md).
+ASSIGNED = "tasks_assigned"
+NOTICE_KINDS = (
+    {
+        "name": ASSIGNED,
+        "title": "A task was assigned to you",
+        "description": "Someone put you in a slot of a task (assignee, BA, QA or Dev), or an import named you in tasks.",
+        "default_tier": "now",  # it asks for an act: sent to chat channels at once until the member chooses
+    },
+)
+
 TOOLS = Tools(
     AGENT,
     Tool(
@@ -170,7 +186,7 @@ TOOLS = Tools(
 )
 MANIFEST = {
     "id": "tasks",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "publisher": "evo-agents",
     "tier": "core",
     "name": "Tasks",
@@ -186,7 +202,18 @@ MANIFEST = {
         "kg_sources": [{"name": "backlog", "title": "The tasks of a project", "python": f"{KG}:kg_source"}],
         "tables": [{"name": name, "title": title} for name, title in TABLES],
         "pages": [{"name": name, **page} for name, page in PAGES.items()],
+        "notice_kinds": [dict(kind) for kind in NOTICE_KINDS],
     },
 }
 
-__all__ = ["DEFAULT_STATUSES", "DEFAULT_TYPES", "FINISHED", "GROUPS", "MANIFEST", "PRIORITIES", "TOOLS"]
+__all__ = [
+    "ASSIGNED",
+    "DEFAULT_STATUSES",
+    "DEFAULT_TYPES",
+    "FINISHED",
+    "GROUPS",
+    "MANIFEST",
+    "NOTICE_KINDS",
+    "PRIORITIES",
+    "TOOLS",
+]
