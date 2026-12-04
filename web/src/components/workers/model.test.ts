@@ -51,6 +51,7 @@ function worker(overrides: Partial<Worker> = {}): Worker {
     revoked_at: null,
     quarantined_until: null,
     lost_runs: 0,
+    red_networks: [],
     ...overrides,
   };
 }
