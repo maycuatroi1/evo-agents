@@ -32502,6 +32502,38 @@
           }
         }
       },
+      "/v1/health/ready": {
+        "get": {
+          "tags": [
+            "health"
+          ],
+          "summary": "Ready",
+          "description": "200 once the api opened and warmed its graphs, whatever Postgres or R2 do after; 503 before, and once drained.",
+          "operationId": "ready_v1_health_ready_get",
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Ready"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "starting (opening, or warming its graphs) or draining",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Ready"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/v1/auth/config": {
         "get": {
           "tags": [
@@ -184373,6 +184405,34 @@
             "unread"
           ],
           "title": "ReadResult"
+        },
+        "Ready": {
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "starting",
+                "ready",
+                "draining"
+              ],
+              "title": "Status"
+            },
+            "kg_warmed": {
+              "type": "integer",
+              "title": "Kg Warmed"
+            },
+            "kg_pending": {
+              "type": "integer",
+              "title": "Kg Pending"
+            }
+          },
+          "type": "object",
+          "required": [
+            "status",
+            "kg_warmed",
+            "kg_pending"
+          ],
+          "title": "Ready"
         },
         "ReadySteps": {
           "properties": {

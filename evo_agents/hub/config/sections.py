@@ -115,6 +115,7 @@ class KnowledgeGraph(Section):
     title = "knowledge graph"
     kg_keep_artifacts: int  # newest graphs per project whose artifact the retention keeps
     kg_upload_max_bytes: int  # the largest archive `hub kg upload` takes
+    kg_warm_bytes: int | None  # resident bytes past which the warm after a start loads nothing more
 
 
 @dataclass(frozen=True)

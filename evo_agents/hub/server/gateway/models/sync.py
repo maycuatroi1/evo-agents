@@ -9,6 +9,9 @@ from dataclasses import dataclass
 INTERVAL = 60.0  # seconds between two rounds when nothing pokes
 QUOTA_INTERVAL = 300.0  # seconds between two reads of the Z.ai accounts' quotas (provider_quota)
 DEBOUNCE = 0.2  # seconds a poke waits for the writes that follow it
+# the advisory lock one round holds, so the old and the new api of a deploy, both running, never reconcile at once
+ROUND_LOCK = "evo-hub/gateway-sync"
+ROUND_LOCK_WAIT = 30.0  # seconds a round waits for the other api's round to end before it skips its turn
 NAME = re.compile(r"evo-(\d+)-([0-9a-f]{16})")  # a connection the hub made
 NODE_KINDS = {"custom-openai": "openai-compatible", "custom-anthropic": "anthropic-compatible"}
 
