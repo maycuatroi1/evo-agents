@@ -1,0 +1,90 @@
+{"text": "mấy cái string design kiểu này rất AI slop, bỏ hết chữ giải thích đi", "correction": true}
+{"text": "Lại thêm subtitle nữa à? Tôi đã nói là không có chữ giải thích dưới tiêu đề rồi", "correction": true}
+{"text": "không, PR trên repo public phải viết bằng tiếng Anh", "correction": true}
+{"text": "sao lại viết commit message bằng tiếng Việt, repo lumen-web là public mà", "correction": true}
+{"text": "em quên đẩy plan lên hub rồi, lần nào cũng phải nhắc", "correction": true}
+{"text": "đừng dùng sleep để chờ deploy, dùng worker wait", "correction": true}
+{"text": "Sai rồi, PIC của northwind là nhóm ops chứ không phải anh", "correction": true}
+{"text": "tin nhắn dài quá, toàn mã run với DL, đọc không hiểu gì", "correction": true}
+{"text": "cái này tôi bảo mấy lần rồi: không force-push lên main", "correction": true}
+{"text": "chưa đúng, phải chạy test trước khi mở PR chứ", "correction": true}
+{"text": "Thôi đừng hỏi nữa, cứ làm theo mặc định rồi báo lại", "correction": true}
+{"text": "vẫn còn tên khách trong fixture kìa, phải dùng tên hư cấu", "correction": true}
+{"text": "khong, dung de mock database trong test hub", "correction": true}
+{"text": "sai roi, branch phai tach tu origin/main chu khong phai tu nhanh cu", "correction": true}
+{"text": "lai quen push roi, nhac bao nhieu lan", "correction": true}
+{"text": "da noi la khong them description vao en.json ma", "correction": true}
+{"text": "sao lai merge khi review chua approve", "correction": true}
+{"text": "ko can giai thich dai dong vay, tra loi ngan thoi", "correction": true}
+{"text": "toi bao roi, PIC cua lumen-ops la team infra", "correction": true}
+{"text": "dung viet PR bang tieng viet nua", "correction": true}
+{"text": "No, the PR body has to be in English on a public repo", "correction": true}
+{"text": "That's not what I asked for. I wanted the summary, not the whole log", "correction": true}
+{"text": "you forgot to push the plan to the hub again", "correction": true}
+{"text": "Why did you add a hint under every field? I said no explanatory copy", "correction": true}
+{"text": "Stop waiting with sleep loops, use the worker wait command", "correction": true}
+{"text": "don't name the customer in the test, use northwind", "correction": true}
+{"text": "I told you before: never force-push to main", "correction": true}
+{"text": "wrong repo, the change belongs in lumen-api not lumen-web", "correction": true}
+{"text": "too long. keep chat replies under a few lines and name the work, not the run ids", "correction": true}
+{"text": "you keep asking me things the plan already answers", "correction": true}
+{"text": "Again with the subtitles. Remove them", "correction": true}
+{"text": "this should have been a draft PR, not a merge", "correction": true}
+{"text": "please don't merge without the reviewer's approval next time", "correction": true}
+{"text": "the PIC is the ops group, I already said that twice", "correction": true}
+{"text": "nope, run only the tests the change touches, not the whole suite", "correction": true}
+{"text": "Mockup này lại đầy chữ AI slop như lần trước", "correction": true}
+{"text": "Đã bảo là đừng in token ra log", "correction": true}
+{"text": "Thêm một test cho trường hợp plan rỗng nhé", "correction": false}
+{"text": "Deploy bản mới lên staging giúp anh", "correction": false}
+{"text": "Cảm ơn, phần này ổn rồi", "correction": false}
+{"text": "Bước 4 xong chưa em?", "correction": false}
+{"text": "dùng uv run pytest cho phần test hub nhé", "correction": false}
+{"text": "Cho anh xem log của run cuối", "correction": false}
+{"text": "Mở PR vào main rồi gửi link cho anh", "correction": false}
+{"text": "làm tiếp bước 3 của plan northwind-billing", "correction": false}
+{"text": "ok, merge đi", "correction": false}
+{"text": "tạo nhánh mới từ origin/main cho việc này", "correction": false}
+{"text": "dung uv de cai package", "correction": false}
+{"text": "cam on em, lam tot lam", "correction": false}
+{"text": "kiem tra lai giup anh xem migration chay chua", "correction": false}
+{"text": "viet docs cho lenh rule propose", "correction": false}
+{"text": "tom tat giup anh bao cao review thang 11", "correction": false}
+{"text": "Please add a test for the empty plan case", "correction": false}
+{"text": "Can you deploy the hub after the merge?", "correction": false}
+{"text": "Looks good, ship it", "correction": false}
+{"text": "What does the Curator do at night?", "correction": false}
+{"text": "Open the PR into main and ask the reviewer", "correction": false}
+{"text": "show me the last three runs of lumen-api", "correction": false}
+{"text": "Write the migration with a downgrade", "correction": false}
+{"text": "Great, the rules page works now", "correction": false}
+{"text": "summarize the review report for the team", "correction": false}
+{"text": "remove the old feature flag from lumen-web, it is unused now", "correction": false}
+{"text": "Is the deploy of main finished?", "correction": false}
+{"text": "add northwind to the list of fictional names in the guard docs", "correction": false}
+{"text": "Thanks! Now do step 5", "correction": false}
+{"text": "rename the job to hub.rule_upkeep", "correction": false}
+{"text": "Nhớ chạy ruff trước khi push nhé", "correction": false}
+{"text": "Làm lại bảng này theo dạng hai cột giúp anh", "correction": false}
+{"text": "không sao, cứ để mai làm tiếp", "correction": false}
+{"text": "no rush, tomorrow is fine", "correction": false}
+{"text": "cái nút này không cần dòng mô tả bên dưới, xoá đi", "correction": true}
+{"text": "Anh đã dặn là tin nhắn trong chat phải ngắn mà", "correction": true}
+{"text": "lam on dung hoi lai nhung gi plan da ghi", "correction": true}
+{"text": "khong phai repo do, la lumen-docs", "correction": true}
+{"text": "em lại quên ghi Decision vào evidence rồi", "correction": true}
+{"text": "you used the real customer name in the docs, replace it with lumenops.example", "correction": true}
+{"text": "I asked for one PR, not three", "correction": true}
+{"text": "the reply is still full of bare run ids", "correction": true}
+{"text": "why are you polling the CI in a loop", "correction": true}
+{"text": "no no, the rule is personal, not project-wide", "correction": true}
+{"text": "Tối nay chạy review run cho northwind nhé", "correction": false}
+{"text": "Gửi anh bản tóm tắt dạng bảng", "correction": false}
+{"text": "anh duyet roi, merge di", "correction": false}
+{"text": "chay lai test hub voi postgres moi", "correction": false}
+{"text": "what is the recall of the detector now?", "correction": false}
+{"text": "Add a Rules link to the sidebar", "correction": false}
+{"text": "Nice work on the migration", "correction": false}
+{"text": "Let's keep the default of 7 days", "correction": false}
+{"text": "dùng tên lumen-api cho repo mới", "correction": false}
+{"text": "Đẩy nhánh lên rồi báo anh", "correction": false}

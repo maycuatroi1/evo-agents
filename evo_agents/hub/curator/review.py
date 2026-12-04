@@ -52,6 +52,7 @@ import re
 from datetime import date
 from typing import Literal, get_args
 
+from evo_agents.hub.curator import corrections
 from evo_agents.hub.runs.core import MAX_PROMPT_BYTES, RESULT_DIR, RESULT_FILE, clip
 from evo_agents.hub.runs.prompts import OUTPUTS_RULE
 from evo_agents.hub.tiers import CHANGE_KINDS, REJECTED_DAYS, normalize_path
@@ -295,11 +296,6 @@ RUN_FAILURE_CAUSES: tuple[tuple[str, re.Pattern], ...] = (
     ("runtime", re.compile(r"no adapter|cannot run|runtime|ended before its turn completed", re.I)),
     ("hub_5xx", ENVIRONMENT_CAUSES[1][1]),
 )
-# A turn of the person that corrects the agent: Vietnamese and English words a correction starts or turns on.
-CORRECTION = re.compile(
-    r"^\s*(?:không|khong|đừng|dung lai|sai|lại|chưa|no\b|not\b|don'?t|stop\b|wrong|again|instead|why did you)",
-    re.I,
-)
 
 
 class EvidenceProblem(ValueError):
@@ -345,8 +341,8 @@ def run_cause(stored: str | None, error: str | None, state: str) -> str:
 
 
 def is_correction(turn: str) -> bool:
-    """Whether a turn of the person reads as a correction of the agent (CORRECTION, at its start)."""
-    return bool(CORRECTION.match(turn or ""))
+    """Whether a turn of the person reads as a correction of the agent (``corrections.is_correction``)."""
+    return corrections.is_correction(turn)
 
 
 def normalize_command(command: str) -> str:
