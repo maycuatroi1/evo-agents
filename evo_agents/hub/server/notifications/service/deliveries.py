@@ -52,7 +52,9 @@ it: once that token is revoked or expired, the delivery fails and the device is 
 class (the push service no longer knows it) removes that device alone, with its deliveries; a delivery that went out
 marks when the device last got a push. The member's quiet hours may hold a push (``tiers.held_until``): its
 ``next_at`` moves to when it may go, without counting a try, and the pass counts it nowhere. A push of a decision that
-is no longer open fails with DECISION_CLOSED instead of asking what nobody asks any more.
+is no longer open fails with DECISION_CLOSED instead of asking what nobody asks any more. So does the first message
+of a decision or proposal on a chat channel that closed before it went out (ITEM_CLOSED), so a channel never says
+"no longer waits" of what it never asked; the edit of a message sent already, after the answer, runs as before.
 
 The quiet hours hold a message to a chat channel the same way, on each kind of channel the member's ``quiet_channels``
 names (every one until they choose), a channel's digest and a decision's message included; the edit of a message sent
@@ -79,6 +81,7 @@ from evo_agents.hub.server.notifications.models import (
     DECISION_CLOSED,
     DELIVERY_BATCH,
     EDIT_BATCH,
+    ITEM_CLOSED,
     NO_GRANT,
     OUTGOING,
     SEND_TIMEOUT_SECONDS,
@@ -226,6 +229,8 @@ async def _deliver_one(conn: AsyncConnection, delivery_id: int, instances: dict,
     refused = _refused(row, cls, missing)
     if refused is None and row.device_id is not None and await tiers.closed(conn, row.decision_id):
         refused = DECISION_CLOSED
+    if refused is None and row.has_channel and row.edit_of is None and row.item_closed:
+        refused = ITEM_CLOSED
     if refused is not None:
         await outbox.failed(conn, delivery_id, refused)
         if refused in (SESSION_ENDED, SIGN_IN_ENDED):

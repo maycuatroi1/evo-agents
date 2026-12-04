@@ -12,7 +12,8 @@ so a second pass or a second hub worker sends nothing for it, and a slot the hub
 leaves what waits for the next one.
 
 The claimed slot takes the channel's deliveries kept for its digest, at most DIGEST_ITEMS, oldest first, locked: one
-of a project the member holds no grant on any more fails with NO_GRANT; the others become one notification of the
+of a project the member holds no grant on any more fails with NO_GRANT, and one of a decision or proposal closed since
+fails with ITEM_CLOSED; the others become one notification of the
 notice ``channel_digest`` to the member, of no project, read already (the Inbox holds each notification it gathers),
 its title how many it gathers, its body one line a kind of notification under each project with how many and their
 short codes (``text``), its link the Inbox, and one delivery on that channel alone, due now. Each delivery it takes is
@@ -38,7 +39,7 @@ from evo_agents.hub.config.core import DEFAULT_WEB_TIME_ZONE
 from evo_agents.hub.curator import core as curator
 from evo_agents.hub.plugin.calls import core_registry
 from evo_agents.hub.runs import core as runs
-from evo_agents.hub.server.notifications.models import NO_GRANT
+from evo_agents.hub.server.notifications.models import ITEM_CLOSED, NO_GRANT
 from evo_agents.hub.server.notifications.repository import digests as repository
 from evo_agents.hub.server.push.models import FALLBACK_ZONE
 from evo_agents.hub.server.push.service import tiers as push_tiers
@@ -195,7 +196,8 @@ async def _digest(conn: AsyncConnection, row, now: datetime, config, zones: dict
         return "sent"
     taken = await repository.take(conn, row.channel_id, DIGEST_ITEMS)
     await repository.fail(conn, [found.id for found in taken if not found.granted], NO_GRANT)
-    kept = [found for found in taken if found.granted]
+    await repository.fail(conn, [found.id for found in taken if found.granted and found.closed], ITEM_CLOSED)
+    kept = [found for found in taken if found.granted and not found.closed]
     if not kept:
         return "empty"
     details = summary(row.kind, kept)

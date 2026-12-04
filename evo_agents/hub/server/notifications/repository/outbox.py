@@ -118,6 +118,10 @@ def _lock_due(delivery_id: int):
     grants, tokens, decisions = tables.grants, tables.tokens, tables.decisions
     edited = deliveries.alias("edited")
     decision_open = exists().where(decisions.c.id == stored.c.decision_id, decisions.c.state == "open")
+    item_closed = or_(
+        exists().where(decisions.c.id == stored.c.decision_id, decisions.c.state != "open"),
+        exists().where(tables.proposals.c.id == stored.c.proposal_id, tables.proposals.c.state != "open"),
+    )
     granted = or_(
         stored.c.project_id.is_(None),
         exists().where(grants.c.user_id == stored.c.user_id, grants.c.project_id == stored.c.project_id),
@@ -166,6 +170,7 @@ def _lock_due(delivery_id: int):
             deliveries.c.edit_of,
             edited.c.external_id.label("edit_external_id"),
             decision_open.label("decision_open"),
+            item_closed.label("item_closed"),
             (deliveries.c.created_at + DECISION_WINDOW <= func.now()).label("past_window"),
         )
         .select_from(

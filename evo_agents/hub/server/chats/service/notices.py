@@ -11,13 +11,16 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import chats
 from evo_agents.hub.server.chats.models.access import ChatAccess
+from evo_agents.hub.server.chats.repository import bridges
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 
 EXCERPT_CHARS = 1000  # of a message in the notice of a mention
 
 
 async def notice_mention(conn: AsyncConnection, chat: ChatAccess, user_id: int, message_id: int, body: str) -> int:
-    """Tell person ``user_id`` that ``chat``'s reader mentioned them in message ``message_id``."""
+    """Tell person ``user_id`` that ``chat``'s reader mentioned them in message ``message_id``. A chat bridged to a
+    group (Telegram, a chat service) sends it as chat_mention_bridge: the group's members read the message there, so a
+    chat channel's default for it is off (the Inbox keeps it)."""
     if chat.restricted:
         title, text = f"You were mentioned in chat {chat.title}", None
     else:
@@ -27,7 +30,9 @@ async def notice_mention(conn: AsyncConnection, chat: ChatAccess, user_id: int, 
         conn,
         user_id=user_id,
         kind="notice",
-        notice_kind=chats.NOTICE_MENTION,
+        notice_kind=chats.NOTICE_MENTION_BRIDGE
+        if await bridges.chat_bridged(conn, chat.chat_id)
+        else chats.NOTICE_MENTION,
         title=title,
         body=text,
         project_id=chat.notice_project,

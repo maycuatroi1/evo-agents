@@ -23,6 +23,7 @@ from sqlalchemy import extract, func, select, update
 
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.brief import send_channel_digests
+from evo_agents.hub.server.notifications import models as notice_models
 from evo_agents.hub.server.notifications.service import channel_digests, channel_tiers
 from evo_agents.hub.server.push.service import tiers as push_tiers
 from evo_agents.hub.tables import core as tables
@@ -39,6 +40,7 @@ from tests.hub.test_notifications import (  # noqa: F401 (client, fake and hub a
     listed,
     user_id,
 )
+from tests.hub.test_plan_runs import started
 from tests.hub.test_runs import OWNER, PROJECT, audit_rows
 
 PATH = "/v1/me/notification-settings"
@@ -376,3 +378,42 @@ def test_quiet_hours_hold_a_chat_channels_messages_on_the_channels_the_member_na
     )
     targets = [target for action, target, login, _ in audit_rows(hub_db, "notification") if login == OWNER]
     assert any("quiet_channels=push" in target and "digest_times=07:00,17:30" in target for target in targets)
+
+
+ASK = {
+    "category": "architecture",
+    "question": "Move the run logs to the blob store now?",
+    "options": [{"key": "yes", "label": "Move"}, {"key": "no", "label": "Wait"}],
+}
+
+
+def asked_and_answered(client, hub) -> None:
+    """A decision of a run to the owner, answered before any delivery was tried."""
+    worker, run = started(client, hub)
+    asked = client.post(f"/v1/worker/runs/{run['id']}/decisions", json=ASK, headers=worker["headers"])
+    assert asked.status_code == 201, asked.text
+    answer = f"/v1/projects/{PROJECT}/decisions/{asked.json()['id']}/answer"
+    assert client.post(answer, json={"option": "yes"}, headers=hub["owner"]).status_code == 200
+
+
+def test_a_decision_closed_before_its_first_try_is_never_sent_to_a_chat_channel(client, hub, hub_db, fake):
+    add_channel(hub_db, OWNER, "fake")
+    asked_and_answered(client, hub)
+    deliver(client)
+    assert fake.sent == [], "the channel does not say that a decision no longer waits"
+    query = select(DELIVERIES.c.state, DELIVERIES.c.last_error).where(DELIVERIES.c.channel_id.is_not(None))
+    assert sql(hub_db, query) == [("failed", notice_models.ITEM_CLOSED)]
+
+
+def test_a_decision_closed_while_it_waited_for_a_digest_is_left_out_of_it(client, hub, hub_db, fake):
+    add_channel(hub_db, OWNER, "fake")
+    chosen(
+        client, hub["owner"], time_zone="UTC", channel_tiers=[{"channel": "fake", "kind": "decision", "tier": "digest"}]
+    )
+    asked_and_answered(client, hub)
+    query = select(DELIVERIES.c.state).where(DELIVERIES.c.channel_id.is_not(None))
+    assert sql(hub_db, query) == [(runs.DIGEST_DELIVERY,)]
+    assert digests(client, MONDAY + timedelta(hours=8, minutes=31)) == {"empty": 1}
+    query = select(DELIVERIES.c.state, DELIVERIES.c.last_error).where(DELIVERIES.c.channel_id.is_not(None))
+    assert sql(hub_db, query) == [("failed", notice_models.ITEM_CLOSED)]
+    assert digest_notices(hub_db) == []

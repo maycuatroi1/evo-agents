@@ -80,6 +80,10 @@ def _taken(channel_id: int, limit: int):
     granted = or_(
         n.c.project_id.is_(None), exists().where(g.c.user_id == n.c.user_id, g.c.project_id == n.c.project_id)
     )
+    closed = or_(
+        exists().where(tables.decisions.c.id == n.c.decision_id, tables.decisions.c.state != "open"),
+        exists().where(tables.proposals.c.id == n.c.proposal_id, tables.proposals.c.state != "open"),
+    )
     return (
         select(
             d.c.id,
@@ -91,6 +95,7 @@ def _taken(channel_id: int, limit: int):
             n.c.proposal_id,
             n.c.details,
             granted.label("granted"),
+            closed.label("closed"),
         )
         .select_from(d.join(n, n.c.id == d.c.notification_id).outerjoin(p, p.c.id == n.c.project_id))
         .where(d.c.channel_id == channel_id, d.c.state == runs.DIGEST_DELIVERY)
@@ -102,8 +107,8 @@ def _taken(channel_id: int, limit: int):
 
 async def take(conn: AsyncConnection, channel_id: int, limit: int) -> list:
     """The first ``limit`` deliveries kept for channel ``channel_id``'s digest, oldest first, locked (none another pass
-    holds): each with its notification's kind, notice kind, project, run, decision, proposal and details, and whether
-    its member holds a grant on its project now."""
+    holds): each with its notification's kind, notice kind, project, run, decision, proposal and details, whether
+    its member holds a grant on its project now, and whether its decision or proposal is no longer open."""
     return list((await conn.execute(_taken(channel_id, limit))).all())
 
 

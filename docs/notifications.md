@@ -375,7 +375,7 @@ A notice needs no answer (`NOTICE_KINDS`):
 | `hub_behind` | the hub has run behind the tag nightly for 24 hours (`/v1/health` reads `behind_nightly: true`), to each hub admin who has signed in, once while it stays behind, sent by `hub.read_nightly`; marked read when a read finds the hub caught up, and told again the next time it falls behind (`docs/hub-deployment.md`, Is the hub behind nightly) | the version and commit the hub runs, nightly's commit and version, since when it runs behind; a link to Administration |
 | `today` | the summary push of Today (Today and its summary push, below): a member with a push device, away from the hub for 8 hours, at their `digest_at` in their time zone, once a local day, when something changed since they last looked | the sentence of Today, which counts things and names none; no project; read when it is stored and delivered to the member's push devices alone, so the Inbox keeps a record and no channel repeats it |
 | `channel_digest` | what waited for the digest of one of the member's chat channels (Channel tiers, below), sent to that channel alone; no chat channel gets it by its tiers | what the digest gathered |
-| `chat_mention_bridge` | someone mentioned the member in a group chat bridged to a group of a chat channel (`docs/chat-bridges.md`), whose members read the message there already | as `chat_mention`; its hub tier on a chat channel is `off`, so the Inbox alone keeps it until the member chooses otherwise |
+| `chat_mention_bridge` | someone mentioned the member in a group chat bridged to a group of a chat channel (`docs/chat-bridges.md`), whose members read the message there already | as `chat_mention`; its hub tier on a chat channel is `off`, so the Inbox alone keeps it until the member chooses otherwise. A mention in a chat with a linked bridge (`chat_bridges`, of any kind) is this notice, whether a member or a run's agent wrote the message; a chat without one sends `chat_mention` |
 
 A worker sends only the first four (`runs.WORKER_NOTICE_KINDS`); the hub alone sends `curator_brief`,
 `curator_paused`, `release`, `merge_paused`, `loop_paused`, `goal_review`, `loop_brief`, `plugin_notice`, `author_waiting`, `pm_daily`,
@@ -566,7 +566,8 @@ pass or a second worker sends nothing for it, and a slot the hub missed by more 
 the next one.
 
 The claimed slot takes the channel's waiting deliveries, oldest first, at most 1,000. One of a project the member holds
-no grant on any more fails with that reason; the others become one notification of the notice `channel_digest`: no
+no grant on any more fails with that reason, and one of a decision or a proposal that is no longer open fails with
+`ITEM_CLOSED`; the others become one notification of the notice `channel_digest`: no
 project, read when it is stored (the Inbox holds each notification it gathers), its title how many it gathers
 (`Digest: 7 notifications`), its link the Inbox (`/inbox`), and its body one block a project, the project in bold, then
 one line a kind of notification with how many and their short codes, at most five and a count of the rest:
@@ -631,6 +632,12 @@ and `label_given` restricted or not, and the decision in `extra.decision` adds `
 (question, context, the run's title, the recommendation's reason, how to undo, the options' labels and descriptions,
 the evidence, the notification's title and body) goes through `evo_agents.hub.redact` first; the hub keeps the words as
 asked.
+
+A decision or a proposal that closed before its first message went out (answered, cancelled or expired on the hub
+while the delivery waited, in quiet hours, behind a retry or for a digest) is not sent: the job fails its delivery with
+`ITEM_CLOSED` ("the decision or proposal was closed before its message went out"), as it does a push
+(`DECISION_CLOSED`), and a digest leaves it out. So a channel never says of a question it never asked that it no longer
+waits. The edit of a message sent already, after the answer, runs as below, and the Inbox keeps the notification.
 
 A decision's delivery on a channel is tried for 30 minutes from its first try (`DECISION_WINDOW`): a retry never waits
 past that, and a failure after it, a `RetryAfter` included, fails the delivery with its error, since a question
@@ -942,9 +949,10 @@ opens the decision on the web. A button's `callback_data` carries the decision's
 never any text. The context is not sent: the web button leads to it. A tier 2 proposal of the Curator goes out with its
 title, tier, kind and lens, the buttons Accept, Reject and Defer 7 days (`p:<id>:<answer>`) and the web's button; its
 summary, paths, evidence and draft plan stay on the hub. A notice, the morning brief included, goes out with its kind,
-title and body as plain text and the web's button. A decision or proposal that no longer waits for an answer by the
-time its message goes out (answered on the web meanwhile, say) goes out as the project, its number, that it no longer
-waits and the link, never with its question or summary.
+title and body as plain text and the web's button. The edit of a message of a decision or proposal that no longer waits for an answer
+(answered on the web after it went out) reads as the project, its number, that it no longer waits and the link, never
+with its question or summary; the first message of one that closed before it went out is not sent at all (Decisions on
+channels).
 
 The files of a decision reach the channel (a `run_outputs` notice only reports and reaches no channel of a
 member's, Notices above; a plugin's channel that gets it gets its files the same way) in what the hub prepares for it

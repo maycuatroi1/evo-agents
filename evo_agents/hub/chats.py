@@ -89,6 +89,7 @@ EVENT_KINDS = (
     MESSAGE_CHANGED,
 )
 NOTICE_MENTION, NOTICE_ADDED = "chat_mention", "chat_added"  # the kinds of notice a chat sends (``runs.NOTICE_KINDS``)
+NOTICE_MENTION_BRIDGE = "chat_mention_bridge"  # a mention in a chat bridged to a group, whose members read it there
 
 GITHUB_AVATARS = "https://avatars.githubusercontent.com"  # the web's CSP img-src names this origin and no other
 AVATAR_PIXELS = 96  # the size a GitHub avatar is asked at: twice the largest the web draws

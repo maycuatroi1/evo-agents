@@ -15,9 +15,11 @@ from tests.hub import pg
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
+from evo_agents.hub.server.notifications import models as notice_models
 from evo_agents.hub.server.srs.repository import store
 from evo_agents.hub.server.srs.service import notices
 from evo_agents.hub.tables import core as tables
+from tests.hub.live import sql
 from tests.hub.test_ba_agent import (  # noqa: F401
     CHI,
     DOC,
@@ -37,6 +39,7 @@ from tests.hub.test_ba_agent import (  # noqa: F401
 )
 from tests.hub.test_ba_agent import review as whole
 from tests.hub.test_credentials_api import app_key  # noqa: F401
+from tests.hub.test_notifications import add_channel, fake  # noqa: F401 (fake is a fixture)
 from tests.hub.test_runs import moved
 from tests.hub.test_srs_findings import billing, graph, recorded, reviewing  # noqa: F401
 from tests.hub.test_srs_plugin import configured
@@ -103,6 +106,19 @@ def test_srs_notices_without_ba_the_reviewers_learn_at_submit_once_per_round_and
     )
     submitted(client, hub["chi"], 1)
     assert told(client, hub["other"]) == [(WAITS, 1, 2, QUEUE), (WAITS, 1, 1, QUEUE)], "a new round asks again"
+
+
+def test_a_new_rounds_review_notice_replaces_the_one_of_the_round_before_on_a_chat_channel(client, hub, hub_db, fake):
+    add_channel(hub_db, OTHER, "fake")
+    d = tables.notification_deliveries
+    waiting = select(d.c.state, d.c.last_error).where(d.c.channel_id.is_not(None)).order_by(d.c.id)
+    imported(client, hub["chi"])
+    submitted(client, hub["chi"], 1)
+    assert sql(hub_db, waiting) == [("digest", None)], "the first round waits for the channel's digest"
+    whole(client, hub["other"], 1, "request_changes", body="Say why 40")
+    submitted(client, hub["chi"], 1)
+    assert sql(hub_db, waiting) == [("failed", notice_models.SUPERSEDED), ("digest", None)]
+    assert len(kind_of(client, hub["other"], notices.REVIEW)) == 2, "the Inbox keeps both"
 
 
 def test_srs_notices_go_to_the_reviewers_the_config_names_or_every_writer_who_may_when_none_of_them_may(client, hub):

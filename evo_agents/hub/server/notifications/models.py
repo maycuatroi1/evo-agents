@@ -41,6 +41,8 @@ BACKOFF_MAX_SECONDS = 3600
 NO_GRANT = "the member holds no grant on the notification's project any more"
 SESSION_ENDED = "the web session that linked this channel ended (signed out, revoked or expired): link it again"
 DECISION_CLOSED = "the decision was answered or closed before its push went out"
+ITEM_CLOSED = "the decision or proposal was closed before its message went out"
+SUPERSEDED = "a newer notice of the same document replaced it before it went out"
 DECISION_WINDOW = timedelta(minutes=30)  # a channel's delivery of a decision, or its edit, is tried this long
 EDIT_BATCH = 500  # first deliveries one sweep of queue_edits gives an edit
 # Why a message went without its notification's content: notification_deliveries.withheld (0265)
