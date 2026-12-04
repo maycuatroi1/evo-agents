@@ -26,6 +26,12 @@ reviewers approve into the approved baseline without waiting for the rest of the
 carries its revision (``rev``), the revision the baseline holds (``released``) and the link of its review. Reads go
 through the sink X-Evo-Sink names, else the project's hub sink. A refusal is the hub's error body, with the problems
 that refused it (or a conflict's two texts) in ``detail``.
+
+Each use case has acceptance criteria in a version, ac1 and up from its expectation (``service.acceptance``): readers
+read them with their results (GET .../documents/{slug}/acceptance, .../use-cases/{ref}/acceptance); a writer or the
+agent of a run records a result, passed or failed with evidence and an environment (POST
+.../use-cases/{ref}/acceptance/{criterion}), or clears it (.../clear); a writer who is no run's agent waives it with a
+reason (.../waive).
 """
 
 from __future__ import annotations
@@ -40,6 +46,9 @@ from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.errors import ErrorBody, error_response
 from evo_agents.hub.server.security import CurrentUser, Principal
 from evo_agents.hub.server.srs.models.api import (
+    SrsAcceptanceClearIn,
+    SrsAcceptanceIn,
+    SrsAcceptanceWaiveIn,
     SrsComment,
     SrsCommentIn,
     SrsDiff,
@@ -56,6 +65,7 @@ from evo_agents.hub.server.srs.models.api import (
     SrsReviewIn,
     SrsSave,
     SrsSettleIn,
+    SrsUseCaseAcceptance,
     SrsUseCaseSubmitted,
     SrsVersion,
     SrsVersionCases,
@@ -65,7 +75,8 @@ from evo_agents.hub.server.srs.models.api import (
 )
 from evo_agents.hub.server.srs.models.doc import SrsError
 from evo_agents.hub.server.srs.repository import store
-from evo_agents.hub.server.srs.service import reading, writing
+from evo_agents.hub.server.srs.service import acceptance, reading, writing
+from evo_agents.hub.srs.acceptance import CRITERION_ID
 from evo_agents.hub.tables.areas.srs import FINDING_STATUSES, SLUG
 
 REFUSALS = {code: {"model": ErrorBody} for code in (403, 404, 409, 413, 422)}
@@ -75,6 +86,8 @@ Slug = Annotated[str, Path(pattern=SLUG)]
 Number = Annotated[int, Path(ge=1)]
 Sink = Annotated[str | None, Header(alias=store.SINK_HEADER)]
 Version = Annotated[int | None, Query(ge=1, description="a version's number; the latest when left out")]
+UseCaseRef = Annotated[str, Path(min_length=1, max_length=100, description="the use case's code, an alias or its key")]
+CriterionId = Annotated[str, Path(pattern=CRITERION_ID, description="the criterion's id in the version: ac1 and up")]
 
 router = APIRouter(tags=["plugins"], responses={401: {"model": ErrorBody}, **REFUSALS})
 
@@ -517,6 +530,115 @@ async def waive_finding(
 
     async def work(conn):
         return await writing.waive_finding(conn, user, project, slug, finding_id, body, sink)
+
+    return await _answer(request, work)
+
+
+# Acceptance criteria of use cases
+
+
+@router.get("/{project}/documents/{slug}/acceptance", response_model=list[SrsUseCaseAcceptance])
+async def list_acceptance(
+    request: Request,
+    project: ProjectName,
+    slug: Slug,
+    user: CurrentUser,
+    version: Version = None,
+    item: Annotated[str | None, Query(min_length=1, max_length=100, description="only this use case")] = None,
+    sink: Sink = None,
+):
+    """The acceptance criteria of every use case of a version (the latest unless asked), or of ``item``: ac1 and up,
+    read from its expectation, each with the digest of its words, its state (unchecked, passed, failed, waived) and its
+    result, and the results that are history (cleared, replaced, or of words the version no longer has)."""
+
+    async def work(conn):
+        return await acceptance.list_acceptance(conn, user, project, slug, item, version, sink)
+
+    return await _answer(request, work)
+
+
+@router.get("/{project}/documents/{slug}/use-cases/{ref}/acceptance", response_model=SrsUseCaseAcceptance)
+async def show_acceptance(
+    request: Request,
+    project: ProjectName,
+    slug: Slug,
+    ref: UseCaseRef,
+    user: CurrentUser,
+    version: Version = None,
+    sink: Sink = None,
+):
+    """The acceptance criteria of one use case in a version (the latest unless asked), with their results."""
+
+    async def work(conn):
+        return await acceptance.show_acceptance(conn, user, project, slug, ref, version, sink)
+
+    return await _answer(request, work)
+
+
+@router.post(
+    "/{project}/documents/{slug}/use-cases/{ref}/acceptance/{criterion}",
+    response_model=SrsUseCaseAcceptance,
+    status_code=201,
+)
+async def record_acceptance(
+    request: Request,
+    project: ProjectName,
+    slug: Slug,
+    ref: UseCaseRef,
+    criterion: CriterionId,
+    body: SrsAcceptanceIn,
+    user: CurrentUser,
+    sink: Sink = None,
+):
+    """Record a result of a criterion, passed or failed, as a writer of the project or the agent of a run: at least one
+    piece of evidence (a URL, a file you uploaded to the hub, an output of a run of the project) and the environment it
+    was checked on; 422 without evidence or for evidence the hub does not hold. It is the criterion's result until a
+    newer one, or until the criterion's words change. Answers the use case's criteria."""
+
+    async def work(conn):
+        return await acceptance.record(conn, user, project, (slug, ref, criterion), body, sink)
+
+    return await _answer(request, work)
+
+
+@router.post(
+    "/{project}/documents/{slug}/use-cases/{ref}/acceptance/{criterion}/clear", response_model=SrsUseCaseAcceptance
+)
+async def clear_acceptance(
+    request: Request,
+    project: ProjectName,
+    slug: Slug,
+    ref: UseCaseRef,
+    criterion: CriterionId,
+    user: CurrentUser,
+    body: SrsAcceptanceClearIn | None = None,
+    sink: Sink = None,
+):
+    """Make a criterion unchecked again, as a writer of the project; its result becomes history."""
+
+    async def work(conn):
+        return await acceptance.clear(conn, user, project, (slug, ref, criterion), body or SrsAcceptanceClearIn(), sink)
+
+    return await _answer(request, work)
+
+
+@router.post(
+    "/{project}/documents/{slug}/use-cases/{ref}/acceptance/{criterion}/waive", response_model=SrsUseCaseAcceptance
+)
+async def waive_acceptance(
+    request: Request,
+    project: ProjectName,
+    slug: Slug,
+    ref: UseCaseRef,
+    criterion: CriterionId,
+    body: SrsAcceptanceWaiveIn,
+    user: CurrentUser,
+    sink: Sink = None,
+):
+    """Waive a criterion for its words with ``reason``, as a writer of the project, never the agent of a run."""
+
+    async def work(conn):
+        return await acceptance.waive(conn, user, project, (slug, ref, criterion), body, sink)
 
     return await _answer(request, work)
 

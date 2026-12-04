@@ -85,6 +85,7 @@ RELEASE_SCHEDULES = "hub.release_schedules"  # every minute: the daily check of 
 CRON_JOBS = "hub.cron_jobs"  # every minute: the fires of the cron jobs of projects that are due
 LOOP_TICKS = "hub.loop_ticks"  # every 5 minutes: a tick of the Loop of each project that has it on
 LOOP_TICK = "hub.loop_tick"  # one tick of a project's Loop, under its lock; also queued by each of its events
+SRS_PROOFS = "hub.srs_proofs"  # a step done: the outputs and URLs proving use cases' criteria recorded as passed
 LOOP_NOTICES = "hub.loop_notices"  # every 5 minutes: the month's review of goals and the Loop's brief, when due
 OPPORTUNITY_DEADLINES = "hub.opportunity_deadlines"  # hourly: owners told as the window of an open opportunity closes
 TODAY_DIGEST = "hub.today_digest"  # every minute: the summary push of Today, at each member's time, once a day

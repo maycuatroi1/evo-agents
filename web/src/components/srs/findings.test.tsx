@@ -10,7 +10,7 @@ import { renderVi } from "@/test/render";
 
 import { srsKeys } from "./api";
 import { FindingsCard, type FindingsRead } from "./findings-card";
-import { approveLock, chatTarget, groupFindings, reviewHolds, settlerOf } from "./findings-model";
+import { approveLock, chatTarget, documentsByConflicts, groupFindings, reviewHolds, settlerOf } from "./findings-model";
 import { ReviewForm } from "./review-form";
 
 const PROJECT = "demo";
@@ -56,6 +56,18 @@ describe("the findings model", () => {
     expect(groups.decide.map((one) => one.id)).toEqual([1, 6]);
     expect(groups.open.map((one) => one.id)).toEqual([2, 7]);
     expect(groups.settled.map((one) => one.id)).toEqual([4, 3, 5]);
+  });
+
+  it("orders the conflicts page's documents by what waits to be decided and drops those with none", () => {
+    const rows = documentsByConflicts([
+      { document: { title: "Billing" }, findings: [SETTLED] },
+      { document: { title: "Clean" }, findings: [] },
+      { document: { title: "Unread" }, findings: undefined },
+      { document: { title: "Advice" }, findings: [ADVICE] },
+      { document: { title: "One to decide" }, findings: [DECIDE] },
+      { document: { title: "Two to decide" }, findings: [DECIDE, finding(1)] },
+    ]);
+    expect(rows.map((row) => row.document.title)).toEqual(["Two to decide", "One to decide", "Advice", "Billing", "Unread"]);
   });
 
   it("locks Approve as the hub's gate would: findings to decide first, with their chat, then @ba's review while it holds", () => {

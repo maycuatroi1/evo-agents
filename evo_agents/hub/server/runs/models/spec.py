@@ -227,6 +227,13 @@ class RunSpec(BaseModel):
         "result file proves each (proofs.RESULT_KEY), or the run fails; absent for any other kind, and for a step "
         "that names none",
     )
+    use_case_criteria: list[str] | None = Field(
+        None,
+        exclude_if=lambda value: value is None,
+        description="of criteria, the ids of those whose words name a criterion of a use case (UC ORD-1 ac2): each is "
+        "proved by an output of the run or a URL with its environment, never n/a (proofs.linked); absent when none "
+        "does",
+    )
     session_per_step: bool = Field(
         False,
         description="a plan run to run with a new agent session for each step not done yet, each with its prompt "

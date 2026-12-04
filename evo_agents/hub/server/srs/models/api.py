@@ -13,13 +13,18 @@ from evo_agents.hub.runs.core import RUN_STATES
 from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.server.project_registry.models.projects import LabelIn
 from evo_agents.hub.tables.areas.srs import (
+    ACCEPTANCE_OUTCOMES,
     DOCUMENT_KINDS,
+    EVIDENCE_KINDS,
     FINDING_KINDS,
     FINDING_LEVELS,
     FINDING_STATUSES,
     ITEM_KINDS,
     MAX_COMMENT_CHARS,
     MAX_CONTEXT_CHARS,
+    MAX_ENVIRONMENT_CHARS,
+    MAX_EVIDENCE,
+    MAX_EVIDENCE_REF_CHARS,
     MAX_FIELD_CHARS,
     MAX_QUOTE_CHARS,
     MAX_RESOLUTION_CHARS,
@@ -40,6 +45,7 @@ MAX_CHANGES = 500  # in one save
 CHANGES = ("added", "removed", "changed", "moved")
 USE_CASE_CHANGES = ("added", "changed", "removed")
 USE_CASE_STATES = ("pending", "approved", "changes_requested", "superseded")
+CRITERION_STATES = ("unchecked", "passed", "failed", "waived")
 
 
 class SrsDocumentSummary(BaseModel):
@@ -498,3 +504,88 @@ class SrsSettleIn(StrictModel):
     note: str = Field(
         "", max_length=MAX_RESOLUTION_CHARS, description="why; the resolution of a finding with no choice"
     )
+
+
+# Acceptance criteria of use cases
+
+
+class SrsEvidenceIn(StrictModel):
+    kind: Literal[EVIDENCE_KINDS] = Field(
+        description="url: a link (http or https); file: a file you uploaded to the hub, by its attachment id; output: "
+        "an output of a run of the project, by its id"
+    )
+    ref: str = Field(min_length=1, max_length=MAX_EVIDENCE_REF_CHARS, description="the URL, or the id")
+
+
+class SrsEvidence(BaseModel):
+    """A piece of evidence of a result: a URL, a file of the hub's blob store or an output of a run."""
+
+    kind: Literal[EVIDENCE_KINDS]
+    ref: str = Field(description="the URL, the attachment's id or the output's id")
+    name: str | None = Field(None, description="the file's name, for a file or an output")
+    sha256: str | None = Field(
+        None, description="the SHA-256 of the file when it was recorded, for a file or an output"
+    )
+    run_id: int | None = Field(None, description="the run whose output it is")
+
+
+class SrsAcceptanceResult(BaseModel):
+    """A result of a criterion, as recorded: on which version, for which words, what it found and on what evidence."""
+
+    id: int
+    criterion: str = Field(description="the criterion's id in the version it was recorded on")
+    digest: str = Field(description="the SHA-256 of the criterion's words when it was recorded")
+    words: str = Field(description="the criterion's words when it was recorded")
+    outcome: Literal[ACCEPTANCE_OUTCOMES]
+    evidence: list[SrsEvidence]
+    environment: str | None = Field(description="where it was checked")
+    note: str = Field(description="what the recorder added; why, for a waiver")
+    version: int = Field(description="the version it was recorded on")
+    recorded_by: str = Field(description="the member who recorded it, or whose run did")
+    run_id: int | None = Field(description="the run whose agent recorded it")
+    created_at: datetime
+
+
+class SrsCriterion(BaseModel):
+    """An acceptance criterion of a use case in a version, with its result."""
+
+    id: str = Field(description="ac1 and up, in the order of the use case's expectation")
+    text: str
+    digest: str = Field(description="the SHA-256 of its words: a result is kept by it")
+    state: Literal[CRITERION_STATES] = Field(
+        description="unchecked until a result of these words is recorded, or once it is cleared"
+    )
+    result: SrsAcceptanceResult | None = Field(description="the newest result of these words; null when unchecked")
+
+
+class SrsUseCaseAcceptance(BaseModel):
+    """The acceptance criteria of a use case in a version, each with its result, and the results that are history."""
+
+    document: str
+    version: int
+    key: str
+    code: str | None
+    title: str
+    criteria: list[SrsCriterion] = Field(description="empty when its expectation is empty")
+    history: list[SrsAcceptanceResult] = Field(
+        description="the results that are no criterion's now, newest first: cleared, replaced by a newer one, or of "
+        "words the version no longer has"
+    )
+
+
+class SrsAcceptanceIn(StrictModel):
+    outcome: Literal["passed", "failed"]
+    evidence: list[SrsEvidenceIn] = Field(min_length=1, max_length=MAX_EVIDENCE, description="at least one")
+    environment: str = Field(min_length=1, max_length=MAX_ENVIRONMENT_CHARS, description="where it was checked")
+    note: str = Field("", max_length=MAX_REVIEW_CHARS)
+    version: int | None = Field(None, ge=1, description="the version whose criterion it is; the latest when left out")
+
+
+class SrsAcceptanceClearIn(StrictModel):
+    note: str = Field("", max_length=MAX_REVIEW_CHARS)
+    version: int | None = Field(None, ge=1, description="the version whose criterion it is; the latest when left out")
+
+
+class SrsAcceptanceWaiveIn(StrictModel):
+    reason: str = Field(min_length=1, max_length=MAX_REVIEW_CHARS, description="why the criterion needs no result")
+    version: int | None = Field(None, ge=1, description="the version whose criterion it is; the latest when left out")

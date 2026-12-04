@@ -33,7 +33,6 @@ version-wide reviews alone. Nothing here writes a version's state: ``reviews`` d
 
 from __future__ import annotations
 
-import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -46,6 +45,7 @@ from evo_agents.hub.server.srs.repository import people, revisions, store
 from evo_agents.hub.server.srs.repository import use_case_reviews as rows
 from evo_agents.hub.server.srs.repository.revisions import History, Revision, fingerprints
 from evo_agents.hub.server.srs.repository.store import DocumentRow, ReviewRow, Settings, VersionRow
+from evo_agents.hub.srs.owners import code_group
 
 APPROVE, REQUEST_CHANGES = "approve", "request_changes"
 USE_CASE, BUSINESS_RULE = "use_case", "business_rule"
@@ -53,14 +53,6 @@ ADDED, CHANGED, REMOVED = "added", "changed", "removed"
 PENDING, APPROVED, CHANGES_REQUESTED, SUPERSEDED = "pending", "approved", "changes_requested", "superseded"
 DONE = (APPROVED, SUPERSEDED)  # the states of a use case that no longer holds its version
 REVIEWED_STATES = ("draft", "in_review")  # a version in another state lists no use case to review
-_GROUP = re.compile(r"([A-Za-z][A-Za-z0-9_]*)-\d+$")  # the group of a code, before its number: ORD of UC ORD-3
-
-
-def code_group(code: str | None) -> str | None:
-    """The group of a use case's code, upper case: ``ORD`` of ``UC ORD-3``; None for no code or one without a
-    number."""
-    found = _GROUP.search(code.strip()) if code else None
-    return found.group(1).upper() if found else None
 
 
 def owners_of(settings: Settings, code: str | None) -> tuple[str, ...]:

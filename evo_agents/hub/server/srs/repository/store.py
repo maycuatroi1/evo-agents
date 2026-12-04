@@ -26,6 +26,7 @@ from evo_agents.hub.server.plugins.service.configs import stored_stacks
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.srs.models.doc import Document, Item, SrsError
 from evo_agents.hub.server.srs.models.template import Template, TemplateError, code_key, template_of
+from evo_agents.hub.srs.owners import owners_of_config
 from evo_agents.hub.tables import core as tables
 from evo_agents.plugins import config as plugin_config
 
@@ -525,21 +526,6 @@ async def project_settings(conn: AsyncConnection, project_id: int, project: str)
         owners=owners_of_config(values.get("owners")),
         wait_for_ba=values.get("wait_for_ba") is not False,
     )
-
-
-def owners_of_config(value) -> dict[str, tuple[str, ...]]:
-    """The config's ``owners`` as groups of use case codes, upper case, each to its logins; a group with none is left
-    out."""
-    if not isinstance(value, dict):
-        return {}
-    found = {}
-    for group, logins in value.items():
-        if not isinstance(logins, list | tuple):
-            continue
-        named = tuple(dict.fromkeys(str(login).strip() for login in logins if str(login).strip()))
-        if named:
-            found[str(group).strip().upper()] = named
-    return found
 
 
 __all__ = [

@@ -71,7 +71,7 @@ from sqlalchemy import Integer, case, cast, extract, func, insert, null, or_, se
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import bus, jobs, wake
+from evo_agents.hub import bus, jobs, proofs, wake
 from evo_agents.hub.curator import review
 from evo_agents.hub.plans.core import PlanProblem, step_index
 from evo_agents.hub.plugin import events as plugin_events
@@ -559,8 +559,29 @@ async def _patched_step(conn: AsyncConnection, access, actor: Principal, found: 
                 raise
             log.info("plan revision conflict on a run's step; trying again", extra={**where, "try": attempt})
             continue
+        if changed and updates.get("status") == "done" and updates.get("proofs"):
+            await _use_case_results(conn, access.project_id, found, (held.body, step, updates["proofs"]))
         return stored.revision if changed else None
     return None
+
+
+async def _use_case_results(conn: AsyncConnection, project_id: int, found: RunStep, done: tuple) -> None:
+    """Queue, in the write's transaction, the job that records as passed each criterion of a use case that a criterion
+    of the step done names, with the output or URL that proves it (``proofs.use_case_results`` of ``done``: the plan,
+    the step and its proofs), the run as its recorder (``srs.service.acceptance.record_step_proofs``)."""
+    named = proofs.use_case_results(*done)
+    if not named:
+        return
+    queue = jobs.JobQueue.in_transaction()
+    await queue.defer(
+        jobs.SRS_PROOFS,
+        connection=conn,
+        project_id=project_id,
+        run_id=found.run_id,
+        recorder_id=found.dispatcher_id,
+        found=[list(item) for item in named],
+        note=f"proof of step {found.step_key} of plan {found.plan_id}",
+    )
 
 
 async def write_step(

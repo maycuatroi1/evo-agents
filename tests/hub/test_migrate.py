@@ -209,7 +209,8 @@ TABLES |= {"remote_outages"}  # migration 0281
 TABLES |= {"secret_scrubs"}  # migration 0285
 TABLES |= {"secret_transfers"}  # migration 0289
 TABLES |= {"project_networks"}  # migration 0290
-TABLES |= {"decision_rules"}  # migration 0292
+TABLES |= {"srs_acceptance_results"}  # migration 0291
+TABLES |= {"decision_rules"}  # migration 0293
 ALL = revisions()  # every revision the package ships, in order
 HEAD = ALL[-1]
 # The catalogs the tests read, as much of each as they use.
@@ -7159,37 +7160,58 @@ def test_0290_adds_the_networks_of_a_project_and_of_a_worker_and_going_back_drop
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0290") :]
 
 
-def test_0291_marks_the_reminder_and_the_reversal_of_a_decision_and_going_back_drops_them(hub_db):
-    """0291 adds decisions.reminded_at and decisions.reversed_at, both NULL until the hub reminds the decision or a
-    person reverses the hub's answer, and lets decisions_answerer_check take an answer through the autopilot or a
-    rule, by nobody; going back drops them and puts 0177's check back."""
+def test_0291_keeps_the_results_of_acceptance_criteria_and_going_back_drops_them(hub_db):
+    """0291 adds srs_acceptance_results, one row per result of a use case's acceptance criterion, under
+    srs_acceptance_results_check (a passed or failed result carries evidence, a waived one a reason), and reason
+    acceptance_gap to the checks of loop_items and loop_item_events; going back drops them."""
     move_to(hub_db, "0290")
-    assert {"reminded_at", "reversed_at"}.isdisjoint(columns(hub_db, "decisions"))
-    assert "autopilot" not in _constraint(hub_db, "decisions_answerer_check")
+    assert "srs_acceptance_results" not in tables(hub_db)
     move_to(hub_db, "0291")
-    assert {"reminded_at", "reversed_at"} <= set(columns(hub_db, "decisions"))
-    held = _constraint(hub_db, "decisions_answerer_check")
-    assert all(word in held for word in ("autopilot", "rule", "wait", "credential"))
+    assert {"criterion", "digest", "words", "outcome", "evidence", "environment", "run_id"} <= columns(
+        hub_db, "srs_acceptance_results"
+    )
+    check = _constraint(hub_db, "srs_acceptance_results_check")
+    assert "jsonb_array_length" in check and "waived" in check
+    for name in ("loop_items_check", "loop_item_events_check"):
+        assert "acceptance_gap" in _constraint(hub_db, name) and "author_question" in _constraint(hub_db, name)
     move_to(hub_db, "0290", down=True)
-    assert {"reminded_at", "reversed_at"}.isdisjoint(columns(hub_db, "decisions"))
-    assert "autopilot" not in _constraint(hub_db, "decisions_answerer_check")
+    assert "srs_acceptance_results" not in tables(hub_db)
+    for name in ("loop_items_check", "loop_item_events_check"):
+        assert "acceptance_gap" not in _constraint(hub_db, name) and "author_question" in _constraint(hub_db, name)
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0291") :]
 
 
-def test_0292_adds_merged_decisions_answer_rules_and_the_out_of_scope_reason_and_going_back_drops_them(hub_db):
-    """0292 adds decisions.merged_into and decisions.rule_id, the table decision_rules, and the reason out_of_scope of
-    the Loop's work items and ledger; going back drops them and puts 0269's reason checks back."""
+def test_0292_marks_the_reminder_and_the_reversal_of_a_decision_and_going_back_drops_them(hub_db):
+    """0292 adds decisions.reminded_at and decisions.reversed_at, both NULL until the hub reminds the decision or a
+    person reverses the hub's answer, and lets decisions_answerer_check take an answer through the autopilot or a
+    rule, by nobody; going back drops them and puts 0177's check back."""
     move_to(hub_db, "0291")
+    assert {"reminded_at", "reversed_at"}.isdisjoint(columns(hub_db, "decisions"))
+    assert "autopilot" not in _constraint(hub_db, "decisions_answerer_check")
+    move_to(hub_db, "0292")
+    assert {"reminded_at", "reversed_at"} <= set(columns(hub_db, "decisions"))
+    held = _constraint(hub_db, "decisions_answerer_check")
+    assert all(word in held for word in ("autopilot", "rule", "wait", "credential"))
+    move_to(hub_db, "0291", down=True)
+    assert {"reminded_at", "reversed_at"}.isdisjoint(columns(hub_db, "decisions"))
+    assert "autopilot" not in _constraint(hub_db, "decisions_answerer_check")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0292") :]
+
+
+def test_0293_adds_merged_decisions_answer_rules_and_the_out_of_scope_reason_and_going_back_drops_them(hub_db):
+    """0293 adds decisions.merged_into and decisions.rule_id, the table decision_rules, and the reason out_of_scope of
+    the Loop's work items and ledger; going back drops them and puts 0269's reason checks back."""
+    move_to(hub_db, "0292")
     assert {"merged_into", "rule_id"}.isdisjoint(columns(hub_db, "decisions"))
     assert not columns(hub_db, "decision_rules")
     assert "out_of_scope" not in _constraint(hub_db, "loop_items_check")
-    move_to(hub_db, "0292")
+    move_to(hub_db, "0293")
     assert {"merged_into", "rule_id"} <= set(columns(hub_db, "decisions"))
     assert {"category", "question", "option_key", "item_key", "dropped_at"} <= columns(hub_db, "decision_rules")
     assert "out_of_scope" in _constraint(hub_db, "loop_items_check")
     assert "out_of_scope" in _constraint(hub_db, "loop_item_events_check")
-    move_to(hub_db, "0291", down=True)
+    move_to(hub_db, "0292", down=True)
     assert {"merged_into", "rule_id"}.isdisjoint(columns(hub_db, "decisions"))
     assert not columns(hub_db, "decision_rules")
     assert "out_of_scope" not in _constraint(hub_db, "loop_item_events_check")
-    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0292") :]
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0293") :]

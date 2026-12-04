@@ -276,7 +276,7 @@
         },
         "proofs": {
           "type": "array",
-          "description": "One proof for each criterion of the plan's acceptance that the step's acceptance names, written by the hub when a run reports the step done: a test (path::name) or a command that shows it holds (locator), or n/a with why (reason).",
+          "description": "One proof for each criterion of the plan's acceptance that the step's acceptance names, written by the hub when a run reports the step done: a test (path::name) or a command that shows it holds (locator), n/a with why (reason), or an output of the run (its path under .evo-run/outputs/) or a URL (locator) with the environment it was checked on (environment).",
           "items": {
             "type": "object",
             "required": [
@@ -292,7 +292,9 @@
                 "enum": [
                   "test",
                   "command",
-                  "n/a"
+                  "n/a",
+                  "output",
+                  "url"
                 ]
               },
               "locator": {
@@ -300,6 +302,12 @@
               },
               "reason": {
                 "type": "string"
+              },
+              "environment": {
+                "type": "string"
+              },
+              "output_id": {
+                "type": "integer"
               }
             }
           }

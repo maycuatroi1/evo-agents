@@ -9,10 +9,12 @@ the run's record and worktrees. A problem is a WorkerStateError, which the comma
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 from typing import Any
 
-from evo_agents.hub import proofs
+from evo_agents.hub import outputs, proofs
 from evo_agents.worker.home import WorkerStateError
+from evo_agents.worker.outputs import files as output_files
 
 MAX_VERIFY_COMMANDS = 50
 MAX_VERIFY_CHARS = 2000
@@ -62,10 +64,11 @@ def verify_commands(args) -> list[str]:
     return verify
 
 
-def step_proofs(args, body: dict, step, worktree) -> list[dict] | None:
+def step_proofs(args, body: dict, step, worktree, outputs_dir=None) -> list[dict] | None:
     """The proofs of ``worker step KEY done``, one for each criterion of the plan's acceptance the step names, each
-    test found in the repo's worktree; None for a step that names none and was given none. WorkerStateError naming
-    the criteria left without one, before anything is verified or pushed."""
+    test found in the repo's worktree and each output in the run's .evo-run/outputs/ (``outputs_dir``); None for a
+    step that names none and was given none. WorkerStateError naming the criteria left without one, or a criterion of
+    a use case proved otherwise than by an output or a URL, before anything is verified or pushed."""
     try:
         given = proofs.parse_all(args.proof or [])
     except proofs.ProofProblem as exc:
@@ -77,10 +80,28 @@ def step_proofs(args, body: dict, step, worktree) -> list[dict] | None:
     if why is not None:
         raise WorkerStateError(f"step {args.key} is not done: {why}. Nothing was verified, committed or pushed")
     for item in given:
-        missing = proofs.missing_test(item, worktree)
+        missing = proofs.missing_test(item, worktree) or proofs.missing_output(item, outputs_dir)
         if missing:
             raise WorkerStateError(f"the proof of {item['id']}: {missing}. Nothing was verified, committed or pushed")
     return proofs.stored(given)
+
+
+def outputs_dir(agent: Any) -> Path | None:
+    """The run's .evo-run/outputs/: above the worktrees of a plan run (its record's ``dir``)."""
+    directory = agent.record.get("dir")
+    return Path(directory) / outputs.OUTPUTS_DIR if directory else None
+
+
+def sent_outputs(agent: Any, given: list[dict] | None, base: Path | None) -> list[dict] | None:
+    """``given`` with the id of each output a proof names, once the worker sent it to the hub
+    (``outputs.files.attached``): the hub records it as the evidence of a criterion of a use case."""
+    named = [item for item in given or [] if item.get("kind") == proofs.OUTPUT]
+    if not named or base is None:
+        return given
+    sent = output_files.attached(agent.home, agent.run_id, [str(base / item["locator"]) for item in named])
+    for item, output_id in zip(named, sent.get("output_ids") or [], strict=False):
+        item["output_id"] = output_id
+    return given
 
 
 def step_workspaces(agent: Any, repo: str | None) -> dict:

@@ -2283,6 +2283,17 @@ Curator's change read each criterion in the plan's words with the locator of its
 that the Builder says it does not apply), never the reason or the evidence, which the Builder wrote. A step that names
 no criterion keeps the behaviour it had.
 
+A criterion of the plan whose words name a criterion of a use case (`UC ORD-1 ac2`, plan delivered-means-verified,
+criterion a4) is proved by checking it on an environment, never by `n/a`, a test or a command: `output:FILE env: ENV`,
+FILE a file the run left under `.evo-run/outputs/` (the hub keeps it as every output of the run), or `URL env: ENV`, an
+`http(s)` page that shows it; the proof keeps `environment` and, for an output the worker sent, `output_id`. Any other
+kind is refused like a missing proof (the worker refuses `worker step KEY done` and fails a step run; the hub answers
+422 to a step report). When such a step is written done, the hub queues the job `hub.srs_proofs` in the same
+transaction, which records each named criterion `passed` in the use case's acceptance
+([Acceptance criteria](srs-plugin.md#acceptance-criteria)), on the approved version of the document (else its latest), with that output or
+URL as its evidence, the proof's environment, and the run as its recorder. A use case or criterion the project lacks is
+logged and left out; the step stays done.
+
 A plan names the problems of its project it solves in `problems`, a list of codes such as `[P-1, P-3]`
 (`plan.schema.json`, section Problems). A write that names a code the plan did not hold before and the project lacks
 answers 422 naming the code, and nothing is written; a PUT that creates a plan, or writes a new revision of it, naming

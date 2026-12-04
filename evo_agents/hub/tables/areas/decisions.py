@@ -74,10 +74,10 @@ def decision_tables(metadata: MetaData) -> tuple[Table, Table]:
         Column("answered_via", Text),  # (0259), 1 to 64 characters
         # the level the agent labelled the decision with; NULL without one: the project's default label (0265)
         Column("label", Text),
-        when("reminded_at"),  # when the hub reminded the person asked and asked the backup answerers (0291)
-        when("reversed_at"),  # when a person reversed the answer the hub gave in their place (0291)
-        Column("merged_into", BigInteger),  # the open decision asking the same, whose answer this one takes (0292)
-        Column("rule_id", BigInteger),  # the answer rule that answered it, or its answer set (0292)
+        when("reminded_at"),  # when the hub reminded the person asked and asked the backup answerers (0292)
+        when("reversed_at"),  # when a person reversed the answer the hub gave in their place (0292)
+        Column("merged_into", BigInteger),  # the open decision asking the same, whose answer this one takes (0293)
+        Column("rule_id", BigInteger),  # the answer rule that answered it, or its answer set (0293)
         ForeignKeyConstraint(["answered_by"], ["users.id"], ondelete="RESTRICT", name="decisions_answered_by_fkey"),
         ForeignKeyConstraint(["asked_of"], ["users.id"], ondelete="RESTRICT", name="decisions_asked_of_fkey"),
         ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="RESTRICT", name="decisions_project_id_fkey"),
@@ -116,7 +116,7 @@ def decision_tables(metadata: MetaData) -> tuple[Table, Table]:
 
 
 def rule_table(metadata: MetaData) -> Table:
-    """decision_rules (0292), added to ``metadata``: the answer rules of a project. A person who answers a decision
+    """decision_rules (0293), added to ``metadata``: the answer rules of a project. A person who answers a decision
     with ``as_rule`` sets one: its category, the question it was set on, the option chosen (key and label) and the
     words given; ``item_key`` names the Loop's work item (its key without the round) whose run asked it, when one did.
     The hub answers a later decision of the project that matches it (``decisions.service.rules``); a dropped rule

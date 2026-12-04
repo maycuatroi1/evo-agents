@@ -631,6 +631,7 @@ def test_loop_tick_srs_goal_builds_each_group_of_its_confirmed_backlog_once_and_
     s = tables.srs_delivery
     evidence = [e for (e,) in sql(hub_db, select(s.c.evidence).where(s.c.code.in_(codes)))]
     expected = {"plan": "srs-plan", "merges": [], "after_sha": [], "deliver": deliver, "build": first["id"]}
+    expected |= {"no_acceptance": True, "first_pass": True}  # demo-shop's use cases have no acceptance criteria
     assert evidence == [expected] * len(codes)
     open_codes = sorted(set(covered) - set(codes))
     assert {ledger[code] for code in open_codes} <= {("delivering", "deliver")}
@@ -736,7 +737,7 @@ def test_loop_tick_srs_goal_gives_the_author_run_every_use_case_of_its_group(cli
             return await texts.srs_request(conn, project_id(hub_db), PROJECT, view)
 
     asked = client.portal.call(request)
-    for said in ("demo-shop", "Deliver the order service", row["key"], "every use case below counts as delivered"):
+    for said in ("demo-shop", "Deliver the order service", row["key"], "reached the release branch of every"):
         assert said in asked, asked
     for case in row["detail"]["backlog"]["use_cases"]:
         assert case["code"] in asked and f"version {case['version']}" in asked

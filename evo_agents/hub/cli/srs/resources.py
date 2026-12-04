@@ -105,6 +105,16 @@ class Documents(PluginRoutes):
     def waive(self, slug: str, finding: int, reason: str) -> dict:
         return self.call("POST", "documents", slug, "findings", str(finding), "waive", body={"reason": reason})
 
+    # Acceptance criteria
+
+    def acceptance(self, slug: str, item: str | None, version: int | None) -> list[dict]:
+        return self.call("GET", "documents", slug, "acceptance", query={"item": item, "version": version})
+
+    def record(self, slug: str, ref: str, criterion: str, verb: str, body: dict) -> dict:
+        """POST .../use-cases/{ref}/acceptance/{criterion}, or its /clear or /waive as ``verb`` says ("" records)."""
+        path = ("documents", slug, "use-cases", ref, "acceptance", criterion, *((verb,) if verb else ()))
+        return self.object("POST", *path, body=body)
+
 
 class Web:
     """The pages of the hub's web this client is signed in to: a path (``/p/...``) as a whole URL."""

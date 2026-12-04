@@ -18,6 +18,7 @@ import { baselineQuery, type BaselineItem, goalsHref, goalsQuery, LOOP_REFRESH_M
 
 import { useConfirmBaseline } from "./hooks";
 import { ItemsTable } from "./items-table";
+import { WaitLines } from "./waiting-on";
 import { BASELINE_STATES, backlogGroups, backlogOpen, byState } from "./model";
 
 /** The counts of a baseline by state, open ones first: "2 undelivered, 1 unknown". */
@@ -54,6 +55,11 @@ export function BacklogGroups({ baseline }: { baseline: SrsBaseline }) {
                 <span className="min-w-0 [overflow-wrap:anywhere]">{item.title}</span>
                 <span className="text-xs text-fg-subtle">{t(`state.${item.state}`)}</span>
                 {item.reason ? <span className="text-xs text-fg-subtle [overflow-wrap:anywhere]">{item.reason}</span> : null}
+                {item.state === "delivering" ? (
+                  <span className="basis-full pl-0.5">
+                    <WaitLines waits={item.waiting_on} testId="baseline-waits" />
+                  </span>
+                ) : null}
               </li>
             ))}
           </ul>

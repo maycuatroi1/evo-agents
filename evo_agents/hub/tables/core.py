@@ -595,7 +595,7 @@ run_events = Table(
 )
 
 decisions, run_inbox = tables_decisions.decision_tables(metadata)  # decisions and the inbox of runs (0010, 0014)
-decision_rules = tables_decisions.rule_table(metadata)  # the answer rules of a project (0292)
+decision_rules = tables_decisions.rule_table(metadata)  # the answer rules of a project (0293)
 # A chat run another agent's run asked for (0214, ``server.agents.service.asks``): that run, and the wait it parks on, which
 # the end of this run answers. decisions.run_id points at runs, so the second key is made apart from the tables.
 runs.append_column(Column("spawned_by_run_id", BigInteger))
@@ -612,7 +612,7 @@ Index("runs_spawned_by_idx", runs.c.spawned_by_run_id, postgresql_where=runs.c.s
 notifications, notification_channels, notification_deliveries = tables_decisions.notification_tables(metadata)
 workflow_run_reads = tables_decisions.workflow_read_table(metadata)  # the hub's latest read of a waited run (0236)
 secrets, secret_bindings, credential_leases = tables_credentials.credential_tables(metadata)  # 0011
-secret_scrubs = tables_credentials.scrub_table(metadata)  # each scrub of a leaked value from a project (0291)
+secret_scrubs = tables_credentials.scrub_table(metadata)  # each scrub of a leaked value from a project (0285)
 secret_transfers = tables_credentials.secret_transfer_table(metadata)  # copies of a secret to this hub (0289)
 auth_apps, app_identities = tables_app_sessions.app_session_tables(metadata)  # apps that sign members in (0262)
 member_tasks, project_webhooks, webhook_deliveries = tables_workspace.member_task_tables(metadata)  # 0263

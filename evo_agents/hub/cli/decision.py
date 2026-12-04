@@ -257,10 +257,10 @@ def state_text(decision: dict) -> str:
 def answer_lines(decision: dict) -> list[tuple[str, str]]:
     """Who answered a decision, how and with what, and whether the agent has the answer yet; when the hub reminded it,
     and when a person reversed the hub's answer."""
-    reminded = decision.get("reminded_at")  # a hub before schema 0291 has none
+    reminded = decision.get("reminded_at")  # a hub before schema 0292 has none
     lines = [("reminded", f"at {when(reminded)} UTC, and the backup answerers asked")] if reminded else []
     if decision["state"] != "answered":
-        if decision.get("merged_into"):  # a hub before schema 0292 has none
+        if decision.get("merged_into"):  # a hub before schema 0293 has none
             lines.append(("merged", f"into decision #{decision['merged_into']}: answer that one, and this takes it"))
         return lines
     via = decision.get("answered_via")  # a hub before schema 0259 has none

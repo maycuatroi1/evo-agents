@@ -1,8 +1,8 @@
 """Decisions that ask what an open one asks already, the answer rules of a project, and the work item of the Loop
 that waits because its use cases are out of the project's scope.
 
-Revision ID: 0292
-Revises: 0291
+Revision ID: 0293
+Revises: 0292
 Create Date: 2026-12-04
 
 Plan decisions-without-owner-waits, step 2. decisions gains merged_into, the open decision of the same project that
@@ -13,11 +13,11 @@ and who dropped it and when. Every row this revision finds keeps NULL in both ne
 another or answered by a rule before it.
 
 loop_items.reason and loop_item_events.reason take ``out_of_scope``: a build of the Loop that waits because the repo of
-its use cases is no repo of the project, or an answer rule closed it. The kinds, states and other reasons of 0269
-stand, so every row of the older revision still satisfies the new checks. The names below are copies of 0269's, never
+its use cases is no repo of the project, or an answer rule closed it. The kinds, states and other reasons of 0291
+stand, so every row of the older revision still satisfies the new checks. The names below are copies of 0291's, never
 imports.
 
-Going back gives the work items and ledger rows of reason out_of_scope the reason manual, puts 0269's checks back,
+Going back gives the work items and ledger rows of reason out_of_scope the reason manual, puts 0291's checks back,
 drops both columns and the table.
 """
 
@@ -25,8 +25,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "0292"
-down_revision = "0291"
+revision = "0293"
+down_revision = "0292"
 branch_labels = None
 depends_on = None
 
@@ -50,6 +50,7 @@ OLD_REASONS = (
     *("merge_blocked", "merge_manual"),
     *("claim_invalidated", "claim_retired", "goal_paused", "goal_closed", "loop_off", "task_closed"),
     *("no_frame_task", "person", "dropped", "manual", "plugin_off", "baseline"),
+    "acceptance_gap",
 )
 OUT_OF_SCOPE = "out_of_scope"
 REASONS = (*OLD_REASONS, OUT_OF_SCOPE)

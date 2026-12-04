@@ -47,6 +47,7 @@ FIGURES = {
     "loop_decision": ("failures",),
     "merge_manual": ("by_hand",),
 }
+GAP_FIGURES = ("plan", "criteria", "questions")  # of acceptance_gap, under its detail's acceptance
 Figure = int | float | str | list[str]
 
 
@@ -113,10 +114,9 @@ class LoopGoal(BaseModel):
     items: dict[Literal[STATES], int] = Field(description="its work items by state")
 
 
-def figures(reason: str | None, detail: Mapping) -> dict[str, Figure]:
-    """The figures of ``reason`` among what a work item's ``detail`` holds: numbers, words and lists of words only."""
+def _picked(keys: tuple[str, ...], detail: Mapping) -> dict[str, Figure]:
     found: dict[str, Figure] = {}
-    for key in FIGURES.get(reason or "", ()):
+    for key in keys:
         value = detail.get(key)
         if isinstance(value, bool) or value is None:
             continue
@@ -124,10 +124,18 @@ def figures(reason: str | None, detail: Mapping) -> dict[str, Figure]:
             found[key] = value
         elif isinstance(value, list) and all(isinstance(entry, str) for entry in value):
             found[key] = list(value)
+    return found
+
+
+def figures(reason: str | None, detail: Mapping) -> dict[str, Figure]:
+    """The figures of ``reason`` among what a work item's ``detail`` holds: numbers, words and lists of words only."""
+    found = _picked(FIGURES.get(reason or "", ()), detail)
     if reason == "merge_blocked" and isinstance(detail.get("merges"), list):
         found["merges"] = len(detail["merges"])
     if reason == "srs_finding" and isinstance((detail.get("srs") or {}).get("findings"), list):
         found["findings"] = len(detail["srs"]["findings"])
+    if reason == "acceptance_gap" and isinstance(detail.get("acceptance"), Mapping):
+        found |= _picked(GAP_FIGURES, detail["acceptance"])
     return found
 
 
