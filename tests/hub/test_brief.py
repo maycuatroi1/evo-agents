@@ -371,7 +371,7 @@ def test_migration_0015_goes_down_to_0014_and_up_again(night, hub_db, northwind)
     owner = user_id(hub_db, OWNER)
     channels = tables.notification_channels
     set_up(client, headers["admin"])
-    linked(hub_db, OWNER)
+    linked(hub_db, OWNER, now=("curator_brief",))  # a brief waits for the channel's digest by the hub's tier
     sql(
         hub_db,
         insert(tables.channel_link_codes).values(

@@ -97,8 +97,8 @@ def upgrade() -> None:
     op.create_check_constraint(
         CARRIED_CHECK, DELIVERIES, sa.or_(col("state") != "carried", col("channel_id").is_not(None))
     )
-    op.create_index(CARRIED_INDEX, DELIVERIES, ["carried_by"], postgresql_where=sa.text("carried_by IS NOT NULL"))
-    op.create_index(DIGEST_INDEX, DELIVERIES, ["channel_id"], postgresql_where=sa.text("state = 'digest'"))
+    op.create_index(CARRIED_INDEX, DELIVERIES, ["carried_by"], postgresql_where=col("carried_by").is_not(None))
+    op.create_index(DIGEST_INDEX, DELIVERIES, ["channel_id"], postgresql_where=col("state") == "digest")
 
 
 def downgrade() -> None:
