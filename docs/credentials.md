@@ -1336,10 +1336,18 @@ first, under the same rules as a lease: the worker's profile, the Curator's char
   `auto`, the hub binds it to the run's project, on the run's worker when it is the owner's, keeps its other
   bindings, writes the audit row `secret.bind` (`secret:<id> run:<id> decision:<id> by=hub`) and the autonomy ledger's
   K12 row, then answers as above.
-- Otherwise (K12 is not `auto`, or the request asks for the hub account too) the decision goes to the owner's Inbox as
+- Otherwise (K12 is not `auto`, or the request asks for the hub account and a variable both) the decision goes to the owner's Inbox as
   below. Its context says which secret the hub found and, for one it may bind, the option `found` is offered first,
   with the command that takes it: `evo-agents hub decision answer ID --option found --project P`. That binds the
   secret the same way, with `secret.bind` ending `by=owner`, and needs no value pasted again.
+
+A request for the hub account alone (`--hub-account` without `--env-var`) is answered by the hub the same way, with
+the option `as_me`, when the owner covered it already (`runs.service.access.hub_lets`): the run runs as them, a run of
+its chain they dispatched runs as them (the chain of "A run that runs as its owner"), or K12 of the run's principal,
+when that is the owner, is `auto`. A5, the level of a member who chose none, has K12 `auto`: set K12 to `ask` to be
+asked each time. The hub lets the run run as its owner when it did not, with the audit row `run_access.grant` ending
+`by=hub decision:<id>` and `held`, `chain=<run>` or `k12`, and the owner gets a notice that names how to stop it
+(`hub run access RUN --revoke`). A run of the Curator, or of a kind that never runs as its owner, is always asked.
 
 A hub-answered decision names the secret, never its value; the run's leases carry the value as any lease does.
 Schema 0177 lets a credential request be answered by nobody, as a wait is.
