@@ -32,6 +32,7 @@ NOTICE_KINDS = (
         "name": "tasks_assigned",
         "title": "A task was assigned to you",
         "description": "Someone put you in a slot of a task (assignee, BA, QA or Dev), or an import named you in tasks.",
+        "default_tier": "now",
     },
 )
 
@@ -46,7 +47,13 @@ MANIFEST = {
 - One kind for each event a member may want to turn off on its own. A kind that covers "everything this plugin does"
   leaves members nothing to choose.
 - `title` names the event as the member sees it ("A task was assigned to you"); `description` says when the plugin
-  sends it. They are the words a member's notification settings use for the kind (What members choose, below).
+  sends it.
+- The web names a kind on the Notifications page and in the Inbox with its own words (`inbox.noticeKind` of
+  `web/messages/en.json` and `vi.json`), and shows a kind it has no words for by its name, `deliverables_run_done`
+  say. A feature of the hub adds its kinds there in the same change; a core plugin of another package cannot yet.
+- `default_tier` is how members' chat channels treat the kind until someone chooses (core plugin API 1.10): `now` for
+  an event that asks the member to act (a task to do, a question to answer), `digest` for progress they only follow,
+  `off` for what belongs in the Inbox alone. Left out, it is `digest`.
 - No migration: `notifications.notice_kind` takes any name of that shape (schema 0153). The hub records the manifest
   of every core plugin of its image as it starts, so a kind added in a release is live once that release is deployed.
 - `core_plugin_api.notify` refuses a kind the installed manifest does not declare.
@@ -105,7 +112,11 @@ them in a `Batch` while the import writes and sends at the end, in the same tran
 - `link`: a path of the hub's web, `/p/<project>/x/<plugin>/...` or `/p/<project>`. It opens the item itself, not the
   plugin's front page.
 - `details`: the facts as JSON (ids, refs, logins, counts), which the Inbox keeps with the notice and tests read. No
-  secret, no text the member's grant does not reach.
+  secret, no text the member's grant does not reach. Two keys change routing (API 1.10):
+  - `details[hub.NOTICE_GROUP]`: the item the notice belongs to (a task's ref, a deliverable's code). Notices of one
+    group to one member within 10 minutes reach a chat channel as one message.
+  - `details[hub.NOTICE_AUDIENCE] = hub.WATCHER`: the member gets it only because they watch the work, not because it
+    is theirs. It then reaches their chat channels and devices only when they chose to watch all.
 - Labels: an item can carry a label above some members' grants. Leave its title and text out of the notice for those
   members and send the ref alone; tasks checks each recipient's grant against the task's label through the project's
   hub sink. Chat channels withhold the content of a notice of a restricted project on their own
@@ -132,16 +143,18 @@ change sends one notice a member.
 
 ## What members choose
 
-Every notification reaches the Inbox. On this release a core plugin's kinds also reach every channel the member
-turned on, and push follows the hub's default tier for a kind it does not know (brief: no push); a member chooses push
-tiers for the hub's own kinds and turns off `run_outputs` and `machine_stopped` (`docs/notifications.md`, Tiers). A
-choice for each kind and each channel is the settings' to offer, and a kind declared with a title and a description is
-what they list. A plugin never works around a member's choice: it does not send to Telegram or another channel itself
-to reach someone who turned a kind off.
+Every notification reaches the Inbox. On each chat channel a member linked, each kind is `now`, `digest` or `off`, and
+the first that holds wins: the member's own choice on the Notifications page, then the default the project's admins set
+for the project, then the plugin's `default_tier`. Digests go out at the member's digest times (08:30, 12:00 and 17:30
+by default), and quiet hours hold per channel. Push to devices keeps its own tiers. The rules are in
+`docs/notifications.md`, Channel tiers.
+
+A plugin never works around these choices: it does not send to Telegram or another channel itself to reach someone who
+turned a kind off.
 
 ## Checklist
 
-- The kind is in the manifest's `notice_kinds`, with the table prefix, a title and a description.
+- The kind is in the manifest's `notice_kinds`, with the table prefix, a title, a description and a `default_tier`.
 - The recipients are the members the event is about, never its actor.
 - `notify` runs in the transaction of the change.
 - A retry, a second event or an edit that changes nothing sends no second notice.

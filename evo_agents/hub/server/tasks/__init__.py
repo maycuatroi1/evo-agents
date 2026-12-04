@@ -168,6 +168,7 @@ NOTICE_KINDS = (
         "name": ASSIGNED,
         "title": "A task was assigned to you",
         "description": "Someone put you in a slot of a task (assignee, BA, QA or Dev), or an import named you in tasks.",
+        "default_tier": "now",  # it asks for an act: sent to chat channels at once until the member chooses
     },
 )
 

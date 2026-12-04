@@ -40,6 +40,7 @@ def assigned(client, headers) -> list[dict]:
 def test_the_manifest_declares_the_notice_kind():
     [kind] = MANIFEST["contributes"]["notice_kinds"]
     assert kind["name"] == ASSIGNED and kind["title"] and kind["description"]
+    assert kind["default_tier"] == "now"  # it asks for an act
 
 
 def test_a_member_put_in_a_slot_is_told_once_and_the_writer_never(client, hub):
@@ -51,7 +52,13 @@ def test_a_member_put_in_a_slot_is_told_once_and_the_writer_never(client, hub):
     assert told["body"] == f"alice assigned you {ref}: Pay by card"
     assert told["link"] == f"/p/{PROJECT}/x/tasks/board/{ref}"
     assert told["read_at"] is None  # it asks for an act: unread until the member opens it
-    assert told["details"] == {"task": ref, "number": task["number"], "slots": ["assignee"], "by": "alice"}
+    assert told["details"] == {
+        "task": ref,
+        "number": task["number"],
+        "slots": ["assignee"],
+        "by": "alice",
+        "group": ref,
+    }
     [qa] = assigned(client, hub["eve"])
     assert qa["title"] == f"{ref} assigned to you as QA" and qa["details"]["slots"] == ["qa"]
     assert assigned(client, hub["alice"]) == []  # nobody is told of their own act

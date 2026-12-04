@@ -8431,6 +8431,7 @@
       "hub_behind": "The hub has run behind nightly for a day",
       "agent_pool_empty": "A run waits: no node of its agent's pool is ready",
       "srs_adopt": "A plan holds use cases out of the Loop's builds",
+      "tasks_assigned": "Task assigned to you",
       "rule_proposed": "An agent proposed a rule from your correction",
       "channel_digest": "The digest of a chat channel"
     },

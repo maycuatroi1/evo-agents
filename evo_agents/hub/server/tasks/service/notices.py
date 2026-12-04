@@ -10,7 +10,9 @@ its example).
   that goes through tells each member once.
 - **What.** The task's ref, the slots, who put them there, and the task's title when the member may read the task
   under its label through the project's hub sink, else the ref alone; ``details`` hold the ref, the slots and the
-  login, never the title. The link opens the task's page.
+  login, never the title, and the ref as the notice's group, so notices of one task sent close together reach a chat
+  channel as one message. The link opens the task's page. The manifest's ``default_tier`` is ``now``: the member's chat
+  channels get it at once until the member or the project's admins choose another tier.
 - **An import** (``imports.apply``) gathers its tasks in a ``Batch`` and tells each member once, whatever the number
   of tasks that name them: the count, the first refs, and a link to the member's own tasks.
 
@@ -116,7 +118,7 @@ async def tell(conn: AsyncConnection, writer: Writer, assigned: Assigned) -> int
     for (slots, shown), group in groups.items():
         what = f"{ref} assigned to you" if slots == ("assignee",) else f"{ref} assigned to you as {_slots(slots)}"
         body = f"{actor} assigned you {ref}" + (f": {_clip(assigned.title)}" if shown else ".")
-        details = {"task": ref, "number": assigned.number, "slots": list(slots), "by": actor}
+        details = {"task": ref, "number": assigned.number, "slots": list(slots), "by": actor, hub.NOTICE_GROUP: ref}
         link = f"/p/{project}/x/tasks/board/{ref}"
         sent += await _send(conn, writer, plugin, group, title=what, body=body, link=link, details=details)
     return sent

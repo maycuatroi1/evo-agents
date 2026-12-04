@@ -109,6 +109,9 @@ is on, as `docs/plugin-notices.md` describes for any plugin.
   link opens the task; `details` hold the ref, the number, the slots and the login of who made the change.
 - An import tells each member it names once, whatever the number of tasks: `12 tasks assigned to you`, the first ten
   refs, and a link to the member's own tasks.
+- Its default tier on chat channels is `now` (the manifest's `default_tier`): Telegram and the other chat channels send
+  it at once until the member, or the project's admins for the project, choose `digest` or `off` on the Notifications
+  page. Notices of one task sent within 10 minutes carry the task's ref as their group and go out as one message.
 - Every way of writing a task tells alike: the web, `evo-agents hub task create|edit|import`, the tool `tasks__create`,
   and the API for plugins. The frame tasks srs makes name nobody, and tell nobody.
 
