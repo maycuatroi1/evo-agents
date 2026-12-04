@@ -83,6 +83,9 @@
 - The answer's ``remote_probes`` (feature remote_probes) names the outages of Git remotes the hub holds runs for: the
   daemon runs `git ls-remote` of each one's origin in the background (``daemon.probes``) and the next heartbeat says
   whether the remote answered, which ends the outage.
+- The answer's ``networks`` names the networks of the projects the worker takes runs for: the daemon connects to each
+  target with TCP in the background, at most every minute (``daemon.networks``), and each heartbeat reports the latest
+  probe of each network, from which the hub gives the label net=<name>.
 - A previous daemon that died with an agent started (``runs/<run>/agent.json``, ``orphans``) left it running. The
   first heartbeat that gets an answer also names those runs, and before any claim the daemon stops the process group
   of each one's agent, SIGTERM then SIGKILL. The run's worktree and its evo-run branch are removed when the hub no
@@ -116,6 +119,7 @@ from evo_agents.worker.daemon.cleanup import Cleanup
 from evo_agents.worker.daemon.heartbeat import Heartbeat, heartbeat_seconds
 from evo_agents.worker.daemon.kg import Graphs
 from evo_agents.worker.daemon.leftovers import Leftovers
+from evo_agents.worker.daemon.networks import NetworkProbes
 from evo_agents.worker.daemon.probes import RemoteProbes
 from evo_agents.worker.daemon.state import WorkerState
 from evo_agents.worker.daemon.updates import Updates
@@ -203,6 +207,7 @@ class Daemon:
         self.browser = BrowserInstall(self)
         self.updates = Updates(self)
         self.remote_probes = RemoteProbes(self)  # the Git remotes the hub asks it to probe (remote_probes)
+        self.network_probes = NetworkProbes(self)  # the networks of its projects the hub asks it to probe (networks)
 
     def _events(self) -> None:
         """The events of a turn of ``run``, made again each time it starts."""

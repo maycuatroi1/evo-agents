@@ -2853,6 +2853,7 @@
         "pool": "Pool",
         "autoLabels": "Label tự động",
         "noAutoLabels": "Chưa báo cáo",
+        "redNetworks": "Mạng đỏ",
         "taints": "Taint",
         "noTaints": "Không có"
       },

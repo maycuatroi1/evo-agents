@@ -1,5 +1,6 @@
 """What a Worker shows of a row of ``repository.workers.listed``: its placement, its status, what its daemon said of
-its install, and, for a worker another member shares, only the projects the caller holds a grant on."""
+its install and the networks it did not reach, and, for a worker another member shares, only the projects (and their
+networks) the caller holds a grant on."""
 
 from __future__ import annotations
 
@@ -19,10 +20,20 @@ def unique(values: list[str]) -> list[str]:
     return list(dict.fromkeys(values))
 
 
+def red_networks(networks) -> list[dict]:
+    """The networks of ``workers.networks`` (``repository.networks.judged``) its latest probe found red."""
+    return [
+        {key: network.get(key) for key in ("project", "name", "error", "probed_at")}
+        for network in networks or ()
+        if isinstance(network, dict) and network.get("green") is False and network.get("probed_at")
+    ]
+
+
 def worker(row) -> Worker:
     placed = Placement.of(row)
     fields = {key: value for key, value in row._mapping.items() if not key.startswith("place_")}
     fields |= {"taints": list(placed.taints), "auto_labels": list(placed.auto)}
+    fields["red_networks"] = red_networks(row._mapping.get("place_networks"))
     fields |= {"ready": placed.ready, "ready_reason": placed.unready}
     now = fields.pop("now")
     fields["features"] = list(fields["features"] or ())  # NULL: its daemon said none
@@ -71,7 +82,13 @@ async def seen_by(conn: AsyncConnection, user: Principal, found: list[Worker]) -
     return [
         worker
         if worker.owner == user.login
-        else worker.model_copy(update={"projects": [name for name in worker.projects if name in mine], "kg_sync": None})
+        else worker.model_copy(
+            update={
+                "projects": [name for name in worker.projects if name in mine],
+                "kg_sync": None,
+                "red_networks": [network for network in worker.red_networks if network.project in mine],
+            }
+        )
         for worker in found
     ]
 
