@@ -310,9 +310,22 @@ export function answerProblem(option: string | null, text: string, hub = false, 
 }
 
 /** The body of an answer: the option chosen, and the words typed, when there are some. */
-export function answerBody(option: string | null, text: string): { option?: string; text?: string } {
+export function answerBody(option: string | null, text: string, asRule = false): { option?: string; text?: string; as_rule?: boolean } {
   const words = text.trim();
-  return { ...(option !== null ? { option } : {}), ...(words ? { text: words } : {}) };
+  return { ...(option !== null ? { option } : {}), ...(words ? { text: words } : {}), ...(asRule ? { as_rule: true } : {}) };
+}
+
+/** `autonomy.AUTOPILOT_NEVER`: the categories no answer rule covers, since a person answers each. The hub's own are no rule's either. */
+const NO_RULE = ["merge", "deploy", "credential", "access", "delete_data", "live_migration", "external_send", "spend_money", "wait"] as const;
+
+/**
+ * Whether the answer to `decision` may be kept as a rule of the project (`rules.refusal`): not a category no rule
+ * covers, not a decision of the hub's own, not a credential request, and not an option that waits. A decision of a
+ * local session sets none either; the hub says so when it refuses.
+ */
+export function mayBeRule(decision: Pick<Decision, "category" | "options" | "credential_request">, option: string | null): boolean {
+  if ((NO_RULE as readonly string[]).includes(decision.category) || isHubDecision(decision) || decision.credential_request) return false;
+  return !optionWaits(decision, option);
 }
 
 /**

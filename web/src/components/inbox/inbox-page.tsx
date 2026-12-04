@@ -37,6 +37,7 @@ import {
 import { NotificationItem } from "./notification-item";
 import { InboxDays, NotificationRow, RunGroup } from "./notification-row";
 import { InboxToolbar } from "./inbox-toolbar";
+import { InboxHubAnswered } from "./inbox-hub-answered";
 import { InboxWaits } from "./inbox-waits";
 import { useRowKeys } from "./row-keys";
 import { ProposalSheet } from "./proposal-sheet";
@@ -352,6 +353,7 @@ function InboxList({
         ) : (
           <>
             <InboxWaits href={decisionHref} selected={selected} onOpen={onOpenDecision} />
+            <InboxHubAnswered href={decisionHref} selected={selected} onOpen={onOpenDecision} />
             <EmptyState icon={Inbox} title={t("empty.title")} />
           </>
         )
@@ -364,6 +366,7 @@ function InboxList({
           ) : null}
           {/* The visitor's runs that wait on something else: no answer needed, after those that need one. */}
           {filtered ? null : <InboxWaits href={decisionHref} selected={selected} onOpen={onOpenDecision} />}
+          {filtered ? null : <InboxHubAnswered href={decisionHref} selected={selected} onOpen={onOpenDecision} />}
           {rest.length > 0 ? (
             <ListSection title={waiting.length > 0 ? t("restTitle") : t("allTitle")} count={rest.length} testId="inbox-rest" list={false}>
               <InboxDays days={days} entry={entry} />

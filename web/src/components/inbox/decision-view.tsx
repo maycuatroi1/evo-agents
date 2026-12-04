@@ -29,7 +29,7 @@ import { DecisionChannels } from "./decision-channels";
 import { ClosedNote, DecisionFiles, DeliveryNote, NoFormNote } from "./decision-notes";
 import { type HeadingLevel, OptionList, Question } from "./decision-options";
 import { useAnswerDecision, useAnswerFailure, useDecisionRunTitle, useDecisionTerminalHref, useInboxViewer, useParksAt } from "./hooks";
-import { type AnswerAccess, answerAccess, answerBody, answerProblem, optionWaits, isHubDecision, runLinkWords, type AnswerProblem, chosenOption, initialOption, parkTiming } from "./model";
+import { type AnswerAccess, answerAccess, answerBody, answerProblem, mayBeRule, optionWaits, isHubDecision, runLinkWords, type AnswerProblem, chosenOption, initialOption, parkTiming } from "./model";
 import { type Decision, MAX_ANSWER_BYTES } from "./queries";
 import { WaitCard } from "./wait-card";
 
@@ -244,6 +244,7 @@ export function useAnswerForm(
   const credential = useCredentialAnswer(decision, handlers, ids);
   const [option, setOption] = useState<string | null>(() => initialOption(decision) ?? credential.initial);
   const [text, setText] = useState("");
+  const [asRule, setAsRule] = useState(false);
   const [problem, setProblem] = useState<AnswerProblem>(null);
   const bytes = utf8Bytes(text.trim());
 
@@ -256,7 +257,7 @@ export function useAnswerForm(
     if (found === "empty" || found === "option") return document.getElementById(`${ids}-options`)?.querySelector<HTMLInputElement>("input")?.focus();
     if (found === "long" || found === "waits") return document.getElementById(`${ids}-text`)?.focus();
     if (credential.blocks(option, text) || credential.send(option, text)) return;
-    answer.mutate(answerBody(option, text));
+    answer.mutate(answerBody(option, text, asRule && mayBeRule(decision, option)));
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
@@ -278,6 +279,8 @@ export function useAnswerForm(
       setText(value);
       setProblem(null);
     },
+    asRule,
+    setAsRule,
     problem,
     bytes,
     long: bytes > MAX_ANSWER_BYTES,

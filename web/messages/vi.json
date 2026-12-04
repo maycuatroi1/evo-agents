@@ -8537,7 +8537,11 @@
       "triageRunLink": "Run xử lý lỗi #{id}",
       "releaseRunLink": "Run release #{id}",
       "triageRun": "run xử lý lỗi #{id}",
-      "releaseRun": "run release #{id}"
+      "releaseRun": "run release #{id}",
+      "byHub": "bởi hub",
+      "viaAutopilot": "Hub đã trả lời: autopilot",
+      "viaRule": "Hub đã trả lời: luật #{rule}",
+      "reversed": "Câu trả lời của hub đã được lật lại"
     },
     "answer": {
       "title": "Trả lời quyết định #{id}",
@@ -8570,7 +8574,8 @@
       "footParked": "Run chạy tiếp trên cùng worker ngay khi bạn trả lời.",
       "footHub": "Hub làm điều phương án nói ngay khi bạn trả lời.",
       "takeOver": "Tiếp quản",
-      "takeOverLabel": "Tiếp quản run #{run} trong terminal"
+      "takeOverLabel": "Tiếp quản run #{run} trong terminal",
+      "asRule": "Từ nay trả lời câu hỏi này theo cách này"
     },
     "credential": {
       "asksValue": "Run xin <code>{name}</code>, để lưu thành secret <code>{secret}</code> của {owner}.",
@@ -8752,6 +8757,21 @@
       "queued": "Đang chờ Orchestrator",
       "thread": "Mở thread",
       "threadFor": "Mở thread của Orchestrator cho {title}"
+    },
+    "hubAnswered": {
+      "title": "Hub đã trả lời thay bạn",
+      "count": "{count, plural, other {# câu trả lời}}",
+      "run": "Run #{run}",
+      "chose": "Đã chọn: {option}",
+      "chosePlain": "Đã trả lời bằng lời",
+      "autopilot": "Autopilot",
+      "rule": "Luật #{rule}",
+      "undo": "Hoàn tác",
+      "undoMenu": "Chọn câu trả lời thay thế",
+      "undoneTitle": "Đã lật lại câu trả lời",
+      "undoneText": "Câu trả lời của bạn cho decision #{id} đã đến agent.",
+      "undoFailed": "Chưa lật lại được câu trả lời",
+      "answered": "trả lời <time></time>"
     }
   },
   "toast": {
@@ -12550,6 +12570,7 @@
       "worker": "Worker {worker}: {why}",
       "workerNone": "Không worker nào nhận được: {why}",
       "type_refused": "Agent type từ chối run: {why}",
+      "out_of_scope": "Ngoài phạm vi: một luật trả lời đã đóng nó, hoặc repo của nó không thuộc dự án",
       "stable": "Chờ tới {at} để baseline ổn định",
       "stableSoon": "Chờ baseline ổn định",
       "auto_tasks": "Chờ task khung của use case",
