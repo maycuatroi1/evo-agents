@@ -13,10 +13,8 @@ A call reads it through one reader's masks (``masks``): a bool per node and per 
 ``Visibility.seen`` decides, gathered from ``Sight.within`` by policy number and kept on the sight. They are the
 walk's only test of visibility, applied where ``ppr.Reader`` applies ``shows`` and ``seen``: to every seed, to every
 entry before its other end joins the subgraph and to every edge before it carries mass, so nothing hidden enters the
-arrays the walk reads. A named graph adds its own test (``scope_masks``): per node whether ``GraphScope.holds_node``
-and ``holds_id`` hold it, asked of the nodes a walk reaches the first time it reaches them and kept on the sight, so
-an edge is in when both ends' ids are, as ``GraphScope.holds`` says. A view not set to read as the call's reader
-walks with ``ppr``'s loop (``order`` and ``run`` answer None).
+arrays the walk reads. A reader the masks cannot stand for (a named graph, or a view not set to read as the call's
+reader) walks with ``ppr``'s loop (``order`` and ``run`` answer None).
 
 The walk sums the mass of its steps in another order than ``ppr._walk_np``, so two scores within ``ppr.TOL`` of each
 other may order the other way; everything else is what ``ppr.order`` gives."""
@@ -253,20 +251,18 @@ def carried(old: WalkGraph | None, carry, read: list[dict], held: list[dict], sr
 
 
 def graph_for(store, visibility) -> WalkGraph | None:
-    """The ``WalkGraph`` of ``store`` (a ``SnapshotView``) when its masks stand for ``visibility``: a reader that sees
-    all, or one the view reads as (``Visibility.reading``: its audience, its clearance the view's ceiling, or no
-    ceiling when a named graph alone keeps it from seeing all); None otherwise."""
-    if _np is None:
+    """The ``WalkGraph`` of ``store`` (a ``SnapshotView``) when its masks stand for ``visibility``: no named graph,
+    and a reader that sees all, or one the view reads as (``Visibility.reading``: its audience, its clearance the
+    view's ceiling); None otherwise."""
+    if _np is None or visibility.scope is not None:
         return None
     graph = getattr(getattr(store, "snap", None), "walk", None)
     if graph is None:
         return None
     if visibility.sees_all:
         return graph
-    if visibility.clearance is None or store.reader != visibility.audience:
+    if visibility.clearance is None or store.reader != visibility.audience or store.ceiling is None:
         return None
-    if store.ceiling is None:
-        return graph if visibility.scope is not None else None
     return graph if tuple(store.ceiling) == tuple(visibility.clearance) else None
 
 
@@ -299,22 +295,6 @@ def masks(store, graph: WalkGraph, visibility) -> tuple:
     return found
 
 
-def scope_masks(store, scope) -> tuple:
-    """(node_in, id_in) of named graph ``scope`` read through ``store``: per node, -1 until a walk asks, then 1 or 0 as
-    ``scope.holds_node`` and ``scope.holds_id`` answer; kept on the view's sight, per sources and view ceiling."""
-    np = _np
-    assert np is not None
-    held = store.sight.__dict__.setdefault("_walk_scopes", {})
-    key = (scope.sources, None if store.ceiling is None else tuple(store.ceiling))
-    found = held.get(key)
-    if found is None:
-        if len(held) >= 16:
-            held.clear()
-        n = len(store.snap.ids)
-        found = held[key] = (np.full(n, -1, np.int8), np.full(n, -1, np.int8))
-    return found
-
-
 class _Call:
     """One walk: the graph, the entries ``walk`` follows and the reader's masks."""
 
@@ -322,22 +302,6 @@ class _Call:
         self.snap, self.graph, self.walk = store.snap, graph, walk
         self.live = graph.live(walk)
         self.node_ok, self.edge_ok, self.listed = masks(store, graph, visibility)
-        self.store, self.scope = store, visibility.scope
-        if self.scope is not None:
-            self.node_in, self.id_in = scope_masks(store, self.scope)
-
-    def _in(self, numbers, which):
-        """Per node of ``numbers``, whether the named graph holds it (``which`` is ``node_in`` or ``id_in``)."""
-        np = _np
-        assert np is not None
-        fresh = np.unique(numbers[self.id_in[numbers] < 0])  # node_in and id_in are filled together
-        if len(fresh):
-            ids = [self.snap.ids[i] for i in fresh.tolist()]
-            rows = self.store.nodes(ids)
-            scope = self.scope
-            self.id_in[fresh] = [scope.holds_id(i) for i in ids]
-            self.node_in[fresh] = [i in rows and scope.holds_node(rows[i]) for i in ids]
-        return which[numbers] == 1
 
     def links(self, rows):
         """(positions, owner) of ``ppr.Reader.links`` of each node of ``rows`` (ascending), in CSR order: per node the
@@ -347,11 +311,11 @@ class _Call:
         g, fanout = self.graph, self.walk.fanout
         begin, end = g.start[rows], g.start[rows + 1]
         cut = np.minimum(end, begin + 2 * fanout + SLACK)
-        pos, owner = self._found(rows, begin, cut)
+        pos, owner = self._found(begin, cut)
         count = np.bincount(owner, minlength=len(rows))
         short = np.flatnonzero((count < fanout) & (cut < end))
         if len(short):  # a long row with hidden or repeated entries: read whole
-            more, mine = self._found(rows[short], begin[short], end[short])
+            more, mine = self._found(begin[short], end[short])
             keep = ~np.isin(owner, short)
             pos = np.concatenate([pos[keep], more])
             owner = np.concatenate([owner[keep], short[mine]])
@@ -364,9 +328,8 @@ class _Call:
             pos, owner = pos[within], owner[within]
         return pos, owner
 
-    def _found(self, rows, begin, end):
-        """(positions, owner) of the visible entries of rows [begin, end) of nodes ``rows``, each other end once per
-        row."""
+    def _found(self, begin, end):
+        """(positions, owner) of the visible entries of rows [begin, end), each other end once per row."""
         np = _np
         assert np is not None
         lens = end - begin
@@ -379,9 +342,6 @@ class _Call:
         there = g.other[pos]
         ok = self.live[pos] & self.node_ok[there] & self.edge_ok[g.edge[pos]]
         pos, owner, there = pos[ok], owner[ok], there[ok]
-        if self.scope is not None and len(pos):  # the other end shown, and the edge's two ends in the named graph
-            inside = self._in(there, self.node_in) & self._in(there, self.id_in) & self._in(rows[owner], self.id_in)
-            pos, owner, there = pos[inside], owner[inside], there[inside]
         if len(pos):
             _, first = np.unique(owner * g.n + there, return_index=True)
             first.sort()
@@ -446,9 +406,6 @@ class _Call:
         index, walk = self.snap.index, self.walk
         best = sorted((i for i in base if base[i] > 0), key=lambda i: (-base[i], i))[: walk.seeds]
         best = [i for i in best if index.get(i) is not None and self.node_ok[index[i]]]
-        if self.scope is not None and best:
-            inside = self._in(np.fromiter((index[i] for i in best), np.int64, len(best)), self.node_in).tolist()
-            best = [i for i, keep in zip(best, inside, strict=True) if keep]
         entities = [i for i in best if ppr.is_entity(i)]
         if not entities:
             cubed = {index[i]: base[i] ** 3 for i in best}
@@ -485,13 +442,7 @@ class _Call:
         found = found[said & self.edge_ok[found]]
         if not len(found):
             return 0
-        srcs = np.unique(np.frombuffer(self.snap.src, dtype=np.uint32)[found].astype(np.int64))
-        if self.scope is None:
-            return int(self.node_ok[srcs].sum())
-        if not self._in(np.array([i], np.int64), self.id_in)[0]:  # no edge into a node out of the named graph
-            return 0
-        srcs = srcs[self._in(srcs, self.id_in)]
-        return int((self.node_ok[srcs] & self._in(srcs, self.node_in)).sum())
+        return int(self.node_ok[np.unique(np.frombuffer(self.snap.src, dtype=np.uint32)[found])].sum())
 
     def walked(self, base: dict[str, float]) -> tuple:
         """``ppr.walked`` by number: (the reached nodes, their scores, their edges in the subgraph)."""

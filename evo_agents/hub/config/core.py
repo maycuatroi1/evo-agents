@@ -26,12 +26,6 @@ artifact in the bucket (``evo_agents.hub.kg.build.prune``); at least 1, since th
 EVO_HUB_KG_UPLOAD_MAX_BYTES is the largest archive a writer may upload as a source of a project's graph (``hub kg
 upload``, ``evo_agents.hub.server.kg.routes.uploads``): 20 GiB by default, at most MAX_KG_UPLOAD_MAX_BYTES, which the parts of
 one multipart upload can carry.
-EVO_HUB_KG_SNAPSHOT_DIR is a directory where the process serving the knowledge graph keeps each project's graph it holds
-in memory as a file (``evo_agents.hub.kg.serve.cache``), read back at its next start instead of every row; unset, none
-is kept. A cache: deleting it is safe, the next start reads the tables.
-EVO_HUB_KG_SERVE_URL is where the api forwards the kg_* calls (``hub kg-serve``,
-``evo_agents.hub.server.kg.routes.serving``), with EVO_HUB_KG_SERVE_SECRET (MIN_KG_SERVE_SECRET characters at least),
-which both processes share; the URL without the secret is a ConfigError. Unset, the api answers them itself.
 EVO_HUB_RUN_LOG_DAYS is how many days the events of a finished run are kept before the daily hub.prune_run_events
 deletes them (``evo_agents.hub.server.runs.service.state``). EVO_HUB_AUDIT_DAYS is how many days an audit row is kept before
 the daily hub.prune_audit deletes it (``evo_agents.hub.worker``): 365 by default, from 30 to 3650, so a month of the
@@ -216,7 +210,6 @@ DEFAULT_GITHUB_TIMEOUT = 10.0  # seconds for one call to GitHub, connecting incl
 MIN_SESSION_SECRET = 32  # characters; the secret keys HMAC-SHA256
 MIN_PLUGIN_HOST_TOKEN = MIN_HOST_TOKEN  # characters of the secret the api and the plugin host share
 DEFAULT_GATEWAY_URL = "http://evo-agents-hub-gateway:20128"  # the gateway's alias on its compose network
-MIN_KG_SERVE_SECRET = 32  # characters of the secret the api and kg-serve share
 MIN_GATEWAY_SECRET = 32  # characters of the root secret the api and the gateway share
 LOGIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,99}")  # a GitHub login, as the users table accepts it
 S3_INTERNAL_ENDPOINT = "EVO_HUB_S3_INTERNAL_ENDPOINT"  # optional: where the hub itself reaches the store
@@ -323,11 +316,6 @@ class HubConfig:
     blob_concurrency: int = DEFAULT_BLOB_CONCURRENCY  # uploads one process seals or publishes at once
     kg_keep_artifacts: int = DEFAULT_KG_KEEP_ARTIFACTS  # newest graphs per project whose artifact the retention keeps
     kg_upload_max_bytes: int = DEFAULT_KG_UPLOAD_MAX_BYTES  # the largest archive `hub kg upload` takes
-    kg_snapshot_dir: Path | None = None  # where each graph held in memory is kept as a file too; None: nowhere
-    kg_serve_url: str | None = (
-        None  # where the api forwards kg_* calls (``hub kg-serve``); None: it answers them itself
-    )
-    kg_serve_secret: str | None = None  # what the api and kg-serve share; never logged or returned
     run_log_days: int = DEFAULT_RUN_LOG_DAYS  # days a finished run's events are kept
     audit_days: int = DEFAULT_AUDIT_DAYS  # days an audit row is kept
     transcript_days: int = DEFAULT_TRANSCRIPT_DAYS  # days a transcript is kept after its last part came
@@ -457,20 +445,6 @@ def _kg_upload_max_bytes(env: Mapping[str, str]) -> int:
     if value > MAX_KG_UPLOAD_MAX_BYTES:
         raise ConfigError(name, f"{name} must be at most {MAX_KG_UPLOAD_MAX_BYTES}, got {value}")
     return value
-
-
-def _kg_serve(env: Mapping[str, str]) -> dict:
-    """Where the api forwards kg_* calls and the secret it gives kg-serve; ``hub kg-serve`` reads the secret alone."""
-    secret = _secret(env, "EVO_HUB_KG_SERVE_SECRET", MIN_KG_SERVE_SECRET)
-    url = _url(env, "EVO_HUB_KG_SERVE_URL", None)
-    if url is not None and secret is None:
-        raise ConfigError("EVO_HUB_KG_SERVE_SECRET", "EVO_HUB_KG_SERVE_URL needs EVO_HUB_KG_SERVE_SECRET")
-    return {"kg_serve_url": url, "kg_serve_secret": secret}
-
-
-def _path(env: Mapping[str, str], name: str) -> Path | None:
-    text = _text(env, name)
-    return Path(text).expanduser() if text else None
 
 
 def _kg_keep_artifacts(env: Mapping[str, str]) -> int:
@@ -995,8 +969,6 @@ def load_config(
         blob_concurrency=_blob_concurrency(env),
         kg_keep_artifacts=_kg_keep_artifacts(env),
         kg_upload_max_bytes=_kg_upload_max_bytes(env),
-        kg_snapshot_dir=_path(env, "EVO_HUB_KG_SNAPSHOT_DIR"),
-        **_kg_serve(env),
         run_log_days=_run_log_days(env),
         audit_days=_audit_days(env),
         transcript_days=_transcript_days(env),

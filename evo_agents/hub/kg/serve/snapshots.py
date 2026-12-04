@@ -8,18 +8,10 @@ the first call after a deploy finds it held. A build that writes the tables noti
 (``GraphStore.notify``); the coordinator, subscribed on the process's listener (``evo_agents.hub.server.listen``),
 then builds the project's new snapshot in a background task (from the rows the notice names changed, applied to
 the snapshot held, ``kg_graph_delta``, when it can; from every row otherwise) and swaps it in with one assignment: a reader holds the
-snapshot it was given until it is done. A tool call is answered from the snapshot held while the next one loads
-(``ready``, plan kg-search-fast-under-load criterion a4); another reader that found a build newer than the snapshot held
-waits up to FRESH_WAIT for that load, so a graph read right after a build answers from it, and is given the older one
-after. A load gives the GIL up as it goes (``evo_agents.kg.pacing``), an apply of a build's changes as a read of every
-row does, and makes the masks of the readers of the snapshot it replaces before the swap (``warmed_like``). A notice
-that comes while a read of every row runs is queued behind it and applied after it. After the listener (re)connects,
-every project held is read again, since a notification sent while nobody listened is lost. A snapshot is the whole
-graph: each reader sees it through its own clearance and audience (``evo_agents.kg.snapshot.search.SnapshotSearch``).
-
-Given a directory (``cache_dir``, EVO_HUB_KG_SNAPSHOT_DIR), the coordinator keeps each snapshot it holds in a file
-there too (``evo_agents.hub.kg.serve.cache``): its first load of a project after a start reads that file instead of
-every row, and serves it at once even when a build wrote since, while a load catches up (``BEHIND``)."""
+snapshot it was given until it is done. A reader that found a build newer than the snapshot held waits up to
+FRESH_WAIT for that load, so a graph read right after a build answers from it, and is given the older one after. After the listener (re)connects, every project
+held is read again, since a notification sent while nobody listened is lost. A snapshot is the whole graph: each
+reader sees it through its own clearance and audience (``evo_agents.kg.snapshot.search.SnapshotSearch``)."""
 
 from __future__ import annotations
 
@@ -41,7 +33,6 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import db
-from evo_agents.hub.kg.serve import cache as kg_cache
 from evo_agents.hub.kg.serve.collector import ONLY_YOUNG as ONLY_YOUNG
 from evo_agents.hub.kg.serve.collector import SETTLE as SETTLE
 from evo_agents.hub.kg.serve.collector import settle, uncollected
@@ -53,7 +44,6 @@ from evo_agents.hub.tables import core as tables
 from evo_agents.kg import pacing as kg_pacing
 from evo_agents.kg import settings as kg_settings
 from evo_agents.kg.pacing import pacing
-from evo_agents.kg.snapshot import masks as snapshot_masks
 from evo_agents.kg.snapshot.core import Snapshot, SnapshotView, StoreRows
 from evo_agents.kg.snapshot.delta.core import warmed
 
@@ -282,19 +272,6 @@ def hub_build(rows: StoreRows, build_id: int | None) -> tuple[StoreRows, int]:
     return dataclasses.replace(rows, summary={**rows.summary, "build_id": build_id}), build_id
 
 
-def warmed_like(snap: Snapshot, old: Snapshot) -> Snapshot:
-    """``snap`` with the masks of the readers ``old`` was read by made now (``snapshot_masks.sight``, and each
-    ceiling a reader read within): the first calls after a swap made them, each in its turn, and were twice as slow
-    for a minute. Runs in the load's paced thread, before the swap."""
-    policies = old.__dict__.get("_policies")
-    sights = {} if policies is None else dict(policies.__dict__.get("_sights") or {})
-    for reader, sight in sights.items():
-        made = snapshot_masks.sight(snap, reader)
-        for ceiling in list(sight._within):
-            made.within(ceiling)
-    return snap
-
-
 async def held_for(conn: AsyncConnection, project_id: int, build_id: int) -> Held | None:
     """The project's snapshot for a reader that has only its connection: the one the api keeps
     (``SnapshotCoordinator.api``, ``SnapshotCoordinator.held``), None while its first load runs, else one read on ``conn`` (``load_on``), as in a
@@ -317,7 +294,6 @@ UNREADABLE = "notice unreadable"  # a change note ``kg_graph_delta.note_of`` can
 OTHER_BASE = "held is not the build's base"  # the build changed rows of another snapshot than the one held
 OVERTAKEN = "later build wrote meanwhile"  # the head is no longer the build the notice names
 NOT_APPLIED = "changes did not apply"  # ``Snapshot.apply_changes`` raised
-BEHIND = "file behind the head"  # the file read at start was of an older build than the head (``cache_dir``)
 NOTICE_WAIT = 2.0  # seconds a reader that found a newer build waits for its notice before reading every row
 HELD_PROJECTS = 16  # projects whose snapshot the api keeps in memory, the most recently read; another is loaded again
 HELD_BRANCHES = 8  # draft branches whose snapshot the api keeps, the most recently read
@@ -362,13 +338,9 @@ class SnapshotCoordinator:
 
     api: ClassVar[SnapshotCoordinator | None] = None
 
-    def __init__(self, engine: AsyncEngine | None = None, listener=None, cache_dir: Path | None = None):
+    def __init__(self, engine: AsyncEngine | None = None, listener=None):
         self.engine = engine  # the api's, set once it opened
         self._listener = listener
-        self.cache_dir = cache_dir  # where each snapshot held is kept as a file (``kg_cache``); None: nowhere
-        self._tried: set[int] = set()  # projects whose file this process read, or found none or stale
-        self._writing: dict[int, asyncio.Task] = {}  # project: the write of its file under way
-        self._files: dict[int, dict] = {}  # project: the last write of its file (``report``)
         self._held: dict[int, Held] = {}
         self._loading: dict[int, asyncio.Task] = {}
         self._began: dict[int, float] = {}  # project: when its load in ``_loading`` began, on the loop's clock
@@ -434,10 +406,9 @@ class SnapshotCoordinator:
     async def ready(self, project_id: int, build_id: int, wait: float | None = None) -> Held | None:
         """``current`` for a tool call: a project with no snapshot in memory waits up to ``wait`` seconds (FIRST_WAIT)
         for its first load and then answers None while the load goes on (``loading``, ``unready``), instead of holding
-        the call for the minutes a large graph takes, past the 120 s an agent's MCP call waits. A call never waits for
-        a newer build's load (``current`` with no wait): it is answered from the snapshot held meanwhile."""
+        the call for the minutes a large graph takes, past the 120 s an agent's MCP call waits."""
         if project_id in self._held:
-            return await self.current(project_id, build_id, wait=0)
+            return await self.current(project_id, build_id)
         if self._listener is not None:
             self._listener.start()
         task = self._load(project_id)
@@ -446,7 +417,7 @@ class SnapshotCoordinator:
             task.add_done_callback(self._done)
         with contextlib.suppress(Exception):  # past ``wait`` the load goes on; a failed one is logged by ``_done``
             await asyncio.wait_for(asyncio.shield(task), FIRST_WAIT if wait is None else wait)
-        return await self.current(project_id, build_id, wait=0) if project_id in self._held else None
+        return await self.current(project_id, build_id) if project_id in self._held else None
 
     def held_build(self, project_id: int) -> int | None:
         """The build of the project's snapshot in memory, None when none is held."""
@@ -619,8 +590,6 @@ class SnapshotCoordinator:
             if why == CAUGHT_UP and changes is None and self._listener is not None and project_id in self._held:
                 changes, why = await self._notice(project_id, why)
             held, why, path = await self._patched(project_id, changes, why, stats)
-            if held is None and old is None and self._fileable(project_id):
-                held, why, path = await self._from_file(project_id, why, stats)
             if held is None:
                 old = self._held.get(project_id)
                 log.info(
@@ -643,19 +612,8 @@ class SnapshotCoordinator:
                     self._took[project_id] = asyncio.get_running_loop().time() - queued
         if held is None:
             return None
-        if old is not None and held.snapshot is not old.snapshot:
-            start = time.perf_counter()
-            with pacing(tend, requests_waiting):
-                await asyncio.to_thread(warmed_like, held.snapshot, old.snapshot)
-            stats["warm_s"] = round(time.perf_counter() - start, 3)
         self._keep(project_id, held)
         await self._record(project_id, held, old, path, why, began, stats)
-        if path == "cache" and stats.get("behind"):
-            task = self._load(project_id, fresh=True, why=f"{BEHIND}: {stats['behind']}")
-            self._tasks.add(task)
-            task.add_done_callback(self._done)
-        elif path != "cache":
-            self._write_later(project_id)
         log.info(
             "kg snapshot loaded",
             extra={
@@ -668,73 +626,6 @@ class SnapshotCoordinator:
         )
         self._ease()
         return held
-
-    def _fileable(self, project_id: int) -> bool:
-        """Whether a load of the project reads its file first: once per process, for its first load alone."""
-        if self.cache_dir is None or project_id in self._tried or project_id in self._evicted:
-            return False
-        self._tried.add(project_id)
-        return True
-
-    async def _from_file(self, project_id: int, why: str, stats: dict) -> tuple[Held | None, str, str]:
-        """(the snapshot of the project's file, named the head's build when its rows are the head's, ``why``,
-        "cache"), or (None, ``why`` with why the file was not read, "whole"). A file of an older build is given all
-        the same, with what it is behind in ``stats["behind"]``: the load after it catches up."""
-        assert self.cache_dir is not None and self.engine is not None
-        start = time.perf_counter()
-        try:
-            with uncollected(), pacing(tend, requests_waiting):
-                build_id, snapshot, stale = await asyncio.to_thread(kg_cache.read, self.cache_dir, project_id)
-        except Exception as exc:  # the file is a cache: the tables are read instead
-            log.warning("kg snapshot file not read", exc_info=True)
-            build_id, snapshot, stale = None, None, f"unreadable: {type(exc).__name__}"
-        if snapshot is None:
-            return None, f"{why}; file: {stale}", "whole"
-        stats["read_s"] = round(time.perf_counter() - start, 3)
-        heads = tables.kg_graph_heads
-        async with self.engine.connect() as conn:
-            head = (
-                await conn.execute(
-                    select(heads.c.build_id, heads.c.content_hash).where(
-                        heads.c.project_id == project_id, heads.c.branch_id == MAIN
-                    )
-                )
-            ).one_or_none()
-        if head is None:
-            return None, f"{why}; file: the project has no graph now", "whole"
-        if head.content_hash == snapshot.content_hash:
-            build_id = head.build_id
-        else:
-            stats["behind"] = f"file of build {build_id}, head build {head.build_id}"
-        return Held(build_id, snapshot), why, "cache"
-
-    def _write_later(self, project_id: int) -> None:
-        """Write the project's snapshot held to its file in the background, once the write under way ends: a
-        write is not done twice at once, and what it writes is the snapshot held when it starts."""
-        if self.cache_dir is None or project_id in self._writing:
-            return
-        task = asyncio.get_running_loop().create_task(self._write(project_id), name=f"kg-snapshot-file-{project_id}")
-        self._writing[project_id] = task
-        self._tasks.add(task)
-        task.add_done_callback(self._done)
-
-    async def _write(self, project_id: int) -> None:
-        assert self.cache_dir is not None
-        try:
-            while (held := self._held.get(project_id)) is not None:
-                if self._files.get(project_id, {}).get("build_id") == held.build_id:
-                    return
-                start = time.perf_counter()
-                with pacing(tend, requests_waiting):
-                    size = await asyncio.to_thread(
-                        kg_cache.write, self.cache_dir, project_id, held.build_id, held.snapshot
-                    )
-                entry = {"build_id": held.build_id, "at": _now(), "s": round(time.perf_counter() - start, 3)}
-                self._files[project_id] = {**entry, "bytes": size}
-                log.info("kg snapshot file written", extra={"project_id": project_id, **entry, "bytes": size})
-                del held
-        finally:
-            del self._writing[project_id]
 
     async def _notice(self, project_id: int, why: str) -> tuple[str | None, str]:
         """(the changes of the notice ``notified`` hands this load within NOTICE_WAIT, and the reason it names when
@@ -768,9 +659,7 @@ class SnapshotCoordinator:
             note = kg_graph_delta.note_of(changes)
             if note is None:
                 return None, UNREADABLE, "whole"
-            if held_hash == note.content_hash:  # a read of every row the notice was queued behind holds it already
-                changes, note = None, kg_graph_delta.unchanged(held_hash)
-            elif held_hash != note.base:
+            if held_hash != note.base:
                 return None, OTHER_BASE, "whole"
         elif held_hash is None:
             return None, why, "whole"
@@ -787,7 +676,7 @@ class SnapshotCoordinator:
                 return old, why, "unchanged"
             read = time.perf_counter()
             stats["read_s"] = round(read - start, 3)
-            with uncollected(), pacing(tend, requests_waiting):  # paced as a read of every row is
+            with uncollected():
                 snapshot = await asyncio.to_thread(kg_graph_delta.applied, old.snapshot, found)
             stats["apply_s"] = round(time.perf_counter() - read, 3)
         except Exception as exc:
@@ -888,8 +777,7 @@ class SnapshotCoordinator:
             if not isinstance(note, dict) or note.get("branch_id", MAIN) != MAIN:
                 return
             project_id = note.get("project_id")
-            queued = project_id not in self._held and project_id in self._loading  # a read of every row runs
-            if project_id not in self._held and not queued:
+            if project_id not in self._held:
                 if isinstance(project_id, int) and project_id in self._loads:
                     self._noticed(project_id, note, "not held: the next read loads it")
                 return  # a project nobody read yet is loaded on its first read
@@ -905,7 +793,7 @@ class SnapshotCoordinator:
                 self._noticed(project_id, note, "handed to the load waiting for it", changes)
                 waiting.set_result((changes, why))
                 return
-            self._noticed(project_id, note, "queued behind the read under way" if queued else "load started", changes)
+            self._noticed(project_id, note, "load started", changes)
         for project_id in projects:
             task = self._load(project_id, fresh=True, changes=changes, why=why)
             self._tasks.add(task)
@@ -972,7 +860,6 @@ class SnapshotCoordinator:
             "s": round(time.time() - began, 3),
             "read_s": stats.get("read_s"),
             "apply_s": stats.get("apply_s"),
-            "warm_s": stats.get("warm_s"),
             "finished_at": None,
             "held_after_s": None,
             "first_served_at": None,
@@ -1009,7 +896,6 @@ class SnapshotCoordinator:
             "limit_mb": None if limit is None else limit >> 20,
             "pressure_mb": None if limit is None else int(limit * PRESSURE) >> 20,
             "loads": [dict(entry) for entry in reversed(tuple(self._loads.get(project_id, ())))],
-            "file": dict(self._files.get(project_id) or {}) or None,
             "notices": [dict(entry) for entry in reversed(tuple(self._notices.get(project_id, ())))],
         }
 

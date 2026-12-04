@@ -1,7 +1,7 @@
 """The extension point rankers (``evo_agents.hub.server.rankers``; plan jev-decisions, step 2, criterion a3), with the
-sample plugin northwind-ranker (tests/fixtures/core_plugins/northwind_ranker): history_search (REST and MCP) calls the
-ranker of a plugin the project enabled, with the hits its sink may read, in a budget of seconds for the whole search,
-and the hub's kg_search calls none; a ranker that fails, is late or answers no order leaves the order as it was; the response
+sample plugin northwind-ranker (tests/fixtures/core_plugins/northwind_ranker): history_search (REST and MCP) and the
+hub's kg_search call the ranker of a plugin the project enabled, with the hits its sink may read, in a budget of
+seconds for the whole search; a ranker that fails, is late or answers no order leaves the order as it was; the response
 says whether it was ranked again, and a project that enabled nothing gets what it always got."""
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from tests.hub import pg
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
-from sqlalchemy import insert, select
+from sqlalchemy import insert, select, update
 
 from evo_agents.hub.mcp import tools as mcp_tools
 from evo_agents.hub.plugin import calls as plugin_calls
@@ -225,6 +225,46 @@ def test_ranker_sends_a_hit_cut_and_redacted():
     assert len(text) <= rankers.MAX_HIT_CHARS and "sk-abcdefghijkl" not in text
 
 
+def test_ranker_reorders_the_lines_of_a_kg_search_text_with_their_snippets():
+    text = "3 result(s) for 'q'\nno result holds all\n  one\n    > snippet one\n  two\n  three\n    > snippet three"
+    assert rankers._reordered_text(text, 3, [2, 0, 1]) == (
+        "3 result(s) for 'q'\nno result holds all\n  three\n    > snippet three\n  one\n    > snippet one\n  two"
+    )
+    assert rankers._reordered_text("1 result", 3, [0, 1, 2]) is None
+    grouped = "2 results\n[app:a.py::f] lines 1-2\n  [::g] lines 3-4"  # a file's nodes under its first: not in order
+    assert rankers._reordered_text(grouped, 2, [1, 0]) is None
+
+
+def test_the_plugins_kept_between_kg_searches_are_dropped_by_a_write_to_any_table_their_query_reads():
+    from sqlalchemy import Table
+    from sqlalchemy.sql import util as sql_util
+
+    from evo_agents.hub.server.kg.service import held_reads
+
+    found = sql_util.find_tables(plugin_calls.enabled_query(), include_aliases=True, include_joins=True)
+    read = {t.name for t in found if isinstance(t, Table)}
+    assert read and read <= {t.name for t in held_reads.PLUGINS}, read - {t.name for t in held_reads.PLUGINS}
+
+
+def test_a_grouped_kg_search_text_is_not_sent_to_a_ranker_whose_order_it_could_not_show(monkeypatch):
+    asked = []
+
+    async def rerank(*args):
+        asked.append(args)
+        return None
+
+    monkeypatch.setattr(rankers, "rerank", rerank)
+    grouped = "2 results\n[app:a.py::f] lines 1-2\n  [::g] lines 3-4"
+    result = {
+        "content": [{"type": "text", "text": grouped}],
+        "structuredContent": {"results": [{"id": "app:a.py::f"}, {"id": "app:a.py::g"}]},
+    }
+    access = SimpleNamespace(rules=None)
+    ranker = rankers.Ranker("p", "r", "sink", lambda *a: None, "proj", 1)
+    out = asyncio.run(rankers.rerank_kg(None, access, "q", result, [ranker]))
+    assert out["structuredContent"]["reranked"] is False and out["content"] == result["content"] and not asked
+
+
 # kg_search, on the hub: REST tools, /mcp and kg serve --backend hub answer through one function
 
 
@@ -281,9 +321,10 @@ def kg_search(graph, query: str, limit: int = 25) -> dict:
     return response.json()
 
 
-def test_kg_search_asks_no_ranker_of_a_plugin_the_project_enabled(installed, graph):
+def test_ranker_puts_the_results_of_kg_search_in_the_plugins_order_in_data_and_text(installed, graph):
     plain = kg_search(graph, "note")
     ids = [node["id"] for node in plain["structuredContent"]["results"]]
+    assert len(ids) > 3 and "reranked" not in plain["structuredContent"]  # no ranker enabled: as always
     response = graph.client.post(
         f"/v1/projects/{KG_PROJECT}/plugins/{PLUGIN}/enable", json={"permissions": []}, headers=graph.wendy
     )
@@ -295,9 +336,26 @@ def test_kg_search_asks_no_ranker_of_a_plugin_the_project_enabled(installed, gra
             project_id=project_id, sink_id=SINK, kind="llm-backend", clearance={"level": "internal"}
         ),
     )
-    calls = len(installed.CALLS)
     found = kg_search(graph, "note")
-    assert len(ids) > 3 and len(installed.CALLS) == calls  # the rerank is off the synchronous path
-    assert (
-        "reranked" not in found["structuredContent"] and [n["id"] for n in found["structuredContent"]["results"]] == ids
+    data = found["structuredContent"]
+    cleared = [node["id"] for node in plain["structuredContent"]["results"] if node["label"]["level"] != "customer"]
+    sent = [hit["id"] for hit in installed.CALLS[-1]["hits"]]
+    assert sent == cleared and installed.CALLS[-1]["source"] == "kg"  # nothing above the sink's clearance goes out
+    assert data["reranked"] is True and {n["id"] for n in data["results"]} == set(ids)
+    expected = list(ids)
+    slots = [i for i, each in enumerate(ids) if each in set(sent)]
+    for slot, each in zip(slots, sent[::-1], strict=True):
+        expected[slot] = each
+    assert [node["id"] for node in data["results"]] == expected
+    lines = found["content"][0]["text"].split("\n")
+    assert lines[:1] == plain["content"][0]["text"].split("\n")[:1]  # the header is the search's own
+    assert [line.split("]")[0].removeprefix("[") for line in lines[1:]] == expected  # the text shows the data's order
+    calls = len(installed.CALLS)
+    sql(
+        graph.db,
+        update(tables.project_sinks)
+        .where(tables.project_sinks.c.sink_id == SINK)
+        .values(clearance={"level": "public"}),
     )
+    again = kg_search(graph, "note")["structuredContent"]
+    assert again["reranked"] is False and [n["id"] for n in again["results"]] == ids and len(installed.CALLS) == calls

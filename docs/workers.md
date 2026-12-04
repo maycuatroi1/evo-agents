@@ -3888,10 +3888,14 @@ transient scope of its own, `evo-agents-run-<run>-<pid>.scope`, in the slice of 
 (`evo-agents-workers.slice` for an installed service, else `app.slice`) (`evo_agents/worker/runner/scope.py`). The daemon
 stays in its service. The scope's memory limit (`MemoryMax`, with no swap) is the worker's share of the room:
 
-    MemoryMax = max(1024 MB, ceiling / workers)
+    MemoryMax = min(ceiling, max(4096 MB, ceiling / workers))
 
 where `ceiling` is the least `memory.high` or `memory.max` of the slice and its ancestors (the machine's `MemTotal`
 when none says), and `workers` the worker services in the slice (`evo-agents-worker[-<agent>].service`, at least 1).
+The floor of 4096 MB is what the agent's CLI and one typecheck or test run beside it take: the workers of a slice are
+mostly idle, and at the old floor of 1024 MB a `tsc --noEmit` of a monorepo was killed (runs 4225, 4312, 4319 and 4320
+of m1-msp, 2026-12-03 and 04). The sum of the runs' limits may pass the slice's ceiling; the slice's own limit then
+stops the largest process, in a run's scope, and the daemon goes on.
 `EVO_WORKER_RUN_MEMORY_MB` in the daemon's environment sets another limit, in MB, for every run; 0 sets none. `EVO_WORKER_RUN_SCOPE=off` gives no run a scope. The
 run's log says "The agent runs in a scope of its own (...), memory N MB".
 
