@@ -34,6 +34,10 @@ HUB_KINDS = {
     "Problem": "a problem of a project on the hub, by its code (P-3): what hurts, before any solution",
     "Goal": "a goal of a project on the hub, by its code (G-1): what the Loop works toward",
     "Opportunity": "an opportunity of a project on the hub, by its code (O-3): what it could win, for whom, and why now",
+    "Database": "a database a sql source reads the schema of: its engine and its name",
+    "DatabaseSchema": "a schema of a database, a namespace of its tables: of Postgres, the database of MySQL, main of SQLite",
+    "Table": "a table or a view of a database, as a sql source reads it: its columns and keys, never its rows",
+    "Column": "a column of a table or a view: its type, whether it is nullable, whether it is in the primary key",
 }
 
 HUB_RELATIONS = {
@@ -68,6 +72,10 @@ HUB_RELATIONS = {
     "implemented_by": ("*", "*"),  # an entity an agent mapped to the Directory, File or Symbol implementing it
     "synonym_of": ("*", "*"),  # two entities of one kind whose names are near in meaning (kg.entities.links)
     "merged_from": ("*", "*"),  # an entity to the document whose entity a model merged into it (kg.entities.merge)
+    "has_column": ("Table", "Column"),  # a table or a view to each of its columns (the sql connector)
+    "references": ("Column", "Column"),  # a column to the column its declared foreign key names (the sql connector)
+    # a table to the code that defines it: the File, and the Symbol of the class when a class does; a range of two kinds
+    "defined_by": ("Table", "File|Symbol"),
 }
 
 ITEM_KIND_TO_NODE = {
@@ -87,6 +95,9 @@ ITEM_KIND_TO_NODE = {
     "chat": "Chat",
     "thread": "ChatThread",
     "message": "ChatMessage",
+    "sql_database": "Database",
+    "sql_schema": "DatabaseSchema",
+    "sql_table": "Table",
 }
 
 FORBIDDEN_ONTOLOGY_KEYS = {"same_as", "equivalent", "equals", "identify"}

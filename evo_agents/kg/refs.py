@@ -22,6 +22,9 @@ RESERVED = frozenset({"commit", "dir", "plan", "repo", "requirement", "seam", "s
 _FILE = ":file:"
 _SYMBOL = "symbol:"
 
+# What the header of a kg_search says before the words of the query no shown result holds (the facets read it).
+UNCOVERED_MARK = "no shown result holds:"
+
 # Per tool: an argument name agents use for one of the tool's own.
 ALIASES = {
     "kg_search": {

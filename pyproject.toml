@@ -46,6 +46,9 @@ links = ["numpy>=1.26"]
 # lxml below 6.2: under 6.2.0 BeautifulSoup's xml parser drops the w: prefix of a docx part, which markitdown's
 # pre_process writes back, so mammoth finds no w:body and every docx is read as unreadable.
 ingest = ["markitdown[pdf,docx,xlsx,pptx]>=0.1", "lxml<6.2"]
+# The `sql` connector of a knowledge graph (evo_agents.kg.connectors.sql): the drivers of Postgres and MySQL, imported only
+# when a source's DSN names that engine. SQLite needs nothing: the standard library reads it.
+sql = ["psycopg[binary]>=3.2", "pymysql>=1.1"]
 hub-server = [
     "fastapi>=0.135",
     "uvicorn[standard]>=0.34",
@@ -110,7 +113,7 @@ guard = "evo_agents.core_plugins.guard:MANIFEST"
 # evo_agents` see the entry points of the branch and of every core plugin, whatever the machine's own python has.
 [tool.evo-agents.worker]
 venv = true
-extras = ["test", "graphify", "hub-server", "worker", "ingest"]
+extras = ["test", "graphify", "hub-server", "worker", "ingest", "sql"]
 requirements = ["deploy/hub/core-plugins.txt"]
 
 [tool.setuptools.dynamic]

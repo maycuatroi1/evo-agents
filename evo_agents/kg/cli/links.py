@@ -8,6 +8,9 @@ queue from a file (``evo-agents hub kg review --json``); ``--hub`` reads it from
 
 ``eval`` measures the model on hidden edges of such a build and of a sample of the bench's tune graphs, and
 writes a summary ``kg bench show`` checks (``evo_agents.kg.bench.links_eval``).
+
+``calibrate`` proposes the ``synonym_of`` threshold of the entities step from true pairs and decoys
+(``evo_agents.kg.entities.calibrate``); it calls no model but the embedder.
 """
 
 from __future__ import annotations
@@ -21,6 +24,8 @@ from typing import cast
 from evo_agents.clikit import Arg, Group, Result, Text
 from evo_agents.kg import links
 from evo_agents.kg.cli.base import JSON, Failed, Json, KgCommand, KgContext, Shown
+from evo_agents.kg.entities import calibrate
+from evo_agents.kg.rank import semantic
 
 DEFAULT_MAX = 50  # proposals sent to the hub in one call
 
@@ -192,6 +197,40 @@ class LinksEval(KgCommand):
         return Result(None, Text("\n".join(compare.show_lines(out)), f"summary written to {args.out}"))
 
 
+class LinksCalibrate(KgCommand):
+    name = "calibrate"
+    help = "propose the synonym_of threshold from true pairs against decoys (bge-m3, no LLM)"
+    arguments = (
+        Arg("--project", help="project (default: from the cwd)"),
+        Arg("--pairs", type=Path, help="true pairs, a JSON list of [kind, name, name] (default: the graph's merges)"),
+        Arg("--model", default=semantic.DEFAULT_MODEL, help="embedding model (default %(default)s)"),
+        Arg("--seed", type=int, default=links.SEED, help="seed of the decoys (default %(default)s)"),
+        JSON,
+    )
+
+    def run(self, ctx: KgContext) -> Result:
+        args = ctx.args
+        _, view, _ = open_build(args.project)
+        given = None
+        if args.pairs:
+            try:
+                given = [(str(k), *sorted((str(a), str(b)))) for k, a, b in json.loads(args.pairs.read_text("utf-8"))]
+            except (OSError, ValueError) as exc:
+                raise links_failed(f"{args.pairs}: not a JSON list of [kind, name, name]: {exc}") from None
+        try:
+            out = calibrate.calibrate(
+                view, lambda texts: semantic.embedder(args.model).embed(texts), seed=args.seed, pairs=given
+            )
+        except (calibrate.CalibrateError, semantic.SemanticUnavailable) as exc:
+            raise links_failed(str(exc)) from None
+        out["model"] = args.model
+        if args.json:
+            return Shown(out, Json(out, indent=1))
+        return Shown(out, Text(*calibrate.lines(out)))
+
+
 LINKS = Group(
-    "links", "edges the graph may lack, guessed by a graph model and only proposed", [LinksPropose(), LinksEval()]
+    "links",
+    "edges the graph may lack, guessed by a graph model and only proposed",
+    [LinksPropose(), LinksEval(), LinksCalibrate()],
 )

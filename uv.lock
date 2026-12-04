@@ -900,6 +900,10 @@ semantic = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
+sql = [
+    { name = "psycopg", extra = ["binary"] },
+    { name = "pymysql" },
+]
 test = [
     { name = "basedpyright" },
     { name = "httpx" },
@@ -947,10 +951,12 @@ requires-dist = [
     { name = "openai", marker = "extra == 'entities'", specifier = ">=1.40" },
     { name = "openai-codex", marker = "extra == 'worker'", specifier = ">=0.160" },
     { name = "procrastinate", marker = "extra == 'hub-server'", specifier = "==3.10.0" },
+    { name = "psycopg", extras = ["binary"], marker = "extra == 'sql'", specifier = ">=3.2" },
     { name = "psycopg", extras = ["binary", "pool"], marker = "extra == 'hub-server'", specifier = ">=3.2" },
     { name = "psycopg-pool", marker = "extra == 'hub-server'", specifier = ">=3.3" },
     { name = "pyarrow", marker = "extra == 'bench'", specifier = ">=15" },
     { name = "pydantic", marker = "extra == 'hub-server'", specifier = ">=2.12" },
+    { name = "pymysql", marker = "extra == 'sql'", specifier = ">=1.1" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=9.2" },
     { name = "pytest-timeout", marker = "extra == 'test'", specifier = ">=2.3" },
     { name = "pytest-xdist", marker = "extra == 'test'", specifier = ">=3.6" },
@@ -963,7 +969,7 @@ requires-dist = [
     { name = "tzdata", specifier = ">=2024.1" },
     { name = "uvicorn", extras = ["standard"], marker = "extra == 'hub-server'", specifier = ">=0.34" },
 ]
-provides-extras = ["test", "graphify", "entities", "clusters", "semantic", "bench", "rank", "links", "ingest", "hub-server", "worker"]
+provides-extras = ["test", "graphify", "entities", "clusters", "semantic", "bench", "rank", "links", "ingest", "sql", "hub-server", "worker"]
 
 [[package]]
 name = "execnet"
@@ -3997,6 +4003,15 @@ wheels = [
 [package.optional-dependencies]
 crypto = [
     { name = "cryptography" },
+]
+
+[[package]]
+name = "pymysql"
+version = "1.2.4"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/c8/69/808dc3d9bcc7d2841cdc2909b978c64eb1c450b7cd7b42d5907f7de7567d/pymysql-1.2.4.tar.gz", hash = "sha256:491558165b8e11f3644c5f9cfb30cc9c9111ffd54e53d3aa91b9a0a20be2294f", size = 51598, upload-time = "2026-11-09T09:37:09.356Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a3/60/acffa1e7261fdc68fadf6f196b66058e03dcb3df239f2c0acbfd11165845/pymysql-1.2.4-py3-none-any.whl", hash = "sha256:e169bed906168fffd0088925f45b3df024c2775c6fd128da0df773d47c458840", size = 46892, upload-time = "2026-11-09T09:37:07.987Z" },
 ]
 
 [[package]]

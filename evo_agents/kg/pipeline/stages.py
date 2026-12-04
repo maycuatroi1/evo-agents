@@ -32,6 +32,7 @@ from pathlib import PurePosixPath
 import yaml
 
 from evo_agents.kg.extract import python as py_extract
+from evo_agents.kg.extract import tabledefs
 from evo_agents.kg.ids import normalize_time
 from evo_agents.kg.memo import Stage
 from evo_agents.kg.pipeline.code import CODE_EXTRACTORS
@@ -39,7 +40,7 @@ from evo_agents.kg.pipeline.facts import edge, frag_unit, item_unit, node, ref
 from evo_agents.schema.ontology import node_kind_for_item
 
 MAP_VERSION = "8"
-STRUCTURE_VERSION = "14"
+STRUCTURE_VERSION = "15"
 MAP = Stage("map", MAP_VERSION)  # an item's own node, its units and the directories of its path
 STRUCTURE = Stage("structure", STRUCTURE_VERSION)  # what an item declares and what its kind holds
 
@@ -56,9 +57,13 @@ NODE_PROPS = {
     "thread": ("chat", "root"),
     "message": ("chat", "thread", "seq", "author_kind", "author", "sent_at", "run"),
     "doc": ("document", "version", "author"),
+    "sql_database": ("engine", "database"),
+    "sql_schema": ("engine", "database", "schema"),
+    "sql_table": ("engine", "database", "schema", "table", "table_type", "primary_key"),
 }
 DECLARED_KIND = re.compile(r"^[A-Z][A-Za-z0-9]*$")  # the kind of a node an item declares, as an ontology names one
 DECLARED_REL = re.compile(r"^[a-z][a-z_]*$")  # the relation of an edge it declares
+DECLARED_EDGE_STATUSES = ("declared", "proposed")  # what an item may say of an edge: a guess only ever lowers it
 MAX_DECLARED_ID = 500  # characters of the id of a node an item declares, or of an edge's ends
 PROBLEM_KIND = "Problem"  # the node of a problem of a hub project, problem:P-3, as the hub's source declares it
 PROBLEM_CODE = re.compile(r"P-[1-9][0-9]{0,8}")  # evo_agents.hub.problems.REF, which this package does not import
@@ -519,17 +524,22 @@ def _declared_edge(record: dict, entry) -> list[dict]:
     ok = isinstance(entry, dict) and _declared_id(entry.get("src")) and _declared_id(entry.get("dst"))
     if not ok or not DECLARED_REL.match(str(entry.get("rel"))):
         return [{"t": "issue", "message": f"{record['id']}: a declared edge is not {{src, rel, dst}}", "unit": ""}]
+    status, props = entry.get("status", "declared"), entry.get("props", {})
+    if status not in DECLARED_EDGE_STATUSES or not isinstance(props, dict):
+        return [{"t": "issue", "message": f"{record['id']}: a declared edge's status or props is not one", "unit": ""}]
     unit, issue = _declared_unit(record, entry, "edge")
     if issue is not None:
         return [issue]
-    return [edge(entry["src"], entry["rel"], entry["dst"], [unit], status="declared")]
+    return [edge(entry["src"], entry["rel"], entry["dst"], [unit], props=props, status=status)]
 
 
 def declared(record: dict) -> list[dict]:
     """The nodes and edges an item declares in ``props.graph``: ``{"nodes": [{id, kind, name, props?, anchor?}],
-    "edges": [{src, rel, dst, anchor?}]}``. Each is ``declared`` and lives on the fragment its ``anchor`` names, else on
+    "edges": [{src, rel, dst, anchor?, status?, props?}]}``. Each is ``declared`` and lives on the fragment its ``anchor`` names, else on
     the whole item, so it carries that unit's label; an edge also needs both its ends, so one to a node no source gives
-    is dropped as dangling. A node's label is the meet over every derivation of it: a mention of its code in a public
+    is dropped as dangling. An edge the item only guesses says ``status: proposed`` (``evo_agents.kg.connectors.sql``
+    infers join keys so): below ``resolved``, kg_impact does not walk it, and a writer's ``link`` decision of it makes it
+    declared. A node's label is the meet over every derivation of it: a mention of its code in a public
     document shows it to a sink that clears public, with the name and props of whichever derivation came first. So a
     source declares of a node what any mention could show (a code), and keeps its content in its own fragments, which
     keep its label. An entry that is not one is an issue in coverage, never fatal."""
@@ -578,5 +588,44 @@ def _structure_of_kind(
         name = PurePosixPath((record.get("props") or {}).get("path") or "").name
         return _tsconfig(record, text) if name in TSCONFIG_NAMES else []
     if kind == "code" and text is not None:
-        return CODE_EXTRACTORS.facts(record, source_id, text, code_backend) + _comments(record, text, identifiers)
+        facts = CODE_EXTRACTORS.facts(record, source_id, text, code_backend)
+        return facts + _table_definitions(record, source_id, text) + _comments(record, text, identifiers)
+    if kind == "sql_table":
+        return _table_reference(record, unit)
     return []
+
+
+def _table_definitions(record: dict, source_id: str, text: str) -> list[dict]:
+    """An ``ident`` per table a Python file defines (``extract.tabledefs``), which a Table node of a database finds its
+    code by (``_table_reference``). Nothing, and no parse, for a file with no mark of a table."""
+    path = (record.get("props") or {}).get("path") or ""
+    if not path.endswith(".py") or not tabledefs.might_define(text):
+        return []
+    facts = []
+    for d in tabledefs.definitions(text, path):
+        symbol = f"symbol:{source_id}:{path}::{d['qualname']}" if d["qualname"] else None
+        facts.append(
+            {
+                "t": "ident",
+                "type": "tabledef",
+                "key": d["name"].lower(),
+                "file": record["id"],
+                "node": symbol,
+                "path": path,
+                "repo": (record.get("props") or {}).get("repo"),
+                "form": d["form"],
+                "line": d["line"],
+                "schema": d.get("schema"),
+            }
+        )
+    return facts
+
+
+def _table_reference(record: dict, unit: str) -> list[dict]:
+    """The Table node of a database looks for the code that defines it: the link stage resolves this reference
+    against the tables the index learned from code."""
+    props = record.get("props") or {}
+    if not props.get("table"):
+        return []
+    target = {"type": "tabledef", "value": props["table"], "schema": props.get("schema")}
+    return [ref(record["id"], "defined_by", target, [unit], status="resolved")]
