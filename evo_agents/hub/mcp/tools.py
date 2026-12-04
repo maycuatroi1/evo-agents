@@ -38,6 +38,9 @@ from evo_agents.hub.opportunities import STATUSES as OPPORTUNITY_STATUSES
 from evo_agents.hub.plans.core import AREAS, STEP_STATUSES
 from evo_agents.hub.problems import REF as PROBLEM_REF
 from evo_agents.hub.problems import STATUSES as PROBLEM_STATUSES
+from evo_agents.hub.rules import REF as RULE_REF
+from evo_agents.hub.rules import SCOPES as RULE_SCOPES
+from evo_agents.hub.rules import STATUSES as RULE_STATUSES
 from evo_agents.hub.runs.core import DECISION_STATES, EVENT_KINDS, RUNTIMES
 from evo_agents.kg.protocol import PRINCIPAL
 from evo_agents.kg.serve.core import INSTRUCTIONS as KG_INSTRUCTIONS
@@ -332,6 +335,36 @@ HUB_TOOLS = [
                 "code": {"type": "string", "pattern": PROBLEM_REF, "description": "P-<number>"},
                 "project": _PROJECT,
             },
+            "required": ["code"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "rule_list",
+        "description": (
+            "The rules you see on the hub: your personal ones and those of the project, active first, each with its "
+            "code (R-<number>), scope (personal, project, repo:NAME[:PATH]), status (proposed, active, retired), "
+            "recurrences and content. A rule is what an agent must do or never do. rule_show reads one whole."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project": _PROJECT,
+                "scope": {"type": "string", "enum": list(RULE_SCOPES)},
+                "status": {"type": "string", "enum": list(RULE_STATUSES)},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "rule_show",
+        "description": (
+            "One rule on the hub by its code: its content, scope, status, source, author, label, its revisions and "
+            "its newest recurrences, each with the words of the correction that said it again."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {"code": {"type": "string", "pattern": RULE_REF, "description": "R-<number>"}},
             "required": ["code"],
             "additionalProperties": False,
         },

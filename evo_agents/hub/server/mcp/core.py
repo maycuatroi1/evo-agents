@@ -96,6 +96,8 @@ from evo_agents.hub.server.mcp.text import (
     one_line,
     problem_line,
     problem_lines,
+    rule_line,
+    rule_lines,
 )
 from evo_agents.hub.server.memories import routes as memories
 from evo_agents.hub.server.memories.service.inputs import MemoryIn
@@ -110,6 +112,7 @@ from evo_agents.hub.server.project_registry.service import projects as project_s
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.proposals.service import record as proposal_service
 from evo_agents.hub.server.replays import mcp as replays
+from evo_agents.hub.server.rules import service as hub_rules
 from evo_agents.hub.server.runs.models.local import LocalDecisionAsk
 from evo_agents.hub.server.runs.models.tool_stats import STATS_DAYS
 from evo_agents.hub.server.runs.service import local as local_runs
@@ -209,6 +212,8 @@ class HubMcp(MCPServer):
             "problem_list": self._problem_list,
             "problem_show": self._problem_show,
             "problem_evidence": self._problem_evidence,
+            "rule_list": self._rule_list,
+            "rule_show": self._rule_show,
             "opportunity_list": self._opportunity_tool("opportunity_list"),
             "opportunity_show": self._opportunity_tool("opportunity_show"),
             "opportunity_evidence": self._opportunity_tool("opportunity_evidence"),
@@ -588,6 +593,23 @@ class HubMcp(MCPServer):
         data = shown.model_dump(mode="json")
         lines = problem_lines(project, data)
         return "\n".join(lines), {"project": project, "problem": data, "summary": f"problem {shown.code}"}
+
+    # Rules
+
+    async def _rule_list(self, caller: Caller, arguments: dict) -> tuple[str, dict]:
+        project = arguments.get("project") or caller.project
+        scope, status = arguments.get("scope"), arguments.get("status")
+        async with self.hub.state.engine.begin() as conn:
+            found = await hub_rules.listed(conn, caller.user, project, scope, status, caller.sink)
+        listed = [rule.model_dump(mode="json") for rule in found]
+        lines = [rule_line(rule) for rule in listed]
+        return "\n".join(lines) or "no rule on the hub", {"rules": listed, "summary": f"{len(found)} rules"}
+
+    async def _rule_show(self, caller: Caller, arguments: dict) -> tuple[str, dict]:
+        async with self.hub.state.engine.begin() as conn:
+            shown = await hub_rules.shown(conn, caller.user, arguments["code"], caller.sink)
+        data = shown.model_dump(mode="json")
+        return "\n".join(rule_lines(data)), {"rule": data, "summary": f"rule {shown.code}"}
 
     async def _problem_evidence(self, caller: Caller, arguments: dict) -> tuple[str, dict]:
         project = self._project(caller, arguments)
