@@ -18,7 +18,6 @@ from evo_agents.hub.kg.serve.snapshots import Held, requests_waiting
 from evo_agents.hub.kg.serve.wire import Call
 from evo_agents.hub.kg.store import branches as kg_branches
 from evo_agents.hub.kg.store import named_graphs as kg_named_graphs
-from evo_agents.hub.server import rankers
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.graph import CLI_SINK, GRAPHS_TRIED
 from evo_agents.hub.server.kg.repository.graph import built_graphs
@@ -128,7 +127,7 @@ async def tool_result(
     ranking when ``explore`` (``evo_agents.kg.rank.explore``): the MCP tool result, an error included. ``state`` is the app's. Raises HTTPException: 404 for a project the caller cannot see,
     403 without a grant on it, 503 when no graph can be fetched, 502 for an artifact whose bytes are not the build's.
     A read across projects (``agent_reads``) passes ``narrow``, which lowers the ceiling to what the run's project
-    lets in (``cross_labels``), and ``whole`` for the data alone, uncut and not reranked (``kg_graph.WholeSession``)."""
+    lets in (``cross_labels``), and ``whole`` for the data alone, uncut (``kg_graph.WholeSession``)."""
     with phase("db"):
         async with held_reads.Reads(state.engine) as reads:  # a transaction only for what the process does not hold
             with phase("db_access"):
@@ -156,11 +155,6 @@ async def tool_result(
                     default = await system_traces.default_graph(await reads.conn(), run_id, access.project_id)
                     if default is not None:  # the graphs its agent uses in its system (uses_kg)
                         arguments, named = {**arguments, "graph": default[0]}, {default[0]: default[1]}
-            found = None  # the rankers of rerank_kg, read in this transaction rather than one of their own
-            if graphs and not whole and tool == "kg_search" and isinstance(arguments.get("query"), str):
-                with phase("db_rankers"):
-                    enabled = await held_reads.plugins(state, reads, access.project_id)
-                    found = await rankers.project_rankers(None, access.name, access.project_id, access.rules, enabled)
     served = getattr(state, "kg_serve", None)  # kg-serve reads the branch: its snapshot is kg-serve's to make
     asked_branch = None
     if served is not None and isinstance(arguments, dict) and "branch" in arguments:
@@ -204,7 +198,7 @@ async def tool_result(
         _trace_later(state.engine, run_id, tool, graph if isinstance(graph, str) else None, result)
     if whole:
         return result
-    return await _reranked_and_noted(state, user, access, arguments, result, found)
+    return await _noted(state, user, result)
 
 
 def _refusal(project: str, arguments: dict, why: str | None, named: dict | None, branch) -> dict | None:
@@ -223,12 +217,10 @@ def _refusal(project: str, arguments: dict, why: str | None, named: dict | None,
     return None
 
 
-async def _reranked_and_noted(state, user: Principal, access, arguments: dict, result: dict, found) -> dict:
-    """``result`` reranked by the plugins' rankers ``found`` (None for none), with what it reveals noted on the
-    audience of ``user``'s run before it goes back, so a memory the agent writes after reading it carries it."""
-    if found is not None:
-        with phase("rerank"):
-            result = await rankers.rerank_kg(state, access, arguments["query"], result, found)  # plugins' rankers
+async def _noted(state, user: Principal, result: dict) -> dict:
+    """``result`` with what it reveals noted on the audience of ``user``'s run before it goes back, so a memory the
+    agent writes after reading it carries it. The plugins' rankers (``rankers``) are not asked: a rerank lowered hit@5
+    and cost half a second (docs/kg-rank-design.md, "Serving under load")."""
     scope = user.scope
     shown = run_audience.revealed(result) if scope is not None else frozenset()
     if scope is not None and shown:

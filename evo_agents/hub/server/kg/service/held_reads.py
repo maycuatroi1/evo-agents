@@ -1,10 +1,10 @@
 """What every kg_* call of the hub reads from Postgres before it answers, kept in the api process's memory between
 calls (plan kg-hub-serve-latency, criterion a2): the caller's grant on the project, the project's kept builds, the
-reader's audience, the project's tuning and the plugins it enabled. Read anew on each call they took 50 to 100 ms of a
+reader's audience and the project's tuning. Read anew on each call they took 50 to 100 ms of a
 call that answers in 20 on the hub; a call that finds them all here opens no transaction (``Reads``).
 
 Each value is a copy of what the database holds: a write to one of the tables it is read from (``ACCESS``,
-``kg_graph_rows.GRAPHS``, ``AUDIENCE``, ``TUNING``, ``PLUGINS``) drops it once the transaction commits, in this process at the commit and in every other api
+``kg_graph_rows.GRAPHS``, ``AUDIENCE``, ``TUNING``) drops it once the transaction commits, in this process at the commit and in every other api
 process through the listener's wake-up (``evo_agents.hub.cache``). While the listener does not listen nothing is kept,
 and a value lives at most ``TTL`` seconds whatever happens, so a write the drops miss (one in raw SQL, or by another
 program) counts within ``TTL`` seconds. A grant taken back, or a member taken out of a chat, thus stops at the next
@@ -21,7 +21,6 @@ from evo_agents.hub import cache
 from evo_agents.hub.kg.serve.graph import BuiltGraph
 from evo_agents.hub.kg.store import rows as kg_graph_rows
 from evo_agents.hub.kg.store import settings as kg_settings
-from evo_agents.hub.plugin import calls as plugin_calls
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.repository.graph import built_graphs
 from evo_agents.hub.server.kg.service.audience import reader_audience
@@ -32,12 +31,12 @@ from evo_agents.hub.server.security import Principal
 from evo_agents.hub.tables import core as tables
 
 TTL = 10.0  # seconds a value is kept at most: the bound on a write the drops miss
-AREA_ACCESS, AREA_AUDIENCE, AREA_TUNING, AREA_PLUGINS = "kg_access", "kg_audience", "kg_tuning", "kg_plugins"
+AREA_ACCESS, AREA_AUDIENCE, AREA_TUNING = "kg_access", "kg_audience", "kg_tuning"
 AREA_GRAPHS = kg_graph_rows.AREA_GRAPHS  # watched where the worker writing a build imports it
 
 # the tables each read selects from (tests.hub.test_kg_audience checks the audience's, with the columns it reads of
-# each table watched by them, against the statements its read executes, tests.hub.test_rankers the plugins' against
-# their query, tests.hub.test_kg_api the access's and the graphs' against theirs)
+# each table watched by them, against the statements its read executes, tests.hub.test_kg_api the access's and the
+# graphs' against theirs)
 ACCESS = (tables.projects, tables.grants, tables.project_sinks)
 AUDIENCE = (
     tables.grants,
@@ -79,18 +78,16 @@ AUDIENCE_KEYED = (
     tables.chat_messages.c.run_id,
 )
 TUNING = (tables.kg_settings, tables.kg_semantic)
-PLUGINS = (tables.plugins, tables.plugin_versions, tables.project_plugins, tables.projects, tables.hub_settings)
 
 cache.watch(AREA_ACCESS, *ACCESS)
 cache.watch(AREA_AUDIENCE, *AUDIENCE, *AUDIENCE_COLUMNS)
 cache.watch(AREA_AUDIENCE, *AUDIENCE_KEYED, inserts=False)
 cache.watch(AREA_TUNING, *TUNING)
-cache.watch(AREA_PLUGINS, *PLUGINS)
 
 
 def held(listener) -> cache.Cache:
     """The cache of these reads of an api process whose listener is ``listener``, made before it starts: in memory
-    whatever ``state.cache`` is on, as an audience is a set and a plugin a row, not JSON."""
+    whatever ``state.cache`` is on, as an audience is a set and a grant a row, not JSON."""
     return cache.Cache(None, listener=listener)
 
 
@@ -172,15 +169,6 @@ async def tuning(state: Any, reads: Reads, project_id: int) -> kg_settings.Tunin
         return await kg_settings.read(await reads.conn(), project_id)
 
     return await _fetch(state, f"{AREA_TUNING}:{project_id}", load)
-
-
-async def plugins(state: Any, reads: Reads, project_id: int) -> list:
-    """``plugin_calls.enabled_plugins(conn, project_id)``, kept per project."""
-
-    async def load():
-        return await plugin_calls.enabled_plugins(await reads.conn(), project_id)
-
-    return await _fetch(state, f"{AREA_PLUGINS}:{project_id}", load)
 
 
 async def _fetch(state: Any, key: str, load):

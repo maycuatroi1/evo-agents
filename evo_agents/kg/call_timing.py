@@ -29,7 +29,7 @@ The phases, in the order a call meets them (each in milliseconds; a phase the ca
   retrieval.
 - ``serve``: with the KG serving process (``evo_agents.hub.server.kg.service.remote``), the round trip to it less the
   phases it timed, which join the call's.
-- ``trace``: a run's call recorded in its system's traces; ``rerank``: the project's plugins' rankers;
+- ``trace``: a run's call recorded in its system's traces;
   ``note``: what a run's call revealed, noted.
 - ``total``: from the request's arrival (or the start of ``timing()`` without one) to the result, before it is
   written as JSON. The route's Server-Timing header adds ``serialise``, which the body cannot hold, and its
