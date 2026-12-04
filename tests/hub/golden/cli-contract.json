@@ -24387,6 +24387,7 @@
           "finish_requested_at",
           "steady_wait",
           "overlap_wait",
+          "network_wait",
           "warning",
           "failure_cause",
           "session_per_step",
@@ -162599,7 +162600,7 @@
                 "$ref": "#/components/schemas/TierChoice"
               },
               "type": "array",
-              "maxItems": 49,
+              "maxItems": 50,
               "title": "Tiers",
               "description": "the kinds to set; the others stay"
             },
