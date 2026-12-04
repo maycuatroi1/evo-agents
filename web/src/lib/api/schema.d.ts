@@ -42150,6 +42150,26 @@ export interface components {
              */
             added: number;
         };
+        /**
+         * RedNetwork
+         * @description A network of a project the worker takes runs for that its daemon's latest probe did not reach.
+         */
+        RedNetwork: {
+            /** Project */
+            project: string;
+            /** Name */
+            name: string;
+            /**
+             * Error
+             * @description why: dns, timeout, refused, no_route, unprobed (a target the probe left out), or as the daemon named it
+             */
+            error: string | null;
+            /**
+             * Probed At
+             * Format: date-time
+             */
+            probed_at: string;
+        };
         /** Registered */
         Registered: {
             /** Name */
@@ -53388,6 +53408,12 @@ export interface components {
              * @default []
              */
             auto_labels: string[];
+            /**
+             * Red Networks
+             * @description the networks its daemon's latest probe did not reach, by project and name; empty when it reached every one, or reports none, as an older daemon
+             * @default []
+             */
+            red_networks: components["schemas"]["RedNetwork"][];
             /**
              * Taints
              * @description its own taints, then its pool's: it takes only the runs that tolerate each, or those pinned to it

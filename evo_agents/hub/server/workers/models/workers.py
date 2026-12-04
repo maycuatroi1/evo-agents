@@ -136,6 +136,17 @@ class WorkerBrowserInstall(BaseModel):
     reason: str | None = Field(description="why it failed or was impossible, as the daemon or the hub said")
 
 
+class RedNetwork(BaseModel):
+    """A network of a project the worker takes runs for that its daemon's latest probe did not reach."""
+
+    project: str
+    name: str
+    error: str | None = Field(
+        description="why: dns, timeout, refused, no_route, unprobed (a target the probe left out), or as the daemon named it"
+    )
+    probed_at: datetime
+
+
 class Worker(BaseModel):
     id: int
     name: str
@@ -165,6 +176,11 @@ class Worker(BaseModel):
         description="the labels the hub gives it from its heartbeat, which a run's selector may ask too: os=, arch=, "
         "runtime=<name> for each runtime it has, feature=browser when it has one, net=<name> for each network of a "
         "project it takes runs for whose every target its daemon reached in a probe at most 5 minutes old",
+    )
+    red_networks: list[RedNetwork] = Field(
+        [],
+        description="the networks its daemon's latest probe did not reach, by project and name; empty when it reached "
+        "every one, or reports none, as an older daemon",
     )
     taints: list[str] = Field(
         [],
