@@ -13,6 +13,7 @@ from evo_agents.cli import main
 from evo_agents.kg import settings as kg_settings
 from evo_agents.kg import strategy
 from evo_agents.kg.bench import run as bench_run
+from evo_agents.kg.graph.scope import GraphScope
 from evo_agents.kg.project import load_project_at
 from evo_agents.kg.rank import ppr
 from evo_agents.kg.visibility import Visibility
@@ -505,6 +506,49 @@ def test_the_array_walk_orders_as_the_loop_and_hides_what_it_hides(monkeypatch):
                 reached += len(set(scores) - {i for i, _ in scored})
     assert reached > 1000  # the walks went beyond their matches
     assert np is not None
+
+
+class _SomeSources(GraphScope):
+    """A named graph that holds some of ``walk_rows``'s nodes, whatever their sources: the walk asks only the scope."""
+
+    def holds_id(self, node_id: str) -> bool:
+        return not node_id.endswith(("3.md", "7.md", "c05", "c11"))
+
+
+def test_the_array_walk_of_a_named_graph_orders_as_the_loop_and_keeps_to_it(monkeypatch):
+    pytest.importorskip("numpy")
+    from evo_agents.kg.snapshot import walk as snapshot_walk
+    from evo_agents.kg.snapshot.core import Snapshot, StoreRows
+
+    nodes, edges = walk_rows()
+    snap = Snapshot.from_stored(StoreRows("sha256:w", nodes, edges, (), {}, ((1, 0), frozenset({"chat:41"}))))
+    questions = walk_questions(snap, count=20)
+    readers = []
+    for clearance, audience in (((1, 0), frozenset({"chat:41"})), ((0, 0), frozenset())):
+        view, scope = snap.view(), _SomeSources("some", {"lumen"})
+        readers.append((view, Visibility(clearance=clearance, audience=audience).asking(scope=scope).reading(view)))
+    fast = {}
+    for r, (view, visibility) in enumerate(readers):
+        assert snapshot_walk.graph_for(view, visibility) is not None
+        for w, walk in enumerate(WALKS):
+            for q, scored in enumerate(questions):
+                fast[r, w, q] = (
+                    ppr.order(view, scored, walk, visibility),
+                    ppr.run(view, dict(ppr._rels(scored)), walk, visibility),
+                )
+    monkeypatch.setattr(snapshot_walk, "_np", None)
+    left_out = 0
+    for r, (view, visibility) in enumerate(readers):
+        for w, walk in enumerate(WALKS):
+            for q, scored in enumerate(questions):
+                order, scores = fast[r, w, q]
+                loop = ppr.run(view, dict(ppr._rels(scored)), walk, visibility)
+                assert same_but_ties(order, ppr.order(view, scored, walk, visibility), loop), (r, w, q)
+                assert scores.keys() == loop.keys(), (r, w, q)
+                assert [scores[k] for k in loop] == pytest.approx([loop[k] for k in loop], abs=ppr.TOL)
+                assert all(visibility.scope.holds_id(i) for i in scores)
+                left_out += sum(not visibility.scope.holds_id(i) for i, _ in scored)
+    assert left_out > 0  # the questions matched nodes the named graph leaves out
 
 
 def test_a_reader_the_arrays_cannot_stand_for_walks_with_the_loop():
