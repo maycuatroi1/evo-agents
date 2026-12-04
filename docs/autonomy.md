@@ -269,6 +269,63 @@ The question shows what the answer is bound to (`This answer holds for head ... 
 opens the gate for another head, nor when the head of the act could not be read. A decision without one, such as a
 decision asked before schema 0184 or one that named no pull request, opens the gate as it did.
 
+## Decisions that do not wait on the owner
+
+A decision nobody answers holds its run, and often the owner's whole night. The project policy has a section
+`decisions` (plan decisions-without-owner-waits) that lets the hub spare the owner the questions that need no one:
+
+```yaml
+decisions:
+  autopilot:
+    after_minutes: 120          # null (the default) leaves the autopilot off
+    categories: [architecture, scope, triage, loop, release]   # the default; question may be added
+  escalate_after_hours: 24      # 1 to 720
+  backup_answerers: [lumen-admin]   # up to 10 logins with a grant on the project
+```
+
+- **Autopilot.** With `decisions.autopilot.after_minutes` set, an open decision of a category in
+  `decisions.autopilot.categories`, unanswered that long, that recommends an option and says it can be undone and how
+  (`reversible` and `undo`), is answered by the hub with the recommended option, in the person's place. The answer
+  reaches the run as a person's would (a parked run resumes). The decision keeps `answered_via: autopilot` and
+  `answered_by: null`, the person asked gets a notice that names `evo-agents hub decision reverse`, and the audit row
+  `decision.answer` ends `by=autopilot` with why. The hub never answers merge, deploy, credential, access,
+  `delete_data`, `live_migration`, `external_send` or `spend_money` (the classes of autonomy), a wait, a decision of
+  its own (`release`, `loop`, `autonomy`), an option that waits, nor a decision of a local session.
+- **Reverse.** The person asked, or anyone who may answer the decision, gives another answer once to what the hub
+  answered (autopilot or a rule): `evo-agents hub decision reverse ID --option KEY`, `--text TEXT` or both
+  (`POST /v1/projects/{project}/decisions/{id}/reverse`). The option the hub chose is refused, as is one that waits. The
+  decision keeps the new answer with `reversed_at`, and the run that goes on from the one that took the hub's answer
+  gets the reversal with the decision's `undo`: in its inbox while it lives, through the run that resumes it when it is
+  parked, or through a follow-up when it ended. A person's own answer stands; only the hub's is reversed.
+- **Reminders and backup answerers.** After `decisions.escalate_after_hours` (24 by default), or when its parked run
+  comes within a day of the reaper's expiry, the hub reminds the person asked and asks each of
+  `decisions.backup_answerers` too: the first answer wins. A backup answers only once the hub reminded them, and never
+  a credential request, whose answer is a secret of the person asked.
+- **Duplicates merge.** No two open decisions of a project ask a person the same thing. A later decision that asks what
+  an open one of the same category asks (a credential request: the same variable of the same person) is kept but merged
+  into the first (`decisions.merged_into`): its run waits on it as on any other, nobody is told of it, and the autopilot
+  and the reminders leave it alone. The answer to the first goes to every run that asked, by the same person through the
+  same channel. If the first ends unanswered, the next one asks the person itself.
+- **Answer rules.** `evo-agents hub decision answer ID --option KEY --as-rule` keeps the answer as a rule of the
+  project: the hub answers each later decision of the same category that asks the same thing with it, at once
+  (`answered_via: rule`, `rule_id` the rule), and the person asked gets a notice naming the rule. A rule is reversed as
+  an answer of the autopilot is. `evo-agents hub decision rules` lists the project's rules (`--dropped` adds the dropped
+  ones); `evo-agents hub decision rules --drop ID` drops one, as the member who set it or an admin of the project. No
+  rule covers the categories the autopilot never answers, a credential request, a merge approval, a wait, an option
+  that waits or a decision of a local session. A rule set on a decision of a run the Loop handed out for a work item
+  closes that work item: the Loop hands out no run for it (reason `out_of_scope`) until the rule is dropped.
+- **On the web.** The Inbox lists the decisions the hub answered in the visitor's place, each with its source
+  (Autopilot, or the rule) and Undo, which offers the other options and reverses with the one chosen. The answer form
+  has a checkbox that keeps the answer as a rule, where a rule may cover it, and the decision page names who answered.
+
+```sh
+evo-agents hub decision list --state answered --project demo
+evo-agents hub decision reverse 42 --option keep --project demo
+evo-agents hub decision answer 43 --option ship --as-rule --project demo
+evo-agents hub decision rules --project demo
+evo-agents hub decision rules --drop 5 --project demo
+```
+
 ## The floors S1 to S5
 
 The floors hold for every principal, at A5 too, and no mode lifts them.
@@ -302,6 +359,9 @@ The web's `/org` page has Stop and Lift buttons, with a confirmation that counts
 | `evo-agents hub autonomy run-reach [--allow agents,workers,curator,releases,answers,runs \| --none] [--json]` | what your runs that run as you reach besides what every run's token reaches; `--allow` replaces the set, `--none` clears it (`docs/credentials.md`, "A run that runs as its owner") |
 | `evo-agents hub autonomy ceiling set --unit <slug> --level A3 --note <text> [--class Kn=mode]... [--environment E]... [--worker W]...` | the next ceiling revision, whole: what it leaves out it drops |
 | `evo-agents hub stop (--login L \| --unit SLUG \| --all) [--reason TEXT] [--lift] [--json]` | the stop S4 of a scope, or `--lift` to lift it |
+| `evo-agents hub decision reverse ID (--option KEY \| --text TEXT)` | reverse the answer the hub gave in your place (autopilot or a rule), once |
+| `evo-agents hub decision answer ID --option KEY --as-rule` | answer a decision and keep the answer as a rule of the project |
+| `evo-agents hub decision rules [--dropped] [--drop ID]` | the project's answer rules, or drop one |
 | `evo-agents worker ask --category merge --pull N [...]` | inside a run: asks a merge decision bound to the head and scope of pull request N, which `gh` reads in the run's directory |
 | `evo-agents worker backup --target WHAT --location WHERE [--made-at ISO] [--restore COMMAND]` | inside a run: records a backup (floor S2); the run's log, the audit row `autonomy.backup` and the run's `backups.jsonl` |
 
