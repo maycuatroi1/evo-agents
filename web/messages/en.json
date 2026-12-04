@@ -12563,6 +12563,8 @@
       "merge_blocked": "{merges, plural, one {# merge request} other {# merge requests}} held for a person",
       "merge_manual": "Merge by hand, then mark merged in the plan: {repos}",
       "merge_manualAny": "Merge its repos by hand, then mark them merged in the plan",
+      "acceptance_gap": "The plan leaves out {criteria}",
+      "acceptance_gapQuestions": "The plan asks {questions, plural, one {# blocking question} other {# blocking questions}}",
       "claim_invalidated": "Its claim was invalidated",
       "claim_retired": "Its claim was retired",
       "goal_paused": "Its goal was paused",

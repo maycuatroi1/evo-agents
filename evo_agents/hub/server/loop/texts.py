@@ -25,6 +25,7 @@ from evo_agents.hub import author, goals, opportunities, problems
 from evo_agents.hub.autonomy.core import AUTO, REPOS
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.autonomy.service.policies import effective_policy
+from evo_agents.hub.server.loop import acceptance_gate
 from evo_agents.hub.server.loop.model import ItemView
 from evo_agents.hub.tables import core as tables
 from evo_agents.hub.tables.areas.srs import code_key
@@ -381,6 +382,34 @@ async def _merged_by_queue(conn: AsyncConnection, project_id: int) -> list[str]:
     return sorted(name for name, entry in (policy.get(REPOS) or {}).items() if entry.get("mode") == AUTO)
 
 
+async def acceptance_lines(conn: AsyncConnection, project_id: int, item: ItemView) -> list[str]:
+    """What an author run of build ``item`` is told of the acceptance criteria of its use cases (plan
+    delivered-means-verified, criterion a3): each by its id (``UC ORD-1 ac2``), but those waived, and that the plan
+    names every id in its acceptance; and the words of the owner who asked for the plan to be written again."""
+    found = await acceptance_gate.wanted(conn, project_id, item)
+    lines: list[str] = []
+    if found:
+        lines += [
+            "",
+            f"The acceptance criteria of the use cases, each by its id {DATA}:",
+            *(f"- {one.ref}: {_line(runs.clip(one.words, 600))}" for one in found),
+            f"Name every id above in the acceptance of the plan, in the criterion it is checked by (as `{found[0].ref}`"
+            "), with a verify that shows it on the environment it is delivered to. A criterion the acceptance leaves "
+            "out or the non-goals name, or an open question marked blocking: true, keeps the plan from its deliver: "
+            "the build waits for the owner of the use case, who has the plan written again or waives the criterion.",
+        ]
+    rewrite = item.detail.get("rewrite")
+    if isinstance(rewrite, dict) and rewrite.get("words"):
+        plan = f"plan {rewrite['plan']}" if rewrite.get("plan") else "the plan"
+        left = ", ".join(str(ref) for ref in rewrite.get("criteria") or []) or "nothing named"
+        lines += [
+            "",
+            f"{rewrite.get('by') or 'The owner'} had {plan} written again: it left out {left}. Revise {plan}, keeping "
+            f"its id, with what they wrote {DATA}: {_line(runs.clip(str(rewrite['words']), PART_BYTES))}",
+        ]
+    return lines
+
+
 async def author_request(conn: AsyncConnection, project_id: int, project: str, item: ItemView) -> str:
     """The request of the author run of build ``item``: one plan for its frame task, each child task a step, and
     what the hub's merge queue asks of the plan when it merges a repo of the project (``merge_queue_lines``)."""
@@ -414,6 +443,7 @@ async def author_request(conn: AsyncConnection, project_id: int, project: str, i
             f"- #{child.number} {child.title} ({child.status}): {_line(runs.clip(child.description_md or '', 600))}"
             for child in children
         ]
+    lines += await acceptance_lines(conn, project_id, item)
     return runs.clip("\n".join(lines), author.MAX_REQUEST_BYTES)
 
 
@@ -481,10 +511,12 @@ async def srs_request(conn: AsyncConnection, project_id: int, project: str, item
     for case in cases:
         version = f" (version {case['version']})" if case.get("version") else ""
         lines.append(f"- {case.get('code')}{version}: {_line(str(case.get('title') or ''))}")
+    lines += await acceptance_lines(conn, project_id, item)
     return runs.clip("\n".join(lines), author.MAX_REQUEST_BYTES)
 
 
 __all__ = [
+    "acceptance_lines",
     "author_request",
     "brainstorm_task",
     "claim_request",

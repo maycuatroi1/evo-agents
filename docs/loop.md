@@ -69,7 +69,7 @@ ever added to. Its kinds are `created`, `ready`, `admitted`, `dispatched`, `wait
 | `queued` | `breaker`, `concurrency`, `rate`, `worker`, `type_refused` (admission held it), or none (ready to hand out) |
 | `running` | none: a run was handed out for it |
 | `watching` | `stable` (a baseline settles), `auto_tasks` (the plugin srs makes the frame task), `split` (@ba splits it), `merge_queue`, `triage` |
-| `waiting_human` | `srs_review`, `srs_finding`, `srs_changes`, `author_question`, `run_decision`, `loop_decision`, `merge_blocked`, `merge_manual` |
+| `waiting_human` | `srs_review`, `srs_finding`, `srs_changes`, `author_question`, `acceptance_gap`, `run_decision`, `loop_decision`, `merge_blocked`, `merge_manual` |
 | `done` | none |
 | `cancelled` | `claim_invalidated`, `claim_retired`, `goal_paused`, `goal_closed`, `loop_off`, `task_closed`, `no_frame_task`, `person`, `dropped`, `manual`; for a core plugin's work item also `plugin_off` (below) |
 
@@ -359,10 +359,31 @@ says so: the queue opens the merge request, runs its pipeline and merges it, so 
 its local tests passing and no step waits for a pipeline, and no step edits CI configuration (`.gitlab-ci.yml`,
 `.github/workflows`) unless the goal is about CI, since gate 3 holds such a change for a person.
 
+### A build keeps every acceptance criterion
+
+The request of a build's author run lists each acceptance criterion of each of its use cases by id, `UC ORD-1 ac2`
+for criterion ac2 of use case `UC ORD-1` at its version (`docs/srs-plugin.md`, `hub srs ac`), but those waived
+already, and asks the plan to name every id in its `acceptance`. When the author run ends done, the hub reads the plan
+the build would deliver (the run's own, or one that covers the build): a criterion its `acceptance` does not name, one
+its `non_goals` name, or an entry of `open_questions` with `blocking: true` keeps the build from its deliver
+(`loop/acceptance_gate.py`). The build waits for a person with `acceptance_gap`; the route of its work items shows the
+plan, the ids it leaves out (`criteria`) and the number of blocking `questions`. The tick asks the owner of the use
+cases a decision of category loop: the plugin srs config's `owners` for the group of their codes, else the owner of the
+goal. The answer takes the owner's words with one of two options:
+
+- `rewrite`: the build is queued again, and a new author run revises the plan with the owner's words and the ids it
+  left out; a plan that covers the build is not taken in its place.
+- `waive`: each id left out is waived for this version with the owner's words as the reason (a waived result, as
+  `hub srs ac waive` writes), the blocking questions of that revision of the plan stand answered, and the build goes on
+  to its deliver at the next tick.
+
+A build whose use cases hold no criterion, and whose plan asks nothing blocking, goes on as before; so does a build
+with no use case.
+
 ## Waiting for a person, triage and the breaker
 
 A work item waits for a person (`waiting_human`) and counts no failure while its run's agent waits for its owner
-(`author_question`, `run_decision`), while the version a `use_case` drafted waits for its review (`srs_review`) or for
+(`author_question`, `run_decision`), while the plan of a build leaves out an acceptance criterion (`acceptance_gap`), while the version a `use_case` drafted waits for its review (`srs_review`) or for
 the settle chat of an open finding of level decide (`srs_finding`), and while a merge request of its plan is blocked
 or paused (`merge_blocked`) or its repo is one the queue does not merge (`merge_manual`), until the plan marks that
 repo `merged` or `not-needed` in its `repos`. A repo on GitHub, or on GitLab in a merge mode other than `auto`, is one

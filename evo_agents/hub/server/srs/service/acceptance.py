@@ -25,7 +25,6 @@ from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal
-from evo_agents.hub.server.srs.models.acceptance import Criterion, criteria
 from evo_agents.hub.server.srs.models.api import (
     SrsAcceptanceClearIn,
     SrsAcceptanceIn,
@@ -41,6 +40,7 @@ from evo_agents.hub.server.srs.repository import acceptance as rows
 from evo_agents.hub.server.srs.repository import store
 from evo_agents.hub.server.srs.repository.store import DocumentRow, Snapshot
 from evo_agents.hub.server.srs.service import reviews
+from evo_agents.hub.srs.acceptance import Criterion, criteria
 
 USE_CASE = "use_case"
 PASSED, FAILED, WAIVED, CLEARED = "passed", "failed", "waived", "cleared"

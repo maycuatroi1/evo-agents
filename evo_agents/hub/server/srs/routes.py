@@ -45,7 +45,6 @@ from evo_agents.hub.server.base.models import PROJECT_NAME
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.errors import ErrorBody, error_response
 from evo_agents.hub.server.security import CurrentUser, Principal
-from evo_agents.hub.server.srs.models.acceptance import CRITERION_ID
 from evo_agents.hub.server.srs.models.api import (
     SrsAcceptanceClearIn,
     SrsAcceptanceIn,
@@ -77,6 +76,7 @@ from evo_agents.hub.server.srs.models.api import (
 from evo_agents.hub.server.srs.models.doc import SrsError
 from evo_agents.hub.server.srs.repository import store
 from evo_agents.hub.server.srs.service import acceptance, reading, writing
+from evo_agents.hub.srs.acceptance import CRITERION_ID
 from evo_agents.hub.tables.areas.srs import FINDING_STATUSES, SLUG
 
 REFUSALS = {code: {"model": ErrorBody} for code in (403, 404, 409, 413, 422)}

@@ -7137,8 +7137,8 @@ def test_0289_keeps_the_requests_to_copy_a_secret_here_and_going_back_drops_the_
 
 def test_0290_keeps_the_results_of_acceptance_criteria_and_going_back_drops_them(hub_db):
     """0290 adds srs_acceptance_results, one row per result of a use case's acceptance criterion, under
-    srs_acceptance_results_check (a passed or failed result carries evidence, a waived one a reason); going back drops
-    it."""
+    srs_acceptance_results_check (a passed or failed result carries evidence, a waived one a reason), and reason
+    acceptance_gap to the checks of loop_items and loop_item_events; going back drops them."""
     move_to(hub_db, "0289")
     assert "srs_acceptance_results" not in tables(hub_db)
     move_to(hub_db, "0290")
@@ -7147,6 +7147,10 @@ def test_0290_keeps_the_results_of_acceptance_criteria_and_going_back_drops_them
     )
     check = _constraint(hub_db, "srs_acceptance_results_check")
     assert "jsonb_array_length" in check and "waived" in check
+    for name in ("loop_items_check", "loop_item_events_check"):
+        assert "acceptance_gap" in _constraint(hub_db, name) and "author_question" in _constraint(hub_db, name)
     move_to(hub_db, "0289", down=True)
     assert "srs_acceptance_results" not in tables(hub_db)
+    for name in ("loop_items_check", "loop_item_events_check"):
+        assert "acceptance_gap" not in _constraint(hub_db, name) and "author_question" in _constraint(hub_db, name)
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0290") :]
