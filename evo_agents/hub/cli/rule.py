@@ -3,7 +3,8 @@
 
 ``list`` prints your personal rules and the rules of the project (``--project``, else the harness around the current
 directory, else none), active first; ``--scope`` and ``--status`` keep one of each. ``show CODE`` prints a rule
-(R-<number>) with its revisions and its newest recurrences. ``set`` makes a rule, active unless ``--proposed``: its
+(R-<number>) with its revisions, its newest recurrences and the runs that loaded it or cut it for the budget of their
+block of rules (``evo_agents.hub.server.context_rules``). ``set`` makes a rule, active unless ``--proposed``: its
 ``--content``, or ``--from-memory NAME``, a feedback memory of yours whose body becomes the content and which the rule
 keeps a link to (``--memory-location`` when the name alone names several); its ``--scope`` is personal, project or
 repo:NAME[:PATH], personal by default for ``--from-memory`` and project otherwise. ``set CODE`` writes a rule's next
@@ -142,9 +143,11 @@ class RuleList(HubCommand):
 
 class RuleShow(HubCommand):
     name = "show"
-    help = "a rule, with its revisions and its newest recurrences"
+    help = "a rule, with its revisions, its newest recurrences and the runs that loaded it"
     arguments = (CODE,)
-    output = returns_object(*RULE_KEYS, "revisions", "recurrence_list", schema="RuleShown")
+    output = returns_object(
+        *RULE_KEYS, "revisions", "recurrence_list", "loads", "cuts", "load_list", schema="RuleShown"
+    )
 
     def run(self, ctx: HubContext) -> Result:
         item = Rules.of(ctx).get(ctx.args.code)
@@ -156,6 +159,7 @@ class RuleShow(HubCommand):
             f"  source: {source}",
             f"  author: {item['author']}",
             f"  recurrences: {item['recurrences']}",
+            f"  runs: {item.get('loads', 0)} loaded it, {item.get('cuts', 0)} cut it for their block's budget",
             f"  label: {json.dumps(item['label'], sort_keys=True)}",
             *(f"  {line}" for line in item["content"].splitlines()),
         ]
@@ -181,6 +185,12 @@ class RuleShow(HubCommand):
         ]
         if recurrences:
             views += [Text("Recurrences:"), Table(("NUMBER", "WHEN (UTC)", "SOURCE", "EVIDENCE"), recurrences)]
+        loads = [
+            (entry["run_id"], entry["project"], entry["revision"], entry["outcome"], when(entry["loaded_at"]))
+            for entry in item.get("load_list", [])
+        ]
+        if loads:
+            views += [Text("Runs:"), Table(("RUN", "PROJECT", "REVISION", "OUTCOME", "WHEN (UTC)"), loads)]
         return Result(item, Views(*views))
 
 

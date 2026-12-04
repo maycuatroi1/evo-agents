@@ -19,6 +19,7 @@ from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.rules import repository
 from evo_agents.hub.server.rules.models import (
     Rule,
+    RuleLoad,
     RuleNew,
     RuleRecurrence,
     RuleRevision,
@@ -156,7 +157,34 @@ async def shown(conn: AsyncConnection, user: Principal, ref: str, sink: str | No
         RuleRecurrence(**recurrence._mapping)
         for recurrence in await repository.recurrences_of(conn, row.id, rules.SHOWN_RECURRENCES)
     ]
-    return RuleShown(**view(row).model_dump(), revisions=history[::-1], recurrence_list=recurrences)
+    counts = await repository.load_counts(conn, row.id)
+    loads = [RuleLoad(**load._mapping) for load in await repository.loads_of(conn, row.id, rules.SHOWN_LOADS)]
+    return RuleShown(
+        **view(row).model_dump(),
+        revisions=history[::-1],
+        recurrence_list=recurrences,
+        loads=counts.get(rules.LOADED, 0),
+        cuts=counts.get(rules.CUT, 0),
+        load_list=loads,
+    )
+
+
+async def active_in_scope(conn: AsyncConnection, owner_id: int | None, project_id: int | None, repos: set[str]):
+    """The active rules a run or a session reaches, at their newest revision: the personal ones of ``owner_id``, and
+    of project ``project_id`` those of the project and those of a repo in ``repos``; in no order. The caller checks
+    the labels."""
+    rows = await repository.listed(conn, owner_id=owner_id, project_id=project_id, status=rules.ACTIVE)
+    return [row for row in rows if row.scope != rules.REPO or row.repo in repos]
+
+
+async def record_loads(conn: AsyncConnection, run_id: int, loaded: list, cut: list) -> None:
+    """Record, for run ``run_id``, the rules its block holds (``loaded``) and those its budget left out (``cut``)."""
+    rows = [
+        {"rule_id": row.id, "revision": row.revision, "outcome": outcome}
+        for outcome, held in ((rules.LOADED, loaded), (rules.CUT, cut))
+        for row in held
+    ]
+    await repository.record_loads(conn, run_id, rows)
 
 
 # Writing

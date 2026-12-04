@@ -69,10 +69,27 @@ class RuleRecurrence(BaseModel):
     created_at: datetime
 
 
+class RuleLoad(BaseModel):
+    """A run whose prompt the block of active rules was built for, and what it did with the rule."""
+
+    run_id: int
+    project: str
+    revision: int = Field(description="the revision of the rule it read")
+    outcome: Literal[rules.LOAD_OUTCOMES] = Field(  # pyright: ignore[reportInvalidTypeForm]
+        description="loaded: in the run's prompt; cut: left out because the block's budget was spent"
+    )
+    loaded_at: datetime
+
+
 class RuleShown(Rule):
     revisions: list[RuleRevision] = Field(description="every revision, the newest first")
     recurrence_list: list[RuleRecurrence] = Field(
         description=f"the newest {rules.SHOWN_RECURRENCES} recurrences, the newest first"
+    )
+    loads: int = Field(0, description="how many runs had it in their prompt")
+    cuts: int = Field(0, description="how many runs left it out because the block's budget was spent")
+    load_list: list[RuleLoad] = Field(
+        default_factory=list, description=f"the newest {rules.SHOWN_LOADS} loads and cuts, the newest first"
     )
 
 

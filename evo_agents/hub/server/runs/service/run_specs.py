@@ -328,11 +328,13 @@ async def run_spec(conn: AsyncConnection, run_id: int, features: tuple[str, ...]
         verify = runs.verify_of(step)
         criteria = [key for key, _ in proofs.criteria(plan, step)] or None
     from evo_agents.hub.server.context_answers import with_answers
+    from evo_agents.hub.server.context_rules import with_rules
     from evo_agents.hub.server.memories.service.upkeep import with_index  # it reads memories through their package
 
     if view.follow_up == "fresh" and view.resume_of_run_id is not None:
         prompt = await _follow_up_brief(conn, view.resume_of_run_id) + "\n\n" + prompt
     if view.kind != "command":  # a command run has no agent to read a prompt
+        prompt = await with_rules(conn, run_id, prompt)  # the active rules of its scope, unless the policy says not
         prompt = await with_answers(
             conn, run_id, prompt
         )  # the confirmed answers that match the run, when the policy says

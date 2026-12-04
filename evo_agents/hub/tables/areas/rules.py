@@ -12,11 +12,26 @@ note, who wrote it and when. A rule is its newest revision (``rules.revision``).
 
 rule_recurrences holds each time a correction said an active rule again, numbered within the rule: the words of the
 correction as evidence, where they were read and who recorded it (NULL for the hub itself).
+
+rule_loads (0287) holds, for each run whose prompt got the block of active rules, each rule of its scope: the revision
+read and whether it was ``loaded`` or ``cut`` by the block's budget (``evo_agents.hub.server.context_rules``), once per
+run and rule.
 """
 
 from __future__ import annotations
 
-from sqlalchemy import BigInteger, Column, Index, Integer, MetaData, PrimaryKeyConstraint, Table, Text
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    Column,
+    Index,
+    Integer,
+    MetaData,
+    PrimaryKeyConstraint,
+    Table,
+    Text,
+    column,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 
 from evo_agents.hub.tables.columns import fkey, id_column, stamp
@@ -79,3 +94,26 @@ def rule_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         PrimaryKeyConstraint("rule_id", "number", name="rule_recurrences_pkey"),
     )
     return rules, revisions, recurrences
+
+
+OUTCOMES = ("loaded", "cut")  # evo_agents.hub.rules.LOAD_OUTCOMES
+
+
+def loads_table(metadata: MetaData) -> Table:
+    """rule_loads, added to ``metadata`` (0287)."""
+    name = "rule_loads"
+    loads = Table(
+        name,
+        metadata,
+        Column("run_id", BigInteger, nullable=False),
+        Column("rule_id", BigInteger, nullable=False),
+        Column("revision", Integer, nullable=False),
+        Column("outcome", Text, nullable=False),
+        stamp("loaded_at"),
+        fkey(name, "run_id", "runs", ondelete="CASCADE"),
+        fkey(name, "rule_id", "rules", ondelete="CASCADE"),
+        PrimaryKeyConstraint("run_id", "rule_id", name=f"{name}_pkey"),
+        CheckConstraint(column("outcome").in_(OUTCOMES), name=f"{name}_outcome_check"),
+    )
+    Index(f"{name}_rule_idx", loads.c.rule_id, loads.c.loaded_at)
+    return loads

@@ -50,8 +50,11 @@ def test_rule_commands_are_in_the_contract():
 # On the hub
 
 if pg.DSN:
-    from sqlalchemy import select
+    from datetime import timedelta
 
+    from sqlalchemy import func, insert, select
+
+    from evo_agents.hub.server.runs.service import run_specs
     from evo_agents.hub.tables import core as tables
     from tests.hub import live
     from tests.hub.test_autonomy_policy import hub  # noqa: F401 (hub is a fixture)
@@ -151,3 +154,122 @@ def test_a_personal_rule_is_its_owners_alone_and_one_made_from_a_feedback_memory
         hub_db, select(tables.memories.c.type, tables.memories.c.body).where(tables.memories.c.id == made["memory_id"])
     )
     assert tuple(body[0]) == ("feedback", FEEDBACK)
+
+
+# In the prompt of every run (criteria a2, a3)
+
+
+def _worker(hub) -> int:
+    host = {"hostname": "studio.local", "os": "darwin", "arch": "arm64", "agent_version": "0.4.0"}
+    body = {"name": "studio", "projects": [PROJECT], "slots": 2, **host}
+    return _ok(hub.client.post("/v1/workers", json=body, headers=hub.headers["alice"]))["worker"]["id"]
+
+
+def _run(hub, hub_db, who: str, repo: str, kind: str = "author") -> int:
+    """A run of the project dispatched by ``who``, that works in ``repo``, leased by a worker of alice."""
+    runs, projects, users = tables.runs, tables.projects, tables.users
+    if not hasattr(hub, "worker"):
+        hub.worker = _worker(hub)
+    row = {
+        "project_id": select(projects.c.id).where(projects.c.name == PROJECT).scalar_subquery(),
+        "dispatched_by": select(users.c.id).where(users.c.login == who).scalar_subquery(),
+        "kind": kind,
+        "requested_runtime": "claude-code",
+        "runtime": "claude-code",
+        "mode": "headless",
+        "approval": "auto",
+        "timeout_s": 3600,
+        "state": "leased",
+        "worker_id": hub.worker,
+        "leased_at": func.now(),
+        "lease_expires_at": func.now() + timedelta(minutes=5),
+        "repos": [{"repo": repo, "base": "main"}],
+        "request": "Note what matters.",
+    }
+    return live.sql(hub_db, insert(runs).values(row).returning(runs.c.id))[0][0]
+
+
+def _prompt(hub, run_id: int) -> str:
+    async def spec(engine):
+        async with engine.begin() as conn:
+            return (await run_specs.run_spec(conn, run_id)).prompt
+
+    return hub.client.portal.call(spec, hub.client.app.state.engine)
+
+
+def _loads(hub_db) -> list[tuple]:
+    loads = tables.rule_loads
+    return live.sql(hub_db, select(loads.c.run_id, loads.c.rule_id, loads.c.outcome).order_by(loads.c.run_id))
+
+
+def _context(hub, **context) -> None:
+    put = hub.client.put(
+        f"/v1/projects/{PROJECT}/policy", json={"policy": {"context": context}}, headers=hub.headers["owner"]
+    )
+    assert put.status_code == 200, put.text
+
+
+@needs_pg
+def test_project_rule_reaches_runs_of_every_member(hub, hub_db):
+    shop, site = "northwind-shop", "northwind-site"
+    project = _ok(_make(hub, "alice", scope="project", project=PROJECT, content="Run the tests a change touches."))
+    repo = _ok(
+        _make(hub, "alice", scope="repo", repo=shop, path="src/api", project=PROJECT, content="Keep the API versioned.")
+    )
+    own = _ok(_make(hub, "owner", scope="personal", content="Answer in short sentences."))
+    _ok(_make(hub, "alice", scope="project", project=PROJECT, content="Never shown.", status="proposed"))
+    runs = {who: _run(hub, hub_db, who, shop if who != "reader" else site) for who in ("owner", "alice", "reader")}
+    prompts = {who: _prompt(hub, run_id) for who, run_id in runs.items()}
+    for who, text in prompts.items():
+        rules_part = text.partition("\n# Rules\n")[2]
+        assert f"- {project['code']} (project): Run the tests a change touches." in rules_part, who
+        assert ("Keep the API versioned." in rules_part) is (who != "reader"), who
+        assert ("Answer in short sentences." in rules_part) is (who == "owner"), who
+        assert "Never shown." not in text
+    assert f"- {repo['code']} (repo:{shop}:src/api): Keep the API versioned." in prompts["alice"]
+    assert (
+        prompts["owner"].index(own["code"])
+        < prompts["owner"].index(repo["code"])
+        < prompts["owner"].index(project["code"])
+    )  # personal, then repo, then project
+    # each load is recorded once per run, and read with rule show
+    _prompt(hub, runs["alice"])
+    number = rules.number_of(project["code"])
+    assert [(run, outcome) for run, rule, outcome in _loads(hub_db) if rule == number] == [
+        (runs[who], "loaded") for who in ("owner", "alice", "reader")
+    ]
+    shown = _ok(hub.client.get(f"/v1/rules/{project['code']}", headers=hub.headers["reader"]))
+    assert (shown["loads"], shown["cuts"]) == (3, 0)
+    assert sorted(load["run_id"] for load in shown["load_list"]) == sorted(runs.values())
+    assert {load["outcome"] for load in shown["load_list"]} == {"loaded"}
+    # a rule its budget leaves out is recorded as cut
+    long = [
+        _ok(_make(hub, "alice", scope="project", project=PROJECT, content=f"{letter} " * 1500))["code"]
+        for letter in "xyz"
+    ]
+    later = _run(hub, hub_db, "alice", site)
+    text = _prompt(hub, later)
+    assert len(text.partition("\n# Rules\n")[2].encode()) <= rules.BLOCK_BYTES
+    outcomes = {rule: outcome for run, rule, outcome in _loads(hub_db) if run == later}
+    assert sorted(outcomes[rules.number_of(code)] for code in long) == ["cut", "loaded", "loaded"]
+    cut = next(code for code in long if outcomes[rules.number_of(code)] == "cut")
+    assert _ok(hub.client.get(f"/v1/rules/{cut}", headers=hub.headers["alice"]))["cuts"] == 1
+
+
+@needs_pg
+def test_rules_load_with_context_answers_off(hub, hub_db):
+    made = _ok(_make(hub, "alice", scope="project", project=PROJECT, content="Run the tests a change touches."))
+    shown = _ok(hub.client.get(f"/v1/projects/{PROJECT}/policy", headers=hub.headers["owner"]))
+    assert shown["effective"]["context"] == {"answers": False, "rules": True}
+    run_id = _run(hub, hub_db, "alice", "northwind-shop")
+    on = _prompt(hub, run_id)
+    assert f"{made['code']} (project)" in on and "# Confirmed answers" not in on
+    _context(hub, rules=False)
+    off = _prompt(hub, run_id)
+    assert "# Rules" not in off and on.startswith(off.rstrip("\n"))
+    _context(hub, rules=True, answers=True)
+    assert _prompt(hub, run_id) == on  # no answer to confirm: the rules block alone, as before
+    # a command runs no agent: no rules in it
+    command = _run(hub, hub_db, "alice", "northwind-shop", kind="command")
+    assert "# Rules" not in _prompt(hub, command)
+    assert {row[0] for row in _loads(hub_db)} == {run_id}

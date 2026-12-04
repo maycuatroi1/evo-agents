@@ -210,6 +210,7 @@ TABLES |= {"secret_scrubs"}  # migration 0285
 TABLES |= {"secret_transfers"}  # migration 0289
 TABLES |= {"project_networks"}  # migration 0290
 TABLES |= {"rules", "rule_revisions", "rule_recurrences"}  # migration 0285
+TABLES |= {"rule_loads"}  # migration 0287
 ALL = revisions()  # every revision the package ships, in order
 HEAD = ALL[-1]
 # The catalogs the tests read, as much of each as they use.
@@ -302,6 +303,8 @@ def plugin_tables(db, *names: str) -> SimpleNamespace:
 
 def test_a_fresh_database_gets_the_two_hundred_and_seventy_five_tables(hub_db):
     assert len(TABLES) == 275  # the name of this test counts them: a new table renames it
+def test_a_fresh_database_gets_the_two_hundred_and_seventy_six_tables(hub_db):
+    assert len(TABLES) == 276  # the name of this test counts them: a new table renames it
     result = migrate(hub_db.dsn)
     assert result.before == ()
     assert result.applied == ALL and result.after == (head_revision(),) == (HEAD,)
@@ -7185,7 +7188,9 @@ def test_0285_keeps_rules_of_a_person_a_project_or_a_repo_and_going_back_drops_t
         )
         row = {"revision": 1, "content": "Write PR text in English", "label": {}, "created_by": ids["user"]}
         conn.execute(insert(revisions).values(rule_id=repo, status="active", **row))
-        conn.execute(insert(recurrences).values(rule_id=repo, number=1, evidence="again, English please", source="chat"))
+        conn.execute(
+            insert(recurrences).values(rule_id=repo, number=1, evidence="again, English please", source="chat")
+        )
     for wrong in (
         {"scope": "personal", "project_id": ids["project"], "owner_id": ids["user"]},  # a person's and a project's
         {"scope": "project", "project_id": ids["project"], "repo": "lumen-api"},  # a repo outside scope repo
@@ -7225,3 +7230,32 @@ def test_0286_lets_a_guarded_repo_declare_its_language_and_evo_agents_declares_e
     move_to(hub_db, "0285", down=True)
     assert "language" not in columns(hub_db, "guard_targets")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0286") :]
+
+
+def test_0287_records_the_rules_a_run_loaded_or_cut_and_going_back_drops_them(hub_db):
+    """0287 adds rule_loads: one row per run and rule, loaded or cut, gone with its run or its rule; going back drops
+    it."""
+    move_to(hub_db, "0286")
+    assert columns(hub_db, "rule_loads") == set()
+    t = hub_tables
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+        made = {"source": "manual", "revision": 1, "created_by": ids["user"]}
+        rule = one(
+            conn, insert(t.rules).values(scope="project", project_id=ids["project"], **made).returning(t.rules.c.id)
+        )
+        run_id = one(conn, _command_run(ids))
+    move_to(hub_db, "0287")
+    loads = t.rule_loads
+    with live.connect(hub_db) as conn:
+        conn.execute(insert(loads).values(run_id=run_id, rule_id=rule, revision=1, outcome="loaded"))
+    with live.connect(hub_db) as conn, pytest.raises(errors.UniqueViolation):
+        conn.execute(insert(loads).values(run_id=run_id, rule_id=rule, revision=1, outcome="cut"))
+    with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+        conn.execute(update(loads).values(outcome="skipped"))
+    with live.connect(hub_db) as conn:
+        conn.execute(delete(t.runs).where(t.runs.c.id == run_id))
+    assert query(hub_db, select(func.count()).select_from(loads)) == [(0,)]
+    move_to(hub_db, "0286", down=True)
+    assert "rule_loads" not in tables(hub_db)
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0287") :]

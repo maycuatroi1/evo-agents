@@ -851,3 +851,57 @@ def live_project() -> dict:
         "repos": [{"name": "app", "path": "app"}],
         "harness": {"name": "demo", "workspace": "~/ws", "path": "demo-harness"},
     }
+
+
+@needs_pg
+def test_session_start_carries_rules(hub_db, tmp_path):
+    with live.running_hub(hub_db, tmp_path, EVO_HUB_ADMINS=live.ADMIN) as served:
+        tokens = {login: live.insert_token(hub_db, login) for login in (live.ADMIN, "alice")}
+        admin = hub_client.Hub(served.url, tokens[live.ADMIN])
+        admin.call("PUT", "/v1/projects/demo", live_project())
+        admin.call("PUT", "/v1/admin/projects/demo/grants/alice", {"role": "writer", "max_level": "internal"})
+        alice = hub_client.Hub(served.url, tokens["alice"])
+        mine = alice.call("POST", "/v1/rules", {"scope": "personal", "content": "Answer in short sentences."})
+        theirs = alice.call("POST", "/v1/rules", {"scope": "project", "project": "demo", "content": "Run the tests."})
+        alice.call("POST", "/v1/rules", {"scope": "repo", "project": "demo", "repo": "app", "content": "Not here."})
+        admin.call("POST", "/v1/rules", {"scope": "personal", "content": "The admin's own."})
+        home, root = machine(tmp_path, "laptop", served.url, "alice", tokens["alice"])
+        elsewhere = tmp_path / "laptop" / "ws" / "scratch"  # a project other than where the rules were written
+        elsewhere.mkdir(parents=True)
+
+        started = hook_cli("session-start", home, root)
+        told = context_of(started.stdout)
+        assert (started.returncode, started.stderr) == (0, "")
+        line, _, block = told["context"].partition("\n\n")
+        assert "2 rules loaded" in line and told["message"] is None
+        assert block.startswith("# Rules\n")
+        assert f"- {mine['code']} (personal): Answer in short sentences." in block
+        assert f"- {theirs['code']} (project): Run the tests." in block
+        assert "Not here." not in block and "The admin's own." not in block
+        assert block.index(mine["code"]) < block.index(theirs["code"])
+
+        away = hook_cli("session-start", home, elsewhere)
+        block = context_of(away.stdout)["context"].partition("\n\n")[2]
+        assert mine["code"] in block and theirs["code"] not in block
+
+        # Codex runs the same hook, from the session's directory, with no CLAUDE_PROJECT_DIR
+        env = pg.clean_env(HOME=str(home), CODEX_HOME=str(home / ".codex"))
+        for variable in HOST_VARIABLES:
+            if variable != "CODEX_HOME":
+                env.pop(variable, None)
+        payload = {
+            "session_id": "0b5e7a52-4c1e-4b8e-9d55-2f3c1a7e9b11",
+            "cwd": str(root),
+            "hook_event_name": "SessionStart",
+        }
+        codex = subprocess.run(
+            [sys.executable, "-m", "evo_agents", "hub", "hook", "session-start"],
+            env=env,
+            input=json.dumps(payload),
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert (codex.returncode, codex.stderr) == (0, "")
+        assert context_of(codex.stdout)["context"].partition("\n\n")[2] == told["context"].partition("\n\n")[2]
+    assert tokens["alice"] not in started.stdout + away.stdout + codex.stdout
