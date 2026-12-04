@@ -485,7 +485,9 @@ Shared pieces built on them:
   never explains what the feature is or how it works: the page, its controls and the first object made show that. The
   same holds everywhere: no subtitle, section description, dialog description or field hint that restates the
   title, the label or what the control plainly does. A hint stays when it carries a constraint (format, range, limit),
-  a consequence (shown once, cannot be undone, audited) or a security fact. No results (`NoResults`) lists the filters in use as tags ("State: Done", "Search: deploy") and
+  a consequence (shown once, cannot be undone, audited) or a security fact. `pnpm lint` holds this for `messages/en.json`
+  (`eslint/copy.mjs`): a key that names a description, subtitle, hint or intro must be in `eslint/copy-baseline.json`,
+  whose `frozen` list only shrinks, or under its `carries` with the kind of fact it keeps and why. No results (`NoResults`) lists the filters in use as tags ("State: Done", "Search: deploy") and
   offers Clear filters.
 - `components/data/data-card.tsx` and `data-table.tsx`: a list is one card (`DataCard`, `border`, `shadow-raised`):
   the toolbar on top, then the table, or the no-results, empty or loading state in its place, then the pager as its
