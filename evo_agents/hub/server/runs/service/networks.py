@@ -16,6 +16,8 @@ to its selector, so only a worker whose daemon reaches each of them takes it (``
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -152,6 +154,15 @@ async def reaching(conn: AsyncConnection, profile_id: int | None, selector) -> d
     home = await _home(conn, profile_id)
     rows = [] if home is None else await agent_placement.ready_nodes(conn, home)
     return reach(rows, names)
+
+
+def reached(networks, name: str, since: datetime, now: datetime | None = None) -> bool:
+    """Whether the worker of ``networks`` (``workers.networks``) reaches network ``name`` (it holds net=<name>) in
+    probes made after ``since``: a wait for it asked then wakes on a probe that came after it, not one before."""
+    if label(name) not in worker_placement.network_labels(networks, now):
+        return False
+    probes = [n for n in networks or () if isinstance(n, dict) and n.get("name") == name]
+    return all((at := worker_placement.probed_at(n)) is not None and at > since for n in probes)
 
 
 def wait_text(found: dict[str, list[str]]) -> str | None:

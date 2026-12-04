@@ -328,6 +328,13 @@ NETWORK_ERRORS = ("dns", "timeout", "refused", "no_route")  # why a probe of a t
 MAX_NETWORK_TARGETS = 20  # the targets of one network
 MAX_PROJECT_NETWORKS = 50  # the networks of one project
 MAX_PROBED_NETWORKS = 200  # the networks one heartbeat reports, or one answer asks to probe
+# A wait for a network (`evo-agents worker wait --network NAME`, ``runs.service.run_waits``): its wake_on kind, which no
+# hub event has; it wakes when the run's worker reaches the network again, and once it has waited
+# NETWORK_HANDOVER_SECONDS, another ready node of the run's pool that reaches it takes the work over: the run is
+# cancelled with cancel_reason NETWORK_UNREACHABLE and the rest of its work queued again with the same selector.
+NETWORK_WAIT = "network"
+NETWORK_HANDOVER_SECONDS = 3600
+NETWORK_UNREACHABLE = "network_unreachable"
 Runtime = Literal["claude-code", "opencode", "codex"]
 RUNTIMES: tuple[str, ...] = get_args(Runtime)  # the runtimes of the core; a plugin's is <plugin>/<name>
 # A runtime's name, any included: one of RUNTIMES, or a plugin's <plugin>/<name> (evo_agents.plugins.runtimes). The hub

@@ -41,6 +41,14 @@ the same pass parks it right after (``runs.service.reaper.park_waiting``), and n
 and #1582 stayed parked on no open decision, the answer untaken. ``resume_answered``, right after the parking, resumes
 each parked run with no open decision and a message of its inbox no worker took, and moves those messages to the run
 that resumes it; an owner's answer given just before the run parked is taken the same way.
+
+A wait for a network (``network``, `evo-agents worker wait --network NAME`, plan workers-know-their-networks) names a
+network of the project the run's worker does not reach; it wakes on no event. ``wake_network_waits``, on each pass of
+the reaper, wakes it once that worker reaches the network again in a probe made after the wait was asked, so the run
+resumes on the same worker in its session; once it has waited ``runs.NETWORK_HANDOVER_SECONDS`` with its run parked,
+another ready node of the run's pool that reaches the network takes the work over: the run is cancelled with
+cancel_reason network_unreachable and its next attempt queued unpinned with the same selector. With no such node it
+keeps waiting, and its dispatcher gets one notice naming the network.
 """
 
 from __future__ import annotations

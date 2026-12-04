@@ -83,6 +83,57 @@ async def open_waits(conn: AsyncConnection, batch: int) -> list:
     return list((await conn.execute(query)).all())
 
 
+async def open_network_waits(conn: AsyncConnection, batch: int) -> list:
+    """The open waits for a network (wake_on kind ``runs.NETWORK_WAIT``), at most ``batch``, oldest first, each with
+    its run (id, state, agent profile, dispatcher) and the name and kept probes (``workers.networks``) of the worker
+    it waits on."""
+    d, r, w = tables.decisions, tables.runs, tables.workers
+    query = (
+        select(
+            d.c.id,
+            d.c.project_id,
+            d.c.plan_id,
+            d.c.question,
+            d.c.asked_at,
+            d.c.wake_on,
+            r.c.id.label("run_id"),
+            r.c.state.label("run_state"),
+            r.c.profile_id,
+            r.c.dispatched_by,
+            w.c.name.label("worker"),
+            w.c.networks,
+        )
+        .join_from(d, r, r.c.id == d.c.run_id)
+        .join(w, w.c.id == d.c.wake_on["worker_id"].as_integer())
+        .where(
+            d.c.category == runs.WAIT_DECISION_CATEGORY,
+            d.c.state == "open",
+            d.c.wake_on["kind"].as_string() == runs.NETWORK_WAIT,
+        )
+        .order_by(d.c.asked_at, d.c.id)
+        .limit(batch)
+    )
+    return list((await conn.execute(query)).all())
+
+
+async def mark_notified(conn: AsyncConnection, decision_id: int) -> bool:
+    """Mark network wait ``decision_id`` as told to its dispatcher; False when it was already."""
+    d = tables.decisions
+    told = d.c.wake_on["notified"].as_boolean().is_(True)
+    marked = await conn.execute(
+        update(d)
+        .values(wake_on=d.c.wake_on.op("||")(func.jsonb_build_object("notified", True)))
+        .where(d.c.id == decision_id, ~func.coalesce(told, False))
+    )
+    return bool(marked.rowcount)
+
+
+async def unpin(conn: AsyncConnection, run_id: int) -> None:
+    """Pin queued run ``run_id`` to no worker."""
+    r = tables.runs
+    await conn.execute(update(r).values(pinned_worker_id=None).where(r.c.id == run_id))
+
+
 def _stranded():
     r, d, i = tables.runs, tables.decisions, tables.run_inbox
     return (
