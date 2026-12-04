@@ -13801,7 +13801,96 @@
     "notices": {
       "title": "Notices",
       "description": "Off, a kind of notice reaches you nowhere, the Inbox included. The questions of your runs always reach you."
+    },
+    "channels": {
+      "title": "Chat channels",
+      "name": {
+        "telegram": "Telegram"
+      },
+      "choice": {
+        "default": "Suggested: {tier}",
+        "now": "Send now",
+        "digest": "In the digest",
+        "off": "Not sent here"
+      },
+      "group": {
+        "now": "{count, plural, one {# kind sent now} other {# kinds sent now}}",
+        "digest": "{count, plural, one {# kind in the digest} other {# kinds in the digest}}",
+        "off": "{count, plural, one {# kind not sent here} other {# kinds not sent here}}"
+      },
+      "recent": "{count, plural, one {# in 10 days} other {# in 10 days}}",
+      "reset": "Back to suggested",
+      "back": "suggested",
+      "saved": "{channel}, {kind}: {tier}",
+      "failed": "Couldn't change {kind} on {channel}",
+      "resetDone": "{channel}: back to the suggested tiers",
+      "resetFailed": "Couldn't reset {channel}"
+    },
+    "digest": {
+      "title": "Digest and quiet hours of channels",
+      "times": "Digest times",
+      "timeN": "Digest time {n}",
+      "add": "Add a time",
+      "remove": "Remove {time}",
+      "save": "Save",
+      "saving": "Saving",
+      "discard": "Discard",
+      "saved": "Digest times saved",
+      "refused": "The hub did not take these times.",
+      "problem": {
+        "time": "Enter each time as HH:MM, such as 08:30.",
+        "twice": "Each time may appear once.",
+        "none": "Keep at least one time."
+      },
+      "skipWeekend": "No digest on Saturday and Sunday",
+      "weekendSkipped": "No digest on weekends",
+      "weekendSent": "Digest on weekends too",
+      "coalesce": "Send notices of one piece of work as one message",
+      "coalesceWait": "They wait up to 10 minutes to go together.",
+      "coalesceOn": "Notices of one piece of work go together",
+      "coalesceOff": "Notices go one by one",
+      "quietChannels": "Quiet hours hold",
+      "push": "Push",
+      "quietOn": "Quiet hours hold {channel}",
+      "quietOff": "Quiet hours no longer hold {channel}",
+      "failed": "Couldn't save this setting"
+    },
+    "watch": {
+      "label": "Work you only watch",
+      "choice": {
+        "mine": "Inbox only",
+        "all": "Channels as well"
+      },
+      "saved": "Work you only watch: {watch}",
+      "failed": "Couldn't change what reaches you for work you watch"
+    },
+    "projects": {
+      "title": "Projects on chat channels",
+      "defaults": "Project defaults",
+      "on": "{project} reaches your chat channels",
+      "off": "{project} stays out of your chat channels",
+      "failed": "Couldn't change {project}"
     }
+  },
+  "notificationDefaults": {
+    "meta": "Notification defaults of {project}",
+    "title": "Notification defaults",
+    "choice": {
+      "default": "Suggested: {tier}",
+      "now": "Send now",
+      "digest": "In the digest",
+      "off": "Not sent here"
+    },
+    "group": {
+      "now": "{count, plural, one {# kind sent now} other {# kinds sent now}}",
+      "digest": "{count, plural, one {# kind in the digest} other {# kinds in the digest}}",
+      "off": "{count, plural, one {# kind not sent here} other {# kinds not sent here}}"
+    },
+    "back": "the hub's suggestion",
+    "saved": "{channel}, {kind}: {tier}",
+    "failed": "Couldn't change {kind} on {channel}",
+    "empty": "The hub sends to no chat channel yet.",
+    "adminsOnly": "Only an admin of the project changes these."
   },
   "market": {
     "title": "Market",

@@ -10,8 +10,11 @@ import { browserApi } from "@/lib/api/browser";
 import type { ApiErrorInfo } from "@/lib/api/errors";
 import { type NotificationSettings, notificationSettingsQuery, pushConfigQuery, pushDevicesQuery } from "@/lib/notification-queries";
 
+import { ChannelsCard } from "./channels-card";
 import { type DevicesState, DevicesCard } from "./devices-card";
+import { DigestCard } from "./digest-card";
 import { LockScreenCard, NoticesCard } from "./privacy-card";
+import { ProjectsCard } from "./projects-card";
 import { ScheduleCard } from "./schedule-card";
 import { type ConfigState, ThisBrowser } from "./this-browser";
 import { TabCountCard } from "./tab-count-card";
@@ -42,22 +45,28 @@ function PageSkeleton() {
 /**
  * The cards, in two columns from the lg breakpoint (a fluid one, a side one of fixed width) and one below. On a phone
  * they stack in the order a member sets push up in: this browser, the devices, the quiet hours and summary, the lock
- * screen, then the tiers of every kind and the notices. Each column is `contents` below lg, so `order` places its
+ * screen, then the tiers of every kind, the notices, and for a member with a chat channel linked its tiers, its digest
+ * and its projects. Each column is `contents` below lg, so `order` places its
  * cards in the one column.
  */
 function Settings({ settings, config, devices }: { settings: NotificationSettings; config: ConfigState; devices: DevicesState }) {
+  // A member with no chat channel linked has nothing to set for the channels: their cards stay out.
+  const hasChannels = (settings.channel_tiers ?? []).length > 0;
   return (
     <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start xl:grid-cols-[minmax(0,1fr)_400px]" data-testid="notification-settings">
       <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
         <ThisBrowser config={config} devices={devices.status === "success" ? devices.devices : undefined} className="order-1 lg:order-none" />
         <DevicesCard state={devices} className="order-2 lg:order-none" />
         <TiersCard tiers={settings.tiers} className="order-5 lg:order-none" />
+        <ChannelsCard settings={settings} className="order-7 lg:order-none" />
       </div>
       <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
         <ScheduleCard settings={settings} className="order-3 lg:order-none" />
         <LockScreenCard settings={settings} className="order-4 lg:order-none" />
         <TabCountCard className="order-4 lg:order-none" />
         <NoticesCard settings={settings} className="order-6 lg:order-none" />
+        {hasChannels ? <DigestCard settings={settings} className="order-8 lg:order-none" /> : null}
+        {hasChannels ? <ProjectsCard settings={settings} className="order-9 lg:order-none" /> : null}
       </div>
     </div>
   );
@@ -66,7 +75,8 @@ function Settings({ settings, config, devices }: { settings: NotificationSetting
 /**
  * Notifications (`/settings/notifications`, from the user menu; docs/notifications.md): push on this browser, the
  * member's devices, when each kind of notification pushes, quiet hours with their time zone and the time of the
- * summary push, and what a push shows on a locked screen. The settings are the page's query; the hub's push
+ * summary push, what a push shows on a locked screen, and the same for each chat channel: the tier of each kind, the
+ * digest times, the projects that reach it. The settings are the page's query; the hub's push
  * configuration and the devices are read beside them, and a failure of either stays inside its own card.
  */
 export function NotificationsPage({ initialError }: { initialError: ApiErrorInfo | null }) {
