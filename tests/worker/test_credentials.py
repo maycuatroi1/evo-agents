@@ -1216,7 +1216,7 @@ def test_credential_request_answered_takes_the_leases_again_and_worker_env_print
         run_of = SimpleNamespace(
             id=RUN, daemon=SimpleNamespace(home=machine.worker), credentials=leases, note=machine.note
         )
-        agent = SimpleNamespace(run=run_of, credentials_seen=set())
+        agent = SimpleNamespace(run=run_of, credentials_seen=set(), chat_secrets_seen=set())
         await Agent.credentials_answered(agent, [answer(4), {"id": 9, "decision_id": None, "text": "go on"}])
         asks_after_other = hub.asks
         await Agent.credentials_answered(agent, [answer(5)])
@@ -1259,12 +1259,44 @@ def test_credential_request_answered_while_the_hub_does_not_lease_says_so(machin
         run_of = SimpleNamespace(
             id=RUN, daemon=SimpleNamespace(home=machine.worker), credentials=leases, note=machine.note
         )
-        await Agent.credentials_answered(SimpleNamespace(run=run_of, credentials_seen=set()), [{"decision_id": 5}])
+        agent = SimpleNamespace(run=run_of, credentials_seen=set(), chat_secrets_seen=set())
+        await Agent.credentials_answered(agent, [{"decision_id": 5}])
         await leases.release()
 
     asyncio.run(go())
     said = [text for text, _ in machine.notes]
     assert any("the hub did not lease the run its credentials again" in text for text in said), said
+
+
+@needs_worker
+def test_chat_secret_referred_to_in_a_message_takes_the_leases_again_once(machine):
+    from types import SimpleNamespace
+
+    from evo_agents.worker.runner.agent import Agent
+
+    value = sample("chat-value-")
+    hub = StubHub({"leases": []}, {"leases": [env_lease(1, "CHAT_SECRET_7_42_1", value)]})
+
+    async def go():
+        leases = machine.leases()
+        await leases.take(hub, {})
+        run_of = SimpleNamespace(
+            id=RUN, daemon=SimpleNamespace(home=machine.worker), credentials=leases, note=machine.note
+        )
+        agent = SimpleNamespace(run=run_of, credentials_seen=set(), chat_secrets_seen=set())
+        await Agent.credentials_answered(agent, [{"id": 9, "text": "northwind wrote: go on"}])
+        asks_before = hub.asks
+        message = {"id": 10, "text": "northwind wrote: deploy with [secret:chat-7-42-1]"}
+        await Agent.credentials_answered(agent, [message])
+        await Agent.credentials_answered(agent, [message])  # the same reference again: taken once
+        held = dict(leases.agent_vars)
+        await leases.release()
+        return asks_before, held
+
+    asks_before, held = asyncio.run(go())
+    assert asks_before == 1, "a message without a reference takes nothing again"
+    assert hub.asks == 2 and held["CHAT_SECRET_7_42_1"] == value
+    assert all(value not in text for text, _ in machine.notes)
 
 
 MULTILINE_KEY_LINES = [

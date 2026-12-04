@@ -1296,7 +1296,9 @@ Shared pieces built on them:
   (`components/data/markdown.tsx`: Markdown, never HTML) with inline code and code blocks on `card`, a code block or a
   table scrolling inside it. A member of the chat the text names is marked (`lib/mention-marks.ts`): an agent's
   `@handle` shows as its name, a person's `@login` or bare login as the login, never with the `@`, `medium` in `brand`
-  on a tint of it, `radius-xs`; text in code, a link or a path keeps the name as written. A one-line preview of a
+  on a tint of it, `radius-xs`; text in code, a link or a path keeps the name as written. A value the hub kept as the sender's
+  secret (`[secret:NAME]`, docs/credentials.md) shows as a square chip of its name, mono `xs` on `muted` with `LockKeyhole`,
+  no words added. A one-line preview of a
   message (the list of chats, a reply's quote, the composer's Replying to) drops the `@` of the members it mentions too. Right under the bubble, an interactive answer (an HTML output its
   agent marked; docs/hub.md, Interactive answers) shows as the page itself (`interactive-answer.tsx`): a frame
   `sandbox="allow-scripts"`, never `allow-same-origin`, the column's full width (the message then takes all of it), in a `card` box with a border and `radius-lg`, 320 px tall at first and then as tall as the page asks

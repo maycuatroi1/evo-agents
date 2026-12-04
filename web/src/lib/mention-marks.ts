@@ -81,9 +81,37 @@ type MdNode = { type: string; value?: string; children?: MdNode[]; data?: Record
 // Where a name is not a mention: code, a link's or an image's text, raw HTML (shown as text).
 const LEFT = new Set(["code", "inlineCode", "link", "linkReference", "image", "imageReference", "html", "definition"]);
 
+// A value of a chat message the hub kept as the sender's secret, named in its place (evo_agents/hub/chat_secrets.py).
+const SECRET_REFERENCE = /\[secret:(chat-[0-9]+-[0-9]+-[0-9]+)\]/g;
+
+/** `text` cut into its plain pieces and the names of the secrets it refers to (`[secret:NAME]`), in order. */
+export function splitSecrets(text: string): (string | { secret: string })[] {
+  const pieces: (string | { secret: string })[] = [];
+  let last = 0;
+  for (const found of text.matchAll(SECRET_REFERENCE)) {
+    if (found.index > last) pieces.push(text.slice(last, found.index));
+    pieces.push({ secret: found[1] });
+    last = found.index + found[0].length;
+  }
+  if (last < text.length) pieces.push(text.slice(last));
+  return pieces;
+}
+
+function secretNodes(text: string): MdNode[] {
+  return splitSecrets(text).map((piece) =>
+    typeof piece === "string"
+      ? { type: "text", value: piece }
+      : {
+          type: "secretReference",
+          data: { hName: "span", hProperties: { dataSecret: piece.secret }, hChildren: [{ type: "text", value: piece.secret }] },
+        },
+  );
+}
+
 /**
  * A remark plugin: each member `marks` names in the text becomes a `span` with `data-mention` (its name) and
- * `data-kind`, holding its label. SafeMarkdown renders that span (`mentions`); no other span reaches it.
+ * `data-kind`, holding its label, and each `[secret:NAME]` a `span` with `data-secret`, holding the name.
+ * SafeMarkdown renders those spans (`mentions`); no other span reaches it.
  */
 export function remarkMentions(marks: readonly MentionMark[]) {
   const walk = (node: MdNode) => {
@@ -94,10 +122,10 @@ export function remarkMentions(marks: readonly MentionMark[]) {
         return [child];
       }
       const pieces = splitMentions(child.value ?? "", marks);
-      if (pieces.length === 1 && typeof pieces[0] === "string") return [child];
-      return pieces.map((piece) =>
+      if (pieces.length === 1 && typeof pieces[0] === "string" && !pieces[0].includes("[secret:")) return [child];
+      return pieces.flatMap((piece): MdNode | MdNode[] =>
         typeof piece === "string"
-          ? { type: "text", value: piece }
+          ? secretNodes(piece)
           : {
               type: "mention",
               data: {

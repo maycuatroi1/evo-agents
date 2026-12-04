@@ -22,6 +22,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import os
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -35,6 +36,9 @@ KEY_BYTES = 32  # AES-256
 NONCE_BYTES = 12  # drawn anew for every value sealed
 TAG_BYTES = 16  # at the end of the ciphertext
 KEY_ID_CHARS = 8
+# The hub's sealer while it serves a request (``app.RequestContext`` sets it from ``app.state.sealer``), for code a
+# request reaches without the app, such as a chat message whose value becomes a secret (``chats.service.secrets``).
+CURRENT: ContextVar[Sealer | None] = ContextVar("hub_sealer", default=None)
 
 
 class Unsealable(Exception):

@@ -72,6 +72,7 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
+from evo_agents.hub import chat_secrets
 from evo_agents.hub.api.ui import UI_KIT_ANSWER_JS, UI_KIT_CSS
 from evo_agents.hub.chats import DIRECT as DIRECT_KIND
 from evo_agents.hub.chats import MAX_ANSWER_PROMPT_CHARS
@@ -226,8 +227,9 @@ def session_of(branch: str | None) -> int | None:
 
 def turn_title(handle: str, chat: str, text: str) -> str | None:
     """The title of a run of agent ``handle`` in chat ``chat`` that ``text`` woke, the run of a session's turn: one line
-    of at most SHORT_BYTES characters (``runs.step_title``)."""
-    return step_title({"title": f"@{handle} in {chat}: {text}"})
+    of at most SHORT_BYTES characters (``runs.step_title``), with what looks like a secret masked
+    (``chat_secrets.kept_text``)."""
+    return step_title({"title": f"@{handle} in {chat}: {chat_secrets.kept_text(text, {})}"})
 
 
 def woken_text(message: str) -> str:
@@ -403,10 +405,15 @@ def reading_rule(login: str) -> str:
 
 def inbox_text(author: str, message_id: int, body: str, answers: tuple[int, str, str] | None = None) -> str:
     """A message of the thread as the agent's inbox takes it, whole (a chat message fits MAX_INBOX_BYTES); with
-    ``answers`` (id, author, text), the message of the thread it answers, quoted after it within QUOTE_BYTES."""
-    text = INBOX_TEXT.format(author=author, id=message_id, body=body.strip())
+    ``answers`` (id, author, text), the message of the thread it answers, quoted after it within QUOTE_BYTES. What looks
+    like a secret is masked; the variable of each secret a chat message kept (``chat_secrets``) follows the message."""
+    body = chat_secrets.kept_text(body.strip(), {})
+    text = INBOX_TEXT.format(author=author, id=message_id, body=body)
+    if lines := chat_secrets.inbox_lines(body, author):
+        text += f"\n\n{lines}"
     if answers is not None:
-        quoted = "\n".join(f"> {line}" for line in clip(answers[2].strip(), QUOTE_BYTES).splitlines())
+        answered = chat_secrets.kept_text(answers[2].strip(), {})
+        quoted = "\n".join(f"> {line}" for line in clip(answered, QUOTE_BYTES).splitlines())
         text += INBOX_ANSWERS.format(id=answers[0], author=answers[1], body=quoted)
     return clip(text, MAX_INBOX_BYTES)
 
@@ -424,9 +431,10 @@ def guest(name: str) -> str:
 
 
 def render_message(message: dict, limit: int = SNAPSHOT_MESSAGE_BYTES) -> str:
-    """One message of the chat as the prompt shows it: its id, author, time and body, the body within ``limit``."""
+    """One message of the chat as the prompt shows it: its id, author, time and body, the body within ``limit`` and
+    with no secret (``chat_secrets.kept_text``: one stored before the hub kept them)."""
     head = f"[#{message.get('id')}] {message.get('author') or 'hub'}, {_when(message.get('at'))}:"
-    return head + "\n" + clip(str(message.get("body") or "").strip(), limit)
+    return head + "\n" + clip(chat_secrets.kept_text(str(message.get("body") or "").strip(), {}), limit)
 
 
 def snapshot(
@@ -699,6 +707,8 @@ def build_chat_prompt(
     if blocks:
         lines += ["", "# The chat, shortened", *blocks]
     lines += ["", "# The message to answer", render_message(trigger, MAX_MESSAGE_BYTES * 2), *_files_line(trigger)]
+    kept = chat_secrets.inbox_lines(str(trigger.get("body") or ""), str(trigger.get("author") or ""))
+    lines += ["", kept] if kept else []
     return clip("\n".join(lines) + "\n", MAX_PROMPT_BYTES)
 
 

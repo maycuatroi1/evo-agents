@@ -41,10 +41,12 @@ from evo_agents.secret_patterns import (
     NPM_TOKEN,
     OPENAI_KEY,
     PEM_PRIVATE_KEY,
+    PROVIDER_KEYS,
     SENTENCE_PASSWORD,
     SLACK_TOKEN,
     STRIPE_KEY,
     TELEGRAM_BOT_TOKEN,
+    URI_PASSWORD,
     sentence_password,
 )
 
@@ -57,12 +59,12 @@ _NAMED = re.compile(
         (?:\b[A-Z][A-Z0-9_]*?(?:"""
     + _SECRET_WORDS
     + r""")[A-Z0-9_]*\b                                           # GITHUB_TOKEN, AWS_SECRET_ACCESS_KEY
-          |["']?\b(?i:[a-z0-9_]*?(?:token|secret|password|passwd|passphrase|api_?key|access_?key|secret_?key
+          |(?<!\[)["']?\b(?i:[a-z0-9_]*?(?:token|secret|password|passwd|passphrase|api_?key|access_?key|secret_?key
                 |private_?key|client_secret))["']?)                  # "token":, client_secret =, apiKey:
         \s*[=:]\s*
         (?P<quote>["']?)
     )
-    (?!\*\*\*)[^\s"'`,;&|)}\]]{6,}                                 # not one replaced already
+    (?!\*\*\*|\[secret:)[^\s"'`,;&|)}\]]{6,}                      # not one replaced already, nor a reference
     """,
     re.VERBOSE,
 )
@@ -137,6 +139,35 @@ def _redact(text: str, forms: list[str]) -> str:
     for pattern, replacement in SECRET_PATTERNS:
         text = pattern.sub(replacement, text)
     return SENTENCE_PASSWORD.sub(_sentence_password, text)
+
+
+# The value after a label that a chat message gives whole: Bearer and Basic credentials of an Authorization header
+_AFTER_HEAD = (
+    re.compile(r"(?P<head>\bBearer\s+)[A-Za-z0-9._~+/=-]{8,}", re.IGNORECASE),
+    re.compile(r"(?P<head>\bAuthorization\s*:\s*Basic\s+)[A-Za-z0-9+/=]{8,}", re.IGNORECASE),
+    _NAMED,
+)
+
+
+def secret_spans(text: str) -> list[tuple[int, int]]:
+    """The spans of ``text`` that hold a value ``redact`` masks, each whole as one would use it, in order and apart: a
+    private key in PEM with its BEGIN and END lines, a provider's key or token with its prefix, the password of a URI,
+    the value after a label (``NAME=``, ``"token":``, Bearer) and a password written in a sentence. What ``redact``
+    masks besides (a value registered with the log, a pairing code, a credential query parameter) has no span here."""
+    found = [match.span() for match in PEM_PRIVATE_KEY.finditer(text)]
+    found += [match.span() for _, pattern in PROVIDER_KEYS for match in pattern.finditer(text)]
+    found += [match.span("value") for match in URI_PASSWORD.finditer(text)]
+    found += [(match.end("head"), match.end()) for pattern in _AFTER_HEAD for match in pattern.finditer(text)]
+    for match in SENTENCE_PASSWORD.finditer(text):
+        value = sentence_password(match)
+        if value is not None:
+            found.append((match.start("value"), match.start("value") + len(value)))
+    spans: list[tuple[int, int]] = []
+    for start, end in sorted(found, key=lambda span: (span[0], -span[1])):
+        if spans and start < spans[-1][1]:  # inside or across one taken already: the longer, earlier one stays
+            continue
+        spans.append((start, end))
+    return spans
 
 
 def redact_data(value, values: Iterable[str | None] = ()):

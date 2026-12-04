@@ -25,7 +25,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import chat_runs as rules
-from evo_agents.hub import chats
+from evo_agents.hub import chat_secrets, chats
 from evo_agents.hub.credentials.core import dispatch_credential
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.attachments.service import messages as attachment_store
@@ -38,6 +38,7 @@ from evo_agents.hub.server.chats.repository.runs import thread_session
 from evo_agents.hub.server.chats.repository.store import insert_mentions, mark_read
 from evo_agents.hub.server.chats.repository.views import message_rows
 from evo_agents.hub.server.chats.service import answers as chat_answers
+from evo_agents.hub.server.chats.service import secrets as chat_secrets_service
 from evo_agents.hub.server.chats.service.access import chat_access, label_reader
 from evo_agents.hub.server.chats.service.direct import direct_mention
 from evo_agents.hub.server.chats.service.groups import open_from
@@ -200,7 +201,7 @@ async def deliver_message(
     message_id, seq = await insert_message(
         conn,
         chat,
-        body.body,
+        chat_secrets.kept_text(body.body, {}),  # no value stored, before keep names the message's secrets
         thread_root_id=root,
         author_user_id=user.user_id,
         via=via,
@@ -208,6 +209,8 @@ async def deliver_message(
         from_output_id=body.from_answer,
     )
     await attachment_store.hold_in_chat(conn, message_id, files)  # before hand_mentions, whose inboxes carry them
+    stored = await chat_secrets_service.keep(conn, chat, user, message_id, body.body)
+    body = body.model_copy(update={"body": stored})  # what follows reads no value: inboxes, titles, notices, copy
     if answer is not None:
         mention = await chat_answers.answer_mention(conn, chat, answer)
         if not any(found["profile_id"] == mention["profile_id"] for found in kept):
@@ -239,6 +242,7 @@ async def deliver_message(
     )
     if opened is None:
         await hand_mentions(conn, hand, [mention for mention in kept if all(mention is not r for r in routed)])
+    await chat_secrets_service.lease(conn, chat, user, body.body, kept)
     await insert_mentions(conn, message_id, kept)
     refusals = [mention["refusal"] for mention in kept if mention["refusal"]]
     refusals += await _to_coordinator(conn, chat, user, hand, kept)

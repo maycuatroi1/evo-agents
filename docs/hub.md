@@ -1658,6 +1658,13 @@ that kind clears their label, redacted and without files, with a run's progress 
 hub admin in the chat does it the same way, and any hub admin through the plugin's admin route. Each link and unlink is audited, `chat.bridge` and `chat.unbridge`, the
 target `chat:<id> bridge:<id> kind:<kind>`, an unlink with `via=<web|cli|bot|admin>`.
 
+**Secrets in a message.** A value of a person's message that looks like a secret (a password in a sentence, a token,
+a key, `NAME=value`) is kept as their secret of kind env for 7 days, and the message is stored with `[secret:NAME]` in
+its place: the thread, the run's title, prompt and inbox, the notices, the bridged groups and the knowledge graph read
+the reference, never the value. The run the message starts or wakes is leased it as `CHAT_SECRET_<chat>_<message>_<n>`,
+which its inbox names. The web shows the reference as a chip. The message is never refused; without
+`EVO_HUB_SECRETS_KEY` the value is masked with `***` (`docs/credentials.md`, section A secret pasted in a chat message).
+
 **From a plugin.** An isolated plugin a project granted `chats:write` posts a message, or a reply in a thread, to a
 chat that holds an agent of that project, in the name of the admin who granted it its permissions, a member of the
 chat (`docs/plugins.md`, section Messages of a plugin). The message goes the way the admin's own does, mentions, runs
