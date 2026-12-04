@@ -36,6 +36,28 @@ first when the release has a migration). As it starts, the api turns off every i
 longer covers the release, and every hub admin who has signed in gets the notice `plugin_disabled`: run
 `evo-agents hub plugin list` after an upgrade and upgrade those plugins.
 
+## Dependencies from uv.lock
+
+The hub's image installs the versions `uv.lock` holds, not what `pyproject.toml`'s ranges resolve to on the day of
+the build. `deploy/hub/Dockerfile` runs `uv export --frozen` of the extras `hub-server`, `graphify`, `semantic`,
+`ingest` and `entities`, pip installs that list with `--no-deps --require-hashes`, each file against its hash, then
+installs evo-ak itself with `--no-deps`; `pip check` and `core_install check` follow, as before. A new release of a
+dependency on PyPI therefore changes neither a hub built from source nor a published image until `uv.lock` names it,
+and the ci jobs (`.github/workflows/ci.yml`) install from the same lock. The smoke test of `images.yml` compares
+`pip freeze` of the image with `uv export --frozen` of those extras (`scripts/image_matches_lock.py`).
+
+To move a dependency, change `uv.lock` and merge it:
+
+```sh
+uv lock --upgrade-package lumen-client       # that package alone, and what uv pulls along
+uv lock --check                              # the lock matches pyproject.toml
+uv export --frozen --all-extras --no-emit-project --no-dev -o locked.txt
+uvx pip-audit -r locked.txt --require-hashes --disable-pip
+```
+
+A change of a range in `pyproject.toml` needs `uv lock` in the same commit: `--frozen` installs the lock as it is, and
+the audit of a release (`docs/releases.md`, section The audit gate) fails on a lock that no longer matches.
+
 ## Core plugins in the image
 
 Core plugins are Python packages that run in the hub's own processes (`docs/plugins.md`, section Core plugins). The
@@ -544,12 +566,110 @@ The files core plugins keep under `plugin-files/` (docs/plugins.md, The core plu
 by their hash, and `migrate` does not copy them: copy that folder with the store's own tool, such as `rclone copy` or
 `aws s3 sync`, after step 4.
 
+## Deploys that drop no request
+
+The deployer (section Deploying without downtime) keeps api, web and plugins up across a deploy: the new api starts
+beside the old one and takes traffic once `GET /v1/health/ready` answers 200. Three paths still stop the api before
+the new one listens: a deploy that runs `docker compose up -d --build` (the platform's default command, and every
+hub on `docker-compose.single.yml`), the recreate path of a revision marked `EXPAND_ONLY_EXCEPTION`, and
+`--recreate api`. Docker Compose stops every container it recreates before it starts any new one (measured with
+Compose 2.40: `deploy.update_config.order: start-first` is read by Swarm alone), so on those paths the api is down
+from the moment the old one stops until the new one listens. Four things keep that gap from dropping a request:
+
+1. **The proxy holds `/v1` and `/mcp` while no api answers.** A request that finds no api (the name does not resolve,
+   or the connection is refused) is sent again until an api takes it, for about three minutes. With Dokploy, add the
+   file `deploy/hub/traefik/evo-agents-hub-api.yml` to Traefik's dynamic configuration (Traefik > File System,
+   `dynamic/evo-agents-hub-api.yml`) with the hub's domain in its rule, and keep the domain on the panel for the
+   certificate and the web. The route names the api by its alias on the platform network,
+   `EVO_HUB_API_ROUTE_ALIAS` (`evo-agents-hub-api`; a second hub on the same host sets one of its own), so it
+   outlives the container, where the panel's route goes with it. The Caddy of `docker-compose.single.yml` does the
+   same with `lb_try_duration 180s` (`deploy/hub/Caddyfile`).
+2. **The new api is ready once it holds the warm snapshots.** The api listens as soon as it migrated and opened its
+   pools, and `/v1/health/ready` answers 503 until the warm of the knowledge graph snapshots ended or
+   `kg_snapshots.WARM_DEADLINE` (240 s) passed (docs/hub.md, section Health); a load that fails, R2 down say, does
+   not keep it from serving. A KG call for a graph still loading waits up to 20 s, then answers 503 with
+   `Retry-After` and the time the load has left, while the hub's other routes answer.
+3. **The old api drains.** At SIGTERM uvicorn stops taking connections and gives the requests in flight 10 s
+   (`stop_grace_period` 15 s), and the claims of workers waiting in it end at once without a run
+   (`RunWakeups.drain`): no run is leased by a process that stops, and the workers claim again, held by the proxy
+   until the new api takes them.
+4. **Builds within the grace finish.** worker-kg gives a running build `KG_SHUTDOWN_GRACE` (25 s) after SIGTERM
+   (`stop_grace_period` 40 s); a build past it is recorded stopped and queued again, never lost, and keeping it short
+   keeps the api's gap short, since the api starts only once worker-kg stopped.
+
+The route of item 1 names the api by DNS and reads no healthcheck. During a rollout by the deployer the alias names
+both apis, so the route may send a request to the new api before it is ready, which serves it (a KG call waits for
+its graph as in item 2), or to the old one while it drains, which still serves until it stops. A hub that always
+deploys through the deployer and never takes the recreate path can leave the route out; the panel's route then
+follows the healthchecks alone.
+
+Decision (2026-12-04, plan hub-image-locked-and-patched, step 5): the deployer of #960 (`deploy/hub/rollout.sh`,
+`/v1/health/ready`, expand-only migrations) is how a deploy keeps the api up; the hold of item 1 and the drain of
+items 3 and 4 cover only the paths where the api still stops first. Step 4 of the plan had the api listen only after
+a blocking warm of at most `READY_WAIT` (60 s) and kept `/v1/health/live` as the healthcheck; that is dropped for
+the ready gate, so one mechanism, not two, decides when an api takes traffic, and the api listens (and answers
+`/v1/health/live`) from its start. Step 4 rejected a second api for its memory; the deployer answers that with
+`EVO_HUB_KG_WARM_BYTES`, which caps the new api's warm when the host lacks the memory of two.
+
+What it does not cover: a client whose own timeout is shorter than the gap fails on its side (Cloudflare closes a
+proxied request at 100 s); a websocket or a stream open on the old api is closed, and the web terminal and a
+worker's stream connect again; a build longer than the grace starts over.
+
+Measure a deploy with `scripts/deploy_probe.py`, started before it: it probes `/v1/health/live` and an authenticated
+read route every second and prints the 5xx, connection errors, lost claims and switch time as JSON.
+
+```sh
+EVO_HUB_TOKEN=... python scripts/deploy_probe.py --url https://hub.lumenops.example --duration 600 > probe.json
+```
+
+Measured on 2026-12-04 on one machine, with Traefik v3.6 and the route above, the hub image and an empty graph; each
+switch stops the api and starts a new one under the same alias, while the probe runs through Traefik:
+
+| Switch | Gap, stop to listening | Requests | 5xx | Connection errors | Longest hold |
+|---|---|---|---|---|---|
+| Normal start | 9.5 s | 140 | 0 | 0 | 9.5 s |
+| Start 90 s slower (a long warm load, dependents that stop late) | 98.7 s | 400 | 0 | 0 | 98.2 s |
+| The same route without the hold | 9.0 s | 120 | 18 | 2 | none |
+
+Each api peaked at 293 to 314 MiB with an empty graph, one at a time. The RAM of a second api is estimated, not
+measured: its base of about 0.3 GB plus the warm snapshots, which the api loads only below `WARM_MEMORY` (30 % of its
+limit, 2.1 GB of 7 GB), so about 2.4 GB more for the switch, up to the 7 GB limit when it loads more, while the old
+api may hold up to `PRESSURE` (75 %, 5.25 GB). Lost claims are covered by `tests/hub/test_run_stream.py`, not by
+this measurement.
+
+## Logs
+
+The api, worker, worker-kg, deliver and plugins services write their log lines to stderr, which `docker logs` shows
+until the container is recreated, and, with `EVO_HUB_LOG_DIR=/logs`, to files on a volume that outlives it. The
+compose file mounts the volume `hub-logs` at `/logs` on the api, worker, worker-kg and deliver services, and the
+plugins service writes to a volume of its own, `plugin-logs`, at `/logs/plugins`, which the api mounts read-only at
+the same path: the plugins service runs third-party backends, so it never sees the other services' files. The image
+owns the directories (`/logs/<service>` belongs to the hub's user, `/logs/plugins` to root with the hub's group), and
+a new volume takes them over.
+
+Each process writes a file of its own, `/logs/<service>/<host>-<pid>-<time>.log`, so the two `worker-kg` replicas and
+an old and a new container never share one. A file ends at 64 MB or at the end of its UTC day. Each service keeps 14
+days and at most 2 GiB of files, the oldest deleted first; `EVO_HUB_LOG_DAYS` and `EVO_HUB_LOG_MAX_BYTES` change
+that. A full disk turns the files off for a few minutes and never stops a service.
+
+A hub admin reads them without a shell on the host, masked as every log line is:
+
+```sh
+evo-agents hub admin logs --service api --since 2h --grep "status=500"
+evo-agents hub admin logs --service worker-kg --since 7d --limit 5000 --json
+```
+
+`--since` goes back at most `14d`, the newest 1,000 lines print by default and 10,000 at most. Every read adds a
+`logs.read` row to the audit trail.
+
 ## Two hubs on one machine
 
 Each instance is a compose project of its own (`docker compose -p <name>`, or an app of its own on the platform),
 with its own database, bucket and volumes. The services reach each other by aliases on the project's own network
 (`evo-agents-hub-api`, `evo-agents-hub-plugins`), so two hubs on one Docker host never reach each other's api or
-plugin host. To try a second hub beside a first with the local stack of `docs/hub.md` (section Running the stack
+plugin host. The api also answers on the shared platform network by `EVO_HUB_API_ROUTE_ALIAS`, which the proxy's
+route of `/v1` names (section Deploys that drop no request): give each hub on the host an alias of its own, and its
+route that alias. To try a second hub beside a first with the local stack of `docs/hub.md` (section Running the stack
 locally), give it another project name, other host ports, and a platform network of its own: `docker-compose.dev.yml`
 gives that network the same name in every project, where both stacks' Postgres would answer to `postgres`.
 

@@ -49,6 +49,8 @@ LIBRARY_VARIABLES = {
     "EVO_KG_EMBEDDINGS": "evo_agents.kg.rank.semantic: openrouter embeds the graphs' rows through OpenRouter, not on the CPUs",
     "OPENROUTER_API_KEY": "evo_agents.kg.rank.semantic: the key of that backend",
 }
+# Read by evo_agents.hub.log_files, not config.py: where and how long every service keeps its log files
+LOG_FILE_VARIABLES = {"EVO_HUB_LOG_DIR", "EVO_HUB_LOG_DAYS", "EVO_HUB_LOG_MAX_BYTES"}
 
 
 class Recording(dict):
@@ -141,7 +143,7 @@ def test_compose_passes_every_variable_the_hub_config_reads():
 
 def test_compose_passes_only_what_the_hub_config_reads_and_not_passed_stays_true():
     read, in_compose = read_by_config(), passed_by_compose()
-    stale = sorted(set(in_compose) - read - LIBRARY_VARIABLES.keys())
+    stale = sorted(set(in_compose) - read - LIBRARY_VARIABLES.keys() - LOG_FILE_VARIABLES)
     assert not stale, (
         f"{COMPOSE.relative_to(ROOT)} passes {', '.join(stale)}, which {CONFIG.relative_to(ROOT)} no longer reads: "
         f"remove the line from {BLOCK} and from {ENV_EXAMPLE.relative_to(ROOT)}"
@@ -238,7 +240,10 @@ def test_gateway_compose_runs_the_pinned_image_on_its_own_network_without_a_port
 
 # The plugins service, which runs third-party code
 
-PLUGINS_ENVIRONMENT = {"EVO_HUB_PLUGIN_HOST_TOKEN", "EVO_HUB_LOG_LEVEL"}  # all the plugin host reads
+PLUGINS_ENVIRONMENT = {
+    "EVO_HUB_PLUGIN_HOST_TOKEN",
+    "EVO_HUB_LOG_LEVEL",
+} | LOG_FILE_VARIABLES  # all the plugin host reads
 PLUGINS_CAPABILITIES = ["SETUID", "SETGID", "CHOWN", "KILL"]  # a user of its own for each backend, and no more
 
 
@@ -267,9 +272,16 @@ def test_compose_runs_the_plugin_isolation_service_as_root_with_four_capabilitie
         "limit take every pid of the service; eight of them must leave as much again to the host"
     )
     mounts = {volume.split(":")[1] for volume in plugins["volumes"]}
-    assert mounts == {"/plugins"} and "--data-dir" in plugins["command"] and "/plugins" in plugins["command"]
+    assert mounts == {"/plugins", "/logs/plugins"} and "--data-dir" in plugins["command"]
+    assert "/plugins" in plugins["command"]
     others = {volume.split(":")[0] for name in ("api", "worker") for volume in services[name].get("volumes", [])}
-    assert not others & {volume.split(":")[0] for volume in plugins["volumes"]}, "the plugins volume is its own"
+    assert not others & {"plugins-cache"} and "plugins-cache:/plugins" in plugins["volumes"], "its volume is its own"
+    # its log files: a volume of their own, never hub-logs, and the api alone mounts it, read-only, to serve them
+    assert "plugin-logs:/logs/plugins" in plugins["volumes"] and "hub-logs:/logs" not in plugins["volumes"]
+    readers = {
+        name for name, service in services.items() for volume in service.get("volumes", []) if "plugin-logs" in volume
+    }
+    assert readers == {"api", "plugins"} and "plugin-logs:/logs/plugins:ro" in services["api"]["volumes"]
 
 
 # The build: a hub's own core plugins beside the pinned ones (docs/hub-deployment.md, section Core plugins in the image)
@@ -313,19 +325,46 @@ def _instructions(text: str) -> list[str]:
     return [" ".join(part.split()) for part in "\n".join(lines).replace("\\\n", " ").splitlines() if part.strip()]
 
 
-def test_dockerfile_installs_the_pinned_then_the_extra_core_plugins_into_the_venv_and_checks_them():
+def _stages() -> tuple[list[str], list[str]]:
+    """The build stage and the runtime stage of the Dockerfile, uv's stage left out."""
     instructions = _instructions(DOCKERFILE.read_text())
     stages = [index for index, line in enumerate(instructions) if line.startswith("FROM ")]
-    assert len(stages) == 2, "a build stage and the runtime stage"
-    build, runtime = instructions[stages[0] : stages[1]], instructions[stages[1] :]
+    assert [instructions[index] for index in stages] == [
+        "FROM ${UV_IMAGE} AS uv",
+        "FROM ${PYTHON_IMAGE} AS build",
+        "FROM ${PYTHON_IMAGE}",
+    ], "uv's stage, a build stage and the runtime stage"
+    return instructions[stages[1] : stages[2]], instructions[stages[2] :]
+
+
+def test_dockerfile_installs_the_locked_dependencies_with_hashes():
+    build, runtime = _stages()
+    joined = "\n".join(build)
+    copied = [line.split()[1:] for line in build if line.split()[0] == "COPY"]
+    assert ["pyproject.toml", "uv.lock", "README.md", "LICENSE", "MANIFEST.in", "./"] in copied, "uv.lock is copied"
+    assert "!uv.lock" in DOCKERIGNORE.read_text().splitlines(), "uv.lock must reach the build context"
+    [install] = [line for line in build if "uv export" in line]
+    export = "uv export --frozen --no-emit-project --no-dev --format requirements.txt"
+    extras = "--extra hub-server --extra graphify --extra semantic --extra ingest --extra entities"
+    assert f"{export} {extras} > /tmp/locked.txt" in install, "the image's extras, from uv.lock as it is"
+    assert install.index("pip install --no-deps --require-hashes -r /tmp/locked.txt") < install.index(
+        "pip install --no-deps ."
+    ), "the locked dependencies, each against its hash, then evo-ak without resolving its dependencies again"
+    assert "pip install '.[" not in joined, "pip would resolve the open ranges of pyproject.toml again"
+    assert joined.index("uv export") < joined.index("pip check") < joined.index("core_install check")
+    assert "uv" not in " ".join(line for line in runtime if line.startswith(("COPY", "RUN"))), "uv stays in the build"
+
+
+def test_dockerfile_installs_the_pinned_then_the_extra_core_plugins_into_the_venv_and_checks_them():
+    build, runtime = _stages()
     joined = "\n".join(build)
     pinned = joined.index("deploy/hub/core-plugins.txt /tmp/core-plugins.txt")  # copied into the build stage
-    hub = joined.index("pip install '.[hub-server,graphify,semantic,ingest,entities]'")
+    hub = joined.index("pip install --no-deps .")
     extra = joined.index(f'ARG {EXTRA}=""')
     secret = joined.index(f"RUN --mount=type=secret,id={INDEX_SECRET},required=false")
     check = joined.index("python -I -m evo_agents.plugins.core_install check")
     assert hub < pinned < extra < secret < check, "the hub, then the pinned plugins, then the extra ones, then check"
-    installs = [line for line in build if "-r /tmp/" in line]
+    installs = [line for line in build if "-r /tmp/pinned.txt" in line or "-r /tmp/extra.txt" in line]
     assert len(installs) == 2 and all(line.count(PIP_FLAGS) == 1 for line in installs), (
         f"pip installs the core plugins with {PIP_FLAGS}: exactly the lines core_install wrote, each against its hash"
     )
@@ -369,6 +408,16 @@ def test_compose_runs_the_kg_builds_on_workers_of_their_own_and_the_rest_on_the_
     assert {"EVO_HUB_WORKER_MEMORY", "EVO_HUB_WORKER_KG_MEMORY"} <= listed_in_env_example()
     assert kg["networks"] == {"default": {}, "platform": {}}, "a build calls no model: not on the gateway's network"
     assert worker["networks"] == {**kg["networks"], "gateway": {}}
+
+
+def test_compose_keeps_the_log_files_of_every_service_on_a_volume():
+    data = compose()
+    services = data["services"]
+    for name in ("api", "worker", "worker-kg", "deliver"):
+        assert "hub-logs:/logs" in services[name]["volumes"], f"{name} loses its log files with its container"
+    assert {"hub-logs", "plugin-logs"} <= set(data["volumes"])
+    assert data[BLOCK]["EVO_HUB_LOG_DIR"] == "${EVO_HUB_LOG_DIR:-/logs}"
+    assert LOG_FILE_VARIABLES <= listed_in_env_example()
 
 
 def test_compose_caps_the_api_memory_with_a_variable_of_the_env_file():

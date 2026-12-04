@@ -281,6 +281,35 @@ async def _open(app: FastAPI, config: HubConfig):
     return pool
 
 
+def serve(config) -> None:
+    """Run the api under uvicorn with ``config`` (a ``uvicorn.Config``), as ``uvicorn.run`` does, exiting 3 when it
+    does not start. At SIGTERM the waiting claims of workers end without a run before uvicorn stops listening
+    (``RunWakeups.drain``): no run is leased in a process that stops, and the workers claim again from the api that
+    takes over."""
+    import sys
+
+    import uvicorn
+
+    app = config.app
+
+    class Server(uvicorn.Server):
+        def handle_exit(self, sig, frame) -> None:
+            wakeups = getattr(app.state, "run_wakeups", None)
+            loop = getattr(self, "_loop", None)
+            if wakeups is not None and loop is not None:
+                loop.call_soon_threadsafe(wakeups.drain)
+            super().handle_exit(sig, frame)
+
+        async def serve(self, sockets=None) -> None:
+            self._loop = asyncio.get_running_loop()
+            await super().serve(sockets)
+
+    server = Server(config)
+    server.run()
+    if not server.started:
+        sys.exit(3)  # uvicorn.run's STARTUP_FAILURE
+
+
 async def _watch_loop(tick: float = 0.5) -> None:
     """Log ``event loop stalled`` when a sleep of ``tick`` ends STALL_LOG_SECONDS or more late: the loop ran something
     that did not give it back, and every request, the pool's waiters among them, waited meanwhile."""

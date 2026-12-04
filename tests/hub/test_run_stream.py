@@ -378,6 +378,27 @@ def test_a_claim_whose_worker_hung_up_while_it_waited_leaves_the_next_run_queued
     assert claim(hub.client, worker)["id"] == run_id, "the next claim takes it at once"
 
 
+def test_a_claim_waiting_in_an_api_that_stops_ends_without_a_run_and_the_run_stays_queued(hub, monkeypatch):
+    monkeypatch.setattr(run_claims, "CLAIM_POLL_SECONDS", 0.2)
+    worker = add_worker(hub.client, hub.headers["owner"], "mac-mini")
+    answers = []
+
+    def waiting_claim() -> None:
+        with httpx.Client(base_url=str(hub.client.base_url), timeout=30) as client:
+            answers.append(client.post("/v1/worker/claim", json={"wait_s": 20}, headers=worker["headers"]).json())
+
+    thread = threading.Thread(target=waiting_claim, daemon=True)
+    thread.start()
+    wait_for(lambda: worker["id"] in claims_waiting(hub), what="the claim to wait")
+    hub.app.state.run_wakeups.draining = True  # what RunWakeups.drain sets at SIGTERM, read at the claim's next look
+    thread.join(10)
+    assert [answer["run"] for answer in answers] == [None], "the waiting claim ended at once, without a run"
+    run_id = dispatched(hub.client, hub.headers["owner"], [2])[0]["id"]
+    assert hub.client.post("/v1/worker/claim", json={"wait_s": 5}, headers=worker["headers"]).json()["run"] is None
+    r = tables.runs
+    assert sql(hub.db, select(r.c.state, r.c.worker_id).where(r.c.id == run_id)) == [("queued", None)]
+
+
 def test_a_claim_whose_worker_hangs_up_while_it_leases_a_run_rolls_the_lease_back(hub, monkeypatch):
     worker = add_worker(hub.client, hub.headers["owner"], "mac-mini")
     run_id = dispatched(hub.client, hub.headers["owner"], [2])[0]["id"]

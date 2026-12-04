@@ -16,6 +16,7 @@ log = logging.getLogger("evo_agents.hub.worker")
 class KgBuild(Job):
     name = jobs.KG_BUILD
     queue = jobs.KG_QUEUE
+    retried_at_shutdown = False  # run_build records the stop and queues the next build of the project itself
 
     async def run(self, context: JobContext, project: str, build_id: int | None = None) -> dict:
         from evo_agents.hub.kg.build.build import run_build

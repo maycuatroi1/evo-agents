@@ -83,20 +83,29 @@ class ServerCommand(Command[Context]):
     """A command of the hub server: JSON logging configured first, and every failure a log line and an exit status.
 
     ``run`` raises :class:`MissingExtra` when the extra is missing, a ``ConfigError`` for a variable, and
-    :class:`Refused` for anything else it explains; it writes its own lines to ``ctx.out`` as it goes."""
+    :class:`Refused` for anything else it explains; it writes its own lines to ``ctx.out`` as it goes. A command of a
+    long-running service names it in ``log_service``: with EVO_HUB_LOG_DIR set, its lines go to that service's log
+    files too (``evo_agents.hub.log_files``)."""
+
+    log_service: str | None = None
+
+    def service_of(self, args: argparse.Namespace) -> str | None:
+        """The service whose log files this run writes, before EVO_HUB_LOG_SERVICE."""
+        return self.log_service
 
     def context(self, args: argparse.Namespace) -> Context:
         return Context(args)
 
     def __call__(self, args: argparse.Namespace) -> int:
+        from evo_agents.hub import log_files
         from evo_agents.hub.config.core import ConfigError, load_log_level
         from evo_agents.hub.log import configure_logging
 
         configure_logging("INFO")
         try:
-            configure_logging(load_log_level())
+            configure_logging(load_log_level(), files=log_files.settings(self.service_of(args)))
             return super().__call__(args)
-        except ConfigError as exc:
+        except (ConfigError, log_files.LogFilesError) as exc:
             return config_error(exc)
         except MissingExtra as exc:
             return missing_extra(exc.error, args)
@@ -129,6 +138,7 @@ def config(args: argparse.Namespace, **options):
 
 class Serve(ServerCommand):
     name = "serve"
+    log_service = "api"
     help = "run the hub server (needs the hub-server extra and Postgres)"
     arguments = (
         DSN,
@@ -142,21 +152,23 @@ class Serve(ServerCommand):
         try:
             import uvicorn
 
-            from evo_agents.hub.server.app import create_app, init_sentry
+            from evo_agents.hub.server.app import create_app, init_sentry, serve
         except ImportError as exc:
             raise MissingExtra(exc) from exc
         init_sentry(settings)
         # A failed start (Postgres unreachable, migration refused) makes uvicorn exit with status 3.
-        uvicorn.run(
-            create_app(settings),
-            host=settings.host,
-            port=settings.port,
-            lifespan="on",
-            log_config=None,  # uvicorn's loggers propagate to the JSON handler
-            access_log=False,  # replaced by the app's own access line, which leaves out query strings
-            forwarded_allow_ips=settings.forwarded_allow_ips,  # None keeps uvicorn's default: the loopback addresses
-            server_header=False,
-            timeout_graceful_shutdown=10,
+        serve(
+            uvicorn.Config(
+                create_app(settings),
+                host=settings.host,
+                port=settings.port,
+                lifespan="on",
+                log_config=None,  # uvicorn's loggers propagate to the JSON handler
+                access_log=False,  # replaced by the app's own access line, which leaves out query strings
+                forwarded_allow_ips=settings.forwarded_allow_ips,  # None keeps uvicorn's default: the loopbacks
+                server_header=False,
+                timeout_graceful_shutdown=10,
+            )
         )
         return Result(None)
 
@@ -177,6 +189,9 @@ class Worker(ServerCommand):
             "(knowledge graph builds); without it, every queue",
         ),
     )
+
+    def service_of(self, args: argparse.Namespace) -> str | None:
+        return "worker-kg" if args.queues == ["kg"] else "worker"
 
     def run(self, ctx: Context) -> Result:
         from evo_agents.hub.config.core import ConfigError
@@ -219,6 +234,7 @@ class Worker(ServerCommand):
 
 class Deliver(ServerCommand):
     name = "deliver"
+    log_service = "deliver"
     help = (
         "deliver plugin events and notifications through the event bus within seconds of their commit "
         "(needs the hub-server extra, Postgres and EVO_HUB_BROKER_URL); several may run"
@@ -310,6 +326,7 @@ class Migrate(ServerCommand):
 
 class PluginHost(ServerCommand):
     name = "plugin-host"
+    log_service = "plugins"
     help = "run the backends of isolated plugins, apart from the hub, holding none of its secrets (hub-server extra)"
     arguments = (
         Arg("--hub-url", help="the hub's URL to pull plugins from (default: $EVO_HUB_PUBLIC_URL)"),

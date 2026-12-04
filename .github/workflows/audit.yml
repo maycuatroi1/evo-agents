@@ -1,0 +1,50 @@
+name: audit
+
+# The known advisories of what a release ships, before it publishes: release.yml calls it on a v* tag before the
+# wheel goes to PyPI, images.yml before the hub's images go to GHCR, and a red audit publishes neither. It runs on no
+# pull request and no push to main. docs/releases.md, section Audit gate.
+#
+# Python: pip-audit over the versions uv.lock holds for every extra of the wheel (the hub's image installs five of
+# them), each against its hash; uv lock --check first, so the lock audited is the lock of pyproject.toml. Web: pnpm
+# audit of the production dependencies of web/; a critical advisory fails, the high ones are annotations on the run.
+# An advisory accepted for a while sits in .github/audit-ignore.txt with its reason and expiry; a line past its expiry
+# fails the job (scripts/audit_gate.py).
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v10.2.0 # setup-uv tags releases only, no major tag
+      - name: The ignore file, no line expired
+        run: python scripts/audit_gate.py check
+      - name: Python dependencies, from uv.lock
+        run: |
+          uv lock --check
+          uv export --frozen --all-extras --no-emit-project --no-dev -o "$RUNNER_TEMP/locked.txt"
+          uvx pip-audit==2.10.1 -r "$RUNNER_TEMP/locked.txt" --require-hashes --disable-pip \
+            $(python scripts/audit_gate.py pip-args)
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - name: Web, critical advisories
+        working-directory: web
+        run: |
+          pnpm audit --prod --audit-level=critical --json > "$RUNNER_TEMP/web-critical.json" || true
+          python ../scripts/audit_gate.py web "$RUNNER_TEMP/web-critical.json"
+      - name: Web, high advisories (annotations)
+        if: always()
+        working-directory: web
+        run: |
+          pnpm audit --prod --audit-level=high --json > "$RUNNER_TEMP/web-high.json" || true
+          python ../scripts/audit_gate.py web "$RUNNER_TEMP/web-high.json" --annotate-only

@@ -11,6 +11,8 @@ until it expires, and the value of every query parameter in ``QUERY_SECRETS`` (t
 sign-in callback among them), whichever logger wrote the URL. Worker tokens (``evw_...``) are masked as hub tokens are,
 and a worker pairing code as the hub shows it (``XXXX-XXXX``, upper case Crockford base32) becomes ``***`` whole; the
 parts of a UUID are left alone.
+With EVO_HUB_LOG_DIR set, a server command writes the same lines to files on a volume as well
+(``evo_agents.hub.log_files``).
 Standard library only: the CLI configures logging before it knows whether the hub-server extra is there.
 """
 
@@ -224,15 +226,24 @@ class _HubHandler(logging.StreamHandler):
     """Marks the handler this module installed, so configuring twice replaces it instead of adding one."""
 
 
-def configure_logging(level: str | int = "INFO", stream=None) -> None:
-    """Send every log record of the process, warnings included, to ``stream`` (stderr) as JSON lines."""
+def configure_logging(level: str | int = "INFO", stream=None, files=None) -> None:
+    """Send every log record of the process, warnings included, to ``stream`` (stderr) as JSON lines, and to the
+    process's log files too when ``files`` (``evo_agents.hub.log_files.Settings``) says where."""
+    from evo_agents.hub.log_files import FileHandler
+
     root = logging.getLogger()
     for handler in list(root.handlers):
-        if isinstance(handler, _HubHandler):
+        if isinstance(handler, _HubHandler | FileHandler):
             root.removeHandler(handler)
+            if isinstance(handler, FileHandler):
+                handler.close()
     handler = _HubHandler(stream or sys.stderr)
     handler.setFormatter(JsonFormatter())
     root.addHandler(handler)
+    if files is not None:
+        written = FileHandler(files)
+        written.setFormatter(JsonFormatter())
+        root.addHandler(written)
     root.setLevel(level.upper() if isinstance(level, str) else level)
     for name, quiet in QUIET_LOGGERS.items():
         logging.getLogger(name).setLevel(quiet)
