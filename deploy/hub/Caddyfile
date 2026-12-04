@@ -5,7 +5,13 @@
 {$EVO_HUB_DOMAIN} {
 	@api path /v1 /v1/* /mcp /mcp/*
 	handle @api {
-		reverse_proxy evo-agents-hub-api:8080
+		# A deploy stops the old api before it starts the new one: Caddy holds the requests that find no api, trying
+		# again every 250 ms for up to 180 s, instead of answering 502 (docs/hub-deployment.md, section Deploys
+		# that drop no request).
+		reverse_proxy evo-agents-hub-api:8080 {
+			lb_try_duration 180s
+			lb_try_interval 250ms
+		}
 	}
 	handle {
 		reverse_proxy evo-agents-hub-web:3000
