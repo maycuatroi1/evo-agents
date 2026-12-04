@@ -29,7 +29,7 @@ export function ReviewRunRef({ project, run }: { project: string; run: SrsReview
 }
 
 /** A group of findings under its heading and count: the ones to decide, the other open ones, the settled ones. */
-function Group({ title, count, tone, testId, children }: { title: string; count: number; tone: "attention" | "neutral"; testId: string; children: ReactNode }) {
+export function FindingsGroup({ title, count, tone, testId, children }: { title: string; count: number; tone: "attention" | "neutral"; testId: string; children: ReactNode }) {
   const id = useId();
   return (
     <section aria-labelledby={id} className="flex min-w-0 flex-col gap-2" data-testid={testId} data-count={count}>
@@ -114,25 +114,25 @@ export function FindingsCard({
                 {t("counts", { decide: groups.decide.length, open: groups.open.length, settled: groups.settled.length })}
               </p>
               {groups.decide.length > 0 ? (
-                <Group title={t("groups.decide")} count={groups.decide.length} tone="attention" testId="srs-findings-decide">
+                <FindingsGroup title={t("groups.decide")} count={groups.decide.length} tone="attention" testId="srs-findings-decide">
                   {groups.decide.map((finding) => (
                     <FindingItem key={finding.id} project={project} slug={slug} finding={finding} />
                   ))}
-                </Group>
+                </FindingsGroup>
               ) : null}
               {groups.open.length > 0 ? (
-                <Group title={t("groups.open")} count={groups.open.length} tone="neutral" testId="srs-findings-open">
+                <FindingsGroup title={t("groups.open")} count={groups.open.length} tone="neutral" testId="srs-findings-open">
                   {groups.open.map((finding) => (
                     <FindingItem key={finding.id} project={project} slug={slug} finding={finding} />
                   ))}
-                </Group>
+                </FindingsGroup>
               ) : null}
               {groups.settled.length > 0 ? (
-                <Group title={t("groups.settled")} count={groups.settled.length} tone="neutral" testId="srs-findings-settled">
+                <FindingsGroup title={t("groups.settled")} count={groups.settled.length} tone="neutral" testId="srs-findings-settled">
                   {groups.settled.map((finding) => (
                     <FindingItem key={finding.id} project={project} slug={slug} finding={finding} />
                   ))}
-                </Group>
+                </FindingsGroup>
               ) : null}
             </>
           )

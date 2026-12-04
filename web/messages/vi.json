@@ -10759,7 +10759,8 @@
       "comments": "Bình luận về {slug}",
       "import": "Nhập SRS vào {project}",
       "reviews": "Việc cần duyệt của {project}",
-      "caseReview": "Duyệt use case {key} của {slug}"
+      "caseReview": "Duyệt use case {key} của {slug}",
+      "conflicts": "Xung đột trong SRS của {project}"
     },
     "versionState": {
       "draft": "Nháp",
@@ -11392,6 +11393,15 @@
         "path": "Tệp",
         "version": "Version"
       }
+    },
+    "conflicts": {
+      "description": "Các xung đột @ba tìm thấy trong tài liệu SRS của project. Một xung đột cần quyết định còn mở thì chặn việc duyệt tài liệu đó, cho tới khi được chốt trong chat của nó hoặc admin bỏ qua.",
+      "counts": "{decide} cần quyết định, {open} mở khác, {settled} đã chốt, trong {documents} tài liệu",
+      "emptyTitle": "Không thấy xung đột nào",
+      "emptyText": "@ba chưa ghi xung đột nào trong các tài liệu của project.",
+      "noDocuments": "Project chưa có tài liệu SRS nào",
+      "reviews": "Việc cần duyệt",
+      "documents": "Tài liệu"
     },
     "comments": {
       "added": "Đã thêm bình luận",

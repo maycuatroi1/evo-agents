@@ -289,7 +289,8 @@ running, the form's Approve is locked with the reason (the settle chat, or the r
 stays open; while the review runs, the page reads the document and its findings again every 5 seconds until it ends.
 The hub stays the gate: an approval that still meets the 409 shows its refusal, and the page reads the findings
 again. Nothing on the web settles or waives a finding: settling goes through the settle chat, waiving through
-`evo-agents hub srs waive`.
+`evo-agents hub srs waive`. The page SRS conflicts (`/p/{project}/x/srs/conflicts`) lists the findings of every
+document of the project in the same groups, a document with findings to decide first.
 
 **On the web, reviewing use cases.** While a version is in review, its review page has a card, Use cases to review, with
 one row for each use case the version needs reviewed: its code linking to its page (a dropped use case opens at the
@@ -635,7 +636,9 @@ Under `/v1/x/srs/{project}/`:
 
 The web shows them on the plugin's pages, in the Business cycle of the project's menu: at `/p/{project}/x/srs/documents`
 (SRS) the documents, the review queue (`/p/{project}/x/srs/reviews`, SRS reviews: the use cases of every version in
-review, grouped by version, with what holds each and a filter for those waiting for the viewer), a document's contents
+review, grouped by version, with what holds each and a filter for those waiting for the viewer), the conflicts
+(`/p/{project}/x/srs/conflicts`, SRS conflicts: the findings of every document not archived, one card per document,
+those with findings to decide first, each card grouped as a version's Findings card), a document's contents
 with each section read and edited in place, an item's page with the trace the knowledge graph holds, the versions, the
 comparison of two versions, the review with the document's findings and the comments; the import is reached from the
 documents.

@@ -97,3 +97,27 @@ export function chatTarget(link: string | null | undefined): ChatTarget | null {
   if (/^https?:\/\/\S+$/i.test(link)) return { href: link, external: true };
   return null;
 }
+
+/** A document and its findings as the project's conflicts page reads them: `findings` undefined until read. */
+export type DocumentFindings<D> = { document: D; findings: readonly SrsFinding[] | undefined };
+
+/**
+ * The documents the project's conflicts page lists, in its order: those with open findings to decide first (the most
+ * first), then those with other open findings, then those with settled ones only, by title within each. A document
+ * whose findings are read and number none is left out; one not read yet stays, last, so its card can show it loading
+ * or failing.
+ */
+export function documentsByConflicts<D extends { title: string }>(rows: readonly DocumentFindings<D>[]): DocumentFindings<D>[] {
+  const weight = (row: DocumentFindings<D>) => {
+    if (row.findings === undefined) return [3, 0];
+    const groups = groupFindings(row.findings);
+    if (groups.decide.length > 0) return [0, -groups.decide.length];
+    if (groups.open.length > 0) return [1, -groups.open.length];
+    return [2, 0];
+  };
+  return rows
+    .filter((row) => row.findings === undefined || row.findings.length > 0)
+    .map((row) => ({ row, key: weight(row) }))
+    .sort((a, b) => a.key[0] - b.key[0] || a.key[1] - b.key[1] || a.row.document.title.localeCompare(b.row.document.title))
+    .map(({ row }) => row);
+}
