@@ -13,7 +13,10 @@ sends it back to the backlog with one return, and each delivery or return writes
 
 from __future__ import annotations
 
-from datetime import timedelta
+import asyncio
+import secrets
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -24,11 +27,14 @@ if not pg.DSN:
 
 from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub.server.loop import verification
+from evo_agents.hub.server.forge.client.gitlab import GitLab
+from evo_agents.hub.server.loop import release_reads, verification
+from evo_agents.hub.server.loop.release_reads import Reach
 from evo_agents.hub.server.loop.verification import Criteria, waiting_on
 from evo_agents.hub.srs.acceptance import criteria
 from evo_agents.hub.tables import core as tables
 from tests.hub import test_credentials_api as credentials_api
+from tests.hub.fake_gitlab import API, FakeGitLab, sha_of
 from tests.hub.live import sql
 from tests.hub.test_loop_tick import (  # noqa: F401 (app_key, client, hub, loop_core and members are fixtures)
     GITHUB_PLAN,
@@ -182,3 +188,33 @@ def test_verification_holds_a_use_case_until_its_release_branch_and_its_criteria
     state, evidence = row_of(hub_db, CASE)
     assert (state, evidence["returned"], evidence["returns"]) == ("undelivered", ["ac1"], 1)
     assert first_pass_rates(hub_db)[-1] == round(100 * len(others) / (len(others) + 1), 1)
+
+
+def test_release_reads_on_gitlab_reads_the_merge_request_of_the_run_branch_then_whether_the_release_branch_holds_it():
+    """A repo on GitLab: the merge request of the run's branch merged since the run was queued names the merge commit,
+    and the merge base of the release branch and that commit says whether the branch holds it; the merge queue's newest
+    merge stands for the merge request, a merge into the release branch itself is in it, and a run with neither a
+    queued merge nor a branch is not read."""
+    fake = FakeGitLab("glpat-" + secrets.token_hex(16))
+    project = fake.add_project("northwind/lumen-app")
+    since = datetime.now(UTC) - timedelta(hours=1)
+    merged_at = (since + timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    commit = sha_of("the merge of plan/lumen-report")
+    fake.add_merge_request(
+        project, "plan/lumen-report", state="merged", created_at=merged_at, merged_at=merged_at, merge_commit_sha=commit
+    )
+    reach = Reach(7, "lumen-report", "lumen-app", RELEASE, "plan/lumen-report", since, None, None, None)
+
+    def read(one: Reach) -> dict | None:
+        async def main():
+            async with GitLab(API, fake.token, transport=fake.transport()) as gl:
+                return await release_reads._on_gitlab(gl, project.path, one)
+
+        return asyncio.run(main())
+
+    assert read(reach) == {"branch": RELEASE, "pr": 1, "sha": commit, "base": "main", "in": False}
+    project.branches[RELEASE] = commit
+    assert read(reach) == {"branch": RELEASE, "pr": 1, "sha": commit, "base": "main", "in": True}
+    queued = replace(reach, branch=None, queued=(RELEASE, sha_of("queued"), 4))
+    assert read(queued) == {"branch": RELEASE, "pr": 4, "sha": sha_of("queued"), "base": RELEASE, "in": True}
+    assert read(replace(reach, since=None)) is None
