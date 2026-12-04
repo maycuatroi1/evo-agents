@@ -118,7 +118,7 @@ async def probe_provider_account(
 
 @router.post("/{name}/quota", response_model=ProviderQuota, responses=REFUSALS)
 async def quota_of_provider_account(request: Request, name: AccountName, user: CurrentUser, response: Response):
-    """Read the quota the caller's Z.ai account ``name`` has left and keep it as the account's last usage."""
+    """Read the quota the caller's Z.ai or Kimi Code account ``name`` has left and keep it as the account's last usage."""
     found = await service.quota(request, user, name)
     response.headers.update(NO_STORE)
     return found

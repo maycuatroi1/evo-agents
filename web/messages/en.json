@@ -5334,6 +5334,7 @@
       "windows": {
         "five_hour": "Session (5 hours)",
         "seven_day": "Weekly, all models",
+        "monthly": "Monthly, all models",
         "session": "Session, {model}",
         "weekly": "Weekly, {model}",
         "unnamed": "Usage limit"
@@ -5946,11 +5947,11 @@
       "dropped": "Weekly budget of {name} dropped",
       "savedText": "Its weekly window shows on the next read."
     },
-    "zai": {
+    "quotaRefresh": {
       "refresh": "Refresh",
-      "refreshLabel": "Read the quota of {name} from Z.ai again",
-      "refreshed": "Quota of {name} read from Z.ai",
-      "noQuota": "Z.ai gave no quota for {name}",
+      "refreshLabel": "Read the quota of {name} again",
+      "refreshed": "Quota of {name} read",
+      "noQuota": "No quota came back for {name}",
       "noQuotaText": "Its bars keep the last quota read.",
       "failed": "Couldn't read the quota of {name}"
     }

@@ -1,5 +1,5 @@
-"""The quota of a Z.ai provider account, plan token-and-quota-economy, criterion a1 (``evo_agents.hub.quota``,
-``evo_agents.hub.server.accounts.service.quota``).
+"""The quota of a Z.ai or Kimi Code provider account, plan token-and-quota-economy, criterion a1
+(``evo_agents.hub.quota``, ``evo_agents.hub.server.accounts.service.quota``).
 
 The hub reads GET <origin>/api/monitor/usage/quota/limit with the account's key as a Bearer token, pinned to the public
 address it checked, for a member's account and an agent's alike; it maps the five-hour limit (unit 3, or 5_HOUR) to
@@ -7,7 +7,9 @@ address it checked, for a member's account and an agent's alike; it maps the fiv
 resets at a UTC time, keeps them in ``accounts.last_usage`` and ``last_usage_at``, and cools the account down until
 the reset of a window used up. An error never carries the key. POST /v1/provider-accounts/{name}/quota, the route of
 an agent's account, ``evo-agents hub provider-account quota`` and ``GatewaySync`` (every QUOTA_INTERVAL seconds and
-after a sweep took back keys) read it. Z.ai is httpx.MockTransport and the resolver a dict, both on the app's state.
+after a sweep took back keys) read it. Kimi Code is read alike at GET <origin>/coding/v1/usages with the key in
+x-api-key: ``usages`` gives the five-hour, weekly and monthly windows as ratios, ``limits`` and ``usage`` as counts. The
+providers are httpx.MockTransport and the resolver a dict, both on the app's state.
 """
 
 import asyncio
@@ -17,7 +19,7 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import pytest
 
-from evo_agents.hub.quota import zai_usage, zai_windows
+from evo_agents.hub.quota import kimi_usage, kimi_windows, zai_usage, zai_windows
 from tests.hub import pg
 
 FIVE_RESET = datetime(2026, 11, 16, 15, 0, tzinfo=UTC)
@@ -74,6 +76,52 @@ def test_an_answer_without_a_window_is_none():
         assert zai_usage(body) is None
 
 
+MONTH_RESET = datetime(2026, 12, 25, 0, 0, tzinfo=UTC)
+
+
+def usages(five: float, month: float, *, five_reset: datetime = FIVE_RESET) -> dict:
+    """An answer of Kimi Code's usages API: the five-hour window as a count and as a ratio, and the month's ratios."""
+    return {
+        "limits": [
+            {
+                "window": {"duration": 300, "timeUnit": "TIME_UNIT_MINUTE"},
+                "detail": {"limit": "100", "remaining": str(round(100 - five * 100)), "resetTime": "2026-11-16T15:00Z"},
+            }
+        ],
+        "usages": {
+            "limit_5h": {"used_ratio": five, "reset_time": five_reset.isoformat().replace("+00:00", "Z")},
+            "limit_month_total": {"used_ratio": month, "reset_time": "2026-12-25T00:00:00Z"},
+            "limit_month_code": {"used_ratio": month / 10, "reset_time": "2026-12-25T00:00:00Z"},
+        },
+    }
+
+
+def test_kimi_ratios_map_to_the_five_hour_and_monthly_windows_and_counts_fill_the_rest():
+    assert kimi_windows(usages(0.25, 0.6)) == {
+        "five_hour": {"utilization": 0.25, "resets_at": FIVE_RESET.isoformat()},
+        "monthly": {"utilization": 0.6, "resets_at": MONTH_RESET.isoformat()},
+    }
+    counts = {
+        "limits": [
+            {"window": {"duration": 5, "timeUnit": "TIME_UNIT_HOUR"}, "detail": {"limit": "200", "used": "50"}},
+            {"window": {"duration": 1, "timeUnit": "TIME_UNIT_DAY"}, "detail": {"limit": "10", "used": "10"}},
+        ],
+        "usage": {"limit": "1000", "remaining": "100", "resetTime": "2026-11-20T00:00:00Z"},
+    }
+    assert kimi_windows(counts) == {
+        "five_hour": {"utilization": 0.25},
+        "seven_day": {"utilization": 0.9, "resets_at": WEEK_RESET.isoformat()},
+    }
+    full = kimi_usage(usages(0.3, 1.0))
+    assert (full["status"], full["rate_limit_type"], full["resets_at"]) == (
+        "rejected",
+        "monthly",
+        MONTH_RESET.isoformat(),
+    )
+    for body in ({}, {"usages": None}, {"usages": {"limit_month_code": {"used_ratio": 0.1}}}, [], "no"):
+        assert kimi_usage(body) is None
+
+
 # Through the hub
 
 needs_db = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
@@ -95,11 +143,13 @@ if pg.DSN:
     from tests.hub.test_secrets_cli import run_cli
 
 QUOTA_PATH = "/api/monitor/usage/quota/limit"
+KIMI_PATH = "/coding/v1/usages"
 AGENT = f"/v1/projects/{PROJECT}/agents/auditor/provider-accounts" if pg.DSN else ""
 
 
 class ZaiQuota:
-    """Z.ai's quota API as the hub reaches it: the answer set for a key, else 401 echoing the key it got."""
+    """The quota APIs as the hub reaches them: Z.ai's (a Bearer token) and Kimi Code's (x-api-key), the answer set for
+    a key, else 401 echoing the key it got."""
 
     def __init__(self) -> None:
         self.answers: dict[str, dict] = {}
@@ -107,8 +157,10 @@ class ZaiQuota:
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.seen.append(request)
-        got = request.headers.get("authorization", "").removeprefix("Bearer ")
-        if request.url.path != QUOTA_PATH or got not in self.answers:
+        kimi = request.url.path == KIMI_PATH
+        got = request.headers.get("x-api-key", "") if kimi else request.headers.get("authorization", "")
+        got = got.removeprefix("Bearer ")
+        if request.url.path not in (QUOTA_PATH, KIMI_PATH) or got not in self.answers:
             return httpx.Response(401, json={"error": {"message": f"token expired or incorrect: {got}"}})
         return httpx.Response(200, json=self.answers[got])
 
@@ -204,9 +256,32 @@ def test_an_error_never_carries_the_key(client, hub, hub_db, endpoint, caplog):
     other = sample("sk-or-v1-")
     written(client, hub["owner"], "or-main", {**zai(other), "provider": "openrouter"})
     not_zai = quota(client, hub["owner"], "or-main").json()
-    assert not_zai["ok"] is False and "not one of Z.ai" in not_zai["error"]
+    assert not_zai["ok"] is False and "no quota API" in not_zai["error"]
     assert client.post("/v1/provider-accounts/nothing/quota", headers=hub["owner"]).status_code == 404
     assert client.post("/v1/provider-accounts/zai-main/quota", headers=hub["other"]).status_code == 404
+
+
+@needs_db
+def test_a_kimi_code_account_is_read_with_its_key_in_x_api_key_and_cools_on_its_month(client, hub, hub_db, endpoint):
+    key = sample("sk-kimi-")
+    body = {"provider": "kimi-coding-apikey", "projects": [PROJECT], "value": key, "models": ["k3.1-pro"]}
+    written(client, hub["owner"], "kimi-main", body)
+    secret_id = stored(hub_db, "kimi-main")[0]
+    endpoint.answers[key] = usages(0.25, 0.06)
+    response = quota(client, hub["owner"], "kimi-main")
+    found = response.json()
+    assert found["ok"] is True and key not in response.text
+    assert found["usage"]["windows"]["monthly"]["utilization"] == 0.06
+    request = endpoint.seen[-1]
+    assert (request.url.host, request.url.path, request.headers["host"]) == (PUBLIC, KIMI_PATH, "api.kimi.com")
+    assert request.headers["x-api-key"] == key and "authorization" not in request.headers
+    endpoint.answers[key] = usages(0.25, 1.0)
+    assert quota(client, hub["owner"], "kimi-main").json()["usage"]["rate_limit_type"] == "monthly"
+    _, _, cooldown_until, reason = account_row(hub_db, secret_id)
+    assert cooldown_until == MONTH_RESET and reason.startswith("quota used up, as Kimi Code reported")
+    endpoint.answers[key] = usages(0.1, 0.2)
+    assert quota(client, hub["owner"], "kimi-main").json()["usage"]["status"] == "allowed"
+    assert account_row(hub_db, secret_id)[2:] == (None, None)
 
 
 @needs_db

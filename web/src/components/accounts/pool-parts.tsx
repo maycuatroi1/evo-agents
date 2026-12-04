@@ -14,14 +14,14 @@ import { browserApi } from "@/lib/api/browser";
 import { whoamiQuery } from "@/lib/queries";
 
 import { type AccountPool, accountPoolKeys, type PoolAccount, setPoolPolicy } from "./account-pools-queries";
-import { ZAI_PROVIDER } from "./budget-model";
+import { QUOTA_PROVIDERS } from "./budget-model";
 import { signInAgainOn401, useFailure } from "./hooks";
 import { CEILING_PCT, RESERVE_PCT } from "./model";
 import { poolPolicyBody, type PoolPolicyForm, poolPolicyFormOf, poolPolicyProblems, poolUsage } from "./pool-model";
 import { type Provider, ProviderLogo } from "./provider-logo";
 import { STRATEGIES, type Strategy } from "./queries";
 import { UsageLimits } from "./usage-limits";
-import { ZaiRefresh } from "./zai-refresh";
+import { QuotaRefresh } from "./quota-refresh";
 
 const LOGOS = new Set<string>(["claude", "anthropic", "openai", "gitlab", "github", "notion", "lark", "ssh"]);
 const logoOf = (provider: string): Provider => (LOGOS.has(provider) ? (provider as Provider) : "other");
@@ -148,9 +148,9 @@ export function PoolAccountItem({
   const t = useTranslations("accounts.groups.pools");
   const me = useQuery(whoamiQuery(browserApi));
   const usage = poolUsage(account);
-  const zai = account.provider === ZAI_PROVIDER && account.kind === "provider";
-  const refreshable = zai && (account.agent !== null || (me.data !== undefined && account.owner === me.data.login));
-  const action = refreshable ? <ZaiRefresh account={account.name} agent={account.agent ? { project, handle: account.agent } : undefined} /> : null;
+  const quota = QUOTA_PROVIDERS.has(account.provider) && account.kind === "provider";
+  const refreshable = quota && (account.agent !== null || (me.data !== undefined && account.owner === me.data.login));
+  const action = refreshable ? <QuotaRefresh account={account.name} agent={account.agent ? { project, handle: account.agent } : undefined} /> : null;
   return (
     <li className="flex flex-col gap-2 px-3 py-1.5 text-sm" data-testid="account-pool-account">
       <div className="flex min-h-8 items-center gap-2.5">
@@ -175,7 +175,7 @@ export function PoolAccountItem({
           <X aria-hidden="true" />
         </Button>
       </div>
-      {usage || zai ? (
+      {usage || quota ? (
         <div className="pb-1.5 pl-6.5">
           <UsageLimits account={{ name: account.name, last_usage: usage, last_usage_at: null }} pageNow={pageNow} action={action} />
         </div>

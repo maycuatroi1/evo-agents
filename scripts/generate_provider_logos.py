@@ -136,6 +136,7 @@ LOGOS: dict[str, str | None] = {
     "kenari": "omniroute:kenari",
     "kilo-gateway": "lobe:kilocode",
     "moonshot": "lobe:kimi",
+    "kimi-coding-apikey": "lobe:kimi",
     "lambda-ai": "lobe:lambda",
     "lemonade": "https://lemonade-server.ai/favicon.ico",
     "liquid": "lobe:liquid",

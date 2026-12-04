@@ -80,6 +80,7 @@ describe("the name of a window", () => {
   it("reads the session, the week and their models, and any other name as its words", () => {
     expect(windowLabel("five_hour")).toEqual({ key: "five_hour" });
     expect(windowLabel("seven_day")).toEqual({ key: "seven_day" });
+    expect(windowLabel("monthly")).toEqual({ key: "monthly" });
     expect(windowLabel("seven_day_opus")).toEqual({ key: "weekly", model: "Opus" });
     expect(windowLabel("seven_day_claude_design")).toEqual({ key: "weekly", model: "Claude Design" });
     expect(windowLabel("five_hour_sonnet")).toEqual({ key: "session", model: "Sonnet" });

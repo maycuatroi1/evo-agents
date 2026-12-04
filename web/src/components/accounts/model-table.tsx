@@ -7,10 +7,10 @@ import { DataTable, dataTableColumns } from "@/components/data/data-table";
 
 import { StateCell } from "./account-cells";
 import { AccountCell, type Actions, ActionButtons, CostCell, HeldByCell, NARROW_HIDDEN, RunsCell } from "./account-columns";
-import { hasUsage, isZaiAccount } from "./budget-model";
+import { hasUsage, readsQuota } from "./budget-model";
 import type { Account } from "./queries";
 import { UsageLimits } from "./usage-limits";
-import { ZaiRefresh } from "./zai-refresh";
+import { QuotaRefresh } from "./quota-refresh";
 
 /**
  * The model accounts: the runtime's own sign-in. Each row has its state (a pill only when something is wrong), the
@@ -100,7 +100,7 @@ export function ModelTable({
   const usage = useCallback(
     (account: Account) =>
       hasUsage(account) ? (
-        <UsageLimits account={account} pageNow={now} action={isZaiAccount(account) ? <ZaiRefresh account={account.name} /> : null} />
+        <UsageLimits account={account} pageNow={now} action={readsQuota(account) ? <QuotaRefresh account={account.name} /> : null} />
       ) : null,
     [now],
   );

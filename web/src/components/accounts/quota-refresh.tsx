@@ -13,11 +13,12 @@ import { type QuotaTarget, refreshQuota } from "./provider-queries";
 import { accountKeys } from "./queries";
 
 /**
- * Refresh of a Z.ai Coding Plan account's usage: the hub reads its quota from Z.ai now instead of at its next sync, and
- * the bars show it. `agent` names the agent whose account it is, on a project's pools.
+ * Refresh of the usage of an account whose provider has a quota API (Z.ai's Coding Plan, Kimi Code): the hub reads its
+ * quota from the provider now instead of at its next sync, and the bars show it. `agent` names the agent whose account
+ * it is, on a project's pools.
  */
-export function ZaiRefresh({ account, agent }: { account: string; agent?: QuotaTarget["agent"] }) {
-  const t = useTranslations("accounts.zai");
+export function QuotaRefresh({ account, agent }: { account: string; agent?: QuotaTarget["agent"] }) {
+  const t = useTranslations("accounts.quotaRefresh");
   const failureOf = useFailure();
   const queryClient = useQueryClient();
   const refresh = useMutation({
@@ -43,7 +44,7 @@ export function ZaiRefresh({ account, agent }: { account: string; agent?: QuotaT
       busy={refresh.isPending}
       aria-label={t("refreshLabel", { name: account })}
       onClick={() => void run()}
-      data-testid="zai-refresh"
+      data-testid="quota-refresh"
     >
       <RefreshCw aria-hidden="true" />
       {t("refresh")}

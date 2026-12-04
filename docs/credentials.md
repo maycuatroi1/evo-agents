@@ -791,6 +791,11 @@ accounts keep the sign-in of the section above.
   resets. The result is kept in the account's last usage. `GatewaySync` reads it periodically and after each sweep;
   `POST /v1/provider-accounts/{name}/quota`, its agent route under `/v1/projects/{project}/agents/{handle}/` and
   `evo-agents hub provider-account quota NAME [--agent HANDLE]` read it on demand. An error never holds the key.
+- **Kimi Code quota.** An account of provider `kimi-coding-apikey` (Kimi Code's subscription key, base URL
+  `https://api.kimi.com/coding/v1`) is read the same way from GET `<origin>/coding/v1/usages` with the key in
+  `x-api-key`: `usages.limit_5h` becomes `five_hour`, `limit_7d` `seven_day` and `limit_month_total` (the month of the
+  whole membership) `monthly`; the counts in `limits` and `usage` fill a window `usages` leaves out. The providers the
+  hub reads and how are `QUOTA_APIS` in `evo_agents/hub/quota.py`.
 
 **The gateway.** The model calls of such accounts go through OmniRoute, the hub's `gateway` service: it runs on a
 network only the api joins, with no port and no domain, and the hub reconciles its connections from the provider

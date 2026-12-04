@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { budgetable, budgetFormOf, hasUsage, isZaiAccount, readBudget } from "./budget-model";
+import { budgetable, budgetFormOf, hasUsage, readBudget, readsQuota } from "./budget-model";
 import { CLAUDE_TOKEN_VAR } from "./queries";
 
 const GATEWAY = { provider: "zai", prefix: "zai", base_url_host: "api.z.ai", api_format: "anthropic", models: 2, status: "ok" as const, reason: null };
 
 describe("weekly budgets and Z.ai quotas", () => {
   it("knows a Z.ai account by its provider", () => {
-    expect(isZaiAccount({ gateway: GATEWAY })).toBe(true);
-    expect(isZaiAccount({ gateway: { ...GATEWAY, provider: "openrouter" } })).toBe(false);
-    expect(isZaiAccount({ gateway: null })).toBe(false);
+    expect(readsQuota({ gateway: GATEWAY })).toBe(true);
+    expect(readsQuota({ gateway: { ...GATEWAY, provider: "kimi-coding-apikey" } })).toBe(true);
+    expect(readsQuota({ gateway: { ...GATEWAY, provider: "openrouter" } })).toBe(false);
+    expect(readsQuota({ gateway: null })).toBe(false);
   });
 
   it("offers a budget to a model account that reports no windows of its own", () => {

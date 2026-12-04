@@ -84,7 +84,7 @@ export function usageStatus(usage: AccountUsage, now: number): AccountUsage["sta
 }
 
 export type WindowLabel =
-  | { key: "five_hour" | "seven_day" | "unnamed" }
+  | { key: "five_hour" | "seven_day" | "monthly" | "unnamed" }
   | { key: "session" | "weekly"; model: string }
   | { key: "other"; text: string };
 
@@ -92,12 +92,13 @@ const words = (name: string) => name.split(/[_.-]+/).filter(Boolean);
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
 /**
- * How a window's name reads: five_hour is the session and seven_day the week of all models; a model after either
+ * How a window's name reads: five_hour is the session, seven_day the week and monthly the month of all models (a
+ * provider's quota, such as Kimi Code's); a model after either of the first two
  * (seven_day_opus) is that window of the model ("Opus"); any other name is its words, the first capitalised.
  */
 export function windowLabel(name: string): WindowLabel {
   if (name === UNNAMED) return { key: "unnamed" };
-  if (name === "five_hour" || name === "seven_day") return { key: name };
+  if (name === "five_hour" || name === "seven_day" || name === "monthly") return { key: name };
   for (const [prefix, key] of [["five_hour_", "session"], ["seven_day_", "weekly"]] as const) {
     const model = words(name.slice(prefix.length));
     if (name.startsWith(prefix) && model.length > 0) return { key, model: model.map(capital).join(" ") };

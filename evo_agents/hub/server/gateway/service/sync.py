@@ -1,7 +1,7 @@
 """The hub is the source of truth of the model gateway: ``reconcile`` makes the gateway's connections what the provider
 accounts in Postgres say, and ``GatewaySync`` runs it when the api starts, shortly after a write of a provider account
 (``poke``) and every ``INTERVAL`` seconds, so a gateway that lost its volume is rebuilt on the next round. Each round
-also reads the quota of every Z.ai account (``accounts.service.quota.refresh_all``) when ``QUOTA_INTERVAL`` seconds passed
+also reads the quota of every Z.ai and Kimi Code account (``accounts.service.quota.refresh_all``) when ``QUOTA_INTERVAL`` seconds passed
 since the last read, or when its sweep took back the keys of runs that ended.
 
 Each live provider account whose catalog entry goes through the gateway is one connection named
@@ -178,7 +178,7 @@ async def reconcile(
 
 class GatewaySync:
     """Runs ``reconcile`` at start, after a ``poke`` and every ``interval`` seconds, one round at a time; reads the
-    quota of the Z.ai accounts with ``quota_hooks`` (transport, resolver: the tests' or none) as the module says."""
+    quota of the Z.ai and Kimi Code accounts with ``quota_hooks`` (transport, resolver: the tests' or none) as the module says."""
 
     def __init__(self, client: GatewayClient, engine: AsyncEngine, sealer: Sealer, secret: str, interval=INTERVAL):
         self.client, self.engine, self.sealer, self.interval = client, engine, sealer, interval
@@ -263,7 +263,7 @@ class GatewaySync:
             return 0
 
     async def _quotas(self, swept: int) -> None:
-        """Read the quota of every Z.ai account when it is time, as the module says; a failure waits for the next."""
+        """Read the quota of every Z.ai and Kimi Code account when it is time, as the module says; a failure waits for the next."""
         from evo_agents.hub.server.accounts.service import quota as provider_quota  # it reads the accounts' cooldowns
 
         now = time.monotonic()
@@ -273,7 +273,7 @@ class GatewaySync:
         try:
             await provider_quota.refresh_all(self.engine, self.sealer, self.quota_hooks)
         except Exception as exc:  # the loop must not die
-            log.exception("gateway: the read of Z.ai quotas failed", extra={"error": type(exc).__name__})
+            log.exception("gateway: the read of provider quotas failed", extra={"error": type(exc).__name__})
 
 
 def poke(app: FastAPI) -> None:

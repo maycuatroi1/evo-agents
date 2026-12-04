@@ -49,6 +49,9 @@ BAD_EXECUTORS = frozenset(
 PROPRIETARY = frozenset({"oneminai", "free-ai", "dify"})
 NOT_CHAT_SETS = frozenset({"enterprise", "imageOnly", "video"})
 NOT_USABLE_FLAGS = ("deprecated", "hiddenFromDashboard", "subscriptionRisk", "noAuth", "browserBacked", "isLocalCli")
+# providers OmniRoute hides from its dashboard because it folds them into the card of another (Kimi Code's API key into
+# its OAuth login, which the hub cannot use), kept here under a name of their own
+SHOWN_HIDDEN = {"kimi-coding-apikey": "Kimi Code"}
 ENDPOINT_TAIL = re.compile(r"/(?:chat/completions|messages|responses)/?(?:\?.*)?$")
 HINT_LIMIT = 240
 NEUTRAL = "#64748B"  # the colour of a provider OmniRoute gives none
@@ -154,7 +157,8 @@ def usable(row: dict) -> bool:
     shown, entry = row["display"], row["registry"] or {}
     if "llm" not in (shown.get("serviceKinds") or []) or NOT_CHAT_SETS & set(row["sets"]):
         return False
-    if row["id"] in PROPRIETARY or any(shown.get(flag) for flag in NOT_USABLE_FLAGS):
+    flags = [flag for flag in NOT_USABLE_FLAGS if not (flag == "hiddenFromDashboard" and row["id"] in SHOWN_HIDDEN)]
+    if row["id"] in PROPRIETARY or any(shown.get(flag) for flag in flags):
         return False
     if entry.get("executor") in BAD_EXECUTORS:
         return False
@@ -174,7 +178,7 @@ def entry_of(row: dict) -> dict:
     return {
         "id": row["id"],
         "alias": entry.get("alias") or shown.get("alias") or row["id"],
-        "name": shown.get("name") or row["id"],
+        "name": SHOWN_HIDDEN.get(row["id"]) or shown.get("name") or row["id"],
         "group": group_of(row),
         "color": shown.get("color") or NEUTRAL,
         "text_icon": text_icon(shown, row["id"]),
