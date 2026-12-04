@@ -340,7 +340,8 @@ def _stages() -> tuple[list[str], list[str]]:
 def test_dockerfile_installs_the_locked_dependencies_with_hashes():
     build, runtime = _stages()
     joined = "\n".join(build)
-    assert "COPY pyproject.toml uv.lock README.md LICENSE MANIFEST.in ./" in build
+    copied = [line.split()[1:] for line in build if line.split()[0] == "COPY"]
+    assert ["pyproject.toml", "uv.lock", "README.md", "LICENSE", "MANIFEST.in", "./"] in copied, "uv.lock is copied"
     assert "!uv.lock" in DOCKERIGNORE.read_text().splitlines(), "uv.lock must reach the build context"
     [install] = [line for line in build if "uv export" in line]
     export = "uv export --frozen --no-emit-project --no-dev --format requirements.txt"
