@@ -3080,6 +3080,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/networks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Networks
+         * @description The networks of the project, by name.
+         */
+        get: operations["list_networks_v1_projects__project__networks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/networks/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Network
+         * @description Set a network of the project, new or not: its targets and whether every run of the project needs it.
+         */
+        put: operations["set_network_v1_projects__project__networks__name__put"];
+        post?: never;
+        /**
+         * Delete Network
+         * @description Delete a network of the project; a worker loses its label net=<name> at its next heartbeat.
+         */
+        delete: operations["delete_network_v1_projects__project__networks__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/worker/join": {
         parameters: {
             query?: never;
@@ -27561,6 +27605,11 @@ export interface components {
             /** @description the owner asked the daemon to install Chromium, as `evo-agents worker browser install` does; once installed, its heartbeat lists the feature browser. Absent when no request is open; sent only to a daemon that says browser_install */
             browser_install?: components["schemas"]["BrowserInstallRequest"] | null;
             /**
+             * Networks
+             * @description the networks of the projects the worker takes runs for (its own, its pool's, its agent's): probe every target of each, and report each network in networks of the next heartbeats. Absent when there is none
+             */
+            networks?: components["schemas"]["NetworkToProbe"][] | null;
+            /**
              * Remote Probes
              * @description for a daemon that says remote_probes: the outages of Git remotes it probes now, each with the origin to run `git ls-remote` on, reported in remote_probes of its next heartbeat. Absent when there is none
              */
@@ -27626,6 +27675,11 @@ export interface components {
             remote_probes?: components["schemas"]["RemoteProbeReport"][] | null;
             /** @description the free disk of its worktrees' drive and each runtime's login, as the daemon last looked; each heartbeat sets what the hub shows, and none clears it, as from an older daemon */
             health?: components["schemas"]["HealthReport"] | null;
+            /**
+             * Networks
+             * @description the daemon's latest probe of each network of networks in the answers; the worker has the label net=<name> while every target of the network was green in it and it is at most 5 minutes old. Each heartbeat sets what the hub keeps, and none clears it, as from an older daemon, which has no such label
+             */
+            networks?: components["schemas"]["NetworkProbeReport"][] | null;
             /**
              * Machine
              * @description the key of the machine: m- and the first 16 hex digits of the sha256 of its machine id, never the id itself; the hub groups the workers of one machine by it, and by hostname for a daemon that sends none
@@ -33514,6 +33568,153 @@ export interface components {
             left_out: number;
             /** Truncated */
             truncated: boolean;
+        };
+        /** NetworkDeleted */
+        NetworkDeleted: {
+            /** Project */
+            project: string;
+            /** Deleted */
+            deleted: string;
+        };
+        /** NetworkOut */
+        NetworkOut: {
+            /** Name */
+            name: string;
+            /** Targets */
+            targets: string[];
+            /**
+             * Default
+             * @description every run of the project needs the network
+             */
+            default: boolean;
+            /**
+             * Label
+             * @description the label a worker that reaches the network has: net=<name>
+             */
+            label: string;
+            /** Updated By */
+            updated_by?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * NetworkProbeReport
+         * @description The daemon's latest probe of one network of networks in an answer: each of its targets, and when.
+         */
+        NetworkProbeReport: {
+            /** Project */
+            project: string;
+            /**
+             * Name
+             * @description the network, as the project names it
+             */
+            name: string;
+            /**
+             * Status
+             * @description green when every target was; green, the TCP connection was made; red, it was not (error says why). A status this hub does not know counts as red
+             */
+            status: string;
+            /**
+             * Error
+             * @description why it was red: dns, the name does not resolve; timeout, no answer in time; refused, the port refused the connection; no_route, no route to the host. Another value is kept as named
+             */
+            error?: string | null;
+            /**
+             * Probed At
+             * Format: date-time
+             * @description when the probe ran; the hub counts a probe older than 5 minutes as none
+             */
+            probed_at: string;
+            /** Targets */
+            targets?: components["schemas"]["NetworkTargetProbe"][];
+        };
+        /**
+         * NetworkTargetProbe
+         * @description How the TCP connection to one target of a network went.
+         */
+        NetworkTargetProbe: {
+            /**
+             * Target
+             * @description host:port, as networks of the answer named it
+             */
+            target: string;
+            /**
+             * Status
+             * @description green, the TCP connection was made; red, it was not (error says why). A status this hub does not know counts as red
+             */
+            status: string;
+            /**
+             * Error
+             * @description why it was red: dns, the name does not resolve; timeout, no answer in time; refused, the port refused the connection; no_route, no route to the host. Another value is kept as named
+             */
+            error?: string | null;
+        };
+        /**
+         * NetworkToProbe
+         * @description A network of a project the worker takes runs for, whose targets the daemon probes.
+         */
+        NetworkToProbe: {
+            /** Project */
+            project: string;
+            /** Name */
+            name: string;
+            /**
+             * Targets
+             * @description host:port; connect with TCP alone, sending nothing, with a timeout of 5 s
+             */
+            targets: string[];
+        };
+        /**
+         * NetworkWait
+         * @description A network a queued run needs (label net=<name>, plan workers-know-their-networks) and the ready nodes of its
+         *     pool that reach it now; none: the run waits until one does.
+         */
+        NetworkWait: {
+            /**
+             * Network
+             * @description the network's name, as the project declares it
+             */
+            network: string;
+            /**
+             * Nodes
+             * @description the names of the ready nodes of the run's pool that reach it now
+             */
+            nodes: string[];
+        };
+        /**
+         * NetworkWrite
+         * @description PUT /v1/projects/{project}/networks/{name}: the network as it is to be, all of it.
+         */
+        NetworkWrite: {
+            /**
+             * Targets
+             * @description the host:port a worker's daemon connects to with TCP to know it reaches the network; every one must answer for the worker to have the label net=<name>
+             */
+            targets: string[];
+            /**
+             * Default
+             * @description every run of the project needs the network
+             * @default false
+             */
+            default: boolean;
+        };
+        /** NetworksOut */
+        NetworksOut: {
+            /** Project */
+            project: string;
+            /**
+             * Networks
+             * @description by name
+             */
+            networks: components["schemas"]["NetworkOut"][];
+            /**
+             * Can Change
+             * @description the caller holds the admin role of the project
+             */
+            can_change: boolean;
         };
         /** NewKgDecision */
         NewKgDecision: {
@@ -42323,6 +42524,26 @@ export interface components {
              */
             added: number;
         };
+        /**
+         * RedNetwork
+         * @description A network of a project the worker takes runs for that its daemon's latest probe did not reach.
+         */
+        RedNetwork: {
+            /** Project */
+            project: string;
+            /** Name */
+            name: string;
+            /**
+             * Error
+             * @description why: dns, timeout, refused, no_route, unprobed (a target the probe left out), or as the daemon named it
+             */
+            error: string | null;
+            /**
+             * Probed At
+             * Format: date-time
+             */
+            probed_at: string;
+        };
         /** Registered */
         Registered: {
             /** Name */
@@ -44078,6 +44299,11 @@ export interface components {
             steady_wait?: components["schemas"]["SteadyWait"] | null;
             /** @description a queued step run that waits for another run of the same plan and repo, which has edited files the step names; null otherwise */
             overlap_wait?: components["schemas"]["OverlapWait"] | null;
+            /**
+             * Network Wait
+             * @description a queued run that needs networks (net=<name> in its selector): each, with the ready nodes of its pool that reach it now; null otherwise
+             */
+            network_wait?: components["schemas"]["NetworkWait"][] | null;
             /**
              * Warning
              * @description set on the answer of a dispatch alone: no worker could take the run as it queued, why, and the command that fixes it (`evo-agents hub run candidates` says more); null otherwise
@@ -51372,7 +51598,7 @@ export interface components {
              * @description a kind of notification: decision, proposal or a notice's
              * @enum {string}
              */
-            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "machine_stopped" | "run_stuck" | "plan_idle" | "hub_behind";
+            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "network_unreached" | "machine_stopped" | "run_stuck" | "plan_idle" | "hub_behind";
             /**
              * Tier
              * @description interrupt: pushed to the member's devices; brief: only in Today and the Inbox; off: in the Inbox alone. The Inbox, the bell and the channels get every notification whatever its tier; null: back to the hub's default
@@ -51386,7 +51612,7 @@ export interface components {
              * @description a kind of notification: decision, proposal or a notice's
              * @enum {string}
              */
-            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "machine_stopped" | "run_stuck" | "plan_idle" | "hub_behind";
+            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "network_unreached" | "machine_stopped" | "run_stuck" | "plan_idle" | "hub_behind";
             /**
              * Tier
              * @description interrupt: pushed to the member's devices; brief: only in Today and the Inbox; off: in the Inbox alone. The Inbox, the bell and the channels get every notification whatever its tier
@@ -53046,6 +53272,11 @@ export interface components {
                 [key: string]: unknown;
             };
             /**
+             * Network
+             * @description a network of the project the run's worker does not reach: the run wakes once the worker reaches it again, or another ready node that reaches it takes the work over after an hour
+             */
+            network?: string | null;
+            /**
              * Step Key
              * @description the step of the plan it is about, in a plan run
              */
@@ -53742,10 +53973,16 @@ export interface components {
             pool?: string | null;
             /**
              * Auto Labels
-             * @description the labels the hub gives it from its heartbeat, which a run's selector may ask too: os=, arch=, runtime=<name> for each runtime it has, feature=browser when it has one
+             * @description the labels the hub gives it from its heartbeat, which a run's selector may ask too: os=, arch=, runtime=<name> for each runtime it has, feature=browser when it has one, net=<name> for each network of a project it takes runs for whose every target its daemon reached in a probe at most 5 minutes old
              * @default []
              */
             auto_labels: string[];
+            /**
+             * Red Networks
+             * @description the networks its daemon's latest probe did not reach, by project and name; empty when it reached every one, or reports none, as an older daemon
+             * @default []
+             */
+            red_networks: components["schemas"]["RedNetwork"][];
             /**
              * Taints
              * @description its own taints, then its pool's: it takes only the runs that tolerate each, or those pinned to it
@@ -66272,6 +66509,213 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_networks_v1_projects__project__networks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworksOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_network_v1_projects__project__networks__name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NetworkWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_network_v1_projects__project__networks__name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkDeleted"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };

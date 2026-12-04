@@ -223,7 +223,9 @@ function Runtimes({ worker, isOwner }: { worker: Worker; isOwner: boolean }) {
 
 function Scope({ worker, isOwner, className }: { worker: Worker; isOwner: boolean; className?: string }) {
   const t = useTranslations("workers.detail.scope");
+  const format = useFormatter();
   const webOnly = worker.dispatch_from === "web";
+  const redNetworks = worker.red_networks ?? [];
   return (
     <SectionCard title={t("title")} testId="worker-scope" className={className}>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-sm">
@@ -247,6 +249,24 @@ function Scope({ worker, isOwner, className }: { worker: Worker; isOwner: boolea
         <dd className="min-w-0"><ChipList items={worker.labels} empty={t("noLabels")} /></dd>
         <dt className="text-muted-foreground">{t("autoLabels")}</dt>
         <dd className="min-w-0" data-testid="worker-auto-labels"><ChipList items={worker.auto_labels} empty={t("noAutoLabels")} /></dd>
+        {redNetworks.length > 0 ? (
+          <>
+            <dt className="text-muted-foreground">{t("redNetworks")}</dt>
+            <dd className="min-w-0" data-testid="worker-red-networks">
+              <ul className="flex flex-col gap-1">
+                {redNetworks.map((network) => (
+                  <li key={`${network.project}/${network.name}`} className="flex flex-wrap items-center gap-x-2 text-danger">
+                    <span className="font-mono text-[13px]">{`${network.project}/${network.name}`}</span>
+                    <span className="font-mono text-[13px]">{network.error ?? "-"}</span>
+                    <time dateTime={network.probed_at} className="text-muted-foreground">
+                      {format.dateTime(new Date(network.probed_at), { dateStyle: "medium", timeStyle: "short" })}
+                    </time>
+                  </li>
+                ))}
+              </ul>
+            </dd>
+          </>
+        ) : null}
         <dt className="text-muted-foreground">{t("taints")}</dt>
         <dd className="min-w-0" data-testid="worker-taints"><ChipList items={worker.taints} empty={t("noTaints")} /></dd>
         <dt className="text-muted-foreground">{t("plugins")}</dt>

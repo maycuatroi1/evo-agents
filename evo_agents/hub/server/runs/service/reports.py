@@ -28,6 +28,7 @@ from evo_agents.hub.server.runs.models import (
     NOT_HELD,
     HeartbeatAnswer,
     HeartbeatRequest,
+    NetworkToProbe,
     PluginRuntime,
     RemoteProbe,
     Run,
@@ -43,6 +44,7 @@ from evo_agents.hub.server.runs.service.reattach import reattach_lost
 from evo_agents.hub.server.runs.service.state import evidence, move_run, run_step, settle
 from evo_agents.hub.server.runs.service.views import beating, run_view
 from evo_agents.hub.server.security import Principal
+from evo_agents.hub.server.workers.repository import networks as worker_networks
 from evo_agents.hub.server.workers.repository import placement as worker_placement
 from evo_agents.hub.tables import core as tables
 
@@ -202,6 +204,22 @@ async def _remote_probes(conn, worker_id: int, body: HeartbeatRequest) -> list[R
     return await _optional(conn, "remote_probes", worker_id, read, None)
 
 
+async def _networks(conn, worker_id: int, body: HeartbeatRequest) -> list[NetworkToProbe] | None:
+    """Keep what the hub takes of the network probes the heartbeat reports (``worker_networks.judged``), none when it
+    reports none, and answer the networks the worker probes now (``worker_networks.to_probe``), None when there is
+    none; inside a savepoint, as ``_optional``. A daemon that does not probe ignores the answer and reports none, so its
+    worker has no label net=<name>."""
+
+    async def read():
+        asked = await worker_networks.to_probe(conn, worker_id, runs.MAX_PROBED_NETWORKS)
+        w = tables.workers
+        kept = worker_networks.judged(asked, body.networks)
+        await conn.execute(update(w).values(networks=kept).where(w.c.id == worker_id))
+        return [NetworkToProbe(**network) for network in asked] or None
+
+    return await _optional(conn, "networks", worker_id, read, None)
+
+
 async def _reattached(
     conn, worker_id: int, name: str, body: HeartbeatRequest, reported: list[int], lease: timedelta
 ) -> set[int]:
@@ -276,6 +294,7 @@ async def record_heartbeat(
         )
         nightly, asked, install, declared, duties = await _extras(conn, worker_id, body, settings)
         probes = await _remote_probes(conn, worker_id, body)
+        networks = await _networks(conn, worker_id, body)
         await _optional(conn, "health", worker_id, lambda: ops_events.worker_health(conn, worker_id, was, health), [])
         # a drained worker claims the run that resumes one it parked, which no other worker can take
         resuming = drained_at is not None and await resume_waits(conn, worker_id)
@@ -342,6 +361,7 @@ async def record_heartbeat(
         update_now=asked,
         browser_install=install,
         remote_probes=probes,
+        networks=networks,
     )
 
 

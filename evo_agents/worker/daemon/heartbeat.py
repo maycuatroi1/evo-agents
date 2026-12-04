@@ -184,4 +184,8 @@ class Heartbeat:
         probed = probes.report() if probes is not None else []
         if probed:  # how the probes of the remotes the hub named went (``daemon.probes``)
             body["remote_probes"] = probed
+        networks = getattr(daemon, "network_probes", None)
+        reached = networks.report() if networks is not None else []
+        if reached:  # the latest probe of each network the hub named (``daemon.networks``)
+            body["networks"] = reached
         return body

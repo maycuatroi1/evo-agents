@@ -232,6 +232,14 @@ class OverlapWait(BaseModel):
     paths: list[str] = Field(description="the files they edited that the step names, at most 10")
 
 
+class NetworkWait(BaseModel):
+    """A network a queued run needs (label net=<name>, plan workers-know-their-networks) and the ready nodes of its
+    pool that reach it now; none: the run waits until one does."""
+
+    network: str = Field(description="the network's name, as the project declares it")
+    nodes: list[str] = Field(description="the names of the ready nodes of the run's pool that reach it now")
+
+
 class SteadyWait(BaseModel):
     """The worker a queued attempt waits for: the run before it was lost on that worker, which may take this one only
     once it is steady, its heartbeats come for 120 seconds with none more than 30 seconds late (runs.STEADY_SECONDS,
@@ -384,6 +392,11 @@ class Run(RunPlacement):
         None,
         description="a queued step run that waits for another run of the same plan and repo, which has edited files "
         "the step names; null otherwise",
+    )
+    network_wait: list[NetworkWait] | None = Field(
+        None,
+        description="a queued run that needs networks (net=<name> in its selector): each, with the ready nodes of its "
+        "pool that reach it now; null otherwise",
     )
     warning: str | None = Field(
         None,

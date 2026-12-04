@@ -72,6 +72,7 @@ from evo_agents.worker.browser import logins as browser_logins
 from evo_agents.worker.browser import session as browser_session
 from evo_agents.worker.credentials.core import config_env, credential_asks
 from evo_agents.worker.guards import autonomy as autonomy_hook
+from evo_agents.worker.guards import networks as network_guard
 from evo_agents.worker.guards import policy as guard
 from evo_agents.worker.guards import waits as wait_guard
 from evo_agents.worker.interactive import core as interactive
@@ -498,6 +499,7 @@ class Agent:
             autonomy=self.gate(),
             floor=autonomy_hook.floor_for_run(run, env),
             waits=wait_guard.for_run(run),
+            networks=network_guard.for_run(run),
         )
 
     def gate(self):

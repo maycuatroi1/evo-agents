@@ -33,6 +33,7 @@ from evo_agents.hub.server.browser.service import install as browser_install
 from evo_agents.hub.server.kg.repository import shared_pool as kg_shared_pool
 from evo_agents.hub.server.profile_store import profile_of, profile_select
 from evo_agents.hub.server.runs.service import claim_rules, claims, login_gates, overlap, remote_outages
+from evo_agents.hub.server.runs.service import networks as run_networks
 from evo_agents.hub.server.runs.service.candidates import PoolCandidate, RerunCandidates, WorkerCandidate
 from evo_agents.hub.server.runs.service.worker_fit import OFFLINE, worker_problems
 from evo_agents.hub.server.workers.repository import placement as worker_placement
@@ -313,6 +314,13 @@ def _placement_reason(row, run, profile, home) -> tuple[str, bool]:
     return "; ".join(problems) or "its labels or taints do not fit the run", False
 
 
+def _network_reason(row, run, profile, home) -> tuple[str, bool]:
+    held = set(worker_placement.Placement.of(row).labels)
+    lacks = [name for name in run_networks.names_of(run.selector) if run_networks.label(name) not in held]
+    names = ", ".join(lacks) or "a network the run asks"
+    return f"does not reach {names} now: its daemon's latest probe of it is not green and fresh", False
+
+
 def _version(row) -> str:
     return row.agent_version or "of an unknown version"
 
@@ -351,6 +359,7 @@ _REASONS = {
     "agent_pool": _agent_pool_reason,
     "pool_accounts": _pool_accounts_reason,
     "placement": _placement_reason,
+    "network": _network_reason,
 }
 
 
@@ -420,10 +429,14 @@ def nearest(verdicts: list[Verdict]) -> Verdict:
     return min(verdicts, key=_distance)
 
 
-def _diagnosis(run, verdicts: list[Verdict], home) -> str | None:
-    """Why no worker can take ``run``, with the command that fixes it; None when one can."""
+def _diagnosis(run, verdicts: list[Verdict], home, networks: dict[str, list[str]] | None = None) -> str | None:
+    """Why no worker can take ``run``, with the command that fixes it; None when one can. A run that asks networks
+    no ready node of its pool reaches says that first, with the nodes that reach each (``run_networks.reaching``)."""
     if any(verdict.fit for verdict in verdicts):
         return None
+    unreached = {name: nodes for name, nodes in (networks or {}).items() if not nodes}
+    if unreached:
+        return f"it needs a network no ready node reaches: {run_networks.wait_text(networks or {})}"
     project = run.project
     if home is not None and not verdicts:
         return (
@@ -460,7 +473,8 @@ async def queue_fit(conn: AsyncConnection, run_id: int) -> QueueFit:
     profile = await _profile(conn, run)
     rows = (await conn.execute(_workers(run, home))).all()
     verdicts = [await _verdict(conn, run, row, profile, home) for row in rows]
-    return QueueFit(run=run, verdicts=verdicts, home=home, diagnosis=_diagnosis(run, verdicts, home))
+    networks = await run_networks.reaching(conn, run.profile_id, run.selector)
+    return QueueFit(run=run, verdicts=verdicts, home=home, diagnosis=_diagnosis(run, verdicts, home, networks))
 
 
 async def warning(conn: AsyncConnection, run_id: int) -> str | None:

@@ -71,7 +71,7 @@ def hub_answering(monkeypatch, reply: dict) -> list:
 
 def wait_args(**given):
     return types.SimpleNamespace(
-        **{"reason": "W44", "until": None, "on": None, "contains": None, "step": None, **given}
+        **{"reason": "W44", "until": None, "on": None, "contains": None, "network": None, "step": None, **given}
     )
 
 

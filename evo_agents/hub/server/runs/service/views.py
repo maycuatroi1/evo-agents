@@ -18,7 +18,15 @@ from evo_agents.hub.runs import remote_failures
 from evo_agents.hub.server.plans.service import core as plan_service
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
-from evo_agents.hub.server.runs.models import ActiveRun, PlanTrace, ReadySteps, Run, SteadyWait, StepReadiness
+from evo_agents.hub.server.runs.models import (
+    ActiveRun,
+    NetworkWait,
+    PlanTrace,
+    ReadySteps,
+    Run,
+    SteadyWait,
+    StepReadiness,
+)
 from evo_agents.hub.server.runs.models.spend import run_spend_view
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.server.systems.service import traces as system_traces
@@ -212,6 +220,17 @@ async def with_overlap(conn: AsyncConnection, views: list[Run]) -> list[Run]:
     return views
 
 
+async def with_networks(conn: AsyncConnection, views: list[Run]) -> list[Run]:
+    """``views`` with Run.network_wait set on the queued runs that need networks (``runs.service.networks``)."""
+    from evo_agents.hub.server.runs.service import networks as run_networks  # it reads the pools, which read runs
+
+    for view in views:
+        if view.state == "queued" and run_networks.names_of(view.selector):
+            found = await run_networks.reaching(conn, view.profile_id, view.selector)
+            view.network_wait = [NetworkWait(network=name, nodes=nodes) for name, nodes in found.items()]
+    return views
+
+
 async def with_spend(conn: AsyncConnection, views: list[Run]) -> list[Run]:
     """``views`` with Run.spend set from the hub's ledger of their usage reports (``spend_store``)."""
     found = await spend_store.spend_of(conn, [view.id for view in views])
@@ -224,7 +243,7 @@ async def with_spend(conn: AsyncConnection, views: list[Run]) -> list[Run]:
 async def run_views(conn: AsyncConnection, run_ids: list[int]) -> list[Run]:
     r = tables.runs
     views = runs_of(await conn.execute(run_select().where(r.c.id.in_(list(run_ids))).order_by(r.c.id)))
-    return await with_spend(conn, await with_overlap(conn, views))
+    return await with_spend(conn, await with_networks(conn, await with_overlap(conn, views)))
 
 
 async def run_view(conn: AsyncConnection, run_id: int) -> Run:
