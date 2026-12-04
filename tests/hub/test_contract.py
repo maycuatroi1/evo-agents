@@ -610,6 +610,7 @@ def test_the_docs_of_this_repository_pass():
         docs / "workers.md",
         docs / "notifications.md",
         docs / "credentials.md",
+        docs / "autonomy.md",
         docs / "releases.md",
         docs / "merge-queue.md",
         docs / "problems.md",
