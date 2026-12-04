@@ -1,8 +1,8 @@
 """Decisions that ask what an open one asks already, the answer rules of a project, and the work item of the Loop
 that waits because its use cases are out of the project's scope.
 
-Revision ID: 0286
-Revises: 0285
+Revision ID: 0292
+Revises: 0291
 Create Date: 2026-12-04
 
 Plan decisions-without-owner-waits, step 2. decisions gains merged_into, the open decision of the same project that
@@ -25,8 +25,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "0286"
-down_revision = "0285"
+revision = "0292"
+down_revision = "0291"
 branch_labels = None
 depends_on = None
 

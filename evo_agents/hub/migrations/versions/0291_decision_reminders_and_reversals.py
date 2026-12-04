@@ -1,8 +1,8 @@
 """When the hub reminded the person a decision is asked of, when a person reversed an answer the hub gave in their
 place, and the hub's answers in a person's place answered by nobody.
 
-Revision ID: 0285
-Revises: 0284
+Revision ID: 0291
+Revises: 0290
 Create Date: 2026-12-04
 
 Plan decisions-without-owner-waits, step 1. decisions gains reminded_at, when the hub reminded the person asked and
@@ -20,8 +20,8 @@ run, as the one who answered it, puts 0177's check back, and drops both columns.
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0285"
-down_revision = "0284"
+revision = "0291"
+down_revision = "0290"
 branch_labels = None
 depends_on = None
 
