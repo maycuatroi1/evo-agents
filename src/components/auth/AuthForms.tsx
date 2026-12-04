@@ -47,15 +47,6 @@ function Alert({ k }: { k: MessageKey | null }) {
   ) : null;
 }
 
-/** What an SSO sign-in that came back to /sign-in?error=<code> says. */
-export function ssoErrorKey(code: string | undefined): MessageKey | null {
-  if (!code) return null;
-  if (code === "SSO_REQUIRED") return "auth.error.ssoRequired";
-  if (code === "SSO_OFF") return "auth.error.ssoOff";
-  if (code === "ACCOUNT_DEACTIVATED") return "auth.error.deactivated";
-  return "auth.error.sso";
-}
-
 /** Email and password, then a TOTP or backup code when the account has two-step verification; the company's SSO when
  * the organization has a connection turned on. */
 export function SignInForm({ sso, initialError = null }: { sso: boolean; initialError?: MessageKey | null }) {

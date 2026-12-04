@@ -418,6 +418,16 @@ describe.skipIf(!PG)("an organization's SSO on PostgreSQL (TEST_DATABASE_URL)", 
     expect(await db.select().from(schema.members).where(eq(schema.members.email, "linh@acme.test"))).toHaveLength(1);
   });
 
+  it("starts an OIDC sign-in from a direct auth.api call, as GET /api/auth/login does, with the issuer trusted", async () => {
+    // Its origins were worked out when the instance was made, before the connection was saved.
+    const started = await auth.api.signInSSO({
+      body: { providerId: "oidc", callbackURL: "/", errorCallbackURL: "/sign-in" },
+      headers: new Headers(),
+      returnHeaders: true,
+    });
+    expect(new URL(started.response.url).origin).toBe(issuer);
+  });
+
   it("refuses an ID token the provider's keys did not sign, or made for another client", async () => {
     const forged = await oidcSignIn(new Jar(), { sub: "u-evil", email: "evil@acme.test", groups: ["SG-Admins"] }, { key: strangerKeys.privateKey });
     expect(forged.callback!.status).toBe(302);
