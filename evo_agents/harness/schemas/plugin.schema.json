@@ -1377,6 +1377,15 @@
           "type": "string",
           "pattern": "^[a-z][a-z0-9]*_[a-z0-9_]{1,62}$"
         },
+        "default_tier": {
+          "description": "The tier a member's chat channels give the kind until the member or the project's admins choose one (core plugin API 1.10): now, sent at once; digest, kept for the channel's digest; off, the Inbox alone. digest when left out.",
+          "type": "string",
+          "enum": [
+            "now",
+            "digest",
+            "off"
+          ]
+        },
         "title": {
           "type": "string",
           "maxLength": 200

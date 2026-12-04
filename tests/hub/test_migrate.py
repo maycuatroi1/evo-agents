@@ -214,6 +214,7 @@ TABLES |= {"srs_acceptance_results"}  # migration 0291
 TABLES |= {"decision_rules"}  # migration 0293
 TABLES |= {"rules", "rule_revisions", "rule_recurrences"}  # migration 0294
 TABLES |= {"rule_loads"}  # migration 0296
+TABLES |= {"project_notification_defaults"}  # migration 0298
 ALL = revisions()  # every revision the package ships, in order
 HEAD = ALL[-1]
 # The catalogs the tests read, as much of each as they use.
@@ -304,8 +305,8 @@ def plugin_tables(db, *names: str) -> SimpleNamespace:
     return SimpleNamespace(**metadata.tables)
 
 
-def test_a_fresh_database_gets_the_two_hundred_and_eighty_one_tables(hub_db):
-    assert len(TABLES) == 281  # the name of this test counts them: a new table renames it
+def test_a_fresh_database_gets_the_two_hundred_and_eighty_two_tables(hub_db):
+    assert len(TABLES) == 282  # the name of this test counts them: a new table renames it
     result = migrate(hub_db.dsn)
     assert result.before == ()
     assert result.applied == ALL and result.after == (head_revision(),) == (HEAD,)
@@ -7360,6 +7361,56 @@ def test_0297_keeps_what_a_proposed_rule_was_proposed_from_and_going_back_drops_
     assert {"asked_of", "evidence", "seen_in"}.isdisjoint(columns(hub_db, "rules"))
     assert "project_id" not in columns(hub_db, "rule_recurrences")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0297") :]
+
+
+def test_0298_keeps_the_tiers_of_chat_channels_and_a_digests_deliveries_and_going_back_drops_them(hub_db):
+    """0298 adds notification_preferences.channel_tiers, channel_off_projects and watch, with defaults a row before it
+    takes, under a check of their shapes; project_notification_defaults, which goes with its project; and the state
+    digest of notification_deliveries, of a delivery on a channel alone. Going back deletes the deliveries kept for a
+    digest and drops the rest."""
+    move_to(hub_db, "0297")
+    assert "channel_tiers" not in columns(hub_db, "notification_preferences")
+    t = hub_tables
+    p, d = t.notification_preferences, t.notification_deliveries
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+        conn.execute(insert(p).values(user_id=ids["user"], hide_details=True))
+    move_to(hub_db, "0298")
+    assert query(hub_db, select(p.c.channel_tiers, p.c.channel_off_projects, p.c.watch)) == [({}, [], "mine")]
+    tiers = {"telegram": {"decision": "now", "northwind_ledger_overdue": "off", "plan_finished": "digest"}}
+    for wrong in (
+        {"channel_tiers": {"telegram": "now"}},
+        {"channel_tiers": {"Telegram!": {}}},
+        {"channel_tiers": {"telegram": {"decision": "interrupt"}}},
+        {"channel_tiers": ["now"]},
+        {"channel_off_projects": ["demo"]},
+        {"channel_off_projects": {}},
+        {"watch": "everything"},
+    ):
+        with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+            conn.execute(update(p).values(**wrong))
+    defaults = t.project_notification_defaults
+    with live.connect(hub_db) as conn:
+        conn.execute(update(p).values(channel_tiers=tiers, channel_off_projects=[ids["project"]], watch="all"))
+        conn.execute(insert(defaults).values(project_id=ids["project"], channel_tiers=tiers, updated_by=ids["user"]))
+        channels = t.notification_channels
+        channel = one(conn, insert(channels).values(user_id=ids["user"], kind="telegram").returning(channels.c.id))
+        n = t.notifications
+        notice = {"user_id": ids["user"], "kind": "notice", "notice_kind": "plan_finished", "title": "Plan done"}
+        notification = one(conn, insert(n).values(**notice).returning(n.c.id))
+        conn.execute(insert(d).values(notification_id=notification, channel_id=channel, state="digest"))
+    with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+        conn.execute(insert(t.project_notification_defaults).values(project_id=ids["project"], channel_tiers=[]))
+    with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+        conn.execute(insert(d).values(notification_id=notification, state="digest"))  # a digest of no channel
+    assert query(hub_db, select(defaults.c.channel_tiers)) == [(tiers,)]
+    assert query(hub_db, select(d.c.state)) == [("digest",)]
+    move_to(hub_db, "0297", down=True)
+    assert {"channel_tiers", "channel_off_projects", "watch"}.isdisjoint(columns(hub_db, "notification_preferences"))
+    assert not columns(hub_db, "project_notification_defaults")
+    assert query(hub_db, select(d.c.id)) == [], "the delivery kept for a digest goes"
+    assert "digest" not in _constraint(hub_db, "notification_deliveries_state_check")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0298") :]
 
 
 # Expand only: during a rollout the old api runs on the schema the new api just migrated, so upgrade() may add but

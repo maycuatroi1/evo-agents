@@ -404,11 +404,13 @@ def test_decisions_and_notices_the_plan_names():
         "run_stuck",
         "plan_idle",
         "hub_behind",
+        "channel_digest",
+        "chat_mention_bridge",
     )
     assert (runs.MUTABLE_NOTICE_KINDS, runs.OUTPUT_NOTICE_SECONDS) == (("run_outputs", "machine_stopped"), 60)
     assert runs.NOTIFICATION_KINDS == ("decision", "notice", "proposal")
     assert runs.DECISION_STATES == ("open", "answered", "expired", "cancelled")
-    assert runs.DELIVERY_STATES == ("pending", "delivered", "failed")
+    assert runs.DELIVERY_STATES == ("pending", "delivered", "failed", "digest")
     assert (runs.DECISION_OPTIONS, runs.MAX_DECISION_CONTEXT_BYTES, runs.MAX_DELIVERY_ATTEMPTS) == ((2, 6), 16 << 10, 5)
     key = re.compile(runs.OPTION_KEY)
     assert all(key.match(name) for name in ("a", "B", "keep-sqlite", "use_pg", "x" * 32))

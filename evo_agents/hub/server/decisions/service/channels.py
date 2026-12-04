@@ -7,7 +7,9 @@ of its notification, and each kind a core plugin contributes to the channels tha
 with the id the service gave the message, and, when the message went without the decision's content, why
 (``withheld``: its label keeps it off the channel); pending, while it is tried again, with its last error; failed, with
 its last error, once its tries or DECISION_WINDOW ran out (``notifications``). A kind without a delivery is not sent,
-with the reason: the person asked has not linked it, turned it off, or linked it after the decision was asked. The edit
+with the reason: the person asked has not linked it, turned it off, or linked it after the decision was asked or set
+decisions off there (``notifications.service.channel_tiers``). A delivery kept for the channel's digest reads as
+pending. The edit
 of a sent message once the decision closed (``notifications.queue_edits``) shows under ``edit``. A decision nobody was
 told of (a wait, a credential request the hub answered itself) has none.
 """
@@ -22,7 +24,7 @@ from evo_agents.hub.server.decisions.models import ChannelDelivery, ChannelEdit,
 
 NOT_LINKED = "{asked} has not linked {kind}"
 TURNED_OFF = "{asked} turned {kind} off"
-LINKED_LATER = "{asked} linked {kind} after the decision was asked"
+LINKED_LATER = "{asked} linked {kind} after the decision was asked, or set decisions off there"
 WITHHELD_REASONS = {
     "label": "its label {label} keeps its content off {kind}: the message links to the hub",
     "default_label": "it has no label of its own, and its project keeps its content off {kind}: the message links "

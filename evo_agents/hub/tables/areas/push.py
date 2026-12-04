@@ -15,8 +15,16 @@ notification_preferences holds what a member chose for their notifications beyon
 link, as one of a restricted project does; and (0157) ``tiers``, the tier they chose for kinds of notification (a JSON
 object of kind to TIERS, ``evo_agents.hub.server.push.service.tiers``), their quiet hours (``quiet_start`` to
 ``quiet_end``, HH:MM, both or neither), their ``time_zone`` (an IANA name; none: the hub's web time zone) and
-``digest_at``, the local time of their summary push (HH:MM; none: DEFAULT_DIGEST_AT). A member without a row has the
-defaults.
+``digest_at``, the local time of their summary push (HH:MM; none: DEFAULT_DIGEST_AT). From 0298 it holds what they
+chose for their chat channels (``evo_agents.hub.server.notifications.service.channel_tiers``): ``channel_tiers``, a JSON
+object of a channel's kind (notification_channels.kind) to an object of a kind of notification to CHANNEL_TIERS;
+``channel_off_projects``, the ids of the projects whose notifications their chat channels never get, a JSON array;
+and ``watch`` (WATCHES), whether a notification sent to them only as a watcher reaches their chat channels and
+devices. A member without a row has the defaults.
+
+project_notification_defaults (0298) holds the tiers a project's admins chose for the chat channels of its members:
+``channel_tiers``, shaped as a member's, which hold for a notification of the project until its member chooses one;
+who set them last and when. A project without a row has the hub's.
 
 today_marks (0158) holds what Today (``evo_agents.hub.server.runs.routes.today``) keeps of a member: ``seen_at``, the moment up to
 which they saw what changed, which only moves forward; and ``digest_on``, the local day of their last summary push
@@ -58,6 +66,14 @@ APNS_ENVIRONMENTS = ("sandbox", "production")  # the APNs servers a token belong
 MAX_ADDRESS_CHARS = 2048  # push_devices.address: an endpoint or a device token
 MAX_LABEL_CHARS = 100  # push_devices.label
 TIERS = INTERRUPT, BRIEF, OFF = ("interrupt", "brief", "off")  # the values of notification_preferences.tiers (0157)
+# The tiers of a kind of notification on a chat channel (notification_preferences.channel_tiers, 0298): now, sent at
+# once; digest, kept for the channel's digest; off, not sent there (the Inbox keeps it)
+NOW, DIGEST = "now", "digest"
+CHANNEL_TIERS = (NOW, DIGEST, OFF)
+WATCHES = MINE, ALL = (
+    "mine",
+    "all",
+)  # notification_preferences.watch (0298); mine: no chat channel or push as a watcher
 DEFAULT_DIGEST_AT = "07:30"  # the local time of a member's summary push until they choose one
 TARGETS = WORKER, SYSTEM = ("worker", "system")  # plan_run_choices.target (0238)
 
@@ -94,12 +110,31 @@ def push_tables(metadata: MetaData) -> tuple[Table, Table]:
         Column("quiet_end", Text),
         Column("time_zone", Text),
         Column("digest_at", Text),
+        Column("channel_tiers", JSONB, nullable=False, server_default="{}"),  # 0298
+        Column("channel_off_projects", JSONB, nullable=False, server_default="[]"),
+        Column("watch", Text, nullable=False, server_default=MINE),
         ForeignKeyConstraint(
             ["user_id"], ["users.id"], ondelete="CASCADE", name="notification_preferences_user_id_fkey"
         ),
         PrimaryKeyConstraint("user_id", name="notification_preferences_pkey"),
     )
     return devices, preferences
+
+
+def project_defaults_table(metadata: MetaData) -> Table:
+    """project_notification_defaults (0298), added to ``metadata``."""
+    name = "project_notification_defaults"
+    return Table(
+        name,
+        metadata,
+        Column("project_id", BigInteger, nullable=False),
+        Column("channel_tiers", JSONB, nullable=False, server_default="{}"),
+        Column("updated_by", BigInteger),
+        Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+        ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="CASCADE", name=f"{name}_project_id_fkey"),
+        ForeignKeyConstraint(["updated_by"], ["users.id"], ondelete="SET NULL", name=f"{name}_updated_by_fkey"),
+        PrimaryKeyConstraint("project_id", name=f"{name}_pkey"),
+    )
 
 
 def today_table(metadata: MetaData) -> Table:

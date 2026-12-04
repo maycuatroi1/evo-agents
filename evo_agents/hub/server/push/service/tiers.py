@@ -2,10 +2,12 @@
 notification_preferences (schema 0157), whose SQL ``push.repository`` holds. ``docs/notifications.md`` is the design;
 ``output_notices`` has the routes that read and set them (GET and PUT /v1/me/notification-settings).
 
-**Tiers.** Each kind of notification (KINDS: decision, proposal and each kind of notice) is of one tier for a member:
+**Tiers.** Each kind of notification (``all_kinds``: decision, proposal, each kind of notice of the hub's, and each
+kind a core plugin's manifest contributes to ``notice_kinds``) is of one tier for a member:
 interrupt, pushed to their devices; brief, only in Today and the Inbox; or off, in the Inbox alone. The tier decides
-push alone: every notification still goes to the Inbox, the web's bell and the member's channels as before, and a
-notice the member turned off (``output_notices.muted``) still is not sent at all. ``interrupts`` tells
+push alone: every notification still goes to the Inbox and the web's bell, the member's chat channels have tiers of
+their own (``notifications.service.channel_tiers``), and a notice the member turned off (``output_notices.muted``)
+still is not sent at all. ``interrupts`` tells
 ``NOTIFIER.notify`` whether a notification gets a delivery on each of its member's devices.
 
 A tier the member chose for a kind (``tiers``) holds for every notification of that kind. Without one, the hub's
@@ -37,6 +39,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.config.core import DEFAULT_WEB_TIME_ZONE
 from evo_agents.hub.curator import core as curator
+from evo_agents.hub.plugin.calls import core_registry
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.push import repository
 from evo_agents.hub.server.push.models import (
@@ -49,6 +52,13 @@ from evo_agents.hub.server.push.models import (
 from evo_agents.hub.tables.areas.push import BRIEF, INTERRUPT, TIERS
 
 log = logging.getLogger(__name__)
+
+
+def all_kinds() -> tuple[str, ...]:
+    """The kinds of notification a member sets a tier for: KINDS, then the kinds of notice the core plugins of this
+    process contribute (``notice_kinds``), which the hub's default keeps brief."""
+    contributed = [item["name"] for _, item in core_registry().contributions("notice_kinds")]
+    return tuple(dict.fromkeys([*KINDS, *contributed]))
 
 
 def kind_of(kind: str, notice_kind: str | None) -> str:
@@ -82,9 +92,10 @@ async def preferences(conn: AsyncConnection, user_id: int):
 
 
 def chosen_tiers(row) -> dict[str, str]:
-    """The tiers a member chose (their preferences' ``tiers``), each a kind of KINDS and one of TIERS."""
+    """The tiers a member chose (their preferences' ``tiers``), each a kind of ``all_kinds`` and one of TIERS."""
     found = row.tiers if row is not None and isinstance(row.tiers, dict) else {}
-    return {kind: tier for kind, tier in found.items() if kind in KINDS and tier in TIERS}
+    kinds = set(all_kinds())
+    return {kind: tier for kind, tier in found.items() if kind in kinds and tier in TIERS}
 
 
 async def _facts(conn: AsyncConnection, kind: str, user_id: int, run_id, decision_id, details) -> Facts:

@@ -1,8 +1,10 @@
 """The models of notifications: the limits and the reasons the outbox writes, the notification as a channel's class
 sends it (Outgoing) and the delivery it prepares for (Sending), the exceptions a class raises (RetryAfter,
-Undeliverable, ChannelGone), a member's channel (Found), and the shapes of the API: a worker's notice (NoticeIn), a
-notification as a member reads it (Notification) and the list, the count and the read of them, and a hub admin's link
-of a member's channel. They import no other layer of the package."""
+Undeliverable, ChannelGone), a member's channel (Found), the hub's tiers of chat channels (DEFAULT_NOW, DEFAULT_OFF),
+and the shapes of the API: a worker's notice (NoticeIn), a notification as a member reads it (Notification) and the
+list, the count and the read of them, a hub admin's link of a member's channel, and the tiers of a kind on a chat
+channel (ChannelTier, ChannelTierChoice) as a member's settings and a project's defaults hold them. They import no
+other layer of the package."""
 
 from __future__ import annotations
 
@@ -12,13 +14,14 @@ from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import Path
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from evo_agents.hub.curator import review
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.ops.models.views import OpsHolding
 from evo_agents.hub.server.outputs.models import RunOutput
 from evo_agents.hub.server.runs.models import LINE, MAX_ID, OBJECT_NAME
+from evo_agents.hub.tables.areas.push import CHANNEL_TIERS
 from evo_agents.plugins.manifest import CHANNEL_KIND
 
 # The outbox
@@ -280,3 +283,77 @@ class ChannelUnlinked(BaseModel):
     login: str
     kind: str
     unlinked: bool = Field(description="whether the member had a channel of the kind")
+
+
+# The tiers of chat channels (``service.channel_tiers``)
+
+# The kinds whose hub default on a chat channel is now for each notification of them. A decision is now when it is
+# asked of the member, a release when it went wrong (any event but published), and a notice whose details ask
+# something (``runs.REPORT_ASK``); every other kind is digest, but those of DEFAULT_OFF.
+DEFAULT_NOW = (
+    "author_waiting",
+    "run_failed",
+    "chat_mention",
+    "chat_added",
+    "merge_paused",
+    runs.MACHINE_STOPPED_NOTICE,
+    "browser_needs_login",
+)
+DEFAULT_OFF = (runs.MENTION_BRIDGE_NOTICE, runs.AUTONOMY_DECISION_CATEGORY)  # the hub default is off
+# The kinds whose notifications no chat channel gets by its tiers: Today's push goes to devices alone, and a channel's
+# digest is sent to that channel itself
+NOT_ON_CHANNELS = ("today", runs.CHANNEL_DIGEST_NOTICE)
+RECENT_DAYS = 10  # the window of a member's counts of notifications by kind (``recent_counts``)
+MAX_CHANNEL_CHOICES = 2000  # the tiers one PUT names: about 70 kinds on each of a few channels
+NOTIFICATION_KIND = r"^[a-z][a-z0-9_]{0,63}$"  # decision, proposal, or a kind of notice of the hub or a core plugin
+CHANNEL_TIER = (
+    "now: sent to the channel at once; digest: kept for the channel's digest at the member's digest times; off: not "
+    "sent there. The Inbox gets every notification whatever its tier"
+)
+
+
+class ChannelTier(BaseModel):
+    channel: str = Field(description="a kind of chat channel, as notification_channels holds it")
+    kind: str = Field(description="a kind of notification: decision, proposal or a notice's, a core plugin's included")
+    tier: Literal[CHANNEL_TIERS] = Field(description=CHANNEL_TIER)  # pyright: ignore[reportInvalidTypeForm]
+    chosen: bool = Field(description="false: the tier below holds, as nobody chose one here")
+    suggested: Literal[CHANNEL_TIERS] = Field(  # pyright: ignore[reportInvalidTypeForm]
+        description="the tier that holds without a choice here, which a choice of null goes back to: for a member, "
+        "the hub's (a project's default may differ for its notifications); for a project, the hub's"
+    )
+
+
+class ChannelTierChoice(BaseModel):
+    channel: str = Field(pattern=CHANNEL_KIND, description="a kind of chat channel the hub sends")
+    kind: str = Field(pattern=NOTIFICATION_KIND, description="a kind of notification")
+    tier: Literal[CHANNEL_TIERS] | None = Field(  # pyright: ignore[reportInvalidTypeForm]
+        description=f"{CHANNEL_TIER}; null: back to the default"
+    )
+
+
+def once_each(choices: list[ChannelTierChoice]) -> list[ChannelTierChoice]:
+    """``choices`` when they name each channel and kind once, else ValueError."""
+    if len({(choice.channel, choice.kind) for choice in choices}) != len(choices):
+        raise ValueError("name each kind of notification on each channel once")
+    return choices
+
+
+class ProjectNotificationDefaults(BaseModel):
+    project: str
+    channel_tiers: list[ChannelTier] = Field(
+        description="each kind of chat channel the hub sends and each kind of notification, with the tier the project's "
+        "members get until they choose one; chosen: the project's admins chose it"
+    )
+    updated_by: str | None = Field(description="who set them last; null: nobody, or a member gone since")
+    updated_at: datetime | None = Field(description="when; null: never")
+
+
+class ProjectNotificationDefaultsIn(BaseModel):
+    channel_tiers: list[ChannelTierChoice] = Field(
+        min_length=1, max_length=MAX_CHANNEL_CHOICES, description="the tiers to set; the others stay"
+    )
+
+    @field_validator("channel_tiers")
+    @classmethod
+    def _once(cls, value: list[ChannelTierChoice]) -> list[ChannelTierChoice]:
+        return once_each(value)

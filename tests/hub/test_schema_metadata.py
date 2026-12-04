@@ -72,7 +72,7 @@ def hub_tables() -> set[str]:
     return set(tables.metadata.tables) - PLUGIN_OWNED_TABLES
 
 
-def test_the_metadata_holds_the_two_hundred_and_sixty_three_hub_tables():
+def test_the_metadata_holds_the_two_hundred_and_sixty_four_hub_tables():
     assert hub_tables() == TABLES - pg.QUEUE_TABLES - PLUGIN_OWNED_TABLES
     # the last added: problems, problem_revisions, problem_evidence, intakes, kg_review_dismissals, kg_decisions,
     # kg_decision_events, opportunities (4), retired_project_plugins, worker_pools, worker_pool_projects,
@@ -86,8 +86,8 @@ def test_the_metadata_holds_the_two_hundred_and_sixty_three_hub_tables():
     # curator_evolve_arm_cache, auth_apps, app_identities, member_tasks, project_webhooks, webhook_deliveries,
     # dlp_policies, dlp_counts, machine_samples, machine_stops, remote_outages, secret_scrubs,
     # secret_transfers, project_networks, srs_acceptance_results, decision_rules, rules, rule_revisions, rule_recurrences,
-    # rule_loads; 277 with the 14 tables of crm, pm and marketing, whose plugins keep them
-    assert len(hub_tables()) == 263
+    # rule_loads, project_notification_defaults; 278 with the 14 tables of crm, pm and marketing, whose plugins keep them
+    assert len(hub_tables()) == 264
     assert len(PLUGIN_OWNED_TABLES) == 14 and PLUGIN_OWNED_TABLES <= TABLES
 
 

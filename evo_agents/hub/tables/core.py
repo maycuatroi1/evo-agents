@@ -821,6 +821,7 @@ notification_mutes = tables_outputs.mute_table(metadata)  # the notices members 
 push_devices, notification_preferences = tables_push.push_tables(metadata)  # push devices, preferences (0156)
 today_marks = tables_push.today_table(metadata)  # what Today keeps of a member (0158)
 plan_run_choices = tables_push.plan_run_choice_table(metadata)  # a member's last Run plan choice in a project (0238)
+project_notification_defaults = tables_push.project_defaults_table(metadata)  # a project's chat channel tiers (0298)
 attachments, run_inbox_attachments = tables_attachments.attachment_tables(metadata)  # files of messages (0109)
 srs, tasks, canvas, agent_questions = tables_plugins.core_plugin_tables(metadata)  # 0046, 0047, 0073, 0100
 docs = tables_docs.docs_tables(metadata)  # the documents of a project, Markdown with images (0163)

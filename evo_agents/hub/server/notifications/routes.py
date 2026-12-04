@@ -4,6 +4,8 @@
 /v1/me/notifications/attention and POST /v1/me/notifications/read and /unread (``service.reads``). ``worker_router``: POST /v1/worker/runs/{id}/notices takes a notice
 from the worker holding a plan run (``service.notices``). ``admin_router``: PUT and DELETE
 /v1/admin/users/{login}/channels/{kind}, a hub admin's link of a member's channel (``service.admin_channels``).
+``project_router``: GET and PUT /v1/projects/{project}/notification-defaults, the tiers a project's members get on
+their chat channels until they choose one, which an admin of the project sets (``service.channel_tiers``).
 """
 
 from __future__ import annotations
@@ -15,7 +17,7 @@ from fastapi import APIRouter, Depends, Query, Request
 
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.autonomy.service import guards as route_autonomy
-from evo_agents.hub.server.base.models import PROJECT_NAME, Login
+from evo_agents.hub.server.base.models import PROJECT_NAME, Login, ProjectName
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.hub_admin.models.admin import MISSING
 from evo_agents.hub.server.notifications.models import (
@@ -31,12 +33,14 @@ from evo_agents.hub.server.notifications.models import (
     Notification,
     NotificationCount,
     NotificationList,
+    ProjectNotificationDefaults,
+    ProjectNotificationDefaultsIn,
     ReadRequest,
     ReadResult,
     UnreadRequest,
     UnreadResult,
 )
-from evo_agents.hub.server.notifications.service import admin_channels, notices, reads
+from evo_agents.hub.server.notifications.service import admin_channels, channel_tiers, notices, reads
 from evo_agents.hub.server.ops.models import views as ops_views
 from evo_agents.hub.server.runs.models import MAX_ID, REFUSALS, RunId
 from evo_agents.hub.server.security import AdminUser, CurrentUser, admin
@@ -46,6 +50,8 @@ worker_router = APIRouter(prefix="/v1/worker", tags=["worker protocol"], respons
 admin_router = APIRouter(
     prefix="/v1/admin", tags=["admin"], dependencies=[Depends(admin)], responses={401: {"model": ErrorBody}}
 )
+project_router = APIRouter(prefix="/v1/projects", tags=["notifications"], responses={401: {"model": ErrorBody}})
+DEFAULTS_REFUSALS = {403: {"model": ErrorBody}, 404: {"model": ErrorBody}, 422: {"model": ErrorBody}}
 
 
 @router.get("/notifications", response_model=NotificationList)
@@ -148,3 +154,27 @@ async def link_channel(
 async def unlink_channel(request: Request, login: Login, kind: ChannelKind, user: AdminUser) -> ChannelUnlinked:
     """Unlink the channel of ``kind`` of member ``login``, whoever linked it and whatever its session."""
     return await admin_channels.unlink(request.app.state.engine, user, login, kind)
+
+
+@project_router.get(
+    "/{project}/notification-defaults",
+    response_model=ProjectNotificationDefaults,
+    responses={404: {"model": ErrorBody}},
+)
+async def show_notification_defaults(
+    request: Request, project: ProjectName, user: CurrentUser
+) -> ProjectNotificationDefaults:
+    """The tier of each kind of notification on each kind of chat channel that the project's members get until they
+    choose one, for any member of it."""
+    return await channel_tiers.show_defaults(request, user, project)
+
+
+@project_router.put(
+    "/{project}/notification-defaults", response_model=ProjectNotificationDefaults, responses=DEFAULTS_REFUSALS
+)
+async def set_notification_defaults(
+    request: Request, project: ProjectName, body: ProjectNotificationDefaultsIn, user: CurrentUser
+) -> ProjectNotificationDefaults:
+    """Set tiers of kinds of notification on kinds of chat channel for the project's members, a tier of null going
+    back to the hub's; an admin of the project only."""
+    return await channel_tiers.set_defaults(request, user, project, body)

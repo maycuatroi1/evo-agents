@@ -1,5 +1,6 @@
-"""The notification settings of a member: the notices they turned off, the tier of each kind of notification, quiet
-hours, the time zone and the time of the summary push (GET and PUT /v1/me/notification-settings)."""
+"""The notification settings of a member: the notices they turned off, the tier of each kind of notification for push
+and on each chat channel, the projects their chat channels leave out, whether they watch all, quiet hours, the time
+zone and the time of the summary push (GET and PUT /v1/me/notification-settings)."""
 
 from __future__ import annotations
 
@@ -9,8 +10,15 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from evo_agents.hub.curator import core as curator
 from evo_agents.hub.runs import core as runs
-from evo_agents.hub.server.push.models import KINDS
-from evo_agents.hub.tables.areas.push import TIERS
+from evo_agents.hub.server.base.models import PROJECT_NAME
+from evo_agents.hub.server.notifications.models import (
+    MAX_CHANNEL_CHOICES,
+    NOTIFICATION_KIND,
+    ChannelTier,
+    ChannelTierChoice,
+    once_each,
+)
+from evo_agents.hub.tables.areas.push import TIERS, WATCHES
 
 
 class NoticeSetting(BaseModel):
@@ -32,23 +40,37 @@ DEFAULT_TIER = (
     "(not one the Curator's night shift queued), a release that went wrong and merge_paused, and brief for every "
     "other; a tier the member chose holds for every notification of the kind"
 )
+KIND = "a kind of notification: decision, proposal or a notice's, a core plugin's included"
+WATCH = (
+    "mine: a notification sent to the member only as a watcher of the work (details.audience watcher) reaches the "
+    "Inbox alone; all: it goes as any other"
+)
+MAX_PROJECT_CHOICES = 500  # projects one PUT turns on or off for the chat channels
 
 
 class TierSetting(BaseModel):
-    kind: Literal[KINDS] = Field(  # pyright: ignore[reportInvalidTypeForm]
-        description="a kind of notification: decision, proposal or a notice's"
-    )
+    kind: str = Field(description=KIND)
     tier: Literal[TIERS] = Field(description=TIER)  # pyright: ignore[reportInvalidTypeForm]
     chosen: bool = Field(description=DEFAULT_TIER)
 
 
 class TierChoice(BaseModel):
-    kind: Literal[KINDS] = Field(  # pyright: ignore[reportInvalidTypeForm]
-        description="a kind of notification: decision, proposal or a notice's"
-    )
+    kind: str = Field(pattern=NOTIFICATION_KIND, description=KIND)
     tier: Literal[TIERS] | None = Field(  # pyright: ignore[reportInvalidTypeForm]
         description=f"{TIER}; null: back to the hub's default"
     )
+
+
+class ChannelProject(BaseModel):
+    project: str = Field(pattern=PROJECT_NAME, description="a project the member holds a grant on")
+    on: bool = Field(
+        description="false: its notifications reach none of the member's chat channels (the Inbox keeps them)"
+    )
+
+
+class NoticeKindCount(BaseModel):
+    kind: str = Field(description=KIND)
+    count: int = Field(description="notifications of the kind the member got in the last 10 days")
 
 
 class QuietHours(BaseModel):
@@ -75,6 +97,19 @@ class NotificationSettings(BaseModel):
     time_zone: str = Field(description="the IANA time zone of the quiet hours and digest_at")
     time_zone_chosen: bool = Field(description="false: the hub's time zone, EVO_HUB_WEB_TIME_ZONE")
     digest_at: str = Field(description="the local time of the summary push, HH:MM")
+    channel_tiers: list[ChannelTier] = Field(
+        default_factory=list,
+        description="each kind of notification on each chat channel the member linked, with its tier: the member's "
+        "choice, else (chosen false) the hub's suggestion, which a project's default may change for its notifications",
+    )
+    channel_projects: list[ChannelProject] = Field(
+        default_factory=list,
+        description="each project the member holds a grant on, and whether its notifications reach their chat channels",
+    )
+    watch: Literal[WATCHES] = Field("mine", description=WATCH)  # pyright: ignore[reportInvalidTypeForm]
+    recent_counts: list[NoticeKindCount] = Field(
+        default_factory=list, description="the kinds of notification the member got in the last 10 days, most first"
+    )
 
 
 class NotificationSettingsIn(BaseModel):
@@ -85,7 +120,7 @@ class NotificationSettingsIn(BaseModel):
     )
     hide_details: bool | None = Field(None, description=f"{HIDE_DETAILS}; unchanged when left out")
     tiers: list[TierChoice] = Field(
-        default_factory=list, max_length=len(KINDS), description="the kinds to set; the others stay"
+        default_factory=list, max_length=MAX_CHANNEL_CHOICES, description="the kinds to set; the others stay"
     )
     quiet_hours: QuietHours | None = Field(None, description="null: none; unchanged when left out")
     time_zone: str | None = Field(
@@ -96,6 +131,17 @@ class NotificationSettingsIn(BaseModel):
     )
     digest_at: str | None = Field(
         None, pattern=curator.TIME_OF_DAY, description="HH:MM; null: the hub's default; unchanged when left out"
+    )
+    channel_tiers: list[ChannelTierChoice] = Field(
+        default_factory=list,
+        max_length=MAX_CHANNEL_CHOICES,
+        description="the kinds to set on each chat channel; the others stay",
+    )
+    channel_projects: list[ChannelProject] = Field(
+        default_factory=list, max_length=MAX_PROJECT_CHOICES, description="the projects to set; the others stay"
+    )
+    watch: Literal[WATCHES] | None = Field(  # pyright: ignore[reportInvalidTypeForm]
+        None, description=f"{WATCH}; unchanged when left out"
     )
 
     @field_validator("notices")
@@ -112,11 +158,27 @@ class NotificationSettingsIn(BaseModel):
             raise ValueError("name each kind of notification once")
         return value
 
+    @field_validator("channel_tiers")
+    @classmethod
+    def _channel_tier_once(cls, value: list[ChannelTierChoice]) -> list[ChannelTierChoice]:
+        return once_each(value)
+
+    @field_validator("channel_projects")
+    @classmethod
+    def _project_once(cls, value: list[ChannelProject]) -> list[ChannelProject]:
+        if len({choice.project for choice in value}) != len(value):
+            raise ValueError("name each project once")
+        return value
+
     @model_validator(mode="after")
     def _something(self):
         named = self.model_fields_set & {"quiet_hours", "time_zone", "digest_at"}
-        if not (self.notices or self.tiers or named or self.hide_details is not None):
-            raise ValueError("set notices, hide_details, tiers, quiet_hours, time_zone or digest_at")
+        lists = self.notices or self.tiers or self.channel_tiers or self.channel_projects
+        if not (lists or named or self.hide_details is not None or self.watch is not None):
+            raise ValueError(
+                "set notices, hide_details, tiers, quiet_hours, time_zone, digest_at, channel_tiers, channel_projects "
+                "or watch"
+            )
         return self
 
     def preferences(self) -> dict:
@@ -132,6 +194,8 @@ class NotificationSettingsIn(BaseModel):
         for name in ("time_zone", "digest_at"):
             if name in self.model_fields_set:
                 values[name] = getattr(self, name)
+        if self.watch is not None:
+            values["watch"] = self.watch
         return values
 
     def shown(self) -> str:
@@ -146,4 +210,8 @@ class NotificationSettingsIn(BaseModel):
         for name in ("time_zone", "digest_at"):
             if name in self.model_fields_set:
                 chosen.append(f"{name}={getattr(self, name) or 'default'}")
+        chosen += [f"channel:{c.channel}:{c.kind}={c.tier or 'default'}" for c in self.channel_tiers]
+        chosen += [f"project:{c.project}={'on' if c.on else 'off'}" for c in self.channel_projects]
+        if self.watch is not None:
+            chosen.append(f"watch={self.watch}")
         return " ".join(chosen)

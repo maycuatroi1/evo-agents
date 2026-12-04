@@ -563,7 +563,7 @@ def _reports(client, hub, hub_db, worker, run) -> dict[str, int]:
     }
 
 
-def test_report_notices_are_read_reach_no_channel_and_are_still_listed(client, hub, hub_db, fake):
+def test_report_notices_are_read_wait_for_a_channels_digest_and_are_still_listed(client, hub, hub_db, fake):
     add_channel(hub_db, OWNER, "fake", config={"chat_id": 42})
     worker, run = started(client, hub)
     ids = _reports(client, hub, hub_db, worker, run)
@@ -591,11 +591,13 @@ def test_report_notices_are_read_reach_no_channel_and_are_still_listed(client, h
     assert (shown[asking]["report"], shown[asking]["read_at"]) == (False, None)
     assert {item["id"] for item in listed(client, hub["owner"], unread=True)["notifications"]} == {failed["id"], asking}
 
-    # a report has its web delivery alone: no channel and no device gets it
+    # a report goes to no device, and a chat channel keeps it for its digest (the hub's tier of these kinds)
     of = DELIVERIES.c.notification_id
     for notification_id in ids.values():
-        assert sql(hub_db, select(DELIVERIES.c.channel_id, DELIVERIES.c.device_id).where(of == notification_id)) == [
-            (None, None)
+        found = select(DELIVERIES.c.channel_id.is_not(None), DELIVERIES.c.device_id, DELIVERIES.c.state)
+        assert sorted(sql(hub_db, found.where(of == notification_id))) == [
+            (False, None, "pending"),
+            (True, None, "digest"),
         ]
     assert deliver(client) == {"delivered": 8, "retried": 0, "failed": 0}  # 4 reports and 2 others, on the web and fake
     assert sorted(outgoing.id for outgoing, _ in fake.sent) == sorted([failed["id"], asking])

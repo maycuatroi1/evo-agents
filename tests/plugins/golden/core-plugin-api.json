@@ -1,7 +1,7 @@
 {
   "api_version": [
     1,
-    9
+    10
   ],
   "names": {
     "ANSWER_EVENT": {
@@ -1310,6 +1310,18 @@
           "default": null
         }
       ]
+    },
+    "NOTICE_AUDIENCE": {
+      "kind": "constant",
+      "value": "'audience'"
+    },
+    "NOTICE_GROUP": {
+      "kind": "constant",
+      "value": "'group'"
+    },
+    "NOTICE_TIERS": {
+      "kind": "constant",
+      "value": "('now', 'digest', 'off')"
     },
     "NOT_YOURS": {
       "kind": "constant",
@@ -2851,6 +2863,10 @@
           "default": null
         }
       ]
+    },
+    "WATCHER": {
+      "kind": "constant",
+      "value": "'watcher'"
     },
     "WebSession": {
       "kind": "alias",

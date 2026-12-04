@@ -435,6 +435,11 @@ def test_a_proposal_takes_accept_from_the_chat_while_the_curator_is_on(review, h
     client, headers = review.client, review.headers
     set_up(client, headers, hub_db)
     linked(client, fake, web(client, hub_db, OWNER))
+    # a proposal waits for the channel's digest by the hub's tier: the owner chose to get it at once there
+    owner = sql(hub_db, select(tables.users.c.id).where(tables.users.c.login == OWNER))[0][0]
+    sql(
+        hub_db, insert(tables.notification_preferences).values(user_id=owner, channel_tiers={KIND: {"proposal": "now"}})
+    )
     run_id = held_review(review)
     made = proposed(client, review.worker, run_id, kind="feature", title="A wait helper instead of sleep and tail")
     for state in ("verifying", "done"):

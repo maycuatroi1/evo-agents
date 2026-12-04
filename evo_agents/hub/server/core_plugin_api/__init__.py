@@ -1,4 +1,4 @@
-"""The API of the hub for core plugins, version 1.9: the one module of ``evo_agents.hub`` a core plugin imports
+"""The API of the hub for core plugins, version 1.10: the one module of ``evo_agents.hub`` a core plugin imports
 (``from evo_agents.hub.server import core_plugin_api as hub``), whose ``__all__`` is the whole of it. ``docs/plugins.md``
 (The core plugin API) is the contract; ``tests/plugins/golden/core-plugin-api.json`` holds its surface.
 
@@ -35,6 +35,8 @@ large, a handle it made itself) is a ValueError.
   renders into a repo's harness files, arm on with the files rendered with the rule and arm off without it.
 - Its files (1.9): ``put_file``, ``list_files``, ``read_file`` and ``delete_file`` keep images for a project in the
   plugin's own folder of the hub's blob store.
+- The tiers of its notices (1.10): ``NOTICE_TIERS``, the values of a notice kind's ``default_tier``, and the keys of a
+  notice's details the hub routes by, ``NOTICE_AUDIENCE`` (``WATCHER``) and ``NOTICE_GROUP``.
 
 Version 1.1 added ``Caller``, ``linked_channel``, ``unlink_by_login``, ``audit``, ``Clearance.below``, ``NOT_YOURS``
 and ``RESTRICTED_ANSWER``, what the core plugin telegram needed to run on this module alone. Version 1.2 added
@@ -77,6 +79,13 @@ PNG, JPEG, WebP and GIF images of at most ``MAX_FILE_BYTES`` (``FILE_TYPES``) in
 blob store, ``plugin-files/<plugin>/<project>/``, as ``StoredFile`` and ``FileContent``, never in a database; a route
 of the plugin serves them to its page, whose bridge carries a file's bytes both ways (``docs/plugins.md``, Pages).
 
+Version 1.10 added the tiers of chat channels (``docs/notifications.md``, Channel tiers). A kind of notice of the
+manifest's ``notice_kinds`` may name its ``default_tier``, one of ``NOTICE_TIERS`` (now, digest, off; digest when it
+names none), the tier a member's chat channels give it until the member or the project's admins choose one. ``notify``
+reads two keys of ``details``: ``details[NOTICE_AUDIENCE] == WATCHER`` says the member gets the notice only because
+they watch the work, so it reaches their chat channels and devices only when they watch all; ``details[NOTICE_GROUP]``
+names the work it belongs to (the code of a deliverable, say), by which the hub gathers notices sent close together.
+
 Versions. ``require(major, minor)`` passes when this hub serves the same major and a minor greater than or equal to
 the one asked, and raises UnsupportedApi naming both otherwise; a plugin calls it in the function its entry point
 names, so a hub of another major, or of an older minor, leaves the plugin out with that reason. A change that only
@@ -92,6 +101,7 @@ from typing import Annotated
 
 from fastapi import Depends
 
+from evo_agents.hub.runs.core import NOTICE_AUDIENCE, NOTICE_GROUP, WATCHER
 from evo_agents.hub.server.base.models import Login
 from evo_agents.hub.server.chats.repository.bridge_events import EVENT as BRIDGE_EVENT
 from evo_agents.hub.server.core_plugin_api.models.decision import (
@@ -337,8 +347,9 @@ from evo_agents.hub.server.notifications.models import (
     Undeliverable,
 )
 from evo_agents.hub.server.notifications.service.channels import Channel
+from evo_agents.hub.tables.areas.push import CHANNEL_TIERS as NOTICE_TIERS
 
-API_VERSION: tuple[int, int] = (1, 9)
+API_VERSION: tuple[int, int] = (1, 10)
 
 WebSession = Annotated[Session, Depends(web_session)]
 Caller = Annotated[Session, Depends(caller)]
@@ -421,6 +432,9 @@ __all__ = [
     "MAX_REF_CHARS",
     "MAX_TASK_MINUTES",
     "Member",
+    "NOTICE_AUDIENCE",
+    "NOTICE_GROUP",
+    "NOTICE_TIERS",
     "NOT_YOURS",
     "NotACorePlugin",
     "NotificationRef",
@@ -471,6 +485,7 @@ __all__ = [
     "UnsupportedApi",
     "UserRef",
     "Visibility",
+    "WATCHER",
     "WebSession",
     "WorkItemRef",
     "admins_notified",

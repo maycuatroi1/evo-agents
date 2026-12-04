@@ -75,13 +75,17 @@ def set_up(client, admin: dict) -> None:
     assert written.status_code == 200, written.text
 
 
-def linked(db, login: str) -> None:
-    """A chat of ``login`` in Northwind Chat linked from a live web session of theirs."""
+def linked(db, login: str, now: tuple[str, ...] = ()) -> None:
+    """A chat of ``login`` in Northwind Chat linked from a live web session of theirs, which gets the kinds of ``now``
+    at once, as ``login`` chose, besides those the hub's tiers send at once."""
     _, session = live.web_session(db, login)
     users = tables.users
     ((user_id,),) = sql(db, select(users.c.id).where(users.c.login == login))
     channel = {"user_id": user_id, "kind": KIND, "config": {"group_id": GROUP, "user_id": USER}, "token_id": session}
     sql(db, insert(tables.notification_channels).values(**channel))
+    if now:
+        tiers = {KIND: dict.fromkeys(now, "now")}
+        sql(db, insert(tables.notification_preferences).values(user_id=user_id, channel_tiers=tiers))
 
 
 def cleared(db, clearance: dict | None = None) -> None:

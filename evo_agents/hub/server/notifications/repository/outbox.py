@@ -8,17 +8,14 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from sqlalchemy import (
-    BigInteger,
     and_,
     bindparam,
     exists,
     func,
     insert,
-    literal,
     null,
     or_,
     select,
-    union_all,
     update,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -74,26 +71,15 @@ async def store(
     return inserted.scalar_one()
 
 
-def _deliveries(notification_id: int, user_id: int, *, web_only: bool = False):
-    """A delivery of notification ``notification_id`` on the web (no channel), then, unless ``web_only``, one for
-    each channel of member ``user_id`` that is enabled."""
-    channels = tables.notification_channels
-    notification = literal(notification_id, BigInteger)
-    web = select(notification, null())
-    rows = (
-        web
-        if web_only
-        else union_all(
-            web, select(notification, channels.c.id).where(channels.c.user_id == user_id, channels.c.enabled)
-        )
-    )
-    deliveries = tables.notification_deliveries
-    return insert(deliveries).from_select([deliveries.c.notification_id, deliveries.c.channel_id], rows)
-
-
-async def add_deliveries(conn: AsyncConnection, notification_id: int, user_id: int, *, web_only: bool) -> None:
-    """The deliveries of ``_deliveries``, stored."""
-    await conn.execute(_deliveries(notification_id, user_id, web_only=web_only))
+async def add_deliveries(conn: AsyncConnection, notification_id: int, channels: tuple[tuple[int, str], ...]) -> None:
+    """A delivery of notification ``notification_id`` on the web (no channel), pending, and one on each of
+    ``channels``, a channel's id with the state its delivery starts in: pending, due now, or digest, kept for the
+    channel's digest."""
+    rows = [
+        {"notification_id": notification_id, "channel_id": None, "state": "pending"},
+        *({"notification_id": notification_id, "channel_id": channel, "state": state} for channel, state in channels),
+    ]
+    await conn.execute(insert(tables.notification_deliveries).values(rows))
 
 
 async def due(conn: AsyncConnection, batch: int) -> list[int]:

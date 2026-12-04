@@ -518,6 +518,11 @@ PLAN_IDLE_NOTICE = "plan_idle"
 # hub_behind: the hub has run behind the tag nightly for 24 hours, told once to each hub admin and read by the hub once
 # it caught up (``server.health``)
 HUB_BEHIND_NOTICE = "hub_behind"
+# channel_digest: what waited for the digest of one of a member's chat channels, gathered into one message at the
+# member's digest times (``server.notifications``); chat_mention_bridge: a mention in a chat bridged to a group of a
+# chat channel, whose members saw the message there already (``chats``)
+CHANNEL_DIGEST_NOTICE = "channel_digest"
+MENTION_BRIDGE_NOTICE = "chat_mention_bridge"
 NOTICE_KINDS = (
     *WORKER_NOTICE_KINDS,
     "curator_brief",
@@ -565,6 +570,8 @@ NOTICE_KINDS = (
     RUN_STUCK_NOTICE,
     PLAN_IDLE_NOTICE,
     HUB_BEHIND_NOTICE,
+    CHANNEL_DIGEST_NOTICE,
+    MENTION_BRIDGE_NOTICE,
 )
 # The notices that only report what went as it should (plan hub-attention-runtime, criterion a4): a push or merge into a
 # default branch, a plan finished, a run's files. Stored read, delivered on the web alone (no channel, no device), and
@@ -572,6 +579,12 @@ NOTICE_KINDS = (
 # an ``ask`` (the merge queue's audit sample, revert or release, ``server.merge.service.post_merge``) waits for an answer: it is not one.
 REPORT_NOTICE_KINDS = ("push_default_branch", "merge_default_branch", "plan_finished", OUTPUT_NOTICE)
 REPORT_ASK = "ask"  # the key of a notice's details that makes a notice of REPORT_NOTICE_KINDS ask something
+# Two keys of a notification's details the Notifier reads (``server.notifications.service.channel_tiers``): ``audience``
+# WATCHER says the member gets it only because they watch the work (a product owner who dispatched nothing), so their
+# chat channels and devices get it only when they watch all; ``group`` names the work it belongs to (the code of a
+# deliverable, say), by which notices sent close together are gathered.
+NOTICE_AUDIENCE, NOTICE_GROUP = "audience", "group"
+WATCHER = "watcher"
 
 
 def report_only(kind: str | None, notice_kind: str | None, details: dict | None) -> bool:
@@ -585,7 +598,10 @@ def report_only(kind: str | None, notice_kind: str | None, details: dict | None)
 MUTABLE_NOTICE_KINDS = (OUTPUT_NOTICE, MACHINE_STOPPED_NOTICE)
 OUTPUT_NOTICE_SECONDS = 60  # a notice of a run's files waits this long for more before any channel sends it
 NOTIFICATION_KINDS = ("decision", "notice", "proposal")  # proposal: a tier 2 proposal of the Curator, in the Inbox
-DELIVERY_STATES = ("pending", "delivered", "failed")  # of one notification on one channel
+# Of one notification on one channel. digest: kept for the digest of a chat channel, which the job of deliveries never
+# takes (schema 0298)
+DIGEST_DELIVERY = "digest"
+DELIVERY_STATES = ("pending", "delivered", "failed", DIGEST_DELIVERY)
 MAX_DELIVERY_ATTEMPTS = 5
 
 WORKER_STATUSES = ("online", "offline", "draining", "revoked")
