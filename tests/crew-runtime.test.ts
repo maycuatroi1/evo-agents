@@ -262,6 +262,29 @@ describe("crew profiles", () => {
     expect(calls.find((c) => c.method === "PATCH")).toMatchObject({ path: "/v1/projects/lumen-studio/agents/lumen-visual", body: { runs_on: "hub", if_version: 3 } });
     expect(profilePatch({ handle: "x", name: crew[0]!.name, description: crew[0]!.description, instructions: crew[0]!.instructions, runs_on: "hub", permissions: crew[0]!.permissions, version: 1 }, crew[0]!)).toBeNull();
   });
+
+  it("keeps the credential allowlist the hub holds, unless the caller sets it (the Routing table's Apply)", async () => {
+    const m = crew[1]!;
+    const leased = { mode: "allowlist", allow: ["acct-openai"] };
+    const onHub = { handle: m.handle, name: m.name, description: m.description, instructions: m.instructions, runs_on: "hub", permissions: { ...m.permissions, credential: leased }, version: 7 };
+    // crew:sync and the Sync crew button build the crew with the axis closed: the hub's allowlist stays.
+    expect(m.permissions.credential).toEqual({ mode: "allowlist", allow: [] });
+    expect(profilePatch(onHub, m)).toBeNull();
+    const wider = { ...m, permissions: { ...m.permissions, tool: { mode: "allowlist" as const, allow: ["read", "write"] } } };
+    expect(profilePatch(onHub, wider)).toEqual({ permissions: { ...wider.permissions, credential: leased } });
+    // Apply derives the accounts from the routed models and writes them, closing what no model needs any more.
+    expect(profilePatch(onHub, m, { credential: "set" })).toEqual({ permissions: m.permissions });
+
+    const patches: unknown[] = [];
+    const hub = async (path: string, init: RequestInit) => {
+      if ((init.method ?? "GET") === "GET") return Response.json(onHub);
+      patches.push(JSON.parse(String(init.body)));
+      return Response.json({});
+    };
+    expect((await syncCrew(hub, "lumen-studio", [m])).map((o) => o.action)).toEqual(["unchanged"]);
+    expect((await syncCrew(hub, "lumen-studio", [m], { credential: "set" })).map((o) => o.action)).toEqual(["updated"]);
+    expect(patches).toEqual([{ permissions: m.permissions, if_version: 7 }]);
+  });
 });
 
 describe("the crew runtime", () => {
