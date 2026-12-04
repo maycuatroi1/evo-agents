@@ -38,3 +38,15 @@ guards the PyPI wheel.
   tests that import a module you changed, checks every import, and prints its time (under 3 minutes). `--base` names
   the commit the change started from (`origin/main`, or a tag); `--fix` writes the golden CLI contract again first.
 - Run the tests of what you changed, by node id. Delete a test that only restated what you changed on purpose.
+
+## Migrations
+
+A rollout starts the new api on the migrated schema while the old api still serves, so `upgrade()` of every
+revision in `evo_agents/hub/migrations/versions` is expand only: no drop or rename of a table or column, and no
+`add_column` NOT NULL without a `server_default`. Contract in two releases: the release that stops using a column
+ships first, and a later revision drops it. `downgrade()` is not checked.
+
+A revision that must break the rule carries a module constant `EXPAND_ONLY_EXCEPTION = "<why>"`. The deploy that
+holds it takes the recreate path (stop the old api, then start the new one), not the rollout, because the old api
+cannot run on that schema. `tests/hub/test_migrate.py::test_expand_only_every_upgrade_adds_and_never_removes`
+enforces it; revisions 0063, 0072, 0176 and 0194 predate the rule and are listed there (`GRANDFATHERED`).
