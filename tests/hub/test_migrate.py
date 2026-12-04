@@ -206,6 +206,7 @@ TABLES |= {"cron_offers"}  # migration 0274
 TABLES |= {"machine_samples"}  # migration 0278
 TABLES |= {"machine_stops"}  # migration 0279
 TABLES |= {"remote_outages"}  # migration 0281
+TABLES |= {"decision_rules"}  # migration 0286
 ALL = revisions()  # every revision the package ships, in order
 HEAD = ALL[-1]
 # The catalogs the tests read, as much of each as they use.
@@ -7029,3 +7030,22 @@ def test_0285_marks_the_reminder_and_the_reversal_of_a_decision_and_going_back_d
     assert {"reminded_at", "reversed_at"}.isdisjoint(columns(hub_db, "decisions"))
     assert "autopilot" not in _constraint(hub_db, "decisions_answerer_check")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0285") :]
+
+
+def test_0286_adds_merged_decisions_answer_rules_and_the_out_of_scope_reason_and_going_back_drops_them(hub_db):
+    """0286 adds decisions.merged_into and decisions.rule_id, the table decision_rules, and the reason out_of_scope of
+    the Loop's work items and ledger; going back drops them and puts 0269's reason checks back."""
+    move_to(hub_db, "0285")
+    assert {"merged_into", "rule_id"}.isdisjoint(columns(hub_db, "decisions"))
+    assert not columns(hub_db, "decision_rules")
+    assert "out_of_scope" not in _constraint(hub_db, "loop_items_check")
+    move_to(hub_db, "0286")
+    assert {"merged_into", "rule_id"} <= set(columns(hub_db, "decisions"))
+    assert {"category", "question", "option_key", "item_key", "dropped_at"} <= columns(hub_db, "decision_rules")
+    assert "out_of_scope" in _constraint(hub_db, "loop_items_check")
+    assert "out_of_scope" in _constraint(hub_db, "loop_item_events_check")
+    move_to(hub_db, "0285", down=True)
+    assert {"merged_into", "rule_id"}.isdisjoint(columns(hub_db, "decisions"))
+    assert not columns(hub_db, "decision_rules")
+    assert "out_of_scope" not in _constraint(hub_db, "loop_item_events_check")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0286") :]

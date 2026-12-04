@@ -60,7 +60,7 @@ QUEUED, RUNNING, WATCHING, WAITING_HUMAN, DONE, CANCELLED = STATES
 FINISHED = (DONE, CANCELLED)  # tables.areas.loop.FINISHED
 # Why a work item stands where it does, by state; done has no reason.
 REASONS = {
-    QUEUED: ("breaker", "concurrency", "rate", "worker", "type_refused"),
+    QUEUED: ("breaker", "concurrency", "rate", "worker", "type_refused", "out_of_scope"),
     RUNNING: (),
     WATCHING: ("stable", "auto_tasks", "split", "merge_queue", "triage"),
     WAITING_HUMAN: (
