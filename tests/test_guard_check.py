@@ -306,3 +306,39 @@ def test_the_owner_repo_placeholder_reads_as_the_checkouts_repo_placeholder(repo
     monkeypatch.setenv("GH_REPO", "acme/public")
     with pytest.raises(guard_check.Refused):
         guard_check.gh_check(guard_check.load(), args, repo, [None])
+
+
+def test_mentions_are_the_at_names_github_reads_outside_code_mails_paths_and_urls():
+    text = (
+        "Made by @ea-dev (run #1), checked by `@ea-lead`. Mail t@x.io, path a/@b, https://x.io/@ea-dev, @types/node.\n"
+        "```\n@ea-dev in a fence\n```\nend @ea-dev."
+    )
+    assert [name for _, _, name in private_names.mentions(text)] == ["ea-dev", "types", "ea-dev"]
+    quoted = private_names.quoted(text)
+    assert quoted.startswith("Made by `@ea-dev` (run #1), checked by `@ea-lead`. Mail t@x.io, path a/@b,")
+    assert "`@types`/node" in quoted and "@ea-dev in a fence" in quoted and quoted.endswith("end `@ea-dev`.")
+    assert private_names.quoted(quoted) == quoted and private_names.mentions(quoted) == []
+
+
+def test_a_policy_carries_agent_handles_hashed_and_finds_them_bare_in_any_case():
+    found = Policy(targets=[TARGET], handles=[private_names.handle_hash("@ea-dev")])
+    data = found.to_json()
+    assert "ea-dev" not in json.dumps(data) and Policy.from_json(data) == found and found.applies()
+    assert found.digest() != Policy(targets=[TARGET]).digest()
+    assert "handles" not in Policy(targets=[TARGET]).to_json()
+    hits = found.mention_hits("cc @EA-Dev and @ea-lead, not `@ea-dev` nor @ea-devops")
+    assert [h.found for h in hits] == ["@EA-Dev"]
+    said = private_names.mention_refusal(hits, "the body")
+    assert "'@EA-Dev'" in said and "`@ea-dev`" in said
+
+
+def test_the_gh_shim_refuses_a_bare_agent_handle_for_a_guarded_repo(repo, tmp_path, monkeypatch):
+    path = tmp_path / "handles.json"
+    path.write_text(json.dumps(Policy(targets=[TARGET], handles=[private_names.handle_hash("ea-dev")]).to_json()))
+    monkeypatch.setenv(guard_check.ENV, str(path))
+    monkeypatch.delenv("GH_REPO", raising=False)
+    found = guard_check.load()
+    with pytest.raises(guard_check.Refused, match="bare @handle"):
+        guard_check.gh_check(found, ["pr", "create", "--body", "Made by @ea-dev."], repo, [None])
+    guard_check.gh_check(found, ["pr", "create", "--body", "Made by `@ea-dev`, for @someone."], repo, [None])
+    guard_check.gh_check(found, ["pr", "create", "-R", "acme/internal", "--body", "Made by @ea-dev."], repo, [None])

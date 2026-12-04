@@ -54,14 +54,28 @@ evo-agents declares `en`: migration 0295 sets it on the target `github.com/maycu
 inside a longer word (`NorthwindCLI`, `northwindharness`), and a term of several words also matches them written
 together (`northwindops`).
 
+## Agent handles
+
+GitHub reads a bare `@ea-dev` in a pull request, issue or comment as a mention of the GitHub user `ea-dev`, who is
+someone outside the project (PR #951 sent that user a notification for "Made by @ea-dev"). The policy therefore also
+carries the handle of every agent of the hub, hashed (`private_names.handle_hash`), whenever it has a target. The `gh`
+shim and the member's hook refuse what `gh` writes to a guarded repo when it names one of them as a bare `@handle`; in
+a code span (`` `@ea-dev` ``) or without the `@` it goes. `private_names.mentions` reads a mention as GitHub does: never
+inside code, an e-mail address, a path or a URL. A commit message is not checked for it.
+
+The hub itself puts every `@name` in a code span in the title and body of a pull request it opens or changes and in
+the comments it writes (`private_names.quoted`, in `merge.service.pulls`), on any repo: a session's title such as
+`@ea-dev in Work: ...` becomes the title of its draft.
+
 ## The policy
 
 `GET /v1/guard/policy` (a member, or the agent of a run) and `GET /v1/worker/guard/policy` (a worker) answer the hub's
 policy: the terms of every project that enables the plugin, each as `{h, n, part}` (a salted BLAKE2b of its words, how
 many words, and the length of a term matched inside words), the targets, and `languages`, the targets that declare a
-language (left out when none does). No term is in clear, so the file a machine keeps, a log line or an agent that
-reads it never spells one. `digest` is empty when there is no target, or neither a term nor a language: nothing is
-guarded then. The answer carries an `ETag` and takes `If-None-Match`.
+language (left out when none does), and `handles`, the hub's agent handles hashed (left out with no target or no
+agent). No term is in clear, so the file a machine keeps, a log line or an agent that
+reads it never spells one. `digest` is empty when there is no target, or neither a term, a language nor a handle:
+nothing is guarded then. The answer carries an `ETag` and takes `If-None-Match`.
 
 ## The guards
 

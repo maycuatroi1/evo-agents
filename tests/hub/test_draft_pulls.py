@@ -269,3 +269,29 @@ def test_what_needs_no_pull_request():
     mixed = {"status": "ahead", "ahead_by": 1, "paths": [".venv", "app.py"]}
     assert nothing(mixed, "chat/1", "main") is None
     assert nothing({**venvs, "truncated": True}, "chat/1", "main") is None, "a list GitHub cut says nothing"
+
+
+def test_the_hub_writes_no_bare_mention_to_github(monkeypatch):
+    """The title and body of a pull request the hub opens or changes, and its comments, carry each @name in a code
+    span: a session's title such as "@ea-dev in Work: ..." would mention the GitHub user ea-dev."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from evo_agents.hub.server.merge.service import pulls
+
+    sent: list[dict] = []
+
+    async def api(app, token, method, path, doing, **kwargs):
+        sent.append(kwargs["json"])
+        status = 201 if method == "POST" else 200
+        return SimpleNamespace(status_code=status, json={"id": 1, "number": 1})
+
+    monkeypatch.setattr(pulls, "_api", api)
+    app = SimpleNamespace(_json=lambda response, doing: response.json)
+    said = {"branch": "chat/1", "base": "main", "title": "@ea-dev in Work: fix", "body": "Made by @ea-dev, see `@x`."}
+    asyncio.run(pulls.open_pull(app, "t", "acme", "public", **said))
+    asyncio.run(pulls.update_pull(app, "t", "acme", "public", 1, title="by @ea-lead", state="closed"))
+    asyncio.run(pulls.comment_pull(app, "t", "acme", "public", 1, "reviewed by @ea-reviewer; mail t@x.io"))
+    assert sent[0]["title"] == "`@ea-dev` in Work: fix" and sent[0]["body"] == "Made by `@ea-dev`, see `@x`."
+    assert sent[1] == {"title": "by `@ea-lead`", "state": "closed"}
+    assert sent[2] == {"body": "reviewed by `@ea-reviewer`; mail t@x.io"}

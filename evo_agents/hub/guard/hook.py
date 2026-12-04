@@ -6,8 +6,10 @@
   (``pr``, ``issue``, ``release``, ``api``) to a guarded repo is denied when its text, a file it names for a message
   or a body, or for a push the commits it sends, holds a private name. The reason names each name as the session
   wrote it, so the agent rewrites it with a fictional one. For a repo that declares ``language: en`` the command, the
-  files it names and the messages a push sends are denied for Vietnamese diacritics the same way. A command the hook cannot read for a repo goes on: the
-  hook guards what it can see and never blocks a session for its own failure.
+  files it names and the messages a push sends are denied for Vietnamese diacritics the same way, and what ``gh``
+  writes for a bare ``@handle`` of an agent of the hub, which GitHub would send to the GitHub user of that login. A
+  command the hook cannot read for a repo goes on: the hook guards what it can see and never blocks a session for its
+  own failure.
 """
 
 from __future__ import annotations
@@ -116,6 +118,10 @@ def check_command(policy: Policy, command: str, cwd: str) -> str | None:
             said += messages
         guard_check.check_text(policy, "\n".join(texts), f"this command (it writes to {url})")
         guard_check.check_language(policy, url, "\n".join(said), f"this command (it writes to {url})")
+        if writing:  # GitHub reads a mention in what gh writes, not in a commit message
+            guard_check.check_mentions(
+                policy, "\n".join([command, *_files(command, where)]), f"this command (it writes to {url})"
+            )
     except guard_check.Refused as exc:
         return str(exc)
     return None

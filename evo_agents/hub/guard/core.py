@@ -7,7 +7,9 @@ the scrub of the text the hub itself sends to a guarded repo.
   empty, which a worker reads as "no guard".
 - ``cached_policy`` is ``policy`` through the hub's cache (``evo_agents.hub.cache``), for the heartbeat of every worker
   and GET /v1/guard/policy, which read it most: it is kept POLICY_TTL seconds and dropped when a transaction that
-  wrote a term, a target, a plugin or an enablement commits (``cache.watch``).
+  wrote a term, a target, a plugin, an enablement or an agent commits (``cache.watch``).
+- The policy also carries the handle of every agent of the hub, hashed (``private_names.handle_hash``), so a guard
+  refuses a bare ``@handle`` in what ``gh`` writes to a guarded repo: GitHub would mention the user of that login.
 - ``scrub`` replaces each private name in the title or the body of a pull request the hub opens on a guarded repo (a
   chat or task run's draft, a Curator change, a release) with ``[private]``: the hub's own text never stops a run, it
   only loses the name, and the log says how many it took out. A text for a repo that declares ``language: en`` with
@@ -39,7 +41,13 @@ POLICY_KEY = "guard:policy"
 POLICY_TTL = 300.0  # seconds the cache keeps the policy; a write of what it is read from drops it before
 
 cache.watch(
-    "guard", tables.guard_terms, tables.guard_targets, tables.plugins, tables.plugin_versions, tables.project_plugins
+    "guard",
+    tables.guard_terms,
+    tables.guard_targets,
+    tables.plugins,
+    tables.plugin_versions,
+    tables.project_plugins,
+    tables.agent_profiles,
 )
 
 
@@ -50,13 +58,23 @@ def _projects():
 
 
 async def policy(conn: AsyncConnection) -> Policy:
-    """The policy of the hub now: every term of the projects that enable the plugin, hashed, and their targets."""
+    """The policy of the hub now: every term of the projects that enable the plugin, hashed, their targets, and the
+    handle of every agent of the hub, hashed."""
     t, g = tables.guard_terms, tables.guard_targets
     terms = (await conn.execute(select(t.c.term).where(t.c.project_id.in_(_projects())))).scalars()
     targets = (await conn.execute(select(g.c.pattern, g.c.language).where(g.c.project_id.in_(_projects())))).all()
     entries = {e["h"]: e for term in terms for e in private_names.entries(term)}
     languages = {pattern: language for pattern, language in targets if language}
-    return Policy(terms=list(entries.values()), targets=[pattern for pattern, _ in targets], languages=languages)
+    handles: list[str] = []
+    if targets:  # a policy with no target guards nothing, and needs no handle
+        found = (await conn.execute(select(tables.agent_profiles.c.handle).distinct())).scalars()
+        handles = sorted({private_names.handle_hash(handle) for handle in found})
+    return Policy(
+        terms=list(entries.values()),
+        targets=[pattern for pattern, _ in targets],
+        languages=languages,
+        handles=handles,
+    )
 
 
 async def cached_policy(conn: AsyncConnection, store: cache.Cache | None) -> Policy:
@@ -66,10 +84,15 @@ async def cached_policy(conn: AsyncConnection, store: cache.Cache | None) -> Pol
 
     async def load() -> dict:
         found = await policy(conn)
-        return {"terms": found.terms, "targets": found.targets, "languages": found.languages}
+        return {"terms": found.terms, "targets": found.targets, "languages": found.languages, "handles": found.handles}
 
     kept = await store.fetch(cache.HUB, POLICY_KEY, POLICY_TTL, load)
-    return Policy(terms=kept["terms"], targets=kept["targets"], languages=kept.get("languages") or {})
+    return Policy(
+        terms=kept["terms"],
+        targets=kept["targets"],
+        languages=kept.get("languages") or {},
+        handles=kept.get("handles") or [],
+    )
 
 
 def digest_of(found: Policy) -> str:

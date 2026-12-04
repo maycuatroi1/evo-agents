@@ -149993,6 +149993,21 @@
               ],
               "title": "Languages",
               "description": "the targets that declare a language: pattern to code"
+            },
+            "handles": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Handles",
+              "description": "the hub's agent handles, hashed: a bare @handle is refused"
             }
           },
           "type": "object",

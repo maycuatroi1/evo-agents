@@ -30,6 +30,7 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select, update
 
+from evo_agents import private_names
 from evo_agents.hub import chat_runs, chats
 from evo_agents.hub.autonomy import card as autonomy_card
 from evo_agents.hub.runs import core as runs
@@ -956,7 +957,7 @@ def test_a_repo_without_drafts_gets_a_pull_request_titled_draft(client, hub, hub
     opened = in_chats(client, worker, spec["id"], "chat/pulls", body).json()
     assert (opened["number"], opened["opened"]) == (1, True)
     made = github.pull_of(MINE, "evo-agents", body["branch"])
-    assert not made.draft and made.title.startswith(f"{chat_runs.DRAFT_TITLE} @reviewer in Release talk")
+    assert not made.draft and made.title.startswith(f"{chat_runs.DRAFT_TITLE} `@reviewer` in Release talk")
     assert message(client, hub["owner"], chat["id"], opened["message_id"])["body"] == (
         f"Opened a pull request of evo-agents from {body['branch']}, its title starting with [Draft]: GitHub takes no "
         f"draft pull request on this repo. {opened['url']}"
@@ -1328,7 +1329,7 @@ def test_each_turn_of_a_chat_session_is_titled_by_its_message_and_the_pull_reque
     github.push(MINE, "evo-agents", branch, "1" * 40)
     body = {"repo": "evo-agents", "branch": branch, "head": "1" * 40}
     assert in_chats(client, worker, third, "chat/pulls", body).status_code == 201
-    assert github.pull_of(MINE, "evo-agents", branch).title == session
+    assert github.pull_of(MINE, "evo-agents", branch).title == private_names.quoted(session)  # no GitHub mention
     # a run of another kind, and a chat session of one run, say so
     chat_worker(client, hub["other"], "laptop")
     other = sent(client, hub["other"], chat["id"], "@reviewer what about mine?")
