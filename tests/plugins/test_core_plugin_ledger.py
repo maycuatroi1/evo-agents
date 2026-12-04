@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import secrets
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from importlib.metadata import EntryPoint
 from pathlib import Path
 
@@ -39,12 +39,16 @@ from evo_agents.hub.plugin import calls as plugin_calls
 from evo_agents.hub.server import core_plugin_api as hub
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.credentials.models.sealing import KEY_BYTES
+from evo_agents.hub.server.ops.models.threads import item_line
+from evo_agents.hub.server.ops.repository.threads import pending_items
 from evo_agents.hub.tables import core as tables
 from evo_agents.plugins import core
 from evo_agents.plugins.core import ENTRY_POINT_GROUP
 from tests.hub.conftest import github, hub_db, hub_template, pg_server  # noqa: F401 (fixtures)
 from tests.hub.live import sql
 from tests.hub.test_curator import grant, night  # noqa: F401 (night: a fixture, on this module's web_client)
+from tests.hub.test_ops_batches import batches, due, run_pass
+from tests.hub.test_ops_batches import system as ops_system
 from tests.hub.test_runs import ADMIN, OTHER, OWNER, PLAN, PROJECT, READER
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "core_plugins"
@@ -305,6 +309,59 @@ def test_core_plugin_pushes_a_signal_as_an_ingest_key_named_after_it(ledger):
     me = hub.plugin("northwind_ledger.server")
     values = on_hub(client, lambda conn: hub.read_signals(conn, me, PROJECT, "ledger.open"))
     assert [value.value for value in values] == [3]
+
+
+# Stuck work (API 1.11)
+
+
+def test_core_plugin_reports_stuck_work_to_the_ops_of_the_project(ledger):
+    """Work a plugin keeps that waits with no run failed and no decision open is the operations event work.stuck: a ref
+    or a state with words in it, a time with no timezone or a link off the hub is refused. With ops on in the
+    project's default system it is an item of the batch of the plugin and its state, whose line in the Orchestrator's
+    summary names the ref, the state and the link, never the plugin's words."""
+    client, db = ledger.client, ledger.db
+    me = hub.plugin("northwind_ledger.server")
+    since = datetime(2026, 12, 4, 7, 38, tzinfo=UTC)
+    link = f"/p/{PROJECT}/x/{PLUGIN}/entries/7"
+
+    def reporting(ref="entry:7", state="no_payee", when=since, at=link):
+        return lambda conn: hub.report_stuck(conn, me, PROJECT, ref=ref, state=state, since=when, link=at)
+
+    for bad, said in (
+        ({"ref": "who pays entry 7?"}, "ref"),
+        ({"state": "No payee"}, "state"),
+        ({"when": since.replace(tzinfo=None)}, "timezone"),
+        ({"at": "https://lumenops.example/entries/7"}, "link"),
+    ):
+        with pytest.raises(ValueError, match=said):
+            on_hub(client, reporting(**bad))
+
+    ops_system(db, {"enabled": True})
+    run_pass(client)  # the first pass after ops turn on puts its cursor at the newest event
+    event_id = on_hub(client, reporting())
+    e = tables.hub_events
+    ((kind, payload),) = sql(db, select(e.c.kind, e.c.payload).where(e.c.id == event_id))
+    assert kind == "work.stuck"
+    assert payload == {
+        "v": 1,
+        "plugin": PLUGIN,
+        "ref": "entry:7",
+        "state": "no_payee",
+        "since": since.isoformat(),
+        "link": link,
+    }
+
+    run_pass(client)
+    due(db)
+    run_pass(client)
+    ((key, state, pending, _),) = batches(db)
+    assert (key, state, pending) == (f"work.stuck|no_payee|plugin:{PLUGIN}", "ready", 1)
+    b = tables.ops_batches
+    ((batch_id,),) = sql(db, select(b.c.id))
+    (row,) = on_hub(client, lambda conn: pending_items(conn, batch_id))
+    line = item_line(row)
+    assert line.startswith(f"- work.stuck, cause no_payee: plugin {PLUGIN} says entry:7 has been no_payee since ")
+    assert link in line
 
 
 # The probes of its own rules (API 1.4)

@@ -1,7 +1,7 @@
 {
   "api_version": [
     1,
-    10
+    11
   ],
   "names": {
     "ANSWER_EVENT": {
@@ -6435,6 +6435,54 @@
           "kind": "positional_or_keyword",
           "annotation": "str",
           "default": null
+        }
+      ],
+      "returns": "int"
+    },
+    "report_stuck": {
+      "kind": "async function",
+      "params": [
+        {
+          "name": "conn",
+          "kind": "positional_or_keyword",
+          "annotation": "AsyncConnection",
+          "default": null
+        },
+        {
+          "name": "plugin",
+          "kind": "positional_or_keyword",
+          "annotation": "Plugin",
+          "default": null
+        },
+        {
+          "name": "project",
+          "kind": "positional_or_keyword",
+          "annotation": "str",
+          "default": null
+        },
+        {
+          "name": "ref",
+          "kind": "keyword_only",
+          "annotation": "str",
+          "default": null
+        },
+        {
+          "name": "state",
+          "kind": "keyword_only",
+          "annotation": "str",
+          "default": null
+        },
+        {
+          "name": "since",
+          "kind": "keyword_only",
+          "annotation": "datetime",
+          "default": null
+        },
+        {
+          "name": "link",
+          "kind": "keyword_only",
+          "annotation": "str | None",
+          "default": "None"
         }
       ],
       "returns": "int"
