@@ -9,7 +9,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "node scripts/start-standalone.mjs",
-    "lint": "eslint --max-warnings=0 . && node scripts/check-structure.mjs",
+    "lint": "eslint --max-warnings=0 . && node scripts/check-structure.mjs && node scripts/check-copy.mjs",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "gen:api": "node scripts/gen-api.mjs",
