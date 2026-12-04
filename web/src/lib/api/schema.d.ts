@@ -8039,7 +8039,11 @@ export interface paths {
         delete: operations["remove_target_v1_x_guard__project__targets__target_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Set Target
+         * @description Set the language a repo the project publishes declares, or none (an admin of the project or of the hub).
+         */
+        patch: operations["set_target_v1_x_guard__project__targets__target_id__patch"];
         trace?: never;
     };
     "/v1/x/guard/{project}/check": {
@@ -15011,6 +15015,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rules/propose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose Rule
+         * @description Propose a rule from your own correction in your local session, in ``project``: a recurrence of the active rule
+         *     it says again, else a proposed rule shown to you to accept, edit or drop.
+         */
+        post: operations["propose_rule_v1_rules_propose_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rules/{ref}": {
         parameters: {
             query?: never;
@@ -15069,6 +15094,27 @@ export interface paths {
          * @description Retire a rule, as its next revision; it keeps its code and its history.
          */
         post: operations["retire_rule_v1_rules__ref__retire_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/worker/runs/{run_id}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Worker Propose Rule
+         * @description Propose a rule from a correction read in a run this worker holds: a recurrence of the active rule it says
+         *     again, else a proposed rule shown to the person the run acts for, in their inbox and in a chat run's thread.
+         */
+        post: operations["worker_propose_rule_v1_worker_runs__run_id__rules_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16847,6 +16893,12 @@ export interface components {
              */
             output_ids?: number[];
             /**
+             * Long
+             * @description post it though it is long or names bare ids, since the person asked for detail
+             * @default false
+             */
+            long: boolean;
+            /**
              * Handle
              * @description the agent of the chat the message hands work to, @ left out
              */
@@ -16874,6 +16926,12 @@ export interface components {
              * @description outputs of the run the message carries (POST .../runs/{id}/outputs), none of source tool
              */
             output_ids?: number[];
+            /**
+             * Long
+             * @description post it though it is long or names bare ids, since the person asked for detail
+             * @default false
+             */
+            long: boolean;
         };
         /**
          * AgentPack
@@ -21788,6 +21846,11 @@ export interface components {
              * @description its event in the run's log
              */
             seq: number;
+            /**
+             * Sent Back
+             * @description why the hub did not post the message: the agent writes it again, shorter (once)
+             */
+            sent_back?: string | null;
         };
         /**
          * ChatProgress
@@ -27765,6 +27828,13 @@ export interface components {
             }[];
             /** Targets */
             targets: string[];
+            /**
+             * Languages
+             * @description the targets that declare a language: pattern to code
+             */
+            languages?: {
+                [key: string]: string;
+            } | null;
         };
         /** GuardTarget */
         GuardTarget: {
@@ -27777,6 +27847,11 @@ export interface components {
             pattern: string;
             /** Note */
             note: string | null;
+            /**
+             * Language
+             * @description the language its pull requests and commit messages must be in; en refuses Vietnamese diacritics
+             */
+            language: string | null;
             /** Created By */
             created_by: string;
             /**
@@ -27784,6 +27859,14 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** GuardTargetSet */
+        GuardTargetSet: {
+            /**
+             * Language
+             * @description the language its pull requests and commit messages must be in; en refuses Vietnamese diacritics; none or null for none
+             */
+            language: ("en" | "none") | null;
         };
         /** GuardTargetWrite */
         GuardTargetWrite: {
@@ -27794,6 +27877,11 @@ export interface components {
             pattern: string;
             /** Note */
             note?: string | null;
+            /**
+             * Language
+             * @description the language its pull requests and commit messages must be in; en refuses Vietnamese diacritics
+             */
+            language?: "en" | null;
         };
         /** GuardTerm */
         GuardTerm: {
@@ -44536,6 +44624,16 @@ export interface components {
              * @description when this revision was written
              */
             written_at: string;
+            /**
+             * Asked Of
+             * @description a rule proposed from a correction: the person it is shown to
+             */
+            asked_of?: string | null;
+            /**
+             * Evidence
+             * @description a rule proposed from a correction: the words of the correction
+             */
+            evidence?: string | null;
         };
         /** RuleCount */
         RuleCount: {
@@ -44548,6 +44646,32 @@ export interface components {
             open: number;
             /** Dismissed */
             dismissed: number;
+        };
+        /**
+         * RuleLoad
+         * @description A run whose prompt the block of active rules was built for, and what it did with the rule.
+         */
+        RuleLoad: {
+            /** Run Id */
+            run_id: number;
+            /** Project */
+            project: string;
+            /**
+             * Revision
+             * @description the revision of the rule it read
+             */
+            revision: number;
+            /**
+             * Outcome
+             * @description loaded: in the run's prompt; cut: left out because the block's budget was spent
+             * @enum {string}
+             */
+            outcome: "loaded" | "cut";
+            /**
+             * Loaded At
+             * Format: date-time
+             */
+            loaded_at: string;
         };
         /**
          * RuleNew
@@ -44615,6 +44739,72 @@ export interface components {
              * @description why, for the history
              */
             note?: string | null;
+        };
+        /**
+         * RuleProposal
+         * @description A rule an agent proposes from a person's correction (POST /v1/rules/propose in a local session, POST
+         *     /v1/worker/runs/{id}/rules in a run): what it says, its scope, the words of the correction, and the active rule it
+         *     says again when the agent knows it.
+         */
+        RuleProposal: {
+            /**
+             * Content
+             * @description the rule, in one line
+             */
+            content: string;
+            /**
+             * Evidence
+             * @description the words of the correction
+             */
+            evidence: string;
+            /**
+             * Scope
+             * @default project
+             * @enum {string}
+             */
+            scope: "project" | "personal" | "repo";
+            /**
+             * Project
+             * @description a local session: the project it was read in
+             */
+            project?: string | null;
+            /**
+             * Repo
+             * @description scope repo: its repo
+             */
+            repo?: string | null;
+            /**
+             * Path
+             * @description scope repo: a path
+             */
+            path?: string | null;
+            /**
+             * Of Rule
+             * @description the active rule it says again, R-<number>
+             */
+            of_rule?: string | null;
+        };
+        /**
+         * RuleProposed
+         * @description What a proposal became: a recurrence of an active rule, or a new proposed rule.
+         */
+        RuleProposed: {
+            /**
+             * Recurrence
+             * @description true: it said an active rule again, which counted a recurrence
+             */
+            recurrence: boolean;
+            /**
+             * Number
+             * @description the recurrence's number in the rule, when it is one
+             */
+            number: number | null;
+            /**
+             * Asked Of
+             * @description the person the proposed rule is shown to; null for a recurrence
+             */
+            asked_of: string | null;
+            rule: components["schemas"]["Rule"];
         };
         /**
          * RuleRecurrence
@@ -44771,6 +44961,16 @@ export interface components {
              */
             written_at: string;
             /**
+             * Asked Of
+             * @description a rule proposed from a correction: the person it is shown to
+             */
+            asked_of?: string | null;
+            /**
+             * Evidence
+             * @description a rule proposed from a correction: the words of the correction
+             */
+            evidence?: string | null;
+            /**
              * Revisions
              * @description every revision, the newest first
              */
@@ -44780,6 +44980,23 @@ export interface components {
              * @description the newest 20 recurrences, the newest first
              */
             recurrence_list: components["schemas"]["RuleRecurrence"][];
+            /**
+             * Loads
+             * @description how many runs had it in their prompt
+             * @default 0
+             */
+            loads: number;
+            /**
+             * Cuts
+             * @description how many runs left it out because the block's budget was spent
+             * @default 0
+             */
+            cuts: number;
+            /**
+             * Load List
+             * @description the newest 20 loads and cuts, the newest first
+             */
+            load_list?: components["schemas"]["RuleLoad"][];
         };
         /**
          * RuleStatusChange
@@ -44919,6 +45136,16 @@ export interface components {
              * @description when this revision was written
              */
             written_at: string;
+            /**
+             * Asked Of
+             * @description a rule proposed from a correction: the person it is shown to
+             */
+            asked_of?: string | null;
+            /**
+             * Evidence
+             * @description a rule proposed from a correction: the words of the correction
+             */
+            evidence?: string | null;
             /**
              * Created
              * @description true when this write made the rule
@@ -52712,7 +52939,7 @@ export interface components {
              * @description a kind of notification: decision, proposal or a notice's
              * @enum {string}
              */
-            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "network_unreached" | "machine_stopped" | "run_stuck" | "plan_idle" | "hub_behind";
+            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "network_unreached" | "rule_proposed" | "machine_stopped" | "run_stuck" | "plan_idle" | "hub_behind";
             /**
              * Tier
              * @description interrupt: pushed to the member's devices; brief: only in Today and the Inbox; off: in the Inbox alone. The Inbox, the bell and the channels get every notification whatever its tier; null: back to the hub's default
@@ -52726,7 +52953,7 @@ export interface components {
              * @description a kind of notification: decision, proposal or a notice's
              * @enum {string}
              */
-            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "network_unreached" | "machine_stopped" | "run_stuck" | "plan_idle" | "hub_behind";
+            kind: "decision" | "proposal" | "push_default_branch" | "merge_default_branch" | "plan_finished" | "run_failed" | "curator_brief" | "curator_paused" | "author_waiting" | "chat_mention" | "chat_added" | "plugin_disabled" | "builder_proposal" | "canvas_baseline" | "merge_paused" | "release" | "pm_daily" | "pm_escalation" | "run_outputs" | "loop_paused" | "goal_review" | "loop_brief" | "plugin_notice" | "autonomy" | "worker_doctor" | "browser_needs_login" | "curator_probe_report" | "opportunity_window" | "market_install_request" | "market_license_expiring" | "today" | "kg_optimize" | "agent_pool_empty" | "srs_adopt" | "kg_pipeline" | "system_daily_cap" | "srs_review" | "srs_reviewed" | "srs_comment" | "ops_cap" | "ops_paused" | "ops_digest" | "cron_paused" | "run_admin_action" | "kg_build_halted" | "network_unreached" | "rule_proposed" | "machine_stopped" | "run_stuck" | "plan_idle" | "hub_behind";
             /**
              * Tier
              * @description interrupt: pushed to the member's devices; brief: only in Today and the Inbox; off: in the Inbox alone. The Inbox, the bell and the channels get every notification whatever its tier
@@ -86260,6 +86487,78 @@ export interface operations {
             };
         };
     };
+    set_target_v1_x_guard__project__targets__target_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                target_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardTargetSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardTarget"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     check_v1_x_guard__project__check_post: {
         parameters: {
             query?: never;
@@ -113727,6 +114026,75 @@ export interface operations {
             };
         };
     };
+    propose_rule_v1_rules_propose_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleProposal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleProposed"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     show_rule_v1_rules__ref__get: {
         parameters: {
             query?: {
@@ -113956,6 +114324,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RuleWritten"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    worker_propose_rule_v1_worker_runs__run_id__rules_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleProposal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleProposed"];
                 };
             };
             /** @description Unauthorized */
