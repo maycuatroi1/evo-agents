@@ -237,7 +237,7 @@ def test_the_commands_of_plan_runs_decisions_and_notifications():
     assert printed["hub run plan"]["json"]["schema"] == printed["hub run dispatch"]["json"]["schema"] == "Run"
     assert "--model" in {o["flags"][0] for o in printed["hub run dispatch"]["options"]}
     answer = {o["flags"][0] for o in printed["hub decision answer"]["options"]}
-    assert answer == {"--option", "--text", "--secret", "--project", "--json"}
+    assert answer == {"--option", "--text", "--secret", "--as-rule", "--project", "--json"}
     secret = next(o for o in printed["hub decision answer"]["options"] if o["flags"] == ["--secret"])
     assert secret["value"] is None, "the value is never on the command line: stdin, or asked for without echo"
     notifications = printed["hub notifications"]

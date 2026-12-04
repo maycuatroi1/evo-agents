@@ -188,6 +188,10 @@ DECISION_REMIND = "decision.remind"
 # A person reversed the answer the hub gave in their place: "<project>/<plan>[#<step>] decision:<id> run:<id>
 # option=<k> reverses=<via>:<option> sent=<inbox|resumed|follow_up> run:<id>" (decisions.service.reversals).
 DECISION_REVERSE = "decision.reverse"
+# A person kept their answer as a rule of the project, or dropped one: "<project> rule:<id> decision:<id>
+# category=<c> option=<k>" and "<project> rule:<id>" (decisions.service.rules).
+DECISION_RULE = "decision.rule"
+DECISION_RULE_DROP = "decision.rule_drop"
 NOTIFICATION_READ = "notification.read"  # a member marked notifications read: "notifications:<id>,<id>" or ":all"
 NOTIFICATION_UNREAD = "notification.unread"  # a member marked notifications unread again: "notifications:<id>,<id>"
 # A member turned kinds of notice on or off: "notifications:settings run_outputs=off" (server.outputs.service.notices).

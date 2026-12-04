@@ -1,12 +1,12 @@
 """The routes of decisions: a project's list and one decision (``reads``), its answer (``answers``), the reversal of
-the hub's answer in a person's place (``reversals``), and the question
+the hub's answer in a person's place (``reversals``), the project's answer rules (``rules``), and the question
 the worker of a run asks (``asks``). Each reads its scope and hands the request to the service."""
 
 from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Header, Query, Request
+from fastapi import APIRouter, Depends, Header, Path, Query, Request
 
 from evo_agents.hub.plans.core import PLAN_ID
 from evo_agents.hub.runs import core as runs
@@ -20,9 +20,11 @@ from evo_agents.hub.server.decisions.models import (
     DecisionAsk,
     DecisionId,
     DecisionList,
+    DecisionRule,
+    DecisionRuleList,
     ReverseIn,
 )
-from evo_agents.hub.server.decisions.service import answers, asks, reads, reversals
+from evo_agents.hub.server.decisions.service import answers, asks, reads, reversals, rules
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.plans.models import SINK_HEADER
 from evo_agents.hub.server.runs.models import MAX_ID, REFUSALS, RunId
@@ -92,6 +94,33 @@ async def reverse(project: ProjectName, decision_id: DecisionId, body: ReverseIn
     and the run that goes on from the one that took the hub's answer gets it with the decision's undo, through its
     inbox, the run that resumes it, or a follow-up of a run that ended."""
     return await reversals.reverse(scope, decision_id, body)
+
+
+@router.get(
+    "/{project}/decision-rules",
+    response_model=DecisionRuleList,
+    responses={403: {"model": ErrorBody}, 404: {"model": ErrorBody}},
+)
+async def list_rules(
+    project: ProjectName,
+    scope: Granted,
+    dropped: Annotated[bool, Query(description="the dropped rules too")] = False,
+) -> DecisionRuleList:
+    """The project's answer rules: each answers later decisions of its category that ask what its question asked."""
+    return await rules.listed(scope, dropped=dropped)
+
+
+@router.delete(
+    "/{project}/decision-rules/{rule_id}",
+    response_model=DecisionRule,
+    responses={**REFUSALS},
+)
+async def drop_rule(
+    project: ProjectName, rule_id: Annotated[int, Path(ge=1, le=MAX_ID)], scope: Granted
+) -> DecisionRule:
+    """Drop an answer rule, as the person who set it or an admin of the project: it answers no later decision, and
+    the work item of the Loop it closed is handed out again."""
+    return await rules.drop(scope, rule_id)
 
 
 @worker_router.post(
