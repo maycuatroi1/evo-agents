@@ -1,7 +1,7 @@
 """The text the hub's MCP tools ``digest_show`` and ``run_events`` give the model (``mcp.HubMcp``), kept under
 TEXT_CHARS characters, the lines that name a memory in what ``memory_search``, ``memory_get`` and ``memory_write``
 give it, and the lines of a problem in what ``problem_list`` and ``problem_show`` give it (``problem_line``,
-``problem_lines``).
+``problem_lines``), and of a rule in what ``rule_list`` and ``rule_show`` give it (``rule_line``, ``rule_lines``).
 
 The envelope of ``kg serve`` cuts a text over CAP_CHARS and gives the rest through kg_more, and the spool hook of the
 evo-hub plugin leaves the hub's tools whole, so these two keep under the cut themselves: the Curator's review reads
@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 
-from evo_agents.hub import intakes, problems
+from evo_agents.hub import intakes, problems, rules
 from evo_agents.hub.memory.files import FRONTMATTER, frontmatter
 from evo_agents.kg.serve.core import CAP_CHARS
 
@@ -116,6 +116,38 @@ def problem_line(problem: dict) -> str:
         f"{problem['code']} ({problems.status_text(problem)}, rank {problem['rank']}, owner {problem['owner']}, "
         f"{problems.metric_text(problem['metric'])}): {one_line(problem['statement'], EXCERPT)}"
     )
+
+
+def rule_line(rule: dict) -> str:
+    """A rule of ``rule_list`` in one line: its code, scope, status, recurrences and content."""
+    where = rules.scope_text(rule) + (f" of {rule['project']}" if rule.get("project") else "")
+    said = f"{rule['recurrences']} recurrences"
+    return f"{rule['code']} ({where}, {rule['status']}, {said}): {one_line(rule['content'], EXCERPT)}"
+
+
+def rule_lines(rule: dict) -> list[str]:
+    """What ``rule_show`` says of a rule (its JSON, as RuleShown has it): its fields and content, its revisions and
+    its newest recurrences."""
+    where = rules.scope_text(rule) + (f" of {rule['project']}" if rule.get("project") else "")
+    source = rule["source"] + (f" ({rule['source_ref']})" if rule.get("source_ref") else "")
+    lines = [
+        f"rule {rule['code']}, revision {rule['revision']}: {where}, {rule['status']}, {rule['recurrences']} recurrences",
+        f"source: {source}; author: {rule['author']}",
+        rule["content"],
+    ]
+    revisions = [
+        f"  {entry['revision']} {entry['status']} by {entry['written_by']}: {', '.join(entry['changed']) or '-'}"
+        for entry in rule["revisions"]
+    ]
+    recurrences = [
+        f"  {entry['number']} ({entry['source']}): {one_line(entry['evidence'], EXCERPT)}"
+        for entry in rule["recurrence_list"]
+    ]
+    return [
+        *lines,
+        *_listed("revisions:", "no revision", revisions),
+        *_listed("recurrences:", "no recurrence yet", recurrences),
+    ]
 
 
 def _listed(title: str, none: str, lines: list[str]) -> list[str]:

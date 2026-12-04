@@ -149,6 +149,8 @@ list them; without evo-kg, evo-hub serves them from the hub's graph.
 | `problem_list` | the project's problems (P-<number>) by rank, with status, owner and metric |
 | `problem_show` | one problem whole: what hurts, who, when, the workaround, its metric, and the goals that answer it |
 | `problem_evidence` | the lines of evidence of a problem (E-<number>): source, place, speaker, excerpt, signal, label, who confirmed, and the count of independent sources |
+| `rule_list` | the rules you see (R-<number>): your personal ones and the project's, active first, with scope, status and recurrences |
+| `rule_show` | one rule whole: content, scope, status, source, author, label, its revisions and newest recurrences |
 | `opportunity_list` | the project's opportunities (O-<number>) by rank, with status, owner and window |
 | `opportunity_show` | one opportunity whole: what could be won, who benefits, the leverage, the window, the problems it answers (a count for those you hold no grant on), and its evidence count |
 | `opportunity_evidence` | the lines of evidence of an opportunity (E-<number>): source, place, speaker, excerpt, signal, label, who confirmed, and the count of independent sources |

@@ -635,6 +635,55 @@
       }
     },
     {
+      "name": "rule_list",
+      "description": "The rules you see on the hub: your personal ones and those of the project, active first, each with its code (R-<number>), scope (personal, project, repo:NAME[:PATH]), status (proposed, active, retired), recurrences and content. A rule is what an agent must do or never do. rule_show reads one whole.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+            "description": "a project on the hub (see hub_projects); default: the session's project"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "project",
+              "repo"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "proposed",
+              "active",
+              "retired"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "rule_show",
+      "description": "One rule on the hub by its code: its content, scope, status, source, author, label, its revisions and its newest recurrences, each with the words of the correction that said it again.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^R-[1-9][0-9]{0,17}$",
+            "description": "R-<number>"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "opportunity_list",
       "description": "The opportunities of a project on the hub by rank, each with its code (O-<number>), status (open, captured, missed, dropped), owner and window: what the project could win. opportunity_show reads one whole; opportunity_evidence reads the lines that show it is there.",
       "inputSchema": {
