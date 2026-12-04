@@ -61,6 +61,9 @@ KG_PRUNE = "kg.prune"  # the retention deleted artifacts of a project's older gr
 # An admin deleted old graphs and source blobs of a project that hold a secret (evo_agents.hub.server.kg.repository.scrub); the
 # target counts them, "<project> artifacts=<n> blobs=<n>", never a hash or a value.
 KG_SCRUB = "kg.scrub"
+# A hub admin read the log files of a service (evo_agents.hub.server.hub_admin.service.logs), in no project:
+# "service=<service> since=<duration>[ grep=<the text searched for, JSON-quoted, masked>]", never a line.
+LOGS_READ = "logs.read"
 # A member took every run of a source off the hub (evo_agents.hub.server.kg): "<project> source=<id> runs=<n>".
 KG_FORGET = "kg.forget"
 # A writer dismissed an item of the review queue (evo_agents.hub.server.kg.routes.review): "<project> item=<fingerprint>".

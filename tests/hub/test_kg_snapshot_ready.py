@@ -157,3 +157,44 @@ def test_a_claim_under_memory_pressure_starts_no_load(monkeypatch):
 def test_a_claim_of_a_project_already_held_changes_nothing(monkeypatch):
     task, started, loading, held = _claim(monkeypatch, held=(7,))
     assert task is None and started == [] and loading is None and list(held) == [7]
+
+
+class _Warming:
+    """A coordinator whose warm takes ``seconds``, or fails with ``error``."""
+
+    def __init__(self, seconds: float = 0.0, error: Exception | None = None):
+        self.seconds, self.error, self.done = seconds, error, False
+
+    def warm(self, delay=None) -> asyncio.Task:
+        async def load() -> None:
+            await asyncio.sleep(self.seconds)
+            if self.error is not None:
+                raise self.error
+            self.done = True
+
+        return asyncio.get_running_loop().create_task(load())
+
+
+def test_the_api_listens_once_the_warm_projects_are_loaded_or_ready_wait_passed(monkeypatch):
+    pytest.importorskip("fastapi")
+    from evo_agents.hub.server import app
+
+    monkeypatch.setattr(app, "READY_WAIT", 0.2)
+
+    async def start(coordinator: _Warming) -> bool:
+        await app._warm(coordinator)
+        return coordinator.done
+
+    assert asyncio.run(start(_Warming(0.01))), "the start waits for the snapshots"
+
+    async def slow() -> tuple[bool, bool]:
+        coordinator = _Warming(0.5)
+        await app._warm(coordinator)
+        listening = coordinator.done
+        await asyncio.sleep(0.5)
+        return listening, coordinator.done
+
+    assert asyncio.run(slow()) == (False, True), "past READY_WAIT the api serves and the load goes on"
+    assert not asyncio.run(start(_Warming(error=OSError("the blob store is down")))), (
+        "a failed load starts it all the same"
+    )

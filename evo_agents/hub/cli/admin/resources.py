@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any
 from urllib.parse import quote
 
+from evo_agents.hub.api import query_string
 from evo_agents.hub.cli.base import HubRoutes, ProjectResource, call_object
 
 
@@ -17,7 +18,7 @@ def part(value: Any) -> str:
 
 
 class HubAdmin(HubRoutes):
-    """The hub admin's routes: grants, users, row counts, the Telegram bot, channels, invite links and the
+    """The hub admin's routes: grants, users, row counts, the log files of its services, the Telegram bot, channels, invite links and the
     self-managed state of a project (Gateway)."""
 
     base = "admin"
@@ -36,6 +37,11 @@ class HubAdmin(HubRoutes):
 
     def stats(self) -> dict:
         return self.call("GET", "/stats")
+
+    def logs(self, service: str, since: str, grep: str | None, limit: int) -> dict:
+        return self.call(
+            "GET", "/logs" + query_string({"service": service, "since": since, "grep": grep, "limit": limit})
+        )
 
     def telegram(self) -> dict:
         return self.call("GET", "/telegram")

@@ -59,18 +59,28 @@ class RunWakeups:
     """The claims waiting in this api process, woken by RUNS_CHANNEL on the process's one LISTEN (``listen``),
     opened by the first claim or stream. A notification wakes every waiting claim, which then looks at the queue
     again; a newer claim of a worker wakes only the older claim of that worker, which ends; a claim also looks every
-    CLAIM_POLL_SECONDS, so it never depends on the connection being up."""
+    CLAIM_POLL_SECONDS, so it never depends on the connection being up. Once the process is told to stop
+    (``drain``, at SIGTERM), every waiting claim ends without a run and a new one takes none: a run claimed while the
+    process stops could be leased to a worker whose answer never arrives."""
 
     def __init__(self, listener: Listener):
         self._listener = listener
         listener.on(RUNS_CHANNEL, lambda payload: self.wake())
         self._event = asyncio.Event()  # set by the next wake-up, then replaced
+        self.draining = False  # set by drain: no claim takes a run any more
         self.generation = 0  # counts wake-ups; a claim waits only while it has not changed
         self._tickets: dict[int, int] = {}  # worker id: the number of its newest claim
         self._ends: dict[int, asyncio.Event] = {}  # worker id: set when a newer claim of it ends the waiting one
 
     def start(self) -> None:
         self._listener.start()
+
+    def drain(self) -> None:
+        """End every waiting claim without a run, and leave every later one without; the process is stopping."""
+        self.draining = True
+        for ended in self._ends.values():
+            ended.set()
+        self.wake()
 
     def wake(self) -> None:
         self.generation += 1
@@ -284,7 +294,10 @@ async def wait_for_run(
     blobs,
 ) -> Claim:
     """Wait up to ``wait`` seconds for a run the worker of ``user`` may take, and lease it for ``lease``: a claim
-    whose worker hung up (``is_disconnected``) takes nothing."""
+    whose worker hung up (``is_disconnected``) takes nothing, and neither does one in a process that is stopping
+    (``RunWakeups.drain``): the worker claims again, from the api that takes over."""
+    if wakeups.draining:
+        return Claim(run=None)
     wakeups.start()
     async with engine.begin() as conn:
         worker_id = (await worker_of(conn, user))[0]
@@ -296,7 +309,7 @@ async def wait_for_run(
             # Hung up already: a run leased now would wait out its lease with nobody to run it.
             if await is_disconnected():
                 return Claim(run=None)
-            if not wakeups.current(worker_id, number):  # a newer claim of the worker ended this one
+            if wakeups.draining or not wakeups.current(worker_id, number):  # stopping, or a newer claim ended this
                 return Claim(run=None)
             seen = wakeups.generation
             try:
@@ -308,7 +321,7 @@ async def wait_for_run(
             if spec is not None:
                 return Claim(run=spec)
             remaining = deadline - loop.time()
-            if remaining <= 0 or not wakeups.current(worker_id, number):
+            if remaining <= 0 or wakeups.draining or not wakeups.current(worker_id, number):
                 return Claim(run=None)
             await wakeups.wait(seen, min(remaining, CLAIM_POLL_SECONDS), worker_id, number)
     finally:

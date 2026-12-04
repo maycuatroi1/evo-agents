@@ -21,6 +21,9 @@ POST /v1/admin/kg/prune runs the retention of built graphs now (``evo_agents.hub
 hour: for one project or every one, keeping the artifacts of the ``keep`` newest graphs of each (default
 EVO_HUB_KG_KEEP_ARTIFACTS). With ``dry_run`` it answers what it would delete and changes nothing.
 
+GET /v1/admin/logs answers the newest lines of a service's log files (``evo_agents.hub.log_files``), which outlive a
+recreated container, secrets masked, with an audit row per read (``service.logs``).
+
 POST /v1/admin/kg/scrub reads a page of a project's built graphs and source blobs and answers those holding a secret,
 never a value, and POST /v1/admin/kg/scrub/purge deletes the old ones of them (``evo_agents.hub.server.kg.repository.scrub``).
 """
@@ -29,7 +32,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from evo_agents.hub.blobs.core import BlobStoreUnavailable
@@ -46,7 +49,17 @@ from evo_agents.hub.server.hub_admin.models.admin import (
     PruneRequest,
     UserRow,
 )
+from evo_agents.hub.server.hub_admin.models.logs import (
+    DEFAULT_LIMIT,
+    DEFAULT_SINCE,
+    MAX_GREP,
+    MAX_LIMIT,
+    SINCE,
+    LogLines,
+    LogService,
+)
 from evo_agents.hub.server.hub_admin.service import admin as service
+from evo_agents.hub.server.hub_admin.service import logs as log_service
 from evo_agents.hub.server.kg.repository import scrub as kg_scrub
 from evo_agents.hub.server.paging import PAGED, WHOLE, Paging
 from evo_agents.hub.server.security import AdminUser, admin
@@ -120,6 +133,23 @@ async def overview(request: Request) -> AdminOverview:
     """What may need an admin: members, tokens to rotate, grants by project, storage, failed graph builds, offline
     workers and the last day of the audit trail."""
     return await service.overview(request.app.state.engine)
+
+
+@router.get("/logs", response_model=LogLines, responses={403: {"model": ErrorBody}, 503: {"model": ErrorBody}})
+async def logs(
+    request: Request,
+    user: AdminUser,
+    service: Annotated[LogService, Query(description="the hub service whose log files to read")],
+    since: Annotated[
+        str, Query(pattern=SINCE, description="how far back: 30m, 72h or 7d, at most 14d")
+    ] = DEFAULT_SINCE,
+    grep: Annotated[
+        str | None, Query(min_length=1, max_length=MAX_GREP, description="keep the lines holding this text, any case")
+    ] = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT, description="the newest lines to answer at most")] = DEFAULT_LIMIT,
+) -> LogLines:
+    """The newest lines a service logged within ``since``, from the files of every process of it, oldest first."""
+    return await log_service.read(request.app.state.engine, user, service, since, grep, limit)
 
 
 @router.post("/kg/prune", response_model=KgPruned, responses={**MISSING, 503: {"model": ErrorBody}})

@@ -1,7 +1,10 @@
 # syntax=docker/dockerfile:1.7
 # The hub's Python image: `evo-agents hub serve` (the api, the default command), `evo-agents hub worker` (the worker)
 # and `evo-agents hub plugin-host` (the plugins service, as root with four capabilities, its volume at /plugins), same
-# image, their own commands in docker-compose.yml. Build it from the repository root:
+# image, their own commands in docker-compose.yml. /logs holds a directory per service for their log files
+# (EVO_HUB_LOG_DIR, evo_agents.hub.log_files), which a new volume takes over with their owners: hub's own, and
+# /logs/plugins root's, which the plugins service writes without CAP_DAC_OVERRIDE, group hub so the api reads it.
+# Build it from the repository root:
 #
 #   docker build -f deploy/hub/Dockerfile -t evo-agents-hub:local .
 #
@@ -87,7 +90,10 @@ RUN groupadd --system --gid 10001 hub \
     && useradd --system --uid 10001 --gid hub --home-dir /home/hub --create-home --shell /usr/sbin/nologin hub \
     && install -d -o hub -g hub -m 0750 /cache \
     && install -d -o hub -g hub -m 0750 /models \
-    && install -d -o root -g root -m 0755 /plugins
+    && install -d -o root -g root -m 0755 /plugins \
+    && install -d -o hub -g hub -m 0755 /logs \
+    && install -d -o hub -g hub -m 0750 /logs/api /logs/worker /logs/worker-kg /logs/deliver \
+    && install -d -o root -g hub -m 2750 /logs/plugins
 COPY --from=build /opt/venv /opt/venv
 USER hub:hub
 WORKDIR /home/hub
