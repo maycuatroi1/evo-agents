@@ -83,7 +83,9 @@ KINDS = {
             parks=True,
         ),
         Kind("chat", pushes=push_rules.CHAT, answered=False, verbatim=True, talks=True, waits=True, parks=True),
-        Kind("task", pushes=push_rules.TASK, container=True, answered=False, verbatim=True, hub_server=True),
+        Kind(
+            "task", pushes=push_rules.TASK, container=True, answered=False, verbatim=True, hub_server=True, parks=True
+        ),
         Kind(
             "replay",
             "run {run} is a replay run, which does a step of the project's history again and reports to no plan: "

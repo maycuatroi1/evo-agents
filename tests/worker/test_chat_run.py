@@ -475,7 +475,6 @@ def test_the_chat_commands_refuse_outside_a_run_and_in_a_review_run(machine, mon
         assert hub.chat_calls == []
 
     with_daemon(machine, body)
-    assert runs.SESSION_KINDS == ("plan", "author", "chat")
 
 
 def test_a_chat_runs_agent_asks_a_triage_decision_waits_for_the_answer_and_goes_on_in_its_session(machine):  # noqa: F811

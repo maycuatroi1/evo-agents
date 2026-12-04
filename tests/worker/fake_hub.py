@@ -773,9 +773,12 @@ class FakeHub:
         if run["state"] == "parked":
             spec = run["spec"]
             kept = {"session_per_step": True} if spec.get("session_per_step") else {}  # as the hub's resume keeps it
-            new_id = self.queue_plan_run(
-                spec["plan_id"], spec["repos"], resume_of=run_id, session_id=run.get("session_id"), **kept
-            )
+            if spec["kind"] == "task":
+                new_id = self._resume_task(run_id)
+            else:
+                new_id = self.queue_plan_run(
+                    spec["plan_id"], spec["repos"], resume_of=run_id, session_id=run.get("session_id"), **kept
+                )
             self._move(run_id, "done")
             run["resumed_by"] = new_id
             for other in self.decisions.values():
@@ -784,6 +787,20 @@ class FakeHub:
             run_id = new_id
         self.inbox[run_id].append(answer)
         return run_id
+
+    def _resume_task(self, run_id: int) -> int:
+        """Queue the task run that resumes parked task run ``run_id``: its prompt, branch and repos, in its session."""
+        run = self.runs[run_id]
+        spec = run["spec"]
+        new_id = self.queue_task_run([], spec["prompt"], runtime=spec["runtime"])
+        new = self.runs[new_id]["spec"]
+        new.update(
+            branch=spec["branch"],
+            repos=copy.deepcopy(spec["repos"]),
+            resume_of_run_id=run_id,
+            session_id=run.get("session_id"),
+        )
+        return new_id
 
     def _resume_author(self, run_id: int) -> int:
         """Queue the author run that resumes parked author run ``run_id`` on the same terms, with its open decisions and
@@ -1351,7 +1368,7 @@ class FakeHub:
     async def _decision(self, request: web.Request) -> web.Response:
         run_id, run = self._run(request)
         if run["state"] not in runs.HELD_STATES or run["spec"]["kind"] not in runs.RESUME_KINDS:
-            raise _refusal(404, f"run {run_id} is not held by this worker, or not a plan, author or chat run")
+            raise _refusal(404, f"run {run_id} is not held by this worker, or not a plan, author, chat or task run")
         body = await request.json()
         if body.get("category") not in runs.ASKED_DECISION_CATEGORIES or (run["spec"]["kind"] == "chat") != (
             body.get("category") == runs.CHAT_DECISION_CATEGORY

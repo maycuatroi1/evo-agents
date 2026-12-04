@@ -403,11 +403,12 @@ async def task_prompt(conn: AsyncConnection, view) -> str:
     )
 
 
-async def task_run_ended(conn: AsyncConnection, run_id: int, new: str) -> int:
-    """Store the event task.result of task run ``run_id``, moved to ``new``, for the plugin of its agent type, when
-    ``new`` ends the task (``task_runs.RESULT_STATES``); how many deliveries. A member's task with no agent type has
-    no plugin: its event goes to the project's webhooks alone (``webhook_events``)."""
-    if new not in task_runs.RESULT_STATES:
+async def task_run_ended(conn: AsyncConnection, run_id: int, new: str, old: str | None = None) -> int:
+    """Store the event task.result of task run ``run_id``, moved from ``old`` to ``new``, for the plugin of its agent
+    type, when ``new`` ends the task (``task_runs.RESULT_STATES``); how many deliveries. A parked run that ends done is
+    resumed by a new run, which goes on with the task: nothing is told until that run ends. A member's task with no
+    agent type has no plugin: its event goes to the project's webhooks alone (``webhook_events``)."""
+    if new not in task_runs.RESULT_STATES or (old == "parked" and new == "done"):
         return 0
     row = await repository.ended_row(conn, run_id)
     if row.agent_type_id is None:

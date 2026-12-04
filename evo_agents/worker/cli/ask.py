@@ -1,4 +1,4 @@
-"""``evo-agents worker ask``: the agent of a plan run or an author run asks the run's owner a decision
+"""``evo-agents worker ask``: the agent of a plan, author, chat or task run asks the run's owner a decision
 (POST /v1/worker/runs/{id}/decisions), noted in the run's file of decisions so the run waits for the answer. Its
 options, credential request and approval are checked first (``evo_agents.worker.runner.decisions``).
 """
@@ -87,7 +87,7 @@ def asked_lines(answer: dict, decision_id: int, question: str, request: dict | N
 
 class Ask(AgentCommand):
     name = "ask"
-    help = "inside a plan run or an author run: ask the run's owner a decision; prints its id"
+    help = "inside a plan, author, chat or task run: ask the run's owner a decision; prints its id"
     kinds = runs.RESUME_KINDS
     arguments = (
         Arg("--category", required=True, choices=runs.ASKED_DECISION_CATEGORIES, help="what kind of decision"),

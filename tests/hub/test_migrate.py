@@ -7375,6 +7375,23 @@ def test_0298_moves_procrastinate_to_3_12_with_the_jobs_and_going_back_refuses_w
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0298") :]
 
 
+def test_0299_lets_a_task_run_resume_another_and_going_back_clears_it(hub_db):
+    """0299 lets a task run go on from a parked one (resume_of_run_id); going back clears it on the task runs."""
+    r = hub_tables.runs
+    move_to(hub_db, "0298")
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+        old = one(conn, _task_run(ids, None))
+    with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+        conn.execute(_task_run(ids, None, resume_of_run_id=old))
+    move_to(hub_db, "0299")
+    with live.connect(hub_db) as conn:
+        new = one(conn, _task_run(ids, None, resume_of_run_id=old))
+    move_to(hub_db, "0298", down=True)
+    assert query(hub_db, select(r.c.resume_of_run_id).where(r.c.id == new)) == [(None,)]
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0299") :]
+
+
 # Expand only: during a rollout the old api runs on the schema the new api just migrated, so upgrade() may add but
 # never remove or rename (AGENTS.md, section Migrations). A revision that must carries a module constant
 # ``EXPAND_ONLY_EXCEPTION = "<why>"``, and the deploy that holds it takes the recreate path.

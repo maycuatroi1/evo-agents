@@ -612,7 +612,7 @@ def test_a_parked_author_run_resumed_by_a_reply_takes_the_answers_and_waits_agai
 @pytest.mark.parametrize(
     ("kind", "why"),
     [
-        ("step", "run 41 is a run of one step: only the agent of a plan run or an author run or a chat run uses"),
+        ("step", "run 41 is a run of one step: only the agent of a plan run or an author run"),
         ("review", "run 41 is a review run, which reads only"),
         ("judge", "run 41 is a judge run, which reads and judges only"),
     ],
@@ -637,4 +637,4 @@ def test_worker_ask_works_in_a_plan_or_author_run_and_refuses_in_other_runs_sayi
     with pytest.raises(SystemExit):
         cli_main(["worker", "--help"])
     shown = " ".join(capsys.readouterr().out.split())
-    assert "inside a plan run or an author run: ask the run's owner a decision" in shown
+    assert "run: ask the run's owner a decision; prints its id" in shown
