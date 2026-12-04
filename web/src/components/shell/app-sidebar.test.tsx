@@ -140,6 +140,7 @@ describe("AppSidebar", () => {
       "nav-curator",
       "nav-agents",
       "nav-memories",
+      "nav-rules",
       "nav-skills",
       "nav-browser",
       "nav-plugins",
