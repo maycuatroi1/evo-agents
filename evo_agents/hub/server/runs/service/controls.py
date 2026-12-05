@@ -211,6 +211,12 @@ async def ask_takeover(conn: AsyncConnection, run_id: int) -> bool:
     return await ask_once(conn, run_id, tables.runs.c.takeover_requested_at)
 
 
+async def ask_finish(conn: AsyncConnection, run_id: int) -> bool:
+    """Ask the worker holding run ``run_id`` to end it done once its agent's turn is over (the next heartbeat says
+    ``finish``); False when that was asked already."""
+    return await ask_once(conn, run_id, tables.runs.c.finish_requested_at)
+
+
 async def ask_handback(conn: AsyncConnection, run_id: int) -> bool:
     """Ask the worker holding run ``run_id`` for a handback; False when one was asked already and is still open."""
     return await ask_once(conn, run_id, tables.runs.c.handback_requested_at)

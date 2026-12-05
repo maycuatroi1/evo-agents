@@ -30897,6 +30897,14 @@
         },
         {
           "flags": [
+            "--end-option"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": true
+        },
+        {
+          "flags": [
             "--step"
           ],
           "value": "string",
@@ -142318,6 +142326,12 @@
               "title": "Waits",
               "description": "choosing it leaves the decision open: the person answers later",
               "default": false
+            },
+            "ends_run": {
+              "type": "boolean",
+              "title": "Ends Run",
+              "description": "choosing it ends the run, its plan's steps left as they are",
+              "default": false
             }
           },
           "type": "object",
@@ -152414,6 +152428,12 @@
               ],
               "title": "Decision Id",
               "description": "the decision this message answers; null for any other message"
+            },
+            "ends_run": {
+              "type": "boolean",
+              "title": "Ends Run",
+              "description": "the answer chose an option that ends the run: its agent's turn that takes it is the last, and the run ends done with its plan's steps as they are",
+              "default": false
             },
             "attachments": {
               "items": {
@@ -169208,6 +169228,18 @@
               ],
               "title": "Waits",
               "description": "true when the option says not yet: choosing it leaves the decision open and the run waiting, and no answer goes to the agent"
+            },
+            "ends_run": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ends Run",
+              "description": "true when the option stops the run: choosing it ends a parked run done at once, none resuming it, and a run a worker holds once its agent's turn that takes the answer is over, its plan's steps left as they are"
             }
           },
           "type": "object",
@@ -191054,7 +191086,7 @@
                 }
               ],
               "title": "Finish Requested At",
-              "description": "when the owner ended the chat of an author run its worker holds; null otherwise"
+              "description": "when the owner ended the chat of an author run its worker holds, or chose an option of a decision that ends the run; null otherwise"
             },
             "steady_wait": {
               "anyOf": [
@@ -192100,7 +192132,7 @@
             "finish": {
               "type": "boolean",
               "title": "Finish",
-              "description": "the owner ended the chat of this author run: once the agent's turn is over, end the run done",
+              "description": "the owner ended the chat of this author run, or answered a decision of the run with an option that ends it: once the agent's turn is over, end the run done, the steps of its plan left as they are",
               "default": false
             },
             "inbox": {

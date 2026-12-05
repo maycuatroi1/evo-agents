@@ -4,7 +4,7 @@ option and said the act can be undone and how (``reversible`` with ``undo``), an
 ``decisions.autopilot.categories``. The hub never answers a decision of a class category
 (``autonomy.AUTOPILOT_NEVER``: merge, deploy, credential, access, data deleted, live migration, a message sent out,
 money spent), a wait, a decision of the hub's own, one the person put off (an option that waits), nor one of a local
-session. The answer reaches the run as a person's would (a parked run resumes), the decision keeps
+session, and never chooses an option that ends the run. The answer reaches the run as a person's would (a parked run resumes), the decision keeps
 ``answered_via='autopilot'``, the person asked gets a notice naming ``evo-agents hub decision reverse``, and the audit
 row decision.answer ends ``by=autopilot`` with why."""
 
@@ -43,9 +43,12 @@ def settings(policy: dict) -> tuple[int | None, list[str]]:
 
 
 def recommended(options: list[dict]) -> dict | None:
-    """The option the agent recommended, unless it is one that waits."""
+    """The option the agent recommended, unless it is one that waits or one that ends the run, which the person asked
+    chooses alone."""
     found = next((option for option in options if option.get("recommended") is True), None)
-    return None if found is None or found.get("waits") is True else found
+    if found is None or found.get("waits") is True or found.get("ends_run") is True:
+        return None
+    return found
 
 
 def qualifies(row, categories: list[str]) -> bool:

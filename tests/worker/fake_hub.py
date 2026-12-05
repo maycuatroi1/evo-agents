@@ -67,6 +67,7 @@ class FakeHub:
         self.queue: list[int] = []
         self.decisions: dict[int, dict] = {}
         self.inbox: dict[int, list[dict]] = {}
+        self.quiet_finish = False  # an answer that ends the run asks no finish of the heartbeat: its message alone says
         self.notices: list[dict] = []
         self.backups: list[dict] = []  # what `evo-agents worker backup` recorded, with the run's id
         self.autonomy_acts: list[dict] = []  # what the hook of autonomy asked, with the run's id
@@ -765,6 +766,14 @@ class FakeHub:
         text = f"Answer to decision #{decision_id} ({decision['category']}): {decision['question']}\n"
         text += f"Chosen option: {option}."
         answer = {"id": next(self._messages), "text": text, "decision_id": decision_id, "delivered": False}
+        chosen = next((item for item in decision.get("options") or [] if item["key"] == option), {})
+        if chosen.get("ends_run") is True:  # as resume.end_by_answer: nothing resumes the run, it ends
+            if run["state"] == "parked":
+                self._move(run_id, "done")
+            elif not self.quiet_finish:  # the heartbeat says finish; quiet, only the answer's ends_run does
+                run["finish"] = True
+            self.inbox[run_id].append(answer | {"ends_run": True})
+            return run_id
         if run["state"] == "parked" and run["spec"]["kind"] == "author":
             self.inbox[run_id].append(answer)
             if any(d["run_id"] == run_id and d["state"] == "open" for d in self.decisions.values()):
@@ -1010,8 +1019,8 @@ class FakeHub:
             runs.check_transition(state, new, "worker")
         except runs.TransitionRefused as exc:
             return _error(409, "conflict", f"run {run_id}: {exc}")
-        if new == "waiting" and run["spec"]["kind"] == "author" and run.get("finish"):
-            return _error(409, "conflict", f"run {run_id}: its owner ended the chat")
+        if new == "waiting" and run.get("finish"):
+            return _error(409, "conflict", f"run {run_id}: its owner ended it")
         if new == "waiting" and run["spec"]["kind"] != "author":
             open_ = any(d["run_id"] == run_id and d["state"] == "open" for d in self.decisions.values())
             answer = any(m.get("decision_id") and not m["delivered"] for m in self.inbox[run_id])
@@ -1049,6 +1058,7 @@ class FakeHub:
                 "sent_by": "owner",
                 "created_at": _now(),
                 "decision_id": m["decision_id"],
+                "ends_run": m.get("ends_run") is True,
                 **({"attachments": m["attachments"]} if m.get("attachments") else {}),
             }
             for m in self.inbox[run_id]

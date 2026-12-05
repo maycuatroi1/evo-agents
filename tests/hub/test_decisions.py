@@ -183,13 +183,21 @@ def test_the_agent_asks_a_decision_of_its_plan_run_and_the_owner_is_notified(cli
         "category": "architecture",
     }
     assert found["options"] == [
-        {"key": "sqlite", "label": "Keep SQLite", "description": None, "recommended": False, "waits": False},
+        {
+            "key": "sqlite",
+            "label": "Keep SQLite",
+            "description": None,
+            "recommended": False,
+            "waits": False,
+            "ends_run": False,
+        },
         {
             "key": "postgres",
             "label": "Move to Postgres",
             "description": "One more service to run.",
             "recommended": True,
             "waits": False,
+            "ends_run": False,
         },
     ]
     assert (found["recommended"], found["state"], found["owner"], found["answer_run_id"]) == (
@@ -1001,6 +1009,90 @@ def test_answering_a_parked_plan_run_with_a_session_per_step_resumes_it_with_one
     assert (new["session_per_step"], new["session_id"], new["resume_of_run_id"]) == (True, SESSION, run["id"])
     spec = claim(client, worker)
     assert (spec["id"], spec["session_per_step"], spec["session_id"]) == (new_id, True, SESSION)
+
+
+ENDING = {"key": "end", "label": "End the run", "description": "Leave the steps for later.", "ends_run": True}
+OWNER_ENDED = "ended: its owner chose an option of a decision that ends it"
+
+
+def test_answering_a_parked_run_with_an_option_that_ends_it_ends_it_done_and_resumes_nothing(client, hub, hub_db):
+    """Hub run #17554: answering a parked run's "end the run" queued a resume, which its owner then had to
+    cancel. Now an option that ends the run (``ends_run``) ends the parked run done at once, cancels its other open
+    decisions, sets back the step it left in progress, and queues nothing."""
+    worker, run = started(client, hub)
+    run_id = run["id"]
+    moved(client, worker, run_id, "running", session_id=SESSION)
+    reported(client, worker, run_id, 2, "in_progress")
+    found = asked(client, worker, run_id, options=[*OPTIONS, ENDING])
+    later = asked(client, worker, run_id, question="Keep the run cache in SQLite?", step_key=None)
+    assert [option["ends_run"] for option in found["options"]] == [False, False, True]
+    moved(client, worker, run_id, "waiting")
+    park(hub_db, run_id)
+    recover(client)
+
+    done = answered(client, hub["owner"], found["id"], option="end")
+    assert (done["state"], done["run_id"], done["answer_run_id"]) == ("answered", run_id, run_id)
+    assert state_of(hub_db, run_id) == "done"
+    assert moves(hub_db, run_id)[-1][1:] == ("parked", "done", "owner")
+    why = (
+        f"{OWNER} chose 'End the run' on decision #{found['id']}, which ends the run; its plan's steps stay as they are"
+    )
+    assert last_reason(hub_db, run_id) == [(why,)]
+    r = tables.runs
+    assert sql(hub_db, select(r.c.id).where(r.c.resume_of_run_id == run_id)) == []
+    assert ready(client, hub["reader"])["plan_run"] is None
+    assert decision(client, hub["owner"], later["id"])["state"] == "cancelled"
+    step = fleet_step(client, hub["owner"], 2)
+    assert (step["status"], step["note"]) == ("pending", f"run #{run_id} {OWNER_ENDED}")
+    assert audit_rows(hub_db, "decision")[-1][1] == (
+        f"{PROJECT}/{PLAN}#2 decision:{found['id']} run:{run_id} option=end ends_run=ended"
+    )
+    (control_,) = beat(client, worker, runs_held=[run_id])["runs"]  # no run goes on in its session: let it go
+    assert (control_["held"], control_["park"]) == (False, False)
+
+
+def test_answering_a_held_run_with_an_option_that_ends_it_asks_its_worker_to_finish(client, hub, hub_db):
+    """Hub runs #17514 and #17527: the owner chose "end the run" and the worker sent the agent back to the
+    pending steps. Now the heartbeat says finish, the answer's message says the run ends (``ends_run``), the run may not
+    wait again, and its end done sets back the step it left in progress."""
+    worker, run = started(client, hub)
+    run_id = run["id"]
+    moved(client, worker, run_id, "running", session_id=SESSION)
+    reported(client, worker, run_id, 2, "in_progress")
+    both = ask(client, worker, run_id, options=[*OPTIONS, {**ENDING, "waits": True}])
+    assert both.status_code == 422 and "cannot both wait" in both.text
+    found = asked(client, worker, run_id, options=[*OPTIONS, ENDING])
+    moved(client, worker, run_id, "waiting")
+    (control_,) = beat(client, worker, runs_held=[run_id])["runs"]
+    assert control_["finish"] is False
+
+    done = answered(client, hub["owner"], found["id"], option="end")
+    assert done["answer_run_id"] == run_id and state_of(hub_db, run_id) == "waiting"
+    (control_,) = beat(client, worker, runs_held=[run_id])["runs"]
+    assert (control_["held"], control_["finish"], control_["inbox"]) == (True, True, 1)
+    (message,) = inbox(client, worker, run_id)
+    assert message["ends_run"] is True and "This option ends the run" in message["text"]
+    assert run_view(client, hub["owner"], run_id)["finish_requested_at"] is not None
+    told = [body for (body,) in event_bodies(hub_db, run_id, "system") if (body.get("decision") or {}).get("ends_run")]
+    assert told and f"chose 'End the run' on decision #{found['id']}" in told[-1]["text"]
+    assert audit_rows(hub_db, "decision")[-1][1].endswith("option=end ends_run=finish")
+
+    moved(client, worker, run_id, "running")
+    refused = report(client, worker, run_id, "waiting")
+    assert refused.status_code == 409 and "chose to end it" in refused.json()["message"]
+    moved(client, worker, run_id, "verifying", "done")
+    step = fleet_step(client, hub["owner"], 2)
+    assert (step["status"], step["note"]) == ("pending", f"run #{run_id} {OWNER_ENDED}")
+
+
+def test_a_plain_answer_is_no_end_and_neither_the_autopilot_nor_a_rule_chooses_an_option_that_ends_the_run():
+    from evo_agents.hub.server.base.errors import Unprocessable
+    from evo_agents.hub.server.decisions.service import autopilot, rules
+
+    assert autopilot.recommended([{"key": "go", "label": "Go"}, {**ENDING, "recommended": True}]) is None
+    assert autopilot.recommended([{"key": "go", "label": "Go", "recommended": True}, ENDING])["key"] == "go"
+    with pytest.raises(Unprocessable, match="ends the run"):
+        rules.refusal(1, "architecture", None, "plan", ENDING)
 
 
 def test_a_run_that_ends_another_way_cancels_its_open_decisions(client, hub, hub_db):

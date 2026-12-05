@@ -83,8 +83,8 @@ const ASKED: Decision = {
   question: "Which runs does the first revision cover?",
   context: "The plan can cover **plan runs** only, or author runs as well.",
   options: [
-    { key: "plan", label: "Plan runs only", description: null, recommended: true, waits: false },
-    { key: "both", label: "Plan and author runs", description: "One more step.", recommended: false, waits: false },
+    { key: "plan", label: "Plan runs only", description: null, recommended: true, waits: false, ends_run: false },
+    { key: "both", label: "Plan and author runs", description: "One more step.", recommended: false, waits: false, ends_run: false },
   ],
   recommended: "plan",
   state: "open",

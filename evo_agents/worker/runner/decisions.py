@@ -30,10 +30,10 @@ def credential_request(args) -> dict | None:
             f"--env-var, --secret-name and --hub-account ask for a credential: use --category "
             f"{credential_requests.CATEGORY}"
         )
-    if args.option or args.wait_option:
+    if args.option or args.wait_option or getattr(args, "end_option", None):
         raise WorkerStateError(
             "a credential request takes the hub's options (paste the value, the owner's hub account, both, refuse): "
-            "leave out --option and --wait-option"
+            "leave out --option, --wait-option and --end-option"
         )
     refusal = credential_requests.request_refusal(env_var, secret_name, hub_account)
     if refusal is not None:
@@ -66,6 +66,12 @@ def asked_options(args) -> list[dict]:
         if key not in keys:
             raise WorkerStateError(f"--wait-option names one of the options: {', '.join(keys)}")
         options[keys.index(key)]["waits"] = True
+    for key in getattr(args, "end_option", None) or []:
+        if key not in keys:
+            raise WorkerStateError(f"--end-option names one of the options: {', '.join(keys)}")
+        if options[keys.index(key)].get("waits"):
+            raise WorkerStateError(f"option {key} cannot both wait for a later answer and end the run")
+        options[keys.index(key)]["ends_run"] = True
     if all(option.get("waits") for option in options):
         raise WorkerStateError("a decision needs an option that answers it: --wait-option names every one")
     return options

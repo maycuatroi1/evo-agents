@@ -11,7 +11,7 @@ without the round): the Loop hands out no run for it while the rule stands (``lo
 
 What no rule answers, nor sets: the categories the autopilot never answers (``autopilot.NEVER``: merge, deploy,
 credential, access, data deleted, live migration, a message sent out, money spent, and the hub's own), a credential
-request, a merge approval, a wait, an option that waits, and a decision of a local session.
+request, a merge approval, a wait, an option that waits or ends the run, and a decision of a local session.
 """
 
 from __future__ import annotations
@@ -53,6 +53,8 @@ def refusal(decision_id: int, category: str, request, kind: str, chosen: dict | 
         why = "a decision of a local session sets no rule"
     elif chosen is not None and chosen.get("waits") is True:
         why = f"option {chosen['key']} waits for a later answer, which no rule gives"
+    elif chosen is not None and chosen.get("ends_run") is True:
+        why = f"option {chosen['key']} ends the run, which a person chooses for each run"
     if why is not None:
         raise Unprocessable(f"decision {decision_id}: {why}; answer it without --as-rule")
 
@@ -105,11 +107,12 @@ async def matching(conn: AsyncConnection, project_id: int, kind: str, body: Deci
 
 
 def _chosen(options: list[dict], rule) -> dict | None:
-    """The option of the new decision the rule chooses: the one of its key, else of its label, never one that waits."""
+    """The option of the new decision the rule chooses: the one of its key, else of its label, never one that waits
+    nor one that ends the run."""
     by_key = next((option for option in options if option["key"] == rule.option_key), None)
     label = (rule.option_label or "").casefold()
     found = by_key or next((option for option in options if label and option["label"].casefold() == label), None)
-    return None if found is None or found.get("waits") is True else found
+    return None if found is None or found.get("waits") is True or found.get("ends_run") is True else found
 
 
 def _words(rule, chosen: dict | None) -> str:

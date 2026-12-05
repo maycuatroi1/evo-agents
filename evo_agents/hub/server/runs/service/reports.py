@@ -498,11 +498,9 @@ async def _check_move(conn, run_id: int, row, body: StateReport) -> None:
     except runs.TransitionRefused as exc:
         raise HTTPException(409, f"run {run_id}: {exc}") from None
     _check_verdict(run_id, kind, approval, body)
-    if body.state == "waiting" and kind == "author" and finish_requested_at is not None:
-        raise HTTPException(
-            409,
-            f"run {run_id}: its owner ended the chat, so the author run waits for no reply: end it done",
-        )
+    if body.state == "waiting" and finish_requested_at is not None:
+        what = "ended the chat, so the author run waits for no reply" if kind == "author" else "chose to end it"
+        raise HTTPException(409, f"run {run_id}: its owner {what}: end it done")
     if body.state == "waiting" and kind != "author" and not (await conn.execute(_waits_for(run_id))).scalar_one():
         raise HTTPException(
             409,

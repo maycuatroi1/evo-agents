@@ -92,6 +92,13 @@ LOST_PROMPT = (
     "complete. Then go on with the plan from where you stopped: read the plan as the hub holds it now with "
     "`evo-agents worker plan` first; the steps it holds as done stay done."
 )
+# And when its owner answered a decision with an option that ends the run (``Run.request_finish``): its last turn.
+ENDING_PROMPT = (
+    "The owner of this run answered your decision with an option that ends the run; the message below says which. Do "
+    "not go on with the steps of the plan and ask nothing more. Write the run's summary in .evo-run/result.json: what "
+    "is done, what is left and why, and what the steps left need before a run can take them up. Then end your turn: "
+    "the run ends done once it is over, the steps left as they are."
+)
 # And when its turn ended with steps of the plan to do and nothing to wait for: such a turn would end the run.
 KEEP_GOING_PROMPT = (
     "Your turn ended with no decision of yours open while the plan still has {steps} to do, and a turn that ends so "
@@ -424,9 +431,9 @@ class Conversation:
                 return
             await run.agent.login_answered(messages)
             await run.agent.credentials_answered(messages)
-            prompt = runs.clip(
-                self.prompt_for(messages) + "\n\n" + await run.inbox.take(messages), runs.MAX_PROMPT_BYTES
-            )
+            said = await run.inbox.take(messages)  # an answer that ends the run asks its finish here
+            opening = ENDING_PROMPT if self.ending() else self.prompt_for(messages)
+            prompt = runs.clip(opening + "\n\n" + said, runs.MAX_PROMPT_BYTES)
 
     async def keep_going(self, cls, to_go: Callable[[], Awaitable[list[str] | None]], prompt: str) -> list[str]:
         """Send the agent back to its plan, in its session, while its turn ended with nothing to wait for and steps
@@ -455,6 +462,11 @@ class Conversation:
                 tries = 0
             left = now_left
         return [] if left is None or run.finish_asked.is_set() else left
+
+    def ending(self) -> bool:
+        """Whether the owner ended this run, which has no chat, with the answer to a decision (``Run.request_finish``):
+        its next turn is its last."""
+        return self.run.finish_asked.is_set() and not self.run.kind.chat
 
     def session_usage(self, start: int) -> dict | None:
         """The usage of the turns of the session from ``usages[start]`` on: the one turn's as it is, else them added
@@ -489,6 +501,8 @@ class Conversation:
         run reports ``waiting`` and the messages that ``wakes`` the agent come back; none when the run waits for nothing
         or the hub takes no wait of it."""
         run = self.run
+        if run.finish_asked.is_set():  # its owner ended it: nothing is left to wait for
+            return []
         if not waits_for_owner(asked, run.open_decisions):
             return []
         await self.ensure_running()
@@ -513,7 +527,9 @@ class Conversation:
         run and the heartbeat its lease; the messages of the inbox the agent has not had once ``wakes`` takes them
         (any message by default; an author run waits for every answer of a turn, or a reply in the chat). Stopped on
         a cancel or when the hub lets go of the run, Parked when it parks it, and nothing once the owner ended the
-        chat of an author run. The time spent here moves the run's deadline back."""
+        chat of an author run; once the owner ended a run without a chat with the answer to a decision, the messages
+        its agent has not had, that answer among them, which its last turn takes (``ending``). The time spent here
+        moves the run's deadline back."""
         run = self.run
         started = run.loop.time()
         run.waiting_since = started
@@ -524,7 +540,7 @@ class Conversation:
                 if run.park_asked.is_set():
                     raise Parked()
                 if run.finish_asked.is_set():
-                    return []
+                    return await run.inbox.unread() if self.ending() else []
                 run.inbox_arrived.clear()
                 messages = await run.inbox.unread()
                 if messages and wakes(messages):

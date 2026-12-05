@@ -99,7 +99,9 @@ class Run:
         self.park_asked = asyncio.Event()  # the hub parked a run of a kind that parks, or a new run resumes it
         self.parked = False
         self.inbox_arrived = asyncio.Event()  # the heartbeat counted messages of the owner in the inbox
-        self.finish_asked = asyncio.Event()  # the owner ended the chat of an author run: end it done after the turn
+        # the owner ended the chat of an author run, or chose an option of a decision that ends the run: end it done
+        # after the turn
+        self.finish_asked = asyncio.Event()
         self.open_decisions = 0  # the run's decisions still open, as the last heartbeat counted them
         self.worktree: Path | None = None  # the agent's directory
         self.venvs: dict[str, Path] = {}  # repo -> its worktree, whose .venv the worker made (runner.venv)
@@ -261,13 +263,21 @@ class Run:
         return self.kind.parks and self.park_asked.is_set()
 
     def request_finish(self) -> None:
-        """The heartbeat says the owner ended the chat of an author run: it ends done once the agent's turn is over.
-        No other run has a chat."""
-        if not self.kind.chat or self.ended or self.finish_asked.is_set():
+        """The heartbeat says the owner ended the chat of an author run, or, for a run of another kind, answered a
+        decision of the run with an option that ends it (``ends_run``): it ends done once the agent's turn is over,
+        which for a run without a chat takes the answer first (``Conversation.wait_for_answer``), never sent back to
+        the steps of its plan (``Conversation.keep_going``)."""
+        if self.ended or self.finish_asked.is_set():
             return
         log.info("finish asked", extra={"run_id": self.id, "phase": self.agent.phase})
         self.finish_asked.set()
-        self.note("The owner ended the chat: the run ends done once the agent's turn is over.")
+        if self.kind.chat:
+            self.note("The owner ended the chat: the run ends done once the agent's turn is over.")
+        else:
+            self.note(
+                "The owner chose an option of a decision that ends the run: it ends done once the agent's turn that "
+                "takes the answer is over, the steps of its plan left as they are."
+            )
 
     async def watch(self) -> str | None:
         """For a run of the Curator, after a heartbeat: the watchdog (``Watchdog.watch``) over its worktrees."""

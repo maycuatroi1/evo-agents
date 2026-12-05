@@ -200,6 +200,9 @@ class StepSessions:
                 body, revision, go_on = await self.resume(cls, body, revision)
             while go_on:
                 run.check()
+                if run.finish_asked.is_set():  # its owner ended it with the answer to a decision
+                    run.note("The owner ended the run: no step of the plan gets a session any more.")
+                    break
                 found = runs.next_session_step(body, self.tried)
                 if found is None:
                     run.note("No step of the plan is left to start: the run's sessions are over.")

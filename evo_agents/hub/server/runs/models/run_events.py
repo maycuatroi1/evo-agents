@@ -132,6 +132,11 @@ class InboxMessage(BaseModel):
     sent_by: str
     created_at: datetime
     decision_id: int | None = Field(None, description="the decision this message answers; null for any other message")
+    ends_run: bool = Field(
+        False,
+        description="the answer chose an option that ends the run: its agent's turn that takes it is the last, and the "
+        "run ends done with its plan's steps as they are",
+    )
     attachments: list[Attachment] = Field(
         default_factory=list,
         description="the files it carries, whose bytes GET /v1/worker/runs/{id}/attachments/{aid}/content serves",

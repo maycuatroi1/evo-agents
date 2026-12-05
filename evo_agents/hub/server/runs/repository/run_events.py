@@ -86,6 +86,19 @@ async def waiting_messages(conn: AsyncConnection, run_id: int) -> list:
     return list((await conn.execute(undelivered(run_id))).all())
 
 
+async def ending_answers(conn: AsyncConnection, decision_ids: list[int]) -> set[int]:
+    """The decisions of ``decision_ids`` answered with an option that ends the run (``ends_run``)."""
+    if not decision_ids:
+        return set()
+    d = tables.decisions
+    query = select(d.c.id, d.c.options, d.c.answer_option).where(d.c.id.in_(decision_ids), d.c.state == "answered")
+    return {
+        row.id
+        for row in await conn.execute(query)
+        if any(o.get("key") == row.answer_option and o.get("ends_run") is True for o in row.options or [])
+    }
+
+
 async def upload_kinds(conn: AsyncConnection, upload_ids: list[str]) -> list[str]:
     """The kinds of the blob uploads ``upload_ids``."""
     uploads = tables.blob_uploads

@@ -489,7 +489,8 @@ runs = Table(
     Column("schedule_night", Date),
     Column("budget", JSONB),
     Column("request", Text),  # the member's request of an author run, NULL for any other kind (0020)
-    when("finish_requested_at"),  # the owner ended the chat of an author run a worker holds (0022)
+    # the owner ended the chat of an author run a worker holds (0022), or ended a run by a decision's answer (0302)
+    when("finish_requested_at"),
     Column("failure_cause", Text),  # why the run failed, as its worker reported it (0024)
     Column("session_per_step", Boolean, nullable=False, server_default=false()),  # a session for each step (0025)
     Column("browser", Boolean, nullable=False, server_default=false()),  # its agent gets a Chromium of its own (0118)

@@ -61,7 +61,12 @@ itself, answered by nobody, with a notice to the owner; else the decision's cont
 
 An option the agent marks ``waits`` says not yet (``worker ask --wait-option``): choosing it leaves the decision open
 with ``held_at`` set and its notification read, and sends nothing to the agent, so the run goes on waiting, or parked,
-for a later answer (``_hold``); words with such an option are 422, since no agent would read them. A decision of
+for a later answer (``_hold``); words with such an option are 422, since no agent would read them. An option the
+agent marks ``ends_run`` stops the run (``worker ask --end-option``, ``resume.end_by_answer``): choosing it resumes
+nothing; a parked run ends done at once, and a run a worker holds gets ``finish_requested_at``, so its worker ends it
+done once the agent's turn that takes the answer is over, whatever steps of its plan are left; the answer's message tells
+the agent so, and the audit row ends ``ends_run=ended`` or ``ends_run=finish``. Neither the autopilot nor a rule chooses
+such an option: the person asked does. A decision of
 category wait is a wait of the agent's (``run_waits``): the hub answers it when its time or its event comes, and the
 person asked may answer it sooner like any other.
 

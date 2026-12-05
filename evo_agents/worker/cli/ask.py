@@ -138,6 +138,14 @@ class Ask(AgentCommand):
             help="an option that says not yet: choosing it leaves the decision open and the run waiting, and you hear "
             "nothing; repeat it for another",
         ),
+        Arg(
+            "--end-option",
+            action="append",
+            metavar="KEY",
+            help="an option that stops the run here, such as end the run and leave the steps for later: choosing it "
+            "resumes nothing, your next turn takes the answer to write what is left, then the run ends done with the "
+            "plan's steps as they are; repeat it for another",
+        ),
         Arg("--step", help="the step of the run's plan it is about (an author run: once it put the plan)"),
         Arg(
             "--pull",

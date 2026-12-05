@@ -38,10 +38,10 @@ const VARIABLE = "NORTHWIND_DEPLOY_KEY";
 const SECRET = "nw-test-value-0001";
 
 const OPTIONS: Decision["options"] = [
-  { key: "both", label: `Paste the value of ${VARIABLE} and let the run use my hub account`, description: "Both.", recommended: false, waits: false },
-  { key: "value", label: `Paste the value of ${VARIABLE}`, description: "The hub keeps it as your secret.", recommended: false, waits: false },
-  { key: "as_me", label: "Let the run use my hub account", description: "The run calls the hub as you.", recommended: false, waits: false },
-  { key: "refuse", label: "Refuse", description: "The run gets nothing.", recommended: false, waits: false },
+  { key: "both", label: `Paste the value of ${VARIABLE} and let the run use my hub account`, description: "Both.", recommended: false, waits: false, ends_run: false },
+  { key: "value", label: `Paste the value of ${VARIABLE}`, description: "The hub keeps it as your secret.", recommended: false, waits: false, ends_run: false },
+  { key: "as_me", label: "Let the run use my hub account", description: "The run calls the hub as you.", recommended: false, waits: false, ends_run: false },
+  { key: "refuse", label: "Refuse", description: "The run gets nothing.", recommended: false, waits: false, ends_run: false },
 ];
 
 const CREDENTIAL: Decision = {

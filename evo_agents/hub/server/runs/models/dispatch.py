@@ -381,7 +381,9 @@ class Run(RunPlacement):
     finished_at: datetime | None
     request: str | None = Field(None, description="the member's request of an author run; null for any other kind")
     finish_requested_at: datetime | None = Field(
-        None, description="when the owner ended the chat of an author run its worker holds; null otherwise"
+        None,
+        description="when the owner ended the chat of an author run its worker holds, or chose an option of a "
+        "decision that ends the run; null otherwise",
     )
     steady_wait: SteadyWait | None = Field(
         None,

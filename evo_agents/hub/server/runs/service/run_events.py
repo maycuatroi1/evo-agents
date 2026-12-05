@@ -171,7 +171,13 @@ async def take_inbox(engine: AsyncEngine, user: Principal, run_id: int, ack: int
             await wake_run_chat(conn, run_id)  # a chat message the agent took leaves step inbox (chat_progress)
         rows = await repository.waiting_messages(conn, run_id)
         files = await attachment_store.of_inbox(conn, [row.id for row in rows])
-    return Inbox(messages=[InboxMessage(**row._mapping, attachments=files.get(row.id, [])) for row in rows])
+        ending = await repository.ending_answers(conn, [row.decision_id for row in rows if row.decision_id])
+    return Inbox(
+        messages=[
+            InboxMessage(**row._mapping, attachments=files.get(row.id, []), ends_run=row.decision_id in ending)
+            for row in rows
+        ]
+    )
 
 
 async def claimed_project(engine: AsyncEngine, user: Principal, run_id: int) -> str:
