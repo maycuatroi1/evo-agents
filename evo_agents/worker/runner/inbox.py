@@ -79,11 +79,15 @@ class Inbox:
             self.delivering = False
 
     def handed(self, messages: list[dict]) -> None:
-        """Note that these messages of the inbox went to the agent: the decisions they answer are answered."""
+        """Note that these messages of the inbox went to the agent: the decisions they answer are answered, and an
+        answer whose option ends the run (``ends_run``) ends it once the agent's turn is over, whether or not the
+        heartbeat said ``finish`` yet (``Run.request_finish``)."""
         self.delivered_upto, answers = transitions.handed(messages, self.delivered_upto)
         self.texts = {key: text for key, text in self.texts.items() if key > self.delivered_upto}
         self.answered |= answers
         self.run.record["answered"] = sorted(self.answered)
+        if any(message.get("ends_run") is True for message in messages):
+            self.run.request_finish()
 
     async def ack(self, ack: int) -> None:
         """Mark the inbox's messages up to ``ack`` delivered, trying a few times."""

@@ -68,11 +68,22 @@ def _checked(decision_id: int, row, body: ReverseIn) -> dict | None:
     return chosen
 
 
-async def _deliver(conn: AsyncConnection, scope: Scope, decision_id: int, text: str) -> tuple[int, str]:
+async def _deliver(
+    conn: AsyncConnection, scope: Scope, decision_id: int, text: str, chosen: dict | None
+) -> tuple[int, str]:
     """Hand the reversal ``text`` to the run that goes on from the one that took the hub's answer; (its inbox run, how:
-    inbox, resumed or follow_up). 409 when that run ended in a way nothing goes on from."""
+    inbox, resumed or follow_up). 409 when that run ended in a way nothing goes on from. A reversal to an option that
+    ends the run ends it instead (``resume.end_by_answer``: how ``ended`` or ``finish``), and none follows up a run
+    that ended."""
     going = await repository.run_going_on(conn, await repository.answer_inbox_run(conn, decision_id))
     state, kind = await repository.lock_run(conn, going)
+    if chosen is not None and resume.ends_run(chosen):
+        if state == "parked" or state in runs.MESSAGE_STATES:
+            return going, await resume.end_by_answer(
+                conn, scope.user, going, state, decision_id, chosen, scope.user.login
+            )
+        if state in runs.TERMINAL_STATES:
+            return going, "over"
     if state in runs.MESSAGE_STATES:
         return going, "inbox"
     if state == "parked":
@@ -100,7 +111,7 @@ async def reverse(scope: Scope, decision_id: int, body: ReverseIn) -> Decision:
     row = await repository.locked_for_hub(conn, decision_id)
     chosen = _checked(decision_id, row, body)
     text = reversal_message(decision_id, row, chosen, body.text, user.login)
-    inbox_run, sent = await _deliver(conn, scope, decision_id, text)
+    inbox_run, sent = await _deliver(conn, scope, decision_id, text, chosen)
     option = None if chosen is None else chosen["key"]
     await repository.answered(conn, decision_id, option=option, words=body.text, by=user.user_id)
     await repository.reversed_now(conn, decision_id)

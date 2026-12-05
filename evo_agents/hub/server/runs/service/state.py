@@ -22,7 +22,8 @@ writes none either: one that fails stops its release cycle, and one done with it
 (``releases.service.claims.release_run_moved``); and a plan run of a plan the Curator made moves its change on as it ends
 (``change_shift.builder_ended``). Its moves write no step, except that a plan run that ends ``failed`` or
 ``cancelled`` sets back to ``pending``, with the same notes, the steps that it, or an earlier attempt or run it went on
-from, reported and that are still ``in_progress``. A plan run that ends ``done`` writes nothing.
+from, reported and that are still ``in_progress``, and so does one that ends ``done`` because its owner chose an option
+of a decision that ends it (``finish_requested_at``). Any other plan run that ends ``done`` writes nothing.
 
 The plan is written as the member who dispatched the run, through PATCH's own write (``plans.apply_patch``: the
 item update of ``evo harness step``, with ``if_revision``), and retried up to PLAN_TRIES times when another write
@@ -723,13 +724,17 @@ async def record_move(
 async def release_plan_steps(
     conn: AsyncConnection, found: RunStep, new: str, *, reason: str, token_id: int | None = None
 ) -> int | None:
-    """When plan run ``found`` ends ``failed`` or ``cancelled``, set back to ``pending`` each step it reported (it, or
-    an earlier attempt or parked run it went on from) that is still ``in_progress``, with the note a run of one step
-    leaves; the last revision written, or None. Any other move writes nothing."""
+    """When plan run ``found`` ends ``failed`` or ``cancelled``, or ``done`` because its owner chose an option of a
+    decision that ends it (``finish_requested_at``, ``decisions.service.resume.end_by_answer``), set back to
+    ``pending`` each step it reported (it, or an earlier attempt or parked run it went on from) that is still
+    ``in_progress``, with the note a run of one step leaves; the last revision written, or None. Any other move writes
+    nothing."""
     if new == "failed":
         note = _note(f"run #{found.run_id} failed: {found.error or reason}")
     elif new == "cancelled":
         note = _note(f"run #{found.run_id} was cancelled: {reason}")
+    elif new == "done" and await _owner_ended(conn, found.run_id):
+        note = _note(f"run #{found.run_id} ended: its owner chose an option of a decision that ends it")
     else:
         return None
 
@@ -742,6 +747,12 @@ async def release_plan_steps(
         written = await write_step(conn, replace(found, step_key=key), back, token_id=token_id)
         revision = written or revision
     return revision
+
+
+async def _owner_ended(conn: AsyncConnection, run_id: int) -> bool:
+    """Whether the owner of run ``run_id`` asked it to finish (``finish_requested_at``)."""
+    r = tables.runs
+    return bool(await conn.scalar(select(r.c.finish_requested_at.is_not(None)).where(r.c.id == run_id)))
 
 
 def _natural(key: str) -> tuple:

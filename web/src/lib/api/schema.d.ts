@@ -11056,7 +11056,7 @@ export interface paths {
         put?: never;
         /**
          * Quota Of Agent Provider Account
-         * @description Read the quota the agent's Z.ai account ``name`` has left and keep it as the account's last usage; any member
+         * @description Read the quota the agent's Z.ai or Kimi Code account ``name`` has left and keep it as the account's last usage; any member
          *     of the project may.
          */
         post: operations["quota_of_agent_provider_account_v1_projects__project__agents__handle__provider_accounts__name__quota_post"];
@@ -14579,7 +14579,7 @@ export interface paths {
         put?: never;
         /**
          * Quota Of Provider Account
-         * @description Read the quota the caller's Z.ai account ``name`` has left and keep it as the account's last usage.
+         * @description Read the quota the caller's Z.ai or Kimi Code account ``name`` has left and keep it as the account's last usage.
          */
         post: operations["quota_of_provider_account_v1_provider_accounts__name__quota_post"];
         delete?: never;
@@ -24477,6 +24477,12 @@ export interface components {
              * @default false
              */
             waits: boolean;
+            /**
+             * Ends Run
+             * @description choosing it ends the run, its plan's steps left as they are
+             * @default false
+             */
+            ends_run: boolean;
         };
         /** DecisionOut */
         DecisionOut: {
@@ -28903,6 +28909,12 @@ export interface components {
              * @description the decision this message answers; null for any other message
              */
             decision_id?: number | null;
+            /**
+             * Ends Run
+             * @description the answer chose an option that ends the run: its agent's turn that takes it is the last, and the run ends done with its plan's steps as they are
+             * @default false
+             */
+            ends_run: boolean;
             /**
              * Attachments
              * @description the files it carries, whose bytes GET /v1/worker/runs/{id}/attachments/{aid}/content serves
@@ -35992,6 +36004,11 @@ export interface components {
              * @description true when the option says not yet: choosing it leaves the decision open and the run waiting, and no answer goes to the agent
              */
             waits?: boolean | null;
+            /**
+             * Ends Run
+             * @description true when the option stops the run: choosing it ends a parked run done at once, none resuming it, and a run a worker holds once its agent's turn that takes the answer is over, its plan's steps left as they are
+             */
+            ends_run?: boolean | null;
         };
         /** OrchestratorActed */
         OrchestratorActed: {
@@ -42609,7 +42626,7 @@ export interface components {
             usage?: components["schemas"]["QuotaUsage"] | null;
             /**
              * Status
-             * @description Z.ai's HTTP status; null when no answer came
+             * @description the provider's HTTP status; null when no answer came
              */
             status?: number | null;
             /** Error */
@@ -43034,7 +43051,7 @@ export interface components {
             utilization?: number | null;
             /**
              * Windows
-             * @description five_hour and seven_day, as read
+             * @description five_hour, seven_day and monthly, as read
              */
             windows?: {
                 [key: string]: components["schemas"]["QuotaWindow"];
@@ -45716,7 +45733,7 @@ export interface components {
             request?: string | null;
             /**
              * Finish Requested At
-             * @description when the owner ended the chat of an author run its worker holds; null otherwise
+             * @description when the owner ended the chat of an author run its worker holds, or chose an option of a decision that ends the run; null otherwise
              */
             finish_requested_at?: string | null;
             /** @description a queued attempt after a run lost on a worker that is not steady yet: that worker takes it only once it is; another worker may take it now unless it is pinned to that one. Null otherwise */
@@ -46199,7 +46216,7 @@ export interface components {
             park: boolean;
             /**
              * Finish
-             * @description the owner ended the chat of this author run: once the agent's turn is over, end the run done
+             * @description the owner ended the chat of this author run, or answered a decision of the run with an option that ends it: once the agent's turn is over, end the run done, the steps of its plan left as they are
              * @default false
              */
             finish: boolean;

@@ -50,6 +50,7 @@ def _decision(row) -> Decision:
             description=option.get("description"),
             recommended=option.get("recommended") is True,
             waits=option.get("waits") is True,
+            ends_run=option.get("ends_run") is True,
         )
         for option in fields.pop("options")
     ]

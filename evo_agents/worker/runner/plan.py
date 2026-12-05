@@ -27,7 +27,9 @@ each step when it was dispatched with ``session_per_step`` (``sessions``).
    A turn that ends with nothing to wait for while the plan as the hub holds it has steps to do sends the agent back
    to them in its session (``Conversation.keep_going``), at most ``keep_going`` turns in a row (the claim's) without a step
    getting done; a run whose agent still leaves steps to do then pushes as below and fails with ``steps_left``,
-   rather than ending done with its plan unfinished.
+   rather than ending done with its plan unfinished. A run whose owner answered a decision with an option that ends it
+   (``ends_run``, the heartbeat's ``finish``) is not sent back: its agent's last turn takes the answer and writes the
+   summary, and the run ends done with the steps left as they are, its summary naming them (``ended_by_owner``).
 4. Once a turn ends with nothing to wait for, the daemon reports ``verifying`` and commits (leaving out what a run
    of one step leaves out) and pushes what each repo it works in has left, never forced (a default branch only when
    the plan names it, with the notice ``push_default_branch``; a repo it only reads is noted when the agent changed
@@ -68,7 +70,7 @@ from evo_agents.worker.runner.conversation import KEEP_GOING_PROMPT, Conversatio
 from evo_agents.worker.runner.directory import RunDirectory
 from evo_agents.worker.runner.kind import RunKind
 from evo_agents.worker.runner.sessions import StepSessions
-from evo_agents.worker.runner.transitions import start_refs
+from evo_agents.worker.runner.transitions import MAX_SUMMARY_CHARS, start_refs
 
 if TYPE_CHECKING:
     from evo_agents.worker.runner.context import Run
@@ -144,6 +146,8 @@ class PlanRun(RunKind):
             left = await self.conversation.keep_going(cls, self.steps_to_go, KEEP_GOING_PROMPT)
             run.summary = verify.read_summary(run, self.directory.path)
             usage = run.outcome.usage if run.outcome else None
+        if run.finish_asked.is_set():
+            await self.ended_by_owner()
         await self.conversation.ensure_running()
         await run.reports.report("verifying")
         run.check()
@@ -157,6 +161,20 @@ class PlanRun(RunKind):
                 usage=usage,
             )
         await run.reports.end("done", diffstat=diffstat, summary=run.summary, usage=usage)
+
+    async def ended_by_owner(self) -> None:
+        """The owner answered a decision of the run with an option that ends it (``Run.request_finish``): the run ends
+        done whatever steps of its plan are left, its log and its summary saying which."""
+        run = self.run
+        left = await self.steps_to_go()
+        if left:
+            shown = f"step(s) {', '.join(left)} of the plan still to do"
+        else:
+            shown = "the steps of the plan as they are" if left is None else "no step of the plan ready to do"
+        said = f"The owner ended the run with the answer to a decision, with {shown}."
+        run.note(said, **({"steps": left} if left else {}))
+        kept = shorten(run.summary, MAX_SUMMARY_CHARS - len(said) - 2) if run.summary else ""
+        run.summary = f"{kept}\n\n{said}" if kept else said
 
     async def steps_to_go(self) -> list[str] | None:
         """The steps of the plan as the hub holds it now that the run still has to do (``runs.steps_to_go``); None

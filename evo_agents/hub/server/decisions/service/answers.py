@@ -37,6 +37,11 @@ from evo_agents.hub.server.security import Principal
 log = logging.getLogger("evo_agents.hub.server.decisions")  # the name its log lines have always had
 
 QUESTION_IN_MESSAGE = 500  # characters of the question the answer's inbox message repeats
+# What the answer's inbox message adds when the option chosen ends the run (``resume.end_by_answer``).
+ENDS_RUN_LINE = (
+    "This option ends the run: take up no more work and ask nothing more. Write in .evo-run/result.json what is done, "
+    "what is left and why, then end your turn: the run ends done, the steps of its plan left as they are."
+)
 
 
 def answer_message(decision_id: int, category: str, question: str, option: dict | None, text: str | None) -> str:
@@ -45,6 +50,8 @@ def answer_message(decision_id: int, category: str, question: str, option: dict 
     lines = [f"Answer to decision #{decision_id} ({category}): {NOTIFIER.one_line(question, QUESTION_IN_MESSAGE)}"]
     if option is not None:
         lines.append(f"Chosen option: {option['key']}, {option['label']}.")
+    if resume.ends_run(option):
+        lines.append(ENDS_RUN_LINE)
     if text is not None:
         lines.append(text.strip() if option is not None else f"The owner's answer:\n{text.strip()}")
     return runs.clip("\n".join(lines), runs.MAX_MESSAGE_BYTES)
@@ -321,11 +328,19 @@ async def _answer(
     rule_id = await _keep_rule(conn, user, access, decision_id, run_id, category, question, chosen, body)
     if kind == "local" and run_state == "waiting":  # the session waited for this: it goes on once none is open
         await _go_on_local(conn, run_id)
-    resumes = await resume.resumes(conn, run_id, run_state, kind)
     text = answer_message(decision_id, category, question, chosen, words)
-    inbox_run = await _resume(conn, user, run_id, decision_id, text) if resumes else run_id
+    ended = None
+    if chosen is not None and resume.ends_run(chosen):  # the owner stops the run: none resumes it (end_by_answer)
+        ended = await resume.end_by_answer(conn, user, run_id, run_state, decision_id, chosen, user.login)
+        inbox_run = run_id
+    elif await resume.resumes(conn, run_id, run_state, kind):
+        inbox_run = await _resume(conn, user, run_id, decision_id, text)
+    else:
+        inbox_run = run_id
     await to_inbox(conn, user, inbox_run, decision_id, text)
     target = answer_target(project, plan_id, key, decision_id, run_id, asked.option, kind)
+    if ended is not None:
+        target += f" ends_run={ended}"
     if behalf is not None:
         target += f" for={behalf.owner} as={behalf.standing}"
     if inbox_run != run_id:

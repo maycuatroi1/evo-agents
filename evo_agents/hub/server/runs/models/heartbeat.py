@@ -422,7 +422,8 @@ class RunControl(BaseModel):
     )
     finish: bool = Field(
         default=False,
-        description="the owner ended the chat of this author run: once the agent's turn is over, end the run done",
+        description="the owner ended the chat of this author run, or answered a decision of the run with an option "
+        "that ends it: once the agent's turn is over, end the run done, the steps of its plan left as they are",
     )
     inbox: int = Field(default=0, description="messages from the owner waiting for the agent: POST .../runs/{id}/inbox")
     decisions: int = Field(default=0, description="decisions of the run still open, waiting for the owner's answer")

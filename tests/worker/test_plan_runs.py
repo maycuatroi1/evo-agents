@@ -44,7 +44,7 @@ from evo_agents.worker.run import ANSWER_PROMPT
 from evo_agents.worker.runner import access as access_module
 from evo_agents.worker.runner import sessions
 from evo_agents.worker.runner import step as step_kind
-from evo_agents.worker.runner.conversation import KEEP_GOING_PROMPT
+from evo_agents.worker.runner.conversation import ENDING_PROMPT, KEEP_GOING_PROMPT
 from evo_agents.worker.selfupdate.updater import SelfUpdate
 from tests.worker import fake_adapter
 from tests.worker.fake_hub import TOKEN, FakeHub
@@ -1830,6 +1830,78 @@ def test_a_plan_run_left_on_another_branch_fails_only_when_that_branch_holds_com
         assert any(
             "alpha is left on side with no commit origin lacks" in text for text in found["hub"].texts(found["run"])
         )
+
+
+def end_ask() -> dict:
+    """``ask`` with a third option, one that ends the run (``--end-option``)."""
+    question = ask()
+    question["cli"] += ["--option", "end=End the run:leave the steps for later", "--end-option", "end"]
+    return question
+
+
+@pytest.mark.parametrize("heartbeat", [True, False])
+def test_a_plan_run_whose_owner_answers_with_an_option_that_ends_it_ends_done_with_its_steps_left(machine, heartbeat):
+    """Hub runs #17514 and #17527: the owner answered "End the run", and the worker sent the agent back to
+    the steps still pending until it asked again, so the owner had to cancel the runs. Now the agent's turn that takes
+    the answer is its last, with ENDING_PROMPT, and the run ends done with no keep_going turn, its steps as they are
+    and its summary naming them; whether the heartbeat says finish first or the answer's message alone does
+    (``ends_run``)."""
+    keep = runs.KEEP_GOING_TURNS
+    machine.scenarios(
+        {
+            f"plan:{PLAN}": [{"cli": ["step", "1", "in_progress"]}, {"write": {"alpha/half.txt": "half\n"}}, end_ask()],
+            f"plan:{PLAN}/2": [{"result": {"summary": "Stopped: step 1 needs a macOS build node."}}],
+            **{f"plan:{PLAN}/{turn}": [] for turn in range(3, keep + 4)},  # keep_going turns, which must not come
+        }
+    )
+    found = {}
+
+    async def run_it(hub: FakeHub, daemon: Daemon):
+        hub.quiet_finish = not heartbeat
+        run_id = hub.queue_plan_run(PLAN, run_repos(plan_body()), keep_going=keep)
+        assert await hub.wait_state(run_id, "waiting", "done", "failed") == "waiting", hub.texts(run_id)
+        ending = {"key": "end", "label": "End the run", "description": "leave the steps for later", "ends_run": True}
+        assert hub.decisions[1]["options"][-1] == ending
+        assert hub.answer(1, "end") == run_id, "nothing resumes the run"
+        assert await hub.wait_state(run_id, "done", "failed") == "done", (hub.runs[run_id], hub.texts(run_id))
+        found.update(run=run_id, hub=hub)
+
+    with_daemon(machine, run_it)
+    run_id, hub = found["run"], found["hub"]
+    assert hub.moves(run_id) == ["leased", "running", "waiting", "running", "verifying", "done"]
+    first, second = machine.starts()  # the turn that took the answer, and no keep_going turn after it
+    assert second["resume"] == first["session"] and second["prompt"].startswith(ENDING_PROMPT), second["prompt"]
+    assert "Chosen option: end." in second["prompt"]
+    summary = hub.runs[run_id]["summary"]
+    assert summary.startswith("Stopped: step 1 needs a macOS build node."), summary
+    assert summary.endswith("with step(s) 1 of the plan still to do."), summary
+    steps = {str(item["id"]): item["status"] for item in hub.plans[PLAN]["body"]["steps"]}
+    assert steps == {"1": "in_progress", "2": "pending"}
+    assert any("an option of a decision that ends the run" in text for text in hub.texts(run_id))
+    assert not any("goes back to the plan" in text for text in hub.texts(run_id))
+    pushed = machine.origin_rev("alpha", "refs/heads/feat/alpha")
+    assert pushed is not None and "half.txt" in machine.origin("alpha", "ls-tree", "--name-only", pushed)
+
+
+def test_a_parked_plan_run_whose_owner_answers_with_an_option_that_ends_it_is_done_and_not_resumed(machine):
+    """Hub run #17554: answering a parked run's "end the run" queued a resume, which had to be cancelled.
+    Now the hub ends the parked run done, and no run claims its session again."""
+    machine.scenarios({f"plan:{PLAN}": [{"cli": ["step", "1", "in_progress"]}, end_ask()]})
+    found = {}
+
+    async def run_it(hub: FakeHub, daemon: Daemon):
+        run_id = hub.queue_plan_run(PLAN, run_repos(plan_body()), keep_going=runs.KEEP_GOING_TURNS)
+        assert await hub.wait_state(run_id, "waiting", "done", "failed") == "waiting", hub.texts(run_id)
+        hub.park(run_id)
+        await wait_for(lambda: run_id not in daemon.runs or daemon.runs[run_id].ended, "the worker to let it go")
+        assert hub.answer(1, "end") == run_id, "nothing resumes the run"
+        await asyncio.sleep(1.0)  # a few heartbeats and claims: no run is queued, none starts
+        found.update(run=run_id, hub=hub)
+
+    with_daemon(machine, run_it)
+    run_id, hub = found["run"], found["hub"]
+    assert hub.runs[run_id]["state"] == "done" and list(hub.runs) == [run_id]
+    assert len(machine.starts()) == 1
 
 
 def test_a_plan_run_whose_agent_keeps_stopping_with_steps_left_pushes_and_fails(machine):

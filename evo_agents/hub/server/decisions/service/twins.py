@@ -157,8 +157,11 @@ async def answer_twin(conn: AsyncConnection, twin_id: int, primary_id: int, sour
     await repository.answered(conn, twin_id, option=option, words=words, by=source.answered_by, via=source.answered_via)
     await card_moved(conn, twin_id)
     text = answer_message(twin_id, row.category, row.question, chosen, words)
-    inbox_run = run_id
-    if await resume.resumes(conn, run_id, run_state, kind):
+    inbox_run, ended = run_id, None
+    if chosen is not None and resume.ends_run(chosen):  # an option that ends the run ends this one too
+        who = source.answered_login or "the hub"
+        ended = await resume.end_by_answer(conn, None, run_id, run_state, twin_id, chosen, who)
+    elif await resume.resumes(conn, run_id, run_state, kind):
         why = f"as decision #{primary_id}, which asked the same as #{twin_id}, was answered"
         inbox_run = await resume.resume_parked(conn, None, run_id, why, woken_by=text)
     sender = source.answered_by if source.answered_by is not None else row.dispatched_by
@@ -170,6 +173,8 @@ async def answer_twin(conn: AsyncConnection, twin_id: int, primary_id: int, sour
     target = answer_target(row.name, row.plan_id, row.step_key, twin_id, run_id, option, kind)
     if inbox_run != run_id:
         target += f" resumed as run:{inbox_run}"
+    if ended is not None:
+        target += f" ends_run={ended}"
     by = source.answered_via or (f"user:{source.answered_login}" if source.answered_login else "hub")
     target += f" by={by} twin_of=decision:{primary_id}"
     await Auditor(conn, row.project_id).record(audit.DECISION_ANSWER, target)

@@ -44,8 +44,8 @@ const DECISION: Decision = {
   question: "Deploy the build to staging now?",
   context: "The checkpoint deploys **staging**.\n\n<script>alert(1)</script>",
   options: [
-    { key: "deploy", label: "Deploy to staging now", description: "Takes ten minutes.", recommended: true, waits: false },
-    { key: "wait", label: "Wait until tomorrow", description: null, recommended: false, waits: false },
+    { key: "deploy", label: "Deploy to staging now", description: "Takes ten minutes.", recommended: true, waits: false, ends_run: false },
+    { key: "wait", label: "Wait until tomorrow", description: null, recommended: false, waits: false, ends_run: false },
   ],
   recommended: "deploy",
   state: "open",
@@ -363,7 +363,7 @@ describe("DecisionCard", () => {
   });
 
   it("keeps a decision open on an option that waits: tags it, refuses words with it, and says so in a toast", async () => {
-    const later = { key: "later", label: "Not yet", description: null, recommended: false, waits: true };
+    const later = { key: "later", label: "Not yet", description: null, recommended: false, waits: true, ends_run: false };
     const decision = { ...DECISION, options: [...DECISION.options, later] };
     api.answer = () => Response.json({ ...decision, held_at: "2026-10-05T07:04:00Z" });
     const { user } = setup(decision);

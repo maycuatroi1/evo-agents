@@ -130,6 +130,17 @@ waiting, or parked, for a later answer with another option. Words with such an o
 read them; at least one option of a decision does not wait. The audit row `decision.answer` ends `held`, and the web
 says "you said not yet" on the open card.
 
+An option may stop the run instead (`ends_run`, which `evo-agents worker ask --end-option KEY` sets; an option does
+not both wait and end the run). Choosing it resumes nothing: a parked run ends `done` at once, its other open decisions
+cancelled, with the reason in its log; a run a worker holds gets `finish_requested_at`, the next heartbeat says
+`finish`, and the worker ends it `done` once the agent's turn that takes the answer is over, never sending it back to
+the steps of its plan (`keep_going`) nor letting it wait again. The answer's message tells the agent the run ends, and
+its last turn writes the summary, to which the worker adds the steps still to do; the plan's steps stay as they are.
+The audit row `decision.answer` ends `ends_run=ended` or `ends_run=finish`. The autopilot never chooses such an option,
+and an answer with one sets no rule. Before this, a plan run's owner who chose "end the run" (runs
+#17514, #17527) saw the answer queue a resume, whose agent the worker sent back to the steps until it asked again, and
+had to cancel the runs by hand.
+
 ### Its life, and the run's
 
 | Decision | Run | What happened |

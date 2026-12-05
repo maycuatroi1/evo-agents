@@ -218,8 +218,8 @@ describe("answers", () => {
     expect(answerProblem("later", "after the 30th", false, true)).toBe("waits");
     expect(answerProblem("later", "  ", false, true)).toBeNull();
     const options = [
-      { key: "yes", label: "Approved", description: null, recommended: true, waits: false },
-      { key: "later", label: "Not yet", description: null, recommended: false, waits: true },
+      { key: "yes", label: "Approved", description: null, recommended: true, waits: false, ends_run: false },
+      { key: "later", label: "Not yet", description: null, recommended: false, waits: true, ends_run: false },
     ];
     expect([optionWaits({ options }, "later"), optionWaits({ options }, "yes"), optionWaits({ options }, null)]).toEqual([true, false, false]);
   });
@@ -264,8 +264,8 @@ describe("answers", () => {
 
   it("names the option an answer chose", () => {
     const options = [
-      { key: "deploy", label: "Deploy now", description: null, recommended: true, waits: false },
-      { key: "wait", label: "Wait", description: null, recommended: false, waits: false },
+      { key: "deploy", label: "Deploy now", description: null, recommended: true, waits: false, ends_run: false },
+      { key: "wait", label: "Wait", description: null, recommended: false, waits: false, ends_run: false },
     ];
     expect(chosenOption({ options, answer_option: "wait" })?.label).toBe("Wait");
     expect(chosenOption({ options, answer_option: null })).toBeNull();
@@ -274,8 +274,8 @@ describe("answers", () => {
 
 describe("the decision card", () => {
   const options = [
-    { key: "deploy", label: "Deploy", description: null, recommended: true, waits: false },
-    { key: "wait", label: "Wait", description: null, recommended: false, waits: false },
+    { key: "deploy", label: "Deploy", description: null, recommended: true, waits: false, ends_run: false },
+    { key: "wait", label: "Wait", description: null, recommended: false, waits: false, ends_run: false },
   ];
 
   it("picks the agent's pick for the owner, and nothing when it names no option offered", () => {

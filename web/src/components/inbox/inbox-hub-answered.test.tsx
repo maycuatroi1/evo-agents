@@ -30,9 +30,9 @@ vi.mock("@/lib/api/browser", () => ({
 vi.mock("next/navigation", () => ({ usePathname: () => "/inbox" }));
 
 const OPTIONS = [
-  { key: "ship", label: "Ship it", description: null, recommended: true, waits: false },
-  { key: "keep", label: "Keep it as is", description: null, recommended: false, waits: false },
-  { key: "later", label: "Ask me later", description: null, recommended: false, waits: true },
+  { key: "ship", label: "Ship it", description: null, recommended: true, waits: false, ends_run: false },
+  { key: "keep", label: "Keep it as is", description: null, recommended: false, waits: false, ends_run: false },
+  { key: "later", label: "Ask me later", description: null, recommended: false, waits: true, ends_run: false },
 ];
 
 const HUB_ANSWER: Decision = {

@@ -71,6 +71,18 @@ class OptionIn(BaseModel):
         description="true when the option says not yet: choosing it leaves the decision open and the run waiting, and "
         "no answer goes to the agent",
     )
+    ends_run: bool | None = Field(
+        default=None,
+        description="true when the option stops the run: choosing it ends a parked run done at once, none resuming "
+        "it, and a run a worker holds once its agent's turn that takes the answer is over, its plan's steps left as "
+        "they are",
+    )
+
+    @model_validator(mode="after")
+    def _one_effect(self):
+        if self.waits and self.ends_run:
+            raise ValueError(f"option {self.key} cannot both wait for a later answer and end the run")
+        return self
 
 
 class CredentialRequest(BaseModel):
@@ -237,6 +249,8 @@ class DecisionAsk(BaseModel):
                 entry["recommended"] = True  # pyright: ignore[reportArgumentType]
             if option.waits:
                 entry["waits"] = True  # pyright: ignore[reportArgumentType]
+            if option.ends_run:
+                entry["ends_run"] = True  # pyright: ignore[reportArgumentType]
             stored.append(entry)
         return stored
 
@@ -268,6 +282,7 @@ class DecisionOption(BaseModel):
     description: str | None
     recommended: bool
     waits: bool = Field(False, description="choosing it leaves the decision open: the person answers later")
+    ends_run: bool = Field(False, description="choosing it ends the run, its plan's steps left as they are")
 
 
 class ChannelEdit(BaseModel):
