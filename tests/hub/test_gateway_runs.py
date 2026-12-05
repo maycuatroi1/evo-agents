@@ -21,10 +21,11 @@ if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
 from fastapi.testclient import TestClient
-from sqlalchemy import insert, select, update
+from sqlalchemy import func, insert, select, update
 
 from evo_agents.hub.credentials.core import Lease
 from evo_agents.hub.gateway_runs import GATEWAY_RUN_AGENT
+from evo_agents.hub.server.decisions import repository as decisions_repository
 from evo_agents.hub.server.gateway.models.leases import TOKEN_PREFIX
 from evo_agents.hub.tables import core as tables
 from tests.hub.live import database_of, sql, table_dump
@@ -33,7 +34,7 @@ from tests.hub.test_gateway import FakeGateway, _app, poked, settled
 from tests.hub.test_provider_accounts import PROJECT, account, path, sample, stored, written
 from tests.hub.test_provider_accounts import hub as hub  # noqa: F401  the fixture
 from tests.hub.test_run_cli import write_credentials
-from tests.hub.test_runs import OWNER, add_worker, claim, control, dispatch, moved, report, state_of
+from tests.hub.test_runs import OWNER, PLAN, add_worker, claim, control, dispatch, moved, report, state_of
 from tests.hub.test_secrets_cli import run_cli
 
 MODEL = "openrouter/auto"
@@ -157,6 +158,25 @@ def test_gateway_run_is_claimed_by_a_new_daemon_alone(client, hub, hub_db):
     workers = tables.workers
     sql(hub_db, update(workers).values(agent_version=NEW_DAEMON).where(workers.c.id == old["id"]))
     assert claim(client, old)["id"] == again.json()["id"]
+
+
+def test_a_resumed_gateway_run_keeps_its_gateway_model_and_leases_a_key_again(client, hub, hub_db, gateway):
+    """The run that resumes a parked run on a gateway model (``decisions.repository._resume_run``) keeps its gateway
+    prefix: without it the hub leased no key of the gateway, and opencode listed no such model."""
+    provider_account(client, hub["owner"])
+    worker = new_daemon(client, hub_db, hub["owner"])
+    body = {"plan_id": PLAN, "runtime": "claude-code", "model": MODEL}
+    response = client.post(f"/v1/projects/{PROJECT}/plan-runs", json=body, headers=hub["owner"])
+    assert response.status_code == 201, response.text
+    run_id = response.json()["id"]
+    assert claim(client, worker)["id"] == run_id
+    r = tables.runs
+    moved(client, worker, run_id, "running", "failed", error="stopped")  # it ends before its resume is written
+    ((new_id,),) = sql(hub_db, select(func.nextval(func.pg_get_serial_sequence("runs", "id"))))
+    sql(hub_db, decisions_repository._resume_run(new_id, run_id))
+    assert sql(hub_db, select(r.c.gateway_provider, r.c.model).where(r.c.id == new_id)) == [("openrouter", MODEL)]
+    assert claim(client, worker)["id"] == new_id
+    assert gateway_lease(leased(client, worker, new_id))["model"] == MODEL
 
 
 def test_gateway_run_models_lists_the_models_of_the_accounts_the_member_may_use(client, hub):

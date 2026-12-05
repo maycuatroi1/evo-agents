@@ -354,8 +354,9 @@ def _overriding_system_value(element, compiler, **kw):
 
 def _resume_run(new_id: int, parked_id: int):
     """The run that resumes parked run ``parked_id`` (a plan, author or task run, ``runs.RESUME_KINDS``), with id
-    ``new_id``, of its kind: pinned to its worker, in its session, with the agent time it used and the credential it
-    was dispatched with, at the plan's current revision (the one it was dispatched from when the plan is gone; none for
+    ``new_id``, of its kind: pinned to its worker, in its session, with the agent time it used, the credential it was
+    dispatched with and the gateway prefix of its model (so a run on a provider account's model leases a key of the
+    gateway again, ``gateway.service.leases``), at the plan's current revision (the one it was dispatched from when the plan is gone; none for
     an author run that has put no plan); a run the night shift queued keeps its schedule, night and caps, an author
     run its request, a plan run its session per step, a task run its request, agent type, branch and pull requests,
     and every run its agent profile and version, and whether it runs as its owner (``runs.service.access``), with a
@@ -374,6 +375,7 @@ def _resume_run(new_id: int, parked_id: int):
         r.c.runtime.label("requested_runtime"),
         r.c.runtime,
         r.c.model,
+        r.c.gateway_provider,
         r.c.mode,
         r.c.approval,
         r.c.timeout_s,
