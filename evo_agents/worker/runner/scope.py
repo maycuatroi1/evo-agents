@@ -42,7 +42,8 @@ SWITCH = "EVO_WORKER_RUN_SCOPE"  # "off" in the daemon's environment: no run get
 MEMORY_VARIABLE = "EVO_WORKER_RUN_MEMORY_MB"  # wins over the share: the MemoryMax of every run's scope, 0 for none
 XDIST_VARIABLE = "PYTEST_XDIST_AUTO_NUM_WORKERS"  # the workers `pytest -n auto` starts (pytest-xdist)
 AGENT_ROOM_MB = 1536  # of a scope's MemoryMax, for the agent's CLI and a local Postgres beside its tests
-XDIST_WORKER_MB = 1024  # what one pytest-xdist worker of the hub's tests takes, about
+XDIST_WORKER_MB = 1536  # what one pytest-xdist worker of the hub's tests takes, about: three of them took 4682 MB
+# at most, one 2340 MB, in drift_check of run #17287's change (evo-worker-01, 2026-12-05)
 CGROUP_ROOT = Path("/sys/fs/cgroup")
 PROC = Path("/proc")
 USER_MANAGER = re.compile(r"/user@\d+\.service/")

@@ -43,8 +43,10 @@ PACKAGE = "evo_agents"
 BUDGET_SECONDS = 180
 # A changed module imported by more test files than this selects the whole suite; its importers are left to the tag.
 WIDE_IMPORTERS = 30
-# Memory one pytest worker of the hub tests takes, and what the agent and the parent keep, under a cgroup limit.
-WORKER_MB = 700
+# Memory one pytest worker of the hub tests takes, and what the agent and the parent keep, under a cgroup limit. At
+# 700 MB a worker, a run's scope of 4096 MB started 3 and the kernel killed them (runs #17268, #17284, #17287, #17300):
+# three workers took 4682 MB at most on #17287's change, the biggest 1197 MB in the median and 2340 MB at most.
+WORKER_MB = 1536
 RESERVED_MB = 1500
 GOLDEN = "tests/hub/golden/cli-contract.json"
 # The tests that read the whole tree or the whole CLI, so any change can turn one red.

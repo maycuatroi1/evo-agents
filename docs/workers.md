@@ -3906,8 +3906,9 @@ stops the largest process, in a run's scope, and the daemon goes on.
 run's log says "The agent runs in a scope of its own (...), memory N MB".
 
 The agent's environment sets `PYTEST_XDIST_AUTO_NUM_WORKERS` to what the limit has room for,
-`max(1, (MemoryMax - 1536 MB) / 1024 MB)` (2 at 4096 MB), so `pytest -n auto` starts that many workers rather than one
-per core; a number the daemon's environment already sets stays. An explicit `-n N` is the agent's own choice.
+`max(1, (MemoryMax - 1536 MB) / 1536 MB)` (1 at 4096 MB, 3 at 6144 MB), so `pytest -n auto` starts that many workers
+rather than one per core; a number the daemon's environment already sets stays. An explicit `-n N` is the agent's own
+choice. A worker of the hub's tests takes about 1.5 GB: three took 4682 MB at most on the change of run #17287.
 
 - When a run's tests take more memory than that, the kernel kills in that scope alone, and the daemon goes on sending
   heartbeats, and the other runs of the machine go on. The kernel kills a command of the agent first: the shells of
