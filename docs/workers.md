@@ -3909,9 +3909,15 @@ The agent's environment sets `PYTEST_XDIST_AUTO_NUM_WORKERS` to what the limit h
 `max(1, (MemoryMax - 1536 MB) / 1024 MB)` (2 at 4096 MB), so `pytest -n auto` starts that many workers rather than one
 per core; a number the daemon's environment already sets stays. An explicit `-n N` is the agent's own choice.
 
-- When a run's tests take more memory than that, the kernel kills in that scope alone, systemd stops the scope, and
-  the run ends `failed` with the cause `out_of_memory`, naming the limit. The daemon goes on sending heartbeats, and
-  the other runs of the machine go on.
+- When a run's tests take more memory than that, the kernel kills in that scope alone, and the daemon goes on sending
+  heartbeats, and the other runs of the machine go on. The kernel kills a command of the agent first: the shells of
+  its commands score 700, its CLI 200 (`evo_agents/worker/oom.py`). With systemd 253 or later the scope has
+  `OOMPolicy=continue`: the command ends with exit 137 and the agent goes on, so it can run it again with fewer
+  workers or a smaller heap. Before that, systemd's default `OOMPolicy=stop` stopped the whole scope at the first
+  kill, the agent's CLI with it: runs #17287 and #17487 (2026-12-04) saw their command's exit 137, then died.
+- The run ends `failed` with the cause `out_of_memory`, naming the limit, when the kill took the agent: where scopes
+  take no `OOMPolicy` (systemd 249, as on Ubuntu 22.04), at the first kill; else when the agent failed and the
+  scope's `memory.events` counts an `oom_kill`.
 - The scope stops when the run is over on this worker (done, failed, cancelled, lost): nothing the agent started lives
   on. A parked run keeps its scope, so the background jobs its wait is for go on; the updater's tidying stops those
   scopes once no line needs them.

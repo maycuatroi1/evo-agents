@@ -341,10 +341,12 @@ class Agent:
     def scope_limit_mb(self) -> int | None:
         return self.scope_limit_mb_of(self.scope) if self.scope is not None else None
 
-    async def out_of_memory(self) -> None:
-        """RunFailed with the cause out_of_memory when the kernel killed the agent's scope at its memory limit."""
+    async def out_of_memory(self, *, agent_failed: bool = False) -> None:
+        """RunFailed with the cause out_of_memory when the kernel's kill at the scope's memory limit took the agent
+        (``run_scope.oom_killed``); a command it killed while the agent went on is the agent's to handle."""
         found = self.scope
-        if found is None or not await run_scope.oom_killed(found, self.run.id, self.run.daemon.env):
+        env = self.run.daemon.env
+        if found is None or not await run_scope.oom_killed(found, self.run.id, env, agent_failed=agent_failed):
             return
         limit = self.scope_limit_mb
         shown = f"{limit} MB" if limit is not None else "its limit"
@@ -553,7 +555,7 @@ class Agent:
                 try:
                     outcome = await self.headless(cls, prompt, session_id)
                 except RunFailed:
-                    await self.out_of_memory()  # an agent the kernel killed fails for that, whatever else it said
+                    await self.out_of_memory(agent_failed=True)  # an agent the kernel killed fails for that
                     raise
                 await self.out_of_memory()
                 phases.append(outcome.usage)
