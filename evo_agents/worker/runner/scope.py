@@ -4,10 +4,16 @@ The agent of a run, and every process it starts, runs in a transient scope of th
 ``evo-agents-run-<run>-<pid>.scope`` (the name ``selfupdate.detached`` gives the scopes of parked runs, so its tidying
 finds them too), in the slice of the daemon's service, with ``MemoryMax`` at the run's share of the room
 (``memory_max_mb``) and no swap. The daemon stays in its service: when a run's tests take more memory than the share,
-the kernel kills in that scope alone, systemd stops the scope (its ``OOMPolicy`` is ``stop`` by default), the run ends
-``failed`` with the cause ``out_of_memory`` (``oom_killed``), and the daemon goes on sending heartbeats for the runs of
-the machine. A run that is over on this worker (done, failed, cancelled, lost) stops its scopes (``stop``), so none of
-its processes lives on; a parked run keeps them, so the background jobs its wait is for go on.
+the kernel kills in that scope alone, and the daemon goes on sending heartbeats for the runs of the machine.
+
+What the kernel kills is a command of the agent (``worker.oom`` scores them above its CLI), and the agent goes on: its
+command ends with exit 137 and it can run it again smaller. That needs the scope's ``OOMPolicy=continue``
+(``Place.keeps_agent``, systemd OOM_POLICY_SINCE and later): with systemd's default ``stop`` the kill of one command
+stopped the whole scope, the agent's CLI with it, and failed the run (runs #17287 and #17487 of 2026-12-04 saw their
+command's exit 137, then died). The run ends ``failed`` with the cause ``out_of_memory`` (``oom_killed``) when its agent
+was killed: by systemd's stop where scopes take no ``OOMPolicy``, else when the agent failed after a kill in its scope.
+A run that is over on this worker (done, failed, cancelled, lost) stops its scopes (``stop``), so none of its processes
+lives on; a parked run keeps them, so the background jobs its wait is for go on.
 
 The agent joins the scope itself, before it runs anything: the daemon puts the busctl call that makes it in the
 agent's environment (VARIABLE, ``spec``), and the launcher of ``runtimes.common`` takes it out and makes the call with
@@ -19,6 +25,7 @@ in its process group as before. Standard library only.
 from __future__ import annotations
 
 import asyncio
+import functools
 import json
 import os
 import re
@@ -35,7 +42,8 @@ SWITCH = "EVO_WORKER_RUN_SCOPE"  # "off" in the daemon's environment: no run get
 MEMORY_VARIABLE = "EVO_WORKER_RUN_MEMORY_MB"  # wins over the share: the MemoryMax of every run's scope, 0 for none
 XDIST_VARIABLE = "PYTEST_XDIST_AUTO_NUM_WORKERS"  # the workers `pytest -n auto` starts (pytest-xdist)
 AGENT_ROOM_MB = 1536  # of a scope's MemoryMax, for the agent's CLI and a local Postgres beside its tests
-XDIST_WORKER_MB = 1024  # what one pytest-xdist worker of the hub's tests takes, about
+XDIST_WORKER_MB = 1536  # what one pytest-xdist worker of the hub's tests takes, about: three of them took 4682 MB
+# at most, one 2340 MB, in drift_check of run #17287's change (evo-worker-01, 2026-12-05)
 CGROUP_ROOT = Path("/sys/fs/cgroup")
 PROC = Path("/proc")
 USER_MANAGER = re.compile(r"/user@\d+\.service/")
@@ -43,6 +51,7 @@ WORKER_SERVICE = re.compile(r"evo-agents-worker(?:-[^/]+)?\.service")  # service
 DEFAULT_SLICE = "app.slice"  # of the user's manager, for a daemon in none of its slices
 RUN_MEMORY_MIN_MB = 4096  # never less, whatever the share, unless the ceiling is: the agent's CLI beside one typecheck
 # or test run (runs 4225, 4312, 4319 and 4320 of m1-msp, 2026-12-03 and 04, were killed at 1024 to 1638 MB)
+OOM_POLICY_SINCE = 253  # the first systemd whose scopes take OOMPolicy (249 refuses it: "Unknown assignment")
 MB = 1024 * 1024
 CALL_TIMEOUT = 15.0  # seconds of a systemctl call
 PID = "{pid}"  # in the call: the launcher's pid, which is the agent's once it execs
@@ -65,6 +74,7 @@ class Place:
     slice_dir: Path
     busctl: str
     systemctl: str
+    keeps_agent: bool = False  # its scopes take OOMPolicy=continue: a kill in one leaves the agent's CLI running
 
 
 def _read(path: Path) -> str | None:
@@ -79,6 +89,25 @@ def _own_cgroup(proc: Path) -> str | None:
         if line.startswith("0::"):
             return line[3:].strip() or "/"
     return None
+
+
+@functools.lru_cache(maxsize=8)
+def systemd_version(systemctl: str, path: str) -> int:
+    """The version of the systemd that ``systemctl --version`` names (its first line, ``systemd 255 (255.4-...)``), 0
+    when it names none."""
+    try:
+        done = subprocess.run(
+            [systemctl, "--version"],
+            capture_output=True,
+            text=True,
+            timeout=CALL_TIMEOUT,
+            env={"PATH": path},
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return 0
+    found = re.match(r"systemd (\d+)\b", done.stdout or "")
+    return int(found.group(1)) if found and done.returncode == 0 else 0
 
 
 def place(
@@ -109,7 +138,8 @@ def place(
         slice_name, slice_dir = DEFAULT_SLICE, manager / DEFAULT_SLICE
     if "memory" not in (_read(slice_dir / "cgroup.controllers") or "").split():
         return None  # the user's manager has not the memory controller: a scope would hold no limit
-    return Place(slice_name, slice_dir, busctl, systemctl)
+    keeps_agent = systemd_version(systemctl, path) >= OOM_POLICY_SINCE
+    return Place(slice_name, slice_dir, busctl, systemctl, keeps_agent)
 
 
 def _number(text: str | None) -> int | None:
@@ -168,6 +198,8 @@ def call(found: Place, run_id: int, limit_mb: int | None) -> list[str]:
     properties = ["PIDs", "au", "1", PID, "Slice", "s", found.slice_name, "MemorySwapMax", "t", "0"]
     if limit_mb is not None:
         properties += ["MemoryMax", "t", str(int(limit_mb) * MB)]
+    if found.keeps_agent:  # a command the kernel kills ends with 137; the scope, and the agent's CLI, go on
+        properties += ["OOMPolicy", "s", "continue"]
     properties += ["Description", "s", f"the agent of evo-agents run {int(run_id)}"]
     return [
         found.busctl,
@@ -255,12 +287,32 @@ def _failed_units(found: Place, run_id: int, env: Mapping[str, str], run: Runner
     return [line.split()[0] for line in out.splitlines() if line.split()]
 
 
-def oom_killed_now(found: Place | None, run_id: int, env: Mapping[str, str], *, run: Runner = subprocess.run) -> bool:
-    """Whether a scope of run ``run_id`` ended for the kernel's kill at its memory limit (Result ``oom-kill``); the
-    failed scopes are reset, so the next agent of the run gets a new one."""
+def kills_in(found: Place, run_id: int) -> int:
+    """The kernel's OOM kills in the live scopes of run ``run_id`` (``oom_kill`` of their ``memory.events``)."""
+    total = 0
+    for directory in found.slice_dir.glob(unit_pattern(run_id)):
+        for line in (_read(directory / "memory.events") or "").splitlines():
+            name, _, value = line.partition(" ")
+            if name == "oom_kill" and value.strip().isdigit():
+                total += int(value)
+    return total
+
+
+def oom_killed_now(
+    found: Place | None,
+    run_id: int,
+    env: Mapping[str, str],
+    *,
+    agent_failed: bool = False,
+    run: Runner = subprocess.run,
+) -> bool:
+    """Whether the kernel's kill at the memory limit of a scope of run ``run_id`` took its agent: a scope that ended
+    for it (Result ``oom-kill``, where scopes take no OOMPolicy), or, when the agent failed (``agent_failed``), a kill
+    in a scope that keeps its agent (``kills_in``). A kill of a command whose agent went on is no failure. The failed
+    scopes are reset, so the next agent of the run gets a new one."""
     if found is None:
         return False
-    killed = False
+    killed = agent_failed and found.keeps_agent and kills_in(found, run_id) > 0
     for unit in _failed_units(found, run_id, env, run):
         result = _systemctl(found, env, "show", "--property=Result", "--value", unit, run=run).strip()
         killed = killed or result == "oom-kill"
@@ -276,10 +328,10 @@ def stop_now(found: Place | None, run_id: int, env: Mapping[str, str], *, run: R
     _systemctl(found, env, "reset-failed", unit_pattern(run_id), run=run)
 
 
-async def oom_killed(found: Place | None, run_id: int, env: Mapping[str, str]) -> bool:
+async def oom_killed(found: Place | None, run_id: int, env: Mapping[str, str], *, agent_failed: bool = False) -> bool:
     if found is None:
         return False
-    return await asyncio.to_thread(oom_killed_now, found, run_id, env)
+    return await asyncio.to_thread(oom_killed_now, found, run_id, env, agent_failed=agent_failed)
 
 
 async def stop(run_id: int, env: Mapping[str, str] | None = None) -> None:

@@ -125,8 +125,9 @@ def test_the_limit_is_the_workers_share_of_the_slices_ceiling(tmp_path):
 
 
 def test_pytest_n_auto_starts_the_workers_the_scope_has_room_for():
-    assert run_scope.xdist_env(4096, {}) == {run_scope.XDIST_VARIABLE: "2"}
-    assert run_scope.xdist_env(16 * 1024, {}) == {run_scope.XDIST_VARIABLE: "14"}
+    assert run_scope.xdist_env(4096, {}) == {run_scope.XDIST_VARIABLE: "1"}
+    assert run_scope.xdist_env(6144, {}) == {run_scope.XDIST_VARIABLE: "3"}
+    assert run_scope.xdist_env(16 * 1024, {}) == {run_scope.XDIST_VARIABLE: "9"}
     assert run_scope.xdist_env(1024, {}) == {run_scope.XDIST_VARIABLE: "1"}  # one at least
     assert run_scope.xdist_env(None, {}) == {}  # no limit: pytest-xdist counts the cores
     assert run_scope.xdist_env(4096, {run_scope.XDIST_VARIABLE: "6"}) == {}  # the owner's number stays
@@ -211,6 +212,40 @@ class Systemctl:
         return subprocess.CompletedProcess(argv, 0, out, "")
 
 
+@pytest.mark.parametrize(
+    ("version", "keeps"), [("systemd 255 (255.4-1ubuntu8.18)", True), ("systemd 249 (249.11)", False)]
+)
+def test_a_systemd_whose_scopes_take_oom_policy_keeps_the_agent_when_a_command_is_killed(tmp_path, version, keeps):
+    tree = Tree(tmp_path)
+    tree.tool("systemctl", f'[ "$1" = --version ] && echo "{version}" && echo "+PAM +AUDIT"\nexit 0')
+    found = tree.place()
+    assert found is not None and found.keeps_agent is keeps
+    properties = run_scope.call(found, 12, 4096)[11:-1]
+    if keeps:  # systemd 253 and later: a command the kernel kills ends 137, and the scope and the agent go on
+        assert properties[properties.index("OOMPolicy") + 1 : properties.index("OOMPolicy") + 3] == ["s", "continue"]
+        assert run_scope.call(found, 12, 4096)[10] == "6"
+    else:  # systemd 249 refuses OOMPolicy on a scope ("Unknown assignment"): the call would fail and give no limit
+        assert "OOMPolicy" not in properties
+
+
+def test_a_kill_in_a_scope_that_keeps_its_agent_fails_the_run_only_when_the_agent_failed(tmp_path):
+    tree = Tree(tmp_path)
+    tree.tool("systemctl", '[ "$1" = --version ] && echo "systemd 255 (255.4)"\nexit 0')
+    found = tree.place()
+    assert found is not None and found.keeps_agent
+    scope = tree.slice / "evo-agents-run-12-77.scope"
+    scope.mkdir()
+    (scope / "memory.events").write_text("low 0\nhigh 0\nmax 31\noom 1\noom_kill 1\noom_group_kill 0\n")
+    (tree.slice / "evo-agents-run-13-78.scope").mkdir()  # another run's scope, with no kill
+    assert run_scope.kills_in(found, 12) == 1 and run_scope.kills_in(found, 13) == 0
+    none_failed = Systemctl({})
+    assert not run_scope.oom_killed_now(found, 12, {}, run=none_failed)  # a command was killed, the agent went on
+    assert run_scope.oom_killed_now(found, 12, {}, agent_failed=True, run=none_failed)  # the kill took the agent
+    assert not run_scope.oom_killed_now(
+        found, 13, {}, agent_failed=True, run=none_failed
+    )  # it failed for another cause
+
+
 def test_an_oom_kill_in_the_scope_is_seen_and_the_failed_scope_reset(tmp_path):
     found = Tree(tmp_path).place()
     killed = Systemctl({"evo-agents-run-12-77.scope": "oom-kill"})
@@ -236,9 +271,11 @@ def test_an_agent_the_kernel_killed_in_its_scope_fails_out_of_memory(monkeypatch
 
     assert "out_of_memory" in runs.FAILURE_CAUSES
     killed = {"now": False}
+    asked: list[bool] = []
 
-    async def oom_killed(found, run_id, env):
+    async def oom_killed(found, run_id, env, *, agent_failed=False):
         assert run_id == 12
+        asked.append(agent_failed)
         return killed["now"]
 
     monkeypatch.setattr(run_scope, "oom_killed", oom_killed)
@@ -254,6 +291,9 @@ def test_an_agent_the_kernel_killed_in_its_scope_fails_out_of_memory(monkeypatch
         asyncio.run(Agent.out_of_memory(Fake()))  # type: ignore[arg-type]
     assert caught.value.fields == {"cause": "out_of_memory"}
     assert "2048 MB" in caught.value.error
+    killed["now"] = False
+    asyncio.run(Agent.out_of_memory(Fake(), agent_failed=True))  # type: ignore[arg-type]
+    assert asked == [False, False, True]  # the failure path asks whether the kill took the agent
 
 
 def test_the_scope_stops_when_the_run_ends_but_not_when_it_is_parked(monkeypatch):
