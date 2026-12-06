@@ -1,20 +1,4 @@
-"""The on-disk tree of an evolve run (``evo_agents.worker.runner.evolve``), in the style of a meta-harness search: what
-its proposer agent reads and the one folder it rewrites.
-
-Under the tree's root (``Tree``):
-
-- ``iterations/<n>/``: one folder per iteration; ``candidate/`` holds the whole files of the parent the proposer
-  rewrites (``component_files``), ``parent.json`` the parent's id, scores and components' names, ``merge/`` the
-  conflicts of a merge the agent writes (``ancestor/``, ``ours/``, ``theirs/`` and the ``resolved/`` it fills);
-- ``frontier.json``: the Pareto front now, each survivor with how many tasks it is best on, its scores and cost;
-- ``evolution_summary.jsonl``: one line per candidate measured, appended;
-- ``eval_traces/<candidate>/<task>.json``: what one task of one candidate showed, its reflection data: the task's
-  prompt, the score, each verify's exit code and its whole output (stdout and stderr together), the agent's failed tool
-  calls, turns, cost and error.
-
-The tree holds no verify command and no task of the holdout split: the worker runs verify itself, and the hub never
-sends a holdout task. No component is cut to a length: the proposer rewrites a file whole.
-"""
+"""The on-disk tree of an evolve run: what its proposer agent reads and the one folder it rewrites."""
 
 from __future__ import annotations
 
@@ -30,11 +14,11 @@ ITERATIONS = "iterations"
 FRONTIER = "frontier.json"
 SUMMARY = "evolution_summary.jsonl"
 TRACES = "eval_traces"
-CANDIDATE = "candidate"  # under iterations/<n>/: the files the proposer rewrites
+CANDIDATE = "candidate"
 PARENT = "parent.json"
-MERGE = "merge"  # under iterations/<n>/: the conflicts of a merge
-RESOLVED = "resolved"  # under merge/: what the agent of a merge writes, one file per conflict
-AXIS_SUFFIX = ".md"  # an agent_config axis is the file <axis>.md of the candidate folder
+MERGE = "merge"
+RESOLVED = "resolved"
+AXIS_SUFFIX = ".md"
 _UNSAFE = re.compile(r"[^A-Za-z0-9._-]+")
 
 

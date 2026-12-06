@@ -1,16 +1,5 @@
-"""The private keys a run leaves under ``~/.ssh`` (docs/workers.md, "Keys a run leaves").
-
-An agent runs as the worker's user, so a ``ssh-keygen`` it runs writes into the same ``~/.ssh`` every worker of the
-user reads, and the doctor of each of them then finds a key that opens without a passphrase (``ssh-private-key``,
-high): a node of a pool takes no run until its next clean report. So the run notes what ``~/.ssh`` holds when it starts
-(``Snapshot.taken``, kept in the run's directory so a daemon that restarts reads the same one), and when it is over on
-this worker (ended, parked, or left) moves each private key that came after into ``~/.evo/keys-of-runs/run-<id>``
-(mode 0700, which no cleanup deletes), its public key beside it, with a ``moved.json`` naming where each was. A file
-``~/.ssh`` held when the run started is never touched, nor one changed after it started that was there before.
-
-Two runs of the machine at once share ``~/.ssh``: a key that came while both ran goes with the one that is over first.
-The doctor names each run whose keys it finds there (``ssh-key-of-run``, medium). Standard library only; nothing here
-reads a key past its first bytes, and nothing prints one.
+"""The private keys a run leaves under ``~/.ssh``, moved out when the run is over (docs/workers.md,
+"Keys a run leaves").
 """
 
 from __future__ import annotations
@@ -25,15 +14,14 @@ from pathlib import Path
 
 from evo_agents.infra.files import JsonFile, replace
 
-KEYS_DIR = Path(".evo") / "keys-of-runs"  # under the home: one directory for each run, never removed by the worker
-MANIFEST = "moved.json"  # in each run's directory: the keys moved there and where each was
-SNAPSHOT = "ssh-before.json"  # in the run's directory (``WorkerHome.run_dir``)
-KEY_HEADER = re.compile(rb"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")  # as ``doctor.KEY_HEADER``
+KEYS_DIR = Path(".evo") / "keys-of-runs"
+MANIFEST = "moved.json"
+SNAPSHOT = "ssh-before.json"
+KEY_HEADER = re.compile(rb"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")
 KEY_HEAD_BYTES = 4096
-MAX_FILES = 500  # files of ~/.ssh looked at, as the doctor's MAX_SSH_FILES
+MAX_FILES = 500
 DIR_MODE = 0o700
-# The kernel stamps a file's ctime with a coarse clock, a tick behind time.time_ns(): the snapshot's time is this much
-# earlier, so a key made right after it still counts. A file made in between is in the snapshot's files anyway.
+# the kernel stamps ctime with a coarse clock a tick behind time.time_ns()
 CLOCK_SLACK_NS = 2_000_000_000
 
 

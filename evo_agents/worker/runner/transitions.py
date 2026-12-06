@@ -19,7 +19,7 @@ MAX_SUMMARY_CHARS = 8000
 MAX_USAGE_BYTES = 64 * 1024
 MAX_VERIFY = 50
 MAX_COMMAND_CHARS = 2000
-CAP_CAUSES = {"cost": "cost_cap", "turns": "turn_cap", "time": "time_cap"}  # the failure_cause of a cap that stopped it
+CAP_CAUSES = {"cost": "cost_cap", "turns": "turn_cap", "time": "time_cap"}
 STOP_WHY = {
     "cancel": "the owner cancelled the run",
     "timeout": "the run reached its timeout",

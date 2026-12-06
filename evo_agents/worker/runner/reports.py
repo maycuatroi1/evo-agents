@@ -1,10 +1,4 @@
-"""The moves of a run reported to the hub, and its log and diff uploaded once it ended.
-
-A hub that does not answer holds nothing up: each report is sent again with the backoff until the hub answers, or
-says the run is no longer this worker's. Every event is sent before the report that ends the run. The reports that the
-agent runs and the one that ends the run say its model (``Agent.model_fields``). After the last
-report the log (the run's events) and the diff are uploaded as blobs when the hub has a blob store.
-"""
+"""The moves of a run reported to the hub, and its log and diff uploaded once it ended."""
 
 from __future__ import annotations
 
@@ -22,8 +16,8 @@ from evo_agents.worker.runner.transitions import bare_report, end_fields, report
 if TYPE_CHECKING:
     from evo_agents.worker.runner.context import Run
 
-LOG_LIMIT = 64 * 1024 * 1024  # the run-log blob
-DIFF_LIMIT = gitops.DIFF_BYTES  # the run-diff blob
+LOG_LIMIT_BYTES = 64 * 1024 * 1024
+DIFF_LIMIT = gitops.DIFF_BYTES
 
 
 class Reports:
@@ -109,7 +103,7 @@ class Reports:
         payloads: dict[str, bytes] = {}
         items = []
         with contextlib.suppress(OSError):
-            if 0 < run.log_path.stat().st_size <= LOG_LIMIT:
+            if 0 < run.log_path.stat().st_size <= LOG_LIMIT_BYTES:
                 payloads["run-log"] = run.log_path.read_bytes()
         if 0 < len(diff) <= DIFF_LIMIT:
             payloads["run-diff"] = diff

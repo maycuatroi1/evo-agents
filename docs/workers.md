@@ -1086,6 +1086,18 @@ ready: starting <runtime>."), then `opening` again for a repo the agent asks for
 (`chat_runs.progress_step`), and the thread shows it under the message the run took (`docs/hub.md`, Group chats,
 Progress); a note without `setup` changes nothing there.
 
+### The base of a run branch's pull request
+
+A chat or task run tells the hub of each push with the branch of origin the run's branch was made from (`base`,
+`worker/runner/pull_base.py`), and the hub opens the draft pull request into it. The worktree starts from origin's
+default branch, but the agent may move the branch onto another one (a `git reset --hard origin/deploy/test`, a rebase, a
+cherry-pick), so the start is no base. The base is the branch of origin that lacks the fewest commits of HEAD, the
+run's branch and the hub's own branches (`chat/`, `task/`, `evo-run/`) left out. Ties go, in order, to the branches the
+worktree's reflog names (newest first), the default branch the hub lists, and origin's default branch; then to the
+branch with fewer commits HEAD lacks; then by name. A base the run's task names wins whatever the counts say. Git
+counts in one pass (`for-each-ref` with `%(ahead-behind:HEAD)`, git 2.41); an older git counts each of at most
+`FALLBACK_BRANCHES` branches with `rev-list`. A worktree git cannot read gives no base, and the hub picks one.
+
 ### Repos a chat run opens
 
 A daemon whose heartbeat lists `lazy_chat_repos` (`runs.LAZY_CHAT_REPOS`) gets the first run of a session with the

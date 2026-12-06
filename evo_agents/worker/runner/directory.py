@@ -1,14 +1,4 @@
-"""The directory of a run over several repos, with a worktree of each: a plan run, a review run, a judge run and an
-author run.
-
-The directory is ``~/.evo/worker/worktrees/<project>-<run>``, the agent's working directory, each repo's worktree in
-a folder named as the repo (``gitops.folder_name``). The worktrees are made several at a time (``make_each``,
-``parallel``), each repo's fetch and worktree under the lock of its checkout, and noted in the run's record in the
-run's order of its repos. A review run and an author run read only: their worktrees are
-detached at the commit origin's default branch has (``RunDirectory.prepare_detached``), so nothing is committed or
-pushed (``gitops.check_push`` refuses both kinds). Once the run is over, each worktree on its plan's branch leaves it,
-so the owner can check it out elsewhere; a parked run keeps its worktrees as they are, for the run that resumes it.
-"""
+"""The directory of a run over several repos, with a worktree of each: a plan, review, judge or author run."""
 
 from __future__ import annotations
 

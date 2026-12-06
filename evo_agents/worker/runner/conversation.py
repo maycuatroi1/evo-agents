@@ -1,25 +1,4 @@
-"""The turns of a run's agent in one session, and the waits for its owner between them: a plan run and an author run,
-and the turns of a review run's and a judge run's agent.
-
-After each turn, the owner's messages that came in the meantime start the next turn in the same session. A turn
-that ends with a decision of the run open (a plan run), or any turn (an author run, whose agent talks with its owner
-in the run's chat), moves the run to ``waiting``: the daemon keeps it, with its slot and lease, for the few minutes
-the hub lets a run wait before it parks it (``runs.DECISION_WAIT_SECONDS``), and the time it waits does not count
-toward its timeout. The owner's answer comes through the inbox and goes to a new turn of the agent in
-the same session (``running`` again): for a plan run the first answer, for an author run every answer to the decisions
-its agent asked that are open at the end of its turn, or a reply in its chat (``transitions.author_wakes``). A run the
-hub parks (no answer within those minutes, or a wait for a time or an event of the hub at once) stops at the end of its
-turn, keeps its session and worktrees, and frees its slot;
-the run that resumes it, claimed with ``resume_of_run_id``, goes on in them (``Conversation.adopt``). A chat run waits
-for no reply, only for the answer to a decision of its agent, as a plan run does (``wait_for_owner``), and is parked the
-same way. One that asked none ends done with its turn, and the run that goes on in
-its session adopts them the same way.
-
-The next attempt of a plan, chat or author run the hub lost on this worker (``lost_attempt`` of its claim) goes on in
-the lost attempt's session and worktrees too, once they are all still here (``Conversation.adopt_lost``); its agent is
-told its process was interrupted, and to check each worktree before it goes on (``lost_prompt``: LOST_PROMPT for a plan
-run, ``chat_runs.LOST_PROMPT`` and ``author.LOST_PROMPT`` for the others). Otherwise it starts as any attempt does.
-"""
+"""The turns of a run's agent in one session, and the waits for its owner between them."""
 
 from __future__ import annotations
 
@@ -55,7 +34,6 @@ if TYPE_CHECKING:
     from evo_agents.worker.runner.context import Run
     from evo_agents.worker.runner.directory import RunDirectory
 
-# What a plan run's agent is told when the owner wrote while its turn was over: an answer to a decision, say.
 ANSWER_PROMPT = (
     "The owner of this plan run wrote while your turn was over; a message that answers a decision names it. Go on "
     "with the plan in this session from where you stopped: read the plan as the hub holds it now with "
@@ -63,26 +41,21 @@ ANSWER_PROMPT = (
     "rather than ending the run: a turn that ends with no decision open ends it. When what you need is a time or an "
     "event of the hub that has not come yet, wait for it with `evo-agents worker wait` rather than ask again."
 )
-# And when a run parked while it waited for its owner goes on, as a new run, in the same session and worktrees.
 RESUME_PROMPT = (
     "This plan run was parked while it waited for its owner, and goes on now as run #{id}, in the same session and "
     "the same worktrees; EVO_RUN_ID names the new run, and the commands of `evo-agents worker` use it. Go on with the "
     "plan from where you stopped: read the plan as the hub holds it now with `evo-agents worker plan` first."
 )
 
-# And when the owner sent a message to a run that ended done or failed, and its follow-up is reopened: it goes on as a
-# new run on the same worker, in that run's session and worktrees (``runs.FOLLOW_UP_KINDS``); the message follows.
 FOLLOW_UP_PROMPT = (
     "Run #{old} ended, and its owner sent it a follow-up: the work goes on now as run #{id}, in the same session and "
     "the same worktrees; EVO_RUN_ID names the new run, and the commands of `evo-agents worker` use it. Do what the "
     "owner's message below asks. Read the plan as the hub holds it now with `evo-agents worker plan` first: the steps "
     "it holds as done stay done."
 )
-# And when that follow-up is fresh: a new session and new worktrees, whose prompt opens with what the old run reported.
 FOLLOW_UP_MESSAGE = "The owner's follow-up message:"
 
 
-# And when the attempt before this one was lost and this one goes on in its session and worktrees, on the same worker.
 LOST_PROMPT = (
     "The agent of this plan run was interrupted: the hub lost run #{lost} when its worker stopped extending the lease, "
     "and the plan run goes on now as run #{id}, its next attempt, in the same session and the same worktrees; "
@@ -92,14 +65,12 @@ LOST_PROMPT = (
     "complete. Then go on with the plan from where you stopped: read the plan as the hub holds it now with "
     "`evo-agents worker plan` first; the steps it holds as done stay done."
 )
-# And when its owner answered a decision with an option that ends the run (``Run.request_finish``): its last turn.
 ENDING_PROMPT = (
     "The owner of this run answered your decision with an option that ends the run; the message below says which. Do "
     "not go on with the steps of the plan and ask nothing more. Write the run's summary in .evo-run/result.json: what "
     "is done, what is left and why, and what the steps left need before a run can take them up. Then end your turn: "
     "the run ends done once it is over, the steps left as they are."
 )
-# And when its turn ended with steps of the plan to do and nothing to wait for: such a turn would end the run.
 KEEP_GOING_PROMPT = (
     "Your turn ended with no decision of yours open while the plan still has {steps} to do, and a turn that ends so "
     "ends the run before its plan is done. Nobody reads a question you write in a message. A tool call that came "
@@ -160,7 +131,6 @@ class Conversation:
         self.directory = directory
         spec = run.spec
         self.resume_of = int(spec["resume_of_run_id"]) if spec.get("resume_of_run_id") else None
-        # a follow-up of a finished run: reopened goes on from it (resume_of), fresh starts anew with its messages
         self.follow_up: str | None = spec.get("follow_up") if spec.get("follow_up") in runs.FOLLOW_UPS else None
         if self.follow_up == "reopened" and self.resume_of is not None:
             resume_prompt = FOLLOW_UP_PROMPT.replace("{old}", str(self.resume_of))
@@ -168,16 +138,15 @@ class Conversation:
         lost = spec.get("lost_attempt") if isinstance(spec.get("lost_attempt"), dict) else {}
         self.lost_of = int(lost["run_id"]) if lost.get("run_id") else None
         self.lost_session: str | None = lost.get("session_id") or None
-        self.goes_on_lost = False  # adopt_lost took the session and worktrees of the lost attempt
+        self.goes_on_lost = False
         self.reply_prompt = reply_prompt
         self.resume_prompt = resume_prompt
-        self.lost_prompt = lost_prompt  # what the agent is told when it goes on in a lost attempt's session
+        self.lost_prompt = lost_prompt
         self.after_turn = after_turn or self.wait_for_decisions
         self.prompt_for = prompt_for or (lambda messages: self.reply_prompt)
-        self.usages: list[dict | None] = []  # the usage each turn's agent ended with, in order (``sessions``)
-        self.start: int | None = None  # where the usages of the session ``turns`` works on start
+        self.usages: list[dict | None] = []
+        self.start: int | None = None
         keep = spec.get("keep_going")
-        # turns in a row the agent goes back to its plan (``keep_going``); 0: a turn with nothing to wait for ends it
         self.keep_turns = keep if isinstance(keep, int) and not isinstance(keep, bool) and keep > 0 else 0
         run.record["resume_of_run_id"] = self.resume_of
         run.daemon.home.save_run(run.record)
@@ -187,13 +156,13 @@ class Conversation:
         home = run.daemon.home
         record = home.load_run(old_id)
         resumable = record is not None and record.get("kind") in runs.SESSION_KINDS
-        if resumable and isinstance(record.get("step_sessions"), list):  # a plan run with a session for each step
+        if resumable and isinstance(record.get("step_sessions"), list):
             run.record["step_sessions"] = list(record["step_sessions"])
         if resumable:
             self._adopt_decisions(record, old_id)
         directory = Path(record["dir"]) if resumable and record.get("dir") else None
         parked = record is None or record.get("kind") in ("plan", "author") or record.get("state") == "parked"
-        parked = parked and self.follow_up is None  # a follow-up goes on from a run that ended
+        parked = parked and self.follow_up is None
         before = "parked run" if parked else "run"
         if directory is None or not directory.is_dir():
             run.note(
@@ -299,7 +268,7 @@ class Conversation:
                 return f"its worktree of {workspace.repo} is not on this worker any more"
         if not cls.has_session(self._env_in(directory), self.lost_session):
             return f"{run.runtime} has no record of its session {self.lost_session} on this worker"
-        for workspace in (item for item in workspaces if not item.read_only):  # one to read stays detached
+        for workspace in (item for item in workspaces if not item.read_only):
             refused = await on_branch(workspace.worktree, workspace.local_branch, workspace.repo)
             if refused is not None:
                 return refused
@@ -318,9 +287,7 @@ class Conversation:
         run.inbox.answered |= {item for item in record.get("answered") or [] if isinstance(item, int)}
         still_open = sorted(read_asked(home, old_id) - run.inbox.answered)
         if still_open:
-            requests = credential_asks(
-                home, old_id
-            )  # a credential request stays one: its answer takes the leases again
+            requests = credential_asks(home, old_id)
             lines = "".join(
                 json.dumps({"id": decision_id} | ({NOTED: True} if decision_id in requests else {})) + "\n"
                 for decision_id in still_open
@@ -345,7 +312,7 @@ class Conversation:
             return prompt, None
         messages = await run.inbox.unread()
         said = await run.inbox.take(messages) if messages else ""
-        if self.session_id is None:  # the parked run never told its session: start again, with the messages
+        if self.session_id is None:
             run.note("The parked run left no session to go on with: the agent starts a new one.")
             return runs.clip(prompt + ("\n\n" + said if said else ""), runs.MAX_PROMPT_BYTES), None
         if self.goes_on_lost:
@@ -359,7 +326,7 @@ class Conversation:
         run = self.run
         terminal_first = run.mode == "interactive" and not more
         if not more or self.start is None:
-            self.start = len(self.usages)  # the usages of this session's turns follow
+            self.start = len(self.usages)
         start, unseen = self.start, terminal_first
         while True:
             outcome, session_id = await run.agent.turns(cls, prompt, session_id, terminal_first=terminal_first)
@@ -372,7 +339,7 @@ class Conversation:
             if run.park_asked.is_set():
                 raise Parked()
             conflict = run.daemon.home.load_conflict(run.id)
-            if conflict is not None:  # `evo-agents worker step` pushed a repo's commits to the side branch
+            if conflict is not None:
                 raise RunFailed(conflict["error"], cause="push_conflict", usage=run.outcome.usage)
             if not run.outcome.completed:
                 raise RunFailed(
@@ -386,7 +353,7 @@ class Conversation:
                 return
             await run.agent.login_answered(messages)
             await run.agent.credentials_answered(messages)
-            said = await run.inbox.take(messages)  # an answer that ends the run asks its finish here
+            said = await run.inbox.take(messages)
             opening = ENDING_PROMPT if self.ending() else self.prompt_for(messages)
             prompt = runs.clip(opening + "\n\n" + said, runs.MAX_PROMPT_BYTES)
 
@@ -437,7 +404,7 @@ class Conversation:
 
     async def wait_for_owner(self, asked: set[int], wakes: Callable[[list[dict]], bool] = bool) -> list[dict]:
         run = self.run
-        if run.finish_asked.is_set():  # its owner ended it: nothing is left to wait for
+        if run.finish_asked.is_set():
             return []
         if not waits_for_owner(asked, run.open_decisions):
             return []

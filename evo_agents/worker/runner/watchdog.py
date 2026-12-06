@@ -1,15 +1,4 @@
-"""The budget of a run, and the watchdog of a run of the Curator.
-
-A run the night shift queued has a budget (``spec["budget"]``, ``evo_agents.hub.curator.core``). Each agent the run starts
-gets what the run spent before it (``RunContext.spent_usd`` and ``spent_seconds``): the cost of its session as the
-last outcome reported it, or as the claim said for a run that resumes a parked one, and the agent time used. An agent
-the budget stopped fails the run, and the log's last note names the cap (``cap``: cost, turns or time).
-
-A run of the Curator (``spec["curator"]``: a review run, a judge run, or a Builder, the plan run of a plan the Curator
-made) is watched: after each heartbeat the daemon compares each of its worktrees with the charter's protected paths,
-and its agent time and cost with its caps (``Watchdog.watch``); a protected file changed, or a cap passed, stops the
-run, which fails naming why, and the hub tells its owner (notice run_failed).
-"""
+"""The budget of a run, and the watchdog of a run of the Curator."""
 
 from __future__ import annotations
 
@@ -29,10 +18,10 @@ class Watchdog:
     def __init__(self, run: Run, budget: dict):
         self.run = run
         self.budget = budget
-        self.reason: str | None = None  # why the watchdog stopped the run
-        self.cost_seen = 0.0  # the session's cost so far, as the agent's usage events said it
-        self.spent_usd = budget.get("spent_usd") or 0.0  # the cost of the agent's session so far
-        self.spent_before = budget.get("spent_seconds") or 0.0  # agent time a parked run this one resumes used
+        self.reason: str | None = None
+        self.cost_seen = 0.0
+        self.spent_usd = budget.get("spent_usd") or 0.0
+        self.spent_before = budget.get("spent_seconds") or 0.0
 
     def saw(self, kind: str, body: dict) -> None:
         if kind != "usage_update":

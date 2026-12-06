@@ -1,14 +1,5 @@
-"""The git of a replay run (``evo_agents.worker.runner.replay``): the base commit of its task, the files of the change
-each arm runs with, and the repository of each arm.
-
-Every command runs with no hook and no fsmonitor of the repository (``gitops.without_hooks``). Each arm gets a
-repository of its own, not a worktree of the checkout: ``standalone`` makes a new repository and fetches the base
-commit into it from the checkout, so it holds the history up to that commit and nothing after it (protocol v2 fetches a
-commit by its name). The files of the change come out of the checkout's objects (``write_at``), as the arm's commit
-has them; a path that commit lacks is removed, and a file is never written through a symbolic link.
-
-A step's verify was written where the step ran, a developer's machine whose repos sit side by side in a workspace such
-as ``~/github``: ``localized`` writes each path of it into a repo of the project as where that repo is for the replay.
+"""The git of a replay run: the base commit of its task, the files of the change each arm runs with, and each arm's
+repository.
 """
 
 from __future__ import annotations
@@ -23,11 +14,11 @@ from evo_agents.hub.curator import replay
 from evo_agents.infra.git import NO_PROMPT, Git, GitError, GitFailed, GitUnavailable
 from evo_agents.worker import gitops
 
-GIT_TIMEOUT = 600.0  # a fetch of the whole history of a repository into the arm's
+GIT_TIMEOUT = 600.0
 AUTHOR = ("-c", "user.name=evo-agents replay", "-c", "user.email=replay@evo-agents.invalid")
-_HOME = r"(?<![A-Za-z0-9._/-])(?:~|\$HOME|\$\{HOME\}|/(?:home|Users)/[A-Za-z0-9._-]+)"  # a developer's home
-_FOLDER = r"/[A-Za-z0-9_-][A-Za-z0-9._-]*"  # a folder of the workspace under it, never a hidden one
-_SHELL_SAFE = re.compile(r"[A-Za-z0-9._/@%+=:,-]+")  # a path the shell takes as one word, quoted or not
+_HOME = r"(?<![A-Za-z0-9._/-])(?:~|\$HOME|\$\{HOME\}|/(?:home|Users)/[A-Za-z0-9._-]+)"
+_FOLDER = r"/[A-Za-z0-9_-][A-Za-z0-9._-]*"
+_SHELL_SAFE = re.compile(r"[A-Za-z0-9._/@%+=:,-]+")
 
 
 def localized(command: str, places: Mapping[str, Path]) -> str:

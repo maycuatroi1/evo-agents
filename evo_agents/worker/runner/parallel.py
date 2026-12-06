@@ -1,13 +1,4 @@
-"""The repos of a run, several at a time (``each``): the preflight's questions to each origin, the URLs of each origin
-the leases are asked for, and the fetch and worktree of each repo a run prepares.
-
-At most ``GIT_AT_ONCE`` repos of a run are worked on at once, each with its git commands one after the other, so a run
-has at most that many git processes at a time. The repos start in the run's order, and the run's stop is checked
-before each one starts (``Run.check``: a cancel, the timeout, the hub no longer holding the run, the daemon stopping
-now). Once one raises, no other starts, those started finish (a git command is never cut off in a checkout whose locks
-it may hold), and the error of the first repo in the run's order that raised is raised: the one a run that went
-through its repos one by one would have raised, since every repo before it had started.
-"""
+"""The repos of a run worked on several at a time, the first error in the run's order raised."""
 
 from __future__ import annotations
 
@@ -18,7 +9,7 @@ from typing import TYPE_CHECKING, TypeVar
 if TYPE_CHECKING:
     from evo_agents.worker.runner.context import Run
 
-GIT_AT_ONCE = 8  # repos of a run worked on at once, and so git processes of the run at a time
+GIT_AT_ONCE = 8
 
 Item = TypeVar("Item")
 Result = TypeVar("Result")
@@ -33,7 +24,7 @@ async def each(
 ) -> list[Result]:
     results: list = [None] * len(items)
     errors: dict[int, Exception] = {}
-    queue = iter(enumerate(items))  # shared by the workers: each takes the next item in order
+    queue = iter(enumerate(items))
 
     async def worker() -> None:
         for index, item in queue:
@@ -42,7 +33,7 @@ async def each(
             try:
                 run.check()
                 results[index] = await work(item)
-            except Exception as exc:  # raised again below, the first in order
+            except Exception as exc:
                 errors[index] = exc
                 return
 

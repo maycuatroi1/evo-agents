@@ -1,21 +1,4 @@
-"""A task run (kind ``task``, ``TaskRun``, ``evo_agents.hub.tasks.runs``): a headless agent of a plugin's agent type on
-a task the plugin handed it, which may change code.
-
-The daemon takes the run's leases for the repos of its project it has a checkout of (the others it leaves out, saying
-so), checks it can read each, and makes the directory ``~/.evo/worker/worktrees/<project>-<run>`` with a writable
-worktree of each, on the run's branch ``task/<id>`` (the id of the run the plugin's dispatch made), from origin's
-branch when an earlier attempt pushed it already, else from origin's branch the task names as that repo's base
-(``task_runs.base_problem``), else from origin's default branch (``branch_work``); the one repo whose branch the task
-names (``task_runs.branch_problem``) on that branch instead, pushed back to it. The agent works
-in EVO_RUN_KIND ``task``, one turn, unless the task tells it to ask a person a decision (``evo-agents worker ask``): a
-turn that ends with one open leaves the run ``waiting`` for the answer, which starts the next turn in the same session
-(``task_runs.ANSWER_PROMPT``), and a run the hub parks keeps its session and worktrees for the run that resumes it
-(``Conversation.adopt``, ``task_runs.RESUME_PROMPT``). When no decision is left open, the daemon commits what the agent
-left in each worktree and pushes the run's branch of each repo whose commits the branch lacks on origin, never a
-default branch and never forced (``gitops.check_push``, kind ``task``), tells the hub (POST
-/v1/worker/runs/{id}/task/pulls), which opens a draft pull request of it and never merges, and reports ``done``; the hub
-tells the plugin (``task.result``).
-"""
+"""A task run (kind ``task``): a headless agent of a plugin's agent type on a task the plugin handed it."""
 
 from __future__ import annotations
 
@@ -58,8 +41,7 @@ def _bases(repos) -> dict[str, str]:
 class TaskRun(RunKind):
     traits = run_kinds.KINDS["task"]
     chat = False
-    leaves_branch = False  # its worktrees stay on the run's branch until the cleanup of old runs: the next attempt
-    # starts from what was pushed of it
+    leaves_branch = False
 
     def __init__(self, run: Run):
         self.run = run
@@ -75,7 +57,7 @@ class TaskRun(RunKind):
         self.branch = str(run.spec.get("branch") or task_runs.branch_of(run.id))
         self.named = _named_branches(run.spec.get("repos"), self.branch)
         self.bases = _bases(run.spec.get("repos"))
-        self.work = BranchWork(run, self.directory, self.branch, TASK, self.named, self.bases)  # its worktrees, push
+        self.work = BranchWork(run, self.directory, self.branch, TASK, self.named, self.bases)
 
     async def steps(self) -> None:
         try:
@@ -105,10 +87,10 @@ class TaskRun(RunKind):
             problem = task_runs.base_problem(base)
             if problem is not None:
                 raise RunFailed(f"the task names {base} of {name} to start from: {problem}")
-        if resume_of is not None:  # the parked run's directory, worktrees and session, when they are still here
+        if resume_of is not None:
             self.conversation.adopt()
         names = [entry.get("repo") for entry in repos]
-        await access.take_credentials(run, names, best_effort=True)  # cloning those it lacks first
+        await access.take_credentials(run, names, best_effort=True)
         run.check()
         held = self.work.held_repos(repos)
         names = [entry["repo"] for entry in held]
@@ -117,7 +99,7 @@ class TaskRun(RunKind):
         await self.work.prepare(held)
         prompt, session_id = await self.conversation.first_turn(self.prompt())
         await self.conversation.turns(cls, prompt, session_id)
-        await self.work.send_back(self.conversation, cls)  # work left on a branch the push cannot take
+        await self.work.send_back(self.conversation, cls)
         run.summary = verify.read_summary(run, self.directory.path)
         await self.conversation.ensure_running()
         await run.reports.report("verifying")

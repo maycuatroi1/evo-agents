@@ -1,37 +1,5 @@
-"""A run's outputs on their way to the hub (``evo_agents.hub.outputs``, docs/workers.md, section Outputs): the files
-its agent made that the run's readers see on the hub.
-
-- What the agent sends, in the run's queue (``evo_agents.worker.outputs.queue``): ``evo-agents worker output FILE...``
-  (source sent), and the files ``worker ask --attach`` and ``worker chat post --attach`` wait on, whose answers name
-  the outputs the question or the message carries.
-- The images the agent's tools gave (``take``): an adapter takes each image out of a tool's result and links to it
-  in the event (``AgentEvent.files``, ``outputs.output_link``); the run puts it in the queue as an output of source
-  tool, of its tool call, once per SHA-256. One it does not send (the project's switch off, a limit, the hub refusing
-  the run's outputs) gets a line saying why in place of its link, and a limit is said once in a ``system`` event.
-- The files the agent left in the run's .evo-run/outputs/ (``outputs.OUTPUTS_DIR``, under the agent's directory: in
-  the run's checkout, or above the worktrees of a plan run), as outputs of source outputs named by their path below
-  it. The daemon looks at the directory every LOOK_EVERY seconds while the run runs, and puts a new file once its size
-  and time are those of the look before (one the agent still writes waits); it puts every file new or changed when
-  the agent reports a step (``worker step`` puts a scan in the queue) and when the run ends (``settle``, ``close``).
-  Each file goes once: SENT_FILE, next to the directory, keeps the size, the time and the SHA-256 of each file sent,
-  so a file is sent again only when its bytes changed (at a step or at the end, never by a look while running), and a
-  run that resumes a parked one in the same directory sends only what is new. Links, hidden files and folders, and
-  files over the limit are left out.
-
-A loop of its own sends the queue in batches (at most ``outputs.MAX_BATCH`` items, BATCH_BYTES of bytes, one item per
-SHA-256), the files a command waits on first, then the smaller before the larger: past a limit, or out of time, what
-is left out is a few large files, not hundreds of small ones. A batch is the presigned PUTs of what the project lacks,
-the bytes, then the outputs, each with its upload. A file of text (``outputs.is_text``) goes through the redaction of
-the run's events first (``credentials.scrub``, the values of the leases the daemon holds). A hub that does not answer
-holds nothing up: the items wait on disk and go with the backoff of the worker. A refusal is never a failure of the
-run: a batch the hub refuses is sent again one item at a time, and an item it refuses is a ``system`` event of the
-run, an image of a tool only once per limit, and a file past a limit of the run as a whole (``outputs_per_run``,
-``bytes_per_run``) only once for the run; the hub refusing the run's outputs altogether (404, 403) stops them for the
-run. The end of the run waits for the queue to empty before its last report, END_GRACE seconds at least and longer
-when what is left needs it at the rate the hub took the run's uploads (ASSUMED_RATE before the first, RATE_MARGIN
-over it), and CLOSE_GRACE more at least once the run is over here; the two wait MOST_GRACE at most together, and the
-daemon's hard stop waits for nothing. What is left then stays on this worker, which the cleanup of the run's state
-removes, and is said in one ``system`` event.
+"""A run's outputs on their way to the hub (docs/workers.md, section Outputs): the files its agent made that the run's
+readers see.
 """
 
 from __future__ import annotations
@@ -56,18 +24,18 @@ if TYPE_CHECKING:
     from evo_agents.worker.adapter import AgentEvent, ToolImage
     from evo_agents.worker.runner.context import Run
 
-POLL = 0.5  # seconds between looks at the queue, unless something pokes it
-LOOK_EVERY = 30.0  # seconds between looks at .evo-run/outputs/ while the run runs
-END_GRACE = 60.0  # seconds the end of a run waits for its outputs at least, before its last report
-CLOSE_GRACE = 30.0  # seconds more at least once the run is over here
-MOST_GRACE = 600.0  # seconds the two wait at most together, however much is left
-ASSUMED_RATE = 1 * outputs.MiB  # bytes a second the hub takes, until the run has measured it
-RATE_MARGIN = 1.5  # the wait for what is left is this many times what the measured rate needs
+POLL_SECONDS = 0.5
+LOOK_EVERY_SECONDS = 30.0
+END_GRACE_SECONDS = 60.0
+CLOSE_GRACE_SECONDS = 30.0
+MOST_GRACE = 600.0
+ASSUMED_BYTES_PER_SECOND = 1 * outputs.MiB
+RATE_MARGIN = 1.5
 BATCH_BYTES = 64 * outputs.MiB
-SIZE_LIMITS = ("outputs_per_run", "bytes_per_run")  # the limits of a run as a whole, said once
-SENT_FILE = "outputs-sent.json"  # in .evo-run/, next to outputs/
+SIZE_LIMITS = ("outputs_per_run", "bytes_per_run")
+SENT_FILE = "outputs-sent.json"
 HASH_CHUNK = 1024 * 1024
-GONE = (401, 403, 404)  # the hub takes no outputs of the run: the run is not this worker's, or the hub is older
+GONE = (401, 403, 404)
 
 
 def redacted(data: bytes) -> bytes:
@@ -114,26 +82,26 @@ class Outputs:
             "max_outputs": outputs.MAX_RUN_OUTPUTS,
             "max_run_bytes": outputs.MAX_RUN_BYTES,
         }
-        self.base = [0, 0]  # outputs and bytes the hub said the run held when this daemon asked
-        self.counted: dict[str, int] = {}  # SHA-256 -> size of each output sent or queued from here
+        self.base = [0, 0]
+        self.counted: dict[str, int] = {}
         self.settings_read = False
-        self.tool_images = True  # the project takes images out of tools' results, as far as the run knows
-        self.refused: str | None = None  # why the hub takes no outputs of this run: nothing more is sent
-        self.noted: set[str] = set()  # the limits of tool images said once
+        self.tool_images = True
+        self.refused: str | None = None
+        self.noted: set[str] = set()
         self.poked = asyncio.Event()
         self.closing = False
         self.task: asyncio.Task | None = None
         self.backoff = Backoff()
-        self.looked: dict[str, list[int]] = {}  # name -> [size, mtime_ns] of a new file at the last look while running
-        self.next_look = 0.0  # loop time of the next look at .evo-run/outputs/ while the run runs
-        self.put_bytes = 0  # bytes uploaded, and the seconds the batches that uploaded them took: the hub's rate
+        self.looked: dict[str, list[int]] = {}
+        self.next_look = 0.0
+        self.put_bytes = 0
         self.put_seconds = 0.0
-        self.waited = 0.0  # seconds the end of the run waited for the queue
-        self.full: str | None = None  # the limit of the run as a whole the hub refused an output past, said once
+        self.waited = 0.0
+        self.full: str | None = None
 
     def start(self) -> None:
         if self.task is None:
-            self.next_look = asyncio.get_running_loop().time() + LOOK_EVERY
+            self.next_look = asyncio.get_running_loop().time() + LOOK_EVERY_SECONDS
             self.task = asyncio.create_task(self._loop())
 
     def poke(self) -> None:
@@ -149,7 +117,7 @@ class Outputs:
             if refusal is not None:
                 why[outputs.link_uri(image.sha256)] = refusal
                 continue
-            if image.sha256 in self.counted:  # a run holds one output per SHA-256, the first tool call's
+            if image.sha256 in self.counted:
                 continue
             try:
                 self.queue.put_bytes(
@@ -239,22 +207,21 @@ class Outputs:
 
     def rate(self) -> float:
         if self.put_bytes <= 0 or self.put_seconds <= 0:
-            return ASSUMED_RATE
+            return ASSUMED_BYTES_PER_SECOND
         return self.put_bytes / self.put_seconds
 
     async def _wait(self, floor: float, most: float) -> None:
         loop = asyncio.get_running_loop()
         started, put = loop.time(), self.put_bytes
-        begun, ceiling = started, started + max(floor, most)  # begun: when the files left were all in the queue
+        begun, ceiling = started, started + max(floor, most)
         deadline, checked = started + floor, started - 1.0
         stop = self.run.daemon.hard_stop
         try:
             while self.queue.pending() and self.task is not None and not self.task.done() and not stop.is_set():
                 now = loop.time()
-                if now - checked >= 1.0 or now >= deadline:  # the queue's sizes on disk, once a second
+                if now - checked >= 1.0 or now >= deadline:
                     checked = now
-                    if self._scanning():  # its files are not in the queue yet (hashing them takes a while on a slow
-                        # disk): the floor and the time sending them needs count from the scan's end, look again soon
+                    if self._scanning():
                         begun, deadline, checked = now, ceiling, now - 1.0
                     else:
                         needed = (self.put_bytes - put + self.queue.pending_bytes()) / self.rate() * RATE_MARGIN
@@ -268,7 +235,7 @@ class Outputs:
     def _scanning(self) -> bool:
         return any(item.scan for item in self.queue.items())
 
-    async def settle(self, grace: float = END_GRACE) -> None:
+    async def settle(self, grace: float = END_GRACE_SECONDS) -> None:
         if self.task is None or self.task.done():
             return
         with contextlib.suppress(OSError):
@@ -276,7 +243,7 @@ class Outputs:
         self.poke()
         await self._wait(grace, MOST_GRACE)
 
-    async def close(self, grace: float = CLOSE_GRACE) -> None:
+    async def close(self, grace: float = CLOSE_GRACE_SECONDS) -> None:
         if self.task is None:
             return
         with contextlib.suppress(OSError):
@@ -288,7 +255,7 @@ class Outputs:
             self.task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await self.task
-        left = sum(1 for item in self.queue.items() if not item.scan)  # a scan left undone is no output
+        left = sum(1 for item in self.queue.items() if not item.scan)
         if left:
             text = f"{left} output(s) of the run were not sent: the hub did not take them in the {self.waited:.0f}s"
             self.run.note(f"{text} the end of the run waited.", left=left)
@@ -300,7 +267,7 @@ class Outputs:
                 delay = await self._round()
             except Exception:  # an output never fails the run
                 log.exception("the run's outputs were not sent", extra={"run_id": self.run.id})
-                delay = POLL
+                delay = POLL_SECONDS
             if self.closing and not self.queue.pending():
                 return
             with contextlib.suppress(asyncio.TimeoutError):
@@ -311,7 +278,7 @@ class Outputs:
             await self._read_settings()
         now = asyncio.get_running_loop().time()
         if not self.closing and self.refused is None and now >= self.next_look:
-            self.next_look = now + LOOK_EVERY
+            self.next_look = now + LOOK_EVERY_SECONDS
             await self.scan(running=True)
         files = []
         for item in self.queue.items():
@@ -322,18 +289,18 @@ class Outputs:
                 self._drop(item, self.refused, said=True)
             else:
                 files.append(item)
-        files.sort(key=lambda item: (not item.waits, self.queue.size(item)))  # stable: same size, the order put
+        files.sort(key=lambda item: (not item.waits, self.queue.size(item)))
         if files and not await self._send_all(files):
             return self.backoff.next()
         self.backoff.reset()
-        return POLL
+        return POLL_SECONDS
 
     async def _read_settings(self) -> None:
         try:
             answer = await self.run.daemon.hub.output_settings(self.run.id)
         except Unreachable:
             return
-        except Refused as exc:  # an older hub without outputs, or a run no longer this worker's
+        except Refused as exc:
             self.settings_read = True
             if exc.status in GONE or isinstance(exc, Outdated):
                 self.refused = f"the hub takes no outputs of this run ({exc})"
@@ -370,7 +337,7 @@ class Outputs:
         size = 0
         for item in files:
             prepared = self._prepare(item)
-            if isinstance(prepared, str):  # an image of a tool is said once per limit, never one by one
+            if isinstance(prepared, str):
                 self._drop(item, prepared, said=item.entry.get("source") == outputs.TOOL)
                 continue
             entry, data = prepared

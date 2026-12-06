@@ -1,30 +1,5 @@
-"""What a run may reach: the leases it takes for its repos, and the preflight that checks them before its agent starts.
-
-Once its leases are taken, a run clones each of its repos this worker has no checkout of (``clones``). A best-effort
-repo (each repo of a task run or a chat run, an author run's but its harness) the run still has no checkout of, or
-that the project lists no origin for, is left out of it, noted and named in its prompt (``leaves_out``); the run goes
-on without it. Then, before anything is fetched or the agent starts, it checks what it needs
-(``preflight``): the project lists an origin for each of its repos, git reads it (and pushes to it, for a repo the run
-pushes) with what the run holds, a credential its agent has opens a pull request in each repo on GitHub whose branch
-it lands through one it opens itself (``opens_pull``: a plan run's repo whose branch in the plan is not a default
-branch), each program its verify commands call is on the run's PATH, and the environment its
-claim names can run its agent here (``environment_problems``: a container engine that answers and the image, for a
-plugin's environment), and for a run dispatched with browser, Chromium on this worker and node on the run's PATH
-(``browser_problems``). The origins of the run's repos are asked several at a time (``parallel``). A check that does
-not pass fails the run before the agent starts, with its cause (the report's ``failure_cause``: origin, credentials,
-missing_tool or environment). The origin of a repo whose worktree the run goes on in (``fetched``: a chat run that
-adopted the worktrees of the run before it in its session) is not asked: the fetch of that worktree's checkout is the
-check that git reads it, failing the run with cause credentials or checkout (``origin.fetch``), and git is asked to
-push only by the push itself.
-
-The leases stay in the daemon's memory (``credentials.RunCredentials``): the run's git gets them through
-``credentials.ticketed``, its agent through ``Agent.env``, each event goes through ``credentials.scrub`` before the
-spool, and they are given back once the run ends here, whether it ended, was parked, or the daemon stops. A push of the
-daemon that fails to authenticate on a leased origin takes the leases again once and pushes once more
-(``RunCredentials.with_renewal``). The agent of a run of the Curator, or of a release run, never holds a push
-credential (``credentials.RunCredentials.guarded``): only the daemon's own git gets the run's leases, through a ticket
-of one command, and it pushes such a run's repo only with a lease that covers it, never with this machine's own
-credentials.
+"""What a run may reach: the leases it takes for its repos, and the preflight that checks them before its
+agent starts.
 """
 
 from __future__ import annotations
@@ -223,8 +198,8 @@ async def opens_pull(run: Run, name: str) -> preflight.Problem | None:
     if found is None:
         return None
     url, owner, repo = found
-    tokens: list[tuple[str, str]] = []  # (what the token is, as a message names it; its value)
-    none: list[str] = []  # why the agent holds no token of a kind
+    tokens: list[tuple[str, str]] = []
+    none: list[str] = []
     unclear: list[str] = []
     await _gh_token(run, tokens, none, unclear)
     _lease_token(run, name, tokens, none)

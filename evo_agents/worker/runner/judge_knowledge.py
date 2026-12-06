@@ -1,20 +1,5 @@
-"""The checks a judge run runs for a change of knowledge.yaml besides the plan's verify (``JudgeInputs.knowledge``, which
-``evo_agents.hub.server.changes.service.tiers`` gives a change of kind kg_source whose pull request changed the file):
-first ``evo-agents harness validate`` in the worktree at the commit judged, as code the worker does not trust
-(``verify.run_untrusted``), then a trial sync of each source the change edits, by the worker's own code.
-
-A trial sync loads the project from a view of the harness as the commit judged has it, written under the run's
-directory: harness.yaml with each repo's path the worker's checkout of it, knowledge.yaml byte for byte, its ontology
-when it names one (as ``evo_agents.worker.kg_sync`` writes its view of origin's default branch), with a corpus of its
-own there. It syncs the source as the worker's sync of the graph would: a git source fetched (``fetch: true``) under
-the daemon's lock of the repo's checkout, and failed when that sync would skip it (``kg_sync.skipped_reason``: no ref,
-a ref other than origin/<branch>, a ``path:``, a repo harness.yaml does not name) or the worker has no checkout of its
-repo; a harness source over the worktree itself. Any other connector, an exec command included, never runs. Nothing is
-pushed, and the corpus goes with the run's directory.
-
-Each check gives a verify result named as ``knowledge_diff.judge_checks`` names it, which the hub expects among the
-verdict's: harness validate's exit code; a trial sync's 0 when its source synced, 1 when it did not, with why in its
-event.
+"""The checks a judge run runs for a change of knowledge.yaml: harness validate and a trial sync of each
+source it edits.
 """
 
 from __future__ import annotations
@@ -98,11 +83,11 @@ async def trial(run, project: Project, source: str, worktree: Path, checkouts: d
         checkout = checkouts.get(found["repo"])
         if checkout is None:
             return 1, f"this worker has no checkout of repo {found['repo']} of project {run.project}"
-        found["fetch"] = True  # as the worker's sync reads it
+        found["fetch"] = True
         async with run.daemon.repo_lock(checkout):
             result = await asyncio.to_thread(_sync, project, source)
     elif connector == "harness":
-        found["path"] = str(worktree)  # the harness as the commit judged has it
+        found["path"] = str(worktree)
         result = await asyncio.to_thread(_sync, project, source)
     else:
         return 1, f"source {source} is read by connector {connector}: a Judge syncs git and harness sources alone"

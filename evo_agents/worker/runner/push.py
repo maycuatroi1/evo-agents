@@ -1,11 +1,4 @@
-"""Committing what a run's agent left, and telling the run's owner about a push.
-
-The daemon commits what the agent left uncommitted as ``run #N: <title>``, leaving out ``.evo-run/``, what hooks wrote
-(``gitops.RUN_COMMIT_EXCLUDES``) and copies of hub plans as the hub wrote them, which a ``system`` event names
-(``gitops.commit_run``). A run that is its agent's work names the agent as the author of that commit and the person who
-dispatched it as co-author (``authorship``). Each push is never forced and never merged; ``gitops.push`` refuses a default branch the plan
-does not name before every push.
-"""
+"""Committing what a run's agent left, and telling the run's owner about a push."""
 
 from __future__ import annotations
 
@@ -20,14 +13,14 @@ from evo_agents.worker.runner.common import HARD_STOP_TRIES, log, wait_or
 if TYPE_CHECKING:
     from evo_agents.worker.runner.context import Run
 
-MAX_LEFT_OUT_NAMED = 20  # files a note of what a commit left out names in its text
-MAX_LEFT_OUT_LISTED = 200  # and lists in its body
+MAX_LEFT_OUT_NAMED = 20
+MAX_LEFT_OUT_LISTED = 200
 
 
 async def commit(run: Run, path: Path, repo: str | None = None) -> bool:
     message = f"run #{run.id}: {run.title}"
     author = authorship.agent_author(run.spec, authorship.hub_url(run))
-    full = authorship.commit_message(run.spec, message)  # the co-author when the agent is author; the run's trailers
+    full = authorship.commit_message(run.spec, message)
     committed = await gitops.commit_run(path, full, author=author.flag if author else None)
     extra = {"repo": repo} if repo else {}
     where = f" in {repo}" if repo else ""

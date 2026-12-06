@@ -1,19 +1,4 @@
-"""The base of the pull request of a run's branch (``BranchWork.push_repo``): the branch of origin the branch was made
-from, which the worker names when it tells the hub of a push (POST .../chat/pulls and .../task/pulls, ``base``), so
-the hub opens the draft pull request into it rather than into the repo's default branch.
-
-A chat run's worktree starts from origin's default branch, but its agent may move the branch onto another one (a
-``git reset --hard origin/deploy/test``, a rebase, a cherry-pick of a branch's commits), so the start is no base. The
-base is the branch of origin that lacks the fewest commits of HEAD, the run's branch and the hub's own branches
-(``chat/``, ``task/``, ``evo-run/``) left out: the branch HEAD was made from lacks only the commits made since, and a
-branch HEAD is on lacks none, which the hub then reads as nothing to open. Ties go, in order, to the branches the
-worktree's reflog names (``origin/<branch>`` in a checkout, reset, rebase or pull the agent made, newest first), the
-default branch the hub lists, and origin's default branch; then to the branch with fewer commits that HEAD lacks; then
-by name. A base the run's task names is the base whatever the counts say.
-
-Git counts them in one pass (``for-each-ref`` with ``%(ahead-behind:HEAD)``, git 2.41); an older git counts each of at
-most FALLBACK_BRANCHES branches with ``rev-list``. A worktree git cannot read gives no base, and the hub picks one.
-"""
+"""The base of the pull request of a run's branch: the branch of origin the branch was made from."""
 
 from __future__ import annotations
 
@@ -22,9 +7,9 @@ from pathlib import Path
 
 from evo_agents.worker import gitops
 
-HUB_BRANCHES = ("chat/", "task/", "evo-run/")  # the hub's and the worker's own branches, never a base
-REFLOG_ENTRIES = 200  # the newest entries of each reflog read
-FALLBACK_BRANCHES = 300  # branches an older git counts one by one
+HUB_BRANCHES = ("chat/", "task/", "evo-run/")
+REFLOG_ENTRIES = 200
+FALLBACK_BRANCHES = 300
 _ORIGIN_REF = re.compile(r"\borigin/([A-Za-z0-9._/-]+)")
 
 

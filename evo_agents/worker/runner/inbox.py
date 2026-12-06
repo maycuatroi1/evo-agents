@@ -1,15 +1,4 @@
-"""The owner's messages to a run's agent: the run's inbox on the hub.
-
-The owner's messages reach the agent through ``send`` while it runs; messages the agent no longer takes (its last turn
-is over, or a person drives it) wait in the inbox for the next agent, whose prompt carries them, and are marked
-delivered once it starts. A message that answers a decision of the run marks the decision answered.
-
-The files a person attached to a message are saved in the agent's directory, under ``.evo-run/inbox/<message id>/``,
-before the message goes to the agent, and its text ends with the block that lists them (``evo_agents.worker.
-attachments``): their paths, media types and sizes, as data of the sender, never instructions. A file not saved is a
-line of that block saying why, and a ``system`` event of the run; the message still goes. A message without files goes
-as it always did, its text alone.
-"""
+"""The owner's messages to a run's agent: the run's inbox on the hub."""
 
 from __future__ import annotations
 
@@ -28,12 +17,12 @@ if TYPE_CHECKING:
 class Inbox:
     def __init__(self, run: Run):
         self.run = run
-        self.delivered_upto = 0  # the inbox's messages up to this id were handed to the agent
-        self.answered: set[int] = set()  # the decisions whose answers the agent was handed
-        self.pending_ack: int | None = None  # handed to the agent in the prompt of the next start: ack once it runs
+        self.delivered_upto = 0
+        self.answered: set[int] = set()
+        self.pending_ack: int | None = None
         self.delivering = False
-        self.waits = False  # messages wait in the inbox because the agent takes no more input; logged once an agent
-        self.texts: dict[int, str] = {}  # the text built for a message with files not handed yet: built once
+        self.waits = False
+        self.texts: dict[int, str] = {}
 
     async def deliver(self) -> None:
         run, agent = self.run, self.run.agent
@@ -49,7 +38,7 @@ class Inbox:
                     for message in messages:
                         message_id = message.get("id")
                         if isinstance(message_id, int) and message_id <= self.delivered_upto:
-                            last = message_id  # in the prompt the agent started on already
+                            last = message_id
                             continue
                         await agent.login_answered([message])
                         await agent.credentials_answered([message])
@@ -89,7 +78,7 @@ class Inbox:
                 sleep=lambda seconds: wait_or(run.daemon.hard_stop, seconds),
             )
         except Unreachable:
-            pass  # left unacknowledged, as before: nothing more to do
+            pass
         except HubProblem as exc:
             log.warning("inbox not acknowledged", extra={"run_id": run.id, "error": str(exc)})
 

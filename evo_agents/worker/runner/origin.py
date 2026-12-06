@@ -1,10 +1,5 @@
-"""A run's checkouts and their origin before its worktrees exist: fetching origin with the run's leases, the commit a
-worktree starts from, the branch it works on, and the default branches it never pushes.
-
-A worktree on a plan's branch starts from ``origin/<branch>`` when the remote has it (else the local branch, else the
-remote's default branch). When that branch is checked out somewhere else, or has commits here that the start does not
-hold, the worktree is on a side branch of the run instead (``evo-run/<run>``, or ``evo-run/<run>/<folder>`` in a plan
-run's directory), and the push still goes to the plan's branch.
+"""A run's checkouts and their origin before its worktrees exist: fetching with the run's leases, the start commit,
+the branch a worktree works on, and the default branches it never pushes.
 """
 
 from __future__ import annotations
@@ -21,7 +16,7 @@ if TYPE_CHECKING:
     from evo_agents.worker.runner.context import Run
 
 RUN_BRANCH = "evo-run/{id}"
-RUN_REPO_BRANCH = "evo-run/{id}/{folder}"  # a plan run's worktree of a repo whose branch is checked out elsewhere
+RUN_REPO_BRANCH = "evo-run/{id}/{folder}"
 
 
 async def fetch(run: Run, checkout: Path, *, repo: str | None = None, setup: str | None = None) -> None:

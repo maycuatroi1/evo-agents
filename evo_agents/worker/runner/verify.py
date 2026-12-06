@@ -1,11 +1,4 @@
-"""The agent's result file, and the verify commands the daemon runs again in a run's worktree.
-
-The agent of a run of one step writes ``.evo-run/result.json``; the daemon runs each of its ``verify_commands`` again
-in the worktree, with the run's time left, and records each exit code as a ``system`` event. A command that exits
-other than 0 fails the run, and nothing is pushed: the work stays in the worktree. A run of a plan, a review or an
-author run reads only the agent's summary from that file. A judge run and a replay run run their commands as code the
-worker does not trust (``run_untrusted``, ``evo_agents.worker.untrusted``).
-"""
+"""The agent's result file, and the verify commands the daemon runs again in a run's worktree."""
 
 from __future__ import annotations
 
@@ -28,7 +21,7 @@ if TYPE_CHECKING:
     from evo_agents.worker.runner.context import Run
 
 RESULT_MAX_BYTES = 1024 * 1024
-OUTPUT_TAIL = 8 * 1024  # bytes of a verify command's output kept in its event
+OUTPUT_TAIL_BYTES = 8 * 1024
 
 
 def read_result(run: Run) -> list[str]:
@@ -139,7 +132,7 @@ async def shell(
     return proc.returncode, tail.decode(errors="replace")
 
 
-async def read_tail(proc, tail: bytearray, keep: int = OUTPUT_TAIL) -> None:
+async def read_tail(proc, tail: bytearray, keep: int = OUTPUT_TAIL_BYTES) -> None:
     while chunk := await proc.stdout.read(65536):
         tail.extend(chunk)
         del tail[:-keep]
@@ -152,7 +145,7 @@ async def run_untrusted(
     *,
     extra_env: dict[str, str] | None = None,
     without: Collection[str] = (),
-    keep: int = OUTPUT_TAIL,
+    keep: int = OUTPUT_TAIL_BYTES,
 ) -> tuple[int, str]:
     marker = untrusted.new_marker()
     scrubbed = untrusted.scrubbed_env(run.daemon.env, credentials.held_values())

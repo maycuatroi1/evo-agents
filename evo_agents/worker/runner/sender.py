@@ -12,7 +12,7 @@ from evo_agents.worker.spool import Spool
 if TYPE_CHECKING:
     from evo_agents.worker.runner.host import RunHost
 
-FLUSH_DEBOUNCE = 0.2  # seconds of events gathered into one batch
+FLUSH_DEBOUNCE_SECONDS = 0.2
 
 
 def transient(problem: HubProblem) -> bool:
@@ -58,7 +58,7 @@ class Sender:
                     return
                 await self.wake.wait()
                 if not self.closed:
-                    await asyncio.sleep(FLUSH_DEBOUNCE)
+                    await asyncio.sleep(FLUSH_DEBOUNCE_SECONDS)
                 continue
             batch = self.spool.batch()
             try:
@@ -107,7 +107,6 @@ class Sender:
                 self.spool.drop_all()
                 return
             if ack < batch[0]["seq"] - 1:
-                # The hub misses events before this spool's first: they are gone, and nothing after a gap is stored.
                 self.gave_up = (
                     f"the hub lacks events {ack + 1} to {batch[0]['seq'] - 1}, which this worker no longer has"
                 )

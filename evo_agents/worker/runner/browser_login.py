@@ -1,16 +1,5 @@
-"""A login session (kind ``browser``, ``BrowserLoginRun``, ``evo_agents.hub.browser.login``): Chromium on a browser
-identity's profile, which a person logs in through the live view, in human mode from the start.
-
-The run has no agent and no repo. The daemon starts Chromium as it does for any run with browser identities
-(``Agent.open_browser``: the identity's current profile, an empty one for an identity never saved and for a Move, where
-the profile does not leave its worker), opens the identity's login URL (the lease says it) and reports ``interactive``,
-the state in which the live view is human. It then waits for the owner to press Save (the finish of the run), for the
-owner to cancel it, or for the timeout of 30 minutes from the moment Chromium runs.
-
-Save closes Chromium, packs the profile and sends it to the hub (``Agent.save_browser``), which seals it and raises the
-identity's version; the run then ends done. A save that did not go through fails the run with cause ``environment``.
-Cancel and the timeout end the run without a save (``saves_browser``), and in every case ``runs/<run>/browser``, the
-profile directory, goes with the run (``BrowserSession.close``).
+"""A login session (kind ``browser``): Chromium on a browser identity's profile, which a person logs in
+through the live view.
 """
 
 from __future__ import annotations
@@ -27,12 +16,12 @@ from evo_agents.worker.runner.kind import RunKind
 if TYPE_CHECKING:
     from evo_agents.worker.runner.context import Run
 
-POLL = 1.0  # seconds between looks at the run's timeout and its stop
+POLL_SECONDS = 1.0
 
 
 class BrowserLoginRun(RunKind):
     traits = run_kinds.KINDS["browser"]
-    chat = True  # the owner's Save is the finish of the run (Run.request_finish)
+    chat = True
 
     def __init__(self, run: Run):
         self.run = run
@@ -59,7 +48,7 @@ class BrowserLoginRun(RunKind):
         while not run.finish_asked.is_set():
             run.check()
             with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(self.wait(), POLL)
+                await asyncio.wait_for(self.wait(), POLL_SECONDS)
         run.check()
         await run.agent.save_browser()
         if browser is None or not browser.profiles.sent:

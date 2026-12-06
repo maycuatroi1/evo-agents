@@ -1,51 +1,5 @@
-"""A chat run (kind ``chat``, ``ChatRun``, ``evo_agents.hub.chat_runs``): one turn of an agent mentioned in a group
-chat, which answers in the thread and may change code.
-
-The daemon takes the run's leases for the repos of its project it has a checkout of (the others it leaves out, saying
-so), checks it can read each, and makes the directory ``~/.evo/worker/worktrees/<project>-<run>`` with a writable
-worktree of each, on the run's branch ``chat/<id>`` (the id of the first run of the session), from origin's branch when
-the session pushed it already, else from origin's default branch; a run that goes on in the session of an earlier one
-adopts that run's directory, worktrees and session instead (``Conversation.adopt``). Such a run takes leases of its own
-too, but asks no origin before its agent starts: the fetch of each worktree's checkout it adopted, several at a time,
-is the check that git reads it (``BranchWork.fetch_adopted``), and only the push at its end asks git to push; a repo
-whose worktree is no longer here gets a new one, its origin asked first as on the first turn. A push origin refuses
-fails the run, whose error the hub says in the thread, and leaves the commit on the run's branch in the worktree, for
-the run that goes on in it to push; one origin declined by a rule of its own (a hook, a protected branch, a ruleset)
-fails it with cause push_declined, after which the hub goes on in the session at the next message of the thread, as
-after a run done (``chat_runs.goes_on``). The agent works in EVO_RUN_KIND
-``chat``, its turn's last message going to the hub as its reply in the thread (``conversation.post_last_message``);
-the messages people wrote to it in the thread while it worked start another turn in the same session
-(``chat_runs.REPLY_PROMPT``). When no message is left, the run ends: the daemon commits what the agent left in each
-worktree and pushes the run's branch of each repo whose commits the branch lacks on origin, never a default branch and
-never forced (``gitops.check_push``, kind ``chat``), tells the hub (POST /v1/worker/runs/{id}/chat/pulls), which opens
-the draft pull request and links it in the thread, and reports ``done``. A worktree the agent left on a branch of its
-own goes back to the run's branch first, moved on to the agent's commits when they hold every commit of it
-(``BranchWork.back_on_branch``); one whose work the run's branch cannot take without forcing gets the agent one more
-turn in its session to bring it there (``BranchWork.send_back``), and fails the run with cause branch_mismatch when it
-is still apart. Its agent may ask the owner decisions
-(``evo-agents worker ask``, category ``triage``) or wait for a time or an event (``evo-agents worker wait``, its
-watches refused by ``guards.waits``); a turn that ends with one open leaves the run ``waiting`` for the answers, the
-wait's wake or a message in the thread, as an author run does, and a run the hub parks keeps its session and worktrees for
-the run that resumes it. A run that asked none ends with its turn: the next turn of the session is another run. The
-worktrees stay on their branch for it, until the cleanup of old runs.
-
-The daemon's notes of the steps of the run's setup name the step each starts (``chat_runs.SETUP_FIELD``: claimed,
-checking, opening with the repo, starting, resuming in place of starting when the run goes on in the session of the
-attempt the hub lost (``Conversation.adopt_lost``, its agent told ``chat_runs.LOST_PROMPT``), and working once a repo
-the agent asked for is open), which the thread shows under the message the run took (``evo_agents.hub.server.chats.service.progress``).
-
-A daemon of ``runs.LAZY_CHAT_REPOS`` gets the first run of a session with the project's harness alone (or no repo),
-and its agent opens each other repo it needs with ``evo-agents worker repo open REPO`` (``chat_runs.OPEN_COMMAND``),
-which asks the daemon on the run's socket (``credentials.commands.ask_open``). The daemon does the rest, never the agent
-(``ChatRun.open_for_agent``): it asks the hub to add the repo to the run (POST /v1/worker/runs/{id}/chat/repos), takes
-the run's leases again so they cover it (``RunCredentials.add``), fetches its checkout with them and makes its
-worktree on the run's branch in the run's directory, as the first turn makes the others (``BranchWork.make_worktree``),
-notes it in the run's events and record, and answers the worktree's path, which the command prints. A repo open
-already answers its path again, without the hub. The daemon refuses a repo this worker has no checkout of before it
-asks the hub, the hub one the project does not list, and the command prints one ``error:`` line and exits 1. The agent
-opens repos only while its turns run. The push at the run's end takes the run's first repos and those opened, no
-other; the run that goes on in the session gets them all from the hub and adopts their worktrees, fetched as on any
-next turn.
+"""A chat run (kind ``chat``): one turn of an agent mentioned in a group chat, which answers in the thread
+and may change code.
 """
 
 from __future__ import annotations
@@ -77,7 +31,7 @@ if TYPE_CHECKING:
 class ChatRun(RunKind):
     traits = run_kinds.KINDS["chat"]
     chat = False
-    leaves_branch = False  # its worktrees stay on the run's branch: the next run of the session goes on in them
+    leaves_branch = False
 
     def __init__(self, run: Run):
         self.run = run
@@ -93,11 +47,11 @@ class ChatRun(RunKind):
             prompt_for=self.prompt_for,
         )
         self.branch = str(run.spec.get("branch") or chat_runs.branch_of(run.id))
-        self.work = BranchWork(run, self.directory, self.branch, CHAT)  # its worktrees and their push
-        self.last_said: str | None = None  # the agent's last reply in the thread
-        self.opening = asyncio.Lock()  # one repo opened at a time, and none while the turns end
-        self.opens = False  # the agent may open repos: from its first turn to the end of its last
-        run.credentials.opener = self.open_for_agent  # `evo-agents worker repo open` asks on the run's socket
+        self.work = BranchWork(run, self.directory, self.branch, CHAT)
+        self.last_said: str | None = None
+        self.opening = asyncio.Lock()
+        self.opens = False
+        run.credentials.opener = self.open_for_agent
 
     async def steps(self) -> None:
         try:
@@ -122,9 +76,9 @@ class ChatRun(RunKind):
             raise RunFailed("a chat run runs headless only")
         if not chat_runs.is_chat_branch(self.branch):
             raise RunFailed(f"a chat run works on a branch chat/<run>, not {self.branch}")
-        if resume_of is not None:  # the earlier run's directory, worktrees and session, when they are still here
+        if resume_of is not None:
             self.conversation.adopt()
-        elif await self.conversation.adopt_lost(cls):  # the lost attempt's session and worktrees, when still here
+        elif await self.conversation.adopt_lost(cls):
             run.note(
                 f"The worker restarted: the agent goes on in the session of run #{lost_of}, where it stopped.",
                 setup="resuming",
@@ -132,14 +86,13 @@ class ChatRun(RunKind):
         named = [entry.get("repo") for entry in repos]
         checked = f"{len(named)} repo(s): {', '.join(map(str, named))}" if named else "the run has no repo"
         run.note(f"Checking access of the run: {checked}.", setup="checking")
-        # the leases are the run's own, a run going on in a session too; a repo this worker lacks is cloned first
         await access.take_credentials(run, named, best_effort=True)
         run.check()
         held = self.work.held_repos(repos)
         names = [entry["repo"] for entry in held]
         await access.check(run, names, path=access.run_path(run), fetched=self.work.adopted(names))
         run.check()
-        await self.work.prepare(held)  # its notes of each repo's fetch say it opens that repo (BranchWork.setup)
+        await self.work.prepare(held)
         if self.conversation.goes_on_lost:
             run.note(f"The run's worktrees are ready: {run.runtime} goes on in its session.", setup="resuming")
         else:
@@ -148,9 +101,9 @@ class ChatRun(RunKind):
         try:
             prompt, session_id = await self.conversation.first_turn(await self.prompt())
             await self.conversation.turns(cls, prompt, session_id)
-            await self.work.send_back(self.conversation, cls)  # work left on a branch the push cannot take
+            await self.work.send_back(self.conversation, cls)
         finally:
-            self.opens = False  # no repo opens once the turns are over
+            self.opens = False
         async with self.opening:  # one being opened is made before the push takes the worktrees
             pass
         await self._push_and_end()
@@ -166,7 +119,7 @@ class ChatRun(RunKind):
         usage = run.outcome.usage if run.outcome else None
         try:
             diffstat = await self.work.push_repos()
-        except RunFailed as exc:  # its turns cost what they cost: the run's usage counts it
+        except RunFailed as exc:
             exc.fields.setdefault("usage", usage)
             raise
         await run.reports.end("done", diffstat=diffstat, summary=run.summary, usage=usage)
@@ -174,7 +127,7 @@ class ChatRun(RunKind):
     async def after_turn(self) -> list[dict]:
         run = self.run
         said, back = await post_reply(run)
-        if back is not None:  # the reply was not posted: a turn to write it again, whatever else came in
+        if back is not None:
             run.note("The hub sent the agent's reply back, to be written again shorter.")
             return [{"text": back, "send_back": True}, *await run.inbox.unread()]
         if said is not None:
@@ -238,7 +191,7 @@ class ChatRun(RunKind):
             with contextlib.suppress(gitops.GitError, OSError):
                 urls = await gitops.remote_urls(checkout)
         await run.credentials.add(name, urls)
-        if checkout is None:  # cloned through the leases the hub just took for it
+        if checkout is None:
             try:
                 await clones.ensure(run, [name])
             except RunFailed as exc:
@@ -261,7 +214,6 @@ class ChatRun(RunKind):
     async def _add_on_hub(self, name: str) -> str | None:
         run = self.run
         hard_stop = run.daemon.hard_stop
-        # a hard stop ends the asking: the owner asks again
         policy = replace(
             hub_retry(HARD_STOP_TRIES + 1), retry_on=lambda exc: isinstance(exc, Unreachable) and not hard_stop.is_set()
         )

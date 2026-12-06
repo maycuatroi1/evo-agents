@@ -1,27 +1,5 @@
-"""A replay run (kind ``replay``, ``ReplayRun``): one step of the project's history done again, once with the harness
-of the default branch (arm ``a``) and once with the harness of a change of the Curator (arm ``b``), to measure the
-change (``evo_agents.hub.curator.replay``).
-
-The claim names the task (its plan and step, repo, what, verify, commits, and its base commit once a replay read it),
-the change (its repo, branch, head and default branch) and the run's own key, which only this object holds. Once it
-holds its leases, the worker's preflight looks for the program of the step's verify on the PATH that command runs with,
-then it fetches the checkouts of the task's repo and of the change's, and reads (``replay_files``): the base commit,
-the first parent of the oldest of the step's commits; the default branch's tip and the change's head; and the files the
-change touches that are part of a harness, with every file of each skill among them. A task whose commits are not in
-the checkout, or a change that touches no such file, is refused to the hub with why, and the run ends done without an
-agent.
-
-Each arm then gets a new directory under the run's own (``a/``, ``b/``): a repository of the task's repo that holds its
-history up to the base commit and nothing after it, checked out there; the change's files as the arm's commit has them,
-committed on top when the change is in that repo, else in a folder named as the change's repo; and each skill the
-change touches, whole, under ``.claude/skills/`` of the directory, where the agent's runtime loads it. The agent, with
-the runtime and model of the charter's Builder, starts in a new session there on the step's prompt
-(``replay.replay_prompt``), with half the run's cost and agent time, and none of the hub's tools. When its turn is over
-(or stopped short, which the arm notes), the worker runs the step's verify in the repository as code it does not trust
-(``verify.run_untrusted``, as a judge run runs its checks), each path of the command into a developer's checkout of
-a repo of the project written as where that repo is here (``localized``), and posts the arm: passed when every command exited 0, the
-cost, turns, tool calls and failed ones, the largest context and the agent's time
-(POST /v1/worker/runs/{id}/replay, with the run's key). The run ends done with both arms' usage, pushing nothing.
+"""A replay run (kind ``replay``): one step of the project's history done again with the default branch's harness and
+with a Curator's change, to measure the change.
 """
 
 from __future__ import annotations
@@ -49,7 +27,7 @@ from evo_agents.worker.runner.verify import verify_event
 if TYPE_CHECKING:
     from evo_agents.worker.runner.context import Run
 
-SKILLS = ".claude/skills"  # under an arm's directory: where the agent's runtime loads a skill from (author.SKILLS_DIR)
+SKILLS = ".claude/skills"
 HARNESS_COMMIT = "The harness files this replay runs with"
 
 
@@ -79,9 +57,9 @@ class ArmFigures:
 class ReplayRun(RunKind):
     traits = run_kinds.KINDS["replay"]
     chat = False
-    watches = False  # its repositories are its own: the watchdog compares no protected path, only the caps
-    uploads_diff = False  # it changes nothing of the project
-    leaves_branch = False  # it checks out no branch of a checkout
+    watches = False
+    uploads_diff = False
+    leaves_branch = False
 
     def __init__(self, run: Run):
         self.run = run
@@ -92,13 +70,13 @@ class ReplayRun(RunKind):
         run.title = run.spec.get("title") or f"replay of {self.task.get('plan_id')}#{self.task.get('step_key')}"
         self.directory = RunDirectory(run)
         self.conversation = Conversation(run, self.directory, after_turn=self.no_more)
-        self.total = curator.budget_of(run.spec) or {}  # the run's caps, which the two arms share
+        self.total = curator.budget_of(run.spec) or {}
         self.env = gitops.without_hooks(run.daemon.env)
         self.usages: list = []
-        self.siblings: set[str] = set()  # the other repos of the project a verify read, fetched once
+        self.siblings: set[str] = set()
 
     async def no_more(self) -> list[dict]:
-        return []  # an arm's agent has one turn: nobody answers it
+        return []
 
     async def steps(self) -> None:
         run, task = self.run, self.task
@@ -271,7 +249,7 @@ class ReplayRun(RunKind):
         budget = self.arm_budget()
         if budget is not None:
             run.spec["budget"] = budget
-        run.watchdog.spent_usd = 0.0  # a new session, whose cost starts at nothing
+        run.watchdog.spent_usd = 0.0
         figures = ArmFigures()
         run.listeners.append(figures)
         prompt = replay.replay_prompt(run.project, task, folder=repository.name, harness_folder=harness_folder)

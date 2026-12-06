@@ -1,25 +1,5 @@
-"""The scope of a run's agent (Linux with a systemd user manager and cgroup v2; docs/workers.md, "Run scope").
-
-The agent of a run, and every process it starts, runs in a transient scope of the user's manager of its own,
-``evo-agents-run-<run>-<pid>.scope`` (the name ``selfupdate.detached`` gives the scopes of parked runs, so its tidying
-finds them too), in the slice of the daemon's service, with ``MemoryMax`` at the run's share of the room
-(``memory_max_mb``) and no swap. The daemon stays in its service: when a run's tests take more memory than the share,
-the kernel kills in that scope alone, and the daemon goes on sending heartbeats for the runs of the machine.
-
-What the kernel kills is a command of the agent (``worker.oom`` scores them above its CLI), and the agent goes on: its
-command ends with exit 137 and it can run it again smaller. That needs the scope's ``OOMPolicy=continue``
-(``Place.keeps_agent``, systemd OOM_POLICY_SINCE and later): with systemd's default ``stop`` the kill of one command
-stopped the whole scope, the agent's CLI with it, and failed the run (runs #17287 and #17487 of 2026-12-04 saw their
-command's exit 137, then died). The run ends ``failed`` with the cause ``out_of_memory`` (``oom_killed``) when its agent
-was killed: by systemd's stop where scopes take no ``OOMPolicy``, else when the agent failed after a kill in its scope.
-A run that is over on this worker (done, failed, cancelled, lost) stops its scopes (``stop``), so none of its processes
-lives on; a parked run keeps them, so the background jobs its wait is for go on.
-
-The agent joins the scope itself, before it runs anything: the daemon puts the busctl call that makes it in the
-agent's environment (VARIABLE, ``spec``), and the launcher of ``runtimes.common`` takes it out and makes the call with
-its own pid before it execs the runtime. A call that fails, or a machine without the conditions (macOS, no user
-manager over the daemon, no cgroup v2, no busctl or systemctl, the memory controller not delegated) leaves the agent
-in its process group as before. Standard library only.
+"""The systemd scope and memory limit of a run's agent (Linux with a user manager and cgroup v2; docs/workers.md,
+"Run scope").
 """
 
 from __future__ import annotations
@@ -37,24 +17,22 @@ from pathlib import Path
 
 from evo_agents.worker import platform as platforms
 
-VARIABLE = "EVO_RUN_SCOPE"  # the agent's environment: the call that puts it in its scope, which its launcher takes out
-SWITCH = "EVO_WORKER_RUN_SCOPE"  # "off" in the daemon's environment: no run gets a scope (the tests' daemons)
-MEMORY_VARIABLE = "EVO_WORKER_RUN_MEMORY_MB"  # wins over the share: the MemoryMax of every run's scope, 0 for none
-XDIST_VARIABLE = "PYTEST_XDIST_AUTO_NUM_WORKERS"  # the workers `pytest -n auto` starts (pytest-xdist)
-AGENT_ROOM_MB = 1536  # of a scope's MemoryMax, for the agent's CLI and a local Postgres beside its tests
-XDIST_WORKER_MB = 1536  # what one pytest-xdist worker of the hub's tests takes, about: three of them took 4682 MB
-# at most, one 2340 MB, in drift_check of run #17287's change (evo-worker-01, 2026-12-05)
+VARIABLE = "EVO_RUN_SCOPE"
+SWITCH = "EVO_WORKER_RUN_SCOPE"
+MEMORY_VARIABLE = "EVO_WORKER_RUN_MEMORY_MB"
+XDIST_VARIABLE = "PYTEST_XDIST_AUTO_NUM_WORKERS"
+AGENT_ROOM_MB = 1536
+XDIST_WORKER_MB = 1536
 CGROUP_ROOT = Path("/sys/fs/cgroup")
 PROC = Path("/proc")
 USER_MANAGER = re.compile(r"/user@\d+\.service/")
-WORKER_SERVICE = re.compile(r"evo-agents-worker(?:-[^/]+)?\.service")  # service.unit_name's
-DEFAULT_SLICE = "app.slice"  # of the user's manager, for a daemon in none of its slices
-RUN_MEMORY_MIN_MB = 4096  # never less, whatever the share, unless the ceiling is: the agent's CLI beside one typecheck
-# or test run (runs 4225, 4312, 4319 and 4320 of m1-msp, 2026-12-03 and 04, were killed at 1024 to 1638 MB)
+WORKER_SERVICE = re.compile(r"evo-agents-worker(?:-[^/]+)?\.service")
+DEFAULT_SLICE = "app.slice"
+RUN_MEMORY_MIN_MB = 4096
 OOM_POLICY_SINCE = 253  # the first systemd whose scopes take OOMPolicy (249 refuses it: "Unknown assignment")
 MB = 1024 * 1024
-CALL_TIMEOUT = 15.0  # seconds of a systemctl call
-PID = "{pid}"  # in the call: the launcher's pid, which is the agent's once it execs
+CALL_TIMEOUT_SECONDS = 15.0
+PID = "{pid}"
 
 
 def unit_pattern(run_id: int) -> str:
@@ -71,7 +49,7 @@ class Place:
     slice_dir: Path
     busctl: str
     systemctl: str
-    keeps_agent: bool = False  # its scopes take OOMPolicy=continue: a kill in one leaves the agent's CLI running
+    keeps_agent: bool = False
 
 
 def _read(path: Path) -> str | None:
@@ -95,7 +73,7 @@ def systemd_version(systemctl: str, path: str) -> int:
             [systemctl, "--version"],
             capture_output=True,
             text=True,
-            timeout=CALL_TIMEOUT,
+            timeout=CALL_TIMEOUT_SECONDS,
             env={"PATH": path},
             check=False,
         )
@@ -120,7 +98,7 @@ def place(
     if busctl is None or systemctl is None:
         return None
     if not env.get("XDG_RUNTIME_DIR") and not env.get("DBUS_SESSION_BUS_ADDRESS"):
-        return None  # busctl --user finds no bus of the user's manager
+        return None
     directory = cgroups / own.lstrip("/")
     parent = directory.parent
     if parent.name.endswith(".slice") and USER_MANAGER.search(f"/{parent.relative_to(cgroups)}/"):
@@ -131,7 +109,7 @@ def place(
             manager = manager.parent
         slice_name, slice_dir = DEFAULT_SLICE, manager / DEFAULT_SLICE
     if "memory" not in (_read(slice_dir / "cgroup.controllers") or "").split():
-        return None  # the user's manager has not the memory controller: a scope would hold no limit
+        return None
     keeps_agent = systemd_version(systemctl, path) >= OOM_POLICY_SINCE
     return Place(slice_name, slice_dir, busctl, systemctl, keeps_agent)
 
@@ -217,9 +195,7 @@ def spec(found: Place | None, run_id: int, limit_mb: int | None) -> dict[str, st
     return {VARIABLE: json.dumps({"unit": unit_name(run_id, PID), "argv": call(found, run_id, limit_mb)})}
 
 
-# What the launcher runs, before it execs the runtime: VARIABLE taken out of its environment, the call made with its
-# pid, and a wait (2 s at most) until /proc/self/cgroup names the scope, so nothing it starts stays outside. Any
-# failure leaves the runtime where it was. Kept to the standard library, for ``python -I``.
+# standard library only, for `python -I`
 JOIN = (
     "spec = os.environ.pop('" + VARIABLE + "', '')\n"
     "if spec:\n"
@@ -251,7 +227,7 @@ def _systemctl(found: Place, env: Mapping[str, str], *args: str, run: Runner = s
             [found.systemctl, "--user", *args],
             capture_output=True,
             text=True,
-            timeout=CALL_TIMEOUT,
+            timeout=CALL_TIMEOUT_SECONDS,
             env=dict(env),
             check=False,
         )

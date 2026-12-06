@@ -1,13 +1,5 @@
-"""The Python environment of each worktree of a plan run or a run of one step whose repo asks for one
-(``evo_agents.worker.venvs``): made once the worktrees are, before the agent starts, and made again before the daemon
-runs a step's verify.
-
-Each repo that asks gets ``uv sync --frozen`` (and its requirement files) in its worktree, one repo after the other,
-in the run's time; its ``.venv/bin`` goes first on the PATH of the agent and of the commands the daemon runs for the
-run (``Agent.env``), in the run's order of its repos, and in the run's record (``venvs``, repo -> that directory), where
-``evo-agents worker step`` reads it. A repo whose settings are not read, or whose environment is not made, fails the
-run before the agent starts with cause environment; uv not on the run's PATH fails it with cause missing_tool. A run
-whose agent runs in a container gets no environment of the host: the run's log says so.
+"""The Python environment of each worktree whose repo asks for one, made before the agent starts and before a step's
+verify.
 """
 
 from __future__ import annotations
@@ -25,7 +17,7 @@ from evo_agents.worker.runner.common import RunFailed
 if TYPE_CHECKING:
     from evo_agents.worker.runner.context import Run
 
-OUTPUT_CHARS = 1500  # the end of a failed command's output in the run's error
+OUTPUT_CHARS = 1500
 
 
 async def prepare(run: Run, worktrees: list[tuple[str, Path]]) -> None:
@@ -86,5 +78,5 @@ async def make(run: Run, name: str, worktree: Path, want: venvs.Wanted, then: st
 def _in_container(run: Run) -> bool:
     try:
         return bool(run.agent.environment.container)
-    except ValueError:  # an environment this worker does not read: the preflight failed the run already
+    except ValueError:
         return False

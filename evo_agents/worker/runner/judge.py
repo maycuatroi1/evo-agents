@@ -1,45 +1,5 @@
-"""A judge run (kind ``judge``, ``JudgeRun``): the Curator's Judge of one change, or the Judge of a merge request of
-the hub's merge queue on GitLab, whose claim names no change (``merge_gate.judges_merge_request``): it reads its inputs
-from GET /v1/worker/runs/{id}/merge-judge and posts its verdict, with what the Judge said of each dimension
-(``merge_gate.dimensions_from_message``), the findings it raised and its marks of earlier ones
-(``merge_gate.findings_from_message``), to POST /v1/worker/runs/{id}/merge-verdict, the rest as below.
-
-Once it holds its leases, the worker reads the plan's verify commands and the project's hidden checks from the hub
-(GET /v1/worker/runs/{id}/judge with the run's own key, which the claim handed the daemon and only its memory holds;
-the checks are held in memory, never written to a file, an event or a log line), and its preflight looks for the
-program of each on PATH: one missing fails the run with missing_tool and no verdict, a hidden check named by its
-number alone, so the hub has the change judged again. Its worktree is detached at the commit it judges (the pull
-request's head, else the tip of the change's branch on origin), made and read with no hook of the checkout; the worker
-reads the diff from the merge base with origin's default branch before any code of the change runs, finds the signs
-of score hacking in it (``evo_agents.hub.diff_signs.hack_signs``; a diff longer than the worker reads is a sign too),
-and runs the hidden checks, then the verify commands, in the worktree as code it does not trust
-(``evo_agents.worker.untrusted``): each one on the standard input of ``/bin/sh -s``, in a session of its own, with an
-environment that holds neither the worker's home nor the run's id nor a credential, the worktree put back at the
-commit judged before it, and every process it left killed after it. For a change of knowledge.yaml the inputs name
-(``knowledge``), it then runs harness validate and a trial sync of each source the change edits
-(``evo_agents.worker.runner.judge_knowledge``), their results among the verify results. It then starts the Judge's
-agent, unless a sign
-already fails the change, on the worktree put back again, the hub's prompt and what it ran (exit codes alone for the
-hidden checks). The agent's verdict is the JSON object that ends its last message (``judge.verdict_from_message``),
-which reaches the worker from the agent's own output: no file the code under test could write.
-
-A sign fails the change unjudged, except for a merge check, and for a merge request of the queue whose claim says an
-admin passed gate 3 at the head judged (``signs_passed``, ``evo_agents.hub.server.merge.service.passes.covers``): there the
-Judge's agent starts and weighs each sign against the plan (``judge.WEIGH_SIGNS``), and the verdict says so
-(``signs_weighed``).
-
-For a merge check, each check that failed on the merge result runs again on origin's base branch alone (``on_base``):
-its exit code there goes with its result (``base_exit_code``), and the Judge reads that a check the base fails too is
-not the change's. The hub then holds such a failure for its triage (``evo_agents.hub.merge.infra``) instead of handing
-it to the plan run, which cannot fix the base. A verify the base fails too runs once more on the pull request's head
-alone (``head_exit_code``): one that fails there as well is one the pull request does not change, which the hub skips.
-
-Once a verdict exists and no sign fails the change, the run also does the security pass (``run_security_pass``,
-``evo_agents.hub.security_pass``): a find turn and one false-positive filter turn per finding, each a new session of the
-agent that never sees the Builder's transcript, whose outcome (the dimension ``security``, its findings with path and
-line, the turns and their cost) is posted with the verdict. The worker posts the
-verdict with the run's key and the paths the diff touches (POST /v1/worker/runs/{id}/verdict) and ends the run done,
-committing and pushing nothing.
+"""A judge run (kind ``judge``): the Curator's Judge of one change, or the Judge of a merge request of the hub's merge
+queue.
 """
 
 from __future__ import annotations
@@ -72,12 +32,11 @@ from evo_agents.worker.runner.verify import verify_event
 if TYPE_CHECKING:
     from evo_agents.worker.runner.context import Run
 
-# The merge of the base into the head in the object store alone; git before 2.38 (Ubuntu 22.04 ships 2.34) has no
-# --write-tree and answers USAGE with its usage text, so the merge is then made in a worktree of its own.
-VERDICT_TRIES = 6  # calls of the hub it answers 5xx, 429 or nothing to (inputs, verdict), before the run fails
-MERGE_CHECK_ENV = "EVO_JUDGE_MERGE_CHECK"  # set to 1 for the checks of a merge check
-VERDICT_FIRST_DELAY = 5.0  # seconds before the second post, doubling
-VERDICT_MOST_DELAY = 60.0  # seconds between two posts at most
+VERDICT_TRIES = 6
+MERGE_CHECK_ENV = "EVO_JUDGE_MERGE_CHECK"
+VERDICT_FIRST_DELAY = 5.0
+VERDICT_MOST_DELAY = 60.0
+# git before 2.38 has no merge-tree --write-tree: the merge is then made in a worktree of its own
 WRITE_TREE = ("merge-tree", "--write-tree", "--name-only", "--no-messages")
 USAGE = 129
 IDENTITY = {
@@ -109,39 +68,35 @@ async def merge_in_worktree(checkout: Path, target: str, head: str, env: dict[st
 class JudgeRun(RunKind):
     traits = run_kinds.KINDS["judge"]
     chat = False
-    uploads_diff = False  # it changes nothing
+    uploads_diff = False
 
     def __init__(self, run: Run):
         self.run = run
         change = run.curator or {}
-        self.merge = merge_gate.judges_merge_request(change)  # a merge request of the hub's merge queue
+        self.merge = merge_gate.judges_merge_request(change)
         judged = f"merge request {change.get('pr_url')}" if self.merge else f"change #{change.get('change_id')}"
         run.title = run.spec.get("title") or f"judge of {judged}"
         self.directory = RunDirectory(run)
         self.conversation = Conversation(run, self.directory)
         self.head: str | None = None
         self.merge_base: str | None = None
-        self.evolvable: list[str] = []  # the charter's evolve.evolvable_paths: no protected_path sign for these
-        self.merge_result = bool(change.get("merge_result"))  # a merge check's: the checks run on head and base merged
-        # A merge request of the queue whose gate 3 an admin passed at the head judged (``merge.service.passes.covers``).
+        self.evolvable: list[str] = []
+        self.merge_result = bool(change.get("merge_result"))
         self.signs_passed = self.merge and bool(change.get("signs_passed"))
-        # A merge check's Judge weighs the signs against the plan rather than the signs failing the change unjudged:
-        # run #1673 failed pull request #462 on the golden contract additions its plan's criterion a7 asked for. So does
-        # the queue's once an admin passed gate 3: before, its run failed the merge request unjudged after the pass.
         self.weighs_signs = self.merge_result or self.signs_passed
-        self.tested: str | None = None  # the commit the checks run at: the head, or its merge with the base
-        self.at: str | None = None  # the commit ``restore`` put the worktree at last, which the watchdog compares with
-        self.moving = False  # while ``restore`` moves the worktree, which the watchdog then leaves alone
-        self.conflicts: list[str] | None = None  # where merging the base into the head conflicts
-        self.base_tip: str | None = None  # a merge check's: origin's base branch, which a failed check runs on again
+        self.tested: str | None = None
+        self.at: str | None = None
+        self.moving = False
+        self.conflicts: list[str] | None = None
+        self.base_tip: str | None = None
         self.base_branch: str | None = None
-        self.git_dir: str | None = None  # the worktree's git directory, as it was made
-        self.dimensions: dict | None = None  # what the Judge of a merge request said of each dimension
-        self.findings: list[dict] = []  # what it found wrong
-        self.prior: dict[str, dict] = {}  # its marks of the findings of earlier rounds
-        self.usage: dict | None = None  # the Judge's turns and the security pass's, added up
-        self.wanted: venvs.Wanted | None = None  # the Python environment the change's repo asks of its worktree
-        self.uv: str | None = None  # the uv that makes it
+        self.git_dir: str | None = None
+        self.dimensions: dict | None = None
+        self.findings: list[dict] = []
+        self.prior: dict[str, dict] = {}
+        self.usage: dict | None = None
+        self.wanted: venvs.Wanted | None = None
+        self.uv: str | None = None
 
     async def steps(self) -> None:
         run, change = self.run, self.run.curator or {}
@@ -178,7 +133,7 @@ class JudgeRun(RunKind):
         run.check()
         await self.prepare(name, change)
         run.check()
-        if self.conflicts is not None:  # a merge check whose head needs a rebase: nothing to run
+        if self.conflicts is not None:
             hidden.clear()
             inputs.clear()
             await self.post(self.conflict_body())
@@ -188,11 +143,11 @@ class JudgeRun(RunKind):
         self.environment(name, workspace.worktree)
         results = await self.run_hidden(workspace.worktree, hidden)
         await self.on_base(workspace.worktree, results, hidden, hidden=True)
-        hidden.clear()  # the commands go: only their exit codes stay
+        hidden.clear()
         inputs.clear()
         checks = await self.run_checks(workspace.worktree, verify_commands)
         await self.on_base(workspace.worktree, checks, verify_commands)
-        if knowledge is not None:  # a change of knowledge.yaml: harness validate, a trial sync of each source
+        if knowledge is not None:
             checks += await judge_knowledge.run_checks(self, workspace.worktree, knowledge)
         verdict, reasons = await self.ask_judge(cls, workspace.worktree, checks, results, signs)
         self.usage = run.outcome.usage if run.outcome else None
@@ -477,13 +432,11 @@ class JudgeRun(RunKind):
 
     async def run_untrusted(self, command: str, cwd: Path, at: str | None = None) -> tuple[int, str]:
         await self.restore(cwd, at or self.tested)
-        # MERGE_CHECK_ENV tells a check it runs for a merge check, whose Judge weighs changed tests against the plan:
-        # a charter's check of the old tests skips there (they fail on expectations a plan changes on purpose).
+        # a charter's check of the old tests skips in a merge check, whose Judge weighs changed tests against the plan
         marked = {MERGE_CHECK_ENV: "1"} if self.merge_result else {}
         if self.wanted is None or self.uv is None:
             return await verify.run_untrusted(self.run, command, cwd, extra_env=marked or None)
-        # UV_VENV_CLEAR: a check that makes .venv itself replaces the one made here; `uv venv` refuses an existing
-        # one with exit 2, which failed two hidden checks of every pull request from 2026-11-04.
+        # `uv venv` refuses an existing .venv with exit 2 unless UV_VENV_CLEAR is set
         env = {"PATH": venvs.front(self.run_path(), [str(venvs.bin_dir(cwd))]), "UV_VENV_CLEAR": "1", **marked}
         for making in self.wanted.commands(self.uv):
             code, output = await verify.run_untrusted(

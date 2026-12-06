@@ -1,21 +1,5 @@
-"""Who a run's commits name: the agent as author, the person at the origin of the run as co-author.
-
-A chat run, under any profile, and a run under a profile that is not its project's default (the claim's
-``own_home``) are the agent's work: the commits of such a run name the profile as their author, its name with the email
-``<handle>@<host of the hub>`` (``agent_author``). The committer stays this machine's git identity. The commit the
-daemon makes of what the agent left (``push.commit``) carries the trailer ``Co-authored-by: <login>
-<<github_id>+<login>@users.noreply.github.com>`` of the person who dispatched the run (the claim's ``origin``;
-``co_author_trailer``), and the agent's own commits in the run take the same author from GIT_AUTHOR_NAME and
-GIT_AUTHOR_EMAIL in its environment (``author_env``). Any other run under the project's default profile, a run without
-a profile and a run whose claim has none of this commit as before: no author, no trailer, no variable. The daemon never
-rewrites a commit that is already there.
-
-Every commit of a run with a principal or an agent (plan autonomy-levels, criterion a10) also carries the trailers
-``Evo-Principal: <login>`` (the principal of the claim's autonomy card) and ``Evo-Agent: <handle>`` (the claim's
-profile), never a runtime or a model (``run_trailers``): the daemon's commit in its message, the agent's own commits
-through the ``commit-msg`` hook of a directory of hooks the run's git configuration names (``trailer_hooks``). That hook
-adds them only to a commit of a checkout under the run's work tree, and every hook of the directory then runs the
-checkout's own one, as git would have.
+"""Who a run's commits name: the agent as author, the person who dispatched the run as co-author, and the
+run's trailers.
 """
 
 from __future__ import annotations
@@ -28,8 +12,7 @@ from urllib.parse import urlsplit
 
 NOREPLY = "users.noreply.github.com"
 PRINCIPAL_TRAILER, AGENT_TRAILER = "Evo-Principal", "Evo-Agent"
-_UNSAFE = re.compile(r"[^A-Za-z0-9._@-]")  # a login or a handle keeps to these; anything else is dropped
-# The client hooks git runs; each one of the run's directory runs the checkout's own hook of that name.
+_UNSAFE = re.compile(r"[^A-Za-z0-9._@-]")
 HOOK_NAMES = (
     "applypatch-msg",
     "pre-applypatch",

@@ -1,18 +1,4 @@
-"""A run on this worker: what every kind of run shares (``Run``), and what a kind brings to it (``kind.RunKind``).
-
-The daemon holds a ``Run`` for each run it claimed. The run's kind (``kinds.KINDS``: step, plan, review, judge, author,
-chat, task, replay, history and the rest) is a ``RunKind`` the Run composes, never a subclass of the Run: it gets the Run in its constructor and works through the
-parts the Run holds, which every kind shares: its log (``event``, ``note``) and the events on their way to the hub
-(``sender``), its leases (``credentials``), its agent (``agent``), the owner's messages (``inbox``), its reports
-(``reports``) and its budget (``watchdog``). The git, the preflight, the verify commands and the commit are functions of
-the modules ``origin``, ``access``, ``verify`` and ``push``, which take the Run.
-
-A hub that does not answer holds nothing up: events wait in the spool and each report is sent again with the backoff
-until the hub answers, or says the run is no longer this worker's. A cancel, the run's timeout (counted from the
-agent's start), or the hub no longer holding the run for this worker stop it (``Stopped``); a check that does not
-pass fails it (``RunFailed``); both end it with a report (``transitions.stop_ending``, ``transitions.failure_ending``).
-Once it is over here, its leases go back, its events are sent, and its worktrees leave the plan's branches.
-"""
+"""A run on this worker: what every kind of run shares (``Run``), and what a kind brings to it (``kind.RunKind``)."""
 
 from __future__ import annotations
 
@@ -37,8 +23,8 @@ from evo_agents.worker.runner.common import RunFailed, RunGone, Stopped, log, no
 from evo_agents.worker.runner.inbox import Inbox
 from evo_agents.worker.runner.kind import RunKind
 from evo_agents.worker.runner.kinds import kind_class
-from evo_agents.worker.runner.outputs import CLOSE_GRACE, Outputs
-from evo_agents.worker.runner.reports import LOG_LIMIT, Reports
+from evo_agents.worker.runner.outputs import CLOSE_GRACE_SECONDS, Outputs
+from evo_agents.worker.runner.reports import LOG_LIMIT_BYTES, Reports
 from evo_agents.worker.runner.sender import Sender
 from evo_agents.worker.runner.transitions import failure_ending, run_record, stop_ending
 from evo_agents.worker.runner.watchdog import Watchdog
@@ -47,7 +33,7 @@ from evo_agents.worker.spool import Spool, encode_event
 if TYPE_CHECKING:
     from evo_agents.worker.runner.host import RunHost
 
-SENDER_GRACE = 30.0  # seconds the events left have to reach the hub once the run is over here
+SENDER_GRACE_SECONDS = 30.0
 
 
 def _own_keys(curator: dict | None) -> tuple[str | None, str | None, str | None, str | None]:
@@ -80,50 +66,44 @@ class Run:
         self.mode = spec.get("mode") or "headless"
         self.approval = spec.get("approval") or "review"
         self.timeout_s = int(spec.get("timeout_min") or 60) * 60
-        self.title = ""  # its kind names it
+        self.title = ""
         self.state = "leased"
         self.ended = False
-        self.end_pending = False  # ended here on its own deadline: the report that ends it waits in the spool
+        self.end_pending = False
         self.stop_reason: str | None = None
         self.stop_event = asyncio.Event()
         self.loop = asyncio.get_running_loop()
-        self.deadline = self.loop.time() + self.timeout_s  # from the claim until the agent starts, then from there
-        self.agent_started = False  # the agent (headless or in a terminal) has started once: the timeout counts
-        self.waiting_since: float | None = None  # the run waits for its owner's answer: its agent time stands still
-        self.park_asked = asyncio.Event()  # the hub parked a run of a kind that parks, or a new run resumes it
+        self.deadline = self.loop.time() + self.timeout_s
+        self.agent_started = False
+        self.waiting_since: float | None = None
+        self.park_asked = asyncio.Event()
         self.parked = False
-        self.inbox_arrived = asyncio.Event()  # the heartbeat counted messages of the owner in the inbox
-        # the owner ended the chat of an author run, or chose an option of a decision that ends the run: end it done
-        # after the turn
+        self.inbox_arrived = asyncio.Event()
         self.finish_asked = asyncio.Event()
-        self.open_decisions = 0  # the run's decisions still open, as the last heartbeat counted them
-        self.worktree: Path | None = None  # the agent's directory
-        self.venvs: dict[str, Path] = {}  # repo -> its worktree, whose .venv the worker made (runner.venv)
+        self.open_decisions = 0
+        self.worktree: Path | None = None
+        self.venvs: dict[str, Path] = {}
         self.verify: list[dict] = []
         self.summary: str | None = None
-        self.proofs: list[dict] | None = None  # a run of one step's proof of each criterion its step names
+        self.proofs: list[dict] | None = None
         self.outcome: Outcome | None = None
-        self.curator: dict | None = _curator_of(spec)  # a run of the Curator: its role
-        # A judge run's, a replay run's, a history run's, a probe run's and an evolve run's own key: in this object
-        # alone, out of the spec its adapter and records see.
+        self.curator: dict | None = _curator_of(spec)
+        # the runs' own keys live in this object alone, out of the spec its adapter and records see
         self.judge_key, self.replay_key, self.history_key, self.probe_key, self.evolve_key = (
             *_own_keys(self.curator),
             _evolve_key(spec, self.curator),
         )
-        self.listeners: list = []  # what a kind counts of its agent's events: each called with (kind, body)
+        self.listeners: list = []
         self.unsupported_noted: set[str] = set()
         self._background: set[asyncio.Task] = set()
-        self.spool_failed = 0  # events the spool could not write (OSError: a full disk)
+        self.spool_failed = 0
         home = daemon.home
         home.run_dir(self.id).mkdir(mode=0o700, parents=True, exist_ok=True)
         self.log_path, self.log_bytes = home.run_dir(self.id) / "events.jsonl", 0
         self.spool = Spool(home.spool_dir, self.id, daemon.budget)
-        # what ~/.ssh holds as the run starts: a private key it adds goes out of the way when it is over (run_keys)
         self.ssh_before = run_keys.Snapshot.taken(home.run_dir(self.id), run_keys.ssh_dir(daemon.env))
         self.sender = Sender(daemon, self.spool)
         self.watchdog = Watchdog(self, curator.budget_of(spec) or {})
-        # A run of the Curator, and a release run, whose agent never holds a push credential: only the daemon's own git
-        # gets the run's leases (credentials.RunCredentials.guarded).
         self.credentials = RunCredentials(
             self.id,
             home,
@@ -139,20 +119,20 @@ class Run:
 
     def event(self, kind: str, body: dict, at: datetime | None = None) -> None:
         at = at or now()
-        self.watchdog.saw(kind, body)  # the session's running cost, for the watchdog of a run of the Curator
+        self.watchdog.saw(kind, body)
         for listen in self.listeners:
             listen(kind, body)
         body = credentials.redact(body)
         try:
             seq = self.spool.append(kind, body, at)
-        except OSError as exc:  # a full disk: the event is lost, and the run, its reports and its teardown go on
+        except OSError as exc:
             seq = None
             if not self.spool_failed:
                 log.error("an event of the run could not be spooled", extra={"run_id": self.id, "error": str(exc)})
             self.spool_failed += 1
         if seq is not None:
             self.sender.poke()
-        if self.log_bytes < LOG_LIMIT:
+        if self.log_bytes < LOG_LIMIT_BYTES:
             line = encode_event(seq or 0, kind, body, at)
             with contextlib.suppress(OSError), open(self.log_path, "ab") as handle:
                 handle.write(line)
@@ -172,7 +152,7 @@ class Run:
         if self.stop_reason is None:
             self.stop_reason = reason
             log.info("run asked to stop", extra={"run_id": self.id, "reason": reason})
-            if reason in deadline.STOP_REASONS:  # the hub let go of it or cancelled it: its `worker step` verify too
+            if reason in deadline.STOP_REASONS:
                 self.spawn(self._stop_verify_jobs())
         self.stop_event.set()
 
@@ -314,15 +294,13 @@ class Run:
         for task in list(self._background):
             task.cancel()
         await self._part("the run's web terminal was not closed", self.agent.terminal.close_web)
-        # its Chromium ends writing its profile, then goes with runs/<run>/browser
         await self._part("the run's browser was not closed", self.agent.close_browser)
-        await self._part(  # its text redacted with the leases
+        await self._part(
             "the run's outputs were not closed",
-            functools.partial(self.outputs.close, 0 if self.daemon.hard_stop.is_set() else CLOSE_GRACE),
+            functools.partial(self.outputs.close, 0 if self.daemon.hard_stop.is_set() else CLOSE_GRACE_SECONDS),
         )
         await self._part("the run's ssh keys were not moved out of ~/.ssh", self._move_keys)
         await self._part("the run's scope was not stopped", self._stop_scope)
-        # A run ended on its local deadline tries the hub once: what it did not take goes with deliver_later.
         tries = {"tries": 1} if self.end_pending else {}
         await self._part(
             "the run's leases were not given back",
@@ -331,7 +309,7 @@ class Run:
         self.sender.close()
         if not self.daemon.hard_stop.is_set() and not self.end_pending:
             with contextlib.suppress(asyncio.TimeoutError):
-                await asyncio.wait_for(asyncio.shield(sender), SENDER_GRACE)
+                await asyncio.wait_for(asyncio.shield(sender), SENDER_GRACE_SECONDS)
         if not sender.done():
             sender.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -341,11 +319,9 @@ class Run:
         elif self.sender.settled:
             with contextlib.suppress(OSError):
                 self.spool.remove()
-        # A verify job of `worker step` that still runs goes with the run (verify_jobs).
         with contextlib.suppress(OSError):
             await asyncio.to_thread(verify_jobs.stop_all, self.daemon.home.run_dir(self.id) / verify_jobs.JOBS_DIR)
-        # The agent is over: before the run counts as ended here, so a daemon that dies in between leaves an
-        # abandoned run rather than an orphan whose worktree the next one would remove.
+        # removed before the run counts as ended: a daemon dying in between leaves an abandoned run, not an orphan
         with contextlib.suppress(OSError):
             self.daemon.home.remove_agent(self.id)
         self.record["finished_at"] = now().isoformat()

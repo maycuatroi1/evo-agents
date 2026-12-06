@@ -1,28 +1,4 @@
-"""The work of a run on one branch of every repo of its project, which a chat run (``chat``) and a task run (``task``)
-share: a writable worktree of each repo its worker has a checkout of, in the run's directory, on the run's branch
-(``chat/<id>`` or ``task/<id>``), from origin's branch when it was pushed already, else from origin's default branch,
-or the worktrees of the chat run before it in its session, adopted as they are and their checkouts fetched;
-and at the run's end, what the agent left committed in each and the run's branch pushed of each repo whose commits the
-branch lacks on origin, never a default branch and never forced (``gitops.check_push``, by the run's kind), with the
-hub told of each push (POST /v1/worker/runs/{id}/<kind>/pulls) and the branch it was made from (``base``,
-``pull_base.pick``), which the hub opens the draft pull request into.
-
-An agent may leave a worktree on a branch of its own (``git checkout -b``) or a detached HEAD. The push takes that work
-on the run's branch, never under the agent's name for it, so the hub opens its draft pull request as for any push, and a
-default branch is never pushed: when HEAD holds every commit of the run's branch (a branch made off it, or off the
-default branch its pull request was merged into), the run's branch moves on to HEAD and the worktree goes back on it;
-when HEAD holds no commit origin lacks, the worktree goes back to the run's branch as it is. Work the run's branch
-cannot take without forcing (HEAD lacks one of its commits) gets the agent one more turn in its session, naming each
-such worktree (``send_back``), and fails the run with cause branch_mismatch when it is still apart at the push; its
-commits stay in the worktree, for the run that goes on in the session.
-
-A task run may work in one repo on a branch its task names (``named``, from the run's repos), which is no default
-branch: that branch from origin when origin has it, else from the default branch, pushed back to it, never forced
-(``gitops.check_push`` takes it as ``named_branch``). Its task may also name a base for each repo (``bases``, from the
-run's repos, one entry each, so repos of one run may start from different branches): the branch of origin that repo's
-worktree starts from instead of the default branch, when origin does not have the run's branch yet; a repo whose
-origin lacks its base fails the run.
-"""
+"""The work of a chat or task run on one branch of every repo of its project, and its push at the run's end."""
 
 from __future__ import annotations
 
@@ -43,7 +19,6 @@ if TYPE_CHECKING:
     from evo_agents.worker.runner.directory import RunDirectory
 
 NOTHING = {"files": 0, "insertions": 0, "deletions": 0}
-# The turn of an agent whose turns left work on a branch the push cannot take (``BranchWork.send_back``)
 BRANCH_BACK_PROMPT = (
     "Your turns left work on a branch the worker does not push. At the run's end it commits what you left in each "
     "worktree and pushes the run's branch alone, never forced; a branch of your own that holds every commit of the "
@@ -68,10 +43,10 @@ CHAT = Kind("chat", "chat/pulls", "in the thread", "mention the agent again")
 
 @dataclass(frozen=True)
 class Apart:
-    head: str | None  # the commit HEAD names
-    tip: str | None  # the commit the run's branch names, None when the agent deleted it
-    work: bool  # HEAD holds a commit origin lacks (or git cannot tell)
-    carries: bool  # HEAD holds every commit of the run's branch, which can move on to it
+    head: str | None
+    tip: str | None
+    work: bool
+    carries: bool
 
 
 async def _apart(path: Path, local: str) -> Apart:
@@ -103,11 +78,10 @@ class BranchWork:
         self.directory = directory
         self.branch = branch
         self.kind = kind
-        self.named = dict(named or {})  # repo -> the branch the run's task names for it, instead of ``branch``
-        self.bases = dict(bases or {})  # repo -> the branch of origin its worktree starts from, instead of the default
-        self.left_out: list[str] = []  # repos of the run this worker has no checkout of
-        self.no_origin: list[str] = []  # repos of the run the project lists no origin for
-        # the step of the setup a fetch's note starts: the thread of a chat run shows the repo it opens
+        self.named = dict(named or {})
+        self.bases = dict(bases or {})
+        self.left_out: list[str] = []
+        self.no_origin: list[str] = []
         self.setup = "opening" if kind.name == CHAT.name else None
 
     def held_repos(self, repos: list[dict]) -> list[dict]:
@@ -222,7 +196,7 @@ class BranchWork:
         if head_branch != workspace.local_branch and not await self.back_on_branch(name, workspace, head_branch):
             return dict(NOTHING)
         if await gitops.rev(path, "HEAD") == workspace.base:
-            return dict(NOTHING)  # the agent changed nothing in this repo
+            return dict(NOTHING)
         run.check()
 
         async def pushed_branch() -> gitops.Pushed:
@@ -257,7 +231,7 @@ class BranchWork:
         run, path, local = self.run, workspace.worktree, workspace.local_branch
         where = head_branch or "a detached HEAD"
         apart = await _apart(path, local)
-        head, tip = apart.head, apart.tip  # both named when it carries
+        head, tip = apart.head, apart.tip
         if apart.work and apart.carries and head and tip:
             try:
                 message = f"run #{run.id}: the agent's commits on {where}"
@@ -278,7 +252,7 @@ class BranchWork:
                 cause="branch_mismatch",
             )
         if apart.tip is None or not await gitops.unpushed(path, rev=gitops.branch_ref(local)):
-            run.note(f"{name} is left on {where} with no commit origin lacks.")  # a review of a pull request
+            run.note(f"{name} is left on {where} with no commit origin lacks.")
             return False
         try:
             await gitops.RunGit(path).arun("checkout", "--quiet", local)

@@ -1,36 +1,4 @@
-"""A run of one step (kind ``step``, ``StepRun``), from the claim to its last report.
-
-1. ``leased``: the daemon takes the run's leases (``credentials``), so its git and its agent use them, then checks what
-   the run needs before it fetches anything (``access.check``, ``preflight``): the project lists an origin for the
-   repo, git reads it and pushes to it with what the run holds, and each program the step's verify calls is on the
-   run's PATH; a check that does not pass fails the run before the agent starts, with its cause (the report's
-   ``failure_cause``: origin, credentials or missing_tool). It then fetches origin in the checkout of the run's repo
-   and makes a worktree under ``~/.evo/worker/worktrees/<project>-<run>``, on the plan's branch for the repo
-   (``origin``: from ``origin/<branch>`` when the remote has it, on ``evo-run/<run>`` when that branch is checked out
-   elsewhere or has commits here that the start lacks, the push still going to the plan's branch). A plan without a
-   branch for the repo, or whose branch is the default branch (the remote's HEAD, the hub's default_branch, main or
-   master), fails the run before the agent starts: the daemon never pushes the default branch. A repo that asks for
-   a Python environment gets it in the worktree (``venv``), its ``.venv/bin`` first on the agent's PATH.
-2. ``running``: the runtime's adapter starts the agent on the run's prompt; its events go to the spool and on to
-   the hub. The owner's messages reach the agent through ``send``; a cancel, the run's timeout (counted from the
-   agent's start), or the hub no longer holding the run for this worker interrupt it. ``interactive``: after a
-   takeover, or from the start in interactive mode, a person drives the agent's session in its runtime's terminal UI
-   in tmux (``terminal``), and a handback, or the person leaving the UI, lets a new adapter go on headless in the
-   same session (``running`` again).
-3. ``verifying``: the agent wrote ``.evo-run/result.json``; the daemon makes the worktree's Python environment
-   again when the repo asks for one, then runs each of its ``verify_commands`` again in the worktree (``verify``). A command that exits other than 0 fails the run, and nothing is pushed: the work stays
-   in the worktree.
-4. The daemon commits what the agent left uncommitted (``push.commit``); refuses to push a detached HEAD or a branch
-   the agent switched to, pushes the plan's branch to origin (never forced, never merged), and reports ``done``
-   (approval ``auto``) or ``review`` with the commit, the diffstat, the verify results, the agent's summary and usage.
-   Every event is sent before that report.
-5. After the last report the log (the run's events) and the diff are uploaded as blobs when the hub has a blob store,
-   and the worktree leaves the plan's branch, so the owner can check it out elsewhere; it is removed 7 days later.
-
-The next attempt of a step run the hub lost on this worker (``lost_attempt`` of its claim) goes on in the lost attempt's
-session and worktree instead of a new worktree, when both are still here as it left them (``StepRun.adopt_lost``): its
-agent is told its turn was cut off, and to check the worktree before it finishes the step (LOST_PROMPT).
-"""
+"""A run of one step (kind ``step``), from the claim to its last report."""
 
 from __future__ import annotations
 
@@ -52,7 +20,6 @@ from evo_agents.worker.runner.transitions import final_state, start_refs, verify
 if TYPE_CHECKING:
     from evo_agents.worker.runner.context import Run
 
-# What the agent is told when the attempt before this one was lost and this one goes on in its session and worktree.
 LOST_PROMPT = (
     "Your turn was cut off: the hub lost run #{lost} of this step when its worker stopped extending the lease, and "
     "the step goes on now as run #{id}, its next attempt, in the same session and the same worktree; EVO_RUN_ID names "
@@ -62,7 +29,6 @@ LOST_PROMPT = (
     "finish the step as its prompt says."
 )
 
-# And when the owner sent a message to a run of the step that ended, and its follow-up goes on in that run's session.
 FOLLOW_UP_PROMPT = (
     "Run #{lost} of this step ended, and its owner sent it a follow-up: the step goes on now as run #{id}, in the same "
     "session and the same worktree; EVO_RUN_ID names the new run, and the commands of `evo-agents worker` use it. Do "
@@ -85,9 +51,7 @@ class StepRun(RunKind):
         lost = run.spec.get("lost_attempt") if isinstance(run.spec.get("lost_attempt"), dict) else {}
         self.lost_of = int(lost["run_id"]) if lost.get("run_id") else None
         self.lost_session: str | None = lost.get("session_id") or None
-        self.goes_on_lost = False  # adopt_lost took the session and worktree of the lost attempt
-        # A follow-up of a finished run of the step (``runs.FOLLOW_UP_KINDS``): a reopened one goes on in that run's
-        # session and worktree as the next attempt of a lost one does, a fresh one starts anew with the owner's message.
+        self.goes_on_lost = False
         follow_up = run.spec.get("follow_up")
         self.follow_up: str | None = follow_up if follow_up in runs.FOLLOW_UPS else None
         old_id, session = run.spec.get("resume_of_run_id"), run.spec.get("session_id")
@@ -108,7 +72,7 @@ class StepRun(RunKind):
             raise RunFailed(
                 f"the plan names no branch for {run.repo}, and the worker never works on the default branch"
             )
-        await access.take_credentials(run, [run.repo])  # cloning the repo first when this worker has no checkout of it
+        await access.take_credentials(run, [run.repo])
         run.check()
         checkout = run.daemon.checkout_for(run.project, run.repo)
         if checkout is None:
@@ -245,7 +209,7 @@ class StepRun(RunKind):
             return "its worktree is not on this worker any more"
         if record.get("checkout") != str(checkout):
             return f"its worktree is not of the checkout {checkout}"
-        before, run.worktree = run.worktree, path  # a Claude Code config dir of the run's own lives in it
+        before, run.worktree = run.worktree, path
         try:
             env = run.agent.env()
         finally:
@@ -266,7 +230,7 @@ class StepRun(RunKind):
                 runs.clip(opening + ("\n\n" + said if said else ""), runs.MAX_PROMPT_BYTES),
                 self.lost_session,
             )
-        elif self.follow_up is not None:  # fresh, or reopened in a session no longer here: a new one, with the message
+        elif self.follow_up is not None:
             prompt = await fresh_follow_up(run, prompt)
         run.outcome, _ = await run.agent.turns(cls, prompt, session_id, terminal_first=run.mode == "interactive")
         if not run.outcome.completed:
@@ -325,7 +289,7 @@ class StepRun(RunKind):
                     wt, run.branch, protected=self.protected, kind="step", env=env, replay=self.step_replay(commands)
                 )
 
-        try:  # a default branch was refused before the agent started; gitops refuses it again before every push
+        try:
             pushed = await run.credentials.with_renewal(run.repo, pushed_branch)
         except gitops.PushRefused as exc:
             raise RunFailed(str(exc), verify=run.verify) from None

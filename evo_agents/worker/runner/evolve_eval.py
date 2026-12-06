@@ -1,17 +1,4 @@
-"""The measure of a candidate of an evolve run (``evo_agents.worker.runner.evolve``) on one task, and the git it takes.
-
-A task is a light replay task of the select split or an active probe, as the hub sends it: its prompt, its base commit
-and its verify commands. Its measure (``evaluate``) lays out a new directory with the task's repository at its base
-commit and the candidate's files placed (``Seams.lay_out``), runs the agent on the task's prompt there in a new session
-(``Seams.agent``), then the worker runs each verify command itself in the repository (``Seams.verify``): the score is
-the share of them that exited 0 (1 or 0 for a single command). What the task showed is its trace, the proposer's
-reflection data: the prompt, the score, each command's exit code and whole output, the agent's failed tool calls, turns,
-cost, error and last message, never the command's text. Its actionable side information (ASI, ``short_trace``) is what
-the hub keeps of it with the candidate and the next mutation's prompt reads: the same, each text cut to its end.
-
-``Seams`` is what the evolution does through the run: the agent, the verify and the directory of a task. The run's own
-(``evolve.RunSeams``) drives the runtime and git; the tests hand fakes.
-"""
+"""The measure of an evolve run's candidate on one task, and the git it takes."""
 
 from __future__ import annotations
 
@@ -25,9 +12,9 @@ from evo_agents.worker import gitops
 from evo_agents.worker.runner import replay_files
 
 COMMIT_AUTHOR = ("-c", "user.name=evo-agents curator", "-c", "user.email=curator@evo-agents.invalid")
-SELECT = evolve.SELECT  # the split of the replay tasks an evolution measures on; a task of another is left out
-TRACE_TAIL = 4000  # characters of a verify's output or the agent's last message in a task's ASI (the tree keeps all)
-ASI_TOOL_ERRORS = 5  # the agent's last failed tool calls a task's ASI names
+SELECT = evolve.SELECT
+TRACE_TAIL_CHARS = 4000
+ASI_TOOL_ERRORS = 5
 ASI_TOOL_ERROR_CHARS = 1000
 
 
@@ -120,7 +107,7 @@ def short_trace(trace: Mapping) -> dict:
     checks = [
         {
             "exit_code": item.get("exit_code"),
-            **({} if item.get("passed") else {"output_tail": str(item.get("output") or "")[-TRACE_TAIL:]}),
+            **({} if item.get("passed") else {"output_tail": str(item.get("output") or "")[-TRACE_TAIL_CHARS:]}),
         }
         for item in trace.get("checks") or []
     ]
@@ -134,7 +121,7 @@ def short_trace(trace: Mapping) -> dict:
         "turns": trace.get("turns"),
         "cost_usd": trace.get("cost_usd"),
         "agent_error": trace.get("agent_error"),
-        "summary": _tail(trace.get("summary"), TRACE_TAIL),
+        "summary": _tail(trace.get("summary"), TRACE_TAIL_CHARS),
     }
 
 

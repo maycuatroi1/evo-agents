@@ -1,10 +1,4 @@
-"""What a kind of run brings to the Run that holds it (``RunKind``), the base of every kind of ``kinds.KINDS``.
-
-A kind gets the Run in its constructor and works through the parts the Run holds. It declares what it may do
-(``traits``, a ``runner.traits.Kind``: what it pushes, whether it runs in a container, which commands its agent uses) and
-how its worktrees end, and implements ``steps``. A kind with a directory of worktrees (``directory``) gets the rest
-from this base: the watchdog compares them (``watched``), their diff is uploaded once the run ended (``diff``), and
-they leave the plan's branches (``release_branch``), each unless the kind says otherwise."""
+"""What a kind of run brings to the Run that holds it (``RunKind``), the base of every kind of ``kinds.KINDS``."""
 
 from __future__ import annotations
 
@@ -19,11 +13,11 @@ if TYPE_CHECKING:
 
 class RunKind:
     traits: ClassVar[Kind]
-    parks: ClassVar[bool] = False  # it waits for its owner between turns, and the hub may park it: its traits say
-    chat: ClassVar[bool] = False  # its owner ends its chat
-    watches: ClassVar[bool] = True  # the watchdog compares the protected paths of its worktrees
-    uploads_diff: ClassVar[bool] = True  # the diff of its commits is uploaded once it ended
-    leaves_branch: ClassVar[bool] = True  # its worktrees leave the plan's branches once it is over
+    parks: ClassVar[bool] = False
+    chat: ClassVar[bool] = False
+    watches: ClassVar[bool] = True
+    uploads_diff: ClassVar[bool] = True
+    leaves_branch: ClassVar[bool] = True
 
     run: Run
     directory: RunDirectory | None = None

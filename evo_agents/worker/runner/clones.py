@@ -1,30 +1,4 @@
-"""The repos of a run this worker has no checkout of, cloned before the run goes on (``ensure``), so a run never waits
-or fails for want of a checkout a person would have to make by hand.
-
-The hub hands a run to a daemon of ``runs.CLONES_CHECKOUTS`` whatever checkouts it has. Once the run's leases are taken
-(``access.take_credentials``), each repo of the run with no checkout here is set up, several at a time
-(``parallel.each``), under the lock of where it goes (``RunHost.repo_lock``), so two runs never clone one repo at
-once:
-
-- where: the path the hub registered for the repo, placed in the project's workspace as ``evo-agents hub registry
-  pull`` places it, else under the worker's home (``checkouts.clone_place``);
-- a git work tree there already, one a person cloned, or another run of this worker, is taken as it is, whatever its
-  origin says (a fork or a mirror is still the repo the project names); nothing is cloned again;
-- else the origin is the one the hub's answer to the leases names (the run's project's, or another project's of the
-  run's owner), else the one config.json keeps of the project's repos; a repo without one fails the run with cause
-  origin, saying so;
-- a path taken by something that is no work tree moves the clone under the worker's home instead;
-- the clone goes through the run's leases (``RunCredentials.ticketed``), its origin handed them first
-  (``RunCredentials.reach``); a clone git cannot make fails the run, with cause credentials when the remote refused
-  the credential, else checkout. A chat run or a task run (``best_effort``) goes on without the repo instead, noted.
-
-A run that waited on that lock while another run cloned the repo, or that finds a checkout another run set up after
-this run read the checkouts for its leases, takes that checkout and hands its origin the run's leases
-(``RunCredentials.reach``), so the run fetches it with them, never with the machine's own credentials.
-
-Each checkout set up is the daemon's from then on (``RunHost.add_checkout``): in its checkouts, which the next
-heartbeat reports, and in ``checkouts`` of config.json.
-"""
+"""The repos of a run this worker has no checkout of, cloned through the run's leases before the run goes on."""
 
 from __future__ import annotations
 
@@ -46,7 +20,7 @@ async def ensure(run: Run, repos: Iterable, *, best_effort: bool = False) -> Non
     names = list(dict.fromkeys(name for name in repos if isinstance(name, str) and name))
     missing = [name for name in names if run.daemon.checkout_for(run.project, name) is None]
     late = [name for name in names if name not in missing and not run.credentials.origins.get(name)]
-    if late:  # set up by another run since this one read the checkouts: their origins get this run's leases
+    if late:
         await parallel.each(run, late, lambda name: _reach(run, name, run.daemon.checkout_for(run.project, name)))
     if not missing:
         return
@@ -79,7 +53,7 @@ async def _one(run: Run, name: str) -> None:
     target = await asyncio.to_thread(checkouts.clone_place, daemon.config, run.project, name, path, daemon.home.root)
     async with daemon.repo_lock(target):
         existing = daemon.checkout_for(run.project, name)
-        if existing is not None:  # another run set it up while this one waited for the lock
+        if existing is not None:
             run.note(f"Another run set up the checkout of {name} at {existing} meanwhile: the run uses it.", repo=name)
             await _reach(run, name, existing)
             return
@@ -103,9 +77,9 @@ async def _one(run: Run, name: str) -> None:
                 await _adopt(run, name, target)
                 return
         elif target.exists():
-            target.rmdir()  # an empty directory: the clone takes its place
+            target.rmdir()
         run.note(f"Cloning {name} from {origin} into {target}.", repo=name, origin=origin)
-        run.credentials.reach(name, [origin])  # the clone goes through the run's leases for its origin
+        run.credentials.reach(name, [origin])
         try:
             with run.credentials.ticketed(daemon.env) as env:
                 await gitops.clone(origin, target, env=env)

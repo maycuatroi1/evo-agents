@@ -1,7 +1,5 @@
-"""The decisions a run's agent asks its owner (``evo-agents worker ask``, ``evo_agents.worker.cli.ask``): the options,
-the credential request and the approval a question carries, checked as the hub would check them; and the note of a
-decision or a wait in the run's file of decisions, which the daemon waits on (``note_decision``), for every command
-that ends in one. A problem is a WorkerStateError, which the command prints as one ``error:`` line.
+"""The decisions a run's agent asks its owner (``evo-agents worker ask``), checked as the hub checks them,
+and their note in the run's file of decisions.
 """
 
 from __future__ import annotations

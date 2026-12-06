@@ -1,30 +1,4 @@
-"""A plan run with a session for each step (``spec["session_per_step"]``, ``runs.SESSION_PER_STEP``): the daemon gives
-each step not done yet a new agent session, in the order depends_on allows, rather than one session for every step.
-
-1. Before each session the daemon reads the plan as the hub holds it now and takes the next step
-   (``runs.next_session_step``): the first pending or in_progress step whose depends_on are done and that had no
-   session in this run yet. Its prompt is the step's (``run_prompts.build_step_session_prompt``): the rules of a step's
-   session, the run's repos, the plan's context, the step's what, verify and note, and the handoff of the plan for
-   the step (``handoff.build_handoff``) in the room the rest leaves within ``runs.MAX_PROMPT_BYTES``, at most
-   ``handoff.DEFAULT_BUDGET_TOKENS``.
-2. The agent reports the step with ``evo-agents worker step`` as in a plan run in one session. A decision it asks is
-   waited for and answered in the session of the step, the hub may park the run there, and a takeover drives that
-   session (``conversation``, ``agent``).
-   A session whose turn ends with its step still to do and nothing to wait for goes on with STEP_KEEP_GOING_PROMPT
-   (``Conversation.keep_going``) before the run moves on.
-3. After the session the daemon takes the step's summary from ``.evo-run/result.json`` (and removes the file, so the
-   next session starts without it) and reads the plan again. A step left not done ends the sessions there, as a plan
-   run's agent that cannot go on ends it; then the run pushes and ends as a plan run in one session does, its summary
-   the summaries of its sessions.
-
-The run's record (``runs/<run>/run.json``) lists its sessions under ``step_sessions``: the step, the session's id,
-the run that ran it, when it started and ended, the step's status after it, and its usage. A run that resumes a parked
-one takes over that list (``Conversation.adopt``) and goes on first with the step whose session was parked, in that
-session, with its owner's messages. The usage the run reports adds the sessions' up (``sessions_usage``): their
-numbers summed, the largest peak_context_tokens, and ``sessions``, each session with its step, id, run and usage, so
-the hub's record of the run names the session of every step. A session's usage holds the cache read and cache
-creation tokens of its first request (``common.FIRST_REQUEST``), and the run's those of its first session.
-"""
+"""A plan run with a session for each step: the daemon gives each step not done yet a new agent session."""
 
 from __future__ import annotations
 
@@ -48,25 +22,22 @@ if TYPE_CHECKING:
     from evo_agents.worker.runner.plan import PlanRun
 
 PEAK = "peak_context_tokens"
-LARGEST = (PEAK, "context_window")  # of a run's sessions, and of a session's turns: the largest, not the sum
+LARGEST = (PEAK, "context_window")
 SESSION_TOTALS = ("total_cost_usd",)  # Claude Code's running total of a session: the largest of its turns
-MAX_LISTED = 100  # sessions the usage lists, the latest; the record lists every one
-PLAN_TRIES = OUTAGE_TRIES  # reads of the plan before the run fails, while the hub does not answer
-# What the agent of a step's session is told when its owner wrote while its turn was over: an answer to a decision.
+MAX_LISTED = 100
+PLAN_TRIES = OUTAGE_TRIES
 STEP_ANSWER_PROMPT = (
     "The owner of this plan run wrote while your turn was over; a message that answers a decision names it. Go on "
     "with step {key} in this session from where you stopped: read the plan as the hub holds it now with "
     "`evo-agents worker plan` first. When what the answer let you try still fails, ask again with what you found "
     "rather than ending the run: a turn that ends with no decision open ends it."
 )
-# And when a run parked while it waited for its owner goes on, as a new run, in the session of the step it was on.
 STEP_RESUME_PROMPT = (
     "This plan run was parked while it waited for its owner, and goes on now as run #{id}, in the session of step "
     "{key} and the same worktrees; EVO_RUN_ID names the new run, and the commands of `evo-agents worker` use it. Go on "
     "with step {key} from where you stopped: read the plan as the hub holds it now with `evo-agents worker plan` "
     "first. The steps after it get sessions of their own."
 )
-# And when its turn ended with the step still to do and nothing to wait for (``Conversation.keep_going``).
 STEP_KEEP_GOING_PROMPT = (
     "Your turn ended with no decision of yours open while {steps} is still to do, and a turn that ends so ends the "
     "run before its plan is done. Nobody reads a question you write in a message. A tool call that came back refused "
@@ -89,7 +60,7 @@ def add_usage(total: dict | None, usage, *, largest: tuple[str, ...]) -> dict | 
         merged.update({key: usage.get(key) for key in FIRST_REQUEST})
     for key, value in usage.items():
         old = merged.get(key)
-        if key in FIRST_REQUEST:  # taken above from the first usage that reports them; null until one does
+        if key in FIRST_REQUEST:
             if value is None or _number(value):
                 merged.setdefault(key, None)
         elif value is None:
@@ -173,7 +144,7 @@ class StepSessions:
                 body, revision, go_on = await self.resume(cls, body, revision)
             while go_on:
                 run.check()
-                if run.finish_asked.is_set():  # its owner ended it with the answer to a decision
+                if run.finish_asked.is_set():
                     run.note("The owner ended the run: no step of the plan gets a session any more.")
                     break
                 found = runs.next_session_step(body, self.tried)
@@ -184,7 +155,7 @@ class StepSessions:
                 await self.session(cls, key, self.prompt(body, revision, step, key), None)
                 body, revision = await self.read_plan()
                 go_on = self.went_well(body, key)
-        except RunFailed as exc:  # the run's usage is its sessions', not the last turn's
+        except RunFailed as exc:
             exc.fields["usage"] = self.usage()
             raise
         run.summary = shorten("\n\n".join(self.summaries), MAX_SUMMARY_CHARS) if self.summaries else None
@@ -194,7 +165,7 @@ class StepSessions:
         parked = [entry for entry in self.entries if entry.get("run_id") != run.id]
         key = parked[-1].get("step") if parked else None
         session_id = parked[-1].get("session_id") if parked else None
-        if isinstance(session_id, str) and session_id:  # the hub's names the run's first session, step 1's: run #1664
+        if isinstance(session_id, str) and session_id:
             conversation.session_id = session_id
         if not isinstance(key, str):
             found = runs.next_session_step(body, ())
@@ -227,7 +198,7 @@ class StepSessions:
         run = self.run
         repos = run.spec.get("repos") or []
         folders = {name: workspace.worktree.name for name, workspace in self.plan_run.directory.workspaces.items()}
-        autonomy = run.spec.get("autonomy")  # the card of the run's autonomy, from a hub that sends one
+        autonomy = run.spec.get("autonomy")
         bare = run_prompts.build_step_session_prompt(body, step, repos, folders, autonomy=autonomy)
         room = run_prompts.handoff_room(bare) // handoff.BYTES_PER_TOKEN
         budget = max(handoff.MIN_BUDGET_TOKENS, min(handoff.DEFAULT_BUDGET_TOKENS, room))
@@ -257,7 +228,7 @@ class StepSessions:
         try:
             await conversation.turns(cls, prompt, session_id)
             await conversation.keep_going(cls, lambda: self.step_to_go(key), STEP_KEEP_GOING_PROMPT)
-        finally:  # parked, failed or stopped too: the record names the session and what it used
+        finally:
             self.close(entry, conversation.usages[first:])
         summary = self.take_summary()
         if summary:

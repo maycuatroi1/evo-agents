@@ -1,10 +1,4 @@
-"""What ``evo-agents worker step`` checks and finds before it reports a step (``evo_agents.worker.cli.step``): the
-verify commands it was given, the step of the plan and its repo, the proofs of the criteria the step names, and the
-notice of a push to a default branch. ``step.verify`` runs the verify, commits and pushes.
-
-``agent`` is the command's ``AgentRunContext`` (``evo_agents.worker.cli.base``): the run's id, the worker's home and
-the run's record and worktrees. A problem is a WorkerStateError, which the command prints as one ``error:`` line.
-"""
+"""What ``evo-agents worker step`` checks and finds before it reports a step."""
 
 from __future__ import annotations
 
@@ -18,7 +12,7 @@ from evo_agents.worker.outputs import files as output_files
 
 MAX_VERIFY_COMMANDS = 50
 MAX_VERIFY_CHARS = 2000
-MAX_EVIDENCE_CHARS = 16 * 1024  # a step report's evidence, as the hub takes it
+MAX_EVIDENCE_CHARS = 16 * 1024
 
 
 def plan_step(body: dict, key: str) -> dict | None:

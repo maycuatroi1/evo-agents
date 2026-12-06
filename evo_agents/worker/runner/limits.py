@@ -1,37 +1,5 @@
 """The usage limit of the account a headless agent runs on, and the move to another account (``docs/credentials.md``,
 section "Accounts").
-
-Claude Code says how much of its account's usage the session has spent in a ``rate_limit_event``, which its adapter
-passes on raw as an ``output`` event: ``{"type": "rate_limit_event", "rate_limit_info": {"status": "allowed",
-"resetsAt": 1791507000, "rateLimitType": "five_hour", "overageStatus": "rejected", "isUsingOverage": false,
-"unifiedWindows": {"five_hour": {"utilization": 0.01, "resetsAt": 1791507000}, ...}}}``, ``status`` being ``allowed``,
-``allowed_warning`` (with ``utilization`` and ``surpassedThreshold``) or ``rejected``. While the run holds a lease of
-CLAUDE_CODE_OAUTH_TOKEN, each one is reported to the hub (``WorkerHub.rate_limit``) with the lease's id, and the hub
-keeps the usage on the account; an older hub refuses it and nothing else changes. The reports of one run reach the
-hub in the order of the events: each usage report waits for the one before it, and the report of a limit waits for
-them all, so the hub never keeps an ``allowed`` sent before a ``rejected`` as the account's last usage.
-
-A ``rejected`` event, unless the CLI goes on with overage, means the account hit its limit: the agent is stopped. The
-same holds when the turn ended with an error that reads as a usage limit (``claude_code.limit_of_text``, which the
-adapter puts in ``Outcome.limit``). Once the agent ended, ``Limits.after`` reports the limit: when the hub answers
-``failover`` the run asks for its leases again (``RunCredentials.swap``), which puts the new account's value in memory,
-in the agent's environment and on the run's socket, notes the move, and a new agent goes on in the same session with
-FAILOVER_PROMPT; else, or with no lease to move, an older hub, or one that did not answer, the run fails with cause
-``rate_limit`` and the earliest time an account is ready again. Each note names an account by its secret's id, never its
-name or value. A run moves at most MAX_FAILOVERS times here, whatever the hub answers.
-
-When no other account is ready, the hub has a run of a kind that waits (plan, chat: ``run_kinds.Kind.waits``) wait
-for one, on a daemon whose heartbeat says ``limit_waits``: it answers ``wait`` instead of ``stop``, with the wait
-decision it opened, which wakes when an account is ready (``ready_at``). The run notes it in its file of decisions, as a wait the
-agent asked would be, and the agent's turn ends completed: the run waits on the decision, the hub parks it, and when
-the wait wakes the run resumes in the same session with the account ready then and a message saying why it stopped.
-A codex or opencode agent's limit comes from the error its turn ended with (``runtimes.usage_limits``), on the lease
-of the variable its adapter names (``Adapter.limit_vars``).
-
-A turn that ended because the account failed to authenticate (``claude_code.auth_failure_of``: the API refused its
-token, a 401; ``Outcome.auth``) is reported the same way with status ``unauthorized`` (AUTH_STATUS): the hub cools the
-account down and moves the run, and a new agent goes on with AUTH_FAILOVER_PROMPT; else the run fails with cause
-``account_auth`` and an error that says to log in again.
 """
 
 from __future__ import annotations
@@ -55,13 +23,12 @@ STATUSES = ("allowed", "allowed_warning", "rejected")
 OVERAGE = ("allowed", "allowed_warning")  # an overageStatus with which a rejected limit lets the CLI go on
 MAX_WINDOWS = 16
 WINDOW = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
-# What the agent is told when it goes on in its session with another account.
 FAILOVER_PROMPT = (
     "The account this session ran on hit its usage limit, and the run goes on with another account. Go on with the "
     "task of the run from where the session and the working tree stand now, and finish it as the first message of "
     f"this session asks, writing {runs.RESULT_FILE} at the end."
 )
-AUTH_STATUS = "unauthorized"  # what the hub hears of an account that failed to authenticate
+AUTH_STATUS = "unauthorized"
 AUTH_FAILOVER_PROMPT = FAILOVER_PROMPT.replace("hit its usage limit", "failed to authenticate")
 LOG_IN_AGAIN = (
     "log in again: `evo-agents hub account login` renews an account of the hub, `claude` and /login a machine's own"
@@ -114,10 +81,10 @@ def rate_limit_of(event: AgentEvent) -> dict | None:
 class Limits:
     def __init__(self, run: Run):
         self.run = run
-        self.rejected: dict | None = None  # the limit a rejected event of the agent that runs now gave
+        self.rejected: dict | None = None
         self.moves = 0
-        self.reports: asyncio.Task | None = None  # the last usage report sent, which the next one waits for
-        self.prompt = FAILOVER_PROMPT  # what the agent after the last move is told
+        self.reports: asyncio.Task | None = None
+        self.prompt = FAILOVER_PROMPT
 
     def limit_vars(self) -> tuple[str, ...]:
         adapter = getattr(getattr(self.run, "agent", None), "adapter", None)
@@ -151,7 +118,7 @@ class Limits:
         await self._sent(before)
         try:
             await self.run.credentials.hub.rate_limit(self.run.id, {"lease_id": lease, **report})
-        except HubProblem as exc:  # an older hub, or one that did not answer: the usage is not kept
+        except HubProblem as exc:
             log.info("usage not reported", extra={"run_id": self.run.id, "error": str(exc)})
 
     @staticmethod
@@ -181,7 +148,7 @@ class Limits:
             return fail(f"{said}; the run moved {self.moves} times already")
         from evo_agents.worker.hubapi import HubProblem  # aiohttp is the worker extra's: a core install imports limits
 
-        await self._sent(self.reports)  # the usage the agent reported before its limit reaches the hub first
+        await self._sent(self.reports)
         try:
             answer = await hub.rate_limit(self.run.id, {"lease_id": lease, **report})
         except HubProblem as exc:

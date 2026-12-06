@@ -1,11 +1,4 @@
-"""The verify, commit and push stages of ``evo-agents worker step`` (``evo_agents.worker.cli.step``).
-
-``agent`` is the command's ``AgentRunContext``: the worker's home, its config and the run's record. A step's verify runs
-as a job of the worker (``verify_jobs``): ``verify`` starts it and waits a while, ``done`` reuses the job that passed
-with the same commands on the tree the worktree holds now, and otherwise starts it or waits on the one running. Once it
-passed, ``done`` commits what is left and pushes the run's branch; a default branch the remote moved on gets the run's
-commits on top of its tip, and the verify runs again there, as a job of the replayed tree.
-"""
+"""The verify, commit and push stages of ``evo-agents worker step``."""
 
 from __future__ import annotations
 
@@ -19,8 +12,8 @@ from pathlib import Path
 from evo_agents.worker import untrusted, verify_jobs
 from evo_agents.worker.home import WorkerStateError
 
-OUTPUT_TAIL = 4000  # characters of a failed verify command's output printed
-OUTPUT_GRACE = 5.0  # seconds the output of a verify command may take to end once it and what it left are gone
+OUTPUT_TAIL_CHARS = 4000
+OUTPUT_GRACE_SECONDS = 5.0
 EXIT_FAILED = 1
 
 
@@ -40,7 +33,7 @@ async def verify_env(venv: object, name: str, path: Path) -> dict[str, str] | No
     elif want is not None:
         command, code, output = await venvs.make(path, want, uv, env)
         if code != 0:
-            tail = output.rstrip()[-OUTPUT_TAIL:]
+            tail = output.rstrip()[-OUTPUT_TAIL_CHARS:]
             raise WorkerStateError(
                 f"`{venvs.shown(command)}` in {name} exited {code}, so the verify did not run:\n{tail}"
             )
@@ -68,14 +61,14 @@ async def verify(path: Path, commands: list[str], env: dict[str, str] | None = N
         await untrusted.exited(proc)
         await untrusted.kill_leftovers(proc.pid, marker)
         try:
-            output = await asyncio.wait_for(reader, OUTPUT_GRACE)
+            output = await asyncio.wait_for(reader, OUTPUT_GRACE_SECONDS)
         except TimeoutError:  # a process that cleared its environment still holds the output
             output = b""
         duration_ms = int((time.monotonic() - started) * 1000)
         results.append({"command": command, "exit_code": proc.returncode, "duration_ms": duration_ms})
         print(f"verify: `{command}` exited {proc.returncode} after {duration_ms} ms", flush=True)
         if proc.returncode != 0:
-            tail = output.decode(errors="replace")[-OUTPUT_TAIL:].rstrip()
+            tail = output.decode(errors="replace")[-OUTPUT_TAIL_CHARS:].rstrip()
             if tail:
                 print("\n".join(f"  | {line}" for line in tail.splitlines()), flush=True)
     return results
@@ -209,7 +202,6 @@ async def push_step(hub, agent, key: str, name: str, workspace, body: dict, titl
     plan_branch = gitops.plan_branches(body).get(name) if "repos" in body else workspace.plan_branch
     curator = agent.record.get("curator") if isinstance(agent.record.get("curator"), dict) else None
     if curator is not None and curator.get("role") == "builder":
-        # A Builder of the Curator holds no credential: the daemon pushes the run's branch for it.
         from evo_agents.worker.credentials import commands as credential_commands
 
         answer = await asyncio.to_thread(credential_commands.ask_push, agent.home, agent.run_id, name, title)

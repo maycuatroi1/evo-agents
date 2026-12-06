@@ -1,11 +1,4 @@
-"""The agent's session in its runtime's terminal UI, while a person drives it.
-
-After a takeover, or from the start in interactive mode, a person drives the agent's session in its runtime's
-terminal UI in tmux session evo-run-N (``interactive``), and the run is reported interactive; a handback, or the
-person leaving the UI, lets a new adapter go on headless in the same session. The run's log meanwhile reads the
-runtime's record of the session, or what the terminal prints. The worker's end of the run's web terminal connects
-once the run is interactive, where the worker's config allows it.
-"""
+"""The agent's session in its runtime's terminal UI, while a person drives it."""
 
 from __future__ import annotations
 
@@ -21,18 +14,18 @@ if TYPE_CHECKING:
     from evo_agents.worker.runner.agent import Agent
     from evo_agents.worker.runner.context import Run
 
-TERMINAL_POLL = 1.0  # seconds between looks at the tmux session while a person drives the agent
-TERMINAL_LOG_GRACE = 5.0  # seconds the log of the terminal has, once its session is closed, to read the last records
+TERMINAL_POLL_SECONDS = 1.0
+TERMINAL_LOG_GRACE_SECONDS = 5.0
 
 
 class Terminal:
     def __init__(self, run: Run, agent: Agent):
         self.run = run
         self.agent = agent
-        self.tui = None  # the runtime's terminal UI while a person drives the agent
+        self.tui = None
         self.web: interactive.WebTerminal | None = None
-        self.wanted = False  # a browser asked for the terminal before the run was interactive
-        self.failed: str | None = None  # why a terminal UI did not open; later takeovers are refused
+        self.wanted = False
+        self.failed: str | None = None
 
     def open_web(self) -> None:
         run = self.run
@@ -146,9 +139,9 @@ class Terminal:
     async def _close(self, tui, name: str, logs: asyncio.Task) -> None:
         await self.close_web()
         await self.run.daemon.tmux.kill(name)
-        await tui.close()  # sets logs_done: the log reads what came last, then ends
+        await tui.close()
         try:
-            await asyncio.wait_for(asyncio.shield(logs), TERMINAL_LOG_GRACE)
+            await asyncio.wait_for(asyncio.shield(logs), TERMINAL_LOG_GRACE_SECONDS)
         except TimeoutError:
             logs.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -164,14 +157,14 @@ class Terminal:
                 return "handback"
             if not await tmux.alive(name):
                 return "exit"
-            if tui.session_id and tui.session_id != agent.session_reported:  # a new session's id, found late
+            if tui.session_id and tui.session_id != agent.session_reported:
                 agent.session_reported = tui.session_id
                 run.spawn(run.reports.report_session("interactive", ("interactive",), tui.session_id))
             waits = {asyncio.create_task(agent.handback_asked.wait()), asyncio.create_task(run.stop_event.wait())}
             try:
                 await asyncio.wait(
                     waits,
-                    timeout=max(0.0, min(TERMINAL_POLL, run.deadline - run.loop.time())),
+                    timeout=max(0.0, min(TERMINAL_POLL_SECONDS, run.deadline - run.loop.time())),
                     return_when=asyncio.FIRST_COMPLETED,
                 )
             finally:

@@ -14,7 +14,7 @@ from evo_agents.worker import gitops
 
 log = logging.getLogger("evo_agents.worker")
 
-HARD_STOP_TRIES = 3  # tries of a report once the daemon is stopping now
+HARD_STOP_TRIES = 3
 
 
 class RunGone(Exception):

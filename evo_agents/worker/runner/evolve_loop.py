@@ -1,20 +1,4 @@
-"""The loop of an evolve run (``evo_agents.worker.runner.evolve``): a population of candidates of a harness kept on the
-Pareto front of the tasks they were measured on, after GEPA and a meta-harness search, on the operators of
-``evo_agents.hub.curator.evolve``.
-
-The seed is the baseline. Its score on each task is the task's baseline arm: read from the hub's arm cache by
-``evolve.arm_key`` (task kind, task, base commit, digest of the baseline, runtime, model) when the hub has it, else run
-once and posted to the cache. Then each iteration, until the budget (iterations, candidates, cost) is spent, either
-merges two candidates of the front (every ``merge_every``-th iteration, when the front holds a pair not merged yet whose
-merge brings something) or mutates one: a parent drawn by how often it is on the front (``front_freq``,
-``pick_parent``), its whole files laid out in the tree (``evolve_workspace``) and rewritten by the proposer agent, which
-reads the tree's reflection data. A merge takes ``lca_merge`` over the pair's nearest common ancestor; the files both
-changed apart go to the agent (``synthesis_request``, ``apply_synthesis``). Each new candidate is measured on every task
-(``evolve_eval.evaluate``), posted to the hub with each task's ASI (``short_trace``), its traces written, and the front
-pruned (``prune_all``). A mutation's prompt holds its parent's ASI of each task it did not pass. A candidate the
-same as one measured already, or one the proposer left unchanged, is not measured again. The loop ends with the best
-candidate (``evolve.best``).
-"""
+"""The loop of an evolve run: candidates of a harness kept on the Pareto front of the tasks they were measured on."""
 
 from __future__ import annotations
 
@@ -29,7 +13,7 @@ from evo_agents.worker.runner.evolve_eval import Measured, Seams, evaluate, plac
 
 DEFAULT_ITERATIONS = 6
 DEFAULT_CANDIDATES = 12
-MERGE_EVERY = 3  # every third iteration tries a merge of two front candidates before a mutation
+MERGE_EVERY = 3
 
 
 @dataclass
