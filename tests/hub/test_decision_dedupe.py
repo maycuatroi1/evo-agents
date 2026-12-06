@@ -1,9 +1,3 @@
-"""Decisions that ask what an open one asks already (step 2 of plan decisions-without-owner-waits, a3): no two open
-decisions of a project ask a person the same thing. Five runs that each ask for NODE_AUTH_TOKEN give one decision,
-whose person is told once; the four later ones are merged into it, and when it is answered, each takes the same answer
-in its run's inbox, a parked run resumed with it. A question of another variable, or of another category, asks
-its person itself."""
-
 import secrets
 
 import pytest
@@ -33,7 +27,6 @@ TOKEN = "NODE_AUTH_TOKEN"
 
 
 def needs(client, worker: dict, run_id: int, env_var: str = TOKEN) -> dict:  # noqa: F811
-    """The agent of ``run_id`` asks its owner for ``env_var``, a credential request."""
     request = {"env_var": env_var}
     return asks(
         client,
@@ -48,7 +41,6 @@ def needs(client, worker: dict, run_id: int, env_var: str = TOKEN) -> dict:  # n
 
 
 def decision_notifications(db, login: str) -> list[int]:
-    """The decisions ``login`` was told of, one per notification of kind decision."""
     n, u = tables.notifications, tables.users
     query = (
         select(n.c.decision_id)
@@ -60,14 +52,11 @@ def decision_notifications(db, login: str) -> list[int]:
 
 
 def open_asks(db) -> list[tuple]:
-    """(id, merged_into) of each open decision, oldest first."""
     d = tables.decisions
     return sql(db, select(d.c.id, d.c.merged_into).where(d.c.state == "open").order_by(d.c.id))
 
 
 def five(client, hub, tmp_path) -> tuple[dict, list[int], list[dict]]:  # noqa: F811
-    """Five author runs of the owner's on one worker that each asked for TOKEN and wait: (worker, run ids,
-    decisions)."""
     publish_skill(client, hub, tmp_path, "The author mode: ask in the chat.")
     worker = add_worker(client, hub["owner"], "mac-mini", slots=5, checkouts=CHECKOUTS, pool=PROJECT)
     body = {"runtimes": worker["runtimes"], "checkouts": CHECKOUTS, "free_slots": 5, "runs": [], "run_kinds": KINDS}
@@ -87,17 +76,14 @@ def test_parallel_credential_requests_share_one_decision(client, hub, hub_db, tm
     assert asked[0]["merged_into"] is None
     assert [item["merged_into"] for item in asked[1:]] == [primary] * 4
     assert [item["run_id"] for item in asked] == run_ids, "each run waits on a decision of its own"
-    # the person asked is told once, of the first; the others ask nobody
     assert decision_notifications(hub_db, OWNER) == [primary]
     unmerged = [row[0] for row in open_asks(hub_db) if row[1] is None]
     assert unmerged == [primary], "one open decision asks a person"
 
-    # a merged decision is answered through the first one alone
     refused = answer(client, hub["owner"], asked[1]["id"], option="refuse")
     assert refused.status_code == 409, refused.text
     assert f"answer decision {primary}" in refused.json()["message"]
 
-    # another variable, and a question of another category, ask the person themselves
     other = needs(client, worker, run_ids[0], env_var="NPM_REGISTRY_TOKEN")
     scope = asks(
         client, worker, run_ids[1], category="scope", question="Does lumen-web publish to npm on each tag too?"
@@ -125,7 +111,6 @@ def test_answer_reaches_every_waiting_run(client, hub, hub_db, tmp_path):  # noq
         assert f"Decision #{primary} asked the same" in took["answer_text"]
         assert value not in took["answer_text"]
         if run_id == parked:
-            # the parked run resumes on the worker with the answer in the inbox of the run that resumes it
             resumed = took["answer_run_id"]
             assert resumed != parked and state_of(hub_db, parked) == "done"
             assert state_of(hub_db, resumed) == "queued"

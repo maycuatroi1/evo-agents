@@ -7,7 +7,7 @@ from tests.hub import pg
 
 if pg.DSN:
     _missing = [name for name in pg.SERVER_STACK if importlib.util.find_spec(name) is None]
-    if _missing:  # a test Postgres without the server stack is a broken setup, not a reason to skip
+    if _missing:
         raise pytest.UsageError(
             f"EVO_HUB_TEST_DSN is set but {', '.join(_missing)} is missing: "
             "python -m pip install -e '.[test,hub-server]'"
@@ -16,9 +16,6 @@ if pg.DSN:
 
 @pytest.fixture(autouse=True)
 def _no_worker_of_this_machine(monkeypatch):
-    """No variable of a worker or a run of the machine running pytest (EVO_WORKER_*, EVO_RUN_*): ``evo-agents hub
-    mcp`` sends a worker's token inside a run, and a test run inside a run of a worker must never send that worker's
-    token anywhere, nor read its state."""
     for name in list(os.environ):
         if name.startswith(("EVO_WORKER_", "EVO_RUN_")):
             monkeypatch.delenv(name)
@@ -26,8 +23,6 @@ def _no_worker_of_this_machine(monkeypatch):
 
 @pytest.fixture(scope="session")
 def pg_server():
-    """The admin DSN of a Postgres that answers, after waiting up to 30 s for it. At the end of the session
-    the server's own database must still hold no hub table."""
     if not pg.DSN:
         pytest.skip(pg.SKIP_REASON)
     pg.wait_ready()
@@ -41,26 +36,18 @@ def pg_server():
 
 @pytest.fixture(scope="session", autouse=True)
 def _drop_templates():
-    """At the end of the session, drop the templates its tests made (``pg.revision_template``), if they made any."""
     yield
     pg.drop_revision_templates()
 
 
 @pytest.fixture(scope="session")
 def hub_template(pg_server):
-    """A database at the head of the hub migrations, migrated once per pytest process (once per xdist worker), one
-    revision a transaction, that ``hub_db`` copies; dropped at the end of the session with every other template, also
-    where ``_drop_templates`` does not reach (tests/worker and tests/plugins import this fixture)."""
     yield pg.revision_template("head")
     pg.drop_revision_templates()
 
 
 @pytest.fixture
 def hub_db(request, pg_server):
-    """A fresh database for one test, dropped afterwards. A connection the test leaves open fails it.
-
-    It is at the head of the hub migrations already, a copy of ``hub_template``, so the hub the test starts finds
-    nothing to migrate. A test of migrating itself marks ``@pytest.mark.empty_db`` and gets an empty database."""
     if request.node.get_closest_marker("empty_db"):
         db = pg.create_database()
     else:
@@ -76,15 +63,12 @@ def hub_db(request, pg_server):
 
 @pytest.fixture
 def whole_chain(pg_server):
-    """For a test that migrates the whole chain in one transaction, as ``migrate`` does from an empty database: it
-    waits until no other test on the server does, and holds the turn until it ends (``pg.one_whole_chain``)."""
     with pg.one_whole_chain():
         yield
 
 
 @pytest.fixture
 def github():
-    """A fake GitHub on a local port (``tests.hub.fake_github``), stopped after the test."""
     from tests.hub.fake_github import FakeGitHub
 
     with FakeGitHub() as fake:
@@ -93,7 +77,6 @@ def github():
 
 @pytest.fixture
 def s3():
-    """A fake S3 on a local port with an empty bucket of its own (``tests.hub.s3``), stopped after the test."""
     from tests.hub.s3 import fake_s3
 
     with fake_s3() as fake:

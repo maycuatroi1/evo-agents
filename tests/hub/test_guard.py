@@ -1,9 +1,3 @@
-"""The core plugin guard on the hub (``evo_agents.core_plugins.guard``, ``docs/guard.md``): an admin of a project that
-enables it keeps the project's private names and published repos, a writer reads them and changes nothing, the policy
-every worker and member gets holds the terms hashed and never in clear, a worker's heartbeat carries its digest, and a
-pull request the hub opens on a guarded repo loses the names. The names are fictional (northwind, lumen).
-"""
-
 from __future__ import annotations
 
 import dataclasses
@@ -32,7 +26,7 @@ from tests.hub import test_credentials_api as credentials_api
 from tests.hub.live import ADMIN, bearer
 from tests.hub.test_runs import PROJECT, audit_rows, beat
 
-app_key = credentials_api.app_key  # a fixture
+app_key = credentials_api.app_key
 OWNER, OTHER = credentials_api.OWNER, credentials_api.OTHER
 GUARD = EntryPoint("guard", "evo_agents.core_plugins.guard:MANIFEST", ENTRY_POINT_GROUP)
 LISTS = f"/v1/x/guard/{PROJECT}"
@@ -60,7 +54,6 @@ def hub(client, github) -> dict:
 
 
 def guarded_project(client, github) -> dict:
-    """The project of ``test_credentials_api`` with plugin guard enabled, owner its admin and someone-else a writer."""
     headers = {
         "admin": bearer(live.sign_in(client, github, ADMIN, credentials_api.ADMIN_ID)["token"]),
         "owner": bearer(live.sign_in(client, github, OWNER, credentials_api.OWNER_ID)["token"]),
@@ -109,9 +102,9 @@ def test_an_admin_keeps_the_lists_a_writer_reads_them_and_each_change_is_audited
 
 def test_the_policy_holds_the_terms_hashed_and_a_heartbeat_carries_its_digest(client, hub):
     worker = credentials_api.worker_of(client, hub["owner"], "box")
-    assert beat(client, worker)["settings"]["guard"] == ""  # no term nor target: nothing guarded
+    assert beat(client, worker)["settings"]["guard"] == ""
     client.post(f"{LISTS}/terms", json={"term": "Northwind"}, headers=hub["owner"])
-    assert beat(client, worker)["settings"]["guard"] == ""  # a term and no target still guards nothing
+    assert beat(client, worker)["settings"]["guard"] == ""
     client.post(f"{LISTS}/targets", json={"pattern": "acme/public"}, headers=hub["owner"])
     answered = client.get("/v1/worker/guard/policy", headers=worker["headers"])
     assert answered.status_code == 200, answered.text
@@ -145,7 +138,7 @@ def test_turning_the_plugin_off_in_the_project_drops_its_names_from_the_policy(c
 def test_the_policy_carries_every_agent_handle_hashed_and_the_gh_shim_refuses_it_bare(client, hub, tmp_path):
     made = client.post(f"/v1/projects/{PROJECT}/agents", json={"handle": "ea-dev", "name": "Dev"}, headers=hub["owner"])
     assert made.status_code in (200, 201), made.text
-    assert "handles" not in client.get("/v1/guard/policy", headers=hub["other"]).json()  # no target yet
+    assert "handles" not in client.get("/v1/guard/policy", headers=hub["other"]).json()
     client.post(f"{LISTS}/targets", json={"pattern": "acme/public"}, headers=hub["owner"])
     answered = client.get("/v1/guard/policy", headers=hub["other"])
     assert handle_hash("ea-dev") in answered.json()["handles"] and "ea-dev" not in answered.text
@@ -166,9 +159,6 @@ def test_the_hub_takes_a_name_out_of_the_text_of_a_pull_request_on_a_guarded_rep
 
 
 def test_language_rule_refuses_vietnamese_pr_text(client, hub, repo_for_language, tmp_path, monkeypatch):
-    """A target that declares ``language: en`` reaches the policy; the gh shim then refuses a pull request with
-    Vietnamese diacritics bound for it and lets English or another repo's through, and the hub replaces such text in a
-    pull request it opens. French accents are no hit."""
     made = client.post(f"{LISTS}/targets", json={"pattern": "acme/public", "language": "en"}, headers=hub["owner"])
     assert made.status_code == 201 and made.json()["language"] == "en", made.text
     other = client.post(f"{LISTS}/targets", json={"pattern": "acme/notes"}, headers=hub["owner"]).json()
@@ -185,7 +175,7 @@ def test_language_rule_refuses_vietnamese_pr_text(client, hub, repo_for_language
     cleared = client.patch(f"{LISTS}/targets/{other['id']}", json={"language": "none"}, headers=hub["owner"])
     assert cleared.json()["language"] is None
     data = client.get("/v1/guard/policy", headers=hub["other"]).json()
-    assert data["digest"] and data["languages"] == {"github.com/acme/public": "en"}  # no term: the language guards
+    assert data["digest"] and data["languages"] == {"github.com/acme/public": "en"}
     policy = Policy.from_json(data)
     path = tmp_path / "policy.json"
     path.write_text(json.dumps(data))
@@ -208,7 +198,6 @@ def test_language_rule_refuses_vietnamese_pr_text(client, hub, repo_for_language
 
 @pytest.fixture
 def repo_for_language(tmp_path):
-    """A checkout whose origin is acme/public."""
     work = tmp_path / "public"
     work.mkdir()
     subprocess.run(["git", "init", "-q", "-b", "main"], cwd=work, check=True)

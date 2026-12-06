@@ -1,11 +1,3 @@
-"""A machine whose git has no identity (docs/workers.md, "Preflight and failure causes"): the worker's own commits
-(``gitops.commit_run``, ``git_replay.replay_commits``) take the identity ``save_wip`` gives its WIP commits where the
-machine has none, and keep the machine's where it has one; git's "Please tell me who you are" is the cause
-``environment``, never ``push_conflict``; and the doctor's ``git-identity`` finding is medium. Each repository is a
-temporary one, its HOME and global configuration empty, and ``user.useConfigOnly`` keeps git from guessing a name
-from the host.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -28,7 +20,6 @@ ANN = ("-c", "user.name=Ann Lumen", "-c", "user.email=ann@lumenops.example")
 
 @pytest.fixture
 def no_identity(tmp_path, monkeypatch) -> Path:
-    """HOME and git's global configuration empty, no identity in the environment."""
     home = tmp_path / "home"
     home.mkdir()
     empty = tmp_path / "gitconfig"
@@ -48,7 +39,7 @@ def git(cwd: Path, *args: str) -> str:
 def a_repo(path: Path) -> Path:
     path.mkdir()
     git(path, "init", "--quiet", "-b", "main")
-    git(path, "config", "user.useConfigOnly", "true")  # no identity guessed from the host's name
+    git(path, "config", "user.useConfigOnly", "true")
     (path / "README.md").write_text("northwind\n", encoding="utf-8")
     git(path, "add", "README.md")
     git(path, *ANN, "commit", "--quiet", "-m", "start")

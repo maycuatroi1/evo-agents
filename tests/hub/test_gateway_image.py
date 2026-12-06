@@ -1,11 +1,3 @@
-"""The contract of the model gateway's client with the real image, plan model-providers, step 3: the pinned OmniRoute
-started by the entrypoint of deploy/hub/docker-compose.yml, managed by ``GatewayClient`` signed in with the password
-derived from the root secret, as the api does. ``FakeGateway`` (test_gateway.py) stands for the same API in the other
-tests.
-
-Marked gateway_image and skipped without Docker: it pulls the image and starts Node, which takes a minute. Run it with
-``python -m pytest -m gateway_image tests/hub/test_gateway_image.py``; ``-m "not gateway_image"`` leaves it out."""
-
 import asyncio
 import secrets
 import shutil
@@ -23,8 +15,6 @@ from tests.hub.test_compose import compose
 
 
 def _docker_works() -> bool:
-    """Docker answers and runs Linux images. Docker on a Windows runner answers in Windows containers mode, where the
-    gateway's Linux image does not start and ``docker run`` fails."""
     if not shutil.which("docker"):
         return False
     try:
@@ -47,7 +37,6 @@ def _service() -> dict:
 
 
 def _script() -> str:
-    """The entrypoint's script as the shell gets it: compose reads $$ as $."""
     return _service()["entrypoint"][-1].replace("$$", "$")
 
 
@@ -126,14 +115,13 @@ async def _round_trip(url: str, secret: str) -> dict:
 
 
 async def _infer(url: str, key: str | None) -> int:
-    """The status of a chat completion with ``key``; 401 comes at once when the gateway refuses it."""
     headers = {"authorization": f"Bearer {key}"} if key else {}
     body = {"model": "evo-7/some-model", "messages": [{"role": "user", "content": "hi"}]}
     async with httpx.AsyncClient(timeout=10) as http:
         try:
             return (await http.post(url + "/v1/chat/completions", json=body, headers=headers)).status_code
         except httpx.ReadTimeout:
-            return 0  # past the key check, waiting on the provider's endpoint, which does not exist
+            return 0
 
 
 def test_gateway_image_contract_sign_in_connections_nodes_keys_and_usage(gateway):

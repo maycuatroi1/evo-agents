@@ -1,5 +1,3 @@
-"""KG strategies: the built-in files, a project's own, what apply changes and what it never touches."""
-
 import json
 
 import pytest
@@ -119,7 +117,7 @@ def test_apply_adds_the_identifiers_and_ontology_it_lacks_and_keeps_comments(tmp
     assert (path.with_name("knowledge.yaml.before-strategy")).read_text() == before
     again = strategy.plan(strategy.load_file(chosen), after)
     assert again.identifiers == [] and again.ontology == {} and done.identifiers
-    report = built.build(after)  # the project still builds with what the strategy wrote
+    report = built.build(after)
     assert report.ok, report.errors
 
 

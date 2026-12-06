@@ -1,6 +1,3 @@
-"""``GET /v1/health/ready`` (plan hub-deploy-zero-downtime, criterion a3): 503 until the api opened and warmed the
-graphs it needs, then 200 for good, through an outage of Postgres, until it is drained."""
-
 from __future__ import annotations
 
 import asyncio
@@ -10,7 +7,7 @@ import time
 
 import pytest
 
-pytest.importorskip("sqlalchemy")  # macOS and Windows install no hub-server extra
+pytest.importorskip("sqlalchemy")
 
 import httpx
 from fastapi import FastAPI
@@ -24,8 +21,6 @@ needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 
 
 class Coordinator:
-    """What Readiness reads of a SnapshotCoordinator."""
-
     def __init__(self, warming: list[int]) -> None:
         self.warming, self.held = warming, set()
 
@@ -34,8 +29,6 @@ class Coordinator:
 
 
 class Broken:
-    """A database or blob store that no longer answers."""
-
     def __getattr__(self, name):
         raise AssertionError(f"the ready route touched {name}")
 
@@ -51,14 +44,14 @@ def test_ready_waits_for_the_warm_then_stays_ready_until_drained():
         app.state.readiness = readiness.Readiness()
         seen = []
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://hub") as client:
-            seen.append(await client.get("/v1/health/ready"))  # before the lifespan opened
+            seen.append(await client.get("/v1/health/ready"))
             app.state.readiness.open(coordinator, warm, deadline=30)
             coordinator.held.add(3)
-            seen.append(await client.get("/v1/health/ready"))  # warming
+            seen.append(await client.get("/v1/health/ready"))
             coordinator.held.add(5)
             gate.set()
             await asyncio.sleep(0.05)
-            app.state.engine = app.state.blobs = Broken()  # Postgres and R2 away: nothing the route reads
+            app.state.engine = app.state.blobs = Broken()
             seen.append(await client.get("/v1/health/ready"))
             app.state.readiness.drain()
             seen.append(await client.get("/v1/health/ready"))
@@ -123,8 +116,6 @@ def test_the_drain_signal_turns_the_api_away():
 
 
 class Conn:
-    """A connection whose kg_graph_heads holds a main graph for ``graphs``."""
-
     def __init__(self, graphs: set[int]) -> None:
         self.graphs = graphs
 
@@ -156,8 +147,6 @@ class Engine:
 
 
 def test_the_warm_loads_the_projects_searched_most_past_a_failed_load(monkeypatch):
-    """The warm loads the projects searched most that have a graph, one at a time; one whose load fails is logged and
-    left unwarmed, and the next one still loads."""
     monkeypatch.setattr(kg_snapshots, "memory_limit", lambda: None)
     loaded = []
 
@@ -190,7 +179,7 @@ def test_the_api_is_ready_once_open_and_stays_ready_while_postgres_is_away(hub_d
 
     config = HubConfig(dsn=hub_db.dsn, data_dir=tmp_path / "cache", pool_min_size=1, pool_max_size=3, pool_timeout=5.0)
     app = create_app(config)
-    unopened = TestClient(app).get("/v1/health/ready")  # no lifespan: public, and not ready
+    unopened = TestClient(app).get("/v1/health/ready")
     assert unopened.status_code == 503 and unopened.json()["status"] == "starting"
     with TestClient(app) as client:
         deadline = time.monotonic() + 30

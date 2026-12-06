@@ -1,11 +1,3 @@
-"""The evo-hub plugin puts a local Claude Code session on the hub: its run of kind local, the state it reports, its log
-(redacted here), the account of the session, and the plan write that names the run.
-
-The hooks run in this process against a hub that is a function (``FakeHub``, in place of the client's ``_send``) except
-in the last test, which runs them against ``hub serve``. No test touches the real ~/.claude or ~/.evo: each runs with
-a home directory of its own. The behaviours a hook must keep whatever happens (exit 0, no answer from the hub, the
-agent of a worker run) are the plugin's, in tests/hub/test_hooks.py."""
-
 import json
 import os
 import socket
@@ -57,12 +49,10 @@ def own_home(tmp_path, monkeypatch) -> Path:
 
 
 class FakeHub:
-    """The routes of a local run, in memory, as ``runs.routes.local`` answers them: register, state and events."""
-
     def __init__(self):
         self.calls: list[tuple[str, str, dict | None]] = []
         self.down = False
-        self.failing: tuple[int, bytes] | None = None  # what the proxy in front of the hub answers instead of it
+        self.failing: tuple[int, bytes] | None = None
         self.state = "running"
         self.run_id = 7
         self.registered = False
@@ -140,9 +130,6 @@ def no_throttle(monkeypatch) -> None:
     monkeypatch.setattr(local_sync, "FLUSH_EVERY", 0.0)
 
 
-# Registering, the state, the log
-
-
 def test_the_first_prompt_registers_the_session_and_reports_it_running(own_home, fake, monkeypatch, capsys):
     folder = own_home / "Application Support" / "profile-work"
     record = folder / local_account.SESSIONS / "acct-1" / "org-1" / "local_abc.json"
@@ -156,13 +143,13 @@ def test_the_first_prompt_registers_the_session_and_reports_it_running(own_home,
     assert registered["claude_email"] == "me@work.test" and registered["claude_profile"] == "work"
     assert registered["cwd"] == str(own_home / "work") and registered["machine"]
     assert registered["title"] == "fix sk-ant-*** now please" and SECRET not in json.dumps(fake.calls)
-    assert fake.of("POST", "/state") == []  # registering made it running already: nothing to say twice
+    assert fake.of("POST", "/state") == []
     assert fake.state == "running"
 
     fire("stop", payload(own_home), monkeypatch, capsys)
     assert fake.of("POST", "/state") == [{"state": "idle"}] and fake.state == "idle"
     fire("user-prompt", payload(own_home, prompt="next"), monkeypatch, capsys)
-    assert fake.state == "running" and len(fake.of("PUT", f"/local-runs/{SESSION}")) == 1  # registered once
+    assert fake.state == "running" and len(fake.of("PUT", f"/local-runs/{SESSION}")) == 1
     fire("session-end", payload(own_home), monkeypatch, capsys)
     assert fake.state == "ended" and session_file(own_home)["run_id"] == 7
 
@@ -186,7 +173,7 @@ def test_the_log_holds_the_agent_s_words_and_the_tools_redacted_on_this_machine(
     ]
     transcript.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
     fire("user-prompt", payload(own_home, prompt="go", transcript_path=str(transcript)), monkeypatch, capsys)
-    assert fake.events == []  # what the transcript held at the first prompt is not this turn's
+    assert fake.events == []
 
     with transcript.open("a", encoding="utf-8") as handle:
         handle.write(
@@ -229,19 +216,15 @@ def test_the_log_holds_the_narrations_the_claude_app_shows_but_not_the_thinking(
 
 
 def test_a_tool_hook_asks_the_hub_at_most_once_in_a_while_and_stop_sends_the_rest(own_home, fake, monkeypatch, capsys):
-    # an hour, not the 2 s of FLUSH_EVERY: three hooks on a loaded runner took longer than that (release CI of v0.63.7)
     monkeypatch.setattr(local_sync, "FLUSH_EVERY", 3600.0)
     fire("user-prompt", payload(own_home, prompt="go"), monkeypatch, capsys)
     for n in range(1, 4):
         fire("local-tool", tool_data(own_home, n), monkeypatch, capsys)
-    assert len(fake.of("POST", "/events")) == 1  # the first one; the others wait for FLUSH_EVERY
+    assert len(fake.of("POST", "/events")) == 1
     assert len(session_file(own_home)["events"]) == 4
     fire("stop", payload(own_home), monkeypatch, capsys)
     assert [e["seq"] for e in fake.events] == list(range(1, 7)) and session_file(own_home)["events"] == []
     assert fake.state == "idle"
-
-
-# Where it does nothing
 
 
 def test_a_session_outside_a_hub_project_sends_nothing_and_asks_once(own_home, fake, monkeypatch, capsys):
@@ -285,9 +268,6 @@ def test_a_session_end_for_a_session_never_seen_sends_nothing(own_home, fake, mo
     assert fake.calls == []
 
 
-# A hub that does not answer, or answers late, or refuses
-
-
 def test_events_wait_on_disk_while_the_hub_is_down_and_go_in_order_afterwards(own_home, fake, monkeypatch, capsys):
     no_throttle(monkeypatch)
     fire("user-prompt", payload(own_home, prompt="go"), monkeypatch, capsys)
@@ -297,7 +277,7 @@ def test_events_wait_on_disk_while_the_hub_is_down_and_go_in_order_afterwards(ow
     assert [e["seq"] for e in session_file(own_home)["events"]] == [1, 2, 3, 4] and fake.events == []
     asked = len(fake.calls)
     fire("local-tool", tool_data(own_home, 3), monkeypatch, capsys)
-    assert len(fake.calls) == asked  # a hub that did not answer is left alone for a while
+    assert len(fake.calls) == asked
     fake.down = False
     monkeypatch.setattr(local_sync, "COOLDOWN", 0.0)
     fire("local-tool", tool_data(own_home, 4), monkeypatch, capsys)
@@ -310,7 +290,7 @@ def test_a_hub_another_hook_found_silent_holds_local_sync_back_for_its_own_short
     no_throttle(monkeypatch)
     fire("user-prompt", payload(own_home, prompt="go"), monkeypatch, capsys)
     now = time.time()
-    hooks.HookState(own_home / ".evo" / "hub").mark_down(URL, now - local_sync.COOLDOWN - 1)  # Stop's 120 s still run
+    hooks.HookState(own_home / ".evo" / "hub").mark_down(URL, now - local_sync.COOLDOWN - 1)
     assert hooks.HookState(own_home / ".evo" / "hub").down_since(URL, now) is not None
     fire("local-tool", tool_data(own_home, 1), monkeypatch, capsys)
     assert [e["seq"] for e in fake.events] == [1, 2] and session_file(own_home)["events"] == []
@@ -329,7 +309,7 @@ def test_a_hub_that_hangs_costs_a_hook_at_most_its_own_limits(own_home, monkeypa
         started = time.monotonic()
         assert fire("local-tool", tool_data(own_home, 1), monkeypatch, capsys) == (0, "", "")
         assert time.monotonic() - started < 5
-        assert len(session_file(own_home)["events"]) == 2  # kept for a later hook
+        assert len(session_file(own_home)["events"]) == 2
     finally:
         server.close()
 
@@ -349,11 +329,8 @@ def test_a_hub_that_refuses_the_session_is_left_alone_for_a_while(own_home, monk
 
 
 def test_a_hub_being_redeployed_refuses_nothing_and_the_stop_after_it_sends_idle(own_home, fake, monkeypatch, capsys):
-    """The proxy in front of a hub that is redeployed answers 502, or 404 with a page of its own, for a moment: the
-    session is not left alone for REFUSAL_COOLDOWN (the Stop that ends the turn would send nothing, and the run would
-    stay running), the hub is, for COOLDOWN, and a 404 not the hub's own registers nothing again."""
     no_throttle(monkeypatch)
-    monkeypatch.setattr(local_sync, "COOLDOWN", 0.0)  # the Stop comes after it
+    monkeypatch.setattr(local_sync, "COOLDOWN", 0.0)
     fire("user-prompt", payload(own_home, prompt="go"), monkeypatch, capsys)
     for n, failing in enumerate(((502, b"<html>502 Bad Gateway</html>"), (404, b"404 page not found")), start=1):
         fake.failing = failing
@@ -375,8 +352,6 @@ OTHER = "0199a3c1-0000-7000-8000-0000000000d4"
 
 
 class Runs:
-    """A hub with a run per session (register, state, events), behind a proxy that answers 502 while ``failing``."""
-
     def __init__(self):
         self.failing = False
         self.ids: dict[str, int] = {}
@@ -420,14 +395,14 @@ def runs(monkeypatch) -> Runs:
 def test_a_stop_that_reaches_the_hub_sends_what_another_session_left_waiting(own_home, runs, monkeypatch, capsys):
     earlier = {"session_id": OTHER, "cwd": str(own_home / "other")}
     fire("user-prompt", {**earlier, "prompt": "go"}, monkeypatch, capsys)
-    runs.failing = True  # the hub is redeployed as that turn ends: no hook of that session comes after its Stop
+    runs.failing = True
     fire("local-tool", {**tool_data(own_home, 1), **earlier}, monkeypatch, capsys)
     fire("stop", earlier, monkeypatch, capsys)
     assert runs.run_of(OTHER) == {"state": "running", "events": []}
 
     runs.failing = False
     fire("user-prompt", payload(own_home, prompt="next"), monkeypatch, capsys)
-    assert runs.run_of(OTHER)["state"] == "running"  # a prompt sweeps nothing: it would hold the person's message
+    assert runs.run_of(OTHER)["state"] == "running"
     fire("stop", payload(own_home), monkeypatch, capsys)
     assert runs.run_of(SESSION)["state"] == "idle" and runs.run_of(OTHER)["state"] == "idle"
     assert [e["kind"] for e in runs.run_of(OTHER)["events"]] == ["tool_call", "tool_call_update"]
@@ -435,7 +410,7 @@ def test_a_stop_that_reaches_the_hub_sends_what_another_session_left_waiting(own
     assert left["events"] == [] and left["sent"] == "idle"
     sent = len(runs.calls)
     fire("stop", payload(own_home), monkeypatch, capsys)
-    assert runs.calls[sent:] == []  # nothing waits any more, and this session is idle already
+    assert runs.calls[sent:] == []
 
 
 def test_the_sweep_leaves_alone_a_session_refused_lately_one_too_old_and_one_whose_hook_holds_it(
@@ -461,8 +436,6 @@ def test_the_sweep_leaves_alone_a_session_refused_lately_one_too_old_and_one_who
     assert runs.run_of(SESSION)["state"] == "idle"
     assert not [path for _, path in runs.calls if path.split("/")[0] in ("51", "52", "53")]
 
-
-# Turns that end with no Stop: the person interrupted, an API error, a session that died, a Stop that never ran
 
 PROMPT = {"type": "user", "message": {"role": "user", "content": "go"}}
 CALL = {
@@ -512,15 +485,15 @@ def write_transcript(path: Path, *records: dict, age: float = 0.0) -> Path:
     ("records", "age", "over"),
     [
         ((PROMPT, CALL, RESULT, DONE), SETTLED, True),
-        ((PROMPT, CALL, RESULT, DONE), 5, False),  # the session's own Stop goes first
+        ((PROMPT, CALL, RESULT, DONE), 5, False),
         ((PROMPT, CALL, STOPPED_IN_TOOL, STOPPED), SETTLED, True),
         ((PROMPT, STOPPED), SETTLED, True),
         ((PROMPT, API_ERROR), SETTLED, True),
         ((PROMPT, DONE, META), SETTLED, True),
-        ((PROMPT, CALL, {**DONE, "isSidechain": True}), SETTLED, False),  # a subagent's end is not the turn's
-        ((PROMPT, CALL), local_sync.DEAD_AFTER * 10, False),  # a tool may run for hours
-        ((PROMPT, CALL, RESULT), SETTLED, False),  # the model is answering
-        ((PROMPT, CALL, RESULT), local_sync.DEAD_AFTER + 5, True),  # no answer takes that long: the session died
+        ((PROMPT, CALL, {**DONE, "isSidechain": True}), SETTLED, False),
+        ((PROMPT, CALL), local_sync.DEAD_AFTER * 10, False),
+        ((PROMPT, CALL, RESULT), SETTLED, False),
+        ((PROMPT, CALL, RESULT), local_sync.DEAD_AFTER + 5, True),
         ((PROMPT,), local_sync.DEAD_AFTER + 5, True),
     ],
 )
@@ -534,8 +507,6 @@ def test_a_missing_transcript_is_no_turn_over(own_home):
 
 
 def test_a_stop_ends_on_the_hub_the_turn_another_session_s_person_interrupted(own_home, runs, monkeypatch, capsys):
-    """Claude Code runs no Stop for a turn the person interrupts: the next Stop of any session of the machine reads the
-    transcript and sends that turn's last words and idle, once the transcript has settled."""
     transcript = write_transcript(own_home / "other.jsonl", PROMPT)
     earlier = {"session_id": OTHER, "cwd": str(own_home / "other"), "transcript_path": str(transcript)}
     fire("user-prompt", {**earlier, "prompt": "go"}, monkeypatch, capsys)
@@ -552,7 +523,7 @@ def test_a_stop_ends_on_the_hub_the_turn_another_session_s_person_interrupted(ow
     assert [e["body"]["text"] for e in runs.run_of(OTHER)["events"]] == ["Reading the diff."]
     sent = len(runs.calls)
     fire("stop", payload(own_home), monkeypatch, capsys)
-    assert runs.calls[sent:] == []  # said once
+    assert runs.calls[sent:] == []
 
     fire("user-prompt", {**earlier, "prompt": "go on"}, monkeypatch, capsys)
     assert runs.run_of(OTHER)["state"] == "running"
@@ -561,7 +532,6 @@ def test_a_stop_ends_on_the_hub_the_turn_another_session_s_person_interrupted(ow
 def test_a_session_whose_file_names_no_transcript_is_read_where_claude_code_keeps_it(
     own_home, runs, monkeypatch, capsys
 ):
-    """A file an earlier evo-ak wrote has no transcript path: the sweep finds the session under ~/.claude/projects."""
     fire("user-prompt", {"session_id": OTHER, "cwd": str(own_home / "other"), "prompt": "go"}, monkeypatch, capsys)
     assert "transcript" not in json.loads((own_home / ".evo" / "hub" / "local" / f"{OTHER}.json").read_text())
     write_transcript(own_home / ".claude" / "projects" / "-other" / f"{OTHER}.jsonl", PROMPT, DONE, age=SETTLED)
@@ -586,7 +556,7 @@ def test_a_run_the_hub_ended_registers_again_at_the_next_prompt(own_home, fake, 
     fire("user-prompt", payload(own_home, prompt="go"), monkeypatch, capsys)
     fire("session-end", payload(own_home), monkeypatch, capsys)
     fire("user-prompt", payload(own_home, prompt="again"), monkeypatch, capsys)
-    assert fake.state == "running" and len(fake.of("PUT", f"/local-runs/{SESSION}")) == 1  # the file knew it ended
+    assert fake.state == "running" and len(fake.of("PUT", f"/local-runs/{SESSION}")) == 1
 
 
 def test_a_state_the_hub_cannot_find_registers_the_session_again(own_home, monkeypatch, capsys):
@@ -594,12 +564,9 @@ def test_a_state_the_hub_cannot_find_registers_the_session_again(own_home, monke
     monkeypatch.setattr(hub_client, "_send", hub.send)
     monkeypatch.setattr(MemorySync, "project_of", lambda self, where=None: "demo")
     fire("user-prompt", payload(own_home, prompt="go"), monkeypatch, capsys)
-    hub.run_id = 8  # the hub lost run 7 (a restored backup)
+    hub.run_id = 8
     fire("stop", payload(own_home), monkeypatch, capsys)
     assert session_file(own_home)["run_id"] == 8 and hub.state == "idle"
-
-
-# The account
 
 
 def test_the_account_comes_from_a_desktop_record_with_its_profile_else_from_the_cli_configuration(own_home):
@@ -631,8 +598,6 @@ def test_an_account_that_cannot_be_read_is_unknown_and_blocks_nothing(own_home):
 
 
 def _claude_profiles(home: Path, shared: str) -> dict[str, Path]:
-    """Three profiles as claude-profiles keeps them, the default one with no folder, each with a copy of the shared
-    session record (which holds no email) under its own account."""
     own = home / "Library" / "Application Support" / "Claude"
     company = home / "ClaudeCompany"
     third = home / "Library" / "Application Support" / "tech.omelet.ClaudeProfiles" / "Profiles" / "third"
@@ -663,7 +628,7 @@ def test_a_desktop_session_is_the_account_desktop_names_in_the_profile_whose_bin
         assert local_account.read_account(SESSION, env, own_home) == local_account.Account(
             f"{name.lower()}@example.com", name
         )
-        del env[local_account.BINARY_VARIABLE]  # the account's records are in one folder only
+        del env[local_account.BINARY_VARIABLE]
         assert local_account.read_account(SESSION, env, own_home).profile == name
     env = {local_account.EMAIL_VARIABLE: "x@example.com", local_account.ACCOUNT_VARIABLE: "../acct-Company"}
     assert local_account.read_account(SESSION, env, own_home) == local_account.Account("x@example.com", None)
@@ -671,21 +636,21 @@ def test_a_desktop_session_is_the_account_desktop_names_in_the_profile_whose_bin
 
 def test_a_binary_left_by_the_session_desktop_was_started_from_names_no_profile(own_home):
     folders = _claude_profiles(own_home, SESSION)
-    personal = str(folders["Personal"] / "claude-code" / "2.1.299" / "claude")  # Desktop does not set it then
+    personal = str(folders["Personal"] / "claude-code" / "2.1.299" / "claude")
     env = {
         local_account.EMAIL_VARIABLE: "third@example.com",
         local_account.ACCOUNT_VARIABLE: "acct-Third",
         local_account.BINARY_VARIABLE: personal,
     }
     assert local_account.read_account(SESSION, env, own_home) == local_account.Account("third@example.com", "Third")
-    for name in ("Company", "Third"):  # one account in two profiles: the binary picks among those two only
+    for name in ("Company", "Third"):
         (folders[name] / "claude-code-sessions" / "acct-Shared").mkdir()
     env[local_account.ACCOUNT_VARIABLE] = "acct-Shared"
     assert local_account.read_account(SESSION, env, own_home).profile is None
     env[local_account.BINARY_VARIABLE] = str(folders["Company"] / "claude-code" / "2.1.299" / "claude")
     assert local_account.read_account(SESSION, env, own_home).profile == "Company"
 
-    env[local_account.ACCOUNT_VARIABLE] = "acct-New"  # a profile with no records yet
+    env[local_account.ACCOUNT_VARIABLE] = "acct-New"
     assert local_account.read_account(SESSION, env, own_home).profile is None
     fresh = own_home / "Fresh"
     (fresh / "claude-code" / "2.1.299").mkdir(parents=True)
@@ -704,7 +669,7 @@ def test_a_desktop_session_filed_under_another_account_moves_at_its_next_prompt(
     rec = session_file(own_home)
     assert rec["account"] == {"email": "third@example.com", "profile": "Third"}
 
-    rec["account"] = {"email": "third@example.com", "profile": "Personal"}  # what an earlier evo-ak read
+    rec["account"] = {"email": "third@example.com", "profile": "Personal"}
     (own_home / ".evo" / "hub" / "local" / f"{SESSION}.json").write_text(json.dumps(rec), encoding="utf-8")
     fire("stop", payload(own_home), monkeypatch, capsys)
     fire("user-prompt", payload(own_home, prompt="next"), monkeypatch, capsys)
@@ -712,7 +677,7 @@ def test_a_desktop_session_filed_under_another_account_moves_at_its_next_prompt(
     assert again["claude_profile"] == "Third" and again["title"] == first["title"] == "go"
     assert fake.state == "running" and session_file(own_home)["account"]["profile"] == "Third"
     fire("user-prompt", payload(own_home, prompt="once more"), monkeypatch, capsys)
-    assert len(fake.of("PUT", f"/local-runs/{SESSION}")) == 2  # the same account registers nothing more
+    assert len(fake.of("PUT", f"/local-runs/{SESSION}")) == 2
 
 
 def test_without_desktop_variables_the_record_names_the_profile_when_only_one_folder_has_it(own_home):
@@ -733,13 +698,10 @@ def test_the_profiles_of_claude_profiles_are_read_whatever_key_names_the_folder(
     assert local_account.read_account(SESSION, {}, own_home) == local_account.Account("p@example.com", "Personal")
 
 
-# The plan and the run
-
-
 def test_a_plan_patch_names_the_local_run_of_the_session_that_writes(own_home, fake, monkeypatch, capsys):
     fire("user-prompt", payload(own_home, prompt="go"), monkeypatch, capsys)
     assert local_sync.run_for(URL, "demo", {local_sync.SESSION_VARIABLE: SESSION}) == 7
-    assert local_sync.run_for(URL, "demo", {}, cwd=str(own_home / "work")) == 7  # no session id: the newest in the cwd
+    assert local_sync.run_for(URL, "demo", {}, cwd=str(own_home / "work")) == 7
     assert local_sync.run_for(URL, "other", {local_sync.SESSION_VARIABLE: SESSION}) is None
     assert local_sync.run_for(URL, "demo", {local_sync.SESSION_VARIABLE: "unknown-session"}) is None
     assert local_sync.run_for(URL, "demo", {}, cwd=str(own_home / "elsewhere")) is None
@@ -762,7 +724,7 @@ def test_a_plan_patch_names_the_local_run_of_the_session_that_writes(own_home, f
     fire("session-end", payload(own_home), monkeypatch, capsys)
     sent.clear()
     plan_writes.patch_item(Plans(), "demo", "rollout", "steps", {"status": "done"}, step=1, if_revision=3)
-    assert "run_id" not in sent[0][1]  # an ended session names no run
+    assert "run_id" not in sent[0][1]
 
 
 def test_a_plan_patch_the_hub_refuses_for_its_run_is_made_without_it(monkeypatch, own_home):
@@ -780,16 +742,13 @@ def test_a_plan_patch_the_hub_refuses_for_its_run_is_made_without_it(monkeypatch
 
     assert plan_writes.write_plan(Plans(), "PATCH", "/p", {"step": 1}, "demo") == {"revision": 2}
     assert sent == [{"step": 1, "run_id": 7}, {"step": 1}]
-    with pytest.raises(HubError):  # any other refusal is the caller's
+    with pytest.raises(HubError):
 
         class Refusing(Plans):
             def call(self, method, path, body=None):
                 raise HubError("no", 409)
 
         plan_writes.write_plan(Refusing(), "PATCH", "/p", {"step": 1}, "demo")
-
-
-# The whole of it against a hub
 
 
 @pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
@@ -876,9 +835,6 @@ def _plan() -> dict:
         "repos": [{"repo": "app", "branch": "main", "status": "pending"}],
         "steps": [{"id": 1, "title": "Step 1", "repo": "app", "what": "do it", "status": "pending"}],
     }
-
-
-# Secrets typed in a prompt
 
 
 PASSWORD = "Zq8xT27vPq"

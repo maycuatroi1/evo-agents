@@ -1,17 +1,3 @@
-"""The knowledge graph of a project that enables the core plugin canvas beside srs and tasks, as criterion a7 of plan
-living-lean-canvas names it, built on this machine from what the plugins' sources answer (``evo_agents.core_plugins.
-canvas.kg`` beside the sources of srs and tasks, made into a build's sources by ``evo_agents.hub.kg.sources.plugins``).
-
-Checked here: a canvas gives a Document with a Section per cell and per claim, and each claim a Claim node with the id
-a mention of its code gets, holding its code alone; the use case a claim links implements it, the signal keys it links
-and its test card's metric measure it (SignalKey nodes); kg_path goes from a claim to its use case, the task that
-implements the use case and the plan step that implements the task, and to a signal key; a mention of a claim's code
-in a document links to the claim; the canvas carries its label, and a sink below it sees neither the claim's section
-nor its links, while a public document that names the claim shows the claim's code alone; without srs, a claim links
-no use case in the graph. The kinds Claim and SignalKey and the relation measured_by are the hub's, added only. The
-product of the canvas, Northwind Pantry, is made up. Nothing touches ~/.evo/kg or a hub.
-"""
-
 from __future__ import annotations
 
 from datetime import timedelta
@@ -116,8 +102,6 @@ def canvas_source(with_srs: bool = True, claims: list[ClaimRow] | None = None):
 
 @pytest.fixture
 def shop(tmp_path):
-    """The project shop of ``tests.kg.test_srs_tasks_plugin_graph``, with a public note that names CL-1, and a
-    function that builds it with the plugins' sources it is given."""
     root = tmp_path / "shop-harness"
     root.mkdir()
     (root / "harness.yaml").write_text("name: shop\nrepos: []\nknowledge_file: knowledge.yaml\n", encoding="utf-8")
@@ -138,7 +122,7 @@ def shop(tmp_path):
         }
         found |= {"body": note, "props": {"path": "docs/pantry.md"}, "fragments": split_markdown(PUBLIC_NOTE)}
         items["harness"].append(finalize_item(found))
-        if not bindings:  # a binding to a use case fails the build of a project without srs
+        if not bindings:
             items["harness"] = [held for held in items["harness"] if "bindings" not in held["id"]]
         try:
             for source, held in items.items():
@@ -158,21 +142,20 @@ def test_canvas_claims_are_declared_nodes_with_their_use_case_and_signal_keys(sh
     assert store.node(CANVAS)["kind"] == "Document"
     claim = store.node(CLAIM)
     assert claim["kind"] == "Claim" and claim["status"] == "declared"
-    assert (claim["name"], claim["props"]) == ("CL-1", {"code": "CL-1"})  # its text and status stay in its section
+    assert (claim["name"], claim["props"]) == ("CL-1", {"code": "CL-1"})
     section = store.node(f"{CANVAS}#CL-1")
     assert (section["kind"], section["name"]) == ("Section", "Claim 1 in Solution")
     assert edge_between(store, b, f"{CANVAS}#CL-1", "part_of", f"{CANVAS}#solution") is not None
     assert edge_between(store, b, f"{CANVAS}#CL-1", "defines", CLAIM)["status"] == "declared"
     assert edge_between(store, b, USE_CASE, "implements", CLAIM)["status"] == "declared"
-    for key in (LEAD_DAYS, STOCKOUTS):  # the key it links, and the one its test card measures
+    for key in (LEAD_DAYS, STOCKOUTS):
         node = store.node(f"signalkey:{key}")
         assert (node["kind"], node["name"], node["props"]) == ("SignalKey", key, {"key": key})
         assert edge_between(store, b, CLAIM, "measured_by", f"signalkey:{key}")["status"] == "declared"
-    # CL-2 links a use case no approved version holds: the edge dangles and is dropped
     assert store.node("usecase:UC NONE-9") is None
     assert store.node("claim:CL-2")["kind"] == "Claim"
     found = hub_session(project, AGENT).call("kg_search", {"query": "one tap stock-outs"})["structuredContent"]
-    assert f"{CANVAS}#CL-1" in [hit["id"] for hit in found["results"]]  # search finds a claim by what it says
+    assert f"{CANVAS}#CL-1" in [hit["id"] for hit in found["results"]]
 
 
 def test_canvas_kg_path_goes_from_a_claim_to_its_use_case_task_and_step_and_to_its_signal_key(shop):
@@ -190,16 +173,15 @@ def test_canvas_kg_path_goes_from_a_claim_to_its_use_case_task_and_step_and_to_i
 def test_canvas_mentions_of_a_claim_code_link_to_the_claim_and_show_its_code_alone_below_its_label(shop):
     project, store, b = shop([srs_source(), tasks_source(), canvas_source()])
     assert edge_between(store, b, "harness:file:docs/pantry.md#pantry-notes", "mentions", CLAIM) is not None
-    assert edge_between(store, b, f"{CANVAS}#CL-2", "mentions", CLAIM) is not None  # one claim names another
+    assert edge_between(store, b, f"{CANVAS}#CL-2", "mentions", CLAIM) is not None
     assert hub_session(project, AGENT).call("kg_node", {"id": f"{CANVAS}#CL-1"})["structuredContent"]["node"]
-    # A public note names CL-1: the claim is public with its code alone; its section and links stay internal.
     _, shown = hub_session(project, NARROW).answer("kg_node", id=CLAIM)
     assert shown["node"]["label"]["level"] == "public" and shown["node"]["props"] == {"code": "CL-1"}
     for hidden in (f"{CANVAS}#CL-1", CANVAS, f"signalkey:{LEAD_DAYS}"):
         with pytest.raises(ToolError):
             hub_session(project, NARROW).answer("kg_node", id=hidden)
     narrow = hub_session(project, NARROW).call("kg_path", {"from": CLAIM})["structuredContent"]
-    assert [found["id"] for found in narrow["nodes"]] == [CLAIM]  # its links carry the canvas's label
+    assert [found["id"] for found in narrow["nodes"]] == [CLAIM]
 
 
 def test_canvas_without_srs_links_no_use_case_and_an_archived_claim_is_left_out(shop):
@@ -214,10 +196,10 @@ def test_canvas_item_carries_the_canvas_label_page_and_latest_change():
     assert item["uri"] == "https://hub.example.org/p/shop%20one/x/canvas/canvases/northwind-pantry"
     assert item["rev_time"] == "2026-10-19T04:00:00.000000Z" and item["label"] == LABEL
     anchors = [fragment["anchor"] for fragment in item["fragments"]]
-    assert anchors == ["_preamble", "problem", "CL-2", "solution", "CL-1"]  # cells in the canvas's order
+    assert anchors == ["_preamble", "problem", "CL-2", "solution", "CL-1"]
     text = next(fragment["text"] for fragment in item["fragments"] if fragment["anchor"] == "CL-1")
     assert text.startswith("Ordering from the shelf") and "Status: testing." in text
-    assert f"Signal keys: {LEAD_DAYS}." in text and "UC ORD-1" not in text  # a use case is an edge only
+    assert f"Signal keys: {LEAD_DAYS}." in text and "UC ORD-1" not in text
     assert canvas_kg.measured_by(CLAIMS[0]) == [LEAD_DAYS, STOCKOUTS]
     assert canvas_kg.measured_by(claim_row(3, "problem", "x", test_card={"metric": "feedback"})) == []
     (found,) = canvas_source().items
@@ -227,7 +209,7 @@ def test_canvas_item_carries_the_canvas_label_page_and_latest_change():
 def test_canvas_kinds_and_relation_are_the_hubs_added_only():
     assert {"Claim", "SignalKey"} <= set(HUB_KINDS) and {"UseCase", "Ticket"} <= set(HUB_KINDS)
     assert HUB_RELATIONS["measured_by"] == ("Claim", "SignalKey")
-    assert HUB_RELATIONS["implements"] == ("*", "*")  # a use case implements a claim with the relation tasks use
+    assert HUB_RELATIONS["implements"] == ("*", "*")
     assert {"Claim", "SignalKey"} <= known_kinds({"node_kinds": ["Shelf"]})
     issues = validate_ontology({"node_kinds": ["Claim"], "relations": ["measured_by"]})
     assert [issue.path for issue in issues] == ["node_kinds[0]", "relations[0]"]
@@ -242,7 +224,7 @@ def test_problem_kinds_and_the_relation_addresses_are_the_hubs_and_a_plan_addres
     data = {"id": "restock", "problems": ["P-1", "p-2", 3, "P-10"], "steps": []}
     facts = stages._plan("harness:file:plans/active/restock.yaml", data, "unit")
     edges = [(f["src"], f["rel"], f["dst"], f["needs"]) for f in facts if f["t"] == "edge" and f["rel"] == "addresses"]
-    assert edges == [  # only codes of problems, each needing the node the hub's source declares
+    assert edges == [
         ("plan:restock", "addresses", "problem:P-1", ["problem:P-1"]),
         ("plan:restock", "addresses", "problem:P-10", ["problem:P-10"]),
     ]

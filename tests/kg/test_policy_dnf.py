@@ -1,12 +1,3 @@
-"""Who reads an element some derivations reveal (``evo_agents.schema.policy.PolicyDNF``) and how facts merge their
-strength (``evo_agents.kg.assembly.stronger``).
-
-The algebra is checked on every policy of a small universe of atoms: both operations commutative, associative and
-idempotent, the normal form an antichain, and ``allows`` a homomorphism into the booleans. Then the three faults of the
-single label the policy replaces: two derivations at (1, 0) and (0, 1) no longer show to a reader at (0, 0), two chats
-no longer hide an element from a member of one, and the props of a node are those of a branch its reader reads.
-"""
-
 from __future__ import annotations
 
 import itertools
@@ -52,7 +43,6 @@ def test_the_normal_form_is_an_antichain_independent_of_the_order_of_its_atoms()
     for p in POLICIES:
         assert not any(a is not b and covers(a, b) for a in p for b in p)
         assert PolicyDNF.of(*reversed(p.atoms)) == p
-    # The same readable dimensions are one atom, trusted when one of them is.
     assert PolicyDNF.of(Label(1, 0, "U", frozenset()), Label(1, 0, "T", frozenset())).atoms == (
         Label(1, 0, "T", frozenset()),
     )
@@ -83,7 +73,6 @@ def test_two_chats_show_to_a_member_of_either_and_two_dimensions_never_meet_belo
     assert not either.allows(1, 0, frozenset()) and not either.allows(0, 0, frozenset({C5, C6}))
     crossed = PolicyDNF.of(Label(1, 0, "T", frozenset()), Label(0, 1, "T", frozenset()))
     assert not crossed.allows(0, 0) and crossed.allows(1, 0) and crossed.allows(0, 1)
-    # The projects of a label are a condition too: a reader holds the project it reads.
     held = PolicyDNF.of(Label(1, 0, "trusted", frozenset({"chat:5"})))
     assert held.allows(1, 0, frozenset({"chat:5"})) and not held.allows(1, 0, frozenset())
 
@@ -93,7 +82,7 @@ def test_facts_merge_by_the_pair_of_rank_and_confidence_whole():
     for first, second in ((weak, guess), (guess, weak)):
         held = dict(first)
         _strongest(held, second)
-        assert held == weak  # never resolved at 0.9: the guess does not lift it over the floor
+        assert held == weak
     facts = [{"status": s, "conf": c} for s in STATUS_RANK for c in (0.2, 0.5, 0.9)]
     for order in (facts, list(reversed(facts)), SEEDED.sample(facts, len(facts))):
         held = dict(order[0])
@@ -137,14 +126,13 @@ def test_a_node_two_chats_state_shows_to_a_member_of_either_with_the_props_of_th
     }
     graph = assembled(units, [_node("code:K", "u5", {"said": "five"}), _node("code:K", "u6", {"said": "six"})])
     node = graph.nodes["code:K"]
-    assert node["props"] == {"said": "five"}  # the first branch's, never blank before the ontology's checks
+    assert node["props"] == {"said": "five"}
     assert [label.audience for label, _ in node["guards"]] == [{C5}, {C6}]
     snap = Snapshot.from_graph(graph)
     for reader, said in ((frozenset({C5}), "five"), (frozenset({C6}), "six"), (frozenset({C5, C6}), "five")):
         read = snap.view(reader, (1, 0)).node("code:K")
         assert read["props"] == {"said": said} and "guards" not in read
     assert snap.view(frozenset(), (3, 0)).node("code:K") is None
-    # The full-text row of the node is read by a member of either chat, and by no one else.
     (row,) = [r for r in search_rows(graph)[0] if r[0] == "code:K"]
     assert within(frozenset({C6}), row[-1]) and not within(frozenset({"chat:7"}), row[-1])
 
@@ -159,10 +147,10 @@ def test_a_node_of_two_dimensions_is_hidden_below_both_and_keeps_the_props_of_ea
         ],
     )
     node = graph.nodes["code:K"]
-    assert (node["label"].level, node["label"].location) == (0, 1)  # the first atom, lowest level first
+    assert (node["label"].level, node["label"].location) == (0, 1)
     assert node["props"]["key"] == "k"
     view = Snapshot.from_graph(graph).view
-    low = view(frozenset(), (0, 0)).node("code:K")["label"]  # a view reads any level; its caller keeps its ceiling
+    low = view(frozenset(), (0, 0)).node("code:K")["label"]
     assert not (low[0] <= 0 and low[1] <= 0)
     assert view(frozenset(), (1, 0)).node("code:K")["props"]["said"] == "secret"
     assert view(frozenset(), (0, 1)).node("code:K")["props"]["said"] == "far"
@@ -189,7 +177,7 @@ def test_an_edge_needs_its_ends_and_reads_through_either_chat_of_a_shared_end():
         [_node("code:K", "u5", {}), _node("code:K", "u6", {}), _node("chat:m5", "u5", {}, "Message"), edge],
     )
     (e,) = graph.edges.values()
-    assert e["label"].audience == {C5} and "guards" not in e  # the chat 5 message and the chat 5 branch of K
+    assert e["label"].audience == {C5} and "guards" not in e
     view = Snapshot.from_graph(graph).view
     assert [x["dst"] for x in view(frozenset({C5}), (1, 0)).edges_of("chat:m5")] == ["code:K"]
     assert view(frozenset({C6}), (1, 0)).edges_of("code:K") == []
@@ -211,6 +199,5 @@ def test_the_rows_of_an_element_with_guards_read_back_as_it_and_those_of_one_ato
     edge = {"src": "x", "rel": "r", "dst": "code:K", "props": {}, "status": "parsed", "conf": 1.0}
     edge["label"] = units["u5"]
     assert edge_dict(edge_row("e:1", edge)).get("guards") is None
-    # A guard that cannot be read is one no reader passes.
     broken = (*node_row("x", graph.nodes["x"])[:11], "{not json")
     assert read_as(node_dict(broken), frozenset({C5}), None) is None

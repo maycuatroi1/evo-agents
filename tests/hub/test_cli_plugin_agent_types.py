@@ -1,7 +1,3 @@
-"""``evo-agents hub plugin agent-type list|enable|disable`` and ``hub plugin enable --records-level``
-(``evo_agents.hub.cli.plugin.agent_types``, ``cli.plugin.projects``): the routes they call, the bodies they send and
-what they print, against a hub that answers in this process. No hub, no Postgres."""
-
 from __future__ import annotations
 
 import json

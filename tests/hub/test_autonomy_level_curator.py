@@ -1,9 +1,3 @@
-"""K5 at the Curator's tier 0 merge (``evo_agents.hub.server.changes``), as criterion a6 of plan autonomy-levels names
-it: before the hub merges a change its Judge passed, it reads K5 of the principal of the Builder's run. deny leaves the
-pull request open with a reason that names the class, the mode and the source; ask leaves the change judged while the
-principal is asked, and merges once they approve; notify merges and tells them. The world is
-``tests.hub.test_curator_changes``'s; the projects and people are fictional."""
-
 from __future__ import annotations
 
 import pytest
@@ -35,7 +29,6 @@ KEY = "merge evo-agents#1"
 
 
 def at(world, **classes) -> None:
-    """The owner's autonomy holds ``classes``, and mac-mini's daemon says it may run a restricted run."""
     body = {"level": "A5", "classes": classes}
     response = world.client.put("/v1/autonomy/prefs", json=body, headers=world.headers["owner"])
     assert response.status_code == 200, response.text
@@ -88,9 +81,6 @@ def test_autonomy_level_merge_a_curator_change_under_ask_merges_once_the_princip
 
 
 def test_autonomy_level_merge_a_curator_change_under_notify_in_a_repo_the_policy_keeps_off_merges_as_before(world):
-    """The project has no policy, so evo-agents is in mode off: the policy's ask of K5 is stricter than notify, and
-    an ask a project policy sets is left to the flow that holds it, here the charter's auto_merge: the hub merges and
-    tells no one."""
     at(world, K5="notify")
     judged_green(world)
     assert moved_on(world) == {"checked": 1, "merged": 1}

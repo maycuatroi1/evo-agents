@@ -1,10 +1,3 @@
-"""One line of proof for each acceptance criterion, on the worker (step 4 of the super-board-parity-2 plan).
-
-``evo-agents worker step KEY done`` of a step whose acceptance names criteria of the plan's is refused, naming the
-criteria left without a ``--proof``, before anything is verified or pushed; with one for each, the hub gets them
-structured. A step run gives them in ``"proofs"`` of its result file, and a run without them fails. A step that names
-no criterion keeps the behaviour it had."""
-
 from __future__ import annotations
 
 import pytest

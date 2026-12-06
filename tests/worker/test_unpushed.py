@@ -1,5 +1,3 @@
-"""A worktree left on a detached HEAD at a commit origin has (a review of a PR) holds nothing to push."""
-
 import asyncio
 import os
 import subprocess

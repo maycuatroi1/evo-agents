@@ -1,7 +1,3 @@
-"""The model of the Curator's replays (``evo_agents.hub.curator.replay``) and the tasks the suite job makes of plans
-(``evo_agents.hub.curator.suite.new_tasks``), without Postgres: which steps give a task, its fixed split, the files of a
-harness, the base commit of a task, the prompt of a replay's agent, and what the arms of a change's replays add up to."""
-
 from __future__ import annotations
 
 import hashlib
@@ -37,10 +33,10 @@ SECRET = "session-secret-of-one-hub"
 def test_replay_split_is_fixed_by_the_plan_and_step_and_holds_one_task_in_three_out():
     keys = [str(index) for index in range(300)]
     splits = [replay.split_of("fleet", key, SECRET) for key in keys]
-    assert splits == [replay.split_of("fleet", key, SECRET) for key in keys]  # the same every time on a hub
+    assert splits == [replay.split_of("fleet", key, SECRET) for key in keys]
     assert set(splits) == {"select", "holdout"}
-    assert 70 < splits.count("holdout") < 130  # about one in three
-    assert [replay.split_of("other", key, SECRET) for key in keys] != splits  # the plan counts, not the step alone
+    assert 70 < splits.count("holdout") < 130
+    assert [replay.split_of("other", key, SECRET) for key in keys] != splits
 
 
 def test_replay_split_is_keyed_by_the_hubs_secret_so_the_code_alone_cannot_tell_the_holdout_tasks():
@@ -48,13 +44,13 @@ def test_replay_split_is_keyed_by_the_hubs_secret_so_the_code_alone_cannot_tell_
     splits = [replay.split_of("fleet", key, SECRET) for key in keys]
     assert [replay.split_of("fleet", key, "another hub's secret") for key in keys] != splits
 
-    def public(key: str) -> str:  # the split of step 10, from the plan and step alone, which anyone can compute
+    def public(key: str) -> str:
         digest = hashlib.sha256(f"fleet#{key}".encode()).digest()
         return replay.SPLITS[1] if int.from_bytes(digest[:8], "big") % replay.HOLDOUT_EVERY == 0 else replay.SPLITS[0]
 
     assert [public(key) for key in keys] != splits
     agreed = sum(public(key) == split for key, split in zip(keys, splits, strict=True))
-    assert agreed < 200  # no better than chance: two splits at random agree on five tasks in nine, about 167 of 300
+    assert agreed < 200
 
 
 @pytest.mark.parametrize(
@@ -96,10 +92,10 @@ def test_replay_a_done_step_with_a_verify_and_commits_gives_a_task():
     [
         {"status": "pending"},
         {"verify": None},
-        {"verify": "pytest\nruff check ."},  # more than one line
+        {"verify": "pytest\nruff check ."},
         {"what": " "},
         {"evidence": "done, no commit named"},
-        {"repo": None},  # and a plan of two repos
+        {"repo": None},
     ],
 )
 def test_replay_a_step_gives_no_task_without_all_it_needs(changed):

@@ -1,13 +1,3 @@
-"""Review runs on the worker, without Postgres: the daemon in this process with the fake runtime, the in-memory hub,
-and the two checkouts (alpha and beta) of ``tests.worker.test_plan_runs``. The fake agent runs the commands of a review
-run's agent, ``evo-agents worker finding`` and ``evo-agents worker propose``, as subprocesses, as a real agent does.
-
-The checks step 3 of the curator-agent plan names on the worker: a review run's worktrees are detached at origin's
-default branch; the agent records a finding and a proposal with evidence, code evidence checked against the worktree and
-sent with its commit; the run pushes nothing, even what the agent committed, and ends done without verify; ``worker
-step`` refuses inside a review run and ``finding`` and ``propose`` outside one; the daemon says it runs review runs;
-the worker counts the open items of reports and the learned skills waiting for review in the worktrees."""
-
 from __future__ import annotations
 
 import json
@@ -65,7 +55,6 @@ REPORT = """# Report
 
 
 def seed_report(machine) -> str:  # noqa: F811
-    """A report with open items, and a learned skill waiting for review, committed to alpha's origin; the commit."""
     checkout = machine.checkouts["alpha"]
     (checkout / "reports").mkdir()
     (checkout / "reports" / "queue.md").write_text(REPORT, encoding="utf-8")
@@ -169,7 +158,7 @@ def test_a_review_run_records_a_finding_and_a_proposal_and_pushes_nothing(machin
 
         commands = [entry for entry in machine.commands() if entry["run"] == run_id]
         kind, branch, at = commands[0]["stdout"].split()
-        assert (kind, branch, at) == ("review", "detached", head)  # at origin's default branch, on no branch
+        assert (kind, branch, at) == ("review", "detached", head)
         counted = json.loads(commands[1]["stdout"])
         assert [(item["path"], item["line"], item["text"]) for item in counted["reports"]] == [
             ("reports/queue.md", 9, "retry the claim on 503"),
@@ -200,7 +189,6 @@ def test_a_review_run_records_a_finding_and_a_proposal_and_pushes_nothing(machin
         assert sent["paths"] == [{"repo": "alpha", "path": "tool.py"}] and sent["finding_ids"] == [1]
         assert sent["plan"]["steps"][0]["acceptance"] == ["no blocked sleep in a week of sessions"]
 
-        # the agent committed in a worktree: nothing reached origin
         assert machine.origin_rev("alpha", "refs/heads/main") == head
         assert machine.origin("alpha", "for-each-ref", "--format=%(refname)", "refs/heads") == "refs/heads/main"
 
@@ -240,7 +228,7 @@ def test_a_review_runs_agent_changes_the_playbook_by_deltas(machine):  # noqa: F
         assert "Playbook entry pb-1 added: helpful 0, harmful 0: Pull before a push." in commands[0]["stdout"]
         assert "Playbook entry pb-1 counted helpful: helpful 1" in commands[1]["stdout"]
         assert "Playbook entry pb-1 retired" in commands[2]["stdout"]
-        assert commands[3]["exit"] == 2 and "--evidence" in commands[3]["stderr"]  # argparse: it is required
+        assert commands[3]["exit"] == 2 and "--evidence" in commands[3]["stderr"]
         assert commands[4]["exit"] == 1 and "an entry of the playbook is pb-N or N, not 'pb-x'" in commands[4]["stderr"]
         assert hub.playbook == [
             {
@@ -322,8 +310,6 @@ def test_the_open_items_of_a_report_are_its_unchecked_boxes_and_the_items_under_
 
 
 def test_a_review_run_with_no_repo_reads_the_hubs_graph_alone(machine):  # noqa: F811
-    """The KG init of a project fed by uploads alone names no repo: the run starts in an empty directory, ends done, and
-    the daemon says it runs such a review."""
     machine.scenarios({"review": [{"sh": "ls -A | sort | tr '\\n' ' '"}, {"result": {"summary": "Picked prose."}}]})
 
     async def body(hub, daemon):
@@ -339,8 +325,6 @@ def test_a_review_run_with_no_repo_reads_the_hubs_graph_alone(machine):  # noqa:
 
 
 def test_a_kg_review_with_no_repo_gets_its_token_of_the_hub_though_guarded(machine):  # noqa: F811
-    """A KG run (a review of the Curator with no repo) leased its token of the hub, named kg-run:<project>: the agent
-    gets EVO_HUB_TOKEN and EVO_HUB_URL, which ``evo-agents hub kg init --decide`` signs in with, no login on the node."""
     seen, token = machine.tmp / "kg-hub-env.json", "evr_" + "k" * 43
     machine.scenarios({"review": [{"env": str(seen)}, {"result": {"summary": "Decided."}}]})
 
@@ -356,8 +340,6 @@ def test_a_kg_review_with_no_repo_gets_its_token_of_the_hub_though_guarded(machi
 
 
 def test_a_review_run_with_no_repo_starts_on_the_claude_login_it_is_leased(machine):  # noqa: F811
-    """A KG run on the shared KG pool, on a node with no Claude login of its own: the pool owner's
-    CLAUDE_CODE_OAUTH_TOKEN the hub leases it reaches the agent, which starts on it, without ANTHROPIC_API_KEY."""
     for name in (claude_code.OAUTH_TOKEN, "CLAUDE_CONFIG_DIR"):
         machine.env.pop(name, None)
     home = machine.tmp / "no-login"

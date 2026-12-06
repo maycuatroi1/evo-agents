@@ -1,11 +1,3 @@
-"""The agent profiles of a project (``evo_agents.hub.server.agents.service.profiles``), as criterion a2 of the plan
-agent-profiles-group-chat names them: an admin of the project creates, edits and soft-deletes a profile (a handle unique
-on the hub and never a project's name, a name, an avatar in the blob store or none, a colour, a description,
-instructions, seven axes each all or an allowlist, all by default, the version raised by every edit); every project
-has a default profile with every permission, made at its registration or by migration 0030 for a project before it;
-writers and readers read profiles, and a writer who changes one gets 403. ``hub agent`` does the same from the command
-line. The rules the hub applies to runs are in ``tests.hub.test_profile_runs``."""
-
 import base64
 import hashlib
 import json
@@ -55,8 +47,6 @@ def client(hub_db, tmp_path, github, s3):
 
 @pytest.fixture
 def hub(client, github) -> dict:
-    """The project and members of ``tests.hub.test_runs``, the owner made an admin of the project: the headers of
-    admin (the hub's, without a grant), owner (project admin), other (writer), reader and stranger (no grant)."""
     headers = members(client, github)
     granted = client.put(f"/v1/admin/projects/{PROJECT}/grants/{OWNER}", json=ADMIN_GRANT, headers=headers["admin"])
     assert granted.status_code == 200, granted.text
@@ -83,11 +73,7 @@ def edit(client, headers, handle: str, **body):
 
 
 def every_axis(**limited) -> dict:
-    """Permissions as the API shows them: every axis all, with an empty allow list, but those of ``limited``."""
     return {axis: limited.get(axis, {"mode": "all", "allow": []}) for axis in profiles.AXES}
-
-
-# The default profile
 
 
 def test_a_registered_project_has_a_default_profile_with_every_permission_that_members_read(client, hub, hub_db):
@@ -107,7 +93,6 @@ def test_a_registered_project_has_a_default_profile_with_every_permission_that_m
     assert [(v["version"], v["body"]["handle"], v["body"]["permissions"]) for v in versions] == [
         (1, PROJECT, profiles.all_access())
     ]
-    # someone without a grant learns nothing; a hub admin without one manages the project but reads no agent
     assert client.get(agents_path(), headers=hub["stranger"]).status_code == 404
     assert client.get(agents_path(), headers=hub["admin"]).status_code == 403
 
@@ -143,7 +128,7 @@ def test_migration_0030_gives_every_project_before_it_a_default_profile_with_its
     rows = sql(
         hub_db, select(ap.c.handle, ap.c.name, ap.c.is_default, ap.c.permissions, ap.c.version).order_by(ap.c.id)
     )
-    seven = {axis: {"mode": "all"} for axis in profiles.AXES if axis != "environment"}  # 0040 adds the eighth
+    seven = {axis: {"mode": "all"} for axis in profiles.AXES if axis != "environment"}
     assert rows == [("demo", "demo", True, seven, 1), ("second", "second", True, seven, 1)]
     bodies = sql(hub_db, select(v.c.version, v.c.body).order_by(v.c.profile_id))
     assert [(version, body["handle"], body["is_default"]) for version, body in bodies] == [
@@ -153,9 +138,6 @@ def test_migration_0030_gives_every_project_before_it_a_default_profile_with_its
     move_to(hub_db, "0029", down=True)
     move_to(hub_db, "0030")
     assert len(sql(hub_db, select(ap.c.id))) == 2
-
-
-# Creating, editing, deleting
 
 
 def test_an_admin_creates_edits_and_deletes_a_profile_and_each_edit_raises_its_version(client, hub, hub_db):
@@ -169,7 +151,6 @@ def test_an_admin_creates_edits_and_deletes_a_profile_and_each_edit_raises_its_v
     )
     assert (made["handle"], made["project"], made["version"], made["is_default"]) == ("reviewer", PROJECT, 1, False)
     assert made["created_by"] == OWNER and made["color"] == profiles.default_color("reviewer")
-    # worker names and labels are kept lowered, as the hub compares them; every axis not named allows all
     assert made["permissions"]["worker"] == {"mode": "allowlist", "allow": ["mac-mini", "label:gpu"]}
     assert made["permissions"]["project"] == {"mode": "all", "allow": []}
     assert made["restricted"] == ["credential", "tool", "skill", "worker", "model", "runtime"]
@@ -230,11 +211,9 @@ def test_a_profile_handle_is_unique_on_the_hub_and_never_a_project_name(client, 
     assert client.delete(agents_path("builder"), headers=hub["owner"]).status_code == 200
     reused = create(client, hub["owner"], "builder")
     assert reused.status_code == 409 and "deleted ones included" in reused.json()["message"]
-    # a project of that name would make @builder name two agents
     clash = client.put("/v1/projects/builder", json=registration(), headers=hub["admin"])
     assert clash.status_code == 409 and f"handle of an agent of project {PROJECT}" in clash.json()["message"]
     assert create(client, hub["owner"], "Not_A_Handle").status_code == 422
-    # a new project gets its own default profile at once
     assert client.put("/v1/projects/second", json=registration(), headers=hub["admin"]).status_code == 200
     ap = tables.agent_profiles
     assert sql(hub_db, select(ap.c.handle, ap.c.is_default).where(ap.c.handle == "second")) == [("second", True)]
@@ -255,9 +234,6 @@ def test_a_profile_permission_outside_its_axis_vocabulary_is_422(client, hub, hu
     refused = create(client, hub["owner"], "picky", permissions=permissions)
     assert refused.status_code == 422, refused.text
     assert any(problem in item["msg"] for item in refused.json()["detail"]), refused.json()
-
-
-# The avatar
 
 
 def avatar_body(data: bytes) -> dict:
@@ -287,9 +263,6 @@ def test_a_profile_avatar_goes_to_the_blob_store_and_comes_back_from_its_icon_ur
     dropped = client.delete(agents_path("painter") + "/avatar", headers=hub["owner"])
     assert dropped.status_code == 200 and dropped.json()["icon_url"] is None and dropped.json()["version"] == 3
     assert client.get(agents_path("painter") + "/avatar", headers=hub["reader"]).status_code == 404
-
-
-# The command line
 
 
 def test_the_profile_commands_are_in_the_contract():
@@ -355,7 +328,6 @@ def test_hub_agent_creates_lists_shows_edits_and_deletes_a_profile(cli_hub, monk
     assert shown.startswith(f"@auditor (Auditor) of project {PROJECT}, version 1\n")
     assert "  tool:       read\n" in shown and "  skill:      none\n" in shown and "  model:      all\n" in shown
 
-    # edit changes only the axes it names, from the version it read
     changed = as_json(agent_cli(monkeypatch, capsys, owner, "edit", "auditor", "--all", "skill", "--json"))
     assert changed["version"] == 2 and changed["permissions"]["tool"] == {"mode": "allowlist", "allow": ["read"]}
     assert changed["permissions"]["skill"] == {"mode": "all", "allow": []}

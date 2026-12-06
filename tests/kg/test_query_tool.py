@@ -1,5 +1,3 @@
-"""``kg query``'s first argument: a kg_ tool, its short name, or alone the text of kg_search (curator proposal #83)."""
-
 import pytest
 
 from evo_agents.cli import main

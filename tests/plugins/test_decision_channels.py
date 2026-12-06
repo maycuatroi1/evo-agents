@@ -1,13 +1,3 @@
-"""Decisions on the channels of core plugins, by their label, through the sample core plugin northwind-chat
-(``tests/fixtures/core_plugins``): a decision with a label is judged by it against its project's sink of kind channel
-named as the channel, and one kept off goes as the link alone, saying why, and takes no answer from the channel; a
-decision without a label keeps the rule of the project's hub sink. Every view shows where its message stands on each
-channel (``channel_deliveries``); a decision's delivery fails once DECISION_WINDOW passed, RetryAfter included; what
-reaches a channel is redacted; a decision answered, cancelled or expired gets the edit of each message through the
-outbox, tried again when it fails; an answer from a channel records its channel and label, and a second one gets 409.
-``docs/notifications.md`` (Decisions on channels) is the design.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -44,11 +34,10 @@ from tests.plugins.test_core_plugin_api import (  # noqa: F401 (fixtures)
     web_client,
 )
 
-AWS_KEY = "AKIA" + "IOSFODNN7EXAMPLE"  # the example key of the AWS docs, split so no scan reads it as a key
+AWS_KEY = "AKIA" + "IOSFODNN7EXAMPLE"
 
 
 def channel_sink(db, level: str) -> None:
-    """The project's sink of kind channel named northwind, clearing ``level`` for any location."""
     p, ps = tables.projects, tables.project_sinks
     ((project_id,),) = sql(db, select(p.c.id).where(p.c.name == PROJECT))
     clearance = {"level": level, "location": "any"}
@@ -74,7 +63,6 @@ def ours(northwind, decision_id: int) -> dict:
 
 @pytest.fixture
 def prepared(monkeypatch):
-    """Every Outgoing northwind-chat's class sends, as ``hub.prepare`` left it."""
     server = importlib.import_module("northwind_chat.server")
     seen: list = []
     message = server.message
@@ -93,13 +81,10 @@ def deliveries(db) -> list[tuple]:
     return sql(db, query.where(dl.c.channel_id.is_not(None)).order_by(dl.c.id))
 
 
-# The label against the channel's sink
-
-
 def test_a1_a_label_the_channels_sink_clears_goes_with_its_content_where_the_hub_sink_would_keep_it(
     northwind, prepared
 ):
-    restrict(northwind.db, "customer")  # the hub sink's rule alone would keep it off
+    restrict(northwind.db, "customer")
     channel_sink(northwind.db, "internal")
     _, _, decision = ask_labelled(northwind, label="internal")
     assert deliver(northwind.client)["failed"] == 0
@@ -140,7 +125,7 @@ def test_a3_a_labelled_decision_without_a_sink_of_the_channel_is_kept_off(northw
 
 
 def test_a6_a_decision_without_a_label_keeps_the_hub_sinks_rule(northwind, prepared):
-    channel_sink(northwind.db, "public")  # read for labelled decisions alone
+    channel_sink(northwind.db, "public")
     worker, run, decision = ask_labelled(northwind)
     assert deliver(northwind.client)["failed"] == 0
     assert northwind.fake.last()["text"] == f"Decision #{decision['id']}: {QUESTION}"
@@ -152,9 +137,6 @@ def test_a6_a_decision_without_a_label_keeps_the_hub_sinks_rule(northwind, prepa
     assert ours(northwind, kept["id"])["withheld"] == "default_label"
     assert said(northwind.client, button(f"d:{kept['id']}:postgres")) == "refused"
     assert "keeps its decisions and proposals off this channel" in northwind.fake.last()["text"]
-
-
-# Where each message stands
 
 
 def test_a4_a_channel_the_person_asked_has_not_linked_reads_as_not_sent_with_why(northwind):
@@ -189,7 +171,7 @@ def test_a5_a_decision_the_channel_refuses_is_tried_again_no_later_than_its_wind
     sql(db, update(dl).values(created_at=back).where(dl.c.channel_id.is_not(None)))
     assert deliver(client)["retried"] == 1
     ((wait,),) = sql(db, select(dl.c.next_at - func.now()).where(dl.c.channel_id.is_not(None)))
-    assert wait.total_seconds() <= 31  # the window's end, not BACKOFF_SECONDS
+    assert wait.total_seconds() <= 31
 
 
 def test_a5_what_reaches_the_channel_is_redacted(northwind, prepared):
@@ -202,10 +184,7 @@ def test_a5_what_reaches_the_channel_is_redacted(northwind, prepared):
     assert AWS_KEY not in northwind.fake.last()["text"]
     sent = prepared[-1]
     assert AWS_KEY not in repr(sent.extra) and AWS_KEY not in (sent.title or "") + (sent.body or "")
-    assert shown(northwind, decision["id"])["question"] == f"Rotate the key {AWS_KEY} now?"  # the hub keeps it
-
-
-# Edits through the outbox
+    assert shown(northwind, decision["id"])["question"] == f"Rotate the key {AWS_KEY} now?"
 
 
 def test_a7_an_answer_from_the_channel_edits_its_message_records_channel_and_label_and_a_second_gets_409(
@@ -225,7 +204,7 @@ def test_a7_an_answer_from_the_channel_edits_its_message_records_channel_and_lab
     assert said(client, button(f"d:{decision_id}:sqlite")) == "refused"
     assert northwind.fake.last()["text"].endswith(
         f"decision {decision_id} is answered, not open: it takes no answer any more"
-    )  # 409
+    )
     assert deliver(client) == {"delivered": 1, "retried": 0, "failed": 0}
     edit = prepared[-1].extra["edit"]
     assert edit == {"delivery_id": deliveries(db)[0][0], "external_id": first["id"], "state": "answered"}
@@ -233,7 +212,7 @@ def test_a7_an_answer_from_the_channel_edits_its_message_records_channel_and_lab
     (sent, edited) = deliveries(db)
     assert (sent[1], sent[4], edited[1], edited[2]) == (None, True, sent[0], "delivered")
     assert ours(northwind, decision_id)["edit"]["state"] == "sent"
-    assert deliver(client) == {"delivered": 0, "retried": 0, "failed": 0}  # once
+    assert deliver(client) == {"delivered": 0, "retried": 0, "failed": 0}
 
 
 def test_a7_a_cancelled_decision_gets_its_edit_and_a_failed_edit_is_tried_again(northwind, prepared):
@@ -259,7 +238,7 @@ def test_a7_through_a_channel_only_the_person_asked_answers(northwind):
     client, db = northwind.client, northwind.db
     _, _, decision = ask_labelled(northwind)
     deliver(client)
-    grant = {"role": "admin", "max_level": "internal"}  # an admin of the project answers for its owner on the hub
+    grant = {"role": "admin", "max_level": "internal"}
     path = f"/v1/admin/projects/{PROJECT}/grants/{live.ADMIN}"
     assert client.put(path, json=grant, headers=northwind.headers["admin"]).status_code == 200
     session = web(client, db, live.ADMIN)

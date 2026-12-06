@@ -1,12 +1,3 @@
-"""Push notifications on the hub (plan hub-mobile-phase-0, criteria a1 and a4): a member's push devices, the public
-config a browser subscribes with, the deliveries a decision asked of a member gets on each of their devices through
-the outbox, Web Push encrypted (RFC 8291) and signed (RFC 8292) for a fake push service, a device the service no longer
-knows removed alone, and what a push carries: for a restricted project or a member who hides details, only the kind
-of thing, the project and the link; never a decision's context or its files; and within 4 KB.
-
-The fake push service is an httpx MockTransport handed to the sender: it decrypts each push with the browser's key
-pair, as a browser would, with HKDF of ``cryptography`` rather than the hub's code."""
-
 from __future__ import annotations
 
 import base64
@@ -50,8 +41,8 @@ from tests.hub.test_runs import OWNER, PROJECT, members
 HUB_URL = "https://hub.test"
 DEVICES = tables.push_devices
 DELIVERIES = tables.notification_deliveries
-CONTEXT_SECRET = "context-only-SECRET-7731"  # what a decision's context says, and no push may carry
-RFC_8291 = {  # the example of RFC 8291, appendix A
+CONTEXT_SECRET = "context-only-SECRET-7731"
+RFC_8291 = {
     "plaintext": b"When I grow up, I want to be a watermelon",
     "sender_private": "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw",
     "p256dh": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
@@ -75,7 +66,6 @@ def point(key) -> bytes:
 
 
 def vapid_key() -> str:
-    """A fresh VAPID private key as EVO_HUB_VAPID_PRIVATE_KEY takes it."""
     return b64(ec.generate_private_key(ec.SECP256R1()).private_numbers().private_value.to_bytes(32, "big"))
 
 
@@ -84,8 +74,6 @@ VAPID_KEY = vapid_key()
 
 @dataclass
 class Browser:
-    """A browser's push subscription, with the private key only the browser has."""
-
     endpoint: str
     key: ec.EllipticCurvePrivateKey
     auth: bytes
@@ -99,7 +87,6 @@ class Browser:
         return found if label is None else {**found, "label": label}
 
     def decrypt(self, body: bytes) -> dict:
-        """The payload of a push, read as RFC 8291 says a browser reads it."""
         salt, size, length = body[:16], int.from_bytes(body[16:20], "big"), body[20]
         sender, record = body[21 : 21 + length], body[21 + length :]
         assert size == 4096 and len(body) <= 4096
@@ -120,8 +107,6 @@ def browser(name: str, host: str = "fcm.googleapis.com") -> Browser:
 
 
 class PushService:
-    """A fake push service: records each push and answers 201, or what ``answers`` says for an endpoint."""
-
     def __init__(self):
         self.pushes: list[httpx.Request] = []
         self.answers: dict[str, tuple[int, dict]] = {}
@@ -192,7 +177,6 @@ def fcm(token: str = "fcm-token-" + "x" * 140) -> dict:
 
 
 def audited(db) -> list[tuple]:
-    """(action, target) of each audit row of push devices, oldest first."""
     audit = tables.audit
     return sql(
         db, select(audit.c.action, audit.c.target).where(audit.c.action.like("push_device.%")).order_by(audit.c.id)
@@ -200,7 +184,6 @@ def audited(db) -> list[tuple]:
 
 
 def device_deliveries(db) -> list[tuple]:
-    """(device kind, state, attempts, last_error) of each delivery to a device, oldest first."""
     query = (
         select(DEVICES.c.kind, DELIVERIES.c.state, DELIVERIES.c.attempts, DELIVERIES.c.last_error)
         .join_from(DELIVERIES, DEVICES, DEVICES.c.id == DELIVERIES.c.device_id)
@@ -217,7 +200,6 @@ def asked_decision(client, hub, **extra) -> tuple[dict, dict]:
 
 
 def clear(client, hub, clearance: dict) -> None:
-    """The project's hub sink cleared for ``clearance``."""
     sinks = [
         {"id": "claude-code@anthropic", "kind": "agent-session", "clearance": {"level": "internal"}},
         {"id": "hub", "kind": "hub", "clearance": clearance},
@@ -227,17 +209,14 @@ def clear(client, hub, clearance: dict) -> None:
 
 
 def unrestrict(client, hub) -> None:
-    """The project's hub sink cleared below customer and domestic-only: what Telegram gets whole."""
     clear(client, hub, {"level": "internal", "location": "any"})
 
 
 def restrict(client, hub) -> None:
-    """The project's hub sink cleared for customer: what Telegram keeps minimal."""
     clear(client, hub, {"level": "customer", "location": "any"})
 
 
 def verify_vapid(request: httpx.Request) -> dict:
-    """The claims of a push's VAPID JWT, once its ES256 signature checks with the key it names."""
     scheme, _, fields = request.headers["authorization"].partition(" ")
     assert scheme == "vapid"
     said = dict(part.strip().split("=", 1) for part in fields.split(","))
@@ -246,12 +225,9 @@ def verify_vapid(request: httpx.Request) -> dict:
     raw = unb64(signature)
     der = encode_dss_signature(int.from_bytes(raw[:32], "big"), int.from_bytes(raw[32:], "big"))
     public = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), unb64(said["k"]))
-    public.verify(der, f"{head}.{claims}".encode(), ec.ECDSA(hashes.SHA256()))  # InvalidSignature otherwise
+    public.verify(der, f"{head}.{claims}".encode(), ec.ECDSA(hashes.SHA256()))
     assert said["k"] == webpush.public_key(VAPID_KEY)
     return json.loads(unb64(claims))
-
-
-# The config a browser subscribes with
 
 
 def test_push_config_needs_no_sign_in_and_gives_the_vapid_key_and_the_senders_on(client):
@@ -292,9 +268,6 @@ def test_without_a_vapid_key_web_push_is_off_and_the_rest_of_the_outbox_runs(hub
         assert test.status_code == 503 and "EVO_HUB_VAPID_PRIVATE_KEY" in test.json()["message"]
 
 
-# A member's devices
-
-
 def test_a_member_adds_lists_and_removes_devices_of_each_kind(client, hub, hub_db):
     laptop = browser("laptop")
     first = added(client, hub["owner"], laptop.body("Laptop Chrome"))
@@ -317,7 +290,6 @@ def test_a_member_adds_lists_and_removes_devices_of_each_kind(client, hub, hub_d
     kept = sql(hub_db, select(DEVICES.c.kind, DEVICES.c.address, DEVICES.c.params).order_by(DEVICES.c.id))
     assert kept[0] == ("webpush", laptop.endpoint, laptop.subscription()["keys"])
     assert kept[1] == ("apns", "ab" * 32, {"topic": "org.example.hub", "environment": "sandbox"})
-    # another member cannot remove it, nor can anyone twice
     assert client.delete(f"/v1/me/push/devices/{phone['id']}", headers=hub["other"]).status_code == 404
     assert client.delete(f"/v1/me/push/devices/{phone['id']}", headers=hub["owner"]).status_code == 204
     assert client.delete(f"/v1/me/push/devices/{phone['id']}", headers=hub["owner"]).status_code == 404
@@ -359,12 +331,12 @@ def token_of(db, device: dict) -> int:
     "body",
     [
         {"kind": "webpush", "subscription": {"endpoint": "http://fcm.googleapis.com/fcm/send/x"}},
-        "endpoint:https://example.org/push/x",  # not a push service
+        "endpoint:https://example.org/push/x",
         "endpoint:https://10.0.0.7/push/x",
         "endpoint:https://fcm.googleapis.com:8443/fcm/send/x",
         "endpoint:https://user:pw@fcm.googleapis.com/fcm/send/x",
         "endpoint:https://fcm.googleapis.com.evil.example/fcm/send/x",
-        "p256dh:" + b64(b"\x04" + b"\x01" * 64),  # not a point of P-256
+        "p256dh:" + b64(b"\x04" + b"\x01" * 64),
         "p256dh:" + b64(b"\x05" * 33),
         "auth:" + b64(b"\x07" * 8),
         "label:two\nlines",
@@ -406,15 +378,12 @@ def test_a_member_has_at_most_twenty_devices(client, hub):
         added(client, hub["owner"], fcm(f"fcm-token-{n:03d}-" + "y" * 40))
     response = add(client, hub["owner"], fcm("fcm-token-one-more-" + "z" * 40))
     assert response.status_code == 409 and "20 push devices" in response.json()["message"]
-    assert add(client, hub["owner"], fcm("fcm-token-000-" + "y" * 40)).status_code == 201  # one of them, refreshed
+    assert add(client, hub["owner"], fcm("fcm-token-000-" + "y" * 40)).status_code == 201
 
 
 def test_the_device_routes_need_a_sign_in(client):
     assert client.get("/v1/me/push/devices").status_code == 401
     assert client.post("/v1/me/push/devices", json=apns()).status_code == 401
-
-
-# Deliveries through the outbox
 
 
 def test_a_decision_asked_of_a_member_goes_to_each_of_their_devices_encrypted_and_signed(client, hub, hub_db, service):
@@ -427,7 +396,6 @@ def test_a_decision_asked_of_a_member_goes_to_each_of_their_devices_encrypted_an
     added(client, hub["other"], stranger.body())
     _, decision = asked_decision(client, hub)
     assert deliver(client) == {"delivered": 3, "retried": 0, "failed": 1}
-    # the web's, then one on each device of the person asked: APNs is off on this hub (tests/hub/test_push_native.py)
     assert device_deliveries(hub_db) == [
         ("webpush", "delivered", 1, None),
         ("webpush", "delivered", 1, None),
@@ -488,7 +456,7 @@ def test_a_410_removes_only_that_device_a_429_waits_and_a_500_is_tried_again(cli
         ),
     )
     by_device = {row[0]: row[1:] for row in rows}
-    assert ids[gone.endpoint] not in by_device  # its deliveries went with it
+    assert ids[gone.endpoint] not in by_device
     assert by_device[ids[busy.endpoint]][:2] == ("pending", 0)
     assert by_device[ids[broken.endpoint]][:2] == ("pending", 1)
     assert "500" in by_device[ids[broken.endpoint]][2]
@@ -527,9 +495,6 @@ def test_a_member_without_a_grant_now_gets_no_push_and_keeps_the_device(client, 
     assert sql(hub_db, select(func.count()).select_from(DEVICES)) == [(1,)]
 
 
-# A test push
-
-
 def test_a_test_push_reaches_the_device_and_one_the_service_no_longer_knows_is_removed(client, hub, hub_db, service):
     laptop, old = browser("laptop"), browser("old")
     device = added(client, hub["owner"], laptop.body())
@@ -555,9 +520,6 @@ def test_a_test_push_reaches_the_device_and_one_the_service_no_longer_knows_is_r
     assert client.post(f"/v1/me/push/devices/{device['id']}/test", headers=hub["other"]).status_code == 404
     off = client.post(f"/v1/me/push/devices/{phone['id']}/test", headers=hub["owner"])
     assert off.status_code == 503 and "apns" in off.json()["message"]
-
-
-# What a push carries (criterion a4)
 
 
 def test_redact_a_restricted_project_push_carries_only_the_kind_the_project_and_the_link(client, hub, service):
@@ -651,9 +613,6 @@ def test_payload_fits_four_kilobytes_whatever_the_title_and_the_question():
     found = browser("big")
     body = webpush.encrypt(push_payload.encoded(shown), found.subscription()["keys"]["p256dh"], b64(found.auth))
     assert len(body) <= 4096 and found.decrypt(body) == shown
-
-
-# The cryptography
 
 
 def test_encryption_gives_the_example_of_rfc_8291():

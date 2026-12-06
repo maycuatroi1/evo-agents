@@ -1,8 +1,3 @@
-"""A core plugin's own tables and chain of migrations (plan plugin-market, step 4): ``evo-agents hub migrate`` runs the
-chain of northwind-ledger, the sample of tests/fixtures/core_plugins, after the hub's, recorded in a version table of
-its own; its first revision adopts the table an older chain of the hub made without changing a row; a chain that does
-not read is left out and the others still run; ``--plugin`` runs one chain alone and ``--status`` changes nothing."""
-
 from __future__ import annotations
 
 from argparse import Namespace
@@ -35,7 +30,6 @@ HEAD = "northwind_ledger_0002"
 
 @pytest.fixture
 def ledger(monkeypatch):
-    """northwind-ledger importable and the one core plugin of this process; its module of tables."""
     monkeypatch.syspath_prepend(str(FIXTURES))
     monkeypatch.setattr(core, "entry_points", lambda *, group: [LEDGER] if group == ENTRY_POINT_GROUP else [])
     plugin_calls.core_registry.cache_clear()
@@ -58,7 +52,7 @@ def recorded(db) -> list[str]:
 def test_plugin_chain_adopts_the_table_an_older_chain_made_without_changing_a_row(hub_db, ledger):
     entries = ledger.entries
     with live.engine(hub_db).begin() as conn:
-        entries.create(conn)  # as the hub's older chain left it
+        entries.create(conn)
     u, p = hub_tables.users, hub_tables.projects
     [(user,)] = live.sql(hub_db, insert(u).values(login="lumen-owner").returning(u.c.id))
     label = {"level": "internal", "location": "any"}
@@ -82,7 +76,7 @@ def test_plugin_chain_adopts_the_table_an_older_chain_made_without_changing_a_ro
 
     done = migrate(hub_db.dsn)
 
-    assert done.applied == ()  # the hub's own chain was at head
+    assert done.applied == ()
     [chain] = done.plugins
     assert (chain.plugin_id, chain.before, chain.after, chain.error) == ("northwind-ledger", (), (HEAD,), None)
     assert chain.applied == ("northwind_ledger_0001", HEAD)
@@ -127,7 +121,7 @@ def test_a_plugin_chain_that_does_not_read_is_left_out_and_the_others_still_run(
 
 def test_plugin_status_changes_nothing_and_migrate_plugin_runs_one_chain(hub_db, ledger, capsys):
     args = Namespace(dsn=hub_db.dsn, status=True, plugin=None)
-    assert MIGRATE(args) == 1  # the plugin's chain is behind
+    assert MIGRATE(args) == 1
     lines = capsys.readouterr().out.splitlines()
     assert lines[0].startswith("hub\talembic_version\t") and lines[0].endswith("\tat head")
     assert lines[1] == f"northwind-ledger\t{VERSION_TABLE}\t-\tbehind, head {HEAD}"

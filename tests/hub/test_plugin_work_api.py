@@ -1,16 +1,3 @@
-"""What an isolated plugin writes and reads through the plugin API with its token, in a project that granted it
-(``evo_agents.hub.server.plugin_api.routes``: ``tasks``, ``docs``, ``runs`` and ``srs``), and
-the repos and base a task names (``task_dispatch``).
-
-Granted tasks:write, a plugin creates tasks under keys of its own, finds one by its key, changes and comments on the
-tasks it made, never another, in the name of the admin who granted it its permissions. Granted docs:write, it uploads
-images and saves documents whose slug starts with its id, each save the next version. Granted runs:dispatch, it reads
-the summary and the outputs of the task runs of its own agent types, and of no other run. Granted srs:read, it lists
-the codes and keys of the use cases of the version of a document approved last. A task names the repos its run gets
-a worktree of and a base each starts from, one for the run or one of a repo's own, which the draft pull request of
-that repo's push goes into.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -59,7 +46,7 @@ from tests.hub.test_task_runs import (
     plugin_key,
 )
 
-app_key = credentials_api.app_key  # a fixture
+app_key = credentials_api.app_key
 WRITES = [DISPATCH, "tasks:write", "docs:write", "srs:read"]
 BOARD = f"/v1/plugin-api/projects/{PROJECT}/board/tasks"
 DOCS = f"/v1/plugin-api/projects/{PROJECT}/docs"
@@ -80,9 +67,6 @@ def client(hub_db, tmp_path, github, app_key, s3):  # noqa: F811
 
 @pytest.fixture
 def hub(client, github, hub_db) -> dict:
-    """The project of ``test_credentials_api``, owner its admin, someone-else a writer and reader a reader; the
-    features tasks, docs and srs on, the sample SRS imported by someone-else; plugin triage, with its agent type
-    triager, enabled by owner with WRITES granted. The headers of each, the plugin's id and its key."""
     headers = {
         "admin": bearer(live.sign_in(client, github, ADMIN, credentials_api.ADMIN_ID)["token"]),
         "owner": bearer(live.sign_in(client, github, OWNER, credentials_api.OWNER_ID)["token"]),
@@ -108,7 +92,6 @@ def hub(client, github, hub_db) -> dict:
 
 
 def other_plugin(client, hub, hub_db, permissions: list[str]) -> dict:
-    """The headers of the token of plugin lumen-other, enabled by owner with ``permissions`` granted."""
     plugin_id = install(hub_db, name="lumen-other", contributes={}, permissions=permissions)
     enable_plugin(client, hub["owner"], "lumen-other", permissions)
     return plugin_key(client, plugin_id)
@@ -118,9 +101,6 @@ def made(client, key: dict, expect: int = 201, **body) -> dict:
     answer = client.post(BOARD, json={"key": "fp-login", "title": "[qa:fp-login] Login fails", **body}, headers=key)
     assert answer.status_code == expect, answer.text
     return answer.json()
-
-
-# tasks:write
 
 
 def test_plugin_tasks_write_makes_finds_changes_and_comments_on_its_own_tasks_in_the_granters_name(client, hub):
@@ -187,9 +167,6 @@ def test_plugin_tasks_write_needs_its_token_its_grant_the_feature_and_a_writer_w
     assert sql(hub_db, select(tables.tasks.items.c.id)) == []
 
 
-# docs:write
-
-
 def test_plugin_docs_write_saves_versions_of_its_own_documents_with_their_images(client, hub):
     key = hub["key"]
     uploaded = client.post(f"{DOCS}/images", content=PNG, headers=key)
@@ -221,9 +198,6 @@ def test_plugin_docs_write_saves_versions_of_its_own_documents_with_their_images
         assert refused.status_code == 422 and said in refused.json()["message"], (slug, refused.text)
     unknown = [{"name": "x.png", "sha256": "0" * 64}]
     assert client.put(path, json={"title": "t", "body": "b", "images": unknown}, headers=key).status_code == 422
-
-
-# runs:dispatch: the summary and outputs of the plugin's task runs
 
 
 def test_plugin_reads_the_summary_and_outputs_of_its_own_task_runs_and_of_no_other_run(client, hub, hub_db):
@@ -266,7 +240,7 @@ def test_plugin_reads_the_summary_and_outputs_of_its_own_task_runs_and_of_no_oth
 
     pushed = client.put(f"/v1/projects/{PROJECT}/plans/{PLAN}", json={"body": plan_body()}, headers=hub["owner"])
     assert pushed.status_code == 200, pushed.text
-    give_account_pool(hub_db, PROJECT, PROJECT, OWNER)  # the runs of the project's default agent need one
+    give_account_pool(hub_db, PROJECT, PROJECT, OWNER)
     plan_run = dispatched(client, hub["owner"], [2])[0]["id"]
     for path in (f"/runs/{plan_run}/summary", f"/runs/{plan_run}/outputs", f"/runs/{run_id + 1000}/summary"):
         assert client.get(f"/v1/plugin-api/projects/{PROJECT}{path}", headers=key).status_code == 404, path
@@ -274,9 +248,6 @@ def test_plugin_reads_the_summary_and_outputs_of_its_own_task_runs_and_of_no_oth
     assert client.get(f"{base}/summary", headers=other).status_code == 404
     assert client.get(f"{base}/outputs/{shot['id']}/content", headers=other).status_code == 404
     assert client.get(f"{base}/summary").status_code == 401
-
-
-# srs:read
 
 
 def test_plugin_srs_read_lists_the_codes_and_keys_of_the_use_cases_of_the_version_approved_last(client, hub):
@@ -297,9 +268,6 @@ def test_plugin_srs_read_lists_the_codes_and_keys_of_the_use_cases_of_the_versio
     assert {case["code"]: case["key"] for case in found["use_cases"]} == keys
     assert set(found["use_cases"][0]) == {"code", "key"}, "identifiers only"
     assert client.get(f"/v1/plugin-api/projects/{PROJECT}/srs/nowhere/use-cases", headers=key).status_code == 404
-
-
-# A task's repos and base
 
 
 def test_task_dispatch_names_its_repos_and_a_base_the_draft_pull_request_goes_into(client, hub, hub_db, github):

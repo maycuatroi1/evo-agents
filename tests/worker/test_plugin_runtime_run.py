@@ -1,12 +1,3 @@
-"""A run of a plugin's runtime on the worker, end to end and without Postgres, as criterion a6 of the plan
-hub-agent-plugins names it: the daemon in this process (the in-memory hub of ``tests.worker.fake_hub``, the checkouts
-of ``tests.worker.test_plan_runs``) takes the plugins its owner accepted from the settings of the heartbeat answer and
-the declarations of their runtimes, finds the program of the fake ACP agent (tests/fixtures/acp/fake_agent.py) and
-reports the runtime with its models, says it runs plugins' runtimes, and runs a step run of the runtime through the
-core adapter of ACP with the declaration its claim carries: the agent writes the step's file, the verify passes, the
-branch is pushed, and the run is done. A variable the declaration needs that neither the leases nor the daemon's
-environment set fails the run before its agent starts, with cause credentials."""
-
 from __future__ import annotations
 
 import json
@@ -54,7 +45,6 @@ TURN = [
 
 
 def agent_files(machine, **env: str) -> Path:  # noqa: F811
-    """The fake agent's scenario in the daemon's environment, which its agents inherit; the agent's log."""
     scenario, log = machine.tmp / "acp-scenario.json", machine.tmp / "acp.jsonl"
     scenario.write_text(json.dumps({"turns": [TURN]}), encoding="utf-8")
     machine.env.update({"FAKE_ACP_SCENARIO": str(scenario), "FAKE_ACP_LOG": str(log), "FAKE_ACP_MODELS": "small,large"})
@@ -63,7 +53,6 @@ def agent_files(machine, **env: str) -> Path:  # noqa: F811
 
 
 def plugin_hub(hub) -> None:
-    """The settings of a worker whose owner accepted plugin sandbox, and the declaration of its runtime fake."""
     hub.settings = dict(SETTINGS)
     hub.plugin_runtimes = [dict(DECLARATION)]
 

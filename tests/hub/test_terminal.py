@@ -1,15 +1,3 @@
-"""The web terminal on the hub: the relay between the browser's websocket and the worker's.
-
-The checks step 7 of the worker-fleet plan names: bytes pass both ways; a resize reaches the worker of its run and no
-other; an Origin of another site, a web session older than 12 hours, another member than the worker's owner and a
-worker that does not allow the terminal are closed with 4403; no session with 4401; an idle session closes both ends;
-the audit has a row when the terminal opens and one when it closes. Around them: the hello, the worker's end, the
-takeover a headless run gets, frames too big or of a type the end may not send, one browser per run, the 4 hour
-limit, and the middleware closing a websocket under /v1 that checks no credential of its own.
-
-Both ends are websocket clients of one TestClient, so the app serves them on one event loop, as the api process does.
-"""
-
 import json
 import queue
 import threading
@@ -54,8 +42,8 @@ from tests.hub.test_runs import (
     moved,
 )
 
-HUB = "https://hub.test"  # EVO_HUB_PUBLIC_URL of live.web_changes
-WAIT = 10.0  # seconds a test waits for a message before failing instead of hanging
+HUB = "https://hub.test"
+WAIT = 10.0
 
 
 @pytest.fixture
@@ -67,17 +55,12 @@ def client(hub_db, tmp_path, github):
 
 @pytest.fixture
 def hub(client, github) -> dict:
-    """As ``tests.hub.test_run_stream.members``: owner and someone-else writers of evo-agents, reader a reader, the
-    plan rollout pushed; the members' machine-token headers. The project's default agent has an account pool, which
-    its runs need."""
     headers = members(client, github)
     claimable(client)
     return headers
 
 
 def terminal_worker(client, headers, name: str, *, allow: bool = True) -> dict:
-    """A worker of the member ``headers`` names that allows the web terminal (or not), after its first heartbeat: a
-    ready node of the pool of the project's default agent."""
     body = {"name": name, "projects": [PROJECT], "allow_web_terminal": allow, **HOST}
     response = client.post("/v1/workers", json=body, headers=headers)
     assert response.status_code == 201, response.text
@@ -95,7 +78,6 @@ def terminal_worker(client, headers, name: str, *, allow: bool = True) -> dict:
 
 
 def held_run(client, hub, name: str = "mac-1", *, step: int = 2, state: str = "interactive", allow: bool = True):
-    """A worker of owner and a run of ``step`` it claimed and moved to ``state``."""
     worker = terminal_worker(client, hub["owner"], name, allow=allow)
     run_id = dispatched(client, hub["owner"], [step])[0]["id"]
     assert claim(client, worker)["id"] == run_id
@@ -105,7 +87,6 @@ def held_run(client, hub, name: str = "mac-1", *, step: int = 2, state: str = "i
 
 
 def web_session(db, login: str, *, hours_old: int = 0) -> str:
-    """A live web session of ``login``, created ``hours_old`` hours ago."""
     token = live.insert_token(db, login, WEB)
     if hours_old:
         tokens = tables.tokens
@@ -132,22 +113,17 @@ def say_hello(client, tab, token: str, **size) -> None:
 
 
 def worker_end(client, worker: dict, run_id: int, headers: dict | None = None):
-    given = dict(worker["headers"] if headers is None else headers)  # websocket_connect adds to the dict it gets
+    given = dict(worker["headers"] if headers is None else headers)
     return client.websocket_connect(f"/v1/worker/runs/{run_id}/terminal", headers=given)
 
 
 def message(ws, timeout: float = WAIT) -> dict:
-    """The next message the hub sent on ``ws``. The session's own receive() waits forever; this fails instead.
-
-    Only the public ``receive()`` of the test session is used, from a daemon thread, since how the session queues
-    messages changes between Starlette releases. A receive that times out is left waiting: the test fails anyway,
-    and the thread ends with the session or with the interpreter."""
     got: queue.Queue = queue.Queue(maxsize=1)
 
     def receive() -> None:
         try:
             got.put(ws.receive())
-        except BaseException as error:  # handed over to the test's thread, which raises it
+        except BaseException as error:
             got.put(error)
 
     threading.Thread(target=receive, name="hub-ws-receive", daemon=True).start()
@@ -198,7 +174,6 @@ def audit_rows(db, *actions: str) -> list[tuple[str, str, str]]:
 
 @contextmanager
 def paired(client, worker: dict, run_id: int, token: str, *, cols: int = 80, rows: int = 24):
-    """A browser and the worker's end on the run's terminal, relaying: (browser, worker's end)."""
     with browser(client, run_id, token) as tab:
         say_hello(client, tab, token, cols=cols, rows=rows)
         wait_until(lambda: terminal_open(client, worker, run_id), "terminal_open in the heartbeat")
@@ -208,11 +183,7 @@ def paired(client, worker: dict, run_id: int, token: str, *, cols: int = 80, row
 
 
 def target(run_id: int, step: int) -> str:
-    """The run as audit rows name it."""
     return f"{PROJECT}/rollout#{step} run:{run_id}"
-
-
-# Relaying
 
 
 def test_bytes_pass_both_ways_and_a_resize_reaches_the_worker_of_its_run(client, hub, hub_db):
@@ -225,32 +196,29 @@ def test_bytes_pass_both_ways_and_a_resize_reaches_the_worker_of_its_run(client,
         wait_until(lambda: terminal_open(client, first, run_a), "terminal_open for run a")
         wait_until(lambda: terminal_open(client, second, run_b), "terminal_open for run b")
         with worker_end(client, first, run_a) as end_a, worker_end(client, second, run_b) as end_b:
-            # each worker gets its own browser's size first, and the heartbeat stops asking it to connect
             assert received(end_a) == frames.resize(120, 40)
             assert received(end_b) == frames.resize(100, 30)
             assert not terminal_open(client, first, run_a)
             keys = frames.frame(frames.INPUT, "ls -la ⌘\r".encode())
             tab_a.send_bytes(keys)
             assert received(end_a) == keys
-            screen = frames.frame(frames.OUTPUT, bytes(range(256)) * 64)  # every byte value, 16 KiB
+            screen = frames.frame(frames.OUTPUT, bytes(range(256)) * 64)
             end_a.send_bytes(screen)
             assert received(tab_a) == screen
             biggest = frames.frame(frames.OUTPUT, b"x" * (frames.MAX_FRAME_BYTES - 1))
             end_a.send_bytes(biggest)
             assert received(tab_a) == biggest
-            # a resize goes to the worker of its run: run b's worker gets its own browser's input next, nothing else
             tab_a.send_bytes(frames.resize(132, 50))
             tab_b.send_bytes(frames.frame(frames.INPUT, b"b"))
             assert received(end_a) == frames.resize(132, 50)
             assert received(end_b) == frames.frame(frames.INPUT, b"b")
             end_b.send_bytes(frames.frame(frames.OUTPUT, b"from b"))
             assert received(tab_b) == frames.frame(frames.OUTPUT, b"from b")
-            # the browser leaving closes the worker's end, and the session is audited with the bytes of each way
             tab_a.close()
             assert closed(end_a) == (1000, "the browser closed the terminal")
             to_worker = len(frames.resize(120, 40)) + len(keys) + len(frames.resize(132, 50))
             to_browser = len(screen) + len(biggest)
-            opened = audit_rows(hub_db, "terminal.open")  # in the order the hub read the two hellos
+            opened = audit_rows(hub_db, "terminal.open")
             assert sorted(opened) == [
                 ("terminal.open", target(run_a, 2), OWNER),
                 ("terminal.open", target(run_b, 4), OWNER),
@@ -262,7 +230,6 @@ def test_bytes_pass_both_ways_and_a_resize_reaches_the_worker_of_its_run(client,
                     OWNER,
                 ),
             ]
-            # run b's session is not touched by run a's ending
             tab_b.send_bytes(frames.frame(frames.INPUT, b"still here"))
             assert received(end_b) == frames.frame(frames.INPUT, b"still here")
             end_b.close()
@@ -277,7 +244,6 @@ def test_bytes_pass_both_ways_and_a_resize_reaches_the_worker_of_its_run(client,
         .where(audit.c.action.like("terminal.%"))
     )
     assert sql(hub_db, in_project) == [(PROJECT,)]
-    # the run is free for another browser once the session ended
     with browser(client, run_a, token) as again:
         say_hello(client, again, token)
         wait_until(lambda: terminal_open(client, first, run_a), "terminal_open after a new browser")
@@ -287,7 +253,7 @@ def test_input_before_the_worker_connects_is_dropped_and_a_resize_sets_the_size_
     worker, run_id = held_run(client, hub)
     token = web_session(hub_db, OWNER)
     with browser(client, run_id, token) as tab:
-        say_hello(client, tab, token)  # no size in the hello
+        say_hello(client, tab, token)
         early = frames.frame(frames.INPUT, b"too early")
         tab.send_bytes(early)
         tab.send_bytes(frames.resize(90, 33))
@@ -303,9 +269,6 @@ def test_input_before_the_worker_connects_is_dropped_and_a_resize_sets_the_size_
             assert closed(tab)[0] == 1000
 
 
-# The browser's end
-
-
 def test_the_browser_end_refuses_with_4403_or_4401(client, hub, hub_db):
     worker, run_id = held_run(client, hub)
     owner = web_session(hub_db, OWNER)
@@ -316,7 +279,6 @@ def test_the_browser_end_refuses_with_4403_or_4401(client, hub, hub_db):
             tab.send_text(json.dumps({"csrf": value, **size}))
             return closed(tab)
 
-    # Origin is checked first, so a page of another site learns nothing about the session
     for origin in ("https://evil.test", None, "http://hub.test", "https://hub.test.evil.test"):
         assert refused(owner, origin=origin) == (4403, "the terminal opens only from a page of this hub (Origin)")
     assert refused(None) == (4401, "sign in on the web to open a terminal")
@@ -330,32 +292,27 @@ def test_the_browser_end_refuses_with_4403_or_4401(client, hub, hub_db):
         4403,
         "the hello needs the X-Evo-CSRF value of GET /v1/auth/web/csrf",
     )
-    assert refused(owner, csrf_value=csrf(client, web_session(hub_db, OWNER)))[0] == 4403  # another session's value
+    assert refused(owner, csrf_value=csrf(client, web_session(hub_db, OWNER)))[0] == 4403
     assert refused(web_session(hub_db, OWNER, hours_old=13)) == (
         4403,
         "the web session is older than 12 hours: sign in again",
     )
-    # members other than the worker's owner: another writer, a reader, someone without a grant
     for login in (OTHER, READER, STRANGER):
         code, reason = refused(web_session(hub_db, login))
         assert code == 4403, (login, reason)
     assert refused(web_session(hub_db, OTHER))[1] == f"only {OWNER}, who dispatched run {run_id}, may open its terminal"
     assert refused(owner, cols=0, rows=24)[0] == 1003
-    # a worker that does not allow the web terminal
     closed_worker, closed_run = held_run(client, hub, "mac-closed", step=4, allow=False)
     with browser(client, closed_run, owner) as tab:
         say_hello(client, tab, owner)
         assert closed(tab) == (4403, "worker mac-closed does not allow the web terminal")
     assert not terminal_open(client, closed_worker, closed_run)
-    # nothing was reserved or audited by a refusal, and a session 11 hours old opens the terminal
     assert not terminal_open(client, worker, run_id)
     assert audit_rows(hub_db, "terminal.open", "run.takeover") == []
     young = web_session(hub_db, OWNER, hours_old=11)
     with browser(client, run_id, young) as tab:
         say_hello(client, tab, young)
         wait_until(lambda: terminal_open(client, worker, run_id), "terminal_open")
-        # The terminal is reserved before the transaction that audits its opening commits; leaving the browser
-        # sooner can cancel that transaction, so wait for the row.
         wait_until(lambda: audit_rows(hub_db, "terminal.open"), "the terminal.open audit row")
     assert [row[0] for row in audit_rows(hub_db, "terminal.open")] == ["terminal.open"]
 
@@ -398,7 +355,7 @@ def test_a_browser_without_a_hello_is_closed_and_a_second_browser_is_refused(cli
         with browser(client, run_id, token) as second:
             say_hello(client, second, token)
             assert closed(second) == (4409, f"the terminal of run {run_id} is open in another browser")
-        first.send_bytes(frames.frame(frames.INPUT, b"the first one stays"))  # dropped: no worker yet
+        first.send_bytes(frames.frame(frames.INPUT, b"the first one stays"))
         assert terminal_open(client, worker, run_id)
 
 
@@ -417,7 +374,6 @@ def test_opening_the_terminal_of_a_headless_run_asks_for_a_takeover(client, hub,
             "run.takeover",
             "terminal.open",
         ]
-        # the worker connects its end once a person may drive the agent
         with worker_end(client, worker, run_id) as early:
             assert closed(early) == (4403, f"run {run_id} is running: connect its terminal once it is interactive")
         moved(client, worker, run_id, "interactive")
@@ -428,14 +384,10 @@ def test_opening_the_terminal_of_a_headless_run_asks_for_a_takeover(client, hub,
             assert received(tab) == frames.frame(frames.OUTPUT, b"$ ")
             tab.close()
             assert closed(end)[0] == 1000
-    # an interactive run asks for nothing more
     with browser(client, run_id, token) as tab:
         say_hello(client, tab, token)
         wait_until(lambda: terminal_open(client, worker, run_id), "terminal_open")
     assert [row[0] for row in audit_rows(hub_db, "run.takeover")] == ["run.takeover"]
-
-
-# The worker's end
 
 
 def test_the_worker_end_needs_the_token_of_the_worker_holding_the_run(client, hub, hub_db):
@@ -447,19 +399,18 @@ def test_the_worker_end_needs_the_token_of_the_worker_holding_the_run(client, hu
         with worker_end(client, of, run_id, headers) as end:
             return closed(end)
 
-    # no browser waits yet
     assert refused() == (4403, f"no browser waits for the terminal of run {run_id}")
     with browser(client, run_id, token) as tab:
         say_hello(client, tab, token, cols=80, rows=24)
         wait_until(lambda: terminal_open(client, worker, run_id), "terminal_open")
-        assert refused(bearer(worker["token"]))[0] == 4426  # without the protocol header
+        assert refused(bearer(worker["token"]))[0] == 4426
         assert refused({**bearer(worker["token"]), "X-Evo-Worker-Protocol": "2"})[0] == 4426
         assert refused(PROTOCOL)[0] == 4401
         assert refused({"Authorization": "Basic abc", **PROTOCOL})[0] == 4401
         assert refused({**bearer(new_token("worker")), **PROTOCOL})[0] == 4401
-        assert refused({**hub["owner"], **PROTOCOL})[0] == 4403  # a machine token
-        assert refused(of=other_worker)[0] == 4403  # a worker that does not hold the run
-        assert terminal_open(client, worker, run_id)  # none of them took the browser's place
+        assert refused({**hub["owner"], **PROTOCOL})[0] == 4403
+        assert refused(of=other_worker)[0] == 4403
+        assert terminal_open(client, worker, run_id)
         with worker_end(client, worker, run_id) as end:
             assert received(end) == frames.resize(80, 24)
             assert refused() == (4409, f"the worker's end of run {run_id}'s terminal is connected already")
@@ -467,12 +418,8 @@ def test_the_worker_end_needs_the_token_of_the_worker_holding_the_run(client, hu
             assert received(end) == frames.frame(frames.INPUT, b"x")
             tab.close()
             assert closed(end)[0] == 1000
-    # a revoked worker's token is refused before anything else is looked at
     assert client.post(f"/v1/workers/{worker['id']}/revoke", headers=hub["owner"]).status_code == 200
     assert refused()[0] == 4401
-
-
-# Frames, limits and timeouts
 
 
 @pytest.mark.parametrize(
@@ -509,7 +456,7 @@ def test_an_idle_session_closes_both_ends(client, hub, hub_db, monkeypatch):
     monkeypatch.setattr(terminal, "IDLE_SECONDS", 0.6)
     started = time.monotonic()
     with paired(client, worker, run_id, token) as (tab, end):
-        for _ in range(3):  # a frame either way keeps the session open
+        for _ in range(3):
             time.sleep(0.3)
             end.send_bytes(frames.frame(frames.OUTPUT, b"."))
             assert received(tab) == frames.frame(frames.OUTPUT, b".")
@@ -526,16 +473,11 @@ def test_an_idle_session_closes_both_ends(client, hub, hub_db, monkeypatch):
 def test_a_session_closes_after_its_longest_time_even_when_busy(client, hub, hub_db, monkeypatch):
     worker, run_id = held_run(client, hub)
     token = web_session(hub_db, OWNER)
-    # Long enough for paired() to see terminal_open in a heartbeat on a loaded runner first: at 0.5 s the session had
-    # once ended before that.
     monkeypatch.setattr(terminal, "MAX_SECONDS", 3.0)
     with paired(client, worker, run_id, token) as (tab, end):
         assert closed(tab) == (4408, "a terminal stays open at most 0.000833333 hours")
         assert closed(end)[0] == 4408
     assert audit_rows(hub_db, "terminal.close")[0][1].endswith(" end=timeout")
-
-
-# The middleware
 
 
 def test_a_websocket_under_v1_that_checks_no_credential_is_closed_before_the_app_sees_it(hub_db, tmp_path, github):
@@ -558,7 +500,7 @@ def test_a_websocket_under_v1_that_checks_no_credential_is_closed_before_the_app
                     pass
             assert refused.value.code == 4403, path
         assert reached == []
-        with client.websocket_connect("/echo") as ws:  # outside /v1 the middleware has nothing to say
+        with client.websocket_connect("/echo") as ws:
             assert ws.receive_text() == "hello"
         assert reached == ["/echo"]
 

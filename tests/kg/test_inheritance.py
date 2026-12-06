@@ -1,8 +1,3 @@
-"""Inheritance across files: ``inherits`` from a class to its bases, calls through this, self and super to
-the nearest class up the chain that defines the method, and ``overrides`` from a method to the one it
-overrides. One fixture per language the connectors mark as code; a language the coverage table marks
-``no`` gets no such edge out of its files, and its row says why."""
-
 from dataclasses import dataclass, field
 
 import pytest
@@ -20,9 +15,6 @@ from tests.kg.projects import commit, git, write
 
 @dataclass
 class Case:
-    """Edges as ("<path>::<qualname>", "<path>::<qualname>"): ``inherits`` from a class to its base,
-    ``calls`` through this, self or super, ``overrides``; ``absent`` names (rel, src, dst) that must not be."""
-
     files: dict[str, str]
     inherits: list[tuple[str, str]] = field(default_factory=list)
     calls: list[tuple[str, str]] = field(default_factory=list)
@@ -63,7 +55,7 @@ CASES = {
             ("pykin/b.py::Child.run", "pykin/a.py::Base.run"),
             ("pykin/b.py::Child.run", "pykin/a.py::Base.helper"),
             ("pykin/b.py::Child.go", "pykin/b.py::Child.run"),
-            ("pykin/b.py::Grand.deep", "pykin/a.py::Base.helper"),  # Child has none: the nearest up the chain
+            ("pykin/b.py::Grand.deep", "pykin/a.py::Base.helper"),
             ("pykin/b.py::Grand.deep", "pykin/b.py::Child.run"),
             ("pykin/b.py::Plain.go", "pykin/a.py::Base.run"),
             ("pykin/b.py::Plain.make", "pykin/a.py::Base.helper"),
@@ -74,7 +66,7 @@ CASES = {
             ("pykin/a.py::Base.run", "pykin/a.py::Shape.run"),
         ],
         absent=[
-            ("inherits", "pykin/b.py::Stray", "pykin/a.py::Unrelated"),  # b.py does not import Unrelated
+            ("inherits", "pykin/b.py::Stray", "pykin/a.py::Unrelated"),
             ("calls", "pykin/b.py::Child.run", "pykin/b.py::Child.run"),
             ("calls", "pykin/b.py::Child.run", "pykin/a.py::Shape.run"),
         ],
@@ -184,7 +176,7 @@ CASES = {
             ("javakin/com/kin/b/Child.java::Child", "javakin/com/kin/a/Base.java::Base"),
             ("javakin/com/kin/b/Child.java::Child", "javakin/com/kin/a/Shape.java::Shape"),
             ("javakin/com/kin/b/Child.java::Quiet", "javakin/com/kin/a/Base.java::Base"),
-            ("javakin/com/kin/a/Base.java::Base", "javakin/com/kin/a/Shape.java::Shape"),  # same package
+            ("javakin/com/kin/a/Base.java::Base", "javakin/com/kin/a/Shape.java::Shape"),
         ],
         calls=[
             ("javakin/com/kin/b/Child.java::Child.run", "javakin/com/kin/a/Base.java::Base.run"),
@@ -213,7 +205,7 @@ CASES = {
         calls=[
             ("ktkin/B.kt::Child.run", "ktkin/A.kt::Base.run"),
             ("ktkin/B.kt::Child.run", "ktkin/A.kt::Base.helper"),
-            ("ktkin/B.kt::Child.go", "ktkin/A.kt::Util.twice"),  # an object's method, in a method: not this
+            ("ktkin/B.kt::Child.go", "ktkin/A.kt::Util.twice"),
         ],
         overrides=[
             ("ktkin/B.kt::Child.run", "ktkin/A.kt::Base.run"),
@@ -317,8 +309,6 @@ CASES = {
     "shell": Case({"shkin/a.sh": "#!/bin/bash\nhelper() {\n  echo 1\n}\n"}),
     "sql": Case({"sqlkin/a.sql": "CREATE TABLE t (id integer);\n"}),
 }
-# Within one Swift file the chain is known: the in-file fixture links what the two-file one cannot.
-# (graphify 0.9.73 drops a Swift call written as the right operand after super.area(), hence the local.)
 SWIFT_ONE_FILE = {
     "swiftkin/One.swift": "class Shape {\n    func area() -> Int {\n        return 1\n    }\n\n"
     "    func side() -> Int {\n        return 2\n    }\n}\n\nclass Square: Shape {\n"
@@ -333,8 +323,6 @@ def sym(ref: str) -> str:
 
 @pytest.fixture(scope="module")
 def kin(tmp_path_factory):
-    """One build of a repo holding every fixture: its edges as (rel, src, dst) -> status, its symbols, and
-    kg_impact at depth 1 of a few base methods."""
     base = tmp_path_factory.mktemp("inheritance")
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv("EVO_KG_HOME", str(base / "kg-home"))
@@ -381,7 +369,7 @@ def in_files(ref: str, files) -> bool:
 def test_inherits_and_overrides_are_hub_relations():
     assert HUB_RELATIONS["inherits"] == ("Symbol", "Symbol")
     assert HUB_RELATIONS["overrides"] == ("Symbol", "Symbol")
-    assert "implements" in HUB_RELATIONS  # the requirement chain's relation stays its own
+    assert "implements" in HUB_RELATIONS
 
 
 def test_every_code_language_has_an_inheritance_and_override_row():
@@ -412,7 +400,7 @@ def test_inherits_across_files(lang, kin):
     else:
         assert row.note and not case.inherits and not crossing
     if lang in ("dart", "sql"):
-        assert not any(in_files(s, case.files) for s in symbols)  # no symbols, nothing to inherit
+        assert not any(in_files(s, case.files) for s in symbols)
 
 
 @pytest.mark.parametrize("lang", sorted(CASES))
@@ -423,7 +411,7 @@ def test_super_and_this_calls_reach_the_nearest_definition(lang, kin):
     for caller, callee in case.calls:
         assert edges.get(("calls", sym(caller), sym(callee))) in ("resolved", "parsed"), (caller, callee)
     for (rel, src, dst), _status in edges.items():
-        assert not (rel == "calls" and src == dst), src  # never a call of a method to itself
+        assert not (rel == "calls" and src == dst), src
 
 
 @pytest.mark.parametrize("lang", sorted(CASES))
@@ -446,8 +434,8 @@ def test_inherits_super_and_this_call_within_one_swift_file(kin):
     one = "swiftkin/One.swift"
     assert edges.get(("inherits", sym(f"{one}::Square"), sym(f"{one}::Shape"))) == "parsed"
     assert edges.get(("overrides", sym(f"{one}::Square.area"), sym(f"{one}::Shape.area"))) == "parsed"
-    assert ("calls", sym(f"{one}::Square.area"), sym(f"{one}::Shape.area")) in edges  # super.area()
-    assert ("calls", sym(f"{one}::Square.area"), sym(f"{one}::Shape.side")) in edges  # self.side()
+    assert ("calls", sym(f"{one}::Square.area"), sym(f"{one}::Shape.area")) in edges
+    assert ("calls", sym(f"{one}::Square.area"), sym(f"{one}::Shape.side")) in edges
 
 
 @pytest.mark.parametrize("seed", IMPACT_SEEDS)
@@ -457,7 +445,7 @@ def test_impact_of_an_overridden_method_lists_overrides_and_this_callers(seed, k
     hop1 = {(r["node"]["id"], r["rel"]) for r in impact[seed]["structuredContent"]["impacted"] if r["hop"] == 1}
     reached = {node for node, _ in hop1}
     child = {"pykin": "pykin/b.py", "tskin": "tskin/b.ts"}.get(seed.split("/")[0], "javakin/com/kin/b/Child.java")
-    assert (sym(f"{child}::Quiet.run"), "overrides") in hop1  # overrides it and calls nothing
-    assert sym(f"{child}::Child.run") in reached  # overrides it and calls it through super
+    assert (sym(f"{child}::Quiet.run"), "overrides") in hop1
+    assert sym(f"{child}::Child.run") in reached
     if not seed.startswith("java"):
-        assert (sym(f"{child}::Plain.go"), "calls") in hop1  # this.run() in a subclass that keeps run
+        assert (sym(f"{child}::Plain.go"), "calls") in hop1

@@ -1,9 +1,3 @@
-"""The api makes a large graph's snapshot in a thread beside its event loop (``evo_agents.hub.kg.serve.snapshots._made``):
-the thread gives the GIL up every few milliseconds (``evo_agents.kg.pacing``). A thread that kept the GIL until the
-interpreter forced a switch left the loop one step every 5 ms for the minute or two the snapshot of a large graph
-took: every pooled connection sat in a transaction the loop could not finish, and the workers' heartbeats and claims
-timed out waiting for one."""
-
 from __future__ import annotations
 
 import asyncio
@@ -22,8 +16,6 @@ NODES = 30_000
 
 
 def graph_rows(n: int) -> StoreRows:
-    """A graph of ``n`` functions, four edges each, and a full-text row each: big enough that making its snapshot
-    takes seconds."""
     node = lambda i: f"lumen-api:src/mod{i % 50}/file{i % 400}.py::fn_{i}"  # noqa: E731
     nodes = tuple(
         (node(i), "Function", f"fn_{i}", '{"path": "src/a.py", "line": 3}', None, 1.0, 1, 0, 0, "[]", None)
@@ -58,7 +50,7 @@ def test_the_event_loop_keeps_turning_while_a_large_snapshot_is_made():
                 last = now
 
         ticker = asyncio.create_task(tick())
-        with kg_snapshots.uncollected():  # as ``load`` makes it
+        with kg_snapshots.uncollected():
             held = await kg_snapshots._made(7, rows)
         done.set()
         await ticker
@@ -67,7 +59,6 @@ def test_the_event_loop_keeps_turning_while_a_large_snapshot_is_made():
     held, gaps = asyncio.run(run())
     assert held.build_id == 7 and len(held.snapshot.ids) == NODES
     assert len(gaps) > 100
-    # the loop turned every few milliseconds: with the GIL kept, one turn in a hundred took more than 0.1 s
     assert gaps[int(len(gaps) * 0.99)] < 0.05
 
 
@@ -87,7 +78,7 @@ def test_paced_sorted_sorts_as_sorted_does_equal_items_in_their_order(monkeypatc
     with pacing.pacing():
         assert pacing.paced_sorted(items) == sorted(items)
         by_first = pacing.paced_sorted(items, key=lambda x: x[0])
-        assert by_first == sorted(items, key=lambda x: x[0])  # stable as sorted: equal firsts keep their order
+        assert by_first == sorted(items, key=lambda x: x[0])
         assert pacing.paced_sorted([]) == []
 
 
@@ -95,7 +86,7 @@ def test_a_build_paces_only_within_pacing(monkeypatch):
     slept = []
     sleep = pacing.time.sleep
 
-    def counted(seconds):  # the thread freeing aside, which a test of the api left running, paces on its own
+    def counted(seconds):
         if threading.current_thread().name == "kg-free-aside":
             sleep(seconds)
         else:
@@ -104,20 +95,17 @@ def test_a_build_paces_only_within_pacing(monkeypatch):
     monkeypatch.setattr(pacing, "YIELD_SECONDS", 0)
     monkeypatch.setattr(pacing.time, "sleep", counted)
     assert list(pacing.paced(range(3))) == [0, 1, 2] and pacing.paced_sorted([2, 1]) == [1, 2]
-    assert slept == []  # ``kg build`` and the bench, with no event loop beside them, run at full speed
+    assert slept == []
 
     async def made():
         with pacing.pacing():
             return await asyncio.to_thread(lambda: list(pacing.paced(range(3))))
 
     assert asyncio.run(made()) == [0, 1, 2]
-    assert slept == [pacing.PAUSE_SECONDS] * 3  # the thread of the api's load got it
+    assert slept == [pacing.PAUSE_SECONDS] * 3
 
 
 def test_a_snapshot_dropped_in_the_api_is_freed_in_a_thread_a_part_at_a_time(monkeypatch):
-    """In the api (``pacing.free_aside``), a snapshot replaced or dropped is freed by a thread of its own, a part at a
-    time with the GIL given up in between: freed where it was dropped, on the event loop, a large graph's snapshot
-    held the loop for seconds, and the workers' heartbeats and claims timed out on the pool meanwhile."""
     import dataclasses
     import threading
 
@@ -133,20 +121,17 @@ def test_a_snapshot_dropped_in_the_api_is_freed_in_a_thread_a_part_at_a_time(mon
             if len(freed) == parts:
                 done.set()
 
-    monkeypatch.setattr(pacing, "_aside", None)  # a thread of this test's own, gone with it
+    monkeypatch.setattr(pacing, "_aside", None)
     pacing.free_aside()
     snap = Snapshot.from_stored(graph_rows(10))
-    # parts held as a large graph's snapshot holds its own: in a tuple, and in lists inside the values of a mapping
     snap = dataclasses.replace(snap, nodes=tuple(Part() for _ in range(parts // 3)))
     object.__setattr__(snap, "review", ({"parts": [Part() for _ in range(2 * parts // 3)]},))
     del snap
     assert done.wait(30)
-    assert set(freed) == {"kg-free-aside"}  # none on the thread that dropped it
+    assert set(freed) == {"kg-free-aside"}
 
 
 def test_a_part_that_raises_as_it_is_taken_apart_does_not_stop_the_thread_freeing_the_next_snapshot(monkeypatch):
-    """One part raising as it is opened is logged, and the thread goes on: ended, it left every snapshot dropped
-    after it in memory until the api restarted."""
     import threading
 
     from evo_agents.kg.snapshot.core import Snapshot
@@ -163,7 +148,7 @@ def test_a_part_that_raises_as_it_is_taken_apart_does_not_stop_the_thread_freein
         def __del__(self):
             freed.set()
 
-    monkeypatch.setattr(pacing, "_aside", None)  # a thread of this test's own, gone with it
+    monkeypatch.setattr(pacing, "_aside", None)
     pacing.free_aside()
     snap = Snapshot.from_stored(graph_rows(10))
     object.__setattr__(snap, "review", Raising())
@@ -194,7 +179,7 @@ def test_paced_sleeps_longer_while_requests_wait_but_never_in_the_thread_of_the_
     async def made(busy):
         with pacing.pacing(busy=busy):
             in_thread = await asyncio.to_thread(lambda: list(pacing.paced(range(2))))
-            on_loop = list(pacing.paced(range(2)))  # a sleep here would stop every request
+            on_loop = list(pacing.paced(range(2)))
             return in_thread, on_loop
 
     assert asyncio.run(made(lambda: waiting[0])) == ([0, 1], [0, 1])
@@ -206,8 +191,6 @@ def test_paced_sleeps_longer_while_requests_wait_but_never_in_the_thread_of_the_
 
 
 def test_paced_sleeps_longer_while_a_kg_read_runs_on_the_kg_pool(monkeypatch):
-    """Each numpy call of a kg read gives the GIL up and waits for it back: a paced thread beside it takes its long
-    pause while one runs on the kg pool, whatever its ``busy`` says."""
     from evo_agents.hub.kg.serve import pool as kg_pool
 
     slept = []
@@ -232,8 +215,6 @@ def test_paced_sleeps_longer_while_a_kg_read_runs_on_the_kg_pool(monkeypatch):
 
 
 def test_a_snapshot_is_made_at_the_slow_pace_while_a_request_holds_a_connection_of_the_pool(monkeypatch):
-    """A heartbeat is ten queries, each a turn of the loop that waits for the GIL the thread making a snapshot holds:
-    on the busy host of the hub the thread's 1 ms pauses left it 2 s, held in its transaction."""
     from types import SimpleNamespace
 
     from evo_agents.hub import db
@@ -253,7 +234,7 @@ def test_a_snapshot_is_made_at_the_slow_pace_while_a_request_holds_a_connection_
             await kg_snapshots._made(1, rows)
             at_rest = list(slept)
             slept.clear()
-            async with pool.connection():  # a request in the middle of its transaction
+            async with pool.connection():
                 assert kg_snapshots.requests_waiting()
                 await kg_snapshots._made(1, rows)
             return at_rest, list(slept)
@@ -266,9 +247,6 @@ def test_a_snapshot_is_made_at_the_slow_pace_while_a_request_holds_a_connection_
 
 
 def test_the_rows_a_load_is_done_with_are_freed_by_the_thread_aside_not_on_the_loop(monkeypatch):
-    """The raw rows, once put together, and the assembled rows, once the snapshot is made, were freed on the loop as
-    ``load`` returned: millions of objects, a second or more in which no request ran, a heartbeat's connection held
-    meanwhile."""
     import contextlib
 
     freed: list[str] = []
@@ -295,7 +273,7 @@ def test_the_rows_a_load_is_done_with_are_freed_by_the_thread_aside_not_on_the_l
     async def made(build_id, rows):
         return kg_snapshots.Held(build_id, None)
 
-    monkeypatch.setattr(pacing, "_aside", None)  # a thread of this test's own, gone with it
+    monkeypatch.setattr(pacing, "_aside", None)
     pacing.free_aside()
     monkeypatch.setattr(kg_snapshots, "_rows", rows)
     monkeypatch.setattr(kg_snapshots, "_assembled", assembled)
@@ -319,7 +297,7 @@ def test_the_thread_freeing_aside_paces_slowly_while_requests_wait(monkeypatch):
 
     monkeypatch.setattr(pacing, "YIELD_SECONDS", 0)
     monkeypatch.setattr(pacing.time, "sleep", counted)
-    monkeypatch.setattr(pacing, "_aside", None)  # a thread of this test's own, gone with it
+    monkeypatch.setattr(pacing, "_aside", None)
     pacing.free_aside(lambda: True)
     pacing.give_aside([[[object()] * 3 for _ in range(3 * pacing.CHUNK)]])
     deadline = time.monotonic() + 30
@@ -329,9 +307,6 @@ def test_the_thread_freeing_aside_paces_slowly_while_requests_wait(monkeypatch):
 
 
 def test_the_maps_and_tables_the_end_of_a_snapshot_is_made_of_are_built_a_step_at_a_time(monkeypatch):
-    """After its text index, a snapshot is finished by comprehensions over the where-provenance and the derivations,
-    one entry per element of the graph: millions of them on a large one, a second and more of the GIL kept in one
-    stretch while the claims and heartbeats of the workers waited for the loop. Each entry is a step now."""
     import dataclasses
 
     from evo_agents.kg.snapshot.core import Snapshot
@@ -346,5 +321,4 @@ def test_the_maps_and_tables_the_end_of_a_snapshot_is_made_of_are_built_a_step_a
     _sleeps(monkeypatch, sleeps)
     with pacing.pacing():
         Snapshot.from_stored(rows)
-    # one step per row read, and one per entry of each map built from them
     assert len(sleeps) >= 4 * keys

@@ -1,6 +1,3 @@
-"""The edge model M3 (evo_agents.kg.links): split, false edges, threshold, training, candidates, proposals, the CLI
-and the hub route, which only proposes."""
-
 import json
 
 import pytest
@@ -14,8 +11,6 @@ from tests.kg.test_end_to_end import edge_keys
 
 
 def toy_graph(groups: int = 6, size: int = 6) -> links.LinkGraph:
-    """Files in groups: each imports every other file of its group; one Symbol per file, defined by it; two Symbols
-    share the name ``run`` per group pair, so names are ambiguous."""
     g = links.LinkGraph()
     for k in range(groups):
         for i in range(size):
@@ -36,8 +31,8 @@ def test_threshold_for_is_the_lowest_that_reaches_the_precision():
     pos = np.array([0.9, 0.8, 0.6, 0.3])
     neg = np.array([0.7, 0.2, 0.1])
     assert links.threshold_for(pos, neg, 1.0) == 0.8
-    assert links.threshold_for(pos, neg, 0.85) == 0.8  # at 0.6: 3 true of 4
-    assert links.threshold_for(pos, neg, 0.8) == 0.3  # 4 true of 5 at or above 0.3
+    assert links.threshold_for(pos, neg, 0.85) == 0.8
+    assert links.threshold_for(pos, neg, 0.8) == 0.3
     assert links.threshold_for(np.array([0.1]), np.array([0.9]), 0.8) is None
     row = links.at(pos, neg, 0.6)
     assert (row["precision"], row["recall"], row["proposed"], row["true"]) == (0.75, 0.75, 4, 3)
@@ -95,10 +90,10 @@ def test_candidates_come_from_review_items_resolved_rivals_and_tests():
     assert ("r:docs/guide.md", "mentions", "r:app/a.py", "dangling") in found
     assert ("r:docs/guide.md", "mentions", "r:app/a.py::load", "ambiguous") in found
     assert ("r:docs/guide.md", "mentions", "r:app/b.py::load", "ambiguous") in found
-    assert ("r:app/b.py", "calls", "r:app/b.py::load", "ambiguous") in found  # the rival of a resolved edge
-    assert ("r:app/b.py", "calls", "r:app/a.py::load", "ambiguous") not in found  # the graph has it
+    assert ("r:app/b.py", "calls", "r:app/b.py::load", "ambiguous") in found
+    assert ("r:app/b.py", "calls", "r:app/a.py::load", "ambiguous") not in found
     assert ("r:tests/test_a.py", "verifies", "r:app/a.py", "test") in found
-    assert not any(c[2] == "r:app/b.py" and c[0] == "r:docs/guide.md" for c in found)  # not a rule it reads
+    assert not any(c[2] == "r:app/b.py" and c[0] == "r:docs/guide.md" for c in found)
 
 
 def test_candidates_leave_out_tests_named_by_non_tests_and_calls_across_languages():
@@ -123,8 +118,8 @@ def test_proposals_keep_a_clear_winner_above_the_threshold():
         (c("d", "mentions", "x1", "ambiguous", "load"), 0.95),
         (c("d", "mentions", "x2", "ambiguous", "load"), 0.40),
         (c("d", "mentions", "y1", "ambiguous", "save"), 0.90),
-        (c("d", "mentions", "y2", "ambiguous", "save"), 0.88),  # too close: no proposal for save
-        (c("d", "mentions", "z1", "dangling", "z.py"), 0.30),  # under the threshold
+        (c("d", "mentions", "y2", "ambiguous", "save"), 0.88),
+        (c("d", "mentions", "z1", "dangling", "z.py"), 0.30),
         (c("t", "verifies", "w", "test", "w"), 0.85),
     ]
     out = links.proposals(scored, threshold=0.5)
@@ -160,7 +155,7 @@ def test_read_and_propose_on_a_built_project_write_nothing(tmp_path, kg_env, cap
     result = json.loads(capsys.readouterr().out)
     assert result["evaluation"]["model"] == links.MODELS[0] and result["sent"] == []
     assert json.loads(out.read_text())["candidates"] == result["candidates"]
-    assert _graph_files(project) == before == []  # proposals only, of a build in memory: no graph is written
+    assert _graph_files(project) == before == []
 
 
 def test_eval_summary_is_checked_by_bench_show_without_split(tmp_path, kg_env, capsys):
@@ -240,7 +235,7 @@ def test_send_proposes_each_with_the_revision_and_keeps_refusals():
     names = {name for name, _, _ in client.sent}
     assert names == {"kg_propose"}
     revs = [args["base_rev"] for _, args, _ in client.sent]
-    assert revs == [4, 5, 6]  # the answer's revision, then the one read again after a refusal
+    assert revs == [4, 5, 6]
     assert all(args["kind"] == "link" and args["project"] == "demo" for _, args, _ in client.sent)
     assert all(meta == {DATA_META: True} for _, _, meta in client.sent)
 
@@ -264,6 +259,6 @@ def test_a_steps_evidence_naming_a_harness_commit_links_to_the_commit_the_harnes
     edges = edge_keys(project)
     phantom = view_of(project).node(f"commit:demo-harness@{sha[:10]}")
     commit = f"harness:commit:{sha}"
-    assert ("plan:demo/step:3", "mentions", commit) in edges  # demo-harness@<sha> of its evidence
+    assert ("plan:demo/step:3", "mentions", commit) in edges
     assert phantom is None and not any(dst.startswith("commit:demo-harness@") for _, _, dst in edges)
     assert {dst for src, rel, dst in edges if src == commit and rel == "changes"} == {"harness:file:CLUSTER.md"}

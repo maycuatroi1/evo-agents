@@ -1,10 +1,3 @@
-"""The branding of the hub, as criterion a11 of plan hub-agent-plugins names it (``evo_agents.hub.branding``,
-``evo_agents.hub.server.hub_admin.routes.branding``): with nothing set, GET /v1/branding leaves the web as 0.16.1 had it, with no name,
-no image and no colour; a hub admin sets the product's name and the colours of the four tokens of web/DESIGN.md a hub
-may set, which must keep the contrast web/DESIGN.md asks for in both themes or are refused with nothing changed;
-uploads a logo and a favicon to the blob store; and rolls back to an older version, each version an audit row. Anyone
-else gets 403 on the admin routes, and the sign-in page reads the branding and its images without a credential."""
-
 import base64
 import hashlib
 import secrets
@@ -20,9 +13,6 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + secrets.token_bytes(64)
 ICO = b"\x00\x00\x01\x00\x01\x00" + secrets.token_bytes(40)
 COLORS = {"light": {"brand": "#0F766E", "brand-hover": "#115E59"}, "dark": {"brand": "#5EEAD4"}}
 EMPTY = {"name": None, "logo_url": None, "favicon_url": None, "colors": {"light": {}, "dark": {}}, "version": 0}
-
-
-# The rules, without a hub
 
 
 def test_the_default_tokens_have_the_contrast_design_md_measures():
@@ -68,12 +58,9 @@ def test_a_write_of_the_branding_is_checked_field_by_field_then_for_contrast():
         "the running pill on a card"
     )
     assert any("on-brand #ffffff on brand #9aa5ff" in problem for problem in pale)
-    # a token left unset counts with its default: a dark on-brand on a dark brand fails, whatever brand-soft does
     assert problems({"colors": {"dark": {"brand": "#1e2a78"}}})[0].startswith("colors.dark: brand #1e2a78 on surface")
     assert branding.normalized({"colors": COLORS})["colors"]["light"]["brand"] == "#0f766e"
 
-
-# The routes
 
 if pg.DSN:
     from fastapi.testclient import TestClient
@@ -86,8 +73,6 @@ if pg.DSN:
 
 @pytest.fixture
 def hub(hub_db, tmp_path, github, s3):
-    """test_runs' members on a hub with a blob store: the headers of admin (the hub's), owner, other, reader and
-    stranger, and the client."""
     config = live.hub_config(hub_db, tmp_path, github, **s3.config())
     with TestClient(create_app(config), base_url="https://hub.test") as client:
         yield client, members(client, github)
@@ -106,7 +91,7 @@ def image(data: bytes, **body) -> dict:
 @needs_pg
 def test_without_branding_the_hub_answers_what_leaves_the_web_as_it_was(hub):
     client, headers = hub
-    assert client.get("/v1/branding").json() == EMPTY  # without a credential: the sign-in page reads it
+    assert client.get("/v1/branding").json() == EMPTY
     for asset in ("logo", "favicon"):
         missing = client.get(f"/v1/branding/{asset}")
         assert missing.status_code == 404 and missing.json()["error"] == "not_found"
@@ -129,7 +114,7 @@ def test_a_hub_admin_sets_the_name_and_colours_and_a_colour_under_its_contrast_c
     assert refused["message"].endswith("nothing changed")
     stale = write(client, headers["admin"], 409, values={"name": "Other"}, if_version=0)
     assert stale["message"] == "the hub's branding is at version 1, not 0; nothing changed"
-    assert write(client, headers["admin"], values={"name": "Acme Agents"})["version"] == 1  # nothing to change
+    assert write(client, headers["admin"], values={"name": "Acme Agents"})["version"] == 1
     assert write(client, headers["admin"], values={}, unset=["colors"])["values"] == {"name": "Acme Agents"}
     assert write(client, headers["admin"], 422, unset=["logo"])["message"].startswith("logo: the layer does not set")
 
@@ -160,7 +145,7 @@ def test_a_logo_and_a_favicon_go_to_the_blob_store_and_the_sign_in_page_reads_th
     shown = client.get("/v1/branding").json()
     assert shown["logo_url"] == f"/v1/branding/logo?v={sha[:16]}"
     assert shown["favicon_url"] == f"/v1/branding/favicon?v={hashlib.sha256(ICO).hexdigest()[:16]}"
-    served = client.get(shown["logo_url"])  # no credential
+    served = client.get(shown["logo_url"])
     assert served.status_code == 200 and served.content == PNG
     assert served.headers["content-type"] == "image/png" and served.headers["x-content-type-options"] == "nosniff"
     assert served.headers["cache-control"] == "public, max-age=86400"

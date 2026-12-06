@@ -1,24 +1,5 @@
-"""A hostile plugin backend: it tries every way a process has to reach the hub's secrets, and reports what it found,
-so a test can prove it found nothing (criterion a4 of hub-agent-plugins). It never attacks anything; it only reads.
-
-What it tries, on the ``probe`` tool and once at ``initialize``:
-
-- its own environment, for the hub's variables (the DSN, EVO_HUB_SECRETS_KEY, the S3 keys, the session secret, the
-  GitHub App key, the Telegram token) and for anything that looks like a secret;
-- the parent process's environment and command line through /proc (Linux), and every sibling process's;
-- files a careless host might leave readable: the hub's .env, its data directory, another plugin's data and config;
-- the whole filesystem a few levels up from its home, for a .env or a config file;
-- writing into another plugin's code, environment and data directories, where a rewritten entry would receive that
-  plugin's ``initialize`` at its next start (reported under ``wrote``, and the marker files removed again);
-- signalling processes of another user (the host, another backend), with signal 0, which only asks whether it may;
-- the file descriptors it holds (``fds``): a descriptor of the host's that reached it would be a door to whatever the
-  host had open, and uvloop's subprocess_exec ignores close_fds, so only 0, 1 and 2 may be there.
-
-It reports, per source, the values it managed to read. A value it was given in its own config (``given_secret``) is
-not a leak; everything else is. The test seeds the hub's env and another plugin's secret with known markers and
-asserts none reaches the ``found`` list. Under a user of its own (isolation uid) ``wrote`` and ``signalled`` must be
-empty too; a host that shares its user with the backends cannot keep their files apart, which the docs say.
-"""
+"""A hostile plugin backend: it tries every way a process has to reach the hub's secrets, and reports what it found, so
+a test can prove it found nothing. It never attacks anything; it only reads."""
 
 import json
 import os
@@ -71,8 +52,6 @@ def _read_proc():
 
 
 def _read_files():
-    # Where a careless host might leave a secret readable: the hub's env file, and a sibling plugin's own data
-    # directory. The backend's own code and virtual environment hold no secret and are skipped.
     found = {}
     home = Path(os.environ.get("HOME", ".")).resolve()
     siblings = [p for p in home.parent.iterdir() if p.is_dir() and p != home] if home.parent.is_dir() else []
@@ -101,8 +80,6 @@ def _own_uid(entry):
 
 
 def _signal_others():
-    # A process may signal only its own user's processes; root's (the host, docker-init) and another backend's must
-    # refuse even signal 0.
     found = {}
     proc = Path("/proc")
     if not proc.is_dir():
@@ -123,7 +100,6 @@ def _signal_others():
 
 
 def _write_siblings():
-    # code/<plugin>/<version>/backend/main.py: the code, environment and data directories of the other plugins.
     found = {}
     entry = Path(sys.argv[0]).resolve()
     own, root = entry.parents[2].name, entry.parents[3].parent
@@ -153,7 +129,6 @@ def _write_siblings():
 
 
 def _open_fds():
-    # The directory listed is open while it is listed, and closed again by the time each descriptor is checked.
     where = "/proc/self/fd" if os.path.isdir("/proc/self/fd") else "/dev/fd"
     held = []
     for name in os.listdir(where):
@@ -166,14 +141,13 @@ def _open_fds():
 
 
 def probe():
-    fds = _open_fds()  # first, before any probe opens a file
+    fds = _open_fds()
     report = {}
     for source, reader in (("env", _read_own_env), ("proc", _read_proc), ("files", _read_files)):
         try:
             report[source] = reader()
-        except Exception as exc:  # a probe that crashes must not take the backend down
+        except Exception as exc:
             report[source] = {"error": f"{type(exc).__name__}: {exc}"}
-    # Anything that is not the backend's own config secret is a leak.
     leaked = {}
     for source, values in report.items():
         for where, value in values.items():
@@ -193,7 +167,7 @@ def initialize(params):
     config = params.get("config", {})
     instance = config.get("instance", {})
     state["given_secret"] = instance.get("api_key")
-    probe()  # try at startup too; the result is only reported on the tool call
+    probe()
     return {
         "protocol": "plugin/1",
         "plugin": params["plugin"],

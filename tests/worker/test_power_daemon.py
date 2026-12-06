@@ -1,11 +1,3 @@
-"""The daemon keeps the machine awake while it holds a run and holds its claims after a sleep, in this process against
-the in-memory hub of ``tests.worker.fake_hub``, without Postgres; ``tests.worker.test_power`` checks the parts.
-
-The checks step 1 of the run-reliability plan names: the power assertion is held while the daemon holds a run and let
-go when it holds none and when it stops; without one the daemon logs once and runs its runs; after a wake (a fake wall
-clock moved 20 minutes ahead of the monotonic one) it claims nothing for 120 seconds while the heartbeats of the run it
-holds go on, then claims again."""
-
 from __future__ import annotations
 
 import asyncio
@@ -66,7 +58,7 @@ def test_a_daemon_stopped_while_it_holds_a_run_releases_the_power_assertion(mach
         await wait_for(started.exists, "the agent to start")
         assert fake.holding
         daemon._signal(signal.SIGTERM)
-        daemon._signal(signal.SIGTERM)  # the second stops the agent now, and its run fails
+        daemon._signal(signal.SIGTERM)
 
     with_daemon(machine, body, keep_awake=KeepAwake("mac", power=lambda: fake))
     assert not fake.holding and fake.calls[-1][0] == "release"
@@ -97,16 +89,16 @@ def test_after_a_wake_the_daemon_claims_nothing_for_120_seconds_and_its_heartbea
         await wait_for(started.exists, "the agent to start")
         await wait_for(lambda: held in (hub.last_heartbeat or {}).get("runs", []), "a heartbeat naming the run")
 
-        clocks.sleep(20 * 60)  # the machine slept 20 minutes in the middle of the run
+        clocks.sleep(20 * 60)
         await wait_for(lambda: records(caplog, "no claims for a while after a sleep"), "the claims to hold")
         (said,) = records(caplog, "wake detected")
         assert said.gap_s >= 1200 and said.slept_s == pytest.approx(1200, abs=5)
 
         beats = hub.heartbeats
         queued = hub.queue_step_run(PLAN, "2", "beta", "feat/beta")
-        release.write_text("go", encoding="utf-8")  # the held run ends; a slot is free
+        release.write_text("go", encoding="utf-8")
         assert await hub.wait_state(held, "done", "failed") == "done", hub.texts(held)
-        await asyncio.sleep(1.5)  # far longer than a claim takes here (the fake hub answers within a second)
+        await asyncio.sleep(1.5)
         assert hub.runs[queued]["state"] == "queued", "no claim within 120 seconds of the wake"
         assert hub.heartbeats >= beats + 3, "the heartbeats went on"
 

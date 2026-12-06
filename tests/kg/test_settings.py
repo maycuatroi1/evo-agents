@@ -1,6 +1,3 @@
-"""A project's KG settings (``evo_agents.kg.settings``): defaults that are today's constants, a file of overrides next
-to semantic.json, a change history that undoes, query keys that act at once and build keys that wait for a build."""
-
 import json
 
 import pytest
@@ -59,11 +56,11 @@ def test_a_write_keeps_who_what_and_why_and_undo_puts_back_then_undoes_itself(tm
     kg_settings.write(tmp_path, kg_settings.of({"bm25_body": 2.0}, first), reason="body")
     found = kg_settings.history(tmp_path)
     assert [h["reason"] for h in found] == ["meaning helps", "body"] and found[0]["figures"] == {"hit5": 0.61}
-    assert kg_settings.undo(tmp_path).bm25_body == text_search.WEIGHTS[4]  # the body weight is back
+    assert kg_settings.undo(tmp_path).bm25_body == text_search.WEIGHTS[4]
     assert kg_settings.read(tmp_path).semantic_weight == 1.0
-    assert kg_settings.undo(tmp_path).bm25_body == 2.0  # a second undo undoes the undo
+    assert kg_settings.undo(tmp_path).bm25_body == 2.0
     kg_settings.write(tmp_path, kg_settings.DEFAULT)
-    assert not (tmp_path / kg_settings.SETTINGS_FILE).exists()  # all defaults: no file
+    assert not (tmp_path / kg_settings.SETTINGS_FILE).exists()
 
 
 def test_a_key_needs_a_build_when_what_a_build_writes_changes():
@@ -74,8 +71,8 @@ def test_a_key_needs_a_build_when_what_a_build_writes_changes():
         "embed_chars",
     ]
     on = kg_settings.of({"semantic_mode": "index"})
-    assert kg_settings.rebuild_keys(base, on) == ["semantic_mode"]  # vectors come with a build
-    assert kg_settings.rebuild_keys(on, kg_settings.of({"semantic_mode": "on"}, on)) == []  # on is read at once
+    assert kg_settings.rebuild_keys(base, on) == ["semantic_mode"]
+    assert kg_settings.rebuild_keys(on, kg_settings.of({"semantic_mode": "on"}, on)) == []
 
 
 def test_embed_chars_cuts_the_text_of_a_row():
@@ -89,7 +86,7 @@ def test_the_build_inputs_change_only_for_a_project_that_set_a_build_key(tmp_pat
     try:
         plain = build_inputs(project, corpus)
         kg_settings.write(project.root, kg_settings.of({"bm25_body": 2.0}))
-        assert build_inputs(project, corpus) == plain  # a query key leaves the graph alone
+        assert build_inputs(project, corpus) == plain
         kg_settings.write(project.root, kg_settings.of({"passage_from": 1000}))
         assert build_inputs(project, corpus) != plain
     finally:
@@ -120,7 +117,7 @@ def test_a_query_key_acts_on_the_next_search_without_a_build(tmp_path, kg_env):
     kg_settings.write(project.root, kg_settings.of({"bm25_name": 9.0, "semantic_weight": 2.0}))
     tuning = search_tuning(project)
     assert tuning.bm25[2] == 9.0 and tuning.semantic_weight == 2.0
-    with kg_settings.overriding({"bm25_name": 1.5}):  # a run asking for a candidate wins over the file
+    with kg_settings.overriding({"bm25_name": 1.5}):
         tuning = search_tuning(project)
         assert tuning.bm25_name == 1.5 and tuning.semantic_weight == semantic.SEMANTIC_WEIGHT
     assert kg_settings.override_of() is None

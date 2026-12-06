@@ -1,9 +1,3 @@
-"""The acceptance criteria of use cases and their results (``evo_agents.hub.server.srs.service.acceptance``), criterion
-a1 of plan delivered-means-verified: a use case's expectation in a version gives ac1 and up, each with the digest of
-its words; a result is passed or failed with evidence (422 without), cleared, or waived with a reason; a criterion whose
-words change is unchecked again and its old results are history; readers read, writers write. The sample is
-``tests/hub/fixtures/srs/demo-shop-srs.md`` with an Expectation row on UC ORD-1."""
-
 from __future__ import annotations
 
 import asyncio
@@ -40,7 +34,6 @@ SHOT = {"kind": "url", "ref": "https://ci.lumenops.example/runs/41"}
 
 
 def with_expectation(*lines: str) -> str:
-    """The sample with UC ORD-1's expectation of ``lines``, one criterion each."""
     row = "| Expectation | " + "<br>".join(f"- {line}" for line in lines) + " |"
     return sample().replace(POST, f"{POST}\n{row}", 1)
 
@@ -99,7 +92,7 @@ def test_result_resets_when_criterion_words_change(client, hub):
         document="demo-shop",
     )
     now = client.get(CASE, headers=hub["eve"]).json()
-    assert now["version"] == 2 and states(now) == {"ac1": "passed", "ac2": "unchecked"}  # ac2 of v1 moved to ac1
+    assert now["version"] == 2 and states(now) == {"ac1": "passed", "ac2": "unchecked"}
     assert [(one["criterion"], one["words"]) for one in now["history"]] == [("ac1", "The order shows in My orders")]
     before = client.get(CASE, params={"version": 1}, headers=hub["eve"]).json()
     assert states(before) == {"ac1": "passed", "ac2": "passed"}
@@ -136,9 +129,6 @@ def test_the_agent_of_a_run_never_waives_a_criterion():
 
 
 def test_output_proof_records_a_result(client, hub, hub_db):
-    """A step done with an output proving a criterion of the plan that names ``UC ORD-1 ac1`` records ac1 passed,
-    with that output as its evidence and the run as its recorder (``record_step_proofs``, the job
-    ``hub.srs_proofs``); a URL proves ac2 the same way, and a use case the project has not is left out."""
     from sqlalchemy import func, insert, select
     from sqlalchemy.ext.asyncio import create_async_engine
 

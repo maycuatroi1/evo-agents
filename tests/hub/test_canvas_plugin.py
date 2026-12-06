@@ -1,12 +1,3 @@
-"""The core plugin canvas on the hub (``evo_agents.hub.server.canvas``), as criterion a2 of plan living-lean-canvas
-names it: a writer makes a canvas for a product with the nine cells of a Lean Canvas; each cell holds claims with a
-status, a confidence, a test card, evidence and the provenance of each rev. Every change is a rev; an edit carries the
-rev it was read at and is refused (409) when the claim changed since; an undo writes a new rev with the content of the
-rev before; validated is refused without real evidence (not synthetic, of a kind other than doc). Export and import
-keep the claims' codes. Readers read, writers write, admins label and archive; rows carry the project's label. The
-product of the sample canvas, Northwind Pantry, is made up.
-"""
-
 from __future__ import annotations
 
 import copy
@@ -48,7 +39,7 @@ CELLS = [
     "key_metrics",
     "unfair_advantage",
 ]
-MEMBERS = {  # login -> (github id, role, max level)
+MEMBERS = {
     "owner": (601, "admin", "internal"),
     "alice": (602, "writer", "internal"),
     "bao": (603, "writer", "internal"),
@@ -60,7 +51,6 @@ CARD = {"hypothesis": "Shop owners reorder weekly", "test": "Interview ten owner
 
 @pytest.fixture
 def canvas_core(monkeypatch):
-    """The entry points of the core plugins with canvas's, as the package installed declares them."""
     points = [point for point in core.entry_points(group=ENTRY_POINT_GROUP) if point.name != CANVAS.name]
     points.append(CANVAS)
     monkeypatch.setattr(core, "entry_points", lambda *, group: list(points) if group == ENTRY_POINT_GROUP else [])
@@ -77,7 +67,6 @@ def client(hub_db, tmp_path, github, canvas_core):
 
 @pytest.fixture
 def members(client, github) -> dict:
-    """The project with its members of MEMBERS and the hub admin; the headers of each."""
     headers = {"admin": bearer(live.sign_in(client, github, ADMIN, 302)["token"])}
     registered = client.put(f"/v1/projects/{PROJECT}", json=registration(OPEN_SINKS), headers=headers["admin"])
     assert registered.status_code == 200, registered.text
@@ -91,7 +80,6 @@ def members(client, github) -> dict:
 
 @pytest.fixture
 def hub(client, members) -> dict:
-    """``members`` with the plugin canvas enabled and alice's canvas of Northwind Pantry."""
     enabled = client.post(
         f"/v1/projects/{PROJECT}/plugins/canvas/enable", json={"permissions": []}, headers=members["owner"]
     )
@@ -137,9 +125,6 @@ def problem(text: str = "Corner shops run out of stock between deliveries", **va
     return {"cell": "problem", "text": text, **values}
 
 
-# Canvases
-
-
 def test_canvas_routes_answer_404_in_a_project_that_did_not_enable_it(client, members):
     answer = client.get(f"{BASE}/canvases", headers=members["alice"])
     assert answer.status_code == 404, answer.text
@@ -171,7 +156,7 @@ def test_canvas_claims_are_numbered_in_the_project_and_every_change_is_a_rev_wit
     assert done["written"] == ["CL-1", "CL-2"]
     made(client, hub["bao"], slug="lumen-notes", name="Lumen Notes")
     other = edit(client, hub["bao"], {"cell": "channels", "text": "Teachers share notes"}, slug="lumen-notes")
-    assert other["claims"][0]["code"] == "CL-3"  # numbers run across the project's canvases
+    assert other["claims"][0]["code"] == "CL-3"
 
     change = {"claim": "CL-1", "base_rev": 1, "text": "Shops run out of milk by Thursday", "confidence": "high"}
     after = edit(client, hub["bao"], change, reason="what the owners said")["claims"][0]
@@ -184,7 +169,7 @@ def test_canvas_claims_are_numbered_in_the_project_and_every_change_is_a_rev_wit
     assert whole["revs"][1]["reason"] == "what the owners said"
     assert {c["field"] for c in whole["revs"][1]["changes"]} == {"text", "confidence"}
     same = edit(client, hub["bao"], {"claim": "CL-1", "base_rev": 2, "confidence": "high"})
-    assert same["written"] == [] and same["claims"][0]["rev"] == 2  # nothing changed, no rev
+    assert same["written"] == [] and same["claims"][0]["rev"] == 2
 
     moved = edit(client, hub["alice"], {"claim": "cl-2", "base_rev": 1, "cell": "unique_value_proposition"})
     assert moved["claims"][0]["cell"] == "unique_value_proposition"
@@ -217,7 +202,7 @@ def test_canvas_an_edit_at_an_old_rev_is_a_409_with_both_contents_and_nothing_is
             "after": "Shops run out of milk by Thursday",
         }
     ]
-    assert shown(client, hub["eve"], "CL-2")["confidence"] == "medium"  # the whole edit was refused
+    assert shown(client, hub["eve"], "CL-2")["confidence"] == "medium"
     missing = edit(client, hub["alice"], {"claim": "CL-2", "confidence": "low"}, expect=422)
     assert "names the rev it was read at (base_rev)" in missing["message"]
     twice = edit(client, hub["alice"], {"claim": "CL-2", "base_rev": 1}, {"claim": "2", "base_rev": 1}, expect=422)
@@ -240,7 +225,7 @@ def test_canvas_undo_writes_the_rev_before_as_a_new_rev_and_undoing_a_first_rev_
     stale = undo(client, hub["alice"], ("CL-1", 2), expect=409)
     assert stale["detail"][0]["rev"] == 3
     redone = undo(client, hub["alice"], ("CL-1", 3))["claims"][0]
-    assert (redone["rev"], redone["text"]) == (4, "Shops run out of milk")  # undoing an undo brings the edit back
+    assert (redone["rev"], redone["text"]) == (4, "Shops run out of milk")
 
     gone = undo(client, hub["bao"], ("CL-2", 1))["claims"][0]
     assert (gone["rev"], gone["archived"]) == (2, True)
@@ -270,7 +255,7 @@ def test_canvas_testing_needs_a_test_card_with_a_hypothesis_a_test_and_a_deadlin
     )
     assert "test_card.metric is a signal's key" in bad["message"]
     retired = edit(client, hub["alice"], {"claim": "CL-1", "base_rev": 2, "status": "retired"})
-    assert retired["claims"][0]["status"] == "retired"  # leaving a hypothesis takes nothing
+    assert retired["claims"][0]["status"] == "retired"
 
 
 def test_canvas_validated_needs_real_evidence_that_supports_it(client, hub):
@@ -282,7 +267,7 @@ def test_canvas_validated_needs_real_evidence_that_supports_it(client, hub):
     simulated = evidence(client, hub["alice"], "CL-1", kind="simulation", summary="Twenty simulated owners agreed")
     synthetic = evidence(client, hub["alice"], "CL-1", synthetic=True, summary="An interview with a persona")
     against = evidence(client, hub["bao"], "CL-1", direction="contradicts", summary="Two owners reorder daily")
-    assert simulated["synthetic"] and not simulated["real"]  # a simulation is always synthetic
+    assert simulated["synthetic"] and not simulated["real"]
     assert against["real"] and against["not_real_because"] is None
     refused = edit(client, hub["alice"], to_validated, expect=422)
     assert f"evidence {doc['id']}: it is of kind doc" in refused["message"]
@@ -300,7 +285,7 @@ def test_canvas_validated_needs_real_evidence_that_supports_it(client, hub):
         "model": None,
         "chat_message_id": None,
     }
-    assert shown(client, hub["eve"], "CL-1")["rev"] == 1  # evidence is no part of a rev
+    assert shown(client, hub["eve"], "CL-1")["rev"] == 1
     path = f"{BASE}/canvases/{SLUG}/claims/CL-1/evidence/{real['id']}/withdraw"
     withdrawn = client.post(path, json={"reason": "The notes were of another shop"}, headers=hub["alice"])
     assert withdrawn.status_code == 200 and withdrawn.json()["not_real_because"] == "it was withdrawn"
@@ -375,7 +360,7 @@ def test_canvas_export_and_import_keep_the_codes_and_an_import_checks_the_rev(cl
         ["CL-1"],
         ["CL-2"],
     )
-    assert shown(client, hub["eve"], "CL-1")["rev"] == 1  # a dry run writes nothing
+    assert shown(client, hub["eve"], "CL-1")["rev"] == 1
     done = client.post(f"{BASE}/canvases/import", json={"data": file}, headers=hub["alice"]).json()
     assert (done["dry_run"], done["created"], done["edited"], done["evidence"]) == (
         False,
@@ -394,13 +379,13 @@ def test_canvas_export_and_import_keep_the_codes_and_an_import_checks_the_rev(cl
     stale = client.post(f"{BASE}/canvases/import", json={"data": exported}, headers=hub["alice"])
     assert stale.status_code == 409 and [c["claim"] for c in stale.json()["detail"]] == ["CL-1"]
     again = client.post(f"{BASE}/canvases/import", json={"data": file}, headers=hub["alice"])
-    assert again.status_code == 422 and again.json()["detail"][0]["claim"] == "CL-40"  # it holds CL-40 now: which rev?
+    assert again.status_code == 422 and again.json()["detail"][0]["claim"] == "CL-40"
     elsewhere = copy.deepcopy(exported)
     elsewhere["canvas"] = {"slug": "lumen-notes", "name": "Lumen Notes"}
     refused = client.post(f"{BASE}/canvases/import", json={"data": elsewhere}, headers=hub["alice"])
     assert refused.status_code == 422
     assert {p["message"] for p in refused.json()["detail"]} == {"another canvas of the project holds this code"}
-    assert client.get(f"{BASE}/canvases/lumen-notes", headers=hub["eve"]).status_code == 404  # nothing written
+    assert client.get(f"{BASE}/canvases/lumen-notes", headers=hub["eve"]).status_code == 404
     fresh = {"format": "evo-canvas/1", "canvas": {"slug": "lumen-notes", "name": "Lumen Notes"}, "claims": []}
     fresh["claims"] = [{"code": "CL-77", "cell": "problem", "text": "Students lose notes", "archived": True}]
     made_new = client.post(f"{BASE}/canvases/import", json={"data": fresh}, headers=hub["bao"]).json()
@@ -446,12 +431,12 @@ def test_canvas_tables_refuse_rows_their_checks_forbid(client, hub, hub_db):
     [(alice,)] = sql(hub_db, select(tables.users.c.id).where(tables.users.c.login == "alice"))
     e, r = tables.canvas.evidence, tables.canvas.revs
     piece = {"claim_id": claim_id, "direction": "supports", "summary": "x", "label": {}, "actor": "person"}
-    with pytest.raises(psycopg.errors.CheckViolation):  # a simulation is always synthetic
+    with pytest.raises(psycopg.errors.CheckViolation):
         sql(hub_db, insert(e).values(**piece, kind="simulation", user_id=alice))
-    with pytest.raises(psycopg.errors.CheckViolation):  # a person's evidence names the person
+    with pytest.raises(psycopg.errors.CheckViolation):
         sql(hub_db, insert(e).values(**piece, kind="interview"))
     rev = {"claim_id": claim_id, "rev": 2, "content": {}, "actor": "person", "user_id": alice}
-    with pytest.raises(psycopg.errors.CheckViolation):  # an undo names the rev it took back
+    with pytest.raises(psycopg.errors.CheckViolation):
         sql(hub_db, insert(r).values(**rev, change="undo"))
-    with pytest.raises(psycopg.errors.UniqueViolation):  # one row per rev
+    with pytest.raises(psycopg.errors.UniqueViolation):
         sql(hub_db, insert(r).values(**{**rev, "rev": 1}, change="edit"))

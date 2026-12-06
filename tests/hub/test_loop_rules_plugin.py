@@ -1,10 +1,3 @@
-"""The rules a core plugin adds to the Loop (extension point loop_rules, criterion a12 of plan autonomous-oss-growth),
-on the hub with Postgres: the plugin growth of ``tests.hub.loop_plugin`` makes work items on a baseline, on the clock
-and on an event of its own, through the path of the core ones (ancestors, one work item per key, the caps of its cycle,
-the breaker); a plugin turned off in the project makes none and its open work items are cancelled; the core table of
-rules stands as it was, and a project that does not enable the plugin is as before.
-"""
-
 from __future__ import annotations
 
 from functools import partial
@@ -52,7 +45,6 @@ IDEA = f"growth:growth:ideas:{loop_plugin.WEEK}"
 
 @pytest.fixture
 def loop_core(monkeypatch):
-    """The entry points of canvas, srs and tasks, and growth, the core plugin of ``tests.hub.loop_plugin``."""
     points = [point for point in core.entry_points(group=ENTRY_POINT_GROUP) if point.name not in CORE]
     points += [*CORE.values(), EntryPoint("growth", f"{loop_plugin.HERE}:MANIFEST", ENTRY_POINT_GROUP)]
     monkeypatch.setattr(core, "entry_points", lambda *, group: list(points) if group == ENTRY_POINT_GROUP else [])
@@ -64,12 +56,10 @@ def loop_core(monkeypatch):
 
 
 async def _plugin_hand_out(conn, project_id, found, view, worker):
-    """The hand-out of the work items of a plugin's kind alone: the core ones stay queued, as ``ticked`` leaves them."""
     return await hand_out(conn, project_id, found, view, worker) if found.kind in PLUGIN_KINDS else None
 
 
 def handing(client, db) -> dict:
-    """One tick with the hand-out of the plugin's kinds."""
     return client.portal.call(partial(tick, client.app.state.engine, project_id(db), dispatch=_plugin_hand_out))
 
 
@@ -81,7 +71,7 @@ def test_loop_rules_plugin_contributes_a_rule_and_its_work_item_runs_once_throug
     enable(client, hub["owner"], "growth")
     policy(client, hub, {"enabled": True})
     handing(client, hub_db)
-    assert plugin_items(hub_db) == [(IDEA, "growth_idea", "running", None)]  # a job: running with no run
+    assert plugin_items(hub_db) == [(IDEA, "growth_idea", "running", None)]
     made = item(hub_db, IDEA)
     assert (made["engine"], made["cycle"], made["run_id"], made["attempts"]) == ("plugin/growth", "business", None, 1)
     assert made["detail"] == {"week": loop_plugin.WEEK, "plugin": "growth", "rule": "ideas"}
@@ -90,9 +80,8 @@ def test_loop_rules_plugin_contributes_a_rule_and_its_work_item_runs_once_throug
         ("dispatched", "running", None),
     ]
     before = len(items(hub_db))
-    handing(client, hub_db)  # the same delta read again makes nothing more: its key is taken
+    handing(client, hub_db)
     assert len(items(hub_db)) == before
-    # the handler is called with its own work items alone, and the clock has no event
     last = loop_plugin.CALLS[-1]
     assert last["event"] is None and [found["key"] for found in last["items"]] == [IDEA]
 
@@ -105,7 +94,7 @@ def test_loop_rules_plugin_work_item_of_an_event_has_its_ancestors_and_the_core_
     push_baseline(client, hub, "CL-1")
     handing(client, hub_db)
     kinds = sorted(kind for _, kind, _, _ in items(hub_db))
-    assert kinds == ["brainstorm", "growth_idea", "growth_idea", "use_case"]  # core row 3 still makes its use_case
+    assert kinds == ["brainstorm", "growth_idea", "growth_idea", "use_case"]
     baseline = next(row for row in plugin_items(hub_db) if row[0].startswith("growth:growth:baseline:"))
     made = item(hub_db, baseline[0])
     assert made["goal_id"] == item(hub_db, "brainstorm:G-1:r1")["goal_id"] and made["event_id"] is not None
@@ -163,12 +152,12 @@ def test_loop_rules_plugin_moves_its_own_work_item_and_leaves_out_what_it_may_no
     )
     loop_plugin.MODE["bad"] = core_item["id"]
     handing(client, hub_db)
-    assert item(hub_db, IDEA)["state"] == "done"  # the plugin's own move
-    assert item(hub_db, "brainstorm:G-1:r1")["state"] == "queued"  # a core work item is not the plugin's to move
+    assert item(hub_db, IDEA)["state"] == "done"
+    assert item(hub_db, "brainstorm:G-1:r1")["state"] == "queued"
     assert [kind for _, kind, _, _ in items(hub_db)] == [
         "brainstorm",
         "growth_idea",
-    ]  # undeclared kind, foreign goal: out
+    ]
 
 
 def test_loop_rules_plugin_event_of_its_own_wakes_its_rule(client, hub, hub_db):
@@ -199,11 +188,11 @@ def test_loop_rules_plugin_turned_off_makes_no_work_and_its_open_work_items_are_
     loop_plugin.CALLS.clear()
     handing(client, hub_db)
     assert plugin_items(hub_db) == [(IDEA, "growth_idea", "cancelled", "plugin_off")]
-    assert loop_plugin.CALLS == []  # a plugin that is off is not called
+    assert loop_plugin.CALLS == []
     edit(client, hub["chi"], {"claim": "CL-1", "base_rev": 2, "status": "testing", "test_card": CARD})
     push_baseline(client, hub, "CL-1")
     handing(client, hub_db)
-    assert len(plugin_items(hub_db)) == 1  # and makes no work
+    assert len(plugin_items(hub_db)) == 1
 
 
 def test_loop_rules_plugin_not_enabled_in_the_project_leaves_the_loop_as_it_was(client, hub, hub_db):

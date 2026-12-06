@@ -1,11 +1,8 @@
-"""The pools of GET /v1/me/capacity (``evo_agents.hub.server.accounts.service.capacity.pools_of``): the account with the
-most room speaks for its pool, paused accounts are left out, cooling ones are counted, a window past its reset reads 0."""
-
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
-pytest.importorskip("sqlalchemy")  # macOS and Windows install no hub-server extra
+pytest.importorskip("sqlalchemy")
 
 from evo_agents.hub.server.accounts.service.capacity import Seat, pools_of
 

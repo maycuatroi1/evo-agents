@@ -1,16 +1,3 @@
-"""The files a person attaches to a message for a run's agent, on the worker (``evo_agents.worker.attachments``,
-``evo_agents.worker.runner.inbox``), as step 2 of the plan chat-attachments names them, without Postgres: the daemon in
-this process with the in-memory hub of ``tests.worker.fake_hub`` and the checkouts of ``tests.worker.test_plan_runs``.
-
-The worker saves each file of a message under ``.evo-run/inbox/<message>/`` of the agent's directory, with a name made
-safe, folders 0700 and files 0600, through a temporary file checked against the size and SHA-256 the hub gave, and a
-file already there with that SHA-256 is not fetched again. The message's text gets a block after it that lists the
-files as data of the sender, not instructions; a file not saved is a line of that block and a ``system`` event of the
-run, and the message still reaches the agent. This holds for a reply in an author run's inbox, a thread message into
-a running chat run (whatever the runtime: the adapters get text alone) and the message that opens a chat run, whose
-files are in its first prompt; ``evo-agents worker chat read --fetch`` saves the files of the messages it reads. A
-message without files reaches the agent as before."""
-
 from __future__ import annotations
 
 import hashlib
@@ -46,9 +33,6 @@ def entry(attachment_id: int, name: str, data: bytes, media_type: str = "text/pl
 
 
 class Fetcher:
-    """The hub's client as ``attachments.save_files`` uses it: the bytes of each attachment, sent in two chunks, or
-    the error to raise."""
-
     def __init__(self, files: dict[int, bytes | Exception]):
         self.files = files
         self.asked: list[int] = []
@@ -75,9 +59,6 @@ def mode(path: Path) -> int:
 
 def leftovers(folder: Path) -> list[str]:
     return sorted(p.name for p in folder.iterdir() if p.name.endswith(".part"))
-
-
-# The files on the machine
 
 
 def test_attachment_names_lose_separators_dots_control_characters_and_length_and_take_a_suffix():
@@ -135,9 +116,9 @@ def test_attachment_not_saved_says_why_and_leaves_no_file_behind(tmp_path):
         }
     )
     files = [
-        entry(1, "a.txt", b"the bytes 12"),  # the same size, another SHA-256
-        entry(2, "b.txt", NOTES),  # more bytes than it said
-        entry(3, "c.txt", NOTES),  # fewer
+        entry(1, "a.txt", b"the bytes 12"),
+        entry(2, "b.txt", NOTES),
+        entry(3, "c.txt", NOTES),
         entry(4, "d.txt", NOTES),
         entry(5, "e.txt", NOTES),
         entry(6, "f.bin", b"", size=attachments.attachments.MAX_FILE_BYTES + 1),
@@ -213,8 +194,6 @@ def test_attachment_block_names_the_senders_name_only_when_the_path_does_not_car
 
 
 def test_attachment_edited_in_place_goes_back_as_an_output_of_the_same_name(tmp_path):
-    """``evo-agents worker output`` names an output by its path's last part, so the edited file of an attachment, sent
-    from its inbox path, is an output of the sender's name: the web groups the two as versions of one document."""
     from evo_agents.worker.outputs import files as output_files
 
     fetcher = Fetcher({301: NOTES})
@@ -224,9 +203,6 @@ def test_attachment_edited_in_place_goes_back_as_an_output_of_the_same_name(tmp_
     (sent,) = output_files.checked_files([str(edited)], 20)
     assert sent.name == file.name == "Yêu cầu hệ thống.md"
     assert sent.media_type == "text/markdown"
-
-
-# The runs of the daemon
 
 
 def test_attachment_of_a_reply_to_an_author_run_reaches_its_next_turn_as_a_file(machine):  # noqa: F811
@@ -283,7 +259,7 @@ def test_attachment_of_a_thread_message_reaches_a_running_chat_run_as_text_whate
         sent = machine.messages_path.read_text(encoding="utf-8")
         path = f".evo-run/inbox/{message_id}/notes.txt"
         block = f"{attachments.HEAD}\n- {path} (text/plain, {len(NOTES)} bytes)\n{attachments.TAIL}"
-        flat = f"see the notes\n\n{block}".replace("\n", " ")  # the fake agent logs a message a line
+        flat = f"see the notes\n\n{block}".replace("\n", " ")
         assert f"{flat}\n" in sent, sent
         assert sent.count(attachments.HEAD) == 1, "the text-only message carries no block"
         assert "and nothing else" in sent

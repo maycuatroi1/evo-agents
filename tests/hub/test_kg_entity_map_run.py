@@ -1,8 +1,3 @@
-"""The run that maps a project's entities to its code (plan kg-entities-to-code, criterion a3): when a build asks for
-one, what the run's sink reads of a graph (the outline, what changed, the counts of the prompt) without the database;
-on Postgres, the route and the build that queue it, one run a project at a time under the review cost cap, the review
-run's prompt (counts, never an item), the end of the run and what its token reaches."""
-
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -18,21 +13,17 @@ from tests.kg.built import build as build_in_memory
 from tests.kg.built import view_of
 from tests.kg.test_entity_map import CLUSTER, GUIDE, SEARCH_FILE, SERVER, a_map, put_map, setup
 
-EVERYTHING = (100, 100)  # a ceiling above every label of the test graph
-NOTHING = (-1, -1)  # one below every label
+EVERYTHING = (100, 100)
+NOTHING = (-1, -1)
 NOW = datetime(2026, 11, 6, tzinfo=UTC)
 
 
 @pytest.fixture
 def graph(tmp_path, kg_env):  # noqa: F811
-    """The view of the test graph the run's sink reads, as the hub gives it (``kg_graph.reading``)."""
     project = setup(tmp_path, kg_env)
     put_map(project, a_map())
     assert build_in_memory(project).ok
     return view_of(project)
-
-
-# Without the database
 
 
 def test_the_lens_is_on_demand_and_migration_0212_holds_the_lenses():
@@ -41,13 +32,13 @@ def test_the_lens_is_on_demand_and_migration_0212_holds_the_lenses():
     assert model.LENS in review_model.LENSES and model.LENS in review_model.ON_DEMAND_LENSES
     assert model.LENS not in review_model.lenses_for(NOW.date(), len(review_model.LENSES))
     migration = import_module("evo_agents.hub.migrations.versions.0212_kg_entity_map")
-    assert sorted(migration.LENSES) == sorted(set(review_model.LENSES) - {"agent_system"})  # 0220 adds it
+    assert sorted(migration.LENSES) == sorted(set(review_model.LENSES) - {"agent_system"})
     assert (migration.STATES, migration.VIAS) == (model.STATES, model.VIAS)
 
 
 def test_a_build_asks_for_a_run_first_under_the_strategy_then_when_citations_go_stale_or_uncited():
     mapped = {"enabled": True, "maps": 0, "mentions": 0, "stale": 0, "cited_items": 0, "uncited_items": 0}
-    assert model.wants_run({}, had_run=False, last_asked=None, now=NOW) is None  # another strategy
+    assert model.wants_run({}, had_run=False, last_asked=None, now=NOW) is None
     assert (
         model.wants_run({"entity_map": {**mapped, "enabled": False}}, had_run=False, last_asked=None, now=NOW) is None
     )
@@ -75,7 +66,7 @@ def test_the_outline_holds_the_tree_clusters_entities_documents_and_plans_the_si
     assert server["id"].startswith(model.ENTITY_PREFIX) and server["code"] == 2
     assert any(d["id"] == GUIDE and d["sections"] >= 1 for d in found["documents"])
     assert found["plans"] == [{"id": "plan:demo", "name": "demo", "steps": 2}]
-    if not kg_clusters.available():  # a build without the engine writes no cluster (``build.add_clusters``)
+    if not kg_clusters.available():
         pytest.skip(f"clusters need {kg_clusters.INSTALL}")
     assert found["clusters"] and all(
         c["code"] and set(c) == {"id", "level", "code", "other", "members"} for c in found["clusters"]
@@ -84,7 +75,7 @@ def test_the_outline_holds_the_tree_clusters_entities_documents_and_plans_the_si
 
 
 def test_nothing_above_the_sink_is_outlined_or_counted(graph):
-    for ceiling in (NOTHING, None):  # None: the sink's grant clears no label
+    for ceiling in (NOTHING, None):
         found = model.outline(graph, ceiling)
         assert set(found["counts"].values()) == {0} and found["clusters"] == found["directories"] == []
         readable, revs = model.readable(graph, ceiling, None)
@@ -123,9 +114,6 @@ def test_the_privacy_of_the_prompt_counts_and_classes_never_an_item(graph):
 
 
 def test_the_prompt_asks_for_the_whole_map_within_the_caps_it_tells():
-    """One run builds the map (a9): it tells the caps, works until every uncited item is read or a cap nears, posts in
-    parts, cites every document that names an entity, links at the level that fits with a reason, and splits a large
-    list among subagents."""
     caps = {"max_usd": 2.0, "max_turns": 60, "max_seconds": 3600}
     small = model.Readable(items=40, citable=30, uncited=12, classes={"code": 20, "prose": 20})
     large = model.Readable(items=9000, citable=6100, uncited=6048, classes={"code": 3000, "prose": 6000})
@@ -148,8 +136,6 @@ def test_the_review_rules_of_an_entity_map_run_work_to_the_cap_and_a_nights_stop
     assert "never stop with work left while budget remains" in whole and "what is still left" in whole
     assert "stop well before the run's budget ends" in night and "left for another night" in night
 
-
-# On Postgres
 
 if pg.DSN:
     from functools import partial
@@ -185,7 +171,6 @@ async def unreadable(engine, row, blobs, data_dir, before):
 
 
 def mapped_build(db, enabled=True, **counts) -> int:
-    """A succeeded build of the project whose coverage is of strategy entity-graph-agent (``enabled``)."""
     build = built(db, project_id(db))
     b = tables.kg_builds
     coverage = {"sources": 1, "entity_map": {"enabled": enabled, "maps": 0, **counts}}
@@ -225,7 +210,7 @@ def on_build(world, build: int, coverage: dict):
 @needs_pg
 def test_a_writer_asks_for_a_run_and_a_second_call_finds_the_one_in_flight(review):
     client, db, owner = review.client, review.db, review.headers["owner"]
-    assert client.post(f"{URL}/run", headers=owner).status_code == 409  # no build of the strategy yet
+    assert client.post(f"{URL}/run", headers=owner).status_code == 409
     mapped_build(db, enabled=False)
     refused = client.post(f"{URL}/run", headers=owner)
     assert refused.status_code == 409 and "entity-graph-agent" in refused.json()["message"]
@@ -277,7 +262,7 @@ def test_the_run_ends_done_when_its_review_run_posted_a_map_and_failed_otherwise
             return await kg_entity_map_db.STORE.posted(conn, agent_run)
 
     assert review.client.portal.call(post) == run_id
-    set_run(db, agent_run, state="cancelled", finished_at=func.now())  # the map counts, not how the run ended
+    set_run(db, agent_run, state="cancelled", finished_at=func.now())
     assert advanced(review) == {"done": 1}
     assert map_row(db, run_id)["maps"] == 1 and map_row(db, run_id)["ended_at"] is not None
     second = client.post(f"{URL}/run", headers=owner).json()["id"]
@@ -299,7 +284,7 @@ def test_a_graph_the_sink_cannot_read_fails_the_run_and_a_run_no_node_takes_fail
     blocker = map_row(db, run_id)["agent_run_id"]
     t = tables.kg_entity_map_runs
     sql(db, update(t).where(t.c.id == run_id).values(state="failed", ended_at=func.now()))
-    later = client.post(f"{URL}/run", headers=owner).json()["id"]  # the review run of the first still holds the slot
+    later = client.post(f"{URL}/run", headers=owner).json()["id"]
     assert advanced(review) == {"waiting": 1}
     assert any("another review run" in n for n in map_row(db, later)["body"]["notes"])
     tomorrow = datetime.now(UTC) + model.QUEUE_WAIT + timedelta(minutes=5)
@@ -315,7 +300,7 @@ def test_the_first_build_under_the_strategy_queues_a_run_and_later_builds_only_w
     first = on_build(review, build, {"entity_map": {"enabled": True, "maps": 0}})
     row = map_row(db, first)
     assert (row["via"], row["state"], row["build_id"]) == ("first_build", "queued", build)
-    assert on_build(review, build, {"entity_map": {"enabled": True, "mentions": 10, "stale": 9}}) is None  # in flight
+    assert on_build(review, build, {"entity_map": {"enabled": True, "mentions": 10, "stale": 9}}) is None
     t = tables.kg_entity_map_runs
     long_ago = datetime.now(UTC) - model.COOLDOWN - timedelta(hours=1)
     sql(db, update(t).where(t.c.id == first).values(state="done", ended_at=func.now(), created_at=long_ago))
@@ -339,6 +324,6 @@ def test_the_review_run_is_a_kg_run_whose_token_reaches_the_outline_and_changed_
     assert review.client.portal.call(is_kg)
     for path in ("outline", "changed", "runs"):
         assert kg_run_access.refusal("GET", f"{URL}/{path}", PROJECT) is None
-    assert kg_run_access.refusal("POST", f"{URL}/run", PROJECT) is not None  # it starts no run
+    assert kg_run_access.refusal("POST", f"{URL}/run", PROJECT) is not None
     assert kg_run_access.refusal("GET", "/v1/kg/other/entity-map/outline", PROJECT) is not None
-    assert client.get(f"{URL}/outline", headers=owner).status_code == 409  # no graph artifact on the hub
+    assert client.get(f"{URL}/outline", headers=owner).status_code == 409

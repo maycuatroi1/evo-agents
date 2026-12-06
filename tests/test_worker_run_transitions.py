@@ -1,11 +1,3 @@
-"""The decisions of a run on the worker that need no I/O (``evo_agents.worker.runner.transitions``): how it ends,
-what it reports, which branch it works on, when the watchdog stops it, what the inbox holds for its agent, and what
-its result file says.
-
-They need neither a hub nor the worker extra, so they run on every job, macOS among them; the run's whole life,
-through the daemon and a hub, is in tests/worker.
-"""
-
 import pytest
 
 from evo_agents.worker.runner.common import RunFailed

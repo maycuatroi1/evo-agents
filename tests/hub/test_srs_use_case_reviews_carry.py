@@ -1,8 +1,3 @@
-"""What a version needs reviewed and which reviews carry to a later version (``evo_agents.hub.server.srs.
-use_case_reviews``), on ``tests/hub/fixtures/srs/demo-shop-srs.md``: the use cases a version adds, changes (itself or a
-business rule under it) or drops since the version approved last, and the reviews that stay while a use case reads the
-same."""
-
 from __future__ import annotations
 
 import pytest
@@ -78,7 +73,7 @@ def kinds(client, headers, number: int) -> dict:
 )
 def test_use_case_reviews_a_version_needs_the_use_cases_it_adds_changes_or_drops(client, hub, what, make, expected):
     approved_first(client, hub)
-    saved(client, hub["owner"], 1, make(client, hub["owner"]))  # an admin drops coded items
+    saved(client, hub["owner"], 1, make(client, hub["owner"]))
     assert kinds(client, hub["reader"], 2) == expected, what
 
 

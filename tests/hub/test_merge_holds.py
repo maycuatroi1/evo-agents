@@ -1,13 +1,3 @@
-"""The hold of a merge check that its own machinery failed (``evo_agents.hub.server.merge.service.holds``), against Postgres and
-the fake GitHub of ``tests.hub.fake_github``, on the world of ``tests.hub.test_github_merge_check``.
-
-A verdict that fails for a reason of the hub (``evo_agents.hub.merge.infra``) leaves the check judging and the plan
-run's wait open, and opens a thread in the project's triage chat whose agent is asked for the run's owner; the agent
-judges the check again, whose verdict answers the wait, or hands the failure back. Judge runs that end without a verdict
-are held as well, and a hold nobody ends is judged again by the hub. A failure of the pull request, and one while the
-project's triage is off, go back to the run as before. The projects and people are fictional.
-"""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -54,7 +44,6 @@ def check(world):
 
 
 def held(world) -> dict:
-    """The hold of the one check, asserted held."""
     state, _, stored, _ = check(world)
     assert state == "judging" and stored.get("triage", {}).get("held_at"), stored
     return stored["triage"]
@@ -65,16 +54,13 @@ def said(world, hold: dict) -> list[str]:
 
 
 def agent_of(world, hold: dict) -> int:
-    """Claim and start the chat run the thread's mention made for the owner; its id. The judge run that failed the
-    check held mac-mini's last slot when the hub held it, so the hub asks again on a later pass, once that slot is
-    free."""
     agent_run = hold["agent_run_id"]
     if agent_run is None:
         m = tables.merge_checks
         _, _, stored, _ = check(world)
         earlier = (datetime.now(UTC) - merge_holds.ASK_EVERY).isoformat()
         sql(world.db, update(m).values(verdict={**stored, "triage": {**stored["triage"], "asked_at": earlier}}))
-        beat(world, free_slots=1)  # the judge run ended: mac-mini says the slot is free
+        beat(world, free_slots=1)
         assert checks_pass(world) == {"checks_held": 1}
         agent_run = held(world)["agent_run_id"]
         assert agent_run is not None, said(world, hold)
@@ -95,8 +81,6 @@ def triaged(world, agent_run: int, action: str, reason: str = "the judge's worke
 
 
 def judged_failing(world, **extra) -> tuple[dict, dict]:
-    """Ask for the check of pull request #7 at HEAD and have its Judge post a verdict with ``extra``; (the check
-    asked, the verdict's answer)."""
     found = ask(world).json()
     assert checks_pass(world) == {"checks_judging": 1}
     spec, headers = judge_run(world)
@@ -135,7 +119,7 @@ def test_merge_check_a_check_the_base_fails_too_is_held_for_triage_whose_agent_j
     (target,) = [row[0] for row in sql(world.db, select(audit.c.target).where(audit.c.action == "merge.triage"))]
     assert "rejudge" in target and f"chat_run:{agent_run}" in target
     assert triaged(world, agent_run, "rejudge").status_code == 409, "the check is no longer held"
-    moved(world.client, world.worker, agent_run, "verifying", "done")  # the agent ends: mac-mini's slot frees
+    moved(world.client, world.worker, agent_run, "verifying", "done")
 
     assert checks_pass(world) == {"checks_judging": 1}
     spec, headers = judge_run(world)

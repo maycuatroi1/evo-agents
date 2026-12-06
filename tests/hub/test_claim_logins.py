@@ -1,8 +1,3 @@
-"""The logins a claim reads (plan runs-survive-bad-machines, criterion a1; docs/workers.md, Logins a claim reads): a
-worker whose login of a runtime is unauthorized or missing takes no run that would run that runtime on the machine's
-own login, still takes the runs the hub leases an account of it, and the reasons a queued run waits name the runtime
-and its state, read through the same ``Claimer`` as the claim."""
-
 from __future__ import annotations
 
 import pytest
@@ -24,12 +19,10 @@ BOTH = {**RUNTIMES, "codex": {"available": True, "version": "0.160.0"}}
 
 
 def logins(client, worker: dict, **states: str) -> None:  # noqa: F811
-    """The worker's heartbeat says each runtime's login is in ``states`` (claude_code for claude-code)."""
     beat(client, worker, health={"disk": DISK, "logins": {k.replace("_", "-"): v for k, v in states.items()}})
 
 
 def pool_holds(db, env_var: str) -> None:
-    """The account pool of the project's default agent holds an account of ``env_var`` alone."""
     s = tables.secrets
     sql(db, update(s).where(s.c.name == f"token-{PROJECT}").values(env_var=env_var))
 
@@ -50,7 +43,7 @@ def test_a_run_on_the_machines_own_login_waits_and_its_reason_names_runtime_and_
     state,
 ):
     worker = add_worker(client, hub["owner"], "mac-mini")
-    pool_holds(hub_db, "OPENAI_API_KEY")  # an account of no runtime the worker runs
+    pool_holds(hub_db, "OPENAI_API_KEY")
     logins(client, worker, claude_code=state)
     run = dispatched(client, hub["owner"], [2], approval="auto")[0]
     assert claim(client, worker) is None
@@ -59,7 +52,7 @@ def test_a_run_on_the_machines_own_login_waits_and_its_reason_names_runtime_and_
     assert fit is False
     assert any("claude-code" in reason and state in reason for reason in reasons), reasons
 
-    logins(client, worker, claude_code="unknown")  # a daemon that cannot tell does not stop the queue
+    logins(client, worker, claude_code="unknown")
     assert claim(client, worker)["id"] == run["id"]
 
 

@@ -1,13 +1,6 @@
-"""notes, a core plugin of the tests (criterion a22 of hub-agent-plugins): a table of its own, notes_entries, which a
+"""notes, a core plugin of the tests: a table of its own, notes_entries, which a
 revision appended to the hub's chain of migrations creates (``core_notes_migrations``); routes under
-/v1/x/notes/<project>/ that read and write it; an MCP tool that counts its rows; a subscription to the steps of plans;
-a native page, entries, which the web's end-to-end build carries (web/src/components/plugin-notes). Beside it,
-``HUB_WIDE`` (beacon) is a core plugin with nothing per project, as Telegram: a channel of members and a route of its
-own at the path it names (the empty prefix), which checks its caller itself.
-
-The tests install it as an entry point of group evo_agents.plugins (``installed``) and append its revision to the
-hub's migrations (``migrations``), so the hub they start migrates the table and records the plugin in its store.
-"""
+/v1/x/notes/<project>/ that read and write it; an MCP tool that counts its rows."""
 
 from __future__ import annotations
 
@@ -25,7 +18,7 @@ from evo_agents.hub.server.security import CurrentUser
 MIGRATIONS = Path(__file__).resolve().parent / "core_notes_migrations"
 HERE = "tests.hub.core_notes"
 
-metadata = MetaData()  # the plugin's own: the hub's schema has the table, its metadata does not
+metadata = MetaData()
 entries = Table(
     "notes_entries",
     metadata,
@@ -65,7 +58,6 @@ MISSING_TABLE = {
     "id": "ghost",
     "contributes": {**MANIFEST["contributes"], "tables": [{"name": "ghost_entries"}], "routes": []},
 }
-# A core plugin with nothing per project, as Telegram: a channel of members and a route of its own.
 HUB_WIDE = {
     "id": "beacon",
     "version": "1.0.0",
@@ -79,7 +71,6 @@ HUB_WIDE = {
         "routes": [{"name": "status", "python": f"{HERE}:beacon_router", "prefix": ""}],
     },
 }
-# The same, owning a table no migration creates.
 HUB_WIDE_MISSING_TABLE = {
     "id": "phantom",
     "version": "1.0.0",
@@ -92,7 +83,7 @@ HUB_WIDE_MISSING_TABLE = {
 }
 
 router = APIRouter()
-STEPS: list[dict] = []  # the plan.step events delivered, in order
+STEPS: list[dict] = []
 
 
 class NoteIn(BaseModel):
@@ -133,7 +124,6 @@ beacon_router = APIRouter(include_in_schema=False)
 
 @beacon_router.get("/v1/me/beacon")
 async def beacon_status(user: CurrentUser) -> dict:
-    """The caller's beacon, for any member signed in: the route checks its caller, no project enables it."""
     return {"login": user.login}
 
 

@@ -1,14 +1,3 @@
-"""A plan run waits on a run of a GitHub Actions workflow (``evo_agents.hub.server.workflow_waits``): the hub reads the
-run on each pass of the reaper and records ``github.workflow_run`` when a job of it fails or it completes.
-
-The checks: a wait that names the run alone wakes on its first failed job, before the run completes, with the failed
-job in the message; the wait again for the end alone sleeps through that failure and wakes when the run completes; the
-repo is the project's (by its name or owner/name) and the run one GitHub knows, else 422; and an installation that
-does not grant actions read refuses the wait with what to do instead. A wait on a pull request
-(``github.pull_request``) wakes once its checks finish, and one for a moment alone (merged) sleeps through the others.
-GitHub is the fake of ``tests.hub.fake_github``.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -62,7 +51,6 @@ def waited(client, worker: dict, run_id: int, contains: dict) -> dict:
 
 
 def ci_run(github, status: str = "in_progress", conclusion: str | None = None, jobs=()):
-    """A run of release.yml for v0.58.0 on evo-agents, which the fake holds as a repo."""
     github.add_repo(MINE, "evo-agents")
     return github.workflow_run(
         MINE,
@@ -114,7 +102,7 @@ def test_a_wait_on_a_workflow_run_wakes_on_its_first_failed_job_and_one_for_its_
         "contains": {"repo": f"{MINE}/evo-agents", "run_id": run.id},
     }
     reap(client)
-    assert decision(client, hub["owner"], wait["id"])["state"] == "open"  # every job still runs
+    assert decision(client, hub["owner"], wait["id"])["state"] == "open"
     assert run_view(client, hub["owner"], run_id)["state"] == "parked"
     assert events(hub_db) == []
 
@@ -145,14 +133,13 @@ def test_a_wait_on_a_workflow_run_wakes_on_its_first_failed_job_and_one_for_its_
     (message,) = inbox(client, worker, new_id)
     assert message["decision_id"] == wait["id"]
 
-    # the agent waits again, for the end alone: the failure it woke on does not wake it again
     contains = {"repo": f"{MINE}/EVO-AGENTS", "run_id": run.id, "status": "completed"}
     end = waited(client, worker, new_id, contains)
     assert end["wake_on"]["contains"]["repo"] == f"{MINE}/evo-agents"
     reap(client)
     reap(client)
     assert decision(client, hub["owner"], end["id"])["state"] == "open"
-    assert [item["status"] for item in events(hub_db)] == ["in_progress", "in_progress"]  # one more, after this wait
+    assert [item["status"] for item in events(hub_db)] == ["in_progress", "in_progress"]
 
     github.attempt(run.id, status="completed", conclusion="failure", jobs=[{"name": TEST_JOB}, failed(WINDOWS_JOB)])
     reap(client)
@@ -192,7 +179,7 @@ def test_waiting_on_a_workflow_run_shows_the_polls_latest_read_of_its_jobs_and_s
 ):
     install(github, "evo-agents", permissions=READ_ACTIONS)
     run = ci_run(github, jobs=running(TEST_JOB, WINDOWS_JOB))
-    github.workflow_run(  # an earlier run of the workflow that succeeded in 12 minutes
+    github.workflow_run(
         MINE,
         "evo-agents",
         workflow="release.yml",
@@ -291,7 +278,7 @@ def test_pull_request_wait_wakes(client, hub, github, hub_db):
     assert wait["wake_on"]["contains"] == {"repo": f"{MINE}/evo-agents", "number": 41}
     assert moved(client, worker, run_id, "waiting")["state"] == "waiting"
     reap(client)
-    assert decision(client, hub["owner"], wait["id"])["state"] == "open"  # its checks still run
+    assert decision(client, hub["owner"], wait["id"])["state"] == "open"
     assert pull_events(hub_db) == []
 
     github.ci(head, runs=[{"name": "ci / test", "status": "completed", "conclusion": "failure"}])
@@ -318,7 +305,6 @@ def test_pull_request_wait_wakes(client, hub, github, hub_db):
     assert message["decision_id"] == wait["id"]
     inbox(client, worker, new_id, ack=message["id"])
 
-    # a wait for the merge alone sleeps through the checks that finished and wakes when it merges
     response = ask_pull_wait(client, worker, new_id, {"repo": "evo-agents", "number": 41, "moment": "merged"})
     assert response.status_code == 201, response.text
     merge_wait = response.json()

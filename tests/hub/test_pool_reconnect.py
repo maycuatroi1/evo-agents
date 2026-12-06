@@ -1,7 +1,3 @@
-"""The hub's pool after a Postgres that went away without closing its connections (``evo_agents.hub.db``): its
-container killed on a stalled host leaves every pooled connection open on this side with nobody answering, and a
-check on one used to wait forever, so the api took no connection again until it was restarted by hand."""
-
 import asyncio
 import contextlib
 from types import SimpleNamespace
@@ -20,14 +16,10 @@ from sqlalchemy.exc import OperationalError
 
 from evo_agents.hub import db
 
-LITERAL = {"literal_binds": True}  # a query of its own, on a connection outside the pool
+LITERAL = {"literal_binds": True}
 
 
 class Blackhole:
-    """A TCP relay to Postgres. ``kill()`` stands for the server going away without a reset: the connections relayed
-    so far stay open and nothing answers on them any more, and while ``down`` a new connection is closed at once (the
-    server restarting); after ``up()`` new connections reach Postgres again, the server that came back."""
-
     def __init__(self, host: str, port: int):
         self.target = host, port
         self.dead: list[asyncio.Event] = []
@@ -56,7 +48,7 @@ class Blackhole:
         async def pipe(src, dst):
             while data := await src.read(65536):
                 if dead.is_set():
-                    continue  # read and dropped: the client's bytes reach nobody, and nothing comes back
+                    continue
                 dst.write(data)
                 await dst.drain()
 
@@ -67,8 +59,6 @@ class Blackhole:
 
 
 async def settled(coro, seconds: float):
-    """What ``coro`` returns or raises within ``seconds``, without cancelling it: a cancelled check would drop the
-    dead connection, and the test must see what the pool does on its own."""
     task = asyncio.ensure_future(coro)
     done, _ = await asyncio.wait({task}, timeout=seconds)
     assert done, f"still waiting for a connection after {seconds} s"
@@ -76,7 +66,6 @@ async def settled(coro, seconds: float):
 
 
 async def answered(request, seconds: float):
-    """The first answer of ``request``, asked again as traffic would while it fails, within ``seconds`` in all."""
     deadline = asyncio.get_running_loop().time() + seconds
     while True:
         left = deadline - asyncio.get_running_loop().time()
@@ -100,7 +89,7 @@ def test_the_pool_reconnects_by_itself_after_postgres_goes_away_without_closing_
         port = await relay.start()
         dsn = psycopg.conninfo.make_conninfo(pg.DSN, host="127.0.0.1", port=port)
         config = SimpleNamespace(dsn=dsn, pool_min_size=2, pool_max_size=2, pool_timeout=3.0, heartbeat_pool_size=2)
-        pool = db.create_pool(config, heartbeat=heartbeat)  # the heartbeat pool is made and checked the same way
+        pool = db.create_pool(config, heartbeat=heartbeat)
         await pool.open(wait=True, timeout=10)
         engine = db.make_engine(pool)
 
@@ -110,14 +99,14 @@ def test_the_pool_reconnects_by_itself_after_postgres_goes_away_without_closing_
 
         try:
             assert await select_one() == 1
-            relay.kill()  # every pooled connection now leads nowhere, and Postgres is down
-            with pytest.raises(OperationalError):  # no connection to be had: the request fails within a bounded time
+            relay.kill()
+            with pytest.raises(OperationalError):
                 await settled(select_one(), 10)
-            relay.up()  # Postgres is back: the pool connects again within a bounded time, without a restart
+            relay.up()
             assert await answered(select_one, 45) == 1
         finally:
             await engine.dispose()
-            with contextlib.suppress(TimeoutError):  # a check still waiting on main
+            with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(pool.close(timeout=1), 5)
             await relay.close()
 
@@ -140,9 +129,6 @@ def test_pooled_connections_carry_tcp_keepalives():
 
 @pytest.mark.parametrize("heartbeat", [False, True], ids=["main", "heartbeat"])
 def test_connections_that_break_while_out_go_back_and_the_pool_serves_again(heartbeat):
-    """Postgres restarted under the queries of a full pool (the workers' claims on 2026-11-21): each connection broke
-    while out, and psycopg's ``close()`` returns at once on a broken connection, so none went back and the pool timed
-    out every request after, for nine hours, until the api was restarted."""
 
     async def go():
         config = SimpleNamespace(dsn=pg.DSN, pool_min_size=1, pool_max_size=2, pool_timeout=3.0, heartbeat_pool_size=2)
@@ -174,7 +160,7 @@ def test_connections_that_break_while_out_go_back_and_the_pool_serves_again(hear
             for task in holders:
                 with pytest.raises(OperationalError):
                     await task
-            assert pool.holders() == []  # both went back
+            assert pool.holders() == []
             assert await asyncio.wait_for(asyncio.gather(select_one(), select_one()), 10) == [1, 1]
         finally:
             await engine.dispose()

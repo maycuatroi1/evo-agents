@@ -1,21 +1,3 @@
-"""The hand-out of the Loop (``evo_agents.hub.server.loop.dispatch``, ``texts``, ``author_mode``, ``runs_of``), as
-criterion a6 of plan loop-engine names it, on the hub with Postgres.
-
-Each kind of work item goes to a run kind the hub has: a brainstorm to a task run of @strategist, a use case to a task
-run of @ba whose version ``srs__propose`` writes as the goal's owner, a build to an author run of its frame task in
-Loop mode on the pool of the project's default agent, in the name of the owner of its node (none while no project of
-the owner's lists an origin for the harness: the worker's preflight would fail it), and a deliver to a plan run of the
-plan that author run wrote, which a plan's worker_labels narrow to the nodes that hold them.
-The Loop makes no task: an approval leaves only the tasks of the plugin srs's auto_tasks, however often it is read. A
-claim validated and a test card past its deadline make nothing of the Loop. The chain is ``tests.hub.test_loop_tick``'s:
-goal G-1 of owner drives the canvas of Northwind Pantry, whose claim CL-1 links use case UC ORD-1 of demo-shop.
-
-Under rules/2 (plan problem-oriented-hub), once G-1 answers problem P-1 in a project whose solutions skip use cases, the
-brainstorm names P-1, what hurts and the claims that link it; a claim of the Problem cell goes to a task run of
-@strategist that runs its test card; and CL-1 goes to an author run whose request is the problem, the goal, the claim
-and its test card.
-"""
-
 from __future__ import annotations
 
 import json
@@ -77,15 +59,14 @@ from tests.hub.test_runs import PROJECT, add_worker, audit_rows, claim, moved
 from tests.hub.test_strategist_agent import CARD, OWNER, SLUG, edit
 from tests.hub.test_value_check import NUMBER_KEY
 
-app_key = credentials_api.app_key  # a fixture
+app_key = credentials_api.app_key
 TASKS = f"/v1/x/tasks/{PROJECT}"
 PLAN = "pantry-reorder"
 NEW_CASE = "UC ORD-4"
-POOL = f"pool=agent-{PROJECT}"  # the selector of the Loop's author and plan runs: the default agent's pool
+POOL = f"pool=agent-{PROJECT}"
 
 
 def ticked(client, db) -> dict:
-    """One tick of the project's Loop with its hand-out, as the worker runs hub.loop_tick for it."""
     return client.portal.call(partial(tick, client.app.state.engine, project_id(db)))
 
 
@@ -113,7 +94,6 @@ def tasks(db) -> list[tuple]:
 
 
 def done(db, run_id: int, worker: dict, state: str = "done") -> None:
-    """Run ``run_id`` ended ``state`` on ``worker``, as its reports would leave it."""
     r = tables.runs
     ended = {"worker_id": worker["id"], "runtime": "claude-code", "leased_at": func.now(), "finished_at": func.now()}
     sql(db, update(r).where(r.c.id == run_id).values(state=state, **ended))
@@ -142,19 +122,17 @@ def author_notices(db) -> int:
 
 
 def frame_ready(client, hub, db, tmp_path) -> tuple[dict, int, int]:
-    """A Loop that is on, worker studio of owner a node of the pool of the project's default agent, and the frame task
-    of UC ORD-1, with a child task, ready for its build: (studio, the frame task's id, its number)."""
     publish_skill(client, hub, tmp_path, "The author mode.")
     studio = author_worker(client, hub["owner"], "studio")
-    with_accounts(client, PROJECT, OWNER)  # the default agent's runs are claimed while its account pool has one
+    with_accounts(client, PROJECT, OWNER)
     policy(client, hub, {"enabled": True})
     edit(client, hub["chi"], {"claim": "CL-1", "base_rev": 2, "status": "testing", "test_card": CARD})
     push_baseline(client, hub, "CL-1")
-    ticked(client, db)  # @strategist and @ba are off: their work items wait (type_refused)
+    ticked(client, db)
     submitted(client, hub["chi"], 1)
     assert review(client, hub["other"], 1).json()["state"] == "approved"
     ticked(client, db)
-    delivered(client)  # three frame tasks, no split run: @ba is off
+    delivered(client)
     t = tables.tasks.items
     ((frame_id, frame),) = sql(db, select(t.c.id, t.c.number).where(t.c.external_key == FRAME))
     child = client.post(
@@ -167,7 +145,7 @@ def frame_ready(client, hub, db, tmp_path) -> tuple[dict, int, int]:
 def test_loop_dispatch_hands_a_brainstorm_to_strategist_and_a_use_case_to_ba_whose_version_the_goal_owner_writes(
     client, hub, hub_db
 ):
-    submitted(client, hub["chi"], 1)  # version 1 approved before the Loop is on: its tasks are auto_tasks's alone
+    submitted(client, hub["chi"], 1)
     assert review(client, hub["other"], 1).json()["state"] == "approved"
     delivered(client)
     assert len(tasks(hub_db)) == 3
@@ -176,7 +154,6 @@ def test_loop_dispatch_hands_a_brainstorm_to_strategist_and_a_use_case_to_ba_who
     studio = add_worker(client, hub["owner"], "studio")
     policy(client, hub, {"enabled": True})
 
-    # a brainstorm: a task run of @strategist, its task the goal, its metric and the canvas it drives
     assert ticked(client, hub_db)["dispatched"] == 1
     brainstorm = item(hub_db, "brainstorm:G-1:r1")
     run = run_of(hub_db, brainstorm["run_id"])
@@ -197,7 +174,6 @@ def test_loop_dispatch_hands_a_brainstorm_to_strategist_and_a_use_case_to_ba_who
     brainstorm = item(hub_db, "brainstorm:G-1:r1")
     assert (brainstorm["state"], brainstorm["detail"]["proposals"]) == ("done", 0)
 
-    # a claim in testing: a task run of @ba, run as someone-else, its task the claim, its card and the goal
     edit(client, hub["chi"], {"claim": "CL-1", "base_rev": 2, "status": "testing", "test_card": CARD})
     push_baseline(client, hub, "CL-1")
     assert ticked(client, hub_db)["dispatched"] == 1
@@ -209,7 +185,6 @@ def test_loop_dispatch_hands_a_brainstorm_to_strategist_and_a_use_case_to_ba_who
     )
     assert "Corner shops reorder weekly" in run["request"], "the claim's test card"
 
-    # its agent proposes version 2 with a new use case: written as the goal's owner, drafted by the run
     lumen = chat_worker(client, hub["other"], "lumen-box", slots=3, pool="ba")
     assert set_plugins(client, hub["other"], lumen, ["srs"]).status_code == 200
     spec = running(client, lumen, "task")
@@ -227,13 +202,11 @@ def test_loop_dispatch_hands_a_brainstorm_to_strategist_and_a_use_case_to_ba_who
     assert (proposed["state"], proposed["author"], proposed["drafted_by_run"]) == ("in_review", OWNER, spec["id"])
     moved(client, lumen, spec["id"], "verifying", "done", summary="Version 2 in review.")
 
-    # its run done, the use case waits for the review of its version: a person's turn, no failure
     ticked(client, hub_db)
     case = item(hub_db, f"use_case:{SLUG}:CL-1:b1")
     assert (case["state"], case["reason"], case["failures"]) == ("waiting_human", "srs_review", 0)
     assert case["detail"]["srs"] == {"document": "demo-shop", "version": 2}
 
-    # a task run the Loop did not hand out proposes nothing: @ba's review of version 2
     review_run = running(client, lumen, "task")
     assert "\nReview version 2 of" in review_run["prompt"], review_run["prompt"]
     text, error = tool(
@@ -243,7 +216,6 @@ def test_loop_dispatch_hands_a_brainstorm_to_strategist_and_a_use_case_to_ba_who
     assert error and "or of a task run of @ba the Loop of project" in text, text
     moved(client, lumen, review_run["id"], "verifying", "done", summary="Nothing found.")
 
-    # approved: the use case done, a build for the use case it added, and only the plugin srs's frame task
     assert review(client, hub["owner"], 2).status_code == 403, "the goal's owner wrote it"
     assert review(client, hub["chi"], 2).json()["state"] == "approved"
     ticked(client, hub_db)
@@ -257,7 +229,6 @@ def test_loop_dispatch_hands_a_brainstorm_to_strategist_and_a_use_case_to_ba_who
     build = item(hub_db, "build:srs:demo-shop:2:UC ORD-4")
     assert (build["state"], build["reason"]) == ("watching", "split"), "@ba splits the frame task first"
 
-    # the chain read again, and the approval told twice, make no task and no work item
     chain = (len(tasks(hub_db)), len(items(hub_db)), len(ledger(hub_db)))
     s, e = tables.loop_states, tables.hub_events
     sql(hub_db, update(s).values(cursor=s.c.cursor - 3))
@@ -283,7 +254,6 @@ def test_loop_dispatch_a_frame_task_gets_one_author_run_in_loop_mode_then_a_plan
     harness_listed(client, hub)
     studio, frame_id, frame = frame_ready(client, hub, hub_db, tmp_path)
 
-    # the frame task ready: one author run, on the pool in the name of studio's owner, with the caps of loop.caps.author
     assert ticked(client, hub_db)["dispatched"] == 1
     build = item(hub_db, f"build:{FRAME}")
     assert (build["state"], build["owner"], build["attempts"], build["task_id"]) == ("running", OWNER, 1, frame_id)
@@ -308,7 +278,6 @@ def test_loop_dispatch_a_frame_task_gets_one_author_run_in_loop_mode_then_a_plan
         ("loop.dispatch", f"{PROJECT} item:{build['id']} run:{run['id']} kind=build", OWNER, PROJECT)
     ]
 
-    # its prompt is Loop mode; a turn that ends with a question waits for a person, who is told
     spec = claim(client, studio)
     assert spec["id"] == run["id"]
     assert "This author run is the Loop's" in spec["prompt"] and "# The request of the Loop" in spec["prompt"]
@@ -329,7 +298,6 @@ def test_loop_dispatch_a_frame_task_gets_one_author_run_in_loop_mode_then_a_plan
     ticked(client, hub_db)
     assert item(hub_db, f"build:{FRAME}")["state"] == "running"
 
-    # the plan on the hub and a turn that asks nothing: the hub ends the run, and tells nobody
     written = put(client, studio, run["id"], plan_body())
     assert written.status_code == 200, written.text
     said(client, studio, run["id"], f"Put plan {PLAN} at revision 1.")
@@ -340,7 +308,6 @@ def test_loop_dispatch_a_frame_task_gets_one_author_run_in_loop_mode_then_a_plan
     assert f"The Loop ends this author run: plan {PLAN} is on the hub and the turn left no question open." in texts
     moved(client, studio, run["id"], "running", "verifying", "done", summary=f"Wrote plan {PLAN}.")
 
-    # written and ended: the build done, and a plan run of its plan for the deliver, in the same name
     assert ticked(client, hub_db)["dispatched"] == 1
     assert item(hub_db, f"build:{FRAME}")["state"] == "done"
     deliver = item(hub_db, f"deliver:{PLAN}")
@@ -361,7 +328,7 @@ def test_loop_dispatch_a_frame_task_gets_one_author_run_in_loop_mode_then_a_plan
 def test_loop_dispatch_hands_out_no_author_run_while_no_project_lists_an_origin_for_the_harness(
     client, hub, hub_db, tmp_path
 ):
-    frame_ready(client, hub, hub_db, tmp_path)  # the project lists the harness as no repo, so with no origin
+    frame_ready(client, hub, hub_db, tmp_path)
     assert ticked(client, hub_db).get("dispatched") is None
     build = item(hub_db, f"build:{FRAME}")
     assert (build["state"], build["reason"], build["run_id"], build["attempts"]) == ("queued", "worker", None, 0)
@@ -374,7 +341,6 @@ def test_loop_dispatch_hands_out_no_author_run_while_no_project_lists_an_origin_
     r = tables.runs
     assert sql(hub_db, select(func.count()).where(r.c.kind == "author")) == [(0,)], "nothing for the preflight to fail"
 
-    # once the project lists the harness with its origin, the next tick hands the author run out
     harness_listed(client, hub)
     assert ticked(client, hub_db)["dispatched"] == 1
     build = item(hub_db, f"build:{FRAME}")
@@ -389,7 +355,6 @@ def test_loop_dispatch_runs_carry_the_pools_selector_and_a_plans_worker_labels_n
     harness_listed(client, hub)
     studio, frame_id, frame = frame_ready(client, hub, hub_db, tmp_path)
 
-    # the author run pins no worker: it carries the pool's selector, and goes in the name of the owner of the node found
     assert ticked(client, hub_db)["dispatched"] == 1
     build = item(hub_db, f"build:{FRAME}")
     run = run_of(hub_db, build["run_id"])
@@ -401,14 +366,12 @@ def test_loop_dispatch_runs_carry_the_pools_selector_and_a_plans_worker_labels_n
     moved(client, studio, run["id"], "waiting")
     moved(client, studio, run["id"], "running", "verifying", "done", summary=f"Wrote plan {PLAN}.")
 
-    # the plan asks for fast, which no node of the pool holds: the deliver waits on worker
     ticked(client, hub_db)
     deliver = item(hub_db, f"deliver:{PLAN}")
     assert (deliver["state"], deliver["reason"], deliver["run_id"]) == ("queued", "worker", None)
     why = waits(hub_db, f"deliver:{PLAN}")[-1][2]["why"]
     assert POOL in why and "fast" in why
 
-    # a node that holds it takes it, as the run's selector says
     patched = client.patch(f"/v1/workers/{studio['id']}", json={"labels": ["fast"]}, headers=hub["owner"])
     assert patched.status_code == 200, patched.text
     assert ticked(client, hub_db)["dispatched"] == 1
@@ -423,7 +386,7 @@ def test_loop_dispatch_a_claim_validated_makes_no_build_and_a_card_past_its_dead
     ticked(client, hub_db)
     c = tables.canvas.claims
     past = literal({"deadline": "2026-10-01"}, JSONB)
-    sql(hub_db, update(c).values(test_card=c.c.test_card.op("||")(past)))  # its test card past its deadline
+    sql(hub_db, update(c).values(test_card=c.c.test_card.op("||")(past)))
     ((claim_id,),) = sql(hub_db, select(c.c.id).where(c.c.number == 1))
     ((canvas_id,),) = sql(hub_db, select(tables.canvas.canvases.c.id))
     validated = {
@@ -452,9 +415,6 @@ def test_loop_dispatch_a_claim_validated_makes_no_build_and_a_card_past_its_dead
 
 
 def test_loop_dispatch_the_author_request_says_what_the_merge_queue_asks_of_the_plan(client, hub, hub_db):
-    """A repo of the project in merge mode auto: the author run is told that the queue opens the merge request, runs
-    its pipeline and merges it, that each step ends at a pushed branch with its local tests passing, and that a change
-    of CI configuration waits at gate 3 for a person. A project whose queue merges nothing is told nothing of it."""
     work = ItemView(41, "build", "build:srs:demo-shop:1:UC ORD-9", "queued", None, None)
     pid = project_id(hub_db)
 
@@ -476,7 +436,7 @@ def test_loop_dispatch_the_author_request_says_what_the_merge_queue_asks_of_the_
         "gate 3 (score hacking) for a person",
     ):
         assert words in said, said
-    assert said.index("merge queue") < said.index("It serves no goal")  # before the parts members wrote
+    assert said.index("merge queue") < said.index("It serves no goal")
 
 
 def test_loop_dispatch_rules2_hands_out_a_problem_to_strategist_and_a_claim_to_an_author_run(
@@ -485,13 +445,12 @@ def test_loop_dispatch_rules2_hands_out_a_problem_to_strategist_and_a_claim_to_a
     harness_listed(client, hub)
     publish_skill(client, hub, tmp_path, "The author mode.")
     studio = author_worker(client, hub["owner"], "studio")
-    with_accounts(client, PROJECT, OWNER)  # the default agent's runs are claimed while its account pool has one
+    with_accounts(client, PROJECT, OWNER)
     enable_strategist(client, hub)
     answers_shortage(client, hub, hub_db)
     edit(client, hub["chi"], {"cell": "problem", "text": "Shops cannot tell what sold out", "problems": ["P-1"]})
     policy(client, hub, {"enabled": True, "use_cases": "never"})
 
-    # the brainstorm of a goal that answers a problem: the problem, what hurts, its metric and the claims that link it
     assert ticked(client, hub_db)["dispatched"] == 1
     brainstorm = run_of(hub_db, item(hub_db, "brainstorm:G-1:r2")["run_id"])
     for said_ in (
@@ -506,7 +465,6 @@ def test_loop_dispatch_rules2_hands_out_a_problem_to_strategist_and_a_claim_to_a
         assert said_ in brainstorm["request"], brainstorm["request"]
     done(hub_db, brainstorm["id"], studio)
 
-    # CL-2, a problem, in testing: a task run of @strategist runs its test card
     for ref, rev in (("CL-1", 2), ("CL-2", 1)):
         edit(client, hub["chi"], {"claim": ref, "base_rev": rev, "status": "testing", "test_card": CARD})
         push_baseline(client, hub, ref)
@@ -525,7 +483,6 @@ def test_loop_dispatch_rules2_hands_out_a_problem_to_strategist_and_a_claim_to_a
         assert said_ in run["request"], run["request"]
     done(hub_db, run["id"], studio)
 
-    # CL-1, a solution, in testing: an author run of a plan for the claim, in Loop mode, its request the problem
     build = item(hub_db, f"build:claim:{SLUG}:CL-1:b1")
     author_run = run_of(hub_db, build["run_id"])
     assert (author_run["kind"], author_run["owner"], author_run["selector"]) == ("author", OWNER, [POOL])
@@ -544,14 +501,11 @@ def test_loop_dispatch_rules2_hands_out_a_problem_to_strategist_and_a_claim_to_a
     spec = claim(client, studio)
     assert spec["id"] == author_run["id"] and "This author run is the Loop's" in spec["prompt"]
 
-    # the discover's run done: the discover done
     ticked(client, hub_db)
     assert item(hub_db, f"discover:{SLUG}:CL-2:b2")["state"] == "done"
 
 
 def test_loop_dispatch_a_solution_with_delivery_action_becomes_a_task_not_a_run(client, hub, hub_db):
-    """rules/2: CL-1 with delivery action goes to testing and makes an act, whose hand-out is a task of the plugin tasks
-    for the claim's creator, with the problem, the goal, the claim and its test card; it is done when the task is."""
     answers_shortage(client, hub, hub_db)
     policy(client, hub, {"enabled": True, "use_cases": "never"})
     edit(client, hub["chi"], {"claim": "CL-1", "base_rev": 2, "delivery": "action", "problems": ["P-1"]})
@@ -591,11 +545,9 @@ def test_loop_dispatch_a_solution_with_delivery_action_becomes_a_task_not_a_run(
     assert who == [("chi",)]
     assert [kind for k, kind, _, _ in ledger(hub_db) if k == key] == ["created", "dispatched"]
 
-    # a tick again changes nothing: the same task, no second one
     ticked(client, hub_db)
     assert sql(hub_db, select(func.count()).select_from(t).where(t.c.external_key.like("act:%"))) == [(1,)]
 
-    # the task cancelled: a failure, queued again, and the next attempt makes a new task
     sql(hub_db, update(t).where(t.c.id == made["id"]).values(status="cancelled"))
     ticked(client, hub_db)
     again = item(hub_db, key)
@@ -604,7 +556,6 @@ def test_loop_dispatch_a_solution_with_delivery_action_becomes_a_task_not_a_run(
     keys = {k for (k,) in sql(hub_db, select(t.c.external_key).where(t.c.external_key.like("act:%")))}
     assert keys == {made["external_key"], f"act:{found['project_id']}:{found['id']}:a2"}
 
-    # the task done: the work item done
     sql(hub_db, update(t).where(t.c.id == again["task_id"]).values(status="done"))
     ticked(client, hub_db)
     assert item(hub_db, key)["state"] == "done"

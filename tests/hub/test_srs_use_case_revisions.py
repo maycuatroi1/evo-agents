@@ -1,8 +1,3 @@
-"""The revisions of each use case and its approved baseline (``evo_agents.hub.server.srs.repository.revisions``, migration 0226):
-a use case's own revision number (r1 and up), the link of its review on every answer, the author rule and the findings
-gate narrowed to one use case, a use case sent to review on its own and released into the baseline the knowledge graph
-reads. The sample is ``tests/hub/fixtures/srs/demo-shop-srs.md``: chi writes version 1, someone-else and owner review."""
-
 from __future__ import annotations
 
 import importlib.util
@@ -77,7 +72,6 @@ def revision_rows(hub_db) -> list[tuple]:
 
 
 def graph_nodes(client, hub_db) -> dict:
-    """The UseCase nodes the plugin's knowledge source declares, by code: (approval, rev)."""
     p = tables.projects
     ((project_id,),) = sql(hub_db, select(p.c.id).where(p.c.name == PROJECT))
 
@@ -93,9 +87,6 @@ def graph_nodes(client, hub_db) -> dict:
         for node in nodes
         if node["kind"] == "UseCase"
     }, doc
-
-
-# (1) Revisions
 
 
 def test_srs_revisions_go_up_only_for_the_use_case_a_version_changes_and_a_drop_is_the_last(client, hub, hub_db):
@@ -142,9 +133,6 @@ def test_srs_revisions_backfill_of_the_migration_matches_what_saving_writes(clie
     assert sql(hub_db, select(e.c.item_id, e.c.rev, e.c.version_id).order_by(e.c.item_id)) == released
 
 
-# (2) Links, (3) the author rule and the gate of one use case
-
-
 def test_srs_every_use_case_answered_links_its_review_and_the_author_rule_is_the_use_cases(client, hub):
     imported(client, hub["chi"])
     submitted(client, hub["chi"], 1)
@@ -154,7 +142,6 @@ def test_srs_every_use_case_answered_links_its_review_and_the_author_rule_is_the
     (case,) = [c for c in approved.json()["use_cases"] if c["code"] == "UC RET-1"]
     assert case["link"] == f"/p/{PROJECT}/x/srs/documents/demo-shop/versions/1/cases/{case['key']}"
     assert (case["rev"], case["released"], case["state"]) == (1, 1, "approved")
-    # owner writes UC ORD-1 r2 in version 2: owner may not review UC ORD-1, yet may review the others
     saved(client, hub["owner"], 1, edit(client, hub["owner"], "BR ORD1-2", body="- The hold lasts 20 minutes."))
     queued = submitted(client, hub["owner"], 2)
     assert [(c["code"], c["rev"], c["state"]) for c in queued["use_cases"]] == [
@@ -180,9 +167,6 @@ def test_srs_every_use_case_answered_links_its_review_and_the_author_rule_is_the
     assert client.get(f"/v1/x/srs/{PROJECT}/reviews", headers=hub["owner"]).json() == [], "version 1 superseded"
 
 
-# (4) A use case sent to review on its own, and the approved baseline
-
-
 def test_srs_a_use_case_sent_alone_is_reviewed_released_and_read_by_the_graph_without_its_version(client, hub, hub_db):
     imported(client, hub["chi"])
     answer = sent(client, hub["chi"], "UC ORD-1")
@@ -197,7 +181,6 @@ def test_srs_a_use_case_sent_alone_is_reviewed_released_and_read_by_the_graph_wi
     assert body["use_case"]["submitted"] and body["use_case"]["link"].endswith(f"/cases/{body['use_case']['key']}")
     again = sent(client, hub["chi"], "UC ORD-1")
     assert again.status_code == 409 and "in review already" in again.json()["message"], again.text
-    # the version is a draft: only the use case sent alone is reviewed
     other = one(client, hub["other"], 1, "UC ORD-2")
     assert other.status_code == 409 and "was not sent to review on its own" in other.json()["message"], other.text
     approved = one(client, hub["other"], 1, "UC ORD-1")
@@ -209,7 +192,6 @@ def test_srs_a_use_case_sent_alone_is_reviewed_released_and_read_by_the_graph_wi
     nodes, doc = graph_nodes(client, hub_db)
     assert nodes == {"UC ORD-1": ("approved", 1), "UC ORD-2": ("draft", 1), "UC RET-1": ("draft", 1)}
     assert [fragment["title"] for fragment in doc["fragments"]][0].startswith("UC ORD-1"), "the baseline alone"
-    # r2 of it: sent, approved, and the baseline holds it in place of r1
     saved(client, hub["chi"], 1, edit(client, hub["chi"], "BR ORD1-2", body="- The hold lasts 25 minutes."))
     assert sent(client, hub["chi"], "UC ORD-1").json()["use_case"]["rev"] == 2
     assert one(client, hub["other"], 2, "UC ORD-1").status_code == 200
@@ -260,7 +242,6 @@ def test_srs_a_use_case_with_a_frame_task_already_gets_a_comment_when_approved_a
         "UC ORD-2: Pay for an order",
         "UC RET-1: Return a book",
     ]
-    # its approvals taken back (as a hub that resets them does), UC ORD-1 is approved again: no second frame task
     e, i = tables.srs.use_case_releases, tables.srs.items
     ((item_id,),) = sql(hub_db, select(i.c.id).where(i.c.code == "UC ORD-1"))
     with live_engine(hub_db).begin() as conn:
@@ -274,9 +255,6 @@ def test_srs_a_use_case_with_a_frame_task_already_gets_a_comment_when_approved_a
     frame = client.get(f"/v1/x/tasks/{PROJECT}/tasks/T-1", headers=hub["reader"]).json()
     (comment,) = frame["comments"]
     assert comment["body"].startswith(f"Use case UC ORD-1 was approved again: {OTHER} approved UC ORD-1 r2"), comment
-
-
-# The baseline in memory
 
 
 def test_srs_compose_puts_each_released_use_case_in_place_adds_new_ones_under_their_heading_and_drops_removed():
@@ -308,9 +286,6 @@ def test_srs_compose_puts_each_released_use_case_in_place_adds_new_ones_under_th
     alone = srs_kg.compose(None, {"c": (later, "s")})
     assert [(item.key, item.parent) for item in alone.items] == [("c", None)], "no approved version: at the top"
     assert srs_kg.compose(approved, {}) is approved
-
-
-# Who learns that a use case sent alone waits, and @ba's review of it
 
 
 def test_srs_a_use_case_sent_alone_tells_its_reviewers_once_with_its_link(client, hub):

@@ -1,6 +1,3 @@
-"""The daemon's probes of the networks of its projects (``worker.daemon.networks``, plan workers-know-their-networks),
-what its heartbeat reports of them, and how `worker list` and the hub's worker show a red one."""
-
 from __future__ import annotations
 
 import asyncio
@@ -24,7 +21,6 @@ def _closed_port() -> int:
 
 
 async def _listener(received: list[bytes]):
-    """A server on 127.0.0.1 that keeps what each connection sent until it closed."""
 
     async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         received.append(await reader.read())
@@ -51,7 +47,7 @@ def test_probe_reports_each_network(monkeypatch):
             {"project": "northwind", "name": "office", "targets": [f"127.0.0.1:{port}"]},
             {"project": "northwind", "name": "vpn", "targets": [f"127.0.0.1:{port}", f"127.0.0.1:{closed}"]},
             {"project": "lumen", "name": "git", "targets": ["git.northwind.invalid:22"]},
-            {"project": "lumen", "name": "", "targets": "not a list"},  # left out
+            {"project": "lumen", "name": "", "targets": "not a list"},
         ]
         probes = NetworkProbes(every=60.0, timeout=2.0)
         probes.take(asked)
@@ -79,7 +75,7 @@ def test_probe_sends_no_credentials(monkeypatch):
         server, port = await _listener(received)
         async with server:
             error = await networks.connect(f"127.0.0.1:{port}", timeout=2.0)
-            for _ in range(100):  # the handler ends once the probe closed its side
+            for _ in range(100):
                 if received:
                     break
                 await asyncio.sleep(0.02)
@@ -105,9 +101,9 @@ def test_a_probe_waits_its_turn_and_an_empty_answer_stops_it():
         probes.take(asked)
         first = probes.task
         await first
-        probes.take(asked)  # the same networks within a minute: no new probe
+        probes.take(asked)
         assert probes.task is first and len(probes.report()) == 1
-        probes.take(None)  # a hub that names none
+        probes.take(None)
         return probes.report()
 
     assert asyncio.run(main()) == []

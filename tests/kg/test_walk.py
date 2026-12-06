@@ -1,7 +1,3 @@
-"""The walk of kg_search and kg_context (``evo_agents.kg.rank.ppr``): off unless the KG settings set ``walk``, HippoRAG 2's
-seeds and damping, edges weighed by relation, status and confidence, never through a node or an edge the reader does
-not see, and a key every settings surface takes and every bench shard tells apart."""
-
 import json
 import sys
 from dataclasses import replace
@@ -25,7 +21,6 @@ BETA = "app:file:docs/beta/tail.md"
 ZEPHYR = "entity:Concept:zephyr"
 QUASAR = "entity:Concept:quasar"
 
-# A local model: the launch notes name Zephyr and Quasar (Zephyr depends on Quasar), the tail notes name Quasar only.
 MODEL = """import json, sys
 req = json.load(sys.stdin)
 nodes, edges = [], []
@@ -39,11 +34,10 @@ print(json.dumps({"nodes": nodes, "edges": edges, "usage": {"input_tokens": 1, "
 
 
 def entity_project(tmp_path, kg_env):
-    """The demo project with two notes the entities step reads: only the entity Quasar joins them."""
     project = make_project(tmp_path, kg_env)
     app = tmp_path / "demo-app"
     write(app / "docs/alpha/launch.md", "# Launch\n\nThe Zephyr launcher starts the engine at dawn.\n")
-    commit(app, "launch notes")  # two commits: no commit joins the two notes
+    commit(app, "launch notes")
     write(app / "docs/beta/tail.md", "# Tail\n\nA glowing tail follows the comet across the sky.\n")
     commit(app, "tail notes")
     script = tmp_path / "model.py"
@@ -76,23 +70,19 @@ def walk_on(project, **keys):
 
 
 def ask(project, tool: str, args: dict, sink: str = "agent") -> dict:
-    """``tool`` called through the hub's engine over the project's latest build, as ``sink`` asks."""
     return hub_session(project, sink).call(tool, args)
 
 
 def search_ids(project, query, sink="agent"):
-    """The documents of kg_search's results: a section counts as its document."""
     found = ask(project, "kg_search", {"query": query}, sink)
     assert not found.get("isError"), found
     return list(dict.fromkeys(r["id"].split("#", 1)[0] for r in found["structuredContent"]["results"]))
 
 
-NODE_LABEL, EDGE_LABEL = (6, 10), (7, 10)  # where the level and the audience sit in a node and in an edge row
+NODE_LABEL, EDGE_LABEL = (6, 10), (7, 10)
 
 
 def hide(project, *, nodes=(), edges=(), top=(2, 0), audience=None):
-    """Raise labels straight in the latest build, and its highest label, as a build of such sources would: of the nodes
-    of ids ``nodes`` and the edges ``edges`` ((src, rel, dst)), the level to 2, or the audience to ``audience``."""
     held = built.HELD[project.root]
     rows = held.rows
 
@@ -112,19 +102,16 @@ def hide(project, *, nodes=(), edges=(), top=(2, 0), audience=None):
     )
 
 
-# -- the setting ----------------------------------------------------------------------------------------------------
-
-
 def test_walk_is_off_by_default_and_a_query_key_every_surface_takes():
     assert kg_settings.DEFAULT.walk is None and ppr.of(kg_settings.DEFAULT.walk) is None
     on = kg_settings.of({"walk": True})
     assert on.walk == kg_settings.of({"walk": "on"}).walk == kg_settings.of({"walk": {}}).walk
     assert ppr.of(on.walk) == ppr.Walk() and ppr.Walk().damping == 0.5 and ppr.Walk().passage_seed == 0.05
-    assert list(on.walk) == sorted(on.walk)  # every key, sorted: two settings that walk alike are equal
+    assert list(on.walk) == sorted(on.walk)
     assert kg_settings.of({"walk": None}).walk is None and kg_settings.of({"walk": "off"}).walk is None
-    assert kg_settings.rebuild_keys(kg_settings.DEFAULT, on) == []  # a query key: measured on the newest build
+    assert kg_settings.rebuild_keys(kg_settings.DEFAULT, on) == []
     assert "walk" not in kg_settings.BUILD_KEYS
-    held = kg_settings.of(json.loads(json.dumps(on.overrides())))  # as the hub's kg_settings row holds it
+    held = kg_settings.of(json.loads(json.dumps(on.overrides())))
     assert held == on
     tuned = kg_settings.of({"walk": {"damping": 0.7, "hops": 3}})
     assert ppr.of(tuned.walk).damping == 0.7 and ppr.of(tuned.walk).hops == 3 and tuned.walk != on.walk
@@ -172,7 +159,7 @@ def test_bench_settings_take_the_walk_and_two_walks_never_share_a_shard(tmp_path
     monkeypatch.setattr(bench_run, "ask_repo", ask)
     for tuning in (first, second, first, None):
         bench_run.ask_repo_kept(tmp_path / "cache", "b", [], bench_run.Options(tuning=tuning))
-    assert asked == [first, second, None]  # the third is the first's shard
+    assert asked == [first, second, None]
 
 
 def test_the_ranking_digest_reads_the_walk_module(tmp_path, monkeypatch):
@@ -183,23 +170,20 @@ def test_the_ranking_digest_reads_the_walk_module(tmp_path, monkeypatch):
     assert bench_run.ranking_digest() != before
 
 
-# -- the walk itself ------------------------------------------------------------------------------------------------
-
-
 def test_the_walk_restarts_at_its_seeds_by_the_damping_and_spreads_both_ways():
     adj = {"a": {"b": 1.0}, "b": {"a": 1.0, "c": 1.0}, "c": {"b": 1.0}}
     found = ppr.personalized(adj, {"a": 1.0}, ppr.Walk(damping=0.5, steps=60))
     assert found["a"] > found["b"] > found["c"] > 0
     assert sum(found.values()) == pytest.approx(1.0)
     restless = ppr.personalized(adj, {"a": 1.0}, ppr.Walk(damping=0.9, steps=200))
-    assert restless["c"] > found["c"]  # less restart, farther reach
+    assert restless["c"] > found["c"]
 
 
 def test_an_edge_weighs_its_relation_status_and_confidence():
     walk = ppr.Walk()
     assert ppr.weight({"rel": "mentions", "status": "parsed", "conf": None}, walk) == 1.0
     assert ppr.weight({"rel": "calls", "status": "resolved", "conf": 0.8}, walk) == pytest.approx(0.6 * 0.8)
-    assert ppr.weight({"rel": "calls", "status": "resolved", "conf": 0.3}, walk) == 0.0  # under the floor
+    assert ppr.weight({"rel": "calls", "status": "resolved", "conf": 0.3}, walk) == 0.0
     assert ppr.weight({"rel": "mentions", "status": "proposed", "conf": 1.0}, walk) == 0.0
     assert ppr.weight({"rel": "in_source", "status": "parsed", "conf": None}, walk) == 0.0
     assert ppr.weight({"rel": "orbits", "status": "extracted", "conf": 0.9}, walk) == pytest.approx(0.9)
@@ -224,10 +208,7 @@ def test_an_entity_seed_is_divided_by_its_documents_and_a_passage_seeds_at_passa
 def test_without_an_entity_among_the_matches_the_walk_seeds_at_the_matches(monkeypatch):
     monkeypatch.setattr(ppr, "subgraph", lambda reader, seeds, walk: {})
     seeds = ppr.seed(FakeReader({}), {"doc:a": 1.0, "doc:b": 0.5}, ppr.Walk())
-    assert seeds == {"doc:a": pytest.approx(1.0), "doc:b": pytest.approx(0.125)}  # each by the cube of its match
-
-
-# -- kg_search and kg_context ---------------------------------------------------------------------------------------
+    assert seeds == {"doc:a": pytest.approx(1.0), "doc:b": pytest.approx(0.125)}
 
 
 def test_the_walk_finds_a_note_through_the_entity_two_notes_share(tmp_path, kg_env):
@@ -254,7 +235,7 @@ def test_a_project_without_walk_ranks_as_before(tmp_path, kg_env):
     walk_on(project)
     assert answers() != before
     kg_settings.write(project.root, kg_settings.of({"walk": None}, kg_settings.read(project.root)))
-    assert answers() == before  # off again: the same results, in the same format
+    assert answers() == before
 
 
 def test_kg_context_fills_its_budget_by_the_walk_in_the_same_format(tmp_path, kg_env):
@@ -312,10 +293,6 @@ def test_a_graph_without_entities_walks_from_its_text_matches(tmp_path, kg_env):
     assert not context.get("isError") and context["structuredContent"]["nodes"]
 
 
-# -- the ranking ----------------------------------------------------------------------------------------------------
-
-# Three text matches a, b, c; a hub h joined to each of them and to four nodes the question never names; a node x
-# joined to a alone.
 HUB_ADJ = {
     "doc:a": {"doc:h": 1.0, "doc:x": 1.0},
     "doc:b": {"doc:h": 1.0},
@@ -336,19 +313,19 @@ def hub_order(monkeypatch, walk, seeds=(1.0, 1.0, 1.0)):
 
 def test_a_hub_joined_to_every_seed_ranks_below_the_best_text_matches(monkeypatch):
     found, ids = hub_order(monkeypatch, ppr.Walk())
-    assert found["doc:h"] > max(found[i] for i, _ in HUB_SCORED)  # the hub gathers the most mass
-    assert ids[:3] == ["doc:a", "doc:b", "doc:c"]  # the best text matches, by text score, then the hub
+    assert found["doc:h"] > max(found[i] for i, _ in HUB_SCORED)
+    assert ids[:3] == ["doc:a", "doc:b", "doc:c"]
 
 
 def test_a_reached_node_ranks_by_its_walk_score_per_edge(monkeypatch):
     found, ids = hub_order(monkeypatch, ppr.Walk(top_matches=1), seeds=(1.0, 0.1, 0.1))
-    assert found["doc:h"] > found["doc:x"]  # the hub gathers more mass than x, joined to a alone
-    assert ids.index("doc:x") < ids.index("doc:h")  # divided by log2(2 + edges): 7 edges against 1
+    assert found["doc:h"] > found["doc:x"]
+    assert ids.index("doc:x") < ids.index("doc:h")
 
 
 def test_a_walk_with_top_matches_0_orders_as_before(monkeypatch):
     found, ids = hub_order(monkeypatch, ppr.Walk(top_matches=0))
-    assert ids == sorted(found, key=lambda i: (-found[i], i))  # the walk's own score alone
+    assert ids == sorted(found, key=lambda i: (-found[i], i))
     assert ids[0] == "doc:h"
 
 
@@ -360,15 +337,10 @@ def test_top_matches_is_a_walk_key_of_0_to_20():
             kg_settings.of({"walk": {"top_matches": bad}})
 
 
-# -- the walk over a snapshot's arrays (``snapshot_walk``, docs/kg-rank-design.md) ---------------------------------
-
 CHAT = '["chat:41"]'
 
 
 def walk_rows(seed: int = 3) -> tuple:
-    """(nodes, edges) rows of a graph the walk reads every way: entities a varying number of documents mention, calls
-    and implemented_by of many confidences, edges a reader does not see by level, audience or a decision, nodes so
-    hidden, proposed edges, edges to themselves, pairs joined twice and hubs of more edges than a fanout."""
     import random
 
     rnd = random.Random(seed)
@@ -402,7 +374,7 @@ def walk_rows(seed: int = 3) -> tuple:
         for d in rnd.sample(docs, 2):
             add(e, "implemented_by", d, "resolved")
     hubs = docs[:3]
-    for h in hubs:  # rows longer than 2 x fanout + SLACK, so the second pass reads some whole
+    for h in hubs:
         for d in rnd.sample(docs, 120):
             add(h, "imports", d, "parsed")
     for _ in range(1500):
@@ -410,14 +382,13 @@ def walk_rows(seed: int = 3) -> tuple:
         a, b = rnd.choice(docs), rnd.choice(docs + entities)
         add(a, rel, b, status)
         if rnd.random() < 0.05:
-            add(a, "calls", b, "resolved")  # the pair again, of another weight
+            add(a, "calls", b, "resolved")
     add(docs[5], "calls", docs[5], "resolved")
     add(docs[6], "in_repo", docs[7], "parsed")
     return tuple(sorted(nodes)), tuple(edges)
 
 
 def walk_questions(snap, count: int = 40, seed: int = 4) -> list[list]:
-    """kg_search's text matches as ``search_scored`` gives them: (id, score or None), best first."""
     import random
 
     rnd = random.Random(seed)
@@ -426,7 +397,7 @@ def walk_questions(snap, count: int = 40, seed: int = 4) -> list[list]:
     for q in range(count):
         picked = rnd.sample(ids, rnd.choice((3, 10, 25)))
         if q % 3 == 0:
-            picked = [i for i in picked if not ppr.is_entity(i)]  # no entity: fallback seeds
+            picked = [i for i in picked if not ppr.is_entity(i)]
         scores = sorted((rnd.random() for _ in picked), reverse=True)
         scored = [[i, s] for i, s in zip(picked, scores, strict=True)]
         if q % 5 == 0:
@@ -438,8 +409,6 @@ def walk_questions(snap, count: int = 40, seed: int = 4) -> list[list]:
 
 
 def same_but_ties(got: list, want: list, scores: dict) -> bool:
-    """``got`` is ``want`` but for the places of nodes whose scores differ by less than ``ppr.TOL``: the array walk
-    adds the same terms in another order, so two nodes of one score may swap by a last bit."""
     if sorted(got) != sorted(want):
         return False
     return all(
@@ -456,7 +425,6 @@ WALKS = (
 
 
 def walk_readers(snap):
-    """(view, visibility) of readers as a session makes them (``Visibility.reading``), and one that sees all."""
     out = [(snap.view(), Visibility.everything())]
     for clearance, audience, deprecated in (
         ((0, 0), frozenset(), False),
@@ -490,7 +458,7 @@ def test_the_array_walk_orders_as_the_loop_and_hides_what_it_hides(monkeypatch):
                     ppr.order(view, scored, walk, visibility),
                     ppr.run(view, dict(ppr._rels(scored)), walk, visibility),
                 )
-    monkeypatch.setattr(snapshot_walk, "_np", None)  # ppr's loop over the view's reads
+    monkeypatch.setattr(snapshot_walk, "_np", None)
     reached = 0
     for r, (view, visibility) in enumerate(readers):
         for w, walk in enumerate(WALKS):
@@ -503,7 +471,7 @@ def test_the_array_walk_orders_as_the_loop_and_hides_what_it_hides(monkeypatch):
                 seen = view.nodes(scores)
                 assert all(visibility.seen(n) for n in seen.values()) and len(seen) == len(scores)
                 reached += len(set(scores) - {i for i, _ in scored})
-    assert reached > 1000  # the walks went beyond their matches
+    assert reached > 1000
     assert np is not None
 
 
@@ -516,13 +484,11 @@ def test_a_reader_the_arrays_cannot_stand_for_walks_with_the_loop():
     snap = Snapshot.from_stored(StoreRows("sha256:w", nodes, edges, (), {}, ((1, 0), frozenset({"chat:41"}))))
     view = snap.view()
     reader = Visibility(clearance=(0, 0)).asking().reading(view)
-    view.ceiling = (1, 0)  # the view reads above the reader's clearance: its masks are not the reader's
+    view.ceiling = (1, 0)
     assert snapshot_walk.graph_for(view, reader) is None
 
 
 def test_a_delta_carries_the_walk_a_full_read_builds():
-    """What a delta changes that the walk reads: a deprecation set and lifted, the confidence of an extracted edge, an
-    implemented_by added, an entity dropped with its edges, a node added; the carried CSR is the one built whole."""
     np = pytest.importorskip("numpy")
     from evo_agents.kg.snapshot.core import Snapshot, StoreRows
     from evo_agents.kg.snapshot.delta.core import Delta

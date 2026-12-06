@@ -1,11 +1,3 @@
-"""The Orchestrator of an agent system (criterion a7 of plan multi-agent-systems): an agent an Orchestrator
-orchestrates opens a thread to it in the system's ops chat when its run or turn fails, goes stale or escalates, or when
-a rule of progress (loop, idle, rounds, budget) holds, naming the rule and the spans that show it; the Orchestrator
-answers, gives the work to another agent of the system or asks the owner, each with a ``Decision:`` line and an audit
-row. ``evo-agents worker escalate --question`` asks it and the run waits on it; an agent of no Orchestrator keeps the
-triage it had (a2).
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -127,8 +119,6 @@ def test_the_hub_runtime_has_the_escalate_and_orchestrator_tools():
         assert name in hub_tools.NAMES
 
 
-# On the hub
-
 from tests.hub import pg  # noqa: E402
 
 if pg.DSN:
@@ -181,7 +171,6 @@ if pg.DSN:
         return [row[0] for row in sql(db, query)]
 
     def led_desk(client, hub, spec: dict = LED) -> tuple:
-        """The system review led by @lead, a worker for each agent, and the owner's run of @reviewer, running."""
         agent(client, hub["owner"], "lead")
         give_account_pool(client.db, PROJECT, "lead", OWNER)
         put_system(client, hub["owner"], spec)

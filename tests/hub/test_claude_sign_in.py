@@ -1,10 +1,3 @@
-"""Signing a Claude account in from the web page (``evo_agents.hub.server.credentials.routes.claude_sign_in``): the hub starts a PKCE
-sign-in whose verifier only it can open, the member pastes the code claude.ai shows, and the hub trades it for the
-token `claude setup-token` makes and keeps it as an account, new or renewed, with no terminal.
-
-The token endpoint is a fake one (``FakeAnthropic`` of test_account_oauth_login). What needs no hub runs without
-Postgres; the rest skips without EVO_HUB_TEST_DSN."""
-
 import base64
 import hashlib
 import logging
@@ -40,9 +33,6 @@ def sealer() -> Sealer:
     return Sealer(base64.urlsafe_b64decode(key + "=" * (-len(key) % 4)))
 
 
-# Without a hub
-
-
 def test_the_web_sign_in_asks_claude_ai_for_a_setup_token_that_shows_its_code():
     pkce = claude_oauth.new_pkce()
     url = claude_oauth.setup_token_url(pkce)
@@ -64,19 +54,16 @@ def test_a_flow_opens_for_its_member_alone_and_not_once_it_is_old():
     assert pkce.verifier not in flow and pkce.state not in flow
     assert open_flow(keys, 7, flow, now + timedelta(minutes=1)) == pkce
     for user_id, at, text in (
-        (8, now, flow),  # another member's
-        (7, now, flow[:-4] + "AAAA"),  # altered
+        (8, now, flow),
+        (7, now, flow[:-4] + "AAAA"),
         (7, now, "not-a-flow"),
-        (7, now + FLOW_TTL + timedelta(seconds=1), flow),  # too old
+        (7, now + FLOW_TTL + timedelta(seconds=1), flow),
     ):
         with pytest.raises(HTTPException) as refused:
             open_flow(keys, user_id, text, at)
         assert refused.value.status_code == 400
     with pytest.raises(HTTPException, match="not yours"):
-        open_flow(sealer(), 7, flow, now)  # sealed under another key
-
-
-# With a hub
+        open_flow(sealer(), 7, flow, now)
 
 
 def give_setup_token(anthropic, code: str, email: str | None = "member@example.org") -> str:
@@ -98,9 +85,7 @@ def start(hub, who: str = "owner") -> tuple[str, str]:
 
 @needs_pg
 def test_a_pasted_code_adds_an_account_and_a_second_sign_in_renews_it(hub, anthropic, caplog):
-    caplog.set_level(
-        logging.INFO, logger="evo_agents.hub.server.credentials.routes.claude_sign_in"
-    )  # its log line is written
+    caplog.set_level(logging.INFO, logger="evo_agents.hub.server.credentials.routes.claude_sign_in")
     token = give_setup_token(anthropic, "code-one")
     flow, state = start(hub)
     before = datetime.now(UTC)
@@ -117,7 +102,7 @@ def test_a_pasted_code_adds_an_account_and_a_second_sign_in_renews_it(hub, anthr
     (asked,) = anthropic.asked
     assert asked["grant_type"] == "authorization_code" and asked["expires_in"] == YEAR
     assert asked["redirect_uri"] == claude_oauth.MANUAL_REDIRECT_URI and asked["state"] == state
-    ends = datetime.fromisoformat(body["expires_at"])  # a day before the year ends
+    ends = datetime.fromisoformat(body["expires_at"])
     assert (
         before + timedelta(seconds=YEAR) - timedelta(days=1, seconds=5)
         <= ends
@@ -128,7 +113,6 @@ def test_a_pasted_code_adds_an_account_and_a_second_sign_in_renews_it(hub, anthr
     assert account["auth"] == "token" and account["projects"] == [PROJECT]
     secret_id, _ = account_row(hub, "claude-web")
 
-    # Renewing names the account alone: its projects stay, its id too.
     give_setup_token(anthropic, "code-two", email=None)
     flow, state = start(hub)
     renewed = hub.client.post(
@@ -152,21 +136,20 @@ def test_a_refusal_before_the_trade_spends_no_code(hub, anthropic):
         body = {"flow": flow, "code": f"code-one#{state}", "name": "claude-web", "projects": [PROJECT]} | extra
         return hub.client.post(FINISH, json=body, headers=hub.headers["owner"])
 
-    assert finish(projects=[]).status_code == 422  # no project for a new account
+    assert finish(projects=[]).status_code == 422
     assert finish(projects=["nowhere"]).status_code == 404
     assert finish(workers=["a"], pools=["b"]).status_code == 422
-    assert finish(code="code-one#OTHER").status_code == 422  # another sign-in's state
+    assert finish(code="code-one#OTHER").status_code == 422
     other_flow, _ = start(hub, "other")
-    assert finish(flow=other_flow).status_code == 400  # the other member's flow
+    assert finish(flow=other_flow).status_code == 400
     git = hub.client.put(
         "/v1/secrets/claude-git",
         json={"kind": "git", "url_prefix": "https://example.org", "value": "x"},
         headers=hub.headers["owner"],
     )
     assert git.status_code == 200, git.text
-    assert finish(name="claude-git").status_code == 409  # a secret of another kind keeps its name
+    assert finish(name="claude-git").status_code == 409
     assert anthropic.asked == []
-    # The code is still good once the request is right.
     assert finish().status_code == 200
 
 

@@ -1,12 +1,3 @@
-"""@ba on the worker (``evo_agents.hub.server.srs``), as criterion a7 of the plan srs-tasks-plugins names it: the
-manifest of the core plugin srs declares the agent type ba, mentioned by the project's writers, whose chat runs go to
-the workers of its run_as, with the pack srs/ba and the plugin's tools; the bundle the hub builds from the package
-(``plugins.core.image_bundle``) is a pack the worker builds as any other, srs/ba with its instructions and the skills
-srs-writing, srs-review and srs-settle, which say how to propose, review, keep codes and settle conflicts in a settle
-chat. The hub's side, the routing, the tools
-and the review runs, is ``tests.hub.test_ba_agent``'s.
-"""
-
 from __future__ import annotations
 
 import json
@@ -26,14 +17,11 @@ PACK = "packs/ba"
 
 @pytest.fixture
 def plugins(monkeypatch) -> dict[str, core.CorePlugin]:
-    """The core plugins srs and tasks, read from their entry points as the hub reads them."""
     monkeypatch.setattr(core, "entry_points", lambda *, group: [SRS, TASKS] if group == ENTRY_POINT_GROUP else [])
     return {plugin.manifest.id: plugin for plugin in core.core_plugins()}
 
 
 def ticket(held: Bundle, name: str) -> dict:
-    """The claim's ticket of pack ``name`` of ``held`` (``RunSpec.packs``), as ``tests.worker.test_agent_packs`` has
-    it; that module needs the worker extra, which this check of the pack's files does not."""
     plugin, version = held.manifest.id, held.manifest.version
     return {
         "pack": f"{plugin}/{name}",
@@ -48,7 +36,6 @@ def ticket(held: Bundle, name: str) -> dict:
 
 
 def fetch_from(held: Bundle):
-    """The blob store of the test: the bundle's bytes at its ticket's URL."""
     return lambda url, size: {ticket(held, "ba")["url"]: held.data}[url]
 
 

@@ -1,6 +1,3 @@
-"""Strategy entity-graph-all: the entities step over every text item and the entity_map step in one build, and the
-ceiling stop after which the next build goes on at once (docs/kg-strategies.md, "entity-graph-all")."""
-
 from __future__ import annotations
 
 import json

@@ -1,8 +1,3 @@
-"""The pure parts of what the Curator's Reviewer remembers and cites (``evo_agents.hub.curator.playbook``, the evidence of a line
-of a transcript in ``evo_agents.hub.curator.review``, the status of earlier findings in ``evo_agents.hub.server.runs.routes.earlier``, the
-ledger's reading of that evidence in ``evo_agents.hub.curator.ledger``), without Postgres. Step 5 of plan
-history-driven-curator, criteria a4 and a11."""
-
 from __future__ import annotations
 
 from datetime import date
@@ -16,9 +11,6 @@ from evo_agents.hub.runs.core import MAX_PROMPT_BYTES
 from evo_agents.hub.server.runs.routes import earlier
 
 SESSION = "0199b1c2-7d3e-7a10-9c41-00000000a001"
-
-
-# Evidence of a line of a transcript
 
 
 def test_transcript_evidence_reads_and_writes_the_line_of_a_file_of_a_session():
@@ -54,10 +46,7 @@ def test_a_line_of_a_transcript_points_the_ledger_at_what_its_session_does():
     keys = ledger.evidence_metrics(figures, [f"transcript:{SESSION}:40"])
     assert keys == ["environment:network", "repeated:sleep 5", "corrections"]
     assert ledger.evidence_metrics(figures, ["transcript:another-session:40"]) == []
-    assert ledger.evidence_metrics(figures, [f"session:{SESSION}"]) == ["repeated:sleep 5"]  # as before
-
-
-# The playbook
+    assert ledger.evidence_metrics(figures, [f"session:{SESSION}"]) == ["repeated:sleep 5"]
 
 
 def test_the_playbook_ranks_the_live_entries_of_the_nights_lenses_the_most_helpful_first():
@@ -87,9 +76,6 @@ def test_the_playbook_ranks_the_live_entries_of_the_nights_lenses_the_most_helpf
     assert playbook.OPS == ("add", "helpful", "harmful", "retire")
 
 
-# Earlier findings
-
-
 def test_a_finding_takes_its_status_from_its_proposals_and_their_merged_changes():
     status = earlier.proposal_status
     assert status("open", None, None, None) == "proposed"
@@ -107,9 +93,6 @@ def test_a_finding_takes_its_status_from_its_proposals_and_their_merged_changes(
     assert earlier.similar("The push to origin is rejected", "Push to origin rejected")
     assert not earlier.similar("The push to origin is rejected", "Tests flake on the queue")
     assert not earlier.similar("", "anything")
-
-
-# The prompt
 
 
 def test_the_prompt_holds_earlier_nights_rejected_proposals_and_the_playbook_within_its_bounds():

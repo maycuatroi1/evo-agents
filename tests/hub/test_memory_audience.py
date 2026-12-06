@@ -1,23 +1,3 @@
-"""Memories derived from chat messages carry the audience of those chats, and every read of memories holds the reader's
-audience, computed from the database at that read (``evo_agents.hub.server.memories.service.audience``), as criterion a6 of plan
-chat-history-in-kg names it.
-
-Checked on the hub of ``tests.hub.test_kg_audience`` (project aud with a graph of chats one and two; alice and dave in
-both, bob in chat one since the agent of aud-b left it, carol in neither, all with a grant on aud):
-
-- a memory the agent of a run wrote after reading a message of chat one, through chat_message or kg_node, goes to who
-  is in chat one alone: carol, with a grant on aud, finds it by no search, get, listing, pull, web page or /mcp tool;
-  the agent of a chat run carries its chat without reading anything, and a run that goes on in the session of another
-  carries what that one read;
-- carol sees it once she joins chat one and clears its label, and dave loses it at the next read once he is taken out,
-  with nothing written in between; a memory derived from both chats needs both;
-- a writer, the run's owner included, keeps or raises the audience and never lowers it; an admin of aud who reads the
-  memory lowers it by hand, with a row of audit;
-- a Claude Code session: what chat_message read joins the session's label through `evo-agents hub mcp`, which then
-  adds that audience to a memory_write, and the Stop hook pushes each file with it; a label that cannot be read stops
-  both, and nothing leaves.
-"""
-
 from __future__ import annotations
 
 import re
@@ -60,7 +40,7 @@ from tests.hub.test_memory import InProcessHub, Machine
 
 NAME = "kiwi-flag.md"
 BODY = "---\nname: Kiwi flag\ndescription: the kiwi cache flag\nmetadata:\n  type: project\n---\nOff until Friday.\n"
-WORD = "kiwi"  # in the memory's name and description
+WORD = "kiwi"
 
 
 def say(hub, chat_id: int, member: str, text: str) -> dict:
@@ -70,7 +50,6 @@ def say(hub, chat_id: int, member: str, text: str) -> dict:
 
 
 def author_run(hub, held_by: SimpleNamespace, owner: str) -> int:
-    """A running author run of the default agent of aud on ``held_by``, a worker of ``owner``: a run of no chat."""
     runs, profiles, projects = tables.runs, tables.agent_profiles, tables.projects
     profile = select(profiles.c.id).join_from(profiles, projects, projects.c.id == profiles.c.project_id)
     now = func.now()
@@ -110,7 +89,6 @@ def mcp(hub, login: str, tool: str, **arguments) -> dict:
 
 
 def reads(hub, login: str, memory_id: int) -> dict:
-    """What each read of memories gives ``login`` of memory ``memory_id``: True where it is found."""
     found = {}
     for kind, headers in (("token", getattr(hub, login)), ("web", web(hub, login))):
         got = hub.client.get(f"/v1/memories/{memory_id}", headers=headers)
@@ -132,12 +110,11 @@ def reads(hub, login: str, memory_id: int) -> dict:
 
 def sees(hub, login: str, memory_id: int) -> bool:
     found = reads(hub, login, memory_id)
-    assert len(set(found.values())) == 1, found  # every way of reading agrees
+    assert len(set(found.values())) == 1, found
     return next(iter(found.values()))
 
 
 def hidden_as_missing(hub, login: str, memory_id: int) -> None:
-    """Memory ``memory_id`` answers ``login`` exactly as one that does not exist."""
     hidden = hub.client.get(f"/v1/memories/{memory_id}", headers=getattr(hub, login))
     missing = hub.client.get("/v1/memories/999999", headers=getattr(hub, login))
     assert hidden.status_code == missing.status_code == 404
@@ -153,7 +130,6 @@ def pulled(hub, root: Path, login: str, monkeypatch) -> dict:
 
 
 def from_chat_one(hub) -> SimpleNamespace:
-    """The memory alice's author run writes after reading a message of chat one, and what that reading revealed."""
     said = say(hub, hub.one, "alice", "The kiwi cache flag stays off until Friday")
     studio = worker(hub, "alice", "studio")
     run_id = author_run(hub, studio, "alice")
@@ -162,17 +138,14 @@ def from_chat_one(hub) -> SimpleNamespace:
     return SimpleNamespace(memory=memory, shown=shown, run_id=run_id, studio=studio)
 
 
-# What a run's agent read
-
-
 def test_a_memory_a_run_wrote_after_reading_chat_one_goes_to_who_is_in_chat_one_alone(hub, tmp_path, monkeypatch):
     made = from_chat_one(hub)
     assert f"chat:{hub.one}" in made.shown and all(p.startswith(("chat:", f"grant:{A}:")) for p in made.shown)
-    assert made.memory["label"]["audience"] == made.shown  # sorted, as a kg/1 label holds it
+    assert made.memory["label"]["audience"] == made.shown
     assert set(made.shown) <= on_hub(hub, lambda conn: seen(conn, made.run_id))
 
     memory_id = made.memory["id"]
-    assert not sees(hub, "carol", memory_id)  # a grant on aud, in no chat: by no search, get, list, web or tool
+    assert not sees(hub, "carol", memory_id)
     hidden_as_missing(hub, "carol", memory_id)
     assert all(sees(hub, login, memory_id) for login in ("alice", "bob", "dave"))
     assert NAME not in {name for _, name in pulled(hub, tmp_path, "carol", monkeypatch)}
@@ -188,23 +161,20 @@ def test_what_kg_node_shows_a_run_goes_into_its_memory_and_a_chat_run_carries_it
     shed = worker(hub, "bob", "shed")
     run_id = author_run(hub, shed, "bob")
     shown = data(run_tool(hub, shed, run_id, "kg_node", id=M2))["label"]["audience"]
-    assert f"chat:{hub.one}" in shown and f"chat:{hub.two}" not in shown  # m3 and K-7 show bob nothing
+    assert f"chat:{hub.one}" in shown and f"chat:{hub.two}" not in shown
     memory = written(run_tool(hub, shed, run_id, "memory_write", name="kiwi-restart.md", body=BODY))
     assert memory["label"]["audience"] == shown
     assert not sees(hub, "carol", memory["id"]) and sees(hub, "alice", memory["id"])
-    # A memory a run's agent is given counts as what it was shown, as a message does.
     fresh = author_run(hub, shed, "bob")
     assert data(run_tool(hub, shed, fresh, "memory_get", id=memory["id"]))["memory"]["id"] == memory["id"]
     assert set(shown) <= on_hub(hub, lambda conn: seen(conn, fresh))
 
-    # The agent of a chat run was shown its chat in its prompt: its memory carries it without a read.
     asked = say(hub, hub.one, "alice", "write down the kiwi flag?")
     studio = worker(hub, "alice", "studio")
     chat = chat_run(hub, studio, "alice", asked["id"])
     noted = written(run_tool(hub, studio, chat, "memory_write", name="kiwi-asked.md", body=BODY))
     assert noted["label"]["audience"] == [f"chat:{hub.one}"]
 
-    # A run that goes on in the session of another holds what that one read.
     mango = say(hub, hub.two, "alice", "the mango flag too")
     read = data(run_tool(hub, studio, chat, "chat_message", id=mango["id"]))["label"]["audience"]
     later = chat_run(hub, studio, "alice", asked["id"])
@@ -214,15 +184,12 @@ def test_what_kg_node_shows_a_run_goes_into_its_memory_and_a_chat_run_carries_it
     assert set(again["label"]["audience"]) == {f"chat:{hub.one}", *read}
 
 
-# Changes of members count at the next read
-
-
 def test_who_joins_chat_one_sees_the_memory_and_who_leaves_it_loses_it_at_the_next_read(hub):
     made = from_chat_one(hub)
     memory_id = made.memory["id"]
     assert not sees(hub, "carol", memory_id)
     done(hub.client.put(f"/v1/chats/{hub.one}/people/carol", headers=hub.alice))
-    assert sees(hub, "carol", memory_id)  # she clears the chat's label: a grant on aud
+    assert sees(hub, "carol", memory_id)
     assert sees(hub, "dave", memory_id)
     done(hub.client.delete(f"/v1/chats/{hub.one}/people/dave", headers=hub.alice), 204)
     assert not sees(hub, "dave", memory_id)
@@ -239,32 +206,27 @@ def test_a_memory_derived_from_two_chats_needs_both(hub):
         shown |= set(data(run_tool(hub, studio, run_id, "chat_message", id=said["id"]))["label"]["audience"])
     memory = written(run_tool(hub, studio, run_id, "memory_write", name=NAME, body=BODY))
     assert {f"chat:{hub.one}", f"chat:{hub.two}"} <= set(memory["label"]["audience"]) == shown
-    assert not sees(hub, "bob", memory["id"])  # in chat one alone
+    assert not sees(hub, "bob", memory["id"])
     assert sees(hub, "dave", memory["id"]) and sees(hub, "alice", memory["id"])
     done(hub.client.put(f"/v1/chats/{hub.one}/people/carol", headers=hub.alice))
-    assert not sees(hub, "carol", memory["id"])  # chat one is not enough
-
-
-# Who may lower an audience
+    assert not sees(hub, "carol", memory["id"])
 
 
 def test_a_writer_never_lowers_the_audience_and_an_admin_lowers_it_with_a_row_of_audit(hub):
     made = from_chat_one(hub)
     memory_id, revision = made.memory["id"], made.memory["revision"]
 
-    # alice, a writer and the run's owner, writes it again with a label of her own and no audience: it stays
     body = {"scope": "project", "project": A, "location": "harness", "name": NAME, "type": "project"}
     again = {**body, "body": BODY + "And the mango one.\n", "label": {"level": "internal"}, "if_revision": revision}
     rewritten = done(hub.client.put("/v1/memories", params={"sink": "hub"}, json=again, headers=hub.alice))
     assert rewritten["changed"] and rewritten["label"]["audience"] == made.shown
     revision = rewritten["revision"]
     lower = {"audience": [], "if_revision": revision}
-    for login in ("alice", "bob"):  # a writer; a reader in the chat
+    for login in ("alice", "bob"):
         refused = hub.client.put(f"/v1/memories/{memory_id}/audience", json=lower, headers=getattr(hub, login))
         assert refused.status_code == 403, refused.text
     assert hub.client.put(f"/v1/memories/{memory_id}/audience", json=lower, headers=hub.carol).status_code == 404
 
-    # erin, an admin of aud, lowers it once she reads it: in chat one
     done(
         hub.client.put(
             f"/v1/admin/projects/{A}/grants/erin", json={"role": "admin", "max_level": "internal"}, headers=hub.admin
@@ -288,7 +250,6 @@ def test_a_writer_never_lowers_the_audience_and_an_admin_lowers_it_with_a_row_of
     project_id = live.sql(hub.db, select(tables.projects.c.id).where(tables.projects.c.name == A))[0][0]
     assert rows[-1] == ("memory.audience", project_id) and [r[0] for r in rows].count("memory.audience") == 1
     assert sees(hub, "carol", memory_id)
-    # the history keeps what it was: a revision with the audience still goes to who holds it alone
     assert hub.client.get(f"/v1/memories/{memory_id}/revisions/1", headers=hub.carol).status_code == 404
     assert (
         done(
@@ -298,9 +259,6 @@ def test_a_writer_never_lowers_the_audience_and_an_admin_lowers_it_with_a_row_of
         )["changed"]
         is False
     )
-
-
-# A Claude Code session
 
 
 def session_record(tmp_path: Path, monkeypatch) -> str:
@@ -317,11 +275,10 @@ def test_a_sessions_chat_reads_go_with_its_memory_write_and_its_stop_push(hub, t
     result = mcp(hub, "alice", "chat_message", id=said["id"])
     meta = result["content"][0]["_meta"][READ_META]
     assert f"chat:{hub.one}" in meta["label"]["audience"] and meta["results_read"] == 1
-    note_read(request, {k: v for k, v in result.items() if k != "structuredContent"})  # as the proxy gets it
+    note_read(request, {k: v for k, v in result.items() if k != "structuredContent"})
     audience = sessions.session_audience(session_id)
     assert audience == meta["label"]["audience"]
 
-    # memory_write through `evo-agents hub mcp`: the session's audience goes with it
     write = call(4, "memory_write", {"name": NAME, "body": BODY, "audience": [f"chat:{hub.two}"]})
     sent = with_session_audience(write)
     assert sent["params"]["arguments"]["audience"] == sorted({*audience, f"chat:{hub.two}"})
@@ -330,7 +287,6 @@ def test_a_sessions_chat_reads_go_with_its_memory_write_and_its_stop_push(hub, t
     assert stored["label"]["audience"] == sorted({*audience, f"chat:{hub.two}"})
     assert not sees(hub, "bob", stored["id"]) and not sees(hub, "carol", stored["id"])
 
-    # the Stop hook: every file the push sends carries the session's audience
     laptop = Machine(tmp_path / "laptop", InProcessHub(hub.client, hub.alice), "alice", monkeypatch)
     laptop.write(f"ws/{A}-harness", "mango-plan.md", BODY.replace("Kiwi flag", "Mango plan"))
     monkeypatch.setenv("HOME", str(laptop.home))
@@ -346,7 +302,6 @@ def test_a_sessions_chat_reads_go_with_its_memory_write_and_its_stop_push(hub, t
     assert pushed["label"]["audience"] == audience
     assert not sees_name(hub, "carol", "mango-plan.md")
 
-    # a label that cannot be read stops both: nothing leaves this machine without the audience it read
     sessions.session_path(session_id).write_text("{not json", encoding="utf-8")
     with pytest.raises(ValueError, match="cannot be read"):
         with_session_audience(write)
@@ -376,13 +331,13 @@ def test_the_proxy_answers_a_memory_write_it_cannot_label_without_reaching_the_h
         replies = run_proxy(
             Proxy(A, credentials=signed_in(fake.url)), call(1, "memory_write", {"name": NAME, "body": BODY})
         )
-        record.write_text("[]", encoding="utf-8")  # a record that holds no object
+        record.write_text("[]", encoding="utf-8")
         refused = run_proxy(
             Proxy(A, credentials=signed_in(fake.url)), call(2, "memory_write", {"name": NAME, "body": BODY})
         )
     finally:
         fake.stop()
     assert not replies[0]["result"]["isError"]
-    (sent,) = [message for _, message in fake.requests]  # the refused write never reached the hub
+    (sent,) = [message for _, message in fake.requests]
     assert sent["params"]["arguments"]["audience"] == ["chat:5"]
     assert refused[0]["result"]["isError"] and "nothing was written" in refused[0]["result"]["content"][0]["text"]

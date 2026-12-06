@@ -1,7 +1,3 @@
-"""Whether the hub's graph of a project is searched by meaning too (``evo_agents.hub.kg.store.semantic``, schema 0181): off
-without a row, set by the KG optimize loop, the vectors a hub build puts into the rows it keeps, and
-the project's cache of them in kg_vector_cache (0254)."""
-
 import asyncio
 import threading
 from dataclasses import replace
@@ -29,7 +25,6 @@ from tests.kg.test_hybrid import FAKE, Words, with_garage
 
 
 def rows_of(project) -> StoreRows:
-    """The rows of the project's latest build, as a hub build keeps them before it puts its vectors in."""
     return replace(built.rows_of(project), vectors=(), vector_info=None)
 
 
@@ -103,7 +98,6 @@ def test_the_hub_cache_seeds_from_the_files_then_embeds_only_what_changed(hub_db
     settings = semantic.Settings("index", FAKE)
     embedded = semantic.MemoryCache()
     _, local = kg_semantic.index(rows_of(project), settings, embedded)
-    # what a build before kg_vector_cache left in the directory
     files = old_vector_cache(
         project.root / kg_semantic.SEED_FILES[0], FAKE, {d: v for (_, d), v in embedded.held.items()}
     )
@@ -119,14 +113,14 @@ def test_the_hub_cache_seeds_from_the_files_then_embeds_only_what_changed(hub_db
         cache = kg_semantic.HubCache(engine, loop, project_id)
         assert not cache.held(FAKE)
         assert cache.seed(project.root, FAKE) == len(held)
-        assert cache.seed(project.root, FAKE) == 0  # seeded once: the files are not read again
-        assert files.exists()  # and they stay
+        assert cache.seed(project.root, FAKE) == 0
+        assert files.exists()
         _, first = kg_semantic.index(rows_of(project), settings, cache)
         assert (first.digest, first.embedded) == (local.digest, 0)
         assert cache.get(FAKE, sorted(held)) == held
         cache.put(FAKE, [("gone", b"\x00\x00")])
-        _, again = kg_semantic.index(rows_of(project), settings, cache)  # rows without them, as a new build's are
-        assert again.embedded == 0 and cache.get(FAKE, ["gone"]) == {}  # a build forgets what no row has
+        _, again = kg_semantic.index(rows_of(project), settings, cache)
+        assert again.embedded == 0 and cache.get(FAKE, ["gone"]) == {}
         assert not kg_semantic.HubCache(engine, loop, project_id + 1000).held(FAKE)
     finally:
         asyncio.run_coroutine_threadsafe(engine.dispose(), loop).result()

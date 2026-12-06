@@ -1,6 +1,3 @@
-"""The data profile of a graph (plan kg-data-profile-curator, criteria a1, a11, a12, a17): counts and shapes of what
-the corpus holds, model-free, in the build's coverage, and never a value."""
-
 import json
 
 from evo_agents.cli import main
@@ -76,7 +73,7 @@ def test_kg_profile_reads_the_hub_and_says_when_there_is_none(tmp_path, kg_env, 
     assert main(["kg", "profile", "--project", project.name]) == 0
     assert "classes:" in capsys.readouterr().out
     assert hub.asked == [("POST", f"/v1/kg/{project.name}/tools/kg_status")] * 2
-    assert main(["kg", "profile", "--project", "lumen-other"]) == 1  # a project the hub does not have
+    assert main(["kg", "profile", "--project", "lumen-other"]) == 1
     assert "no project lumen-other" in capsys.readouterr().err
 
 

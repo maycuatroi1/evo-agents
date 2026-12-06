@@ -1,5 +1,3 @@
-"""The LaunchAgent plist. launchctl is never called: every command goes to a recording fake."""
-
 import json
 import os
 import plistlib
@@ -19,7 +17,6 @@ POSIX_PATHS = pytest.mark.skipif(os.name == "nt", reason="the plist names POSIX 
 
 @pytest.fixture
 def home(tmp_path, monkeypatch, kg_env):
-    """A fake HOME, so ~/.local/bin and ~/Library/LaunchAgents point into tmp_path."""
     path = tmp_path / "home"
     path.mkdir()
     monkeypatch.setenv("HOME", str(path))
@@ -48,14 +45,14 @@ def test_schedule_plist_content(home, kg_env):
 
 @POSIX_PATHS
 def test_the_schedule_only_syncs_signed_in_or_not(home, kg_env, capsys, monkeypatch):
-    monkeypatch.setattr(sys, "platform", "darwin")  # install needs launchd; launchctl is the fake below
-    monkeypatch.delenv("EVO_HUB_HOME")  # the login of the test's HOME
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.delenv("EVO_HUB_HOME")
     hub = home / ".evo" / "hub"
     hub.mkdir(parents=True)
     (hub / "token").write_text("evh_" + "x" * 43 + "\n")
     (hub / "config.json").write_text(json.dumps({"url": "https://hub.test", "login": "octo"}))
     plist = schedule.build_plist("/opt/tools/bin/evo-agents")
-    assert plist["ProgramArguments"] == ["/opt/tools/bin/evo-agents", *SYNC]  # no --build: the hub builds
+    assert plist["ProgramArguments"] == ["/opt/tools/bin/evo-agents", *SYNC]
     assert main(["kg", "schedule", "print"]) == 0
     assert plistlib.loads(capsys.readouterr().out.encode())["ProgramArguments"][-4:] == SYNC
     fake = FakeLaunchctl()
@@ -149,16 +146,13 @@ def test_schedule_install_on_windows_names_the_command_for_task_scheduler(home, 
     assert not schedule.plist_path().exists()
 
 
-# The scheduled sync
-
-
 def test_the_scheduled_sync_pushes_what_is_due_and_asks_the_hub_for_no_build(tmp_path, kg_env, hub_for, capsys):
     hub = hub_for("alpha").hubs["alpha"]
     remember(load_project_at(harness(tmp_path, "alpha", [source(tmp_path, "docs", "1h")]), kg_env))
     assert main([*schedule.SYNC_ARGS, "--json"]) == 0
     body = json.loads(capsys.readouterr().out)
     (outcome,) = body["projects"]
-    assert "prune" not in body  # the machine keeps nothing to prune: the hub prunes what it holds
+    assert "prune" not in body
     assert outcome["due"] == ["docs"] and [run["status"] for run in outcome["runs"]] == ["ok"]
-    assert len(hub.ingested) == 1 and hub.builds == 0  # the hub queues its build with the run it ingests
-    assert not list(kg_env.rglob("*.sqlite"))  # no corpus, graph or memo on this machine
+    assert len(hub.ingested) == 1 and hub.builds == 0
+    assert not list(kg_env.rglob("*.sqlite"))

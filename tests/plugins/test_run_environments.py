@@ -1,7 +1,3 @@
-"""The run environments a plugin declares (``evo_agents.plugins.run_environments``): a container image pinned by its
-digest, its network and its mounts, read from the manifest, registered as <plugin>/<name> beside host, and sent to a
-worker as a declaration it reads back whole or refuses."""
-
 from __future__ import annotations
 
 import pytest
@@ -77,7 +73,7 @@ def test_plugin_environment_makes_a_core_plugin_one_a_project_enables():
 @pytest.mark.parametrize(
     ("change", "said"),
     [
-        ({"image": "ghcr.io/acme/agent-box:1.2"}, "does not match pattern"),  # a tag alone moves
+        ({"image": "ghcr.io/acme/agent-box:1.2"}, "does not match pattern"),
         ({"image": f"ghcr.io/acme/box@sha256:{'0' * 63}"}, "does not match pattern"),
         ({"image": f"GHCR.io/acme/box@{DIGEST}"}, "does not match pattern"),
         ({"network": "host"}, "must be one of 'none', 'outbound'"),

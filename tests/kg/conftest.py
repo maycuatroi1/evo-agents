@@ -23,20 +23,17 @@ class FakeSource:
 
 @pytest.fixture(autouse=True)
 def _not_signed_in(tmp_path, monkeypatch):
-    """No test of the knowledge graph signs in to the hub of this machine: ``kg sync`` talks to the hub it is signed
-    in to, so a test that wants one signs in to a fake with ``hub_for``."""
     monkeypatch.setenv("EVO_HUB_HOME", str(tmp_path / "no-hub-login"))
 
 
 @pytest.fixture
 def hub_for(tmp_path, monkeypatch):
-    """``hub_for(*names)``: this machine signed in to an in-memory hub of projects ``names`` (``KgHubs``)."""
     from evo_agents.hub import client
     from evo_agents.hub.kg.client import push as kg_push
     from evo_agents.hub.kg.client import remote as kg_remote
     from evo_agents.hub.kg.client import sync as kg_hub_sync
 
-    assert kg_remote.Hub is client.Hub  # imported before the patch below, so it keeps the real Hub after the test
+    assert kg_remote.Hub is client.Hub
 
     opened: list[KgHubs] = []
 
@@ -64,7 +61,6 @@ def kg_env(tmp_path, monkeypatch):
 
 @pytest.fixture
 def fake_project(tmp_path, kg_env):
-    """A harness with one fake source; returns (project, fake)."""
     root = tmp_path / "proj-harness"
     root.mkdir()
     fake = FakeSource(tmp_path / "fake-source.json")

@@ -1,11 +1,3 @@
-"""The spread of the traces of an agent system (``system_context.trace_row`` and ``distribution``,
-``evo_agents.hub.server.systems``, GET .../systems/{slug}/metrics/traces, ``hub system metrics``): per
-trace its final cost and runs with the tree they spawned, the deepest hop, the budget refusals, the overrun of
-limits.trace_usd only when positive, the loop, idle and rounds threads and the off-design ratio per edge; per system
-p50 and p95 over a window of N days. It reads only: the budget and the rules keep their tests
-(test_system_traces.py, test_system_orchestrator.py).
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -81,8 +73,6 @@ def test_the_distribution_of_a_system_sums_the_rows_and_none_is_empty():
     assert edges[("in", "review")]["off_design_ratio"] == pytest.approx(0.3333)
 
 
-# On the hub
-
 if pg.DSN:
     import argparse
     import json
@@ -116,7 +106,6 @@ if pg.DSN:
         sql(db, insert(tables.run_spend).values(reported_usd=reported, estimated_usd=estimated, **values))
 
     def spawned(db, parent: int) -> int:
-        """A run spawned by run ``parent``, outside any trace: a copy of it, as a delegation leaves one."""
         r = tables.runs
         skip = {"id", "spawned_by_run_id", "session_id", "resume_of_run_id"}
         columns = [c for c in r.c if c.name not in skip and not c.unique]
@@ -148,11 +137,11 @@ if pg.DSN:
         assert claim(client, fixer)["id"] == child
         moved(client, studio, parent, "verifying", "done")
         moved(client, fixer, child, "running", session_id="sess-fix")
-        back = mentioned(client, fixer, child, "reviewer", "review the fix again")["run_id"]  # off the edges
-        below = spawned(hub_db, child)  # in the tree, through spawned_by_run_id
+        back = mentioned(client, fixer, child, "reviewer", "review the fix again")["run_id"]
+        below = spawned(hub_db, child)
         refused = mentioned(client, fixer, child, "reviewer", "and once more")
         assert refused["run_id"] is None and refused["refusal"].startswith(system_context.BUDGET_REFUSAL)
-        spend(hub_db, parent, 0.8, 0.1)  # the reported cost wins over the estimate
+        spend(hub_db, parent, 0.8, 0.1)
         spend(hub_db, child, None, 0.5)
         spend(hub_db, below, 0.2, None)
         t = tables.system_traces
@@ -182,7 +171,6 @@ if pg.DSN:
         edges = {(e["from_node"], e["to_node"]): e for e in busy["edges"]}
         assert (edges[("in", "review")]["count"], edges[("in", "review")]["off_design"]) == (1, 0)
         assert edges[("review", "fix")]["off_design_ratio"] == 0
-        # the turn handed off the edges, and the mention the budget refused on the same edge, off design by the spec
         assert (edges[("fix", "review")]["count"], edges[("fix", "review")]["off_design"]) == (2, 2)
         calm = traces[second]
         assert (calm["usd"], calm["runs"], calm["over_usd"], calm["budget_refusals"]) == (0, 1, None, 0)
@@ -194,7 +182,6 @@ if pg.DSN:
 
         assert [trace["id"] for trace in spread(client, hub["owner"], days=60)["traces"]] == [third, second, first]
 
-        # a system with no trace: an empty spread
         put_system(
             client,
             hub["owner"],
@@ -213,7 +200,6 @@ if pg.DSN:
             == 422
         )
 
-        # the command, over every system of the project
         class Hub:
             def call(self, method, path, body=None):
                 response = client.request(method, path, headers=hub["owner"])
@@ -232,18 +218,15 @@ if pg.DSN:
         assert "edge fix -> review: 2 crossings, 2 off design (100%)" in out
         assert "over trace_usd 1 (max 0.50 USD)" in out
 
-        # a member outside the chats reads only the trace of the chat they are in; the others are withheld
         theirs = spread(client, hub["other"])
         assert [trace["id"] for trace in theirs["traces"]] == [second] and theirs["withheld"] == 1
         assert theirs["summary"]["traces"] == 1
 
-        # a window that holds more traces than are read keeps the newest
         monkeypatch.setattr(trace_models, "MAX_WINDOW_TRACES", 1)
         cut = spread(client, hub["owner"])
         assert cut["truncated"] is True and [trace["id"] for trace in cut["traces"]] == [second]
         monkeypatch.undo()
 
-        # a deleted system: its traces stay, read by slug, under the default limits
         assert client.delete(f"/v1/projects/{PROJECT}/systems/{SLUG}", headers=hub["owner"]).status_code == 200
         gone = {trace["id"]: trace for trace in spread(client, hub["owner"])["traces"]}
         assert (gone[first]["trace_usd"], gone[first]["over_usd"]) == (system_context.limits_of({})[0], None)

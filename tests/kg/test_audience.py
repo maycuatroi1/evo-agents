@@ -1,10 +1,3 @@
-"""The audience of a label: principals a reader must all be (``chat:<id>``, ``grant:<project>:<level>``).
-
-The lattice rules, the kg/1 key and how it is read (fail closed), and the four cases of the graph tier: a reader not
-in the chat, a reader in the chat without the grant an older message names, a reader who leaves between two calls of
-the same session, and elements derived from several items.
-"""
-
 import json
 from pathlib import Path
 
@@ -30,17 +23,15 @@ C5, C6, GA, GB = "chat:5", "chat:6", "grant:a:internal", "grant:b:internal"
 PLAN, M1, M2, M3, CODE = "chat:text:plan", "chat:text:m1", "chat:text:m2", "chat:text:m3", "code:K-7"
 SHARED = "code:K-9"
 
-OUTSIDER = frozenset({GA})  # a grant on the project, in no chat
-LATE = frozenset({C5, GA})  # in chat 5, joined after the agent of project b left: no grant on b
-EARLY = frozenset({C5, GA, GB})  # in chat 5 with a grant on b too
-BOTH = frozenset({C5, C6, GA, GB})  # in chats 5 and 6
+OUTSIDER = frozenset({GA})
+LATE = frozenset({C5, GA})
+EARLY = frozenset({C5, GA, GB})
+BOTH = frozenset({C5, C6, GA, GB})
 
 
 def label(audience=(), level=1) -> Label:
     return Label(level, 0, "U", frozenset({"demo"}), frozenset(audience))
 
-
-# -- the lattice ---------------------------------------------------------------------------------------------------
 
 SAMPLES = [frozenset(), frozenset({C5}), frozenset({C6}), frozenset({C5, C6}), frozenset({C5, GB}), TOP_AUDIENCE]
 
@@ -50,7 +41,7 @@ def test_join_is_the_union_meet_the_intersection_and_the_order_the_subset():
     assert label([C5, GB]).meet(label([C5, C6])).audience == {C5}
     assert label([C5]).below(label([C5, GA]))
     assert not label([C5, GB]).below(label([C5, GA]))
-    assert label([]).below(label([])) and all(label([]).below(label(a)) for a in SAMPLES)  # no audience: any reader
+    assert label([]).below(label([])) and all(label([]).below(label(a)) for a in SAMPLES)
 
 
 def test_the_audience_order_is_a_lattice_whose_top_no_reader_reaches():
@@ -59,9 +50,9 @@ def test_the_audience_order_is_a_lattice_whose_top_no_reader_reaches():
             la, lb = label(a), label(b)
             assert la.join(lb) == lb.join(la) and la.meet(lb) == lb.meet(la)
             assert la.below(la.join(lb)) and la.meet(lb).below(la)
-            assert la.join(la.meet(lb)) == la and la.meet(la.join(lb)) == la  # absorption
+            assert la.join(la.meet(lb)) == la and la.meet(la.join(lb)) == la
             assert la.below(lb) == (la.join(lb) == lb) == (la.meet(lb) == la)
-    assert label(TOP_AUDIENCE).meet(label([C5])).audience == {C5}  # a sink's clearance keeps the reader's audience
+    assert label(TOP_AUDIENCE).meet(label([C5])).audience == {C5}
     assert not audience_below(TOP_AUDIENCE, frozenset({C5, C6, GA, GB}))
     assert Label(1, 0, "U", frozenset(), frozenset({"*", C5})).audience == TOP_AUDIENCE
 
@@ -73,7 +64,7 @@ def test_the_audience_order_is_a_lattice_whose_top_no_reader_reaches():
 def test_an_audience_that_cannot_be_read_is_the_highest(written):
     assert audience_of(written) == TOP_AUDIENCE
     raised = Policy("demo", {}).source_label("chat", {"level": "internal", "audience": written})
-    assert raised.audience == TOP_AUDIENCE and raised.level == 3  # no declared source: the highest level too
+    assert raised.audience == TOP_AUDIENCE and raised.level == 3
 
 
 def test_the_kg1_label_takes_an_audience_and_no_hash_covers_it():
@@ -86,16 +77,12 @@ def test_the_kg1_label_takes_an_audience_and_no_hash_covers_it():
     shown = finalize_item({**item, "label": {"level": "internal", "audience": [C5, GB]}})
     assert validate_message(shown) == [] and shown["hash"] == plain["hash"] == item_hash(item)
     odd = finalize_item({**item, "label": {"audience": [GB, C5]}})
-    assert validate_message(odd) == []  # read as the highest audience, not refused
+    assert validate_message(odd) == []
     warned = Validator(SCHEMAS["item"]).validate({**plain, "label": {"audience": "chat:5"}})
     assert warned and {issue.severity for issue in warned} == {"warning"}
 
 
-# -- the graph -----------------------------------------------------------------------------------------------------
-
-
 def connector(ctx):
-    """An in-process kg/1 source: the items of the JSON file its config names, each with its own audience."""
     spec = json.loads(Path(ctx.source["config"]["file"]).read_text())
     yield hello("audience", "1", list_complete=True, tombstones=True)
     for raw in spec["items"]:
@@ -127,7 +114,7 @@ ITEMS = [
         "key": "m1",
         "title": "#1 alice 2026-10-19 09:00",
         "text": "The kiwi rollout breaks the search service.",
-        "audience": [C5, GB],  # sent while the agent of project b was in chat 5
+        "audience": [C5, GB],
         "graph": {"nodes": [{"id": SHARED, "kind": "Code", "name": "K-9"}], "edges": mentions(PLAN)},
     },
     {
@@ -148,7 +135,6 @@ ITEMS = [
 
 
 def make(tmp_path: Path, home: Path, items: list[dict]):
-    """A project whose one source gives ``items``, synced and built."""
     root = tmp_path / "demo-harness"
     root.mkdir(parents=True)
     spec = tmp_path / "chat.json"
@@ -187,7 +173,6 @@ def chats(tmp_path, kg_env):
 
 
 def reading(project, audience) -> Session:
-    """The hub's engine over the project's latest build, as the sink agent asks with the audience ``audience``."""
     session = hub_session(project, "agent")
     session.audience = frozenset(audience)
     return session
@@ -210,7 +195,7 @@ def seen(session: Session, node_id: str) -> bool:
 def test_the_build_keeps_the_audience_of_nodes_and_edges_and_reads_as_its_reader(chats):
     view = built.view_of(chats)
     view.latest_ready()
-    assert view.node(M2) is None and view.edges_of(PLAN, direction="in") == []  # no reader set: no audience seen
+    assert view.node(M2) is None and view.edges_of(PLAN, direction="in") == []
     assert {e["src"] for e in view.edges_of("source:chat", direction="in")} == {PLAN}
     view.reader = frozenset({C5})
     assert view.node(M2)["label"][3] == {C5} and view.node(M1) is None
@@ -218,13 +203,13 @@ def test_the_build_keeps_the_audience_of_nodes_and_edges_and_reads_as_its_reader
         (M2, {C5})
     ]
     assert view.top_audience() == {C5, C6, GB}
-    raw = next(row[10] for row in built.rows_of(chats).nodes if row[0] == M1)  # the label_aud of its row
+    raw = next(row[10] for row in built.rows_of(chats).nodes if row[0] == M1)
     assert json.loads(raw) == [C5, GB]
     view.close()
 
 
 def test_a_reader_not_in_the_chat_sees_no_node_edge_or_count_of_it(chats):
-    for audience in (frozenset(), OUTSIDER):  # kg serve's own reader holds no audience
+    for audience in (frozenset(), OUTSIDER):
         session = reading(chats, audience)
         assert ids(data(session, "kg_search", query="kiwi rollout")) == set()
         assert ids(data(session, "kg_search", query="search service")) == {PLAN}
@@ -237,7 +222,7 @@ def test_a_reader_not_in_the_chat_sees_no_node_edge_or_count_of_it(chats):
         context = data(session, "kg_context", ids=[PLAN, "source:chat"])
         assert ids(context, "nodes") == {PLAN, "source:chat"} and len(context["edges"]) == 1
         store = session.store()
-        assert not session.visibility.sees_all  # the build's labels are within the clearance, its audiences are not
+        assert not session.visibility.sees_all
         assert {kind for kind, *_ in store.kind_counts()} == {"Document", "Source"}
 
 
@@ -258,8 +243,6 @@ def test_a_search_matching_hidden_items_answers_as_the_graph_without_them(tmp_pa
 
 
 def test_a_message_ranks_with_the_idf_the_rows_without_an_audience_give_its_words(tmp_path, kg_env):
-    """``node_fts_aud`` holds a few rows: there a word that most of them hold gets next to no IDF, and a short message
-    naming it would rank below a long public page that holds it once."""
     pages = [{"key": f"p{i}", "title": f"Release note {i}", "text": f"Notes of release {i}."} for i in range(12)]
     handbook = {"key": "handbook", "title": "Handbook", "text": "The kiwi " + "handbook " * 200}
     said = [{"key": f"m{i}", "title": f"#{i} alice", "text": f"kiwi {i}", "audience": [C5]} for i in range(3)]
@@ -284,7 +267,7 @@ def test_kg_search_matches_a_message_only_for_a_reader_in_its_chat(tmp_path, kg_
 
 def test_a_reader_who_joined_after_project_b_left_sees_later_messages_only(chats):
     late, early = reading(chats, LATE), reading(chats, EARLY)
-    assert ids(data(late, "kg_search", query="kiwi rollout")) == {M2, PLAN}  # and what it mentions
+    assert ids(data(late, "kg_search", query="kiwi rollout")) == {M2, PLAN}
     assert ids(data(early, "kg_search", query="kiwi rollout")) == {M1, M2, PLAN}
     assert not seen(late, M1) and seen(late, M2) and seen(early, M1)
     assert {e["node"] for e in data(late, "kg_node", id=PLAN)["in"]} == {M2}
@@ -299,19 +282,16 @@ def test_a_reader_who_leaves_loses_the_chat_at_the_next_call_without_a_build(cha
     session = reading(chats, LATE)
     build = data(session, "kg_search", query="kiwi")["build"]
     assert ids(data(session, "kg_search", query="kiwi")) == {M2, PLAN}
-    session.audience = OUTSIDER  # left chat 5: the hub computes the audience again at each call
+    session.audience = OUTSIDER
     after = data(session, "kg_search", query="kiwi")
     assert after["build"] == build and ids(after) == set() and not seen(session, M2)
 
 
 def test_what_needs_several_items_shows_only_to_who_sees_them_all_and_what_either_states_to_its_readers(chats):
     five, six, both = reading(chats, LATE), reading(chats, {C6, GA}), reading(chats, BOTH)
-    # m3 (chat 6) mentions m2 (chat 5): the edge needs both, so it carries the join of their audiences.
     assert [e["node"] for e in data(both, "kg_node", id=M3)["out"] if e["rel"] == "mentions"] == [M2]
     assert [e for e in data(six, "kg_node", id=M3)["out"] if e["rel"] == "mentions"] == []
     assert [e for e in data(five, "kg_node", id=M2)["in"] if e["rel"] == "mentions"] == []
-    # K-7 is declared by a message of each chat, either of which reveals it: a reader of one chat sees it as that
-    # chat states it.
     assert seen(five, CODE) and seen(six, CODE) and seen(both, CODE)
     assert data(six, "kg_node", id=CODE)["node"]["label"]["audience"] == [C6]
     assert data(both, "kg_path", **{"from": M3, "to": PLAN})["found"]
@@ -326,8 +306,8 @@ def test_the_session_label_joins_the_audience_of_what_it_read(chats, tmp_path):
     meta = session.call("kg_search", {"query": "kiwi rollout"})["content"][0]["_meta"][READ_META]
     assert record_read("s-1", meta, home)["audience"] == [C5, GB]
     plain = reading(chats, frozenset()).call("kg_search", {"query": "search service"})["content"][0]["_meta"]
-    assert "audience" not in plain[READ_META]["label"]  # a result without one names none, as before
-    assert record_read("s-1", plain[READ_META], home)["audience"] == [C5, GB]  # the record only rises
+    assert "audience" not in plain[READ_META]["label"]
+    assert record_read("s-1", plain[READ_META], home)["audience"] == [C5, GB]
     assert "audience" not in record_read("s-2", plain[READ_META], home)
     assert read_session("s-1", home)["audience"] == [C5, GB]
     assert "over demo, audience chat:5 grant:b:internal:" in describe(read_session("s-1", home))

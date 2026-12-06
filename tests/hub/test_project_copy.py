@@ -1,7 +1,3 @@
-"""``evo-agents hub project copy``: two in-process hubs, each on a database of its own on the test Postgres, sharing
-one fake S3. A copy registers the project on the target and copies each item once; a second run copies nothing, and an
-item that differs on the target is listed, never overwritten. A dry run writes nothing."""
-
 from __future__ import annotations
 
 import secrets as random
@@ -29,8 +25,6 @@ PLAN = {"id": "rollout", "title": "Roll out lumen", "goal": "Lumen runs for Nort
 
 
 class Client:
-    """A hub in this process, asked as ``evo_agents.hub.client.Hub`` asks one: the answer, or HubError."""
-
     def __init__(self, test_client, headers: dict, url: str):
         self.client, self.headers, self.url = test_client, headers, url
 
@@ -64,7 +58,6 @@ def app(db, tmp_path, name: str, s3):
 
 
 def seed(hub: Client, client, tmp_path) -> None:
-    """Project demo on the source with one item of each kind the copy takes."""
     hub.call("PUT", "/v1/projects/demo", PROJECT)
     hub.call("PUT", f"/v1/admin/projects/demo/grants/{live.ADMIN}", {"role": "admin", "max_level": "secret"})
     agent = {"handle": "lumen-triage", "name": "Lumen triage", "instructions": "Sort the questions."}
@@ -130,9 +123,8 @@ def test_project_copy_is_idempotent(hub_db, hub_template, tmp_path, s3):
                 == (source.call("GET", "/v1/projects/demo/plans/rollout")["digest"])
             )
             assert target.call("GET", "/v1/projects/demo/cron-jobs/monday")["paused"]
-            assert target.call("GET", "/v1/secrets") == []  # a name to set, never a value
+            assert target.call("GET", "/v1/secrets") == []
 
-            # The source moves on: the copy lists the plan as different and leaves the target's as it was.
             held = source.call("GET", "/v1/projects/demo/plans/rollout")
             body = {"body": {**PLAN, "goal": "Lumen runs for every customer"}, "if_revision": held["revision"]}
             source.call("PUT", "/v1/projects/demo/plans/rollout", body)

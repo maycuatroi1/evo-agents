@@ -1,14 +1,3 @@
-"""A member's accounts: several env secrets for one variable, the routes under /v1/accounts and /v1/account-policies
-(``evo_agents.hub.server.accounts``), and which of them each run gets (``evo_agents.hub.server.accounts.service.choice``).
-
-The checks the claude-account-rotation plan names for its first step, on the accounts of the account pool of the run's
-agent (plan agent-dedicated-pools: a run of an agent takes its model account from that pool alone, by the default
-policy): round-robin spreads consecutive runs evenly, a paused or cooling account is skipped, every account cooling
-gives the one whose cooldown ends first and a run event that says so, a run keeps its account across every ask, and one
-secret per variable leases as before. A member's policy (weighted round-robin, fill-first) and a worker an account is
-bound to do not choose among a pool's accounts. Around them: a member sees and changes their own accounts and policies
-alone, a hub admin too, and no answer, audit row or run event holds a value or names an account but by its id."""
-
 import json
 from collections import Counter
 from datetime import UTC, datetime, timedelta
@@ -46,7 +35,6 @@ from tests.hub.test_credentials_api import (
 )
 from tests.hub.test_runs import report
 
-# the hub and its client of test_credentials_api, as fixtures of this module
 app_key, config, hub, client = (
     credentials_api.app_key,
     credentials_api.config,
@@ -76,8 +64,6 @@ def set_policy(client, headers, **body) -> dict:
 
 
 def three(client, headers, **extra) -> dict[str, str]:
-    """The owner's accounts claude-a, claude-b and claude-c for VAR, with their values, in the account pool of the
-    project's default agent, whose runs take them."""
     values = {name: sample(f"{name}-") for name in ("claude-a", "claude-b", "claude-c")}
     for name, value in values.items():
         env_secret(client, headers, name, VAR, value, **extra.get(name, {}))
@@ -86,7 +72,6 @@ def three(client, headers, **extra) -> dict[str, str]:
 
 
 def run_on(client, headers, worker: dict, repo: str) -> int:
-    """A run of the step on ``repo``, claimed by ``worker`` (a step for each repo, so runs can be out at once)."""
     body = {"plan_id": PLAN, "steps": [STEPS[repo]]}
     response = client.post(f"/v1/projects/{PROJECT}/runs", json=body, headers=headers)
     assert response.status_code == 201, response.text
@@ -97,14 +82,12 @@ def run_on(client, headers, worker: dict, repo: str) -> int:
 
 
 def account_of(client, worker: dict, run_id: int) -> str | None:
-    """The account of the pool the run got for VAR, by name; None for none."""
     names = [lease["name"] for lease in leased(client, worker, run_id)["leases"] if lease.get("env_var") == VAR]
     assert len(names) <= 1 and all(name.startswith(pooled("")) for name in names), names
     return names[0].removeprefix(pooled("")) if names else None
 
 
 def consecutive(client, headers, worker: dict, count: int) -> list[str | None]:
-    """The accounts ``count`` runs get one after the other, each run ending before the next one is dispatched."""
     taken = []
     for _ in range(count):
         run_id = run_on(client, headers, worker, "evo-agents")
@@ -114,7 +97,6 @@ def consecutive(client, headers, worker: dict, count: int) -> list[str | None]:
 
 
 def cool(db, name: str, minutes: int) -> None:
-    """Account ``name`` cools down for ``minutes`` from now, as a usage limit would make it."""
     (secret_id,) = sql(db, select(tables.secrets.c.id).where(tables.secrets.c.name == name))[0]
     a = tables.accounts
     until = func.now() + timedelta(minutes=minutes)
@@ -141,9 +123,6 @@ def taken_how(db, run_id: int) -> list[tuple]:
     )
 
 
-# Which account a run gets
-
-
 def test_one_secret_per_variable_without_a_policy_leases_as_before(client, hub, hub_db):
     oauth, api = sample("oauth-"), sample("api-")
     env_secret(client, hub["owner"], "claude-oauth", VAR, oauth)
@@ -157,7 +136,6 @@ def test_one_secret_per_variable_without_a_policy_leases_as_before(client, hub, 
             pooled("claude-oauth"): (VAR, oauth),
             "api": ("API_TOKEN", api),
         }
-        # the pool's account is on every node of the agent's pool: the tier of the worker
         assert taken_how(hub_db, run_id) == [("API_TOKEN", "api", "pool"), (VAR, "claude-oauth", "worker")]
         assert events(hub_db, run_id) == []
         ids, oauth_id = secret_ids(hub_db, "api"), secret_ids(hub_db, "claude-oauth")
@@ -175,21 +153,17 @@ def test_round_robin_spreads_consecutive_runs_and_a_run_keeps_its_account(client
     }
     first = {repo: account_of(client, worker, run_id) for repo, run_id in out.items()}
     assert sorted(first.values()) == ["claude-a", "claude-b", "claude-c"]
-    # asked again, given back and asked again, paused meanwhile: the same account
     run_id = out["evo-agents"]
     assert change(client, hub["owner"], first["evo-agents"], paused=True).status_code == 200
     assert account_of(client, worker, run_id) == first["evo-agents"]
     assert give_back(client, worker["headers"], run_id).status_code == 200
     assert account_of(client, worker, run_id) == first["evo-agents"]
     assert change(client, hub["owner"], first["evo-agents"], paused=False).status_code == 200
-    # the fourth run starts the next round
     fourth = run_on(client, hub["owner"], worker, "notes")
     assert account_of(client, worker, fourth) == "claude-a"
 
 
 def test_a_members_weighted_round_robin_does_not_choose_among_the_accounts_of_an_agents_pool(client, hub):
-    """An account pool's accounts follow the default policy, never their owner's (``account_choice``): the runs
-    take them in turn whatever the weights (``test_account_pick`` covers the weighted strategy itself)."""
     three(client, hub["owner"])
     set_policy(client, hub["owner"], strategy="weighted-round-robin")
     for name, weight in (("claude-a", 3), ("claude-b", 1), ("claude-c", 0)):
@@ -201,8 +175,6 @@ def test_a_members_weighted_round_robin_does_not_choose_among_the_accounts_of_an
 def test_a_members_fill_first_does_not_choose_among_the_accounts_of_an_agents_pool_which_take_turns_by_priority(
     client, hub, hub_db
 ):
-    """The default policy's round-robin, whose ties go to the lower priority, then the name; a paused or cooling
-    account is skipped (``test_account_pick`` covers fill-first itself)."""
     three(client, hub["owner"])
     set_policy(client, hub["owner"], strategy="fill-first")
     for name, priority in (("claude-a", 5), ("claude-b", 1), ("claude-c", 2)):
@@ -222,20 +194,20 @@ def test_paused_and_cooling_accounts_are_skipped_and_all_cooling_takes_the_first
     cool(hub_db, "claude-b", 30)
     assert consecutive(client, hub["owner"], worker, 2) == ["claude-c", "claude-c"]
 
-    run_id = run_on(client, hub["owner"], worker, "evo-agents")  # claimed while claude-c is ready
+    run_id = run_on(client, hub["owner"], worker, "evo-agents")
     cool(hub_db, "claude-c", 90)
     cool(hub_db, "claude-b", 60)
-    assert account_of(client, worker, run_id) == "claude-b"  # its cooldown ends first; claude-a is paused
+    assert account_of(client, worker, run_id) == "claude-b"
     assert taken_how(hub_db, run_id) == [(VAR, "claude-b", "cooling")]
     (event,) = events(hub_db, run_id)
     (b_id,) = secret_ids(hub_db, "claude-b").split(",")
     assert event["env_var"] == VAR and event["secret_id"] == int(b_id)
     assert "cooling down" in event["text"] and f"secret {b_id}" in event["text"] and "claude-b" not in event["text"]
-    assert account_of(client, worker, run_id) == "claude-b" and len(events(hub_db, run_id)) == 1  # kept, said once
+    assert account_of(client, worker, run_id) == "claude-b" and len(events(hub_db, run_id)) == 1
     assert report(client, worker, run_id, "failed", error="done").status_code == 200
 
-    sql(hub_db, update(tables.accounts).values(cooldown_until=None))  # the cooldowns are over
-    run_id = run_on(client, hub["owner"], worker, "evo-agents")  # claimed while claude-b and claude-c are ready
+    sql(hub_db, update(tables.accounts).values(cooldown_until=None))
+    run_id = run_on(client, hub["owner"], worker, "evo-agents")
     for name in ("claude-b", "claude-c"):
         assert change(client, hub["owner"], name, paused=True).status_code == 200
     assert account_of(client, worker, run_id) is None
@@ -243,15 +215,12 @@ def test_paused_and_cooling_accounts_are_skipped_and_all_cooling_takes_the_first
     assert event["secret_id"] is None and "paused" in event["text"]
     assert report(client, worker, run_id, "failed", error="done").status_code == 200
 
-    # with every account paused a new run waits in the queue: no node takes it
     body = {"plan_id": PLAN, "steps": [STEPS["evo-agents"]]}
     assert client.post(f"/v1/projects/{PROJECT}/runs", json=body, headers=hub["owner"]).status_code == 201
     assert client.post("/v1/worker/claim", json={"wait_s": 0}, headers=worker["headers"]).json()["run"] is None
 
 
 def test_an_account_of_the_pool_bound_to_the_worker_takes_its_turn_as_the_others_do(client, hub):
-    """An account pool's accounts go to every node of the agent's pool: the worker an account is bound to does not
-    put it first."""
     worker = worker_of(client, hub["owner"], "mac-mini")
     three(client, hub["owner"], **{"claude-c": {"workers": ["mac-mini"]}})
     worker_of(client, hub["owner"], "desk")
@@ -280,13 +249,10 @@ def test_two_runs_asking_at_once_take_two_turns(client, hub):
     assert sorted(names) == [pooled("claude-a"), pooled("claude-b"), pooled("claude-c")]
 
 
-# The routes
-
-
 def test_a_member_lists_and_changes_their_own_accounts_alone(client, hub, hub_db):
     values = three(client, hub["owner"])
     theirs = sample("theirs-")
-    env_secret(client, hub["other"], "claude-a", VAR, theirs)  # the same name, another member's
+    env_secret(client, hub["other"], "claude-a", VAR, theirs)
     listed = accounts(client, hub["owner"])
     assert [(a["name"], a["env_var"], a["state"], a["weight"], a["priority"]) for a in listed] == [
         ("claude-a", VAR, "ready", 1, 0),
@@ -300,7 +266,6 @@ def test_a_member_lists_and_changes_their_own_accounts_alone(client, hub, hub_db
     paused = change(client, hub["owner"], "claude-b", paused=True).json()
     assert paused["state"] == "paused" and paused["paused_at"] is not None and paused["weight"] == 4
     assert change(client, hub["owner"], "claude-b", paused=False).json()["state"] == "ready"
-    # another member's account of the same name is untouched; a hub admin sees their own alone
     assert [a["weight"] for a in accounts(client, hub["other"])] == [1]
     assert accounts(client, hub["admin"]) == []
     for who in ("other", "admin"):
@@ -343,7 +308,6 @@ def test_a_policy_is_the_members_own_for_a_project(client, hub, hub_db):
     )
     assert written["updated_at"] is not None
     assert client.get("/v1/account-policies", headers=hub["owner"]).json() == [written]
-    # someone-else and a hub admin keep the defaults: a policy is its member's alone
     for who in ("other", "admin"):
         assert client.get(path, headers=hub[who]).json() == default
     for wrong in ({"strategy": "random"}, {"cooldown_seconds": 30}, {"max_failovers": 21}, {"extra": 1}):
@@ -380,12 +344,10 @@ def test_an_oauth_account_shows_its_kind_its_access_tokens_end_and_whether_it_ne
     assert datetime.fromisoformat(found["oauth-a"]["expires_at"]) == ends
     assert (found["claude-plain"]["auth"], found["claude-plain"]["state"]) == ("token", "ready")
 
-    # an access token that has ended is renewed when a run leases it: the account is not expired
     s = tables.secrets
     sql(hub_db, update(s).values(expires_at=func.now() - timedelta(minutes=1)).where(s.c.name == "oauth-a"))
     assert accounts(client, hub["owner"])[0]["state"] == "ready"
 
-    # the cooldown a refused refresh token sets, and the one of a usage limit
     a = tables.accounts
     secret_id = int(secret_ids(hub_db, "oauth-a"))
     sql(
@@ -428,7 +390,7 @@ def test_me_capacity_filters_by_grant(client, hub, hub_db):
         3,
         0,
     )
-    assert pool["session"] is None  # claude-c reports none: it has the most room
+    assert pool["session"] is None
     mine = json.dumps(response.json())
     assert "claude-a" not in mine and "theirs" not in mine
     other = client.get("/v1/me/capacity", headers=hub["other"]).json()["pools"]

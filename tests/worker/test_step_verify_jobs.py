@@ -1,13 +1,3 @@
-"""The verify of a plan run's step runs once, as a job of the worker (``evo_agents.worker.verify_jobs``).
-
-`worker step <id> verify` runs the step's verify commands in a process of their own and keeps the result with the tree
-the worktree held and the commands; `worker step <id> done` reuses a passed result of the same commands on the same
-tree, and runs the verify again when the tree changed, the commands differ, the result failed, or the run's commits were
-replayed on top of a default branch the remote moved on. A job outlives the command that started it, a later command
-waits on it, and the end of the run stops one that still runs. Each test counts the verify's runs in a file outside
-the worktree.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -36,7 +26,6 @@ from tests.worker.test_plan_runs import (  # noqa: F401 (machine, a fixture)
 
 
 def plan_run(machine: Machine, scenario: list) -> tuple[int, object]:
-    """A plan run of ``plan_body()`` whose agent follows ``scenario``; its id and the hub, once it ended."""
     machine.scenarios({f"plan:{PLAN}": scenario})
     found = {}
 
@@ -70,7 +59,7 @@ def test_done_reuses_the_verify_that_passed_on_the_same_tree(machine):
         [
             {"write": {"alpha/a.txt": "a\n"}},
             step("verify", "--repo", "alpha", "--verify", check),
-            {"sh": "git -C alpha add a.txt && git -C alpha commit --quiet -m 'Alpha file'"},  # as a subagent commits
+            {"sh": "git -C alpha add a.txt && git -C alpha commit --quiet -m 'Alpha file'"},
             done(check),
             {"result": {"summary": "Step 1 done."}},
         ],
@@ -195,9 +184,6 @@ def test_the_end_of_the_run_stops_a_verify_that_still_runs(machine):
     record = jobs[0][1]
     assert record["error"] == "the run ended"
     assert record.get("pid") is None or process_start(record["pid"]) is None, "its process is gone"
-
-
-# The parts
 
 
 def test_tree_of_leaves_the_index_alone_and_the_runs_own_files_out(tmp_path):

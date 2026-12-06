@@ -18,7 +18,6 @@ LUMEN_IDENTITY = f"https://github.com/{LUMEN_WORKFLOW}@refs/tags/v1.0.0"
 
 
 def market_index(**changes) -> dict:
-    """The index of the northwind market, with ``changes`` at its root."""
     key = public_key(SEED)
     data = {
         "schema": "plugin-market-v1",
@@ -80,8 +79,6 @@ def market_index(**changes) -> dict:
 
 
 def lumen_release(base: Path, version: str = "1.0.0", *, identity: str | None = None, **changes) -> dict:
-    """A GitHub release of lumen-notes at ``version``: the release as the API describes it, with ``files``, the
-    bytes of each asset by its name."""
     fields = {"id": "lumen-notes", "version": version, "publisher": "lumen", "name": "Lumen notes", **changes}
     bundle = bundle_of(base, **fields)
     name = f"lumen-notes-{version}.tar.gz"
@@ -96,8 +93,6 @@ def lumen_release(base: Path, version: str = "1.0.0", *, identity: str | None = 
 
 
 class FakeReleases:
-    """Releases of repos from memory: ``releases[repo]`` lists them, the latest last."""
-
     def __init__(self, releases: dict[str, list[dict]]):
         self.releases = releases
         self.downloads: list[str] = []

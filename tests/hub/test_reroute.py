@@ -1,8 +1,3 @@
-"""A run whose worker lacks a program (``evo_agents.hub.server.runs.service.reroute``): it goes to the next worker with
-no failure and no thread, and when none is left its triage agent stands on a worker it was tried on, installs the
-program there and runs it again (``triage.service.facts.install_worker``, ``triage.service.actions``), on its agent's pool: nobody picks
-the machine of the rerun (plan agent-dedicated-pools)."""
-
 from __future__ import annotations
 
 import pytest
@@ -42,8 +37,6 @@ PROSE = (
 
 
 def workers(client, headers, *names: str) -> list[dict]:
-    """Workers of the member ``headers`` names, nodes of the pool of the project's default agent, whose runs these
-    are."""
     return [chat_worker(client, headers, name, slots=4, pool=PROJECT) for name in names]
 
 
@@ -53,7 +46,6 @@ def state_of(hub_db, run_id: int):
 
 
 def next_of(hub_db, run_id: int):
-    """(id, state, pinned worker, attempt) of the run that goes on from run ``run_id``."""
     r = tables.runs
     query = select(r.c.id, r.c.state, r.c.pinned_worker_id, r.c.attempt).where(r.c.parent_run_id == run_id)
     return sql(hub_db, query)
@@ -65,17 +57,14 @@ def lacks(client, worker: dict, run_id: int, error: str = LACKS) -> None:
 
 
 def started(client, worker: dict, headers, *, pinned: bool = False) -> int:
-    """A run of step 2, as the member of ``headers``, that ``worker`` claimed (pinned to it, with ``pinned``); its
-    id."""
     run_id = dispatched(client, headers, [2])[0]["id"]
-    if pinned:  # a dispatch names no worker: the pin a run may carry, such as a chat run's, is set on its row
+    if pinned:
         set_run(live.database_of(client), run_id, pinned_worker_id=worker["id"])
     assert claim(client, worker)["id"] == run_id
     return run_id
 
 
 def install_worker(hub_db, run_id: int) -> int:
-    """The worker the chat run of the triage of ``run_id`` is pinned to."""
     r = tables.runs
     ((_, _, _, _, agent_run),) = row_of(hub_db, run_id)
     return sql(hub_db, select(r.c.pinned_worker_id).where(r.c.id == agent_run))[0][0]
@@ -113,7 +102,7 @@ def test_with_every_worker_tried_the_run_fails_and_its_agent_stands_on_a_worker_
     assert done.status_code == 201, done.text
     r = tables.runs
     query = select(r.c.parent_run_id, r.c.state, r.c.pinned_worker_id).where(r.c.id == done.json()["run_id"])
-    assert sql(hub_db, query) == [(next_id, "queued", None)]  # on the agent's pool, pinned to no worker
+    assert sql(hub_db, query) == [(next_id, "queued", None)]
 
 
 def test_the_agent_names_no_worker_for_the_rerun(client, hub, hub_db):
@@ -197,9 +186,7 @@ def test_the_agent_runs_a_plan_run_that_lacked_a_program_again_on_its_agents_poo
     assert done.status_code == 201, done.text
     r = tables.runs
     query = select(r.c.kind, r.c.state, r.c.pinned_worker_id, r.c.attempt, r.c.parent_run_id, r.c.plan_id)
-    assert sql(hub_db, query.where(r.c.id == done.json()["run_id"])) == [
-        ("plan", "queued", None, 1, made["id"], PLAN)  # on the agent's pool, pinned to no worker
-    ]
+    assert sql(hub_db, query.where(r.c.id == done.json()["run_id"])) == [("plan", "queued", None, 1, made["id"], PLAN)]
     again = rerun(client, worker, agent)
     assert again.status_code in (409, 422), again.text
 

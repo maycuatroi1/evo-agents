@@ -1,9 +1,3 @@
-"""The merge gate of K5 in the worker's hook (plan super-board-parity-2, step 2): a merge command (``gh pr merge``, or
-``gh api`` of ``repos/OWNER/NAME/pulls/N/merge``) in a repo with the hub's merge check on goes only when the hub holds
-a passed verdict for the pull request's head, and the command pins that head. The hub's word is a fake here; a repo
-the hub does not gate, and a hub that is silent, leave the command as the modes said. Fictional repos and people.
-"""
-
 from __future__ import annotations
 
 import asyncio

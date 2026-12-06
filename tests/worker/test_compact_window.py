@@ -1,8 +1,3 @@
-"""The auto-compact window of a run's agent on Claude Code (``claude_code.compact_window``, set in
-``evo_agents.worker.runner.agent``): 200,000 tokens unless the daemon's environment sets Claude Code's own variable,
-or EVO_WORKER_CLAUDE_CODE_AUTO_COMPACT_WINDOW sets another window or turns it off; the headless agent and the terminal
-UI get the same; agents of other runtimes get nothing."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -32,7 +27,6 @@ def test_the_window_is_200000_tokens_unless_the_worker_says_otherwise():
 
 
 def run(tmp_path: Path, runtime: str, env: dict[str, str]) -> SimpleNamespace:
-    """What Agent.env reads of a run."""
     return SimpleNamespace(
         id=7,
         runtime=runtime,
@@ -47,7 +41,7 @@ def run(tmp_path: Path, runtime: str, env: dict[str, str]) -> SimpleNamespace:
         ),
         credentials=SimpleNamespace(agent_vars={}, withheld=frozenset(), gateway=None),
         venvs={},
-        worktree=None,  # no work tree: no hooks of the trailers (autonomy-levels)
+        worktree=None,
     )
 
 
@@ -61,7 +55,7 @@ def test_the_agent_of_a_claude_code_run_gets_the_window_headless_and_in_its_term
     env = Agent(run(tmp_path, "claude-code", daemon_env)).env()
     assert env[AUTO_COMPACT] == window and env["EVO_RUN_ID"] == "7"
     scratch = tmp_path / "worker" / "runs" / "7" / "tmp"
-    assert env["TMPDIR"] == env["TMP"] == env["TEMP"] == str(scratch) and scratch.is_dir()  # what the cleanup deletes
+    assert env["TMPDIR"] == env["TMP"] == env["TEMP"] == str(scratch) and scratch.is_dir()
     (tmp_path / "worktree").mkdir()
     context = RunContext(run={"id": 7}, worktree=tmp_path / "worktree", prompt="Do the step.", env=env)
     assert ClaudeCodeTui(context, None).environment()[AUTO_COMPACT] == window

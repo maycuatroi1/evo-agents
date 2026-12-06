@@ -1,14 +1,3 @@
-"""The account a member picks by hand for a run (``evo_agents.hub.server.runs.service.accounts``): ``account`` on a
-dispatch of steps, a plan run and an author run, and on a rerun.
-
-The checks the claude-account-rotation plan names for its second step, on accounts of the dispatcher's in the account
-pool of the run's agent (plan agent-dedicated-pools): the run takes the account picked and keeps it, the pick moves no
-rotation, a rerun keeps the account picked for the run it reruns unless it names another one or asks the rules; a name
-that is no env secret of the dispatcher's is 404, one not bound to the project, bound only to some workers (a dispatch
-pins no worker any more), paused or past its end is 422 saying why, and nothing is dispatched; audit rows name the
-account by its secret's id. A body without ``account`` dispatches as before (``test_accounts_api``,
-``test_credentials_api``)."""
-
 from datetime import timedelta
 
 import pytest
@@ -58,7 +47,6 @@ def dispatch(client, headers, repo: str, **extra):
 
 
 def dispatched(client, headers, repo: str, worker: dict, **extra) -> int:
-    """A run of the step on ``repo``, claimed by ``worker`` (a node of the pool of the project's default agent)."""
     response = dispatch(client, headers, repo, **extra)
     assert response.status_code == 201, response.text
     run_id = response.json()[0]["id"]
@@ -87,9 +75,6 @@ def all_runs(db) -> int:
     return count_runs(db)[0][0]
 
 
-# Dispatching with an account
-
-
 def test_a_dispatch_with_an_account_takes_it_keeps_it_and_moves_no_rotation(client, hub, hub_db):
     three(client, hub["owner"])
     worker = worker_of(client, hub["owner"], "mac-mini")
@@ -99,11 +84,9 @@ def test_a_dispatch_with_an_account_takes_it_keeps_it_and_moves_no_rotation(clie
     assert give_back(client, worker["headers"], run_id).status_code == 200
     assert account_of(client, worker, run_id) == "claude-b"
     assert taken_how(hub_db, run_id) == [(VAR, "claude-b", "manual")]
-    # the audit row names the account by its secret's id, never its name
     target = audit_rows(hub_db, "run.dispatch")[-1][0]
     assert target.endswith(f" account=secret:{secret_ids(hub_db, 'claude-b')}") and "claude-b" not in target
     ended(client, worker, run_id)
-    # a run picked by hand moved no turn: the rules still start at the first account
     assert consecutive(client, hub["owner"], worker, 2) == ["claude-a", "claude-b"]
 
 
@@ -167,7 +150,7 @@ def test_an_account_dispatch_refuses_a_name_that_is_not_the_dispatchers_env_secr
         assert f"you have no env secret named {name}" in response.json()["message"]
     refusals = {
         "unbound": f"account unbound is not bound to project {PROJECT}",
-        "box-only": "on worker box only, and the run is not pinned to a worker",  # the hub places it: never pinned
+        "box-only": "on worker box only, and the run is not pinned to a worker",
         "stale": "account stale ended at",
         "claude-c": "account claude-c is paused",
     }
@@ -198,7 +181,6 @@ def test_an_oauth_account_with_a_lapsed_access_token_is_pickable_and_a_candidate
 
     response = dispatch(client, hub["owner"], "evo-agents", account="token-old")
     assert response.status_code == 422 and "account token-old ended at" in response.json()["message"]
-    # the pick is accepted; its tokens are fake here, so the lease itself is covered by test_account_oauth_refresh
     run_id = dispatched(client, hub["owner"], "evo-agents", desk, account="oauth-old")
     ended(client, desk, run_id)
     path = f"/v1/projects/{PROJECT}/runs/{run_id}/rerun-candidates"
@@ -207,9 +189,6 @@ def test_an_oauth_account_with_a_lapsed_access_token_is_pickable_and_a_candidate
     assert states["oauth-old"] == "ready" and states["token-old"] == "expired"
     (candidate,) = (w for w in answer["workers"] if w["worker"] == "desk")
     assert "oauth-old" in candidate["accounts"] and "token-old" not in candidate["accounts"]
-
-
-# Rerunning
 
 
 def test_a_rerun_keeps_the_account_picked_for_the_run_unless_it_names_another_or_asks_the_rules(client, hub, hub_db):
@@ -231,10 +210,9 @@ def test_a_rerun_keeps_the_account_picked_for_the_run_unless_it_names_another_or
 
     by_rule = rerun_claimed(client, hub["owner"], worker, other, {"account_by_rule": True})
     assert account_of(client, worker, by_rule) == "claude-a"
-    assert taken_how(hub_db, by_rule) == [(VAR, "claude-a", "worker")]  # the pool's accounts are on every node
+    assert taken_how(hub_db, by_rule) == [(VAR, "claude-a", "worker")]
     ended(client, worker, by_rule)
 
-    # a run whose account the rules picked is rerun with the rules again
     again = rerun_claimed(client, hub["owner"], worker, by_rule)
     assert taken_how(hub_db, again) == []
     assert account_of(client, worker, again) == "claude-b"
@@ -258,7 +236,6 @@ def test_a_rerun_says_why_when_its_account_cannot_go_and_refuses_both_choices(cl
     detail = response.json()["message"]
     assert f"run {first} took its account for {VAR} by hand" in detail and "account claude-c is paused" in detail
     assert all_runs(hub_db) == before
-    # asking the rules, it goes
     rerun_claimed(client, hub["owner"], worker, first, {"account_by_rule": True})
 
 

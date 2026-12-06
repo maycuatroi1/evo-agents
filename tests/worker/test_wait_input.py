@@ -1,5 +1,3 @@
-"""What `evo-agents worker wait` and `worker ask --wait-option` read and send (``agent_input``, ``worker.cli``)."""
-
 import asyncio
 import json
 import types
@@ -48,7 +46,7 @@ def agent(tmp_path, monkeypatch):
     home = WorkerHome(tmp_path / "worker")
     home.run_dir(RUN).mkdir(parents=True)
     found = types.SimpleNamespace(home=home, run_id=RUN, record={"kind": "plan"})
-    for name in ("home", "run_id", "record"):  # the run the commands act for, as the context reads it
+    for name in ("home", "run_id", "record"):
         monkeypatch.setattr(AgentRunContext, name, getattr(found, name))
     return found
 
@@ -147,7 +145,7 @@ def test_ask_sends_the_recommended_reason_reversible_undo_and_evidence(agent, mo
     assert {key: body[key] for key in ("recommended", "recommended_reason", "reversible", "undo", "evidence")} == {
         "recommended": "yes",
         "recommended_reason": "The baseline W44 was approved on the canvas.",
-        "reversible": True,  # --undo says it can be undone
+        "reversible": True,
         "undo": "Reopen the baseline.",
         "evidence": ["run:12", "P-3/E-2", "code:fleet:api/db.py:9"],
     }

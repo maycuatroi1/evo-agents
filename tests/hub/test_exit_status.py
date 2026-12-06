@@ -1,8 +1,3 @@
-"""The exit status of evo-agents when a command fails (``evo_agents.hub.client.exit_status``, docs/hub.md "Exit
-status"): 2 for a wrong command line, as argparse exits, with the words evo-cli reads to tell an evo-agents too old for
-the command it ran; 69 when the hub or the network could not be reached; 75 when the hub answered 5xx or 429; 1 for any
-other failure. A hub on 127.0.0.1 answers each status the test sets; no Postgres."""
-
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -42,7 +37,6 @@ class _Answers(BaseHTTPRequestHandler):
 
 @pytest.fixture
 def hub_answering():
-    """A hub on 127.0.0.1 that answers every GET with the status set on the returned handler class."""
     handler = type("Answers", (_Answers,), {})
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -97,18 +91,16 @@ def test_exit_status_of_a_hub_command_says_why_it_failed(home, hub_answering, ca
         assert out == "" and err.startswith("error: ") and err.count("\n") == 1
         assert "evo_test_token" not in err
 
-    signed_in(home, f"http://127.0.0.1:{pg.free_port()}")  # nothing listens there
+    signed_in(home, f"http://127.0.0.1:{pg.free_port()}")
     assert main(["hub", "whoami"]) == EXIT_UNAVAILABLE
     assert "cannot reach" in capsys.readouterr().err
 
     (home / ".evo" / "hub" / "token").unlink()
-    assert main(["hub", "whoami"]) == EXIT_FAILED  # not signed in: evo-cli reads "hub login" in it
+    assert main(["hub", "whoami"]) == EXIT_FAILED
     assert "hub login" in capsys.readouterr().err
 
 
 def test_exit_status_of_a_wrong_command_line_is_2_with_the_words_evo_cli_reads(home, capsys):
-    """evo-cli (evo_cli/commands/harness/_hub.py) reads status 2 with "invalid choice" or "unrecognized arguments" as an
-    evo-agents too old for the command it ran: both stay argparse's."""
     for argv, words in (
         (["hub", "no-such-command"], "invalid choice"),
         (["hub", "whoami", "--no-such-option"], "unrecognized arguments"),
@@ -120,8 +112,6 @@ def test_exit_status_of_a_wrong_command_line_is_2_with_the_words_evo_cli_reads(h
 
 
 def test_exit_status_of_the_hub_client_is_read_from_the_error_the_request_raised():
-    """A request the network refuses raises ``Unreachable``, and a 5xx a HubError with its status: the two the exit
-    status reads."""
     hub = client.Hub(f"http://127.0.0.1:{pg.free_port()}", "evo_test_token")
     with pytest.raises(Unreachable) as refused:
         hub.call("GET", "/v1/auth/whoami")

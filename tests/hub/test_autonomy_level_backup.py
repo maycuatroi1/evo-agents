@@ -1,11 +1,3 @@
-"""What the worker tells the hub of a run's autonomy (``evo_agents.hub.server.autonomy.routes.worker``), as criteria a8 and a9
-of plan autonomy-levels name it: ``evo-agents worker backup`` records a backup as a ``system`` event of the run and the
-audit row ``autonomy.backup``, a time in the future refused; the hook of autonomy asks the hub about a command of a
-class in notify, which tells the principal (the notice ``autonomy``, audited ``autonomy.notified``) and answers the mode
-now, and about one in ask, which it lets through only after a decision of the run, of the class's category, answered.
-Both take the token of the worker that claimed the run alone. The card the claim gives names what set each class's
-mode (``sources``). The projects and people are fictional."""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -39,7 +31,6 @@ OPTIONS = [{"key": "drop", "label": "Drop the table"}, {"key": "keep", "label": 
 
 
 def plan_run(client, headers, worker: dict) -> tuple[int, dict]:
-    """A plan run claimed by ``worker``, a node of the pool of the project's default agent, and its claim."""
     response = client.post(f"/v1/projects/{PROJECT}/plan-runs", json={"plan_id": PLAN}, headers=headers)
     assert response.status_code == 201, response.text
     run = claim(client, worker)

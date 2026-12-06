@@ -1,15 +1,3 @@
-"""The worker on duty keeps a project's graph fresh (``evo_agents.worker.kg_sync``), in this process against an
-in-memory hub of the kg routes whose merged state is a corpus, as the hub's build merges the runs it ingested: real git
-repos, a member's laptop syncing and pushing through the member routes, the worker through its own.
-
-Checked: the worker reads knowledge.yaml at the harness's origin, syncs only the git sources whose ref is
-origin/<branch>, fetching first, and names the others skipped; it pushes nothing when nothing changed; laptop and
-worker pushing one source in turn, the laptop once from a stale clone, leave the hub with the files of the newest
-commit and nothing of an older one, each run working its removals out from the items the hub holds; a sync that
-fails, a fetch that fails, a refused hub and a missing checkout show in the report the heartbeat carries, which the
-hub's model takes; the daemon says the feature, looks at a project the heartbeat answer names, sends what it found, and
-does neither with EVO_WORKER_KG_SYNC=off."""
-
 from __future__ import annotations
 
 import json
@@ -93,8 +81,6 @@ def git(repo: Path, *args: str, when: str = T[0]) -> str:
 
 
 class Upstream:
-    """A repo on 'origin': a bare repository, and the seed it is pushed from."""
-
     def __init__(self, tmp: Path, name: str, files: dict[str, str]):
         self.origin = tmp / "origins" / f"{name}.git"
         self.seed = tmp / "seeds" / name
@@ -125,7 +111,6 @@ class Upstream:
         return dest
 
     def files(self) -> dict[str, str]:
-        """``app:file:<path>`` -> the blob sha of every file at the head of main."""
         found = {}
         for line in git(self.seed, "ls-tree", "-r", "HEAD").splitlines():
             meta, path = line.split("\t", 1)
@@ -134,8 +119,6 @@ class Upstream:
 
 
 class Stage:
-    """The app's origin and the harness's, a laptop with its clones, the worker with its checkouts, and the hub."""
-
     def __init__(self, tmp: Path, monkeypatch):
         self.app = Upstream(tmp, "app", {"a.md": "# A\n\none\n", "b.md": "# B\n\none\n", "c.md": "# C\n\none\n"})
         self.harness = Upstream(tmp, "harness", {"harness.yaml": HARNESS, "knowledge.yaml": KNOWLEDGE})
@@ -200,24 +183,24 @@ def test_kg_sync_reads_knowledge_yaml_at_origin_not_the_checkouts_working_tree(s
 
 
 def test_kg_sync_interleaved_pushes_of_laptop_and_worker_leave_the_newest_commit_alone(stage):
-    stage.laptop_push()  # C1 from the laptop
+    stage.laptop_push()
     assert stage.hub.files() == stage.app.files()
 
-    stage.app.commit({"a.md": "# A\n\ntwo\n", "b.md": None, "d.md": "# D\n\none\n"}, T[1])  # C2
+    stage.app.commit({"a.md": "# A\n\ntwo\n", "b.md": None, "d.md": "# D\n\none\n"}, T[1])
     stage.look()
     assert stage.hub.files() == stage.app.files(), "b, which only the laptop's run named, is gone from the hub too"
     c2 = stage.app.files()
 
-    git(stage.laptop_app, "remote", "set-url", "origin", str(stage.app.origin) + "-gone")  # the laptop goes offline
-    stale = stage.laptop_push(force=True)  # it reads its clone's origin/main, still C1, and pushes it
+    git(stage.laptop_app, "remote", "set-url", "origin", str(stage.app.origin) + "-gone")
+    stale = stage.laptop_push(force=True)
     assert any("fetch failed" in warning for warning in stale.warnings)
     assert "app:file:b.md" in stage.hub.files(), "the stale run brings b back for now"
     state = stage.look()
     assert state.sources["app"].pushed == 1, "the newest run on the hub read C1: the worker reads C2 again"
     assert stage.hub.files() == c2, "the hub holds C2 and nothing of C1"
 
-    git(stage.laptop_app, "remote", "set-url", "origin", str(stage.app.origin))  # back online
-    stage.app.commit({"c.md": "# C\n\ntwo\n", "d.md": None}, T[2])  # C3 drops d, which only the worker's runs named
+    git(stage.laptop_app, "remote", "set-url", "origin", str(stage.app.origin))
+    stage.app.commit({"c.md": "# C\n\ntwo\n", "d.md": None}, T[2])
     stage.laptop_push()
     assert stage.hub.files() == stage.app.files(), "the laptop never read d, but the hub's items name it: it goes"
     stage.look()
@@ -260,12 +243,12 @@ def test_kg_sync_skips_a_source_with_runs_no_build_read_yet_since_the_worker_may
     assert state.sources["app"].status == "skipped" and "2 run(s) of source app" in state.sources["app"].error
     assert stage.hub.builds == 0 and stage.hub.pushes() == 0
 
-    stage.hub.unread = 0  # a member's build read them
+    stage.hub.unread = 0
     assert stage.look().sources["app"].status == "ok" and stage.hub.pushes() == 1
 
 
 def test_kg_sync_clones_a_repo_without_checkout_from_its_https_origin_once(stage, monkeypatch):
-    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")  # the https origin of harness.yaml, served by the bare repo
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
     monkeypatch.setenv("GIT_CONFIG_KEY_0", f"url.{stage.app.origin.as_uri()}.insteadOf")
     monkeypatch.setenv("GIT_CONFIG_VALUE_0", ORIGIN)
     clones = []
@@ -318,18 +301,14 @@ def test_kg_sync_errors_are_cut_and_masked():
 
 
 def test_kg_sync_skips_sibling_subharness_without_knowledge_or_with_broken_remote(stage, tmp_path):
-    """A sibling checkout with its own harness.yaml (sorted before the real harness, lacking knowledge.yaml or failing
-    fetch) must not stop write_view from finding the project's real harness checkout."""
     sub = Upstream(tmp_path, "aaa-course", {"harness.yaml": "name: aaa-course\nrepos: []\n"})
     sub_clone = sub.clone(tmp_path / "worker" / "ws" / "aaa-course")
     stage.checkouts["aaa-course"] = sub_clone
 
-    # 1. Sibling sub-harness fetches cleanly, has harness.yaml, lacks knowledge.yaml
     state = stage.look()
     assert state.error is None, state.error
     assert state.sources["app"].status == "ok"
 
-    # 2. Even when the real harness's local hint is absent and the sibling's remote is unreachable, fallback reaches the real harness
     (stage.checkouts["harness"] / "harness.yaml").write_text("name: unrelated\n", encoding="utf-8")
     (stage.checkouts["harness"] / "knowledge.yaml").write_text("project: unrelated\n", encoding="utf-8")
     git(sub_clone, "remote", "set-url", "origin", str(sub.origin) + "-gone")
@@ -337,13 +316,10 @@ def test_kg_sync_skips_sibling_subharness_without_knowledge_or_with_broken_remot
     assert state.error is None, state.error
     assert state.sources["app"].status == "ok"
 
-    # 3. When the real harness's own fetch fails and nothing resolves the project, GitProblem still surfaces
     git(stage.checkouts["harness"], "remote", "set-url", "origin", str(stage.harness.origin) + "-gone")
     broken = stage.look()
     assert broken.error is not None and "git fetch failed" in broken.error
 
-
-# The daemon
 
 aiohttp = pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak[worker]")
 from tests.worker.test_plan_runs import machine  # noqa: E402, F401 (a fixture)

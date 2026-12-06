@@ -1,12 +1,3 @@
-"""The model of the night's history run (``evo_agents.hub.curator.history``) and the excerpts its model reads
-(``evo_agents.hub.sessions.excerpts``), without Postgres.
-
-Step 4 of plan history-driven-curator, criterion a3 (its part with a model): the cap of the charter and its default
-below the night's budget, the cheapest model of the reviewer's runtime, a facet's fields within their bounds and the 14
-failure modes of MAST, the answer read from the end of the agent's message, a long transcript cut around its errors and
-corrections instead of handed whole, the groups of facets made without any embedding, named and joined by the model,
-and only a cluster of 3 sessions or more shown."""
-
 from __future__ import annotations
 
 import json
@@ -26,9 +17,6 @@ FACET = {
     "failure_modes": ["FM-3.2"],
     "corrections": ["không, đừng dùng sleep"],
 }
-
-
-# The charter's cap and the model
 
 
 def test_the_cap_of_a_charter_defaults_below_the_nights_budget_and_0_runs_none():
@@ -64,9 +52,6 @@ def test_an_item_is_named_as_evidence_names_it():
     for text in ("run:x", "session:", "commit:1", "session:a b", "run:0"):
         with pytest.raises(ValueError):
             history.parse_item(text)
-
-
-# The facets
 
 
 def test_the_mast_taxonomy_has_its_14_failure_modes_in_three_categories():
@@ -123,9 +108,6 @@ def test_the_prompt_says_the_excerpts_are_data_and_lists_every_mode_and_item():
     assert all(code in prompt for code in history.MAST)
     assert "## Item session:s1 (Claude Code session, 40 lines, cut around its errors and corrections)" in prompt
     assert prompt.endswith("L1 user: go\n")
-
-
-# The clusters
 
 
 def row(key: str, sessions: int, members: list[int], examples: list[tuple[str, str]], **extra) -> dict:
@@ -189,9 +171,6 @@ def test_a_name_joins_only_a_group_the_hub_knows():
     prompt = history.naming_prompt("evo-agents", [{"key": "fix/FM-3.2", "sessions": 4, "samples": [FACET]}], [])
     assert "## Group fix/FM-3.2 (fix: no or incomplete verification, 4 sessions)" in prompt
     assert "Friction: the first test run failed" in prompt and "- none" in prompt
-
-
-# The excerpts
 
 
 def numbered(lines: list) -> list[tuple[int, object]]:

@@ -1,9 +1,3 @@
-"""The hub's own Install browser (``evo_agents.hub.server.browser.service.install.ask_for_queued``, on each pass of the reaper): a
-queued run dispatched with browser that no worker can take has its owner's nearest worker that lacks only Chromium,
-and whose daemon says browser_install, asked to install it; the run waits for that install (``queue_fit``) and the
-worker claims it once its heartbeat lists the feature browser. A worker whose last install ended without Chromium,
-one of another member and one of a daemon too old are not asked, and the diagnosis says what to do instead."""
-
 from __future__ import annotations
 
 import pytest
@@ -36,11 +30,10 @@ from tests.hub.test_runs import (  # noqa: F401  (fixtures)
 from tests.hub.test_workers import browser_install_of
 
 LACKS = "starts no browser, and the run asks for a Chromium of its own"
-CAN_INSTALL = [feature for feature in runs.WORKER_FEATURES if feature != runs.BROWSER]  # browser_install, no browser
+CAN_INSTALL = [feature for feature in runs.WORKER_FEATURES if feature != runs.BROWSER]
 
 
 def hub_asks(db) -> list[tuple]:
-    """The audit rows of an Install browser the hub opened itself: (target, project)."""
     a, p = tables.audit, tables.projects
     query = (
         select(a.c.target, p.c.name)
@@ -68,16 +61,16 @@ def test_a_browser_run_no_worker_can_take_has_the_hub_install_chromium_and_the_w
     assert requested_at is not None and ended_at is None
     assert hub_asks(hub_db) == [(f"worker:{lab['id']} name=lab owner={OWNER} run={run['id']}", PROJECT)]
     answer = candidates(client, hub["owner"], run["id"])
-    assert answer["diagnosis"] is None  # it waits for the install, which nobody has to do
+    assert answer["diagnosis"] is None
     found = by_name(answer)["lab"]
     assert found["fit"] and found["reasons"] == [
         f"{LACKS}: it installs the Chromium asked 0 min ago, and takes the run then"
     ]
-    assert claim(client, lab) is None  # no Chromium yet
+    assert claim(client, lab) is None
 
-    recover(client)  # the request is open: no second one
+    recover(client)
     assert len(hub_asks(hub_db)) == 1
-    answered = browser_beat(client, lab, REPORT, runs.WORKER_FEATURES)  # installed: its heartbeat lists browser
+    answered = browser_beat(client, lab, REPORT, runs.WORKER_FEATURES)
     assert answered.status_code == 200 and "browser_install" not in answered.json()
     assert browser_install_of(hub_db, lab["id"])[2] == "installed"
     assert claim(client, lab)["id"] == run["id"]

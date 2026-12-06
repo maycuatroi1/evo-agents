@@ -1,7 +1,3 @@
-"""The hub's HTTP surface: health with the schema revision, 503 with a JSON body when Postgres stops,
-liveness without the database, OpenAPI under /v1, JSON errors, the pool's life, and ``hub serve`` started
-for real with a DSN whose password must not reach its log."""
-
 import json
 import signal
 import subprocess
@@ -53,19 +49,19 @@ def test_health_reports_version_schema_and_db(client, tmp_path):
     body = response.json()
     assert set(body.pop("pools")) == {"api", "heartbeat"}
     built = {key: body.pop(key) for key in ("commit", "nightly", "behind_nightly", "behind_nightly_since")}
-    assert built == dict.fromkeys(built)  # no EVO_HUB_COMMIT, nightly unread: tests/hub/test_hub_behind.py
+    assert built == dict.fromkeys(built)
     assert body == {
         "status": "ok",
         "version": __version__,
         "schema": HEAD,
         "db": "ok",
         "heartbeat_db": "ok",
-        "r2": "unconfigured",  # without EVO_HUB_S3_*; tests/hub/test_blobs.py checks R2 itself
-        "gateway": "off",  # without EVO_HUB_GATEWAY_SECRET; tests/hub/test_gateway.py checks the gateway
-        "broker": "off",  # without EVO_HUB_BROKER_URL; tests/hub/test_event_bus.py checks the broker
-        "cache": "off",  # without EVO_HUB_REDIS_URL; tests/hub/test_cache.py checks Redis
+        "r2": "unconfigured",
+        "gateway": "off",
+        "broker": "off",
+        "cache": "off",
         "failed": [],
-        "reaper_last_pass_at": None,  # no job hub.recover_runs in a test database
+        "reaper_last_pass_at": None,
     }
     assert response.headers["cache-control"] == "no-store"
     assert (tmp_path / "cache").is_dir()
@@ -92,13 +88,13 @@ def test_health_is_503_with_a_json_body_while_postgres_is_down(client, hub_db):
             "broker": "off",
             "cache": "off",
             "failed": ["db", "heartbeat_db"],
-            "reaper_last_pass_at": None,  # no job hub.recover_runs in a test database
-            "commit": None,  # no EVO_HUB_COMMIT; nightly unread while Postgres is down
+            "reaper_last_pass_at": None,
+            "commit": None,
             "nightly": None,
             "behind_nightly": None,
             "behind_nightly_since": None,
         }
-        live = client.get("/v1/health/live")  # the container stays up while the database is away
+        live = client.get("/v1/health/live")
         assert live.status_code == 200 and live.json() == {"status": "ok"}
     finally:
         pg.set_reachable(hub_db, True)
@@ -128,7 +124,7 @@ def test_errors_are_json_and_never_a_traceback(app, hub_db):
     with TestClient(app, raise_server_exceptions=False) as client:
         signed_in = {"Authorization": f"Bearer {live.insert_token(hub_db, 'octo')}"}
         anonymous = client.get("/v1/nothing-here", headers={"X-Request-ID": "req-122"})
-        assert anonymous.status_code == 401 and is_json(anonymous)  # /v1 fails closed, routed or not
+        assert anonymous.status_code == 401 and is_json(anonymous)
         assert anonymous.json()["request_id"] == "req-122" and anonymous.headers["x-request-id"] == "req-122"
 
         missing = client.get("/v1/nothing-here", headers={"X-Request-ID": "req-123", **signed_in})
@@ -174,11 +170,6 @@ SERVE_TRIES = 3
 
 
 def serve_on_a_port_of_its_own(env: dict, tmp_path) -> tuple[subprocess.Popen, int, list]:
-    """``hub serve`` started, the port it listens on, and the files of the stderr of each try, this one's last.
-    pg.free_port gives the port back, and hub serve binds it only after its migrations: in between, another test's hub
-    can take it and answer a health check in this one's place. So a try counts once its own process says it runs on
-    the port, and the next try takes a new port when the process exited because another one had it, as
-    ``Hub.start_api`` of tests/worker/test_end_to_end.py does."""
     tries = []
     for attempt in range(SERVE_TRIES):
         port = pg.free_port()
@@ -217,8 +208,8 @@ def test_serve_logs_json_without_the_dsn_password(hub_db, tmp_path):
             proc.kill()
             proc.wait()
     stderr = tries[-1].read_text(encoding="utf-8")
-    assert proc.returncode in (0, -signal.SIGTERM), stderr  # uvicorn re-raises the signal once it has shut down
-    for log in tries:  # a try that found its port taken logged too: as JSON, and without the password
+    assert proc.returncode in (0, -signal.SIGTERM), stderr
+    for log in tries:
         assert hub_db.password not in log.read_text(encoding="utf-8")
         pg.log_lines(log.read_text(encoding="utf-8"))
     lines = pg.log_lines(stderr)
@@ -227,7 +218,6 @@ def test_serve_logs_json_without_the_dsn_password(hub_db, tmp_path):
     assert starting["version"] == __version__
     messages = [line["msg"] for line in lines]
     assert "hub ready" in messages and "hub stopped, connection pool closed" in messages
-    # the first try migrated the empty database; a later one, if any, found it at the head already
     assert "migrations applied" in [line["msg"] for line in pg.log_lines(tries[0].read_text(encoding="utf-8"))]
 
 

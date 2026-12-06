@@ -1,11 +1,3 @@
-"""The author run as ``evo_agents.hub.author`` models it, without Postgres: the request and runtime it takes, its
-title, the name of the harness's checkout, and the prompt the hub hands its agent.
-
-The checks step 1 of the hub-plan-authoring plan names on the prompt: it tells the agent to use create-exec-plan in
-its mode for an author run (EVO_RUN_KIND=author) and where the worker wrote the hub's version of the skill, forbids
-`evo-agents hub plan` and any interactive question tool, says the run commits and pushes nothing, and carries the
-member's request whole."""
-
 from evo_agents.hub import author
 from evo_agents.hub.autonomy.card import DECISION_CATEGORIES
 from evo_agents.hub.runs import core as runs
@@ -15,7 +7,7 @@ def test_an_author_request_is_1_to_16_kib_of_utf8():
     assert author.request_problem("Plan a wait helper.") is None
     assert author.request_problem("x" * author.MAX_REQUEST_BYTES) is None
     assert "is empty" in author.request_problem("  \n ")
-    over = "é" * (author.MAX_REQUEST_BYTES // 2 + 1)  # fewer characters than the limit, more bytes
+    over = "é" * (author.MAX_REQUEST_BYTES // 2 + 1)
     assert len(over) < author.MAX_REQUEST_BYTES
     assert author.request_problem(over) == (
         f"the request is {len(over.encode())} bytes of UTF-8, over the 16384 an author run takes"

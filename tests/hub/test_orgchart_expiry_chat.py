@@ -1,8 +1,3 @@
-"""Seats that end, in chats (plan org-chart, criterion a5): a person whose primary seat ended is at A0, and the @ of an
-agent in their message hands no work: the hub answers in the thread why, naming the unit and the day; their message
-is still stored and read, and a person whose seat is live gets their run as before
-(``evo_agents.hub.server.chats.service.runs.hand_work``)."""
-
 from __future__ import annotations
 
 import pytest
@@ -49,7 +44,6 @@ def test_orgchart_expiry_a_mention_by_a_person_whose_primary_seat_ended_hands_no
     answer = thread(client, hub["owner"], chat["id"], mention["id"])[-1]
     assert (answer["author"]["kind"], answer["body"]) == ("hub", refusal)
 
-    # someone-else, whose seat is live, gets their run
     theirs = sent(client, hub["other"], chat["id"], "@reviewer then you take it")
     ((run_id, state, _, _, _),) = chat_runs_of(hub_db)
     assert [(m["run_id"], m["refusal"]) for m in theirs["mentions"]] == [(run_id, None)] and state == "queued"

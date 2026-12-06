@@ -1,14 +1,3 @@
-"""The opportunities of a project (plan opportunity-intake, criterion a1; ``evo_agents.hub.opportunities``,
-``evo_agents.hub.server.opportunities``, ``evo_agents.hub.cli.opportunity``, ``evo_agents.hub.kg.sources.opportunities``):
-an opportunity has a statement, who benefits, the leverage, a window, the problems it answers, a metric, a rank, an
-owner and a status (open, captured, missed, dropped, the last three with a reason); its code O-<number> is unique in the
-project and never given again; a writer writes it whole as its next revision (409 on a stale ``if_revision``) and
-closes it, a reader reads it, a member without a grant gets 404; an answer that names a problem of another project
-needs a writer grant there, and a reader without one sees only a count. The evidence is
-``tests.hub.test_opportunity_evidence``'s.
-
-The model runs without Postgres; everything that needs the hub skips without EVO_HUB_TEST_DSN."""
-
 from __future__ import annotations
 
 import pytest
@@ -91,7 +80,7 @@ def test_opportunities_are_written_by_a_writer_as_revisions_kept_closed_audited_
     assert _put(hub, "reader", "O-1", DEPOT).status_code == 403
     for bad in ({**DEPOT, "statement": " "}, {k: v for k, v in DEPOT.items() if k != "leverage"}, {**DEPOT, "rank": 0}):
         assert _put(hub, "owner", "O-1", bad).status_code == 422, bad
-    assert _put(hub, "owner", "O-2", DEPOT).status_code == 422  # a new opportunity takes the next code, O-1
+    assert _put(hub, "owner", "O-2", DEPOT).status_code == 422
     first = _put(
         hub,
         "owner",
@@ -120,7 +109,6 @@ def test_opportunities_are_written_by_a_writer_as_revisions_kept_closed_audited_
     assert _put(hub, "owner", "O-1", {**DEPOT, "leverage": "a pilot is promised", "if_revision": 0}).status_code == 409
     other = _put(hub, "owner", "O-2", {**DEPOT, "statement": "Rent the scanner out", "if_revision": 0}).json()
     assert (other["code"], other["rank"]) == ("O-2", 2)
-    # a closed opportunity keeps its code; it needs a reason and is not deleted
     assert _close(hub, "reader", "O-1", {"status": "captured", "reason": "signed"}).status_code == 403
     assert _close(hub, "owner", "O-1", {"status": "open", "reason": "x"}).status_code == 422
     closed = _close(hub, "owner", "O-1", {"status": "captured", "reason": "  the depot  signed ", "if_revision": 2})
@@ -142,7 +130,6 @@ def test_opportunities_are_written_by_a_writer_as_revisions_kept_closed_audited_
     reopened = _put(hub, "owner", "O-1", {**DEPOT, "leverage": "a pilot is promised", "if_revision": 3}).json()
     assert (reopened["status"], reopened["close_reason"], reopened["revision"]) == ("open", None, 4)
     assert hub.client.get(f"/v1/projects/{PROJECT}/opportunities/O-9", headers=hub.headers["reader"]).status_code == 404
-    # the hub admin without a grant reads nothing; a stranger gets 404 as for the project
     refused = hub.client.get(f"/v1/projects/{PROJECT}/opportunities", headers=hub.headers["admin"])
     assert refused.status_code == 403
     rows = audit_rows(hub_db, "opportunity")
@@ -166,29 +153,23 @@ def test_opportunity_answers_need_a_writer_grant_on_another_project_and_a_reader
     assert stored.status_code == 200, stored.text
     there = hub.client.put(f"/v1/projects/{LUMEN}/problems/P-1", json=NIGHT, headers=hub.headers["owner"])
     assert there.status_code == 200, there.text
-    # a problem that is not there, a code that is not one, too many codes
     for answers in (["P-7"], [f"{LUMEN}/P-9"], ["lumen-x/P-1"], [f"P-{n}" for n in range(1, 22)]):
         refused = _put(hub, "owner", "O-1", {**DEPOT, "answers": answers})
         assert refused.status_code == 422, (answers, refused.text)
     assert "P-7" in _put(hub, "owner", "O-1", {**DEPOT, "answers": ["P-7"]}).json()["message"]
-    # alice holds no grant on lumen: 422 naming the code
     denied = _put(hub, "alice", "O-1", {**DEPOT, "answers": ["P-1", f"{LUMEN}/P-1"]})
     assert denied.status_code == 422 and f"{LUMEN}/P-1" in denied.json()["message"], denied.text
-    # the reader of lumen has a grant but not a writer one
     assert _put(hub, "reader", "O-1", {**DEPOT, "answers": [f"{LUMEN}/P-1"]}).status_code == 403
     made = _put(hub, "owner", "O-1", {**DEPOT, "answers": ["P-1", f"{LUMEN}/P-1"]})
     assert made.status_code == 200, made.text
     assert (made.json()["answers"], made.json()["hidden_answers"]) == (["P-1", f"{LUMEN}/P-1"], 0)
-    # the reader of northwind holds a reader grant on lumen: sees it; alice holds none: sees a count alone
     assert _get(hub, "reader", "/O-1")["answers"] == ["P-1", f"{LUMEN}/P-1"]
     seen = _get(hub, "alice", "/O-1")
     assert (seen["answers"], seen["hidden_answers"]) == (["P-1"], 1)
     assert "lumen" not in str(_get(hub, "alice")) and _get(hub, "alice")[0]["hidden_answers"] == 1
-    # a writer who cannot see the hidden answer keeps it when they write another field
     kept = _put(hub, "alice", "O-1", {**DEPOT, "answers": ["P-1"], "rank": 1, "leverage": "new"}).json()
     assert (kept["answers"], kept["hidden_answers"], kept["revision"]) == (["P-1"], 1, 2)
     assert _get(hub, "owner", "/O-1")["answers"] == ["P-1", f"{LUMEN}/P-1"]
-    # a dropped problem is not answered again, but a held answer may stay
     dropped = hub.client.post(
         f"/v1/projects/{PROJECT}/problems/P-1/close",
         json={"status": "dropped", "reason": "gone"},
@@ -198,7 +179,7 @@ def test_opportunity_answers_need_a_writer_grant_on_another_project_and_a_reader
     assert _put(hub, "owner", "O-2", {**DEPOT, "answers": ["P-1"], "if_revision": 0}).status_code == 422
     assert _put(hub, "owner", "O-1", {**DEPOT, "answers": ["P-1", f"{LUMEN}/P-1"], "rank": 2}).status_code == 200
     twice = _put(hub, "owner", "O-1", {**DEPOT, "answers": [f"{LUMEN}/P-1", f"{LUMEN}/P-1"]}).json()
-    assert twice["answers"] == [f"{LUMEN}/P-1"]  # the same problem twice is one answer
+    assert twice["answers"] == [f"{LUMEN}/P-1"]
 
 
 @needs_pg
@@ -228,13 +209,13 @@ def test_opportunity_commands_write_show_list_and_close_from_the_command_line(
         )
         assert_json_keys("hub opportunity set", as_json(made))
         assert run("reader", "set", "--statement", "x", *texts).code == 1
-        assert run("owner", "set", "--statement", "x", *texts, "--answers", "P-4").code == 1  # no such problem
+        assert run("owner", "set", "--statement", "x", *texts, "--answers", "P-4").code == 1
         again = ok(run("alice", "set", "O-1", "--rank", "1", "--note", "same", "--if-revision", "1", "--json"))
         assert as_json(again)["changed"] is False
         assert "O-1" in ok(run("reader", "list")).out
         assert_json_keys("hub opportunity list", as_json(run("reader", "list", "--json")))
         shown = ok(run("reader", "show", "O-1")).out
-        assert "Sell the scanner" in shown and "Evidence:" not in shown  # no line yet
+        assert "Sell the scanner" in shown and "Evidence:" not in shown
         assert_json_keys("hub opportunity show", as_json(run("reader", "show", "O-1", "--json")))
         done = ok(run("owner", "close", "O-1", "--status", "missed", "--reason", "the fair passed", "--json"))
         assert as_json(done)["status"] == "missed"

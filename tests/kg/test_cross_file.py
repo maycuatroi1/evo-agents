@@ -1,8 +1,3 @@
-"""Calls across files: an edge from the calling symbol to the called one when the caller's file names it
-(an import, a require or source line, a package the language puts in scope), and none on a shared name
-alone. One two-file fixture per language the connectors mark as code; a language the coverage table
-marks ``no`` must get no cross-file edge, and its row must say why."""
-
 import pytest
 
 from evo_agents.kg.connectors._files import LANGUAGE_BY_SUFFIX
@@ -14,8 +9,6 @@ from evo_agents.kg.sync import sync_project
 from tests.kg.built import build, rows_of
 from tests.kg.projects import commit, git, write
 
-# language -> (files, calls that must be edges, calls that must not). A call is (caller, callee) as
-# "<path>::<qualname>"; each fixture's second file calls into the first.
 FIXTURES = {
     "python": (
         {
@@ -38,14 +31,14 @@ FIXTURES = {
             ("pyapp/b.py::absolute", "pyapp/a.py::helper"),
             ("pyapp/b.py::module_alias", "pyapp/a.py::other"),
             ("pyapp/b.py::relative", "pyapp/a.py::Repo"),
-            ("pyapp/b.py::relative", "pyapp/a.py::Repo.find"),  # a.Repo().find(): through what the call returns
+            ("pyapp/b.py::relative", "pyapp/a.py::Repo.find"),
             ("pyapp/b.py::local_import", "pyapp/a.py::other"),
         ],
         [("pyapp/b.py::no_evidence", "pyapp/a.py::other"), ("pyapp/b.py::shadowed", "pyapp/a.py::helper")],
     ),
     "typescript": (
         {
-            "ts/tsconfig.json": (  # JSON with a comment and trailing commas, as tsconfig allows
+            "ts/tsconfig.json": (
                 '{\n  // aliases\n  "compilerOptions": {"baseUrl": ".", "paths": {"@lib/*": ["src/*"]},},\n}\n'
             ),
             "ts/src/a.ts": (
@@ -110,7 +103,7 @@ FIXTURES = {
             "    public int noEvidence() { return Hidden.util(); }\n}\n",
         },
         [
-            ("java/com/acme/b/Caller.java::Caller.run", "java/com/acme/a/Helper.java::Helper"),  # new Helper()
+            ("java/com/acme/b/Caller.java::Caller.run", "java/com/acme/a/Helper.java::Helper"),
             ("java/com/acme/b/Caller.java::Caller.run", "java/com/acme/a/Helper.java::Helper.util"),
             ("java/com/acme/b/Caller.java::Caller.run", "java/com/acme/a/Helper.java::Helper.inst"),
         ],
@@ -141,7 +134,7 @@ FIXTURES = {
             "rb/b.rb": 'require_relative "a"\n\ndef entry\n  helper(1) + Util.other\nend\n',
         },
         [("rb/b.rb::entry", "rb/a.rb::helper"), ("rb/b.rb::entry", "rb/a.rb::Util.other")],
-        [("rb/a.rb::backwards", "rb/b.rb::entry")],  # a.rb loads nothing: b.rb's entry is not in its scope
+        [("rb/a.rb::backwards", "rb/b.rb::entry")],
     ),
     "php": (
         {
@@ -188,7 +181,7 @@ FIXTURES = {
             "sh/b.sh": '#!/bin/bash\nsource "$(dirname "$0")/a.sh"\n\nentry() {\n  helper 1\n}\n',
         },
         [("sh/b.sh::entry", "sh/a.sh::helper")],
-        [("sh/a.sh::backwards", "sh/b.sh::entry")],  # a.sh sources nothing
+        [("sh/a.sh::backwards", "sh/b.sh::entry")],
     ),
     "sql": (
         {
@@ -199,7 +192,6 @@ FIXTURES = {
         [("sql/b.sql::caller", "sql/a.sql::helper")],
     ),
 }
-# Python calls through a receiver whose class the file states, and receivers it does not state.
 PYTYPED_STORE = """from __future__ import annotations
 
 
@@ -364,7 +356,7 @@ TYPED = [
     ("Session.by_other", "Other.search"),
     ("Session.by_self_return", "Store.search"),
     ("by_constructor", "Store.search"),
-    ("by_constructor", "Store.__init__"),  # Store(...) runs Store.__init__
+    ("by_constructor", "Store.__init__"),
     ("by_classmethod", "Store.open"),
     ("by_classmethod", "Store.search"),
     ("by_parameter", "Store.search"),
@@ -376,18 +368,18 @@ TYPED = [
     ("by_chain", "Store.search"),
     ("inherited", "Base.ping"),
     ("by_alias", "Store.search"),
-    ("by_either", "Store.search"),  # two bindings, one class
+    ("by_either", "Store.search"),
     ("by_module_variable", "Store.search"),
     ("other_class", "Other.search"),
 ]
 UNTYPED = [
-    ("other_class", "Store.search"),  # the same method name on another class
+    ("other_class", "Store.search"),
     ("Session.by_other", "Store.search"),
-    ("untyped", "Store.search"),  # a parameter without an annotation
-    ("conflicting", "Store.search"),  # two bindings, two classes
+    ("untyped", "Store.search"),
+    ("conflicting", "Store.search"),
     ("conflicting", "Other.search"),
-    ("rebound", "Store.search"),  # a loop rebinds it
-    ("lambda_shadow", "Store.search"),  # the lambda's own parameter
+    ("rebound", "Store.search"),
+    ("lambda_shadow", "Store.search"),
 ]
 PYREACH_BASE = """from typing import Protocol
 
@@ -463,23 +455,21 @@ def build():
 def emit():
     return print_json({})
 """
-# What a call may run beyond the one method it names, and the call forms besides ``f()``: (caller, callee).
 REACHED = [
-    ("base.py::Shape.show", "base.py::Square.area"),  # self.area() may run a subclass's override
-    ("base.py::Shape.hooks", "base.py::Shape._on_done"),  # a method handed on as a callback
-    ("base.py::make", "base.py::_Hidden.__init__"),  # a class whose name starts with _
-    ("use.py::describe", "base.py::Shape.label"),  # a property read
+    ("base.py::Shape.show", "base.py::Square.area"),
+    ("base.py::Shape.hooks", "base.py::Shape._on_done"),
+    ("base.py::make", "base.py::_Hidden.__init__"),
+    ("use.py::describe", "base.py::Shape.label"),
     ("use.py::describe", "base.py::Shape.area"),
-    ("use.py::describe", "base.py::Square.area"),  # through a typed receiver, to the override too
-    ("use.py::run", "use.py::Plan.steps"),  # Plan defines every method of the protocol Kind
-    ("use.py::emit", "base.py::_print_json"),  # print_json = _print_json
+    ("use.py::describe", "base.py::Square.area"),
+    ("use.py::run", "use.py::Plan.steps"),
+    ("use.py::emit", "base.py::_print_json"),
 ]
 UNREACHED = [
-    ("base.py::Shape.show", "base.py::Other.area"),  # the same name in a class outside the chain
-    ("use.py::build", "base.py::Shape"),  # a read of a class is not a call of it
+    ("base.py::Shape.show", "base.py::Other.area"),
+    ("use.py::build", "base.py::Shape"),
     ("use.py::describe", "base.py::Other.area"),
 ]
-# Beyond the two-file fixtures: the scope a language gives without an import, and a Python src/ layout.
 EXTRAS = {
     "pyreach/__init__.py": "",
     "pyreach/base.py": PYREACH_BASE,
@@ -502,7 +492,6 @@ def sym(ref: str) -> str:
 
 @pytest.fixture(scope="module")
 def poly(tmp_path_factory):
-    """One build of a repo holding every fixture: the calls edges of its latest build, as (src, dst) -> status."""
     base = tmp_path_factory.mktemp("cross-file")
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv("EVO_KG_HOME", str(base / "kg-home"))
@@ -556,10 +545,9 @@ def test_cross_file_calls(lang, poly):
     if row.supported:
         assert expected and in_fixture == {(sym(c), sym(d)) for c, d in expected}
     else:
-        # The table says no, with the reason it measured; the build agrees: no edge leaves these files.
         assert row.note and not expected and not in_fixture
     if lang == "sql":
-        assert not any(s.startswith(sym("sql/")) for s in symbols)  # no grammar, no symbols
+        assert not any(s.startswith(sym("sql/")) for s in symbols)
 
 
 def test_cross_file_calls_in_the_same_package(poly):
@@ -572,7 +560,6 @@ def test_cross_file_calls_in_the_same_package(poly):
 
 
 def test_cross_file_calls_through_a_src_layout(poly):
-    # src/ is on sys.path: `from core.log import ...` names src/core/log.py, whose module path is src.core.log.
     calls, _ = poly
     assert calls.get((sym("pysrc/src/api/view.py::handler"), sym("pysrc/src/core/log.py::get_logger"))) == "resolved"
 
@@ -584,7 +571,6 @@ def test_python_calls_through_a_typed_receiver(poly):
         assert calls.get(edge) == "resolved", (caller, callee)
     for caller, callee in UNTYPED:
         assert (sym(f"pytyped/use.py::{caller}"), sym(f"pytyped/store.py::{callee}")) not in calls, (caller, callee)
-    # In the file itself: a classmethod's own class, a function's constructor call.
     assert calls.get((sym("pytyped/store.py::make_store"), sym("pytyped/store.py::Store.__init__"))) == "resolved"
 
 
@@ -619,7 +605,5 @@ def test_python_calls_are_counted_in_coverage_when_they_name_the_project(tmp_pat
     report = build(project)
     assert report.ok, report.errors
     (source,) = [s for s in report.coverage["sources"] if s.get("calls")]
-    # rank_results and search() of app/server.py resolve; s.missing names a module of the project that has no
-    # such function; json.dumps goes to a library the index does not hold and is not counted.
     assert (source["calls"], source["calls_resolved"], source["calls_unresolved"]) == (3, 2, 1)
     assert source["samples"]["calls_unresolved"] == ["module:app.search:missing"]

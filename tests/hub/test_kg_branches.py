@@ -1,13 +1,3 @@
-"""Draft branches of a project's graph (plan kg-centralized-on-hub, criterion a5): ``evo_agents.kg.branch_ops``,
-``evo_agents.hub.kg.store.branches``, the routes of ``evo_agents.hub.server.kg.routes.branches`` and ``evo-agents hub kg branch``.
-
-Checked without a database: an operation is checked and normalized, applying ones leaves the rows of main as they
-were, the edge id is the store's, the diff counts what changed, the CLI reads its operations from a file. With a test
-database (``EVO_HUB_TEST_DSN``): a writer opens a branch, applies operations, reads it with the kg tools and the web
-routes while main does not change, sees its diff and the ontology rules it breaks; a merge is refused with 409 when
-main changed what it changes or it adds a hard violation, merges otherwise and outlives the next build; a branch is
-dropped; a reader cannot write; the build a tool names is the hub's."""
-
 from __future__ import annotations
 
 import io
@@ -42,9 +32,6 @@ def _node(node_id: str, kind: str = "Document", name: str | None = None) -> dict
 
 def rows_of(*node_ids: str) -> StoreRows:
     return StoreRows("sha256:main", tuple(node_row(n, _node(n)) for n in node_ids), (), (), {}, TOP)
-
-
-# Without a database
 
 
 def test_the_edge_id_of_a_branch_is_the_store_s():
@@ -148,8 +135,8 @@ def test_a_writer_may_not_change_what_it_does_not_read_nor_lower_a_label():
         return branch_ops.write_refusal(main, rows, [*branch_ops.touched(fresh)[0]], frozenset(), ceiling)
 
     lowered = {"op": "node.put", "id": "doc:secret", "kind": "Document", "label": [0, 0]}
-    assert "above your grant" in refusal(lowered)  # a level-1 writer may not touch a level-3 node
-    assert "below" in refusal(lowered, (3, 0))  # nor may a level-3 writer lower it
+    assert "above your grant" in refusal(lowered)
+    assert "below" in refusal(lowered, (3, 0))
     raised = {"op": "node.put", "id": "doc:a", "kind": "Document", "label": [1, 0]}
     assert refusal(raised) is None
     assert "above your grant" in refusal({**raised, "id": "doc:new", "label": [3, 0]})
@@ -184,7 +171,7 @@ def test_a_merge_or_a_delete_may_not_move_or_take_away_an_edge_above_the_writer_
         assert branch_ops.write_refusal(main, rows, ids, frozenset(), (3, 0)) is None
     merged = branch_ops.apply(main, [branch_ops.normalize({"op": "decision", "kind": "merge", "src": "k", "dst": "g"})])
     (moved,) = merged.edges
-    assert edge_dict(moved)["label"][:2] == (3, 0)  # the moved edge keeps the label of what it holds
+    assert edge_dict(moved)["label"][:2] == (3, 0)
 
 
 def test_the_cli_reads_operations_from_a_file_or_stdin(tmp_path, monkeypatch):
@@ -198,8 +185,6 @@ def test_the_cli_reads_operations_from_a_file_or_stdin(tmp_path, monkeypatch):
     with pytest.raises(ValueError):
         kg_branches_cli.read_ops(str(path))
 
-
-# With a database
 
 needs_db = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 
@@ -280,13 +265,13 @@ def test_a_branch_is_read_apart_from_main_then_merged_and_outlives_the_next_buil
     assert merged.status_code == 200, merged.text
     assert merged.json()["nodes_added"] == 1
     assert "concept:mango" in {r[0] for r in read_back(hub.db, project_id(hub)).nodes}
-    assert hub.client.delete(_base("kiwi-draft"), headers=hub.alice).status_code == 409  # merged: a layer of main
+    assert hub.client.delete(_base("kiwi-draft"), headers=hub.alice).status_code == 409
 
     laptop.sync("docs", doc("guide", "How the kiwi app works, again.", rev="2"))
     assert push(hub, laptop).ok
     build(hub, caplog)
     main = read_back(hub.db, project_id(hub))
-    assert "concept:mango" in {r[0] for r in main.nodes}  # the merge outlived it
+    assert "concept:mango" in {r[0] for r in main.nodes}
     built, head = _row_and_head(hub)
     assert built == head, "the build's row names main's head"
     listed = hub.client.get(f"{_base()}?status=merged", headers=hub.carol).json()["branches"]
@@ -297,7 +282,7 @@ def test_a_branch_is_read_apart_from_main_then_merged_and_outlives_the_next_buil
 def test_a_build_of_nothing_new_after_merges_keeps_main_and_its_hash(hub, tmp_path, caplog):
     _built(hub, tmp_path, caplog, doc("guide", "How the kiwi app works."))
     guide = _guide(hub)
-    for name, node in (("mango", "concept:mango"), ("papaya", "concept:papaya")):  # two merges: their hashes chain
+    for name, node in (("mango", "concept:mango"), ("papaya", "concept:papaya")):
         assert _post(hub, _base(), {"name": name}).status_code == 201
         ops = [
             {"op": "node.put", "id": node, "kind": "Concept", "name": f"{name.title()} pipeline"},
@@ -330,7 +315,7 @@ def test_a_branch_merged_while_a_build_of_nothing_new_runs_stays_on_main(hub, tm
 
     def merging(self):
         built = original(self)
-        merged.append(_post(hub, f"{_base('late')}/merge"))  # after the build read main, before it keeps its graph
+        merged.append(_post(hub, f"{_base('late')}/merge"))
         return built
 
     monkeypatch.setattr(kg_build.HubBuild, "in_cache", merging)
@@ -349,7 +334,6 @@ def test_a_branch_merged_while_a_build_of_nothing_new_runs_stays_on_main(hub, tm
 
 
 def _row_and_head(hub) -> tuple[tuple, tuple]:
-    """(content hash, nodes, edges) of the latest build's row, then of main's head."""
     from tests.hub.test_kg import latest
 
     row = latest(hub)
@@ -410,8 +394,8 @@ def test_kg_search_names_the_hub_build_and_kg_status_runs_for_a_run(hub, tmp_pat
     laptop.sync("docs", doc("guide", "How the kiwi app works, again.", rev="2"))
     assert push(hub, laptop).ok
     second, _ = build(hub, caplog)
-    assert second["id"] != 1  # a build's own store numbers it 1; the tools name the hub's id
-    found = tool_ok(hub, "kg_search", {"query": "kiwi"})["structuredContent"]  # its text leaves the build out
+    assert second["id"] != 1
+    found = tool_ok(hub, "kg_search", {"query": "kiwi"})["structuredContent"]
     assert found["build"] == second["id"], found
     branch = _post(hub, _base(), {"name": "label"})
     assert branch.status_code == 201
@@ -445,7 +429,7 @@ def test_an_apply_waits_for_a_merge_under_way_and_is_then_refused(hub, tmp_path,
                     hub_branches.BranchStore(applying, pid).apply("race", late, None, (frozenset(), (9, 9)))
                 )
                 await asyncio.sleep(0.5)
-                assert not waiting.done()  # the project's lock holds it until the merge ends
+                assert not waiting.done()
                 await merging.commit()
                 with pytest.raises(hub_branches.BranchError) as refused:
                     await waiting
@@ -524,7 +508,7 @@ def test_apply_diff_check_and_merge_read_only_the_branch_s_reach_not_main_whole(
     async def whole(*args, **kwargs):
         raise AssertionError("a branch's apply, diff, check or merge read a table of main whole")
 
-    for reader in ("table_rows", "_read"):  # what GraphStore.read and GraphStore.write read every row with
+    for reader in ("table_rows", "_read"):
         monkeypatch.setattr(kg_graph_rows.GraphStore, reader, whole)
     assert _post(hub, _base(), {"name": "reach"}).status_code == 201
     ops = [

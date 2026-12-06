@@ -1,13 +1,3 @@
-"""An agent of a chat run asks an agent of another project (``evo-agents worker agent ask``,
-``evo_agents.hub.server.agents.service.asks``), as criterion b4 of the plan chat-first-home names it.
-
-b4: the ask makes a run of the agent asked, on its pool, for the person at the origin of the chain, one hop further,
-linked to the asking run by ``spawned_by_run_id``; the asking run parks on a wait and holds no worker, and the end of
-the run asked wakes it with the answer, or with why it failed; the thread of the asking run shows what was asked and
-the answer. The hub refuses, with why and with no run, when that person may not give the agent work, when the agent
-has no pool, and never to the asking agent itself: hops have no limit.
-"""
-
 from __future__ import annotations
 
 from datetime import timedelta
@@ -57,8 +47,6 @@ QUESTION = "Which service of lumen-kb signs the export links, and where is its k
 
 
 def kb_project(client, hub, db, role: str | None = "writer", login: str = OTHER) -> None:
-    """Project lumen-kb with the agent kb-bot, which has a pool and an account pool; the owner is its admin, and
-    ``login`` holds ``role`` there (no grant for None)."""
     assert client.put(f"/v1/projects/{KB}", json=registration(), headers=hub["admin"]).status_code == 200
     admin = {"role": "admin", "max_level": "internal"}
     assert client.put(f"/v1/admin/projects/{KB}/grants/{OWNER}", json=admin, headers=hub["admin"]).status_code == 200
@@ -71,7 +59,6 @@ def kb_project(client, hub, db, role: str | None = "writer", login: str = OTHER)
 
 
 def kb_node(client, headers, db, name: str = "kb-node") -> dict:
-    """A worker of ``headers``' member in the pool of kb-bot, serving lumen-kb."""
     worker = chat_worker(client, headers, name, checkouts=KB_CHECKOUTS, pool=KB_AGENT)
     (pid,) = sql(db, select(tables.projects.c.id).where(tables.projects.c.name == KB))[0]
     sql(db, insert(tables.worker_projects).values(worker_id=worker["id"], project_id=pid))
@@ -119,7 +106,6 @@ def test_delegation_parks_and_wakes_parent(client, hub, hub_db):
     shown = bodies(client, hub["owner"], chat, mention["id"])
     assert f"@reviewer asked @{KB_AGENT} of project {KB} (run #{child}): {QUESTION}" in shown
 
-    # the agent ends its turn: the run waits only for the wait, so the reaper parks it and it holds no worker
     moved(client, studio, parent, "waiting")
     recover(client)
     assert sql(hub_db, select(r.c.state, r.c.worker_id).where(r.c.id == parent)) == [("parked", studio["id"])]
@@ -128,7 +114,6 @@ def test_delegation_parks_and_wakes_parent(client, hub, hub_db):
     assert taken is not None and taken["id"] == child
     moved(client, node, child, "running", session_id="sess-kb")
     reply(client, node, child, "The export service signs them; it reads the key in kb/export/keys.py::load_key.")
-    # the worker pushes at the end of the turn: the hub's line of the push is not the answer
     push = {"repo": "evo-agents", "branch": f"chat/{child}", "head": "1" * 40}
     assert in_chats(client, node, child, "chat/pulls", push).status_code == 201
     ended(client, node, child)
@@ -141,7 +126,6 @@ def test_delegation_parks_and_wakes_parent(client, hub, hub_db):
     shown = bodies(client, hub["owner"], chat, mention["id"])
     assert any(item.startswith(f"@{KB_AGENT} answered (run #{child}):") and "load_key" in item for item in shown)
 
-    # a run asked that fails wakes its asker with why
     (new_id,) = [run_id for run_id, *_ in resumed]
     assert claim(client, studio)["id"] == new_id
     moved(client, studio, new_id, "running", session_id="sess-1")
@@ -158,9 +142,6 @@ def test_delegation_parks_and_wakes_parent(client, hub, hub_db):
 
 
 def test_an_agent_naming_the_agent_it_asked_is_refused_nothing(client, hub, hub_db):
-    """The asking run's own messages that name @kb-bot, before it parks and after the answer resumes it, point at the
-    run asked rather than saying @kb-bot is not in the chat; an agent it did not ask is a name in its words, refused
-    nothing either, so no note shows under it."""
     kb_project(client, hub, hub_db)
     agent(client, hub["owner"], "kb-docs", project=KB)
     studio = chat_worker(client, hub["owner"], "studio")
@@ -190,12 +171,10 @@ def test_an_agent_naming_the_agent_it_asked_is_refused_nothing(client, hub, hub_
     answered = f"@{KB_AGENT} says the export service signs them."
     reply(client, studio, resumed, answered)
     assert mentions_of(answered) == [(KB_AGENT, child, None)]
-    assert len(runs_of(hub_db)) == 3  # naming it handed @kb-bot no new work
+    assert len(runs_of(hub_db)) == 3
 
 
 def asked_and_parked(client, hub, db) -> tuple:
-    """@reviewer's run in a chat asks @kb-bot and parks on the wait; @kb-bot's run is running on its node, which says it
-    re-attaches: (studio, node, parent, child, wait id)."""
     kb_project(client, hub, db)
     studio = chat_worker(client, hub["owner"], "studio")
     node = kb_node(client, hub["owner"], db)
@@ -223,15 +202,10 @@ def edges(client) -> list[wait_cycles.Edge]:
 
 
 def awaited(client, wait_id: int) -> int:
-    """The run wait ``wait_id`` waits on in the wait-cycle graph: the last run of the chain that goes on from the run
-    asked, whose end answers it."""
     return next(edge.awaited for edge in edges(client) if edge.wait_id == wait_id)
 
 
 def test_a_run_asked_that_is_lost_and_comes_back_answers_its_asker(client, hub, hub_db):
-    """The incident of 2026-11-15: the reaper lost the run asked (its worker missed a lease extension), the same pass
-    woke the asker's wait with 'ended lost ... It gave no answer', the worker came back for the run a minute later, and
-    the run, gone on in a resumed run, answered with no wait left to carry it."""
     studio, node, parent, child, wait_id = asked_and_parked(client, hub, hub_db)
     r, i = tables.runs, tables.run_inbox
 
@@ -239,17 +213,16 @@ def test_a_run_asked_that_is_lost_and_comes_back_answers_its_asker(client, hub, 
     assert recover(client)["lost"] == 1
     ((retry, carried),) = sql(hub_db, select(r.c.id, r.c.spawned_wait_id).where(r.c.parent_run_id == child))
     assert carried == wait_id, "the next attempt carries the wait"
-    recover(client)  # the next pass, whose wake_waits would wake a wait the loss had answered
+    recover(client)
     assert wait_of(hub_db, wait_id) == ("open", None)
     assert sql(hub_db, select(r.c.state).where(r.c.id == parent)) == [("parked",)]
 
-    control = beat(client, node, held=[child])["runs"][0]  # its worker comes back for it
+    control = beat(client, node, held=[child])["runs"][0]
     assert (control["held"], control["state"], control["cancel"]) == (True, "running", False)
     assert sql(hub_db, select(r.c.state).where(r.c.id == retry)) == [("cancelled",)]
     assert wait_of(hub_db, wait_id) == ("open", None)
     assert awaited(client, wait_id) == child, "the cancelled next attempt is no run the asker waits on"
 
-    # it goes on in its session, as a resumed run, with a message its worker did not take, and that run answers
     (owner,) = sql(hub_db, select(tables.users.c.id).where(tables.users.c.login == OWNER))[0]
     sql(hub_db, insert(i).values(run_id=child, sent_by=owner, body="Also say where the key is rotated."))
     reply(client, node, child, "Looking at the export service.")
@@ -259,7 +232,7 @@ def test_a_run_asked_that_is_lost_and_comes_back_answers_its_asker(client, hub, 
     assert awaited(client, wait_id) == resumed
     assert claim(client, node)["id"] == resumed
     moved(client, node, resumed, "running", session_id="sess-kb")
-    sql(hub_db, update(i).values(delivered_at=func.now()).where(i.c.run_id == resumed))  # its worker took the message
+    sql(hub_db, update(i).values(delivered_at=func.now()).where(i.c.run_id == resumed))
     reply(client, node, resumed, "The export service signs them; kb/export/keys.py::load_key reads and rotates it.")
     ended(client, node, resumed)
 
@@ -278,11 +251,11 @@ def test_a_run_asked_that_is_lost_for_good_answers_by_its_next_attempt(client, h
     ((retry,),) = sql(hub_db, select(r.c.id).where(r.c.parent_run_id == child))
     assert wait_of(hub_db, wait_id) == ("open", None)
     assert awaited(client, wait_id) == retry, "the wait's edge reaches the next attempt, whose end answers it"
-    back = wait_cycles.Edge(0, retry, parent)  # the next attempt asks the asker back and parks
+    back = wait_cycles.Edge(0, retry, parent)
     assert wait_cycles.cycles([*edges(client), back]), "a wait on a lost run whose next attempt waits back is a cycle"
 
     set_run(hub_db, child, finished_at=func.now() - timedelta(seconds=runs.REATTACH_SECONDS + 1))
-    assert beat(client, node, held=[child])["runs"][0]["cancel"] is True  # back too late: its agent is stopped
+    assert beat(client, node, held=[child])["runs"][0]["cancel"] is True
     steady(hub_db, node)
     assert claim(client, node)["id"] == retry
     moved(client, node, retry, "running", session_id="sess-kb-2")
@@ -301,8 +274,6 @@ def test_a_run_asked_that_is_lost_for_good_answers_by_its_next_attempt(client, h
     ],
 )
 def test_delegation_refused_without_right_to_task_target(client, hub, hub_db, role, said):
-    """The origin of the chain is someone-else, a writer of evo-agents who may not give kb-bot work; the owner, admin
-    of both projects and owner of the pools, could, and does not count."""
     kb_project(client, hub, hub_db, role=role)
     theirs = chat_worker(client, hub["other"], "theirs")
     kb_node(client, hub["other"], hub_db)
@@ -325,11 +296,10 @@ def test_delegation_has_no_hop_limit(client, hub, hub_db):
     chat = created(client, hub["owner"])
     mention, spec = started(client, hub, studio, chat)
     r = tables.runs
-    deep = 10  # far past the 3 hops the hub once allowed
+    deep = 10
     sql(hub_db, update(r).values(hop=deep).where(r.c.id == spec["id"]))
     before = runs_of(hub_db)
 
-    # an agent with no pool of its own is refused with why, whatever the hop
     agent(client, hub["owner"], "kb-poolless", project=KB)
     p = tables.worker_pools
     profile = select(tables.agent_profiles.c.id).where(tables.agent_profiles.c.handle == "kb-poolless")
@@ -347,7 +317,6 @@ def test_delegation_has_no_hop_limit(client, hub, hub_db):
 
 
 def started_by(client, headers, worker: dict, chat: dict) -> tuple:
-    """``started`` for the member of ``headers``: their mention of @reviewer, its run claimed by ``worker``."""
     from tests.hub.test_chat_runs import sent
 
     mention = sent(client, headers, chat["id"], "@reviewer where do the export links come from?")
@@ -376,8 +345,6 @@ LEFT = "the merge of chat/7 into main, which needs a maintainer of lumen-kb"
 
 
 def test_ask_outcome_recorded(client, hub, hub_db):
-    """a7: the agent asked records its outcome with what is left on the brief of its run, the asking run's answer
-    opens with it, and a session no agent handed work is refused."""
     kb_project(client, hub, hub_db)
     studio = chat_worker(client, hub["owner"], "studio")
     node = kb_node(client, hub["owner"], hub_db)
@@ -409,8 +376,6 @@ def test_ask_outcome_recorded(client, hub, hub_db):
 
 
 def test_ask_outcome_left_withheld_across_labels(client, hub, hub_db):
-    """a7: what is left passes the label check the answer passes: the asking run of a project that may not read the
-    project asked learns the outcome, never what is left."""
     from tests.hub.test_cross_project_reads import ABOVE, kb_above
 
     kb_above(client, hub, hub_db, default="customer")

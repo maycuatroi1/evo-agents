@@ -1,10 +1,3 @@
-"""The hub's GitHub App (``evo_agents.hub.server.forge.client.github_app``) against the fake GitHub of ``tests.hub.fake_github``.
-
-The checks step 5 of the worker-credentials plan names: a token covers only the repos asked for, with
-``GITHUB_PERMISSIONS`` and nothing more; the App's JWT ends within 10 minutes; a repo the App is not installed on comes
-back with a clear reason; and neither a token nor a JWT reaches a log record. Around them: the installation cache,
-revocation, GitHub's refusals and outages, and the key the configuration gives. No Postgres is needed."""
-
 import asyncio
 import json
 import logging
@@ -31,7 +24,7 @@ from tests.hub.fake_github import Account, _unb64
 
 OWNER, THEIRS = "maycuatroi1", "heron-team"
 OWNER_ID = 1001001
-PUSHER = Pusher(OWNER, OWNER_ID)  # the hub user who dispatched the run: the account the repos of OWNER belong to
+PUSHER = Pusher(OWNER, OWNER_ID)
 CONFIG_VARIABLES = ("EVO_HUB_GITHUB_APP_ID", "EVO_HUB_GITHUB_APP_PRIVATE_KEY")
 
 
@@ -43,7 +36,6 @@ def private_pem(key) -> str:
 
 @pytest.fixture(scope="module")
 def app_key():
-    """The App's key pair for this module: the private PEM the hub signs with, the public one the fake checks."""
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     public = (
         key.public_key()
@@ -74,7 +66,6 @@ def config(fake, app_key, **changes) -> HubConfig:
 
 
 def with_app(hub_config: HubConfig, body, **options):
-    """``await body(app)`` with a GitHubApp of ``hub_config``, closed afterwards."""
 
     async def main():
         app = GitHubApp(hub_config, **options)
@@ -99,9 +90,6 @@ def calls(fake, prefix: str) -> list:
     return [r for r in fake.requests if r.path.startswith(prefix)]
 
 
-# The token
-
-
 def test_a_token_covers_only_the_repos_asked_for_with_the_permissions_of_a_run(fake, app_key):
     own = fake.install(OWNER, "evo-agents", "evo-agents-harness", "evo-cli")
     other = fake.install(THEIRS, "lumen-identity", "lumen-secbox-frontend")
@@ -119,7 +107,6 @@ def test_a_token_covers_only_the_repos_asked_for_with_the_permissions_of_a_run(f
     assert mine.repositories == ("evo-agents", "evo-agents-harness") and theirs.repositories == ("lumen-identity",)
     assert mine.name == f"github-app:{OWNER}"
 
-    # What GitHub was asked: each installation for the run's repos on it, with GITHUB_PERMISSIONS and nothing more.
     asked_bodies = {r.path: json.loads(r.body) for r in calls(fake, "/app/installations/")}
     assert asked_bodies == {
         f"/app/installations/{own}/access_tokens": {
@@ -133,7 +120,6 @@ def test_a_token_covers_only_the_repos_asked_for_with_the_permissions_of_a_run(f
     }
     assert GITHUB_PERMISSIONS == {"contents": "write", "metadata": "read"}
 
-    # What GitHub made: tokens that open those repos alone, with those permissions, for an hour.
     assert fake.covers(mine.token, OWNER, "evo-agents") and fake.covers(mine.token, OWNER, "evo-agents-harness")
     assert not fake.covers(mine.token, OWNER, "evo-cli"), "a repo of the installation the run does not use"
     assert not fake.covers(mine.token, THEIRS, "lumen-identity")
@@ -142,14 +128,11 @@ def test_a_token_covers_only_the_repos_asked_for_with_the_permissions_of_a_run(f
     for token in (mine, theirs):
         assert token.token.startswith("ghs_")
         assert token.permissions == GITHUB_PERMISSIONS == fake.app_tokens[token.token].permissions
-        # The end is the one GitHub wrote (whole seconds), an hour after it made the token somewhere in [before, after];
-        # bounding by both ends keeps a slow run (Windows CI took 3.6 s here) from failing it.
         made = fake.app_tokens[token.token].expires_at
         assert token.expires_at == datetime.fromtimestamp(int(made), UTC)
         assert before + timedelta(hours=1, seconds=-1) < token.expires_at <= after + timedelta(hours=1)
         assert token.token not in repr(token) and token.token not in repr(result)
 
-    # The same installation asked for no repos would give a token for all of them: naming them is what narrows it.
     with_app(config(fake, app_key), lambda app: _whole_installation(app, own))
     (whole,) = [t for t in fake.app_tokens.values() if len(t.repositories) == 3]
     assert whole.repositories == ("evo-agents", "evo-agents-harness", "evo-cli")
@@ -177,9 +160,6 @@ def test_a_repo_the_app_is_not_installed_on_gets_a_clear_reason(fake, app_key):
 
 
 def test_a_token_that_writes_asks_workflows_where_the_workers_app_holds_it(fake, app_key):
-    """Run #80: a plan run's push of a change to .github/workflows was refused, because the hub never asked for
-    ``workflows`` even once the App held it. Asked where the installation holds it, never where it does not, never for
-    a token that only reads, and never for the Curator's App."""
     held = {**GITHUB_PERMISSIONS, "workflows": "write"}
     with_workflows = fake.install(OWNER, "evo-agents", permissions=held)
     fake.install(THEIRS, "lumen-identity")
@@ -203,10 +183,6 @@ def test_a_token_that_writes_asks_workflows_where_the_workers_app_holds_it(fake,
 
 
 def test_a_token_that_writes_asks_pull_requests_where_the_workers_app_holds_it(fake, app_key):
-    """Runs #819 and #855: a plan run pushed its branch, then could not open its pull request, since the hub never
-    asked for ``pull_requests`` though the App held it. Asked where the installation holds it, whatever ``workflows``
-    says, never for a release run's token, never where it does not, never for a token that only reads, and never for
-    the Curator's App."""
     held = {**GITHUB_PERMISSIONS, "pull_requests": "write"}
     with_pulls = fake.install(OWNER, "evo-agents", permissions=held)
     fake.install(THEIRS, "lumen-identity")
@@ -229,11 +205,6 @@ def test_a_token_that_writes_asks_pull_requests_where_the_workers_app_holds_it(f
 
 
 def test_every_token_asks_the_ci_reads_the_installation_holds(fake, app_key):
-    """Decisions #302, #310 and #327 of a hub project: a plan run could not read the checks of its own pull request
-    (403 "Resource not accessible by integration") though the App held checks, actions and statuses on the
-    installation, since the hub asked contents alone. Each read of GITHUB_CI_READ_PERMISSIONS is asked where the
-    installation holds it, for a token that writes and one that reads alike, never one it lacks, and never above
-    read."""
     held = {**GITHUB_PERMISSIONS, "checks": "write", "actions": "write", "statuses": "read"}
     with_ci = fake.install(OWNER, "evo-agents", permissions=held)
     installation = Installation(with_ci, OWNER, tuple(held.items()))
@@ -254,11 +225,7 @@ def test_every_token_asks_the_ci_reads_the_installation_holds(fake, app_key):
     assert [token.permissions for token in result.tokens] == [{**GITHUB_PERMISSIONS, **reads}]
 
 
-# Whose token it is
-
-
 def permission_calls(fake) -> list[str]:
-    """owner/repo/login of each permission GitHub was asked for, in order."""
     return [
         "/".join(r.path.split("/")[2:4] + r.path.split("/")[5:6])
         for r in fake.requests
@@ -291,7 +258,6 @@ def test_a_token_opens_only_the_repos_its_pusher_may_push_to_and_the_wider_one_i
         assert fake.covers(token.token, THEIRS, repo)
     assert not fake.covers(token.token, THEIRS, "lumen-docs") and not fake.covers(token.token, THEIRS, "lumen-web")
 
-    # The token that answered the question opened all five: it is revoked, never handed out.
     first, second = [r for r in calls(fake, f"/app/installations/{installation}/access_tokens")]
     assert json.loads(first.body)["repositories"] == [
         "lumen-docs",
@@ -307,7 +273,6 @@ def test_a_token_opens_only_the_repos_its_pusher_may_push_to_and_the_wider_one_i
     asked_with = {r.headers["authorization"] for r in fake.requests if r.path.endswith("/permission")}
     assert asked_with == {f"Bearer {wide}"}, "the permission is asked with the installation token, never the JWT"
 
-    # Pushing to none of them: no token at all, and the one made is revoked.
     fake.requests.clear()
     result = tokens(config(fake, app_key), [(THEIRS, "lumen-docs"), (THEIRS, "lumen-web")], Pusher(someone.login, 502))
     assert result.tokens == [] and set(result.missing) == {f"{THEIRS}/lumen-docs", f"{THEIRS}/lumen-web"}
@@ -324,11 +289,9 @@ def made_revoked(fake, token: str) -> bool:
 
 
 def test_a_member_whose_repo_names_another_account_gets_no_token_for_it(fake, app_key):
-    """The attack of the review: a member registers https://github.com/<other account>/<repo> as a repo's origin in a
-    project they administer, and the App is installed on that account."""
     fake.install(THEIRS, "lumen-identity")
     mallory = Account("mallory", 666)
-    fake.accounts[mallory.login] = mallory.id  # a GitHub account of its own, no role on lumen-identity
+    fake.accounts[mallory.login] = mallory.id
     result = tokens(config(fake, app_key), [(THEIRS, "lumen-identity")], Pusher(mallory.login, mallory.id))
     assert result.tokens == []
     assert result.missing == {
@@ -337,7 +300,6 @@ def test_a_member_whose_repo_names_another_account_gets_no_token_for_it(fake, ap
     }
     assert all(made.revoked for made in fake.app_tokens.values()), "the token made to ask is revoked"
 
-    # A hub login GitHub has no account of, and a login whose account is not the one that signed in to the hub.
     fake.requests.clear()
     unknown = tokens(config(fake, app_key), [(THEIRS, "lumen-identity")], Pusher("nobody-here", 404))
     assert unknown.missing == {
@@ -370,14 +332,14 @@ def test_a_push_permission_is_kept_five_minutes_and_a_refusal_is_asked_again(fak
         ]
         assert permission_calls(fake) == [f"{THEIRS}/lumen-identity/someone-else", f"{THEIRS}/lumen-kb/someone-else"]
 
-        fake.collaborate(THEIRS, "lumen-kb", someone, "write")  # the account's admin lets them push to lumen-kb now
+        fake.collaborate(THEIRS, "lumen-kb", someone, "write")
         second = await app.tokens(asked, pusher)
         assert second.missing == {} and [t.repositories for t in second.tokens] == [("lumen-identity", "lumen-kb")]
         assert permission_calls(fake)[2:] == [f"{THEIRS}/lumen-kb/someone-else"], (
             "lumen-identity was kept, lumen-kb asked"
         )
 
-        fake.collaborate(THEIRS, "lumen-identity", someone, "read")  # and takes lumen-identity away
+        fake.collaborate(THEIRS, "lumen-identity", someone, "read")
         await app.tokens(asked, pusher)
         assert len(permission_calls(fake)) == 3, "both are kept for PERMISSION_CACHE_SECONDS"
         clock[0] += github_app.PERMISSION_CACHE_SECONDS + 1
@@ -386,7 +348,6 @@ def test_a_push_permission_is_kept_five_minutes_and_a_refusal_is_asked_again(fak
             f"{THEIRS}/lumen-identity"
         ]
 
-        # Another hub user, or the same login of another GitHub id, is asked for on its own.
         await app.tokens(asked, Pusher(someone.login, 9))
         assert permission_calls(fake)[-2:] == [
             f"{THEIRS}/lumen-identity/someone-else",
@@ -414,9 +375,6 @@ def test_github_failing_on_the_permission_revokes_the_token_and_names_the_outage
         f"{THEIRS}/lumen-identity; try again shortly"
     }
     assert all(made.revoked for made in fake.app_tokens.values())
-
-
-# The JWT
 
 
 def test_the_app_jwt_is_rs256_under_the_apps_key_and_ends_within_ten_minutes(fake, app_key):
@@ -452,7 +410,6 @@ def test_github_refusing_the_app_jwt_names_the_hubs_configuration(fake, app_key,
         assert all(name in reason for name in CONFIG_VARIABLES) and "an admin must fix" in reason
     assert calls(fake, "/app/") == [] and fake.app_tokens == {}
 
-    # A JWT ending further than 10 minutes ahead is turned down as GitHub does; the client's ends within them.
     monkeypatch.setattr(github_app, "JWT_LIFETIME_SECONDS", 11 * 60)
     with pytest.raises(GitHubUnavailable, match="refused the hub's GitHub App"):
         with_app(config(fake, app_key), lambda app: app.installation(OWNER, "evo-agents"))
@@ -473,7 +430,6 @@ def test_the_app_comes_from_the_configuration_and_needs_an_rsa_key(fake, app_key
             GitHubApp.from_config(config(fake, app_key, github_app_private_key=pem))
         assert refused.value.variable == "EVO_HUB_GITHUB_APP_PRIVATE_KEY" and pem not in str(refused.value)
 
-    # iss is the App's ID as a number, or its client ID as given; repr shows neither key nor JWT.
     for app_id, issuer in ((fake.app_id, int(fake.app_id)), ("Iv23liFakeClientId", "Iv23liFakeClientId")):
         app = GitHubApp.from_config(config(fake, app_key, github_app_id=app_id))
         try:
@@ -481,9 +437,6 @@ def test_the_app_comes_from_the_configuration_and_needs_an_rsa_key(fake, app_key
             assert repr(app) == f"GitHubApp(issuer={issuer!r})"
         finally:
             asyncio.run(app.aclose())
-
-
-# The installation cache
 
 
 def test_an_installation_is_kept_ten_minutes_per_repo_and_a_missing_one_is_asked_again(fake, app_key):
@@ -497,11 +450,11 @@ def test_an_installation_is_kept_ten_minutes_per_repo_and_a_missing_one_is_asked
     async def body(app: GitHubApp):
         first = await app.tokens(asked, PUSHER)
         assert list(first.missing) == [f"{OWNER}/evo-cli"]
-        second = await app.tokens([(OWNER, "Evo-Agents"), (OWNER, "evo-cli")], PUSHER)  # owner/repo in any case
+        second = await app.tokens([(OWNER, "Evo-Agents"), (OWNER, "evo-cli")], PUSHER)
         assert [t.repositories for t in second.tokens] == [("Evo-Agents",)] and list(second.missing)
         assert (lookups("evo-agents"), lookups("Evo-Agents"), lookups("evo-cli")) == (1, 0, 2)
 
-        fake.installations[installation].repos.add("evo-cli")  # the owner adds evo-cli to the installation
+        fake.installations[installation].repos.add("evo-cli")
         third = await app.tokens(asked, PUSHER)
         assert third.missing == {} and [t.repositories for t in third.tokens] == [("evo-agents", "evo-cli")]
         assert (lookups("evo-agents"), lookups("evo-cli")) == (1, 3)
@@ -510,7 +463,6 @@ def test_an_installation_is_kept_ten_minutes_per_repo_and_a_missing_one_is_asked
         await app.tokens(asked, PUSHER)
         assert (lookups("evo-agents"), lookups("evo-cli")) == (2, 4)
 
-        # A token GitHub refuses drops what was kept for the installation, so the next ask looks again.
         fake.installations[installation].suspended = True
         refused = await app.tokens(asked, PUSHER)
         assert set(refused.missing) == {f"{OWNER}/evo-agents", f"{OWNER}/evo-cli"}
@@ -519,9 +471,6 @@ def test_an_installation_is_kept_ten_minutes_per_repo_and_a_missing_one_is_asked
         assert (lookups("evo-agents"), lookups("evo-cli")) == (3, 5)
 
     with_app(config(fake, app_key), body, clock=lambda: clock[0])
-
-
-# Revocation
 
 
 def test_a_token_is_revoked_with_itself(fake, app_key):
@@ -540,9 +489,6 @@ def test_a_token_is_revoked_with_itself(fake, app_key):
     deletes = calls(fake, "/installation/token")
     assert [r.method for r in deletes] == ["DELETE"] * 3
     assert deletes[0].headers["authorization"] == f"Bearer {token}" and deletes[0].query == {} and not deletes[0].body
-
-
-# GitHub refusing, failing or not answering
 
 
 @pytest.mark.wall_clock
@@ -565,7 +511,6 @@ def test_github_refusals_and_outages_become_reasons_and_stop_the_asking(fake, ap
 
     with_app(config(fake, app_key), refused)
 
-    # GitHub failing: the first repo gets the reason, the rest the same reason without being asked.
     asked = [(OWNER, "evo-agents"), (THEIRS, "lumen-identity"), (OWNER, "evo-cli")]
     fake.requests.clear()
     fake.status = 503
@@ -576,7 +521,6 @@ def test_github_refusals_and_outages_become_reasons_and_stop_the_asking(fake, ap
     }
     assert list(result.missing) == [f"{OWNER}/evo-agents", f"{THEIRS}/lumen-identity", f"{OWNER}/evo-cli"]
 
-    # GitHub not answering in time.
     fake.requests.clear()
     fake.status, fake.delay = None, 1.5
     started = time.monotonic()
@@ -588,7 +532,6 @@ def test_github_refusals_and_outages_become_reasons_and_stop_the_asking(fake, ap
     }
     fake.delay = 0
 
-    # A redirect is not followed.
     def redirect(request: httpx.Request) -> httpx.Response:
         return httpx.Response(301, headers={"Location": "https://elsewhere.example.org/"})
 
@@ -601,9 +544,6 @@ def test_github_refusals_and_outages_become_reasons_and_stop_the_asking(fake, ap
 
 def tokens_with(hub_config: HubConfig, repos, **options) -> AppTokens:
     return with_app(hub_config, lambda app: app.tokens(repos, PUSHER), **options)
-
-
-# The log
 
 
 def test_one_log_line_per_call_and_no_token_or_jwt_in_any(fake, app_key, caplog):
@@ -630,7 +570,6 @@ def test_one_log_line_per_call_and_no_token_or_jwt_in_any(fake, app_key, caplog)
     records = [r for r in caplog.records if r.name.startswith("evo_agents.")]
     github_calls = [r for r in records if r.getMessage() == "github call"]
     assert [(r.method, r.path) for r in github_calls] == [(r.method, r.path) for r in fake.requests], "one line a call"
-    # four installations looked up, a token made, the pusher's permission on its two repos, a token refused, revoked
     assert [r.status for r in github_calls] == [200, 200, 200, 404, 201, 200, 200, 422, 204, 401]
 
     formatter = JsonFormatter()

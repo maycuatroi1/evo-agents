@@ -1,21 +1,3 @@
-"""The tasks of an approved use case (``evo_agents.hub.server.srs.service.auto_tasks``), as criterion a8 of plan
-srs-conflicts-and-tasks names it, now that each use case is approved on its own.
-
-A review that approves use cases releases each into the approved baseline and emits srs.use_case.approved; when the hub
-delivers it in a project that enables the plugin tasks, a use case new to the baseline gets a frame task linked to it
-(its external_key the document, the version and the code), the open tasks of a use case that changed (itself or a
-business rule under it) get a comment of the approver, and the open tasks of a use case removed move to the first
-status of group cancelled, their history naming the hub and why. The last release of a review handled hands @ba one
-task run that splits the frame tasks of that review into child tasks, made with tasks__create for the approver: the
-tool takes ``parent``, answers that run as it answers a chat run, refuses a child whose title the frame task has
-already, and still refuses any other task run. A release handled again, as a replayed event would make, adds no task,
-comment or run, and the approval of the version itself touches no task (its row says so). Each approval here is
-followed by a pass of the job that delivers events.
-
-The stack is ``tests.hub.test_ba_agent``'s: owner runs @ba on the worker studio, chi writes the document, someone-else
-approves it.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -78,7 +60,6 @@ def task(client, headers, ref: str) -> dict:
 
 
 def reviewed(client, studio: dict) -> None:
-    """The worker claims @ba's review of a version, which finds nothing."""
     spec = running(client, studio, "task")
     assert "\nReview version " in spec["prompt"], spec["prompt"]
     moved(client, studio, spec["id"], "verifying", "done", summary="Nothing found.")
@@ -93,8 +74,6 @@ def approved(client, hub, studio: dict, number: int, submitter: str = "chi") -> 
 
 
 def called_again(client, hub_db, number: int, previous: int | None) -> auto_tasks.Outcome:
-    """``auto_tasks.approved`` once more for version ``number`` of demo-shop, approved by someone-else, as a replay of
-    the event srs.version.approved would call it."""
     d, u = tables.srs.documents, tables.users
     ((document_id,),) = sql(hub_db, select(d.c.id).where(d.c.slug == "demo-shop"))
     ((approver_id,),) = sql(hub_db, select(u.c.id).where(u.c.login == OTHER))
@@ -107,7 +86,6 @@ def called_again(client, hub_db, number: int, previous: int | None) -> auto_task
 
 
 def release_rows(hub_db) -> list[tuple]:
-    """(code, rev, change, approver, tasks) of each release of a use case, oldest first."""
     e, i, u = RELEASES, tables.srs.items, tables.users
     query = (
         select(i.c.code, e.c.rev, e.c.change, u.c.login, e.c.tasks)
@@ -119,7 +97,6 @@ def release_rows(hub_db) -> list[tuple]:
 
 
 def released_again(client, hub_db) -> list:
-    """``auto_tasks.released`` once more for every release, as a replay of srs.use_case.approved would call it."""
     ids = [row[0] for row in sql(hub_db, select(RELEASES.c.id).order_by(RELEASES.c.id))]
 
     async def work():
@@ -130,7 +107,6 @@ def released_again(client, hub_db) -> list:
 
 
 def counts(hub_db) -> tuple[int, int, int, int]:
-    """(tasks, comments, history rows, task runs)."""
     t, r = tables.tasks, tables.runs
     return (
         len(sql(hub_db, select(t.items.c.id))),
@@ -152,8 +128,6 @@ def approval_rows(hub_db) -> list[tuple]:
 
 
 def first_approval(client, hub) -> dict:
-    """tasks and @ba on, the document imported by chi, version 1 reviewed and approved by someone-else; the worker
-    studio, and the split run it claimed next."""
     enable(client, hub["owner"], "tasks", ["plans:read"])
     enable_ba(client, hub)
     studio = owners_worker(client, hub)
@@ -181,7 +155,6 @@ def test_srs_auto_tasks_first_approval_makes_a_frame_task_of_each_use_case_and_h
         (None, "created", "T-1", cause),
         (None, "link", "srs_item UC ORD-1", cause),
     ]
-    # one split run for the three use cases the review approved: @ba on owner's worker, the frame tasks listed
     split = done["split"]
     assert [row[1:] for row in runs_of(hub_db, "task")] == [
         ("ba", OWNER, "machine", "@ba reviews demo-shop v1"),
@@ -200,7 +173,6 @@ def test_srs_auto_tasks_first_approval_makes_a_frame_task_of_each_use_case_and_h
     assert [row[4]["created"] for row in rows] == [[1], [2], [3]]
     assert [row[4]["split_run_id"] for row in rows] == [split["id"]] * 3, "the review's one split run, on each"
     assert approval_rows(hub_db) == [(1, None, OTHER, None, BY_USE_CASE)]
-    # handled again, as a replayed event would: no task, comment, history row or run more
     before = counts(hub_db)
     assert released_again(client, hub_db) == [None, None, None]
     again = called_again(client, hub_db, 1, None)
@@ -217,7 +189,6 @@ def test_srs_auto_tasks_split_run_makes_child_tasks_for_the_approver_and_no_twin
     assert text.startswith(f"Task T-4 created for {OTHER}, linked to BR ORD1-1, UC ORD-1, a child of T-1: Cart"), text
     made = task(client, hub["reader"], "T-4")
     assert (made["parent"], made["created_by"], made["codes"]) == ("T-1", OTHER, ["BR ORD1-1", "UC ORD-1"])
-    # a twin title under the same frame task, a call with no parent, a parent that is no frame task: refused
     twin = {**child, "title": "  cart: REFUSE more than   50 lines"}
     text, error = tool(client, agent, "tasks__create", **twin)
     assert error and "T-1 has a child task T-4 titled" in text and "nothing was written" in text, text
@@ -227,7 +198,6 @@ def test_srs_auto_tasks_split_run_makes_child_tasks_for_the_approver_and_no_twin
     assert error and "T-4 is no frame task of an approved SRS version" in text, text
     text, error = tool(client, agent, "tasks__create", title="Stock: hold for 15 minutes", parent="T-1")
     assert not error and "Task T-5 created" in text and "a child of T-1" in text, text
-    # the run acts for the approver while they hold writer, and any other task run is refused as before
     granted(client, hub, OTHER, READ_ONLY)
     text, error = tool(client, agent, "tasks__create", title="Checkout screen", parent="T-1")
     assert error and "needs the writer role" in text, text
@@ -245,11 +215,10 @@ def test_srs_auto_tasks_next_approval_frames_new_comments_changed_and_cancels_dr
     done = first_approval(client, hub)
     studio, split = done["studio"], done["split"]
     child = {"title": "Cart: refuse more than 50 lines", "parent": "T-1"}
-    assert not tool(client, agent_of(studio, split["id"]), "tasks__create", **child)[1]  # T-4, a child of T-1
+    assert not tool(client, agent_of(studio, split["id"]), "tasks__create", **child)[1]
     moved(client, studio, split["id"], "verifying", "done", summary="One child task.")
     finished = client.patch(f"{TASKS}/tasks/T-2", json={"status": "done"}, headers=hub["chi"])
     assert finished.status_code == 200, finished.text
-    # version 2: a business rule of UC ORD-1 and one of UC ORD-2 change, UC ORD-3 is new; version 3 drops UC RET-1
     order, cart, retries = (item(client, hub["chi"], code) for code in ("UC ORD-1", "BR ORD1-1", "BR ORD2-1"))
     body = "| Item | Content |\n|---|---|\n| Actor | Customer |\n| Trigger | The customer presses Cancel |"
     new = {"kind": "use_case", "code": "UC ORD-3", "title": "Cancel an order", "parent": order["parent"], "body": body}
@@ -272,21 +241,18 @@ def test_srs_auto_tasks_next_approval_frames_new_comments_changed_and_cancels_dr
     )
     t = tables.tasks.items
     assert sql(hub_db, select(t.c.external_key).where(t.c.number == 5)) == [("srs:demo-shop:3:UC ORD-3",)]
-    # the open tasks of UC ORD-1 get the approver's comment; T-2 is done, so UC ORD-2's change leaves it be
     said = f"Use case UC ORD-1 changed: {OTHER} approved UC ORD-1 r2 of demo-shop on version 3"
     compare = f"/p/{PROJECT}/x/srs/documents/demo-shop/compare?from=1&to=3"
     for ref in ("T-1", "T-4"):
         ((comment,),) = [task(client, hub["reader"], ref)["comments"]]
         assert comment["author"] == OTHER and comment["body"].startswith(said) and compare in comment["body"]
     assert task(client, hub["reader"], "T-2")["comments"] == []
-    # the open task of UC RET-1, dropped, is cancelled; its history names the hub and why
     dropped = task(client, hub["reader"], "T-3")
     assert (dropped["status"], dropped["status_group"], dropped["comments"]) == ("cancelled", "cancelled", [])
     cause = f"use case UC RET-1 was dropped: {OTHER} approved UC RET-1 r2 of demo-shop on version 3"
     assert (None, "status", "backlog", "cancelled", cause) in [
         (e["actor"], e["field"], e["from_value"], e["to_value"], e["cause"]) for e in dropped["events"]
     ]
-    # the split run lists only the frame task the review made: T-1 has a child, T-2 is done, T-3 cancelled
     ((split_v3, *_),) = [
         row for row in runs_of(hub_db, "task") if row[4] == "@ba splits the tasks of 4 use cases of demo-shop"
     ]
@@ -303,7 +269,6 @@ def test_srs_auto_tasks_next_approval_frames_new_comments_changed_and_cancels_dr
     assert (later["UC ORD-1"][4]["commented"], later["UC ORD-3"][4]["created"]) == ([1, 4], [5])
     assert later["UC RET-1"][4]["cancelled"] == [3] and later["UC RET-1"][4]["split_run_id"] == split_v3
     assert approval_rows(hub_db)[1] == (3, 1, OTHER, None, BY_USE_CASE)
-    # a replay does nothing more
     before = counts(hub_db)
     assert set(released_again(client, hub_db)) == {None}
     assert counts(hub_db) == before
@@ -311,14 +276,13 @@ def test_srs_auto_tasks_next_approval_frames_new_comments_changed_and_cancels_dr
 
 def test_srs_auto_tasks_need_the_plugin_tasks_and_make_frames_without_ba(client, hub, hub_db):
     imported(client, hub["chi"])
-    assert submitted(client, hub["chi"], 1)["state"] == "in_review"  # @ba is off: no review run holds approval
+    assert submitted(client, hub["chi"], 1)["state"] == "in_review"
     assert review(client, hub["other"], 1).json()["state"] == "approved"
     delivered(client)
     off = client.get(f"{TASKS}/tasks", headers=hub["reader"])
     assert off.status_code == 404, "the project does not enable tasks: nothing is made"
     assert approval_rows(hub_db) == [] and runs_of(hub_db, "task") == []
     assert called_again(client, hub_db, 1, None) is None
-    # with tasks on and @ba off, the next approval makes the frame of its new use case, and no split run
     enable(client, hub["owner"], "tasks", ["plans:read"])
     order = item(client, hub["chi"], "UC ORD-1")
     body = "| Item | Content |\n|---|---|\n| Actor | Customer |"

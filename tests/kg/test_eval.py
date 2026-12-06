@@ -1,6 +1,3 @@
-"""``evo-agents kg eval`` and ``kg eval-questions``: the question set, the matching of answers, the numbers per
-question type, and questions built from a hub's plans. Synthetic fixtures only."""
-
 import json
 from pathlib import Path
 
@@ -15,9 +12,6 @@ from tests.kg import built
 from tests.kg.projects import commit, git, make_project, write
 
 FIXTURE = Path(__file__).parent / "fixtures" / "eval" / "demo.jsonl"
-
-
-# -- the question set ----------------------------------------------------------------------------------------------
 
 
 def test_eval_reads_files_nodes_and_defaults():
@@ -65,8 +59,7 @@ def test_eval_reads_a_sets_header_and_splits_it_for_good_by_the_hash_of_each_id(
     assert (found.name, found.version, len(found.questions)) == ("evo-agents", 3, 200)
     tune, holdout = found.part(ev.TUNE), found.part(ev.HOLDOUT)
     assert len(tune) + len(holdout) == 200 and found.part("all") == found.part(None) == found.questions
-    assert 0.2 < len(holdout) / 200 < 0.4  # HOLDOUT_SHARE, 0.3
-    # the part is the id's alone: the same id falls in the same part in any set, at any place
+    assert 0.2 < len(holdout) / 200 < 0.4
     again = ev.parse_set(list(reversed(lines[1:])))
     assert {q.id for q in again.part(ev.HOLDOUT)} == {q.id for q in holdout} and again.name is None
     assert all(q.split == ev.split_of(q.id) for q in found.questions)
@@ -74,10 +67,8 @@ def test_eval_reads_a_sets_header_and_splits_it_for_good_by_the_hash_of_each_id(
     with pytest.raises(ev.QuestionError, match="the header's version is a whole number"):
         ev.parse_set(['{"set": "x", "version": 0}', lines[1]])
     with pytest.raises(ev.QuestionError, match="line 2: not a JSON object|line 2: question is required"):
-        ev.parse_set([lines[1], '{"set": "late"}'])  # a header is the first line or no header
+        ev.parse_set([lines[1], '{"set": "late"}'])
 
-
-# -- matching answers ----------------------------------------------------------------------------------------------
 
 SYMBOL = {
     "id": "symbol:app:app/search.py::search",
@@ -128,9 +119,6 @@ def test_eval_grep_terms_keep_identifiers_and_drop_stop_words():
     assert len(ev.grep_terms(" ".join(f"word{i}" for i in range(20)))) == ev.GREP_MAX_TERMS
 
 
-# -- the numbers ---------------------------------------------------------------------------------------------------
-
-
 def node(path, repo="r", name=None):
     nid = f"symbol:{repo}:{path}::{name}" if name else f"{repo}:file:{path}"
     props = {"path": path, "key": [repo, path, name]} if name else {"path": path, "repo": repo}
@@ -152,8 +140,6 @@ ANSWERS = {
 
 
 class FakeSession:
-    """Answers kg_search and kg_context as Session.call does, from ANSWERS."""
-
     def __init__(self):
         self.calls = []
 
@@ -205,13 +191,13 @@ def test_eval_prints_the_numbers_of_each_method_per_question_type(checkout):
     assert ranks == {
         ("q1", "kg_search"): [2, 2],
         ("q1", "kg_context"): [1, 1],
-        ("q1", "grep"): [2, 2],  # docs/a.md and src/alpha.py hold the one term once each: the path breaks the tie
+        ("q1", "grep"): [2, 2],
         ("q2", "kg_search"): [None],
         ("q2", "kg_context"): [None],
         ("q2", "grep"): [None],
-        ("q3", "kg_search"): [1, None],  # the section is of docs/a.md
-        ("q3", "kg_context"): [None, None],  # src/alpha.py of repo other is not the answer's file
-        ("q3", "grep"): [3, 1],  # src/alpha.py holds beta and alpha; then docs/a.md and src/beta.py by path
+        ("q3", "kg_search"): [1, None],
+        ("q3", "kg_context"): [None, None],
+        ("q3", "grep"): [3, 1],
     }
     grep_q1 = "docs/a.md:1:alpha_fn is documented here\nsrc/alpha.py:1:def alpha_fn():"
     grep_q3 = (
@@ -253,7 +239,6 @@ def test_eval_prints_the_numbers_of_each_method_per_question_type(checkout):
         assert got["correct_per_1k_tokens"] == round(1000 * found / tokens, 3), (kind, method)
         assert got["mean_tokens"] == round(tokens / n, 1) and got["skipped"] == 0
 
-    # hit@5: an answer in the first 5; capped Recall@5: those found there over min(5, answers)
     hits = {
         ("identifier", "kg_search"): (0.5, 0.5, 15.0, 15.0),
         ("plan-step", "kg_search"): (1.0, 0.5, 20.0, 40.0),
@@ -305,7 +290,7 @@ def test_eval_prints_the_numbers_of_each_method_per_question_type(checkout):
         "15",
     ]
     assert table[9].split()[:9] == ["all", "grep", "3", "0.167", "0.667", "0.667", "0.667", "0.500", "33%"]
-    assert table[5].split()[10:13] == ["30", "-", "-"]  # plan-step kg_context found nothing: no tokens per hit
+    assert table[5].split()[10:13] == ["30", "-", "-"]
     assert "kg_context: 1 call(s) answered with an error; first, on q2: nothing visible matches" in table[-1]
     assert "3 question(s); kg_search limit 7, kg_context and grep within 1000 tokens" in "\n".join(table)
 
@@ -314,7 +299,7 @@ def test_eval_prints_the_numbers_of_each_method_per_question_type(checkout):
 
 
 def test_eval_grep_cuts_its_output_at_the_budget_and_reads_a_ref(checkout):
-    write(checkout / "src/alpha.py", "def alpha_fn():\n    return 2\n")  # the working tree moves on, main does not
+    write(checkout / "src/alpha.py", "def alpha_fn():\n    return 2\n")
     files = ev.grep_checkout("r", checkout, ["beta"], "main")
     assert sorted(files) == ["src/alpha.py", "src/beta.py"]
     assert sorted(ev.grep_checkout("r", checkout, ["beta"], None)) == ["src/beta.py"]
@@ -346,12 +331,8 @@ def test_eval_p95_is_the_nearest_rank():
     assert ev.p95([float(v) for v in range(1, 101)]) == 95.0
 
 
-# -- the command on a built graph ----------------------------------------------------------------------------------
-
-
 @pytest.fixture
 def demo(tmp_path, kg_env, monkeypatch):
-    """The demo project's graph, on a hub this machine is signed in to: kg eval reads it there."""
     from tests.kg.hub_graph import sign_in
 
     project = make_project(tmp_path, kg_env)
@@ -367,14 +348,12 @@ def test_eval_command_runs_the_fixture_set_on_a_built_graph(demo, capsys):
     data = json.loads(capsys.readouterr().out)
     assert (data["backend"], data["sink"], data["limit"], data["budget_tokens"]) == ("auto", "cli", 10, 3000)
     results = {(r["id"], r["method"]): r for r in data["results"]}
-    # stable facts of the demo graph, whatever the ranking does elsewhere
     assert results[("rank", "kg_search")]["ranks"] == [1, 1]
     assert results[("code", "kg_search")]["ranks"] == [1]
     assert results[("ranking-step", "grep")]["ranks"][0] <= 5
     assert all(results[("nothing", m)]["count"] == 0 for m in ev.METHODS)
-    assert all(r["skipped"] is None for r in data["results"])  # the app repo is a checkout, the harness is not one
+    assert all(r["skipped"] is None for r in data["results"])
 
-    # every row is what its questions' results say
     types = ["identifier", "plan-step", "words"]
     assert [(r["type"], r["method"]) for r in data["rows"]] == [(t, m) for t in [*types, "all"] for m in ev.METHODS]
     for got in data["rows"]:
@@ -458,12 +437,7 @@ def test_eval_command_refuses_a_bad_set_and_fails_when_a_method_errs_on_every_qu
     assert "kg_search: 1 call(s) answered with an error" in capsys.readouterr().out
 
 
-# -- questions from the plans of a hub -----------------------------------------------------------------------------
-
-
 class StubHub:
-    """The two reads plan_questions makes: the plan list of a project and one plan."""
-
     def __init__(self, plans: dict):
         self.plans = plans
         self.paths = []
@@ -478,7 +452,6 @@ class StubHub:
 
 @pytest.fixture
 def history(tmp_path):
-    """A repo with a root commit, a commit of two files and a merge of a branch that adds a third."""
     repo = tmp_path / "app"
     write(repo / "README.md", "# app\n")
     git(repo, "init", "-q", "-b", "main")
@@ -524,7 +497,7 @@ def plan_body(shas):
 def test_eval_questions_from_plans_name_the_files_each_steps_commits_changed(history):
     repo, shas = history
     assert changed_files(repo, shas["two"]) == ["a.py", "b.py"]
-    assert changed_files(repo, shas["merge"]) == ["c.py"]  # against the first parent: what the branch brought
+    assert changed_files(repo, shas["merge"]) == ["c.py"]
     assert changed_files(repo, shas["root"]) == ["README.md"]
     assert changed_files(repo, "deadbeef12") is None
 
@@ -548,7 +521,7 @@ def test_eval_questions_from_plans_name_the_files_each_steps_commits_changed(his
     assert "demo#1: its commits change 2 file(s), not 1 to 1" in skipped
     assert ev.parse_questions(json.dumps(q) for q in questions)[0].files == (("app", "c.py"),)
 
-    write(repo / "docs/Báo cáo.md", "x\n")  # git quotes such a path unless asked for it verbatim
+    write(repo / "docs/Báo cáo.md", "x\n")
     commit(repo, "report")
     assert changed_files(repo, git(repo, "rev-parse", "HEAD").strip()) == ["docs/Báo cáo.md"]
 

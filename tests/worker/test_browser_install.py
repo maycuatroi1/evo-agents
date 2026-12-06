@@ -1,14 +1,3 @@
-"""Chromium installed from the hub: the daemon carries out its owner's Install browser (feature browser_install) with
-the install of `evo-agents worker browser install`, against the fake hub and a stand-in for the install.
-
-- A request new to the daemon installs once, in the background, quiet; a failure is reported with why in the
-  heartbeat's browser_install until the hub ends the request, and a new request installs again.
-- Once Chromium is in, the next heartbeat says the feature browser and its Chromium, which ends the request on the hub.
-- A machine without fontconfig (an Ubuntu 22.04 server image) gets it, a font and the other libraries it lacks with
-  apt-get download, no sudo, and a fontconfig file of its own that Chromium is pointed at; a machine with
-  /etc/fonts/fonts.conf keeps its own.
-"""
-
 from __future__ import annotations
 
 import platform
@@ -58,7 +47,7 @@ def test_an_install_browser_request_installs_in_the_background_reports_a_failure
         await wait_for(lambda: (said().get("browser_install") or {}).get("ended") == "failed", "the failure reported")
         assert said()["browser_install"] == {"requested_at": FIRST, "ended": "failed", "error": NO_NPX}
         assert "browser" not in said()["features"]
-        hub.browser_install = None  # the hub ended the request
+        hub.browser_install = None
         await wait_for(lambda: "browser_install" not in said(), "the report of the ended request dropped")
         hub.browser_install = {"requested_at": SECOND}
         await wait_for(lambda: "browser" in said()["features"], "the feature browser")
@@ -85,7 +74,7 @@ def test_a_machine_without_fontconfig_gets_it_a_font_and_a_fontconfig_file_chrom
     def fake_run(command, env, **options):
         if command[:2] == ["apt-get", "download"]:
             fetched.append(command[2])
-            return subprocess.CompletedProcess(command, 100 if command[2].endswith("t64") else 0)  # an Ubuntu 22.04
+            return subprocess.CompletedProcess(command, 100 if command[2].endswith("t64") else 0)
         return subprocess.CompletedProcess(command, 0)
 
     monkeypatch.setattr(sys, "platform", "linux")

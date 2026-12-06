@@ -1,9 +1,3 @@
-"""The hub's side of a command run (plan hub-cron-jobs, criterion a5; ``evo_agents.hub.server.command_dispatch``): the
-run of a cron job's shell command line, queued for its owner, which only a daemon that says it runs command runs
-claims, with the command and no prompt; a worker set to take runs dispatched from the web alone passes over one a
-hub queued; the run is leased its owner's secrets and the App's token for its repo but no model account; the
-checks of runs hold its timeout and its command."""
-
 import pytest
 
 from tests.hub import pg
@@ -40,11 +34,10 @@ from tests.hub.test_credentials_api import (
 )
 from tests.hub.test_runs import beat, claim, moved, of_run, report
 
-OLD_KINDS = [kind for kind in runs.RUN_KINDS if kind != "command"]  # a daemon from before command runs
+OLD_KINDS = [kind for kind in runs.RUN_KINDS if kind != "command"]
 
 
 def ids(client) -> tuple[int, int]:
-    """(project id, owner's user id)."""
     db = live.database_of(client)
     project = sql(db, select(tables.projects.c.id).where(tables.projects.c.name == PROJECT))[0][0]
     owner = sql(db, select(tables.users.c.id).where(tables.users.c.login == OWNER))[0][0]
@@ -52,7 +45,6 @@ def ids(client) -> tuple[int, int]:
 
 
 def queued(client, command: str = "make nightly-report", repo: str | None = "evo-agents", **extra) -> int:
-    """A command run of ``command`` in ``repo`` for the owner, as a cron job queues one."""
     project_id, owner_id = ids(client)
 
     async def made() -> int:
@@ -184,8 +176,6 @@ def test_the_checks_of_runs_hold_a_command_runs_timeout_and_command(client, hub)
 
 
 def test_a_command_run_ends_done_without_verify_results_and_run_show_says_it_is_a_command_run(client, hub):
-    """The reports the daemon makes (``CommandRun.start``): running, verifying, then done with no verify command,
-    which the hub took as a step run's done and refused; and `run show` says what a command run is."""
     from evo_agents.hub.cli.run.describe import describe
 
     worker = kinds_worker(client, hub["owner"], "mac-mini", runs.RUN_KINDS)

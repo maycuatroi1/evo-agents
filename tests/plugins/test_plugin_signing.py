@@ -1,10 +1,3 @@
-"""Signatures of plugin bundles: the publishers an operator lists, an Ed25519 signature made and checked, each reason
-a hub refuses a signature for (unsigned, malformed, altered, untrusted, invalid), the workflow of a Sigstore
-certificate matched against the publisher's, and the claims read from a Fulcio certificate.
-
-The Sigstore checks go through ``FakeSigstore`` (``tests.plugins.samples``) or a stand-in for sigstore-python's
-Verifier: a bundle that a GitHub Actions workflow really signed cannot be made offline."""
-
 from __future__ import annotations
 
 import base64
@@ -104,7 +97,7 @@ def test_plugin_signing_with_ed25519_checks_with_any_key_of_the_publisher():
     trusted = publishers(ed25519_publishers())
     expected = Verified(PUBLISHER, "ed25519", key_id(base64.b64decode(public_key())))
     assert verify(DATA, signature, PUBLISHER, trusted) == expected
-    rotated = publishers(f"{ed25519_publishers(OTHER_SEED)},{ed25519_publishers()}")  # a key being rotated in
+    rotated = publishers(f"{ed25519_publishers(OTHER_SEED)},{ed25519_publishers()}")
     assert verify(DATA, signature, PUBLISHER, rotated) == expected
     message = refused("invalid", verify, DATA, signature, PUBLISHER, publishers(ed25519_publishers(OTHER_SEED)))
     assert "no key of publisher acme" in message
@@ -140,7 +133,7 @@ def test_plugin_signing_with_sigstore_takes_a_run_of_the_publishers_workflow_onl
     assert verify(DATA, sigstore_signature(DATA), PUBLISHER, trusted, check) == Verified(PUBLISHER, "sigstore", SIGNER)
     tag = SIGNER.replace("refs/heads/main", "refs/tags/v1.2.0")
     assert verify(DATA, sigstore_signature(DATA, identity=tag), PUBLISHER, trusted, check).signed_by == tag
-    upper = SIGNER.replace("acme/evo-plugin-sandbox", "ACME/Evo-Plugin-Sandbox")  # GitHub ignores the case of names
+    upper = SIGNER.replace("acme/evo-plugin-sandbox", "ACME/Evo-Plugin-Sandbox")
     assert verify(DATA, sigstore_signature(DATA, identity=upper), PUBLISHER, trusted, check).signed_by == upper
     for identity in (
         SIGNER.replace("evo-plugin-sandbox", "evo-plugin-sandbox-fork"),
@@ -168,7 +161,7 @@ def test_plugin_signing_with_sigstore_takes_a_run_of_the_publishers_workflow_onl
         "invalid", verify, DATA, sigstore_signature(DATA, valid=False), PUBLISHER, trusted, check
     )
     assert refused("altered", verify, DATA + b"!", sigstore_signature(DATA), PUBLISHER, trusted, check)
-    assert check.calls == 11  # each refusal of a workflow or an issuer came after the check; altered never reached it
+    assert check.calls == 11
 
 
 def sigstore_bundle(data: bytes, algorithm: str = "SHA2_256") -> dict:
@@ -202,7 +195,6 @@ def test_plugin_signing_file_is_an_envelope_or_a_sigstore_bundle_wrapped_into_on
 
 
 def certificate(identities: list[str], issuer: str | None, *, legacy: bool = False):
-    """A certificate with the subject alternative names and the issuer extension Fulcio writes."""
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes
     from cryptography.hazmat.primitives.asymmetric import ec
@@ -247,9 +239,6 @@ def test_plugin_signing_reads_the_issuer_and_identities_of_a_fulcio_certificate(
 
 
 class StandInVerifier:
-    """sigstore-python's Verifier as SigstoreVerifier drives it: the policy sees the certificate, or the signature
-    does not verify."""
-
     def __init__(self, cert=None, error: str | None = None, call_policy: bool = True):
         self.cert, self.error, self.call_policy = cert, error, call_policy
 

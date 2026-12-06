@@ -1,14 +1,6 @@
 """git's smart HTTP over TLS on 127.0.0.1 behind Basic auth, for the tests of a run's credentials: a server in a thread
 of the test's process runs ``git http-backend`` as a CGI program for each request, over the bare repositories under a
-root.
-
-It answers https alone, with a certificate for 127.0.0.1 of a CA of its own drawn when it starts: git trusts it with
-``GIT_SSL_CAINFO`` (``env``), and plain http to its port fails, so an http origin reaches it only once the run's git
-rewrites it to https. A request without the expected user and password gets 401 with a Basic challenge, as GitLab
-answers one, so git asks its credential helpers and tries again with what they answered. ``requests`` keeps (method,
-path, user or None, status) of each request, never the password. Pushing needs no configuration of the repositories:
-http-backend takes a push from a request that names REMOTE_USER, which this server sets once the user is checked.
-"""
+root."""
 
 from __future__ import annotations
 
@@ -30,8 +22,6 @@ CGI_TIMEOUT = 60
 
 
 def _tls_files(directory: Path) -> tuple[Path, Path, Path]:
-    """(certificate, key, CA certificate) for 127.0.0.1 under ``directory``: a CA drawn now signs the server's
-    certificate, both on P-256 keys, valid for a day."""
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.hazmat.primitives.asymmetric import ec
@@ -49,9 +39,7 @@ def _tls_files(directory: Path) -> tuple[Path, Path, Path]:
         .not_valid_before(now - datetime.timedelta(minutes=5))
         .not_valid_after(now + datetime.timedelta(days=1))
         .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
-        .add_extension(
-            x509.KeyUsage(True, False, False, False, False, True, True, False, False), critical=True
-        )  # digital signature, cert sign, CRL sign
+        .add_extension(x509.KeyUsage(True, False, False, False, False, True, True, False, False), critical=True)
         .sign(ca_key, hashes.SHA256())
     )
     cert = (
@@ -80,16 +68,14 @@ def _tls_files(directory: Path) -> tuple[Path, Path, Path]:
 
 
 class GitHttp:
-    """``git http-backend`` for the bare repositories under ``root``, for ``username`` with ``password`` alone."""
-
     def __init__(self, root: Path, username: str, password: str, *, anonymous_reads: bool = False):
         self.root = Path(root)
         self.username = username
         self.password = password
-        self.anonymous_reads = anonymous_reads  # a fetch needs no user, as a public repository; a push still does
+        self.anonymous_reads = anonymous_reads
         self.requests: list[tuple[str, str, str | None, int]] = []
-        self.url = ""  # https://127.0.0.1:PORT
-        self.ca_file: Path | None = None  # the CA git must trust to reach it
+        self.url = ""
+        self.ca_file: Path | None = None
         self._tls_dir: str | None = None
         self._server: ThreadingHTTPServer | None = None
         self._thread: threading.Thread | None = None
@@ -127,16 +113,12 @@ class GitHttp:
 
     @property
     def env(self) -> dict[str, str]:
-        """What git's environment needs to trust this server."""
         return {"GIT_SSL_CAINFO": str(self.ca_file)}
 
     def repo_url(self, name: str, scheme: str = "https") -> str:
-        """The URL of repository ``name``; with scheme http, the one an http origin names, which git reaches only once
-        rewritten to https."""
         return f"{self.url.replace('https://', f'{scheme}://', 1)}/{name}"
 
     def user_of(self, header: str | None) -> str | None:
-        """The user a Basic Authorization header proves, or None."""
         scheme, _, encoded = (header or "").partition(" ")
         if scheme.lower() != "basic":
             return None
@@ -205,7 +187,7 @@ class _Handler(BaseHTTPRequestHandler):
             "CONTENT_LENGTH": str(len(data)),
             "REMOTE_ADDR": "127.0.0.1",
         }
-        if user is not None:  # without one, http-backend refuses a push with 403
+        if user is not None:
             env["REMOTE_USER"] = user
         if self.headers.get("Content-Encoding"):
             env["HTTP_CONTENT_ENCODING"] = self.headers["Content-Encoding"]

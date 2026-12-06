@@ -1,8 +1,3 @@
-"""The script of the browser adapter of the core plugin marketing (``evo_agents.hub.browser.post.core``), as criteria a15
-and a21 of plan autonomous-oss-growth name it: it fills a form and presses a button with no model, stops at a captcha, a
-lock or the login page with a screenshot, never retries, and opens nothing but the compose page and the page of the
-post. No test starts a browser, calls a platform or holds a credential: ``FakePage`` plays a local site."""
-
 from __future__ import annotations
 
 import json
@@ -19,8 +14,6 @@ POST = Post("viblo", "A title\nThe text of the post", None)
 
 
 class FakePage:
-    """A site as a dict of address -> what the page shows; a click moves to ``after`` (or stays)."""
-
     def __init__(self, pages: dict[str, dict], after: dict | None = None):
         self.pages, self.after = pages, after
         self.url, self.status, self.visited, self.filled, self.clicked = "about:blank", 0, [], {}, []
@@ -74,7 +67,7 @@ def test_marketing_browser_script_touches_only_the_compose_page_and_never_reads_
         target = "python" if name == "reddit" else None
         page = FakePage({profile.compose_url(target): {"text": "ok"}}, {"url": profile.origin + "/x"})
         run_post(page, profile, Post(name, "line one\nline two", target))
-        assert page.visited == [profile.compose_url(target)]  # one address: no feed, no comments, no numbers
+        assert page.visited == [profile.compose_url(target)]
     assert PROFILES["facebook_profile"].compose == "/"
 
 
@@ -98,7 +91,7 @@ def test_marketing_browser_script_stops_on_a_captcha_a_lock_or_the_login_page_an
     page = FakePage({compose: {"text": "New post", **trouble}})
     done = run_post(page, VIBLO, POST)
     assert done.outcome == outcome and done.url is None and done.screenshot == PNG
-    assert page.visited == [compose] and page.clicked == [] and page.filled == {}  # it stopped before it typed
+    assert page.visited == [compose] and page.clicked == [] and page.filled == {}
 
 
 def test_marketing_browser_script_stops_after_the_button_when_the_platform_answers_with_a_captcha():
@@ -117,7 +110,7 @@ def test_marketing_browser_script_calls_a_page_that_is_not_a_post_a_failure_and_
             raise RuntimeError("no display")
 
     locked = Broken({"http://site.test/publish/posts/new": {"status": 429}})
-    assert run_post(locked, VIBLO, POST).screenshot is None  # the outcome is kept without a picture
+    assert run_post(locked, VIBLO, POST).screenshot is None
 
 
 def test_marketing_browser_script_does_not_upload_a_video_for_tiktok():

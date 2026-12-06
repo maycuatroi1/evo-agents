@@ -1,12 +1,3 @@
-"""deploy/hub/rollout.sh with real Docker, plan hub-deploy-zero-downtime, criterion a4: two versions of a small HTTP
-service behind Traefik, as the hub's api and web sit behind Dokploy's. Run by the compose service deployer of
-deploy/hub/docker-compose.yml, as a deploy runs it, the script replaces the old container with the new one while a
-client calls the proxy without a request failing; a new version that never turns ready is removed, the old one keeps
-serving and the script exits non-zero.
-
-Marked rollout and skipped without Docker: it builds three small images and pulls Traefik and the deployer's image.
-Everything it makes (containers, network, images) is removed at the end."""
-
 from __future__ import annotations
 
 import shutil
@@ -43,9 +34,6 @@ pytestmark = [
     pytest.mark.timeout(600),
 ]
 
-# The service: / answers its version after a short wait, so requests are under way when a container stops; /ready
-# answers 503 until it is ready (never with NEVER_READY=1) and once SIGUSR1 drained it, as the hub's api does. SIGTERM
-# stops taking connections and ends the requests under way, as uvicorn does.
 APP = """\
 import os, signal, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -100,7 +88,6 @@ def docker(*args: str, check: bool = True, timeout: float = 300) -> subprocess.C
 
 
 def compose_file(name: str, image: str) -> dict:
-    """The test's project: the service, Traefik in front of it, and the deployer of the hub's compose file as it is."""
     deployer = yaml.safe_load(COMPOSE.read_text())["services"]["deployer"]
     router = f"traefik.http.routers.{name}"
     return {
@@ -151,8 +138,6 @@ def compose_file(name: str, image: str) -> dict:
 
 
 class Client:
-    """Calls the proxy from a few threads until stopped, and keeps what each call got: a version or an error."""
-
     def __init__(self, url: str, threads: int = 4):
         self.url, self.got, self._stop = url, [], threading.Event()
         self._threads = [threading.Thread(target=self._run, daemon=True) for _ in range(threads)]
@@ -162,7 +147,7 @@ class Client:
             try:
                 with urllib.request.urlopen(self.url, timeout=10) as answer:
                     self.got.append(answer.read().decode())
-            except Exception as exc:  # every failure counts: a 5xx, a 404 of the proxy, a refused connection
+            except Exception as exc:
                 self.got.append(f"error: {exc}")
             time.sleep(0.01)
 
@@ -182,7 +167,6 @@ class Client:
 
 @pytest.fixture
 def project(tmp_path):
-    """The checkout of a project as Dokploy leaves it: deploy/hub holds the compose file, the script and .env."""
     name = f"evo-rollout-{uuid.uuid4().hex[:8]}"
     image = f"{name}-app"
     app = tmp_path / "app"
@@ -208,7 +192,6 @@ def project(tmp_path):
 
 
 def _deploy(project, version: str, *args: str) -> subprocess.CompletedProcess:
-    """A deploy as Dokploy runs it: write .env, then `docker compose ... run --rm deployer`."""
     (project["hub"] / ".env").write_text(f"VERSION={version}\n")
     run = ["run", "--rm", "deployer", "--no-build", "--service", "app", "--settle", "3", *args]
     return docker(*project["base"], *run, check=False)
@@ -240,8 +223,6 @@ def _wait_for(url: str, want: str, seconds: float = 60) -> None:
 
 
 def test_rollout_replaces_the_container_without_a_failed_request_and_keeps_it_when_the_new_one_is_not_ready(project):
-    # The first deploy starts both, by the deployer's compose: another version of compose would see every service's
-    # configuration as changed and recreate it at the next deploy.
     started = _deploy(project, "v1")
     assert started.returncode == 0, started.stdout + started.stderr
     port = docker(*project["base"], "port", "proxy", "80").stdout.strip().rsplit(":", 1)[1]
@@ -249,7 +230,6 @@ def test_rollout_replaces_the_container_without_a_failed_request_and_keeps_it_wh
     _wait_for(url, "v1")
     (first,) = _running(project)
 
-    # v2 replaces v1. The host "has" 1 kB available, so the new copy starts with the memory variable of its label.
     with Client(url) as client:
         done = _deploy(project, "v2", "--host-memory-kb", "1")
         time.sleep(2)
@@ -264,7 +244,6 @@ def test_rollout_replaces_the_container_without_a_failed_request_and_keeps_it_wh
     assert "WARM_BYTES=1" in environment, "the host lacked the memory of two: the new copy warms less"
     assert "draining" in done.stderr and "stopped" in done.stderr
 
-    # v3 never turns ready: removed after the deadline, v2 still serves, the deploy fails.
     with Client(url) as client:
         failed = _deploy(project, "v3", "--ready-timeout", "8")
     assert failed.returncode != 0, failed.stdout + failed.stderr

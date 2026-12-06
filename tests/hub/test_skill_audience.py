@@ -1,12 +1,3 @@
-"""Who reads a global skill (``evo_agents.hub.server.skill_bundles.routes.skills``, plan autonomous-oss-growth, criterion a3): everyone signed
-in, or hub admins alone. A member who is not a hub admin never sees an admins skill through the API (list, detail,
-bundle), the skill_list tool, ``hub skills list`` and ``hub skills sync``, nor through the SessionStart check of the
-evo-hub plugin; the agent of a run sees what the run's owner sees. A hub admin sets the audience when publishing and
-changes it through the API and ``hub skills audience``, each change one audit row; a project skill stays everyone's.
-Migration 0111 leaves every skill that exists everyone's.
-
-The checks of the client run without Postgres; everything that needs the hub skips without EVO_HUB_TEST_DSN."""
-
 from __future__ import annotations
 
 import json
@@ -36,7 +27,6 @@ AUDIENCE = "/v1/skills/global/{name}/audience"
 
 
 def audit_rows(db) -> list[tuple]:
-    """The target and project of the audit rows of audience changes, oldest first."""
     from sqlalchemy import select
 
     from evo_agents.hub.tables import core as tables
@@ -50,12 +40,7 @@ def names(found: list[dict]) -> list[tuple[str, str]]:
     return [(s["name"], s["audience"]) for s in found]
 
 
-# Without the hub
-
-
 class Recording:
-    """A hub that records what it is asked and answers nothing."""
-
     url = "https://hub.test"
 
     def __init__(self):
@@ -92,9 +77,6 @@ def test_an_audience_the_hub_would_refuse_is_refused_before_anything_is_sent(tmp
     with pytest.raises(HubError):
         set_audience(recording, "../escape", "admins")
     assert recording.calls == []
-
-
-# The API
 
 
 @needs_pg
@@ -153,7 +135,6 @@ def test_a_hub_admin_changes_the_audience_and_each_change_is_one_audit_row(hub, 
     assert audit_rows(hub.db) == [("skill:global/house-style audience=everyone->admins", None)]
     assert list_skills(hub.as_("alice"), "global") == []
 
-    # Publishing the same bundle again keeps the audience without one, and changes it with one.
     again = publish(admin, skill)
     assert (again["created"], again["audience"]) == (False, "admins")
     opened = publish(admin, skill, audience="everyone")
@@ -167,16 +148,12 @@ def test_a_hub_admin_changes_the_audience_and_each_change_is_one_audit_row(hub, 
         "skill:global/house-style audience=everyone->admins",
     ]
 
-    # A project skill is its members': admins is refused before any version, and there is no route to change it.
     alice, bundle = hub.as_("alice"), {"sha256": "a" * 64, "size": 1}
     with pytest.raises(HubError, match="audience admins is a global skill's"):
         alice.call("POST", "/v1/skills/projects/demo/team-notes/versions", {**bundle, "audience": "admins"})
     path = "/v1/skills/projects/demo/team-notes/audience"
     response = hub.client.put(path, json={"audience": "admins"}, headers=hub.who[live.ADMIN])
     assert response.status_code in (404, 405)
-
-
-# Sync and the SessionStart check
 
 
 @needs_pg
@@ -204,13 +181,9 @@ def test_sync_and_the_session_start_check_follow_the_audience(hub, tmp_path, own
     hooks._check_skills(alice, line)
     assert line.parts == ["skills up to date"]
 
-    # A hub admin's machine writes it.
     admin_home = tmp_path / "admin-home"
     (admin_home / ".claude").mkdir(parents=True)
     assert sync(admin, home=admin_home).counts() == {"install": 2}
-
-
-# The command line against `hub serve`
 
 
 @needs_pg
@@ -248,13 +221,8 @@ def test_the_cli_publishes_with_an_audience_and_changes_it_against_hub_serve(hub
     assert messages.count("skill audience changed") == 1
 
 
-# The skill_list tool, for a member and for the agent of a run
-
-
 @pytest.fixture
 def mcp_hub(hub_db, tmp_path):
-    """The app with project alpha of ``tests.hub.test_mcp``, alice a writer and the hub admin an admin of it, and two
-    global skills, house-style for everyone and release-keys for hub admins, written straight into the database."""
     from fastapi.testclient import TestClient
     from sqlalchemy import insert, select
 
@@ -315,9 +283,6 @@ def test_skill_list_shows_the_agent_of_a_run_the_audience_its_owner_reads(mcp_hu
     alices_run = run_on(mcp_hub, "alice", alices_worker, 2)
     assert listed(agent_tool(mcp_hub, admins_worker, admins_run, "skill_list")) == ["house-style", "release-keys"]
     assert listed(agent_tool(mcp_hub, alices_worker, alices_run, "skill_list")) == ["house-style"]
-
-
-# Migration 0111
 
 
 @needs_pg

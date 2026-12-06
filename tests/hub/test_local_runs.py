@@ -1,11 +1,3 @@
-"""Local runs on the hub: a Claude Code session on a member's machine, which the hub watches and asks decisions for.
-
-Registering is idempotent on (project, Claude session id) and belongs to one member; the run is private to its member
-across every list, log, stream and decision; its state, plan and step, log, decisions and inbox work with the member's
-token; the first answer wins whether it came from the web, from the machine or from Telegram's route; a plan write that
-names the run records it on the revision; and no pass of the reaper (lost, park, timeout), no slot and no Curator
-figure takes a local run, while a silent one becomes ended."""
-
 from datetime import UTC, datetime
 
 import pytest
@@ -108,7 +100,6 @@ def test_registering_needs_the_writer_role_and_a_session_no_other_member_holds(c
     taken = register(client, hub["other"])
     assert taken.status_code == 403
     assert "another member" in taken.json()["message"]
-    # the other member's own session of the same id is no different run: it was taken
     assert register(client, hub["owner"]).status_code == 200
 
 

@@ -1,26 +1,3 @@
-"""No SQL in the hub's Python: queries are SQLAlchemy Core on the tables of ``evo_agents.hub.tables.core``.
-
-The guard reads every module under evo_agents/hub and tests/hub and reports, by file and line:
-
-- a string constant, or the static text of an f-string, holding uppercase SQL keywords in the shape a statement
-  gives them (``SELECT ... FROM``, ``WHERE``, ``RETURNING``, ``INSERT INTO``, ``SAVEPOINT x`` and the like); a
-  docstring is not code and is left alone, and a lone word such as ``"DELETE"`` (an HTTP method) is not SQL. The
-  value of an ``ondelete=`` or ``onupdate=`` argument is a referential action SQLAlchemy names a foreign key's with,
-  not a statement: when it is one of REFERENTIAL_ACTIONS (``ondelete="SET NULL"`` included) it is left alone, and
-  any other value there is read like every other string;
-- an import or use of ``psycopg.sql`` or of SQLAlchemy's ``text``, and any ``exec_driver_sql``;
-- a call of ``driver(``, the bridge to the raw psycopg connection of a transaction (``evo_agents.hub.db``), and any
-  other reach for that connection (``get_raw_connection``, ``driver_connection``) outside ``evo_agents.hub.db``.
-
-A few places keep SQL for good, each for a reason no query builder changes: the migrations that have run
-(MIGRATIONS_RUN), the LISTEN of the listener and the test databases' CREATE, ALTER and DROP (ALLOWED_SQL,
-ALLOWED_PSYCOPG_SQL), and procrastinate's connection (ALLOWED_DRIVER). A change that only raw SQL can make adds its
-place there in the same pull request, with the reason. docs/hub.md, section "Data access", says how to write the
-query instead.
-
-Standard library only: this runs on a core install, without SQLAlchemy or psycopg.
-"""
-
 from __future__ import annotations
 
 import ast
@@ -34,8 +11,6 @@ ROOT = Path(__file__).resolve().parent.parent
 SCANNED = ("evo_agents/hub", "tests/hub")
 GUIDE = "docs/hub.md, section Data access"
 
-# Uppercase SQL keywords in the shape they take in a statement. Lowercase prose, log messages and identifiers do
-# not match; nor does a single keyword on its own.
 SQL = re.compile(
     r"""
     ^\s*(?:SELECT|INSERT|UPDATE|DELETE|WITH|CREATE|ALTER|DROP|TRUNCATE|SAVEPOINT|ROLLBACK|RELEASE|LISTEN|UNLISTEN
@@ -62,11 +37,7 @@ SQL = re.compile(
     """,
     re.VERBOSE,
 )
-# Placeholder for each value an f-string interpolates, so its static text still reads as one statement.
 HOLE = "x"
-# The arguments of ForeignKey and ForeignKeyConstraint that name a referential action, and the actions they take. The
-# guard leaves such a value alone only as the constant value of one of these arguments: "SET NULL" anywhere else is
-# still read as SQL.
 REFERENTIAL_ARGUMENTS = frozenset({"ondelete", "onupdate"})
 REFERENTIAL_ACTIONS = frozenset({"CASCADE", "SET NULL", "SET DEFAULT", "RESTRICT", "NO ACTION"})
 
@@ -82,44 +53,31 @@ MIGRATIONS_RUN = (
     "0009_workers.py",
     "0010_plan_runs.py",
     "0011_credentials.py",
-    "0184_decision_approval.py",  # a CHECK constraint written as one SQL string, as it ran
-    "0210_run_spend.py",  # a partial index written as one SQL string, as it ran
-    "0226_srs_use_case_revisions.py",  # the backfill of the use cases' revisions in SQL strings, as it ran
-    "0232_chat_opened_from.py",  # a partial index whose WHERE is one SQL string, as it ran
-    "0240_default_system_ops.py",  # the default system's backfill and its partial indexes, as it ran
-    "0241_ops_threads.py",  # the downgrade's DELETE of the ops threads, as it ran
+    "0184_decision_approval.py",
+    "0210_run_spend.py",
+    "0226_srs_use_case_revisions.py",
+    "0232_chat_opened_from.py",
+    "0240_default_system_ops.py",
+    "0241_ops_threads.py",
 )
-# Migrations that have run: each is the record of how databases at its revision were built, so the guard leaves
-# them as they are. A new migration is written with Alembic's operations on evo_agents.hub.tables.core.
 MIGRATIONS_RUN_PATHS = frozenset(f"evo_agents/hub/migrations/versions/{name}" for name in MIGRATIONS_RUN)
-# The SQL other files keep for good, with the reason. A change that only raw SQL can make adds its place here, in
-# the same pull request.
 ALLOWED_SQL: dict[str, re.Pattern] = {
-    # LISTEN has no SQLAlchemy construct; the listener keeps a psycopg connection of its own for it.
     "evo_agents/hub/server/listen.py": re.compile(r"^LISTEN\b"),
-    # The relay of the event bus listens on bus.CHANNEL the same way, on a psycopg connection of its own.
     "evo_agents/hub/deliverer.py": re.compile(r"^LISTEN\b"),
-    # The test of wake-ups listens on a channel as the listener does, to see what a transaction notifies.
     "tests/hub/test_wake.py": re.compile(r"^LISTEN\b"),
-    # The test of a build's notice listens on kg_graph_rows.CHANNEL the same way.
     "tests/hub/test_kg_postgres_build.py": re.compile(r"^LISTEN\b"),
-    # The test of the upserts on partial unique indexes reads their compiled SQL for the predicate written as a literal.
     "tests/hub/test_ops_batches.py": re.compile(r"^(?:ON CONFLICT \([\w, ]+\) )?WHERE kind = '\w+'$"),
-    # A test's database and its owner role, made, copied, handed over and dropped by a superuser outside any hub
-    # database; REASSIGN OWNED, which gives a copy's objects to its own role, has no SQLAlchemy construct either.
     "tests/hub/pg.py": re.compile(r"^(?:CREATE|ALTER|DROP)\s+(?:DATABASE|ROLE)\b"),
 }
-ALLOWED_PSYCOPG_SQL = frozenset(  # quotes their identifiers
-    {"evo_agents/hub/server/listen.py", "evo_agents/hub/deliverer.py", "tests/hub/pg.py"}
-)
+ALLOWED_PSYCOPG_SQL = frozenset({"evo_agents/hub/server/listen.py", "evo_agents/hub/deliverer.py", "tests/hub/pg.py"})
 ALLOWED_DRIVER = frozenset(
     {
-        "evo_agents/hub/jobs.py",  # procrastinate defers a job on the psycopg connection of the caller's transaction
-        "tests/hub/test_db_bridge.py",  # the test of the bridge itself
+        "evo_agents/hub/jobs.py",
+        "tests/hub/test_db_bridge.py",
     }
 )
 RAW_CONNECTION = frozenset({"get_raw_connection", "driver_connection"})
-RAW_CONNECTION_HOME = "evo_agents/hub/db.py"  # where driver() is defined
+RAW_CONNECTION_HOME = "evo_agents/hub/db.py"
 
 
 @dataclass(frozen=True)
@@ -141,9 +99,9 @@ class _Scanner(ast.NodeVisitor):
     def __init__(self, path: str):
         self.path = path
         self.findings: list[Finding] = []
-        self.allowed_sql: re.Pattern | None = ALLOWED_SQL.get(path)  # the SQL this file may keep for good
-        self.sqlalchemy_names: set[str] = set()  # local names of the sqlalchemy and sqlalchemy.sql modules
-        self.psycopg_names: set[str] = set()  # local names of the psycopg module
+        self.allowed_sql: re.Pattern | None = ALLOWED_SQL.get(path)
+        self.sqlalchemy_names: set[str] = set()
+        self.psycopg_names: set[str] = set()
 
     def _add(self, node: ast.AST, what: str) -> None:
         self.findings.append(Finding(self.path, node.lineno, what))
@@ -155,7 +113,7 @@ class _Scanner(ast.NodeVisitor):
 
     def visit_Expr(self, node: ast.Expr) -> None:
         if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
-            return  # a docstring, or another bare string: not code
+            return
         self.generic_visit(node)
 
     def visit_keyword(self, node: ast.keyword) -> None:
@@ -166,7 +124,7 @@ class _Scanner(ast.NodeVisitor):
             and isinstance(value.value, str)
             and value.value in REFERENTIAL_ACTIONS
         ):
-            return  # ondelete="SET NULL": a foreign key's referential action, not a statement
+            return
         self.generic_visit(node)
 
     def visit_Constant(self, node: ast.Constant) -> None:
@@ -228,9 +186,8 @@ class _Scanner(ast.NodeVisitor):
 
 
 def scan_source(path: str, source: str) -> list[Finding]:
-    """What the guard reports in ``source``, the text of the module at ``path`` (relative to the repository)."""
     if path in MIGRATIONS_RUN_PATHS:
-        return []  # a migration that has run stays as it ran
+        return []
     scanner = _Scanner(path)
     scanner.visit(ast.parse(source, filename=path))
     return scanner.findings
@@ -286,7 +243,6 @@ def test_the_places_allowed_for_good_exist():
         "raw = await driver(conn)",
         "raw = await db.driver(conn)",
         "raw = (await conn.get_raw_connection()).driver_connection",
-        # A referential action is left alone only as the value of ondelete= or onupdate=.
         'action = "SET NULL"',
         'conn.execute("SET NULL")',
         'ACTIONS = {"notification_id": "SET NULL"}',

@@ -1,8 +1,3 @@
-"""The flow after an upload, followed to its end (plan kg-zip-to-answers, step 4, criteria a2 and a5): the phases
-derived from the rows (``evo_agents.hub.kg.runs.pipeline``), GET /v1/kg/{project}/uploads/{id}/pipeline, ``hub kg upload``
-waiting until the graph is ready or a phase failed, ``hub kg pipeline``, and the notice kg_pipeline to the sender and
-the project's admins, once."""
-
 import argparse
 import json
 from functools import partial
@@ -23,7 +18,6 @@ needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 
 READ = {"state": "extracted", "files": 12, "build_id": 7, "uploaded_at": "t"}
 BUILT = {"id": 7, "status": "succeeded", "nodes": 40, "edges": 90, "coverage": {"sources": 1}}
-# as kg_builds.coverage keeps them: build_coverage drops the step's "enabled"
 ENTITIES = graph_health.build_coverage(
     {"entities": {"enabled": True, "nodes": 30, "edges": 55, "stopped": None, "failed": 0, "deferred": 0}},
     None,
@@ -59,8 +53,6 @@ def test_entities_follow_the_curator_whose_rebuild_runs_them_and_the_graph_is_re
 
 
 def test_an_earlier_curator_rebuild_still_running_keeps_the_flow_running_when_the_newest_queued_none():
-    """Run on a second hub 2026-11-05 (a MuSiQue upload): a manual kg_init run asked for while the first one's rebuild ran
-    decided nothing new, and the flow said ready with entities skipped before that rebuild had ended."""
     newest = {"id": 5, "state": "done", "body": {"questions": {"state": "not_needed"}}}
     found = kg_pipeline.derive(READ, BUILT, newest, rebuild={"id": 8, "status": "running"})
     assert (found["state"], found["phase"]) == ("running", "entities")
@@ -111,8 +103,6 @@ def test_a_build_with_no_curator_run_after_it_is_ready_unless_one_from_before_is
 
 
 class Answers:
-    """A hub that answers the flow's reads with ``answers`` in turn."""
-
     url = "https://hub.example.org"
 
     def __init__(self, answers):
@@ -172,8 +162,6 @@ PROJECT = "northwind"
 
 
 class AppHub:
-    """``Hub.call`` answered by the app in this process, as the CLI calls it."""
-
     url = "https://hub.example.org"
 
     def __init__(self, client, headers: dict):
@@ -303,8 +291,6 @@ def test_the_route_follows_an_upload_to_ready_and_its_sender_and_admins_are_told
 @needs_pg
 @pytest.mark.parametrize("replaced", ["STOPPED", "ORPHANED"])
 def test_a_rebuild_its_worker_stopped_is_followed_by_the_build_queued_in_its_place(world, replaced):
-    """Run on agents.omelet.tech 2026-11-05 (plan kg-zip-to-answers, step 7): the hub restarted under the Curator's
-    rebuild, which failed as STOPPED and queued another; the flow said failed though the new build went on."""
     set_build(world, world.build_id, status="succeeded", nodes=4, edges=6, coverage={"sources": 1})
     b = tables.kg_builds
     ((stopped,),) = live.sql(world.db, insert(b).values(project_id=world.project_id, status="queued").returning(b.c.id))
@@ -330,8 +316,6 @@ def test_a_rebuild_its_worker_stopped_is_followed_by_the_build_queued_in_its_pla
 
 @needs_pg
 def test_the_newest_kg_init_run_counts_so_a_rerun_after_a_failed_one_ends_the_flow_ready(world):
-    """Run on a second hub 2026-11-05 (plan kg-zip-to-answers): the first kg_init run of an upload's build failed,
-    a manual one asked again ended done, and the flow still read the first, failed run."""
     set_build(world, world.build_id, status="succeeded", nodes=4, edges=6, coverage={"sources": 1})
     ended = {"questions": {"state": "failed", "ended": "the run ended failed without a question set"}}
     first = init_run(world, state="failed", build_id=world.build_id, body=ended, error="no decision")
@@ -360,8 +344,6 @@ def test_the_newest_kg_init_run_counts_so_a_rerun_after_a_failed_one_ends_the_fl
 
 @needs_pg
 def test_a_kg_init_run_asked_again_does_not_end_the_flow_before_the_first_ones_rebuild(world):
-    """Run on a second hub 2026-11-05 (a MuSiQue upload): kg_init #4 queued rebuild #3764 with entities, a manual kg_init
-    #5 changed nothing, and the flow said ready, entities skipped, while #3764 still ran; the notice went out early."""
     set_build(world, world.build_id, status="succeeded", nodes=4, edges=6, coverage={"sources": 1})
     b = tables.kg_builds
     ((rebuild,),) = live.sql(world.db, insert(b).values(project_id=world.project_id, status="queued").returning(b.c.id))

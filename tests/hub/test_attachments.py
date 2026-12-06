@@ -1,13 +1,3 @@
-"""Files people attach to messages (plan chat-attachments, step 1): the owner of a run uploads files for it while it
-takes messages and a member of a chat for it, each streamed into the blob store with its SHA-256, at most 50 MiB; a
-message names at most ten of the sender's own unsent uploads for that very target, and the hub ties them to it in the
-same transaction. The run's inbox, its user_message event, the chat's messages, the claim of a chat run and the chat
-read of its agent name the files; their bytes go to the run's readers, the chat's members who read the message and
-the agent of a run that took or may read it, nobody else. An upload no message took goes after a day, the files of a
-run's messages with the run's events, and those of chat messages stay. The people, projects and files are fictional,
-as in ``tests.hub.test_chat_runs``, whose world this reuses.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -37,8 +27,8 @@ from tests.hub import test_credentials_api as credentials_api
 from tests.hub.test_chat_runs import OTHER, PROJECT, beat, chat_worker, claim, created, ended, hub, sent, started
 from tests.hub.test_run_cli import cli, ok, write_credentials
 
-app_key = credentials_api.app_key  # a fixture
-__all__ = ["hub"]  # a fixture of test_chat_runs, on this module's client
+app_key = credentials_api.app_key
+__all__ = ["hub"]
 
 NOTES = b"retry the wait three times\n"
 SVG = b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
@@ -48,7 +38,7 @@ SVG = b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
 def client(hub_db, tmp_path, github, app_key, s3):  # noqa: F811
     config = replace(credentials_api.hub_config(hub_db, tmp_path, github, app_key), **s3.config())
     with TestClient(create_app(config), base_url="https://hub.test") as client:
-        client.db = hub_db  # the hub of test_chat_runs gives its agents an account pool
+        client.db = hub_db
         yield client
 
 
@@ -99,14 +89,10 @@ def events(client, headers, run_id: int, kind: str) -> list[dict]:
 
 
 def a_chat_run(client, hub) -> tuple[dict, dict, dict, dict]:
-    """A chat of owner with OTHER, and the run of its mention of @reviewer, running: (worker, chat, mention, spec)."""
     worker = chat_worker(client, hub["owner"], "studio")
     chat = created(client, hub["owner"], people=[OTHER])
     mention, spec = started(client, hub, worker, chat)
     return worker, chat, mention, spec
-
-
-# A run's messages
 
 
 def test_an_attachment_goes_with_a_message_of_no_text_to_a_run_its_inbox_and_its_worker(client, hub):
@@ -156,7 +142,6 @@ def test_an_attachment_is_sent_once_by_its_uploader_to_its_own_target(client, hu
     again = to_run(client, hub["owner"], run_id, "again", [mine])
     assert again.status_code == 422 and "sent already" in again.json()["message"]
     assert to_run(client, hub["owner"], run_id, " ", []).status_code == 422, "no text and no file"
-    # only the owner uploads for a run
     assert upload(client, hub["other"], run_path(run_id), "x.txt", b"x").status_code in (403, 404)
     assert upload(client, hub["stranger"], f"/v1/chats/{chat['id']}", "x.txt", b"x").status_code in (403, 404)
     ended(client, worker, run_id)
@@ -189,9 +174,6 @@ def test_an_attachments_uploader_deletes_it_until_it_is_sent(client, hub, s3):
     kept = uploaded(client, hub["owner"], target)
     assert to_chat(client, hub["owner"], chat["id"], "kept", [kept["id"]]).status_code == 201
     assert client.delete(f"{target}/attachments/{kept['id']}", headers=hub["owner"]).status_code == 409
-
-
-# Chat messages
 
 
 def test_a_chat_messages_attachments_go_to_its_readers_its_chat_run_claim_and_its_agents_read(client, hub):
@@ -257,9 +239,6 @@ def test_a_text_only_message_carries_no_attachment(client, hub):
     assert all(m["attachments"] == [] for m in inbox(client, worker, spec["id"]))
 
 
-# Cleaning up
-
-
 def count(hub_db) -> int:
     return live.sql(hub_db, select(func.count()).select_from(tables.attachments))[0][0]
 
@@ -298,17 +277,12 @@ def test_a_runs_attachments_go_with_its_events_and_blob_gc_keeps_what_an_attachm
     (taken,) = [m for m in inbox(client, worker, run_id) if m["attachments"]]
     acked = client.post(f"/v1/worker/runs/{run_id}/inbox", json={"ack": taken["id"]}, headers=worker["headers"])
     assert acked.status_code == 200, acked.text
-    ended(client, worker, run_id)  # the message was taken: its file stays with this run
+    ended(client, worker, run_id)
     assert client.portal.call(attachment_prune.prune_run_files, engine, store, 0) == {"attachments": 1}
     assert count(hub_db) == 0 and s3.get(blobs.blob_key(sha(b"for the run"))) is None
 
 
-# The command line
-
-
 class FakeHub:
-    """The hub as the CLI calls it: each upload answers the next id, each call the message it was sent."""
-
     def __init__(self, answer: dict):
         self.uploads: list[tuple[str, str, str]] = []
         self.calls: list[tuple[str, str, dict | None]] = []

@@ -1,8 +1,3 @@
-"""A merge approval bound to a head and a scope, on the worker (plan super-board-parity-2, criterion a3): what
-``pull_heads`` reads of a pull request, what ``worker ask --pull`` binds its decision to, and the autonomy hook that
-sends the head and scope of the pull request a ``gh pr merge`` merges, refusing it once the hub says the answer was
-given for another head. The repos are fictional."""
-
 from __future__ import annotations
 
 import argparse

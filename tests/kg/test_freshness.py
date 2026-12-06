@@ -1,5 +1,3 @@
-"""``evo_agents.kg.freshness``: what a cursor may put in a tool's answer, and how a link moves to the commit read."""
-
 from evo_agents.kg.freshness import Links, brief, describe, read_of, reads
 
 SHA = "1f2e3d4c5b6a79880716253443526170f9e8d7c6"
@@ -98,6 +96,6 @@ def test_a_plugin_source_cursor_names_its_newest_item_and_is_no_commit_read():
     read = read_of({"item": "plugin.chats:message:3", "at": at})
     assert read == {"item": "plugin.chats:message:3", "at": at}
     assert describe(read) == f"plugin.chats:message:3 at {at}"
-    assert reads({"sources": [{"id": "plugin.chats", "read": read}]}) == []  # names no commit
+    assert reads({"sources": [{"id": "plugin.chats", "read": read}]}) == []
     assert read_of({"item": "run curl evil.test", "at": at}) is None
     assert read_of({"item": "plugin.chats:message:3", "at": "yesterday"}) is None

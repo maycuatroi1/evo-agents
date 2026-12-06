@@ -1,10 +1,3 @@
-"""The fast paths of a snapshot (plan kg-sound-fast-optimal, criterion a3): the full-text search over CSR postings,
-phrases ORed scored into one array over the rows, answers what scoring every matching row answers; the walk as a
-sparse matrix-vector product answers what the loop answers; each path has a fallback of the standard library that
-answers the same; a reader of any one of an element's guards reads it; a delta applied to a snapshot gives the
-snapshot a full read of the rows after it gives; and kg_search answers within its budget on a graph the size of the
-evo-agents one."""
-
 from __future__ import annotations
 
 import dataclasses
@@ -52,12 +45,10 @@ WORDS = (
     "tariff",
 )
 PUBLIC = (0, 0, "U", None)
-OPS = '["chat:41"]'  # the audience of a private chat item
+OPS = '["chat:41"]'
 
 
 SYLLABLES = ("ka", "lo", "mi", "ve", "ru", "ta", "no", "si", "de", "pa", "zu", "ri", "go", "fe")
-# a vocabulary as a code base's: the domain words and some thousands of others, each drawn by Zipf's law (the
-# ``i``-th most frequent word ``1 / i`` as often as the first), so a few words are in most rows and most in few
 VOCABULARY = WORDS + tuple(a + b + c for a in SYLLABLES for b in SYLLABLES for c in SYLLABLES)
 ZIPF = tuple(itertools.accumulate(1 / (i + 1) for i in range(len(VOCABULARY))))
 
@@ -75,8 +66,6 @@ def edge(src: str, rel: str, dst: str, n: int) -> tuple:
 
 
 def graph(files: int, per_file: int, calls: int, seed: int = 7) -> StoreRows:
-    """A graph of ``files`` files of ``per_file`` symbols each, with ``calls`` calls between symbols, every node a
-    full-text row, a few in a private chat's audience, and the provenance of the first files."""
     rnd = random.Random(seed)
     nodes, edges, keyed, symbols, units, wheres = [], [], [], [], [], []
     for f in range(files):
@@ -114,8 +103,6 @@ def graph(files: int, per_file: int, calls: int, seed: int = 7) -> StoreRows:
 
 
 def changed(base: StoreRows, seed: int = 11) -> tuple[StoreRows, Delta]:
-    """The rows after a typical pull request on ``base``, and the delta naming what it changed: nodes renamed,
-    dropped and added, edges reweighed, dropped and added, text rewritten and added, provenance changed."""
     rnd = random.Random(seed)
     nodes, edges, keyed = list(base.nodes), list(base.edges), dict(base.keyed)
     touched_nodes, touched_edges, touched_keys = set(), set(), set()
@@ -195,7 +182,6 @@ def counted(rows) -> Counter:
 
 
 def assert_same(got: Snapshot, want: Snapshot) -> None:
-    """``got`` holds what ``want`` holds; counts by key, in any order."""
     for name in ("content_hash", "ids", "nodes", "edges", "src", "dst", "names", "aliases", "bodies", "units"):
         assert getattr(got, name) == getattr(want, name), name
     assert got.where == want.where and got.derivations == want.derivations
@@ -214,13 +200,13 @@ def assert_same(got: Snapshot, want: Snapshot) -> None:
             part.in_edges,
         ), key
     assert (got.walk is None) == (want.walk is None)
-    if want.walk is not None:  # the walk's CSR a delta carries is the one a full read builds
+    if want.walk is not None:
         for i, (mine_, theirs_) in enumerate(zip(got.walk.arrays(), want.walk.arrays(), strict=True)):
             assert mine_.dtype == theirs_.dtype and np.array_equal(mine_, theirs_), i
     assert got.text.rows == want.text.rows
     for name in ("public", "audience", "tri", "code"):
         assert_same_table(getattr(got.text, name), getattr(want.text, name))
-    carried = got.text.__dict__  # what a delta keeps for the next one is what that one would read from the rows
+    carried = got.text.__dict__
     if "_keys" in carried:
         assert carried["_keys"] == [r.key for r in want.text.rows]
     if "_starts" in carried:
@@ -241,7 +227,6 @@ def assert_same_table(got: Table, want: Table) -> None:
 
 
 def best(table: Table, query: str, k: int, keep=None) -> list[tuple[int, float]]:
-    """The rows scoring every match keeps among the ``k`` best, every row tied with the ``k``-th included."""
     found = table.search(query, (10.0, 5.0, 1.0), keep)
     if len(found) <= k:
         return found
@@ -264,12 +249,12 @@ def test_the_wand_top_k_is_the_top_k_of_scoring_every_match(table, query, k):
     got = wand_top_k(table, query, (10.0, 5.0, 1.0), k)
     assert [n for n, _ in got] == [n for n, _ in best(table, query, k)]
     assert [s for _, s in got] == pytest.approx([s for _, s in best(table, query, k)])
-    keep = np.arange(len(table)) % 3 != 0  # a reader's mask, as ``TextIndex.kept`` gives it
+    keep = np.arange(len(table)) % 3 != 0
     kept = wand_top_k(table, query, (10.0, 5.0, 1.0), k, keep)
     assert [n for n, _ in kept] == [n for n, _ in best(table, query, k, keep)]
     asked: list[int] = []
 
-    def reader(n: int) -> bool:  # an audience filter, as ``Ranker._audience`` gives it: asked best first
+    def reader(n: int) -> bool:
         asked.append(n)
         return n % 3 != 0
 
@@ -277,7 +262,7 @@ def test_the_wand_top_k_is_the_top_k_of_scoring_every_match(table, query, k):
     assert len(asked) == len(set(asked))
 
 
-@pytest.mark.parametrize("sort", [0, 1 << 30])  # every prefix summed by row, every one sorted
+@pytest.mark.parametrize("sort", [0, 1 << 30])
 def test_a_prefix_sums_its_tokens_alike_by_row_and_by_sort(monkeypatch, table, sort):
     phrase = snapshot_fts.Phrase("le", True)
     want = snapshot_fts._costly_arrays(table, phrase, ["le"])
@@ -386,8 +371,8 @@ def test_a_substring_read_from_its_trigrams_counts_what_a_scan_counts(monkeypatc
     table = Table(rows, trigrams)
     sought = [b"aaaa", b"harbor", b"lumen", b"rbor.m", "élan".encode(), b"zzzz", b"n-ha"]
     held = {s: snapshot_fts._substring_rows(table, s) for s in sought}
-    assert held[b"aaaa"][1].tolist()[0] == [3, 1]  # overlaps counted
-    monkeypatch.setattr(snapshot_fts, "SUBSTRING_CANDIDATES", -1)  # every row a candidate: the scan
+    assert held[b"aaaa"][1].tolist()[0] == [3, 1]
+    monkeypatch.setattr(snapshot_fts, "SUBSTRING_CANDIDATES", -1)
     for s in sought:
         rows_, counts = snapshot_fts._substring_rows(table, s)
         assert rows_.tolist() == held[s][0].tolist() and counts.tolist() == held[s][1].tolist(), s
@@ -412,7 +397,6 @@ def test_the_walk_as_a_sparse_product_answers_what_the_loop_answers(monkeypatch)
 
 
 def test_a_reader_of_any_one_guard_of_an_element_reads_it():
-    """Guards are any-of: a reader of either chat a guarded element names reads it, a reader of neither does not."""
     one = '[{"aud": ["chat:41"], "int": "U", "loc": 0, "lvl": 0, "props": {}}'
     other = '{"aud": ["chat:42"], "int": "U", "loc": 0, "lvl": 0, "props": {}}]'
     rows = (
@@ -447,8 +431,6 @@ def test_a_delta_applied_gives_the_snapshot_a_full_read_gives(small):
 
 
 def test_a_snapshot_warmed_after_a_full_read_applies_a_delta_as_one_that_was_not(small):
-    """``warmed`` makes now the parts the first delta reads (as the hub does after a full read): the delta then
-    gives what it gives on a snapshot without them, and reads them, not new ones."""
     rows, _ = small
     after, delta = changed(rows)
     snap = snapshot_delta.warmed(Snapshot.from_stored(rows))
@@ -462,7 +444,6 @@ def test_a_snapshot_warmed_after_a_full_read_applies_a_delta_as_one_that_was_not
 
 
 def delta_between(base: StoreRows, after: StoreRows, build: int) -> Delta:
-    """The delta of the nodes, edges and text rows ``after`` changed of ``base``, as a build names them."""
     nodes, was = {n[0]: n for n in after.nodes}, {n[0]: n for n in base.nodes}
     edges, held = {e[0]: e for e in after.edges}, {e[0]: e for e in base.edges}
     keyed, old = dict(after.keyed), dict(base.keyed)
@@ -487,7 +468,6 @@ def delta_between(base: StoreRows, after: StoreRows, build: int) -> Delta:
 
 
 def with_aliases(rows: StoreRows, content_hash: str, aliases: dict[str, list[str]], **names: str) -> StoreRows:
-    """``rows`` with the nodes of ``aliases`` holding those aliases, and the nodes ``names`` (by id) renamed."""
     nodes = []
     for n in rows.nodes:
         row = list(n)
@@ -499,9 +479,6 @@ def with_aliases(rows: StoreRows, content_hash: str, aliases: dict[str, list[str
 
 
 def test_deltas_moving_aliases_and_names_give_what_a_full_read_gives_one_after_another(small):
-    """An alias names the first node by id that holds it: a delta that gives it to a node before, takes it from
-    the first, or names a node as another's alias is made again by key, and a second delta on the snapshot the
-    first made reads the parts it carried (row keys, table starts, edge hashes, alias holders) as a full read."""
     rows, _ = small
     ids = [n[0] for n in rows.nodes]
     first, second, third = ids[40], ids[400], ids[900]
@@ -533,7 +510,7 @@ def test_a_table_updated_holds_what_a_table_of_its_rows_holds():
     assert_same_table(table.updated(after, old), Table(after, words))
 
 
-@pytest.mark.parametrize("runs", [snapshot_fts.RUNS, 0])  # run by run, and through a mask
+@pytest.mark.parametrize("runs", [snapshot_fts.RUNS, 0])
 @pytest.mark.parametrize("columns", [(), (3,)])
 def test_the_kept_records_land_where_a_mask_puts_them(monkeypatch, runs, columns):
     monkeypatch.setattr(snapshot_fts, "RUNS", runs)
@@ -569,7 +546,6 @@ def test_without_numpy_a_delta_and_a_snapshot_answer_the_same(monkeypatch, small
 
 @pytest.fixture(scope="module")
 def large() -> tuple[StoreRows, Snapshot]:
-    """A graph the size of the evo-agents one: some 57,000 nodes and 205,000 edges."""
     rows = graph(files=6300, per_file=8, calls=155_000)
     return rows, Snapshot.from_stored(rows)
 
@@ -589,9 +565,6 @@ QUERIES = (
 )
 
 
-# Runs of each timing, the least of which counts: the other xdist workers of a CI runner share its CPUs, and a burst of
-# theirs could slow each of 5 runs of a query or 3 of a delta (both timings failed the CI of v0.73.5). Both are budgets
-# of this machine (marker wall_clock): the release gate leaves them out, and the ci job wall-clock reports them
 QUERY_RUNS = 9
 DELTA_RUNS = 7
 
@@ -603,13 +576,13 @@ def test_kg_search_answers_in_under_25_ms_at_the_95th_percentile_on_a_graph_the_
     for reader in (SnapshotSearch(snap, (1, 0)), SnapshotSearch(snap, (0, 0), frozenset({"chat:41"}))):
         timings = []
         for query in QUERIES:
-            reader.search(query)  # the first read of a query compiles its reader's masks
+            reader.search(query)
             each = []
             for _ in range(QUERY_RUNS):
                 start = time.perf_counter()
                 reader.search(query)
                 each.append(time.perf_counter() - start)
-            timings.append(min(each))  # the query's own cost: the least of the runs, the others slowed by the rest
+            timings.append(min(each))
         p95 = statistics.quantiles(timings, n=20)[-1]
         assert p95 < 0.025, f"kg_search p95 {p95 * 1000:.1f} ms"
 
@@ -618,9 +591,9 @@ def test_kg_search_answers_in_under_25_ms_at_the_95th_percentile_on_a_graph_the_
 def test_a_delta_applies_to_a_snapshot_the_size_of_evo_agents_in_under_500_ms(large):
     rows, snap = large
     after, delta = changed(rows)
-    snap.apply_changes(delta)  # the first one reads the indexes a snapshot keeps after it
+    snap.apply_changes(delta)
     took = []
-    gc.disable()  # as the hub applies one (``kg_snapshots.uncollected``): no full collection walks the snapshot held
+    gc.disable()
     try:
         for _ in range(DELTA_RUNS):
             start = time.perf_counter()

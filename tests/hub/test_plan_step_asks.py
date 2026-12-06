@@ -1,10 +1,3 @@
-"""Plan steps handed through an agent system: an ask whose brief names a plan step (``--ref plan:<id>/step:<step>``,
-``system_traces.ref_steps``) goes to a thread, and so a session, of that step in the work chat (``work_chats``), so
-independent steps run at once on the free slots of the agent's pool while asks of the same step keep its session; and
-the Token strategy rates a chat run that works on plan steps at least as hard as the hardest of them
-(``token_strategy``, ``model_router.with_steps``): the coordinator of a plan handed to a system, and an ask of a step,
-whatever the words of its prompt say."""
-
 from __future__ import annotations
 
 import pytest
@@ -66,7 +59,7 @@ def test_refs_name_plan_steps_with_the_step_or_beside_one_plan():
 def test_an_ask_of_another_plan_step_opens_a_session_of_its_own_and_one_of_the_same_step_goes_back_to_it(
     client, hub, hub_db
 ):
-    studio, fixer, _, _, parent = desk(client, hub)  # the fixer's pool: one node with three slots
+    studio, fixer, _, _, parent = desk(client, hub)
     first = asked(client, studio, parent, "fixer", "do step 1", refs=[step_ref(1)])["run_id"]
     _, work = opened(hub_db)
     assert claimed(client, fixer) == first
@@ -109,8 +102,6 @@ def test_with_steps_rates_at_least_the_hardest_step():
 
 
 def stepped_plan() -> dict:
-    """The plan of ``test_credentials_api``, each step with its difficulty: step 1 exports documents (easy), step 2
-    is medium, step 3 is hard and done, step 4 easy."""
     body = credentials_api.plan_body()
     levels = {"1": "easy", "2": "medium", "3": "hard", "4": "easy"}
     for step in body["steps"]:
@@ -132,7 +123,7 @@ def test_a_plan_handed_to_a_system_and_an_ask_of_its_step_are_rated_by_the_harde
     lead = claim(client, studio)
     assert lead["id"] == found["run_id"]
     routing = routing_of(hub_db, lead["id"])
-    assert (routing["difficulty"], routing["source"]) == ("medium", "plan"), routing  # step 3 is done
+    assert (routing["difficulty"], routing["source"]) == ("medium", "plan"), routing
     assert "step 2" in routing["reason"]
     moved(client, studio, lead["id"], "running", session_id="sess-lead")
 

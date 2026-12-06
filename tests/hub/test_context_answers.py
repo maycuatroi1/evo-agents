@@ -1,24 +1,3 @@
-"""The confirmed answers in the prompt of a run (plan active-context-answers, criteria a1, a2, a3 and a4;
-``evo_agents.hub.server.context_answers``).
-
-Checked on the hub and the runs of ``tests.hub.test_memory_agents`` (project aud, alice a writer who dispatches the runs;
-an author run works in the repo aud-harness), with decisions written straight into the table as answered:
-
-- a1: with ``context.answers`` set, the prompt ends with a block of the answered decisions and feedback memories whose
-  cited paths match the run (path before directory before repo), the decisions of the run's plan (its step before the
-  plan) and the feedback memories that cite no code (the whole project, last), best match first, at most 4 KiB, each
-  line naming its source; an answer that matches nothing is not there, and no match leaves the prompt as it was; the
-  block comes before the index of an agent's memories;
-- a2: never in the block: a decision of another project, of category credential, wait, release or loop, one whose run
-  showed an audience the run's agent does not hold; a memory whose label the agent's sink does not reach, whose audience
-  the agent does not hold, someone else's feedback;
-- a3: each answer loaded is a row of context_answer_loads, once for a run claimed again, and counted by day and week;
-- a6 (reuse): the daily job posts context.answer_reuse for the projects with the key on, once a day, and the weeks are
-  read by route and command;
-- a4: the key is false by default, the policy revision that sets it is listed, and with it off the prompt of every run is
-  as it was, byte for byte.
-"""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -88,7 +67,7 @@ def decide(hub, run_id: int, question: str, cites: str, *, category="architectur
 
 
 def feedback(hub, name: str, cites: str | None, who: str = "alice") -> dict:
-    says = f"use code:{cites}" if cites else "keep commit messages short"  # None: a rule that cites no code
+    says = f"use code:{cites}" if cites else "keep commit messages short"
     text = f"---\nname: {name}\ndescription: {name} says {says}\nmetadata:\n  type: feedback\n---\nText.\n"
     memory = {"scope": "project", "project": A, "location": "harness", "name": f"{name}.md", "type": "feedback"}
     return done(hub.client.put("/v1/memories", json={**memory, "body": text}, headers=getattr(hub, who)))
@@ -108,9 +87,6 @@ def run(hub, agents):  # noqa: F811
     return a_run(hub, agents.studio, "alice")
 
 
-# a4: the key
-
-
 def test_context_answers_is_false_by_default_and_its_revision_is_listed(hub, agents):  # noqa: F811
     shown = done(hub.client.get(f"/v1/projects/{A}/policy", headers=hub.admin))
     assert shown["effective"]["context"] == {"answers": False, "rules": True} and shown["revision"] == 0
@@ -128,24 +104,21 @@ def test_answers_off_leaves_the_prompt_of_every_run_as_it_was(hub, agents, run):
     before = prompt(hub, run)
     decide(hub, run, "Where does the policy live?", f"{REPO}:docs/hub.md")
     feedback(hub, "orbit-rule", f"{REPO}:docs/hub.md")
-    assert prompt(hub, run) == before and "# Confirmed answers" not in before  # the key is off
+    assert prompt(hub, run) == before and "# Confirmed answers" not in before
     policy(hub, answers=False)
     assert prompt(hub, run) == before
     turn_on(hub)
     on = prompt(hub, run)
     assert on.startswith(before.rstrip("\n")) and on != before
     policy(hub, answers=False)
-    assert prompt(hub, run) == before  # off again: as it was, byte for byte
+    assert prompt(hub, run) == before
     assert len(loads(hub)) == 2 and {row[1] for row in loads(hub)} == {"decision", "memory"}
-
-
-# a1: the block
 
 
 def test_the_block_holds_the_answers_that_match_the_run_best_first(hub, agents, run):  # noqa: F811
     turn_on(hub)
     plain = prompt(hub, run)
-    assert "# Confirmed answers" not in plain  # nothing answered yet: the prompt as it was
+    assert "# Confirmed answers" not in plain
     by_repo = decide(hub, run, "Which style?", f"{REPO}:src/other.py", day=3)
     other_repo = decide(hub, run, "Which tool?", "elsewhere:src/other.py", day=2)
     nothing = decide(hub, run, "No path here", "none", day=1, context=None)
@@ -154,7 +127,7 @@ def test_the_block_holds_the_answers_that_match_the_run_best_first(hub, agents, 
     block = block_of(text)
     assert f"decision {by_repo}" in block and f"decision {older}" in block
     assert f"decision {other_repo}" not in block and f"decision {nothing}" not in block
-    assert block.index(f"decision {by_repo}") < block.index(f"decision {older}")  # newest of equal match first
+    assert block.index(f"decision {by_repo}") < block.index(f"decision {older}")
     assert "Keep it: Keep it, said on day 3." in block and "evo-agents hub decision show" in block
     assert "(architecture, answered" in block and " by alice)" in block
 
@@ -192,9 +165,9 @@ def test_a_decision_of_the_runs_plan_matches_by_its_step_then_the_plan_whatever_
     plan = {"body": {"id": "orbit", "goal": "Ship it.", "steps": steps}, "if_revision": None}
     done(hub.client.put(f"/v1/projects/{A}/plans/orbit", json=plan, headers=hub.alice))
     on_step = {"kind": "step", "plan_id": "orbit", "plan_revision": 1, "step_key": "2", "request": None}
-    on_step.update(repo=REPO, repos=null())  # a step run works in one repo
+    on_step.update(repo=REPO, repos=null())
     on_hub(hub, lambda conn: conn.execute(update(runs).where(runs.c.id == run).values(**on_step)))
-    asked = {"category": "question", "context": None}  # no bonus of category, no code cited
+    asked = {"category": "question", "context": None}
     by_plan = decide(hub, run, "plan level", "none", day=1, plan_id="orbit", step_key="1", **asked)
     by_step = decide(hub, run, "step level", "none", day=5, plan_id="orbit", step_key="2", **asked)
     cited = decide(hub, run, "cites a path too", f"{REPO}:docs/x.md", day=7, category="question", plan_id="orbit")
@@ -204,7 +177,7 @@ def test_a_decision_of_the_runs_plan_matches_by_its_step_then_the_plan_whatever_
     assert [(a.source_id, a.scope_key, a.weight) for a in taken] == [
         (by_step, "step:orbit:2", context_answers.STEP),
         (by_plan, "plan:orbit", context_answers.PLAN),
-        (cited, "plan:orbit", context_answers.PLAN),  # the plan outweighs the repo it cites
+        (cited, "plan:orbit", context_answers.PLAN),
     ]
     assert f"decision {other_plan} " not in text and f"decision {no_plan} " not in text
 
@@ -216,7 +189,7 @@ def test_a_feedback_memory_that_cites_no_code_matches_the_whole_project_after_th
     elsewhere = feedback(hub, "comet-rule", "elsewhere:docs/hub.md")["id"]
     block = block_of(prompt(hub, run))
     assert block.index(f"memory {scoped} ") < block.index(f"memory {whole} ")
-    assert f"memory {elsewhere} " not in block  # it cites code, of a repo the run does not work in
+    assert f"memory {elsewhere} " not in block
     assert sorted(row[2:] for row in loads(hub)) == sorted([(scoped, f"repo:{REPO}"), (whole, f"project:{A}")])
 
 
@@ -244,10 +217,7 @@ def test_the_block_is_at_most_4_kib_and_comes_before_the_index_of_memories(hub, 
     block = block_of(text).partition("# Memories of @scout")[0]
     assert 0 < len(block.encode()) <= context_answers.BLOCK_BYTES
     assert text.index("# Confirmed answers") < text.index("# Memories of @scout")
-    assert "decision" in block and "Question 0 " in block and "Question 39 " not in block  # the newest as many as fit
-
-
-# a2: what never loads
+    assert "decision" in block and "Question 0 " in block and "Question 39 " not in block
 
 
 def test_project_category_and_clearance_keep_an_answer_out_of_the_block(hub, agents, run):  # noqa: F811
@@ -297,16 +267,13 @@ def test_clearance_keeps_a_memory_the_agent_may_not_read_out_of_the_block(hub, a
     assert "# Confirmed answers" not in prompt(hub, run)
 
 
-# a3: the loads
-
-
 def test_each_answer_loaded_is_recorded_once_and_counted_by_day_and_week(hub, agents, run):  # noqa: F811
     turn_on(hub)
     cites = f"{REPO}:src/app/main.py"
     first = decide(hub, run, "first", cites)
     memory = feedback(hub, "orbit-rule", cites)["id"]
     once = prompt(hub, run)
-    assert prompt(hub, run) == once  # claimed again: the same block, and no second row
+    assert prompt(hub, run) == once
     assert sorted(loads(hub)) == [(run, "decision", first, f"repo:{REPO}"), (run, "memory", memory, f"repo:{REPO}")]
     second = a_run(hub, agents.studio, "alice")
     prompt(hub, second)
@@ -324,9 +291,6 @@ def test_each_answer_loaded_is_recorded_once_and_counted_by_day_and_week(hub, ag
         on_hub(hub, lambda conn: context_answers.load_counts(conn, pid, start, end, "month"))
 
 
-# the daily signal and the weekly read
-
-
 def reuse_signals(hub) -> list[tuple]:
     s, k = tables.signals, tables.signal_keys
     query = select(k.c.name, s.c.value, s.c.external_id, s.c.measured_at).join(k, k.c.id == s.c.key_id)
@@ -341,7 +305,6 @@ def push_reuse(hub) -> dict:
 
 
 def register_key(hub) -> dict:
-    """An admin of the project, and the key context.answer_reuse in its registry."""
     done(
         hub.client.put(
             f"/v1/admin/projects/{A}/grants/boss", json={"role": "admin", "max_level": "internal"}, headers=hub.admin
@@ -357,7 +320,7 @@ def test_reuse_is_posted_daily_for_a_project_with_answers_on_and_never_twice(hub
     cites = f"{REPO}:src/app/main.py"
     decide(hub, run, "first", cites)
     feedback(hub, "orbit-rule", cites)
-    assert push_reuse(hub)["projects"] == 0  # the key is off: nothing is posted, nothing is created
+    assert push_reuse(hub)["projects"] == 0
     turn_on(hub)
     prompt(hub, run)
     register_key(hub)
@@ -395,7 +358,7 @@ def test_reuse_is_read_by_week_by_a_member_and_the_command_is_in_the_contract(hu
     turn_on(hub)
     decide(hub, run, "first", f"{REPO}:src/app/main.py")
     prompt(hub, run)
-    other = a_run(hub, agents.studio, "alice")  # queued, never claimed: no answer loaded
+    other = a_run(hub, agents.studio, "alice")
     assert other != run
     read = hub.client.get(f"/v1/projects/{A}/context-answers?weeks=3", headers=hub.carol)
     found = done(read)

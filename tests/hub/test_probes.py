@@ -1,13 +1,3 @@
-"""The probes of the Curator (plan correction-recurrence, step 1): a task a session got wrong, from a base commit, and
-the one-line verify that exits 0 when an agent given it does not repeat the mistake.
-
-A proposal whose evidence cites a correction of the night's figures and that changes a file a probe arm can place
-carries one, or the hub answers 422; accepting it attaches the probe to the change; a review run adds one to a merged
-change that has none; admins add, edit, requeue (plan probes-measure-both-arms, a4) and retire them, and they alone
-read the verify. The charter's ``probes`` key
-says how many arms, on which models, within which weekly budget. Every name here is made up.
-"""
-
 from __future__ import annotations
 
 from datetime import timedelta
@@ -59,9 +49,6 @@ PROBE = {
 FAKE_SECRET = "FAKE_WIDGET_TOKEN=notarealvalue123"
 
 
-# The shape of a probe
-
-
 @pytest.mark.parametrize(
     ("where", "placed"),
     [
@@ -99,9 +86,6 @@ def test_a_probe_verify_is_one_line_that_runs_a_real_command(verify, why):
 
 def test_a_probe_verify_of_a_real_command_passes():
     assert probes.verify_problem("python -m pytest -q tests/test_wait.py") is None
-
-
-# The charter's probes key
 
 
 def test_charter_probes_default_to_three_arms_on_the_builder_and_no_budget():
@@ -148,11 +132,7 @@ def test_charter_probes_show_in_the_charter_the_hub_answers(world):
     assert refused.status_code == 422, refused.text
 
 
-# A probe on a proposal
-
-
 def corrections_cited(world, run_id: int) -> None:
-    """The night's figures of review run ``run_id`` with a correction its run evidence cites."""
     cf = tables.curator_figures
     ((figures,),) = sql(world.db, select(cf.c.figures).where(cf.c.run_id == run_id))
     entry = {"session": "s-fake", "text": "no, wait for the build", "evidence": f"run:{run_id}:1"}
@@ -173,7 +153,7 @@ def test_a_proposal_citing_a_correction_on_agents_md_needs_a_probe(world):
     assert sql(world.db, select(tables.proposals.c.id)) == []
 
     other = propose(world, run_id, paths=[{"repo": "evo-agents", "path": "evo_agents/worker/wait.py"}], kind="fix")
-    assert other.status_code == 201, other.text  # no file a probe arm can place: no probe needed
+    assert other.status_code == 201, other.text
 
 
 def test_a_proposal_without_cited_corrections_needs_no_probe(world):
@@ -204,11 +184,11 @@ def test_a_proposal_probe_is_masked_hidden_from_the_agent_and_attached_on_accept
     assert answer.status_code == 200, answer.text
     change = one_change(world)
     shown = proposal_of(world, made.json()["id"])["probe"]
-    assert shown["change_id"] == change["id"] and shown["verify"] == stored  # owner is an admin
+    assert shown["change_id"] == change["id"] and shown["verify"] == stored
 
     listed = world.client.get(path("probes"), params={"change": change["id"]}, headers=world.headers["other"])
     assert listed.status_code == 200, listed.text
-    assert listed.json()["total"] == 1 and listed.json()["probes"][0]["verify"] is None  # other is a writer
+    assert listed.json()["total"] == 1 and listed.json()["probes"][0]["verify"] is None
 
 
 def test_a_proposal_probe_of_a_repo_it_does_not_change_is_refused(world):
@@ -223,9 +203,6 @@ def test_a_proposal_probe_with_a_bad_verify_is_refused(world, verify):
     run_id = review_run(world)
     refused = propose(world, run_id, probe={**PROBE, "verify": verify})
     assert refused.status_code == 422, refused.text
-
-
-# Probes the admins write
 
 
 def test_admins_add_edit_and_retire_a_probe_and_writers_are_refused(world):
@@ -273,9 +250,6 @@ def test_an_admin_probe_needs_one_known_target_and_repo(world):
     assert world.client.post(path("probes"), json=unknown, headers=owner).status_code == 422
 
 
-# Probes a review run adds
-
-
 def test_a_review_run_adds_a_probe_to_a_merged_change_only(world):
     first = accepted(world)
     change = one_change(world)
@@ -292,9 +266,6 @@ def test_a_review_run_adds_a_probe_to_a_merged_change_only(world):
     assert (made.json()["source"], made.json()["created_run_id"], made.json()["verify"]) == ("review", run_id, None)
     again = world.client.post(added, json=sent, headers=world.worker["headers"])
     assert again.status_code == 409 and "already" in again.text, again.text
-
-
-# The command line
 
 
 def test_curator_probe_list_show_add_and_retire_on_the_command_line(world, tmp_path, monkeypatch, capsys):
@@ -348,13 +319,10 @@ def test_curator_probe_list_show_add_and_retire_on_the_command_line(world, tmp_p
         assert retired["state"] == "retired"
 
 
-# An admin's requeue of this week's rows
-
 SESSION = {"arm": "on", "index": 1, "passed": True}
 
 
 def this_week(world):
-    """The Monday of the ISO week in progress in the charter's time zone, as the hub reads it."""
     c = tables.charters
     ((body,),) = sql(world.db, select(c.c.body).order_by(c.c.revision.desc()).limit(1))
     ((now,),) = sql(world.db, select(func.timezone(curator_shape.zone_of(body), func.now())))
@@ -362,8 +330,6 @@ def this_week(world):
 
 
 def week_rows(world, probe: dict) -> dict[str, int]:
-    """Rows of the probe on six models: this week stale, failed, unmeasured, queued, running and done (each with a
-    session but the unmeasured), and last week stale; their ids by model."""
     pw = tables.curator_probe_runs
     (project_id,) = sql(
         world.db, select(tables.curator_probes.c.project_id).where(tables.curator_probes.c.id == probe["id"])
@@ -416,7 +382,6 @@ def test_admins_requeue_a_probes_stale_failed_and_unmeasured_rows_of_this_week(w
         "model-done": "done",
         "model-before": "stale",
     }
-    # no recorded session is deleted, and the rows kept keep their attempts and reason
     sessions = dict(sql(world.db, select(pw.c.id, pw.c.sessions).where(pw.c.probe_id == probe["id"])))
     assert sessions[ids["model-stale"]] == [SESSION] and sessions[ids["model-done"]] == [SESSION]
     ((attempts, reason),) = sql(world.db, select(pw.c.attempts, pw.c.reason).where(pw.c.id == ids["model-running"]))

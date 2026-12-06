@@ -1,15 +1,3 @@
-"""The daemon takes the commit of nightly the hub read from its heartbeat answer, and carries out its owner's Update
-now (criteria a2 and a3 of the nightly-within-a-minute plan), against the fake hub and the fake uv of
-``tests.worker.test_self_update``, without Postgres.
-
-- A read of the hub less than 10 minutes old, made after the daemon started, starts the update at the next turn,
-  with no read of the tag; without one (a hub before 0065, an old read, a read before the start), the daemon reads
-  the tag itself on its hourly schedule, on a clock that counts the time the machine sleeps.
-- Update now: the daemon and the other daemons of its install claim no new run, the runs held end, the daemon
-  updates; a failed update an hour ago does not hold it back; an update that fails, or that cannot happen (locked, run
-  by hand, a daemon of the install that cannot update), ends the request with why, and claims start again.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -40,8 +28,6 @@ LATER_REQUEST = "2026-10-20T07:05:00.654321Z"
 
 
 def hub_read(commit: str, *, ago: float = -30.0) -> dict:
-    """The hub's read of nightly as an answer carries it, ``ago`` seconds old (by default a little ahead, so that it
-    comes after the start of a daemon made later in the test)."""
     return {"commit": commit, "read_at": (datetime.now(UTC) - timedelta(seconds=ago)).isoformat()}
 
 
@@ -54,9 +40,6 @@ def home(tmp_path) -> WorkerHome:
     found = WorkerHome(tmp_path / "home")
     found.ensure()
     return found
-
-
-# The hub's read of nightly
 
 
 def test_a_fresh_read_of_the_hub_starts_the_update_at_the_next_turn_without_reading_the_tag(fake, home):
@@ -134,9 +117,6 @@ def test_a_daemon_updates_on_the_hubs_read_with_no_read_of_the_tag(machine, fake
     assert fake.install().commit == NEW and fake.lookups == 0
 
 
-# Update now
-
-
 def test_update_now_stops_the_claims_lets_the_run_held_end_and_updates(machine, fake, tmp_path):  # noqa: F811
     started, release = waiting_step(machine, tmp_path)
     fake.point(OLD)
@@ -154,7 +134,7 @@ def test_update_now_stops_the_claims_lets_the_run_held_end_and_updates(machine, 
         report = await until_heartbeat(hub, lambda found: "update_now" in found, "the request heard")
         assert report["update_now"] == {"requested_at": REQUESTED, "ended": None}
         assert report["state"] == "waiting" and report["reason"] == "it holds 1 run(s)"
-        await asyncio.sleep(1.5)  # a claim the request found in flight has ended
+        await asyncio.sleep(1.5)
         second = hub.queue_step_run(PLAN, "2", "beta", "feat/beta")
         await asyncio.sleep(1.0)
         assert hub.runs[second]["state"] == "queued", "no new run under the request, with a free slot"
@@ -192,7 +172,7 @@ def test_update_now_tries_again_at_once_ends_failed_claims_again_and_a_new_reque
         assert await hub.wait_state(run_id, "done", "failed") == "done", hub.texts(run_id)
         await asyncio.sleep(0.6)
         assert len(fake.calls()) == 2, "the request it ended is not tried again"
-        hub.update_now = {"requested_at": LATER_REQUEST}  # the hub closed the first, and the owner asks again
+        hub.update_now = {"requested_at": LATER_REQUEST}
         assert await ended(task) == EXIT_UPDATED
 
     assert run_daemon(machine, body, updater=updater) == EXIT_UPDATED
@@ -269,8 +249,6 @@ def test_update_now_stops_the_claims_of_the_install_and_ends_when_a_daemon_of_it
 
 
 def test_a_daemon_that_runs_nightly_already_claims_under_an_open_request(fake, home):
-    """A daemon that restarted on the update takes the request again from the answer; until the hub sees it runs
-    nightly's commit and ends it, the request holds back none of its claims."""
     updater = fake.updater(home, clock=fake.clock)
     try:
         updater.hear_lock(False)

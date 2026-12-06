@@ -1,7 +1,3 @@
-"""``evo-agents hub market`` and ``hub plugin install --github`` / ``hub plugin publisher`` (``evo_agents.hub.cli.market``)
-against a hub that answers from memory: what each command asks the hub and what it prints. The routes themselves are
-tests/hub/test_market.py."""
-
 from __future__ import annotations
 
 import io
@@ -48,12 +44,10 @@ PLUGIN = {"name": "lumen-notes", "publisher": "lumen", "installed_version": "1.0
 
 
 class Turns(list):
-    """Answers to give one after the other."""
+    pass
 
 
 class Hub:
-    """A hub answering ``answers[(method, path)]``: an answer, a HubError to raise, or ``Turns`` of them in turn."""
-
     url = "https://hub.northwind.test"
 
     def __init__(self, answers: dict):

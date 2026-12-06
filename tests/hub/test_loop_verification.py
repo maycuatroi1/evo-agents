@@ -1,16 +1,3 @@
-"""What a use case waits on between its deliver done and ``delivered`` (``evo_agents.hub.server.loop.verification``,
-``release_reads``, ``srs_ledger.sync``), criteria a2, a5 and a6 of plan delivered-means-verified, on the hub with
-Postgres.
-
-The chain is ``tests.hub.test_loop_tick``'s: goal G-1 aims at demo-shop, whose use case UC ORD-1 is given two
-acceptance criteria; the Loop builds its group, and the plan run of the build's deliver merged its pull request into
-main of evo-agents, a repo on GitHub whose policy releases from the branch release. The deliver done, UC ORD-1 waits
-on the release branch and on its criteria, a use case of the group with no criteria on the release branch alone; once
-the branch holds the merge, the one is delivered flagged ``no_acceptance`` and the other waits on its criteria: a
-failed one, then one an agent passed while the policy asks a person to sign off. Delivered, a criterion failed after
-sends it back to the backlog with one return, and each delivery or return writes the signal delivery.first_pass_rate.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -81,7 +68,6 @@ def gate_policy(client, hub, qa: str = "agent") -> None:
 
 
 def with_criteria(db, document: int) -> tuple[int, int, list]:
-    """UC ORD-1 of demo-shop's approved version gets EXPECTATION: (its item id, the version id, its criteria)."""
     i, iv, d, v = tables.srs.items, tables.srs.item_versions, tables.srs.documents, tables.srs.versions
     (case,) = sql(db, select(i.c.id).where(i.c.document_id == document, i.c.code == CASE))[0]
     approved = sql(db, select(d.c.approved_version).where(d.c.id == document))[0][0]
@@ -93,7 +79,6 @@ def with_criteria(db, document: int) -> tuple[int, int, list]:
 
 
 def result(db, document: int, case: int, version: int, criterion, outcome: str, by: int, run: int | None = None):
-    """A result of ``criterion`` of UC ORD-1 recorded by user ``by``, or by the agent of run ``run``."""
     row = {"document_id": document, "item_id": case, "version_id": version, "criterion": criterion.id}
     row |= {"digest": criterion.digest, "words": criterion.text, "outcome": outcome, "evidence": SHOT}
     row |= {"environment": "staging", "recorded_by": by, "run_id": run}
@@ -125,7 +110,6 @@ def test_verification_holds_a_use_case_until_its_release_branch_and_its_criteria
     others = [code for code in codes if code != CASE]
     assert others, "UC ORD-1's group holds a use case with no criteria"
 
-    # the build's deliver is done: its plan run merged its pull request into main, which is not the release branch
     run_id, now, owner = github_deliver(client, hub, hub_db, github)
     gate_policy(client, hub)
     i = tables.loop_items
@@ -149,7 +133,6 @@ def test_verification_holds_a_use_case_until_its_release_branch_and_its_criteria
     (listed,) = [one for one in shown.json()["delivering"] if one["code"] == CASE]
     assert (listed["document"], listed["waiting_on"][0]["on"]) == ("demo-shop", "release_branch")
 
-    # the release branch holds the merge: the use cases with no criteria are delivered, UC ORD-1 waits on them
     github.hold(credentials_api.MINE, "evo-agents", RELEASE, "c" * 40)
     assert tick_with_app(client, hub_db)["release_read"] == 1
     for code in others:
@@ -159,7 +142,6 @@ def test_verification_holds_a_use_case_until_its_release_branch_and_its_criteria
     assert row_of(hub_db, CASE)[1]["waiting_on"] == [{"on": "acceptance", "criteria": ["ac1", "ac2"]}]
     assert "release_read" not in tick_with_app(client, hub_db), "a repo read in its branch is read no more"
 
-    # a criterion failed on the way, then the second passed by a run's agent while a person signs off
     result(hub_db, document, case, version, first, "passed", owner)
     result(hub_db, document, case, version, second, "failed", owner)
     tick_with_app(client, hub_db)
@@ -171,7 +153,6 @@ def test_verification_holds_a_use_case_until_its_release_branch_and_its_criteria
     expected = [{"on": "acceptance", "criteria": ["ac2"], "person": ["ac2"]}]
     assert row_of(hub_db, CASE)[1]["waiting_on"] == expected
 
-    # a member's verdict: delivered, not on the first pass
     result(hub_db, document, case, version, second, "passed", owner)
     tick_with_app(client, hub_db)
     state, evidence = row_of(hub_db, CASE)
@@ -179,7 +160,6 @@ def test_verification_holds_a_use_case_until_its_release_branch_and_its_criteria
     assert "waiting_on" not in evidence
     assert first_pass_rates(hub_db)[-1] == round(100 * len(others) / (len(others) + 1), 1)
 
-    # a criterion failed after delivery sends it back to the backlog with one return
     s = tables.srs_delivery
     earlier = {"updated_at": func.now() - timedelta(minutes=1)}
     sql(hub_db, update(s).where(s.c.code == CASE).values(**earlier))
@@ -191,10 +171,6 @@ def test_verification_holds_a_use_case_until_its_release_branch_and_its_criteria
 
 
 def test_release_reads_on_gitlab_reads_the_merge_request_of_the_run_branch_then_whether_the_release_branch_holds_it():
-    """A repo on GitLab: the merge request of the run's branch merged since the run was queued names the merge commit,
-    and the merge base of the release branch and that commit says whether the branch holds it; the merge queue's newest
-    merge stands for the merge request, a merge into the release branch itself is in it, and a run with neither a
-    queued merge nor a branch is not read."""
     fake = FakeGitLab("glpat-" + secrets.token_hex(16))
     project = fake.add_project("northwind/lumen-app")
     since = datetime.now(UTC) - timedelta(hours=1)

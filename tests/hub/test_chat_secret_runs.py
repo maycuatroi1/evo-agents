@@ -1,8 +1,3 @@
-"""A secret pasted in a hub chat message becomes a lease of the run it starts or wakes (``chats.service.secrets``), as
-step 3 of the plan secrets-stay-out-of-transcripts names it: the message is stored with ``[secret:NAME]``, the value
-is a secret of kind env of the sender for 7 days, bound to the project of the run, which is leased it; its title,
-prompt, inbox and the notices hold no value, and the message is never refused. Every value here is made up."""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -19,7 +14,7 @@ from sqlalchemy import select
 from evo_agents.hub.tables import core as tables
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub.live import sql
-from tests.hub.test_chat_runs import (  # noqa: F401  # fixtures
+from tests.hub.test_chat_runs import (  # noqa: F401
     OTHER,
     OWNER,
     app_key,
@@ -36,8 +31,8 @@ from tests.hub.test_chat_runs import (  # noqa: F401  # fixtures
 )
 from tests.hub.test_credentials_api import by_name, leased
 
-PASSWORD = "Zq8xT27vPq"  # made up
-TOKEN = "gh" + "p_" + "Ab3dE5gH7jK9mN1pQ3sT5vX7zB9cD1fG3hJ5"  # made up, built here so no scanner reads a token
+PASSWORD = "Zq8xT27vPq"
+TOKEN = "gh" + "p_" + "Ab3dE5gH7jK9mN1pQ3sT5vX7zB9cD1fG3hJ5"
 
 
 def secrets_of(db) -> list[tuple]:
@@ -103,7 +98,6 @@ def test_a_chat_secret_in_a_reply_reaches_the_running_run_through_its_inbox_and_
     assert f"$CHAT_SECRET_{chat['id']}_{reply['id']}_1" in held
     assert by_name(leased(client, worker, spec["id"]))[name]["value"] == TOKEN
 
-    # a later message naming the reference binds it again, to the runs it hands work to
     again = sent(client, hub["owner"], chat["id"], f"@reviewer again with [secret:{name}]", mention["id"])
     assert again["body"] == f"@reviewer again with [secret:{name}]"
     assert len(secrets_of(hub_db)) == 1 and bound_projects(hub_db, name) == [(credentials_api.PROJECT, None)]
@@ -112,7 +106,7 @@ def test_a_chat_secret_in_a_reply_reaches_the_running_run_through_its_inbox_and_
 def test_a_chat_secret_is_masked_and_the_message_kept_when_the_hub_keeps_no_secrets(client, hub, hub_db):
     chat_worker(client, hub["owner"], "studio")
     chat = created(client, hub["owner"])
-    client.app.state.sealer = None  # no EVO_HUB_SECRETS_KEY
+    client.app.state.sealer = None
     mention = sent(client, hub["owner"], chat["id"], f"@reviewer the password is {PASSWORD}")
     assert mention["body"] == "@reviewer the password is ***" == stored_body(hub_db, mention["id"])
     assert secrets_of(hub_db) == [] and mention["mentions"][0]["run_id"] is not None

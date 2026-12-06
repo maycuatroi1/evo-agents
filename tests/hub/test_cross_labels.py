@@ -1,7 +1,3 @@
-"""The one check of what another project may put into a run (``evo_agents.hub.server.cross_labels``): the hub sink of
-the run's project clears an item of another project by the names of its level and location, fails closed on a name
-its ladder lacks, and says why it leaves an item out."""
-
 from __future__ import annotations
 
 import pytest
@@ -51,7 +47,7 @@ def test_the_agent_is_told_how_many_items_were_left_out_and_why():
 
 
 def test_elements_reads_ids_and_labels_and_skips_properties():
-    pytest.importorskip("fastapi")  # agent_reads holds routes: macOS and Windows install no hub-server extra
+    pytest.importorskip("fastapi")
     from evo_agents.hub.server.agents.service.reads import elements
 
     data = {

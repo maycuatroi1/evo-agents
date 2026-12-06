@@ -1,63 +1,5 @@
-"""A fake GitHub for the hub tests: github.com and api.github.com in one local HTTP server, so the real GitHub is
-never called.
-
-It answers what the hub and its CLI use: the device flow (POST /login/device/code, then polling POST
-/login/oauth/access_token), the web flow (GET /login/oauth/authorize redirecting back with a code, and the code
-exchange checked against the client secret, the redirect URI and the PKCE S256 challenge), GET /user and POST
-/applications/{client_id}/token. A test scripts what the next device flow answers, chooses who is signed in to
-the fake github.com in the browser, makes every answer a 503 or slow, and reads back every request and every code
-and token the fake handed out.
-
-It also plays the hub's GitHub App: GET /repos/{owner}/{repo}/installation, POST
-/app/installations/{id}/access_tokens and DELETE /installation/token. The App's JWT is checked as GitHub checks it,
-against ``app_public_key`` (the public half of the key a test hands the hub), ``app_id``, and an ``exp`` in the
-future but no more than 10 minutes ahead. A test installs the App with ``install``; a token is made for the repos the
-request names, or for every repo of the installation when it names none, as GitHub does, with permissions no
-wider than the installation's, and ``covers`` says what it opens. GET
-/repos/{owner}/{repo}/collaborators/{login}/permission answers, for an installation token that opens the repo, the
-role ``collaborate`` gave the login there, admin for the account the repo belongs to, and none for any other account
-the fake knows (one it issued a token to, or one ``collaborate`` named); a login it does not know is 404, as GitHub
-answers for a login with no account.
-
-It plays a second App too, the Curator's (``curator_app_id``, ``curator_app_public_key``): a JWT is the App its ``iss``
-names, and each App sees only its own installations (``install(..., app="curator")``). For the Curator's changes it
-keeps repos (``add_repo``: default branch, branch heads, rulesets) and answers, for an installation token that opens the
-repo and holds the permission each needs, as GitHub does: GET /repos/{o}/{r}; GET .../rules/branches/{branch} and GET
-.../rulesets/{id}, whose ``current_user_can_bypass`` says whether the token's App is among the ruleset's bypass Apps;
-GET .../branches/{branch}, GET .../git/trees/{sha} and GET .../compare/{base}...{head} over the commits ``commit`` made
-on the default branch (its tree whole, or cut for a commit of ``cut_trees``; a comparison of two of them, its commits
-oldest first, paged, with its merge base; and of a branch's head ``push`` set, whose merge base is the default branch's
-head at the push, with the files ``push`` set when it set them); GET .../git/trees/{sha} and GET .../git/blobs/{sha} of a commit ``snapshot`` wrote, its files' bytes
-and modes, which the merge commit of a pull request of that head holds too; GET .../contents/{path}?ref= of the files
-``put_file`` wrote; POST and GET .../pulls (a pull request of a branch whose head ``push`` set, its files ``files`` set;
-GET filters on head, state and base, and with no head lists the repo's pull requests by update or number, a page at a
-time) and GET .../pulls/{n} and .../pulls/{n}/files; GET .../commits/{sha}/check-runs and
-.../status (``ci`` sets them); GET .../commits/{sha}/pulls (the pull requests whose head it is); POST .../check-runs;
-POST .../issues/{n}/comments (``comments``); PATCH .../pulls/{n} (its state closed, or its base); a comparison of a
-branch with a commit it holds (its head, one a merge brought, ``hold``) says behind or identical, with no file; and PUT
-.../pulls/{n}/merge, which refuses a head that moved (409)
-and a base branch whose ruleset the token's App may not bypass (405), and otherwise merges. It answers git's own POST
-/{o}/{r}.git/git-upload-pack with the command ls-refs (protocol version 2), for Basic credentials of x-access-token and
-an installation token that opens the repo with contents read, as GitHub does: the refs ``tag`` and ``set_ref`` set under
-each ref-prefix asked, an annotated tag with the commit it peels to. A pull request names the base's commit it opened
-on, and once merged its merge commit, when and by whom; ``merge_by_hand`` and ``close_by_hand`` play a member doing
-either on GitHub's page. A ruleset's ``required_checks`` (a context, or {context, integration_id}) is a rule
-required_status_checks of its own; GET .../pulls/{n}/commits lists the head commit with the message ``push`` gave it
-(``messages``); a pull request says it changes ``claimed_files`` of its branch when the test set it, else as many files
-as it lists. POST .../pulls refuses with 422 and GitHub's ``errors`` as GitHub words them: a head the repo has no branch
-of (field head, code invalid), a pull request of the branch into that base open already, a draft on a repo whose
-``drafts`` is False (code custom, a message about drafts), and, first of all, each answer a test queued in
-``pull_refusals`` for the next tries, one a try.
-
-For the CI of a release tag it plays GitHub Actions (``workflow_run`` makes a run of a workflow for a tag pushed at a
-commit, with its jobs, their failed steps and logs; ``attempt`` sets what a later attempt of it says): GET
-.../actions/workflows/{workflow}/runs (head_sha, event), GET .../actions/runs/{id} and GET .../actions/runs/{id}/jobs
-for a token with actions read; GET .../actions/jobs/{id}/logs, which redirects to the fake's own /_logs/{id} as GitHub
-redirects to its storage, with no credential asked there; and POST .../actions/runs/{id}/rerun-failed-jobs for a token
-with actions write, which queues the run's next attempt (``reruns`` records each); POST
-.../actions/workflows/{workflow}/dispatches for a token with actions write, which ``dispatches`` records (a test makes
-the run it starts with ``workflow_run``, event workflow_dispatch).
-"""
+"""A fake GitHub for the hub tests: github.com and api.github.com in one local HTTP server, so the real GitHub is never
+called."""
 
 from __future__ import annotations
 
@@ -73,12 +15,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlencode, urlsplit
 
 DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
-APP_PERMISSIONS = {"contents": "write", "metadata": "read"}  # what the fake's App holds on an installation by default
-APP_TOKEN_SECONDS = 3600  # an installation token lives an hour
-JWT_MAX_SECONDS = 600  # GitHub refuses an App JWT whose exp is further ahead
-JWT_LEEWAY_SECONDS = 60  # an iat this far in the future still passes, for clocks apart
+APP_PERMISSIONS = {"contents": "write", "metadata": "read"}
+APP_TOKEN_SECONDS = 3600
+JWT_MAX_SECONDS = 600
+JWT_LEEWAY_SECONDS = 60
 _LEVELS = {"read": 1, "write": 2, "admin": 3}
-# What GitHub says of a draft on a repo that takes none; the hub reads only that an item is about drafts.
 NO_DRAFTS = "Draft pull requests are not supported in this repository."
 LEGACY_PERMISSIONS = {"admin": "admin", "maintain": "write", "write": "write", "triage": "read", "read": "read"}
 
@@ -96,32 +37,29 @@ class AppInstallation:
     repos: set[str]
     permissions: dict
     suspended: bool = False
-    app: str = "workers"  # the App installed: the workers' (app_id) or the Curator's (curator_app_id)
+    app: str = "workers"
 
 
 @dataclass
 class FakeRepo:
-    """A repo of the fake: its default branch, the commit each branch points at, and its rulesets, each {id,
-    enforcement, rules: [type], bypass: {app}} applying to the default branch."""
-
     owner: str
     name: str
     default_branch: str = "main"
     heads: dict = field(default_factory=dict)
     rulesets: list = field(default_factory=list)
-    files: dict = field(default_factory=dict)  # branch -> the files of its pull request, as GitHub lists them
-    messages: dict = field(default_factory=dict)  # commit -> its message
-    claimed_files: dict = field(default_factory=dict)  # branch -> how many files its pull request says it changes
-    drafts: bool = True  # False: GitHub takes no draft pull request on it (422)
-    history: list = field(default_factory=list)  # (sha, committer time) of the default branch's commits, oldest first
-    trees: dict = field(default_factory=dict)  # commit -> its files {path: blob sha}
-    cut_trees: set = field(default_factory=set)  # commits whose tree GitHub answers cut (truncated)
-    contents: dict = field(default_factory=dict)  # (commit, path) -> the file's text (``put_file``)
-    merge_bases: dict = field(default_factory=dict)  # a pushed branch's head -> the default branch's head at the push
-    blobs: dict = field(default_factory=dict)  # blob sha -> its bytes (``snapshot``)
-    modes: dict = field(default_factory=dict)  # (commit, path) -> its mode in the tree, 100644 when not named
-    refs: dict = field(default_factory=dict)  # full ref -> (the object it names, the commit a tag peels to or None)
-    contained: dict = field(default_factory=dict)  # branch -> commits it holds beside its head (a merge, ``hold``)
+    files: dict = field(default_factory=dict)
+    messages: dict = field(default_factory=dict)
+    claimed_files: dict = field(default_factory=dict)
+    drafts: bool = True
+    history: list = field(default_factory=list)
+    trees: dict = field(default_factory=dict)
+    cut_trees: set = field(default_factory=set)
+    contents: dict = field(default_factory=dict)
+    merge_bases: dict = field(default_factory=dict)
+    blobs: dict = field(default_factory=dict)
+    modes: dict = field(default_factory=dict)
+    refs: dict = field(default_factory=dict)
+    contained: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -136,19 +74,17 @@ class FakePull:
     merged: bool = False
     mergeable: bool | None = True
     merge_sha: str | None = None
-    base_sha: str | None = None  # the base branch's commit when it opened
+    base_sha: str | None = None
     merged_at: str | None = None
     merged_by: str | None = None
-    draft: bool = False  # opened as a draft (a chat run's)
+    draft: bool = False
     title: str = ""
-    created_at: str | None = None  # when it opened; when it merged, or now, when None
-    updated_at: str | None = None  # when it last changed; when it merged or opened, or now, when None
+    created_at: str | None = None
+    updated_at: str | None = None
 
 
 @dataclass
 class FakeWorkflowRun:
-    """A run of a workflow for the push of a tag: its current attempt and the jobs of it."""
-
     id: int
     owner: str
     name: str
@@ -159,9 +95,9 @@ class FakeWorkflowRun:
     conclusion: str | None
     started_at: str
     attempt: int = 1
-    jobs: list = field(default_factory=list)  # each {id, name, status, conclusion, step}
-    updated_at: str | None = None  # the start when None
-    event: str = "push"  # workflow_dispatch for a run on a branch the hub dispatched
+    jobs: list = field(default_factory=list)
+    updated_at: str | None = None
+    event: str = "push"
 
 
 @dataclass
@@ -169,7 +105,7 @@ class AppToken:
     installation: int
     repositories: tuple[str, ...]
     permissions: dict
-    expires_at: float  # epoch seconds
+    expires_at: float
     revoked: bool = False
 
 
@@ -185,7 +121,7 @@ class Recorded:
 @dataclass
 class _Device:
     account: Account
-    steps: list[str]  # answers before the token: authorization_pending, slow_down, or a final error
+    steps: list[str]
     interval: int
 
 
@@ -203,38 +139,38 @@ class FakeGitHub:
     client_secret: str = field(default_factory=lambda: "fake-client-secret-" + secrets.token_hex(16))
     device_account: Account | None = None
     device_steps: list[str] = field(default_factory=list)
-    interval: int = 0  # seconds the device flow asks the CLI to wait between polls
-    browser_account: Account | None = None  # who is signed in to github.com in the browser of the web flow
-    status: int | None = None  # answer every request with this status instead
-    delay: float = 0.0  # seconds to wait before answering
+    interval: int = 0
+    browser_account: Account | None = None
+    status: int | None = None
+    delay: float = 0.0
     requests: list[Recorded] = field(default_factory=list)
-    tokens: dict = field(default_factory=dict)  # token -> (Account, client id it was issued to, or None)
-    codes: dict = field(default_factory=dict)  # web flow code -> _Code
-    device_codes: dict = field(default_factory=dict)  # device code -> _Device
+    tokens: dict = field(default_factory=dict)
+    codes: dict = field(default_factory=dict)
+    device_codes: dict = field(default_factory=dict)
     issued_codes: list[str] = field(default_factory=list)
-    app_id: str = "424242"  # the GitHub App's ID, which a JWT's iss must name
-    app_public_key: str | None = None  # PEM the App's JWTs are checked with; None turns every JWT down
-    curator_app_id: str = "434343"  # the Curator's App
+    app_id: str = "424242"
+    app_public_key: str | None = None
+    curator_app_id: str = "434343"
     curator_app_public_key: str | None = None
-    repos: dict = field(default_factory=dict)  # (owner, name), lower case -> FakeRepo
-    pulls: dict = field(default_factory=dict)  # (owner, name, number), lower case names -> FakePull
-    pull_refusals: list = field(default_factory=list)  # (status, body) answering the next POSTs of a pull request
-    merge_refusals: list = field(default_factory=list)  # (status, body) answering the next merges of a pull request
-    check_runs: dict = field(default_factory=dict)  # sha -> [check run]
-    comments: list = field(default_factory=list)  # POST .../issues/{n}/comments, in order
-    statuses: dict = field(default_factory=dict)  # sha -> combined status
-    merges: list = field(default_factory=list)  # (owner, name, number, sha, app) of each merge
-    deleted_branches: list = field(default_factory=list)  # (owner, name, branch) of each branch deleted through the API
-    made_refs: list = field(default_factory=list)  # (owner, name, ref, sha, app) of each ref made through the API
-    installations: dict = field(default_factory=dict)  # installation id -> AppInstallation
-    app_tokens: dict = field(default_factory=dict)  # installation token -> AppToken
-    app_jwts: list[str] = field(default_factory=list)  # every App JWT a request carried, taken or not
-    accounts: dict = field(default_factory=dict)  # login, lower case -> GitHub id, of every account the fake knows
-    collaborators: dict = field(default_factory=dict)  # (owner, repo, login), lower case -> role on the repo
-    workflow_runs: dict = field(default_factory=dict)  # run id -> FakeWorkflowRun
-    job_logs: dict = field(default_factory=dict)  # job id -> the text of its log
-    reruns: list = field(default_factory=list)  # (owner, name, run id, app) of each run of failed jobs again
-    dispatches: list = field(default_factory=list)  # (owner, name, workflow, ref, app) of each workflow dispatched
+    repos: dict = field(default_factory=dict)
+    pulls: dict = field(default_factory=dict)
+    pull_refusals: list = field(default_factory=list)
+    merge_refusals: list = field(default_factory=list)
+    check_runs: dict = field(default_factory=dict)
+    comments: list = field(default_factory=list)
+    statuses: dict = field(default_factory=dict)
+    merges: list = field(default_factory=list)
+    deleted_branches: list = field(default_factory=list)
+    made_refs: list = field(default_factory=list)
+    installations: dict = field(default_factory=dict)
+    app_tokens: dict = field(default_factory=dict)
+    app_jwts: list[str] = field(default_factory=list)
+    accounts: dict = field(default_factory=dict)
+    collaborators: dict = field(default_factory=dict)
+    workflow_runs: dict = field(default_factory=dict)
+    job_logs: dict = field(default_factory=dict)
+    reruns: list = field(default_factory=list)
+    dispatches: list = field(default_factory=list)
 
     def __post_init__(self):
         self._lock = threading.Lock()
@@ -260,7 +196,6 @@ class FakeGitHub:
         self._server.server_close()
 
     def issue_token(self, account: Account, *, app: bool = True) -> str:
-        """A GitHub token of ``account``; ``app`` says whether this app issued it, as /applications checks."""
         token = "gho_" + secrets.token_hex(18)
         with self._lock:
             self.tokens[token] = (account, self.client_id if app else None)
@@ -268,13 +203,11 @@ class FakeGitHub:
         return token
 
     def collaborate(self, owner: str, repo: str, account: Account, role: str = "write") -> None:
-        """Give ``account`` ``role`` (admin, maintain, write, triage or read) on owner/repo, as its admin would."""
         with self._lock:
             self.accounts[account.login.lower()] = account.id
             self.collaborators[(owner.lower(), repo.lower(), account.login.lower())] = role
 
     def install(self, account: str, *repos: str, permissions: dict | None = None, app: str = "workers") -> int:
-        """Install the fake's GitHub App (``app``: workers or curator) on ``account`` for ``repos``; its id."""
         with self._lock:
             installation_id = 1001 + len(self.installations)
             granted = dict(APP_PERMISSIONS if permissions is None else permissions)
@@ -282,8 +215,6 @@ class FakeGitHub:
                 installation_id, account, set(repos), granted, app=app
             )
         return installation_id
-
-    # The Curator's repos
 
     def add_repo(
         self, owner: str, name: str, *, default_branch: str = "main", rulesets: list | None = None
@@ -296,8 +227,6 @@ class FakeGitHub:
     def push(
         self, owner: str, name: str, branch: str, sha: str, files: list | None = None, message: str | None = None
     ) -> None:
-        """``branch`` of owner/name now points at ``sha``, whose message is ``message``, and a pull request of it lists
-        ``files``."""
         with self._lock:
             repo = self.repos[(owner.lower(), name.lower())]
             repo.heads[branch] = sha
@@ -306,14 +235,12 @@ class FakeGitHub:
                 repo.messages[sha] = message
             if files is not None:
                 repo.files[branch] = files
-                repo.files[sha] = files  # a comparison with the commit lists them too
+                repo.files[sha] = files
             for found in self.pulls.values():
                 if (found.owner, found.name, found.head) == (repo.owner, repo.name, branch) and found.state == "open":
                     found.head_sha = sha
 
     def commit(self, owner: str, name: str, sha: str, when: str, files: dict) -> None:
-        """A commit ``sha`` at ``when`` on the default branch of owner/name, which now points at it, holding ``files``
-        ({path: blob sha})."""
         with self._lock:
             repo = self.repos[(owner.lower(), name.lower())]
             repo.history.append((sha, when))
@@ -321,8 +248,6 @@ class FakeGitHub:
             repo.heads[repo.default_branch] = sha
 
     def snapshot(self, owner: str, name: str, sha: str, files: dict) -> None:
-        """Commit ``sha`` of owner/name holds ``files``, {path: bytes, or (bytes, mode)}, which GET .../git/trees and
-        .../git/blobs answer; a merge commit of a pull request whose head is ``sha`` holds them too."""
         with self._lock:
             repo = self.repos[(owner.lower(), name.lower())]
             tree = {}
@@ -335,19 +260,16 @@ class FakeGitHub:
             repo.trees[sha] = tree
 
     def set_ref(self, owner: str, name: str, ref: str, sha: str, peeled: str | None = None) -> None:
-        """Full ref ``ref`` of owner/name names object ``sha``; ``peeled`` is the commit an annotated tag points to."""
         with self._lock:
             self.repos[(owner.lower(), name.lower())].refs[ref] = (sha, peeled)
 
     def tag(self, owner: str, name: str, tag: str, sha: str, *, annotated: bool = False) -> None:
-        """Tag ``tag`` of owner/name on commit ``sha``: lightweight, or an annotated tag object that peels to it."""
         if annotated:
             self.set_ref(owner, name, f"refs/tags/{tag}", hashlib.sha1(f"tag {tag}".encode()).hexdigest(), sha)
         else:
             self.set_ref(owner, name, f"refs/tags/{tag}", sha)
 
     def put_file(self, owner: str, name: str, sha: str, path: str, text: str | None) -> None:
-        """File ``path`` of commit ``sha`` of owner/name holds ``text`` (None: the commit has no such file)."""
         with self._lock:
             repo = self.repos[(owner.lower(), name.lower())]
             if text is None:
@@ -356,14 +278,12 @@ class FakeGitHub:
                 repo.contents[(sha, path)] = text
 
     def ci(self, sha: str, runs: list | None = None, statuses: dict | None = None) -> None:
-        """What CI says of ``sha``: its check runs (name, status, conclusion) and its combined status."""
         with self._lock:
             self.check_runs[sha] = [dict(item) for item in runs or []]
             if statuses is not None:
                 self.statuses[sha] = statuses
 
     def merge_by_hand(self, owner: str, name: str, branch: str, login: str, sha: str) -> FakePull:
-        """A member merges the open pull request of ``branch`` on GitHub's page, as merge commit ``sha``."""
         with self._lock:
             pull = self.pull_of(owner, name, branch)
             repo = self.repos[(owner.lower(), name.lower())]
@@ -373,12 +293,10 @@ class FakeGitHub:
         return pull
 
     def hold(self, owner: str, name: str, branch: str, sha: str) -> None:
-        """``branch`` of owner/name holds commit ``sha`` now, as after a merge of a branch that had it."""
         with self._lock:
             self.repos[(owner.lower(), name.lower())].contained.setdefault(branch, set()).add(sha)
 
     def close_by_hand(self, owner: str, name: str, branch: str) -> FakePull:
-        """A member closes the open pull request of ``branch`` without a merge."""
         with self._lock:
             pull = self.pull_of(owner, name, branch)
             pull.state = "closed"
@@ -416,9 +334,6 @@ class FakeGitHub:
         updated_at: str | None = None,
         event: str = "push",
     ) -> FakeWorkflowRun:
-        """A run of ``workflow`` for the push of ``tag`` at ``sha`` (or, with ``event`` workflow_dispatch, for the
-        branch ``tag`` dispatched at ``sha``), with ``jobs``: each {name, conclusion, step (the step that failed), log
-        (its text)}."""
         with self._lock:
             run_id = 7_000_000 + len(self.workflow_runs) + 1
             run = FakeWorkflowRun(
@@ -441,7 +356,6 @@ class FakeGitHub:
         return run
 
     def attempt(self, run_id: int, *, status: str = "completed", conclusion: str | None = "success", jobs=()) -> None:
-        """The run's current attempt now says ``status`` and ``conclusion``, with ``jobs``."""
         with self._lock:
             run = self.workflow_runs[run_id]
             run.status, run.conclusion = status, conclusion
@@ -454,7 +368,6 @@ class FakeGitHub:
         )
 
     def covers(self, token: str, owner: str, repo: str) -> bool:
-        """Whether installation ``token`` opens owner/repo now: not revoked, not expired, and made for it."""
         with self._lock:
             found = self.app_tokens.get(token)
             if found is None or found.revoked or found.expires_at <= time.time():
@@ -464,7 +377,6 @@ class FakeGitHub:
         return same and repo.lower() in {name.lower() for name in found.repositories}
 
     def secrets(self) -> set[str]:
-        """Every value the fake handed out or holds that must never reach a hub log."""
         with self._lock:
             return {
                 self.client_secret,
@@ -477,8 +389,6 @@ class FakeGitHub:
 
     def calls(self, path: str) -> list[Recorded]:
         return [r for r in self.requests if r.path == path]
-
-    # Endpoints: (status, JSON body) or (status, None, headers) for a redirect.
 
     def _device_code(self, form: dict):
         if form.get("client_id") != self.client_id:
@@ -556,14 +466,10 @@ class FakeGitHub:
         return 200, {"app": {"client_id": client_id}, "user": {"login": account.login, "id": account.id}}
 
     def _jwt_refusal(self, headers: dict) -> str | None:
-        """Why GitHub would turn down the App JWT of a request, or None when it takes it: RS256 signed by the key
-        of ``app_public_key`` (``curator_app_public_key`` for the Curator's App), iss the App's ID, iat not ahead, exp
-        in the future and at most 10 minutes away."""
         refusal, _ = self._jwt_app(headers)
         return refusal
 
     def _jwt_app(self, headers: dict) -> tuple[str | None, str | None]:
-        """(refusal, None), or (None, the App the JWT is of: workers or curator)."""
         from cryptography.exceptions import InvalidSignature
         from cryptography.hazmat.primitives import hashes, serialization
         from cryptography.hazmat.primitives.asymmetric import padding
@@ -690,11 +596,7 @@ class FakeGitHub:
             found.revoked = True
         return 204, None
 
-    # The Curator's repos, pull requests, CI and merges
-
     def _api_token(self, headers: dict, owner: str, name: str, permission: str, level: str):
-        """(AppToken, app, None) for an installation token that opens owner/name and holds ``permission`` at
-        ``level`` or more; else (None, None, (status, body))."""
         scheme, _, token = headers.get("authorization", "").partition(" ")
         with self._lock:
             found = self.app_tokens.get(token) if scheme.lower() in ("bearer", "token") else None
@@ -735,7 +637,6 @@ class FakeGitHub:
         }
 
     def _upload_pack(self, owner: str, name: str, headers: dict, body: str):
-        """git's ls-refs over smart HTTP, protocol version 2, with an installation token as the password."""
         scheme, _, encoded = headers.get("authorization", "").partition(" ")
         try:
             user, _, token = base64.b64decode(encoded).decode().partition(":")
@@ -767,7 +668,6 @@ class FakeGitHub:
         return 200, ("".join(lines) + "0000").encode()
 
     def _blocks(self, repo: FakeRepo, branch: str, app: str | None) -> list[dict]:
-        """The active rulesets with an update rule on ``branch`` (the default branch) that ``app`` may not bypass."""
         if branch != repo.default_branch:
             return []
         return [
@@ -909,15 +809,15 @@ class FakeGitHub:
             _, _, refused = need("contents", "read")
             if refused:
                 return refused
-            base, _, head = (unquote(part) for part in rest[1].partition("..."))  # a branch's / sent as %2F
+            base, _, head = (unquote(part) for part in rest[1].partition("..."))
             if base in repo.heads and repo.heads.get(head, head) in {repo.heads[base], *repo.contained.get(base, ())}:
                 status = "identical" if repo.heads.get(head, head) == repo.heads[base] else "behind"
                 return 200, {"status": status, "ahead_by": 0, "behind_by": 1, "commits": [], "files": []}
             shas = [sha for sha, _ in repo.history]
-            named = head  # a branch ``push`` set lists the files its pull request changes
+            named = head
             base = repo.heads.get(base, base) if base not in shas and base not in repo.merge_bases else base
             head = repo.heads.get(head, head) if head not in shas and head not in repo.merge_bases else head
-            if head in repo.merge_bases and head not in shas:  # a pushed branch over the default branch
+            if head in repo.merge_bases and head not in shas:
                 merge_base = {"sha": repo.merge_bases[head]}
                 found = {
                     "status": "ahead",
@@ -1013,7 +913,7 @@ class FakeGitHub:
                 (item.owner, item.name, item.head, item.base, item.state)
                 == (repo.owner, repo.name, branch, base, "open")
                 for item in self.pulls.values()
-            ):  # a pull request of the same branch in this repo; another repo's of a branch of that name is its own
+            ):
                 return 422, _invalid(
                     {"resource": "PullRequest", "code": "custom", "message": "A pull request already exists"}
                 )
@@ -1038,7 +938,7 @@ class FakeGitHub:
             _, _, refused = need("pull_requests", "read")
             if refused:
                 return refused
-            if "head" not in query:  # every pull request of the repo, by update or by number, a page of them
+            if "head" not in query:
                 held = [item for item in self.pulls.values() if (item.owner, item.name) == (repo.owner, repo.name)]
                 key = (lambda item: _updated(item)) if query.get("sort") == "updated" else (lambda item: item.number)
                 held.sort(key=key, reverse=query.get("direction", "desc") == "desc")
@@ -1048,7 +948,7 @@ class FakeGitHub:
             branch = (query.get("head") or "").partition(":")[2]
             found = [
                 self._pull_answer(item)
-                for item in sorted(self.pulls.values(), key=lambda item: item.number, reverse=True)  # newest first
+                for item in sorted(self.pulls.values(), key=lambda item: item.number, reverse=True)
                 if (item.owner, item.name, item.head) == (repo.owner, repo.name, branch)
                 and query.get("state", "open") in ("all", item.state)
                 and item.base == query.get("base", item.base)
@@ -1102,7 +1002,7 @@ class FakeGitHub:
                     return 405, {"message": "Repository rule violations found"}
                 merged = secrets.token_hex(20)
                 with self._lock:
-                    if pull.head_sha in repo.trees:  # the merge commit holds the head's files
+                    if pull.head_sha in repo.trees:
                         repo.trees[merged] = dict(repo.trees[pull.head_sha])
                         for (commit, path), mode in list(repo.modes.items()):
                             if commit == pull.head_sha:
@@ -1216,12 +1116,10 @@ class FakeGitHub:
 
 
 def _invalid(*errors: dict) -> dict:
-    """GitHub's body of a 422 it gives a pull request it does not open."""
     return {"message": "Validation Failed", "errors": list(errors)}
 
 
 def _now() -> str:
-    """Now as GitHub writes a moment: UTC, to the second, with Z."""
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
@@ -1230,14 +1128,13 @@ def _updated(pull: FakePull) -> str:
 
 
 def _unb64(text: str) -> bytes:
-    """A part of a JWT, base64url without padding, decoded; ValueError when it is not one."""
     return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
 
 
 class _QuietServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def handle_error(self, request, client_address):  # a client that timed out and hung up is expected here
+    def handle_error(self, request, client_address):
         pass
 
 
@@ -1250,7 +1147,7 @@ def _handler(fake: FakeGitHub):
             query = {k: v[0] for k, v in parse_qs(parts.query).items()}
             headers = {k.lower(): v for k, v in self.headers.items()}
             status, payload, *extra = fake.answer(method, parts.path, query, headers, body)
-            raw = isinstance(payload, bytes)  # git's own protocol, not JSON
+            raw = isinstance(payload, bytes)
             data = payload if raw else b"" if payload is None else json.dumps(payload).encode()
             self.send_response(status)
             for name, value in (extra[0] if extra else {}).items():
@@ -1260,7 +1157,7 @@ def _handler(fake: FakeGitHub):
             self.end_headers()
             self.wfile.write(data)
 
-        def do_GET(self):  # the names http.server calls
+        def do_GET(self):
             self._serve("GET")
 
         def do_POST(self):
@@ -1275,7 +1172,7 @@ def _handler(fake: FakeGitHub):
         def do_PATCH(self):
             self._serve("PATCH")
 
-        def log_message(self, format, *args):  # keep the test output quiet
+        def log_message(self, format, *args):
             pass
 
     return Handler

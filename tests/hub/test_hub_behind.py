@@ -1,7 +1,3 @@
-"""The hub's build on /v1/health and the notice hub_behind (plan customer-hub-ops-from-cli, criterion a4): the job
-hub.read_nightly keeps the version at nightly and since when the hub runs behind it, and after 24 hours each hub admin
-is told once; the notice closes itself when the hub caught up (``evo_agents.hub.server.health``)."""
-
 from __future__ import annotations
 
 from datetime import timedelta
@@ -20,13 +16,13 @@ NIGHTLY = "b" * 40
 
 def test_behind_compares_the_commit_when_the_image_knows_it_else_the_version():
     assert nightly.behind(None, None) is None
-    assert nightly.behind(NIGHTLY, None) is None  # nightly read, its version not yet
+    assert nightly.behind(NIGHTLY, None) is None
     assert nightly.behind(NIGHTLY, "99.0.0", version="0.78.3") is True
-    assert nightly.behind(NIGHTLY, "0.78.3", version="0.78.3") is False  # the same version, no commit: caught up
+    assert nightly.behind(NIGHTLY, "0.78.3", version="0.78.3") is False
     assert nightly.behind(NIGHTLY, "0.78.2", version="0.78.3") is False
-    assert nightly.behind(NIGHTLY, "0.78.3", OURS, version="0.78.3") is True  # another commit of the same version
+    assert nightly.behind(NIGHTLY, "0.78.3", OURS, version="0.78.3") is True
     assert nightly.behind(NIGHTLY, "0.78.3", NIGHTLY, version="0.78.3") is False
-    assert nightly.behind(NIGHTLY, "0.78.2", OURS, version="0.78.3") is False  # the hub runs ahead of nightly
+    assert nightly.behind(NIGHTLY, "0.78.2", OURS, version="0.78.3") is False
     assert nightly.behind(NIGHTLY, "not a version", version="0.78.3") is None
 
 
@@ -110,10 +106,10 @@ def test_health_shows_the_build_and_whether_the_hub_runs_behind_nightly(client, 
     found = read(client)
     assert (found["version"], found["behind"]) == (NEWER, True)
     body = client.get("/v1/health").json()
-    assert body["status"] == "ok"  # running behind fails nothing
+    assert body["status"] == "ok"
     assert (body["nightly"]["commit"], body["nightly"]["version"]) == (NIGHTLY, NEWER)
     assert body["behind_nightly"] is True and body["behind_nightly_since"]
-    monkeypatch.setattr(nightly, "__version__", NEWER)  # the hub deployed nightly: its version and its commit
+    monkeypatch.setattr(nightly, "__version__", NEWER)
     monkeypatch.setenv(nightly.COMMIT_ENV, NIGHTLY)
     read(client)
     body = client.get("/v1/health").json()
@@ -122,13 +118,13 @@ def test_health_shows_the_build_and_whether_the_hub_runs_behind_nightly(client, 
 
 def test_behind_nightly_notifies_admins_once(client, hub, hub_db, monkeypatch):  # noqa: F811
     monkeypatch.delenv(nightly.COMMIT_ENV, raising=False)
-    assert tell(client) == {"sent": 0, "closed": 0}  # nightly not read: no notice
+    assert tell(client) == {"sent": 0, "closed": 0}
     read(client)
-    assert tell(client)["sent"] == 0 and notices(hub_db) == []  # behind, not yet 24 hours
+    assert tell(client)["sent"] == 0 and notices(hub_db) == []
     behind_for(hub_db, 25)
-    read(client)  # a read keeps since when the hub runs behind
+    read(client)
     assert tell(client)["sent"] == 1
-    assert tell(client)["sent"] == 0  # once for as long as it stays behind
+    assert tell(client)["sent"] == 0
     read(client)
     assert tell(client)["sent"] == 0
     ((admin, title, details, read_at),) = notices(hub_db)
@@ -137,14 +133,14 @@ def test_behind_nightly_notifies_admins_once(client, hub, hub_db, monkeypatch): 
     assert (details["version"], details["nightly_version"], details["nightly_commit"]) == (__version__, NEWER, NIGHTLY)
 
     with monkeypatch.context() as deployed:
-        deployed.setattr(nightly, "__version__", NEWER)  # the hub caught up: the notice closes itself
+        deployed.setattr(nightly, "__version__", NEWER)
         read(client)
         assert tell(client) == {"sent": 0, "closed": 1}
         ((_, _, _, read_at),) = notices(hub_db)
         assert read_at is not None
         assert tell(client) == {"sent": 0, "closed": 0}
 
-    read(client)  # behind again: told again after 24 hours
+    read(client)
     behind_for(hub_db, 25)
     assert tell(client)["sent"] == 1
     assert len(notices(hub_db)) == 2

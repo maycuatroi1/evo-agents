@@ -1,7 +1,3 @@
-"""The commands of a run's agent in chats (``evo_agents.worker.cli.base.AgentRunContext.in_chats``) send a call again while the hub does
-not take it: run #8743 of evo-agents (2026-11-16) forwarded an answer while the hub deployed, got the proxy's HTTP 500
-and gave up, so the asking agent posted the answer as a file by hand (problem P-24)."""
-
 from __future__ import annotations
 
 import argparse
@@ -20,9 +16,6 @@ from evo_agents.worker.home import WorkerConfig  # noqa: E402
 
 
 class Deploying:
-    """A hub behind its proxy while it deploys: the first ``down`` calls get the proxy's 500 (no JSON of the hub), then
-    the hub answers the forward."""
-
     def __init__(self, down: int):
         self.down = down
         self.paths: list[str] = []

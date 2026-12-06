@@ -1,12 +1,3 @@
-"""The evidence of a problem (plan problem-intake, criterion a1; ``evo_agents.hub.problems``,
-``evo_agents.hub.server.problem_evidence`` and ``evo_agents.hub.cli.problem``): a line has the kind and address of its
-source, a place in it, a speaker, an excerpt of at most 300 characters, a signal, a label (public or internal), who
-added it and who confirmed it; the hub answers 422 for a personal label and for a longer excerpt; a writer adds and
-confirms, a reader reads, an outsider gets 404; ``problem show`` counts the lines and the independent sources. @builder's
-proposals of lines are ``tests.hub.test_builder``'s and the tool problem_evidence ``tests.hub.test_mcp``'s.
-
-The model runs without Postgres; everything that needs the hub skips without EVO_HUB_TEST_DSN."""
-
 from __future__ import annotations
 
 import pytest
@@ -82,7 +73,7 @@ def test_problem_evidence_is_added_by_a_writer_confirmed_counted_and_read_by_mem
     assert first.status_code == 201, first.text
     assert (first.json()["code"], first.json()["label"], first.json()["confirmed_by"]) == ("E-1", "internal", None)
     assert post("owner", {**LINE, "excerpt": "y" * 300, "label": "public"}).status_code == 201
-    assert post("owner", LINE).status_code == 409  # the same line twice
+    assert post("owner", LINE).status_code == 409
     second = {**LINE, "source_uri": "hub://northwind/chats/13"}
     assert post("owner", second).status_code == 201
     shown = _get(hub, "reader", "/P-1")
@@ -96,7 +87,6 @@ def test_problem_evidence_is_added_by_a_writer_confirmed_counted_and_read_by_mem
     listed = hub.client.get(base, headers=hub.headers["reader"]).json()
     assert [line["code"] for line in listed] == ["E-1", "E-2", "E-3"]
     assert_json_keys("hub problem evidence list", listed)
-    # a member without a grant gets 404, as for the problem itself
     outsider = next((who for who in hub.headers if who not in {g[0] for g in GRANTS} and who != "admin"), None)
     if outsider:
         assert hub.client.get(base, headers=hub.headers[outsider]).status_code == 404
@@ -133,7 +123,7 @@ def test_problem_evidence_from_the_command_line(hub_db, tmp_path, github, monkey
             f"Problem P-1 of project {PROJECT} has no evidence.\n"
         )
         refused = run("owner", "evidence", "add", "P-1", *add, "--label", "personal")
-        assert refused.code == 1 and "does not match the API" in refused.err  # the hub answered 422
+        assert refused.code == 1 and "does not match the API" in refused.err
         long = run(
             "owner",
             "evidence",

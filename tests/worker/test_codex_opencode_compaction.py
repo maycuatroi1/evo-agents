@@ -1,18 +1,3 @@
-"""The compaction settings of a Codex or opencode run (criterion a8 of the lean-cached-context plan).
-
-- Codex: the thread's config gets ``model_auto_compact_token_limit`` and ``tool_output_token_limit``
-  (``codex.compact_config``), 200,000 and 8,000 tokens unless EVO_WORKER_CODEX_AUTO_COMPACT_TOKEN_LIMIT or
-  EVO_WORKER_CODEX_TOOL_OUTPUT_TOKEN_LIMIT sets another value or turns it off, on a new thread and on a resumed one, and
-  the terminal UI gets them with ``-c``; a key the owner's codex config sets stays the owner's, and the profile's config
-  is merged last.
-- opencode: the run's server gets ``compaction.prune`` on in OPENCODE_CONFIG_CONTENT (``opencode.compaction_env``),
-  merged into what the variable held, headless and for the terminal UI, unless EVO_WORKER_OPENCODE_COMPACTION_PRUNE
-  turns it off or the owner's config sets it.
-
-What Codex 0.153.4 itself does with the two keys was checked on the laptop against its app-server (docs/workers.md,
-Runtime adapters).
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -32,9 +17,6 @@ AUTO = "EVO_WORKER_CODEX_AUTO_COMPACT_TOKEN_LIMIT"
 TOOL = "EVO_WORKER_CODEX_TOOL_OUTPUT_TOKEN_LIMIT"
 DEFAULTS = {AUTO_COMPACT_LIMIT: 200_000, TOOL_OUTPUT_LIMIT: 8_000}
 PRUNED = {"compaction": {"prune": True}}
-
-
-# Codex
 
 
 def test_codex_compaction_is_200000_and_8000_tokens_unless_the_worker_says_otherwise():
@@ -99,7 +81,6 @@ def test_codex_thread_leaves_the_owners_keys_and_takes_the_profiles_config_last(
 
 
 def _tui_context(tmp_path: Path, env: dict[str, str]) -> RunContext:
-    """A run's context for a terminal UI, with a ``codex`` and an ``opencode`` on PATH that are never run."""
     worktree = tmp_path / "worktree"
     worktree.mkdir(exist_ok=True)
     (tmp_path / "bin").mkdir(exist_ok=True)
@@ -121,11 +102,7 @@ def test_codex_terminal_ui_gets_the_same_compaction_with_c(tmp_path):
     assert "-c" not in plain.command("evo-run-7")
 
 
-# opencode
-
-
 def _owner(tmp_path: Path, **env: str) -> dict[str, str]:
-    """An environment whose opencode config folders are empty folders of the test's."""
     return {"HOME": str(tmp_path / "home"), "XDG_CONFIG_HOME": str(tmp_path / "xdg"), **env}
 
 

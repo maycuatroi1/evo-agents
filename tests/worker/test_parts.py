@@ -1,6 +1,3 @@
-"""The parts of the worker daemon that need no hub: the spool, the log, the checkouts, the runtimes, the backoff and
-the cleanup of old worktrees."""
-
 import asyncio
 import json
 import logging
@@ -20,9 +17,6 @@ from evo_agents.worker.home import PidLock, WorkerConfig, WorkerHome
 from evo_agents.worker.spool import Spool, SpoolBudget, leftover_runs
 
 AT = datetime(2026, 10, 5, 9, 12, 3, tzinfo=UTC)
-
-
-# The spool
 
 
 def test_the_spool_numbers_events_sends_them_in_batches_and_forgets_what_the_hub_acknowledged(tmp_path):
@@ -55,7 +49,7 @@ def test_a_daemon_that_restarts_sends_what_the_spool_kept_and_drops_a_line_cut_b
         spool.append("output", {"n": number}, AT)
     spool.acknowledge(2)
     with open(spool.path, "ab") as handle:
-        handle.write(b'{"seq": 6, "at": "2026-10-05T09:')  # the crash came in the middle of a line
+        handle.write(b'{"seq": 6, "at": "2026-10-05T09:')
     again = Spool(tmp_path, 9, SpoolBudget())
     assert [event["seq"] for event in again.batch()] == [3, 4, 5]
     assert again.append("output", {"n": 6}, AT) == 6
@@ -104,7 +98,7 @@ def test_disk_full_teardown_spool_write_short_cuts_the_half_line_and_raises(tmp_
     size, used = spool.path.stat().st_size, budget.used
     writes = []
 
-    def short(fd, data):  # the disk takes 5 bytes, then nothing more
+    def short(fd, data):
         writes.append(len(data))
         return 5 if len(writes) == 1 else 0
 
@@ -117,9 +111,6 @@ def test_disk_full_teardown_spool_write_short_cuts_the_half_line_and_raises(tmp_
     assert budget.used == used and spool.pending == 1 and spool.last_seq == 1
     assert spool.append("output", {"n": 3}, AT) == 2
     assert [event["body"]["n"] for event in Spool(tmp_path, 6, SpoolBudget()).batch()] == [1, 3]
-
-
-# The log
 
 
 def test_the_log_is_private_json_lines_without_tokens(tmp_path):
@@ -142,9 +133,6 @@ def test_the_log_is_private_json_lines_without_tokens(tmp_path):
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
 
 
-# The state directory
-
-
 def test_the_state_directory_is_private_and_holds_the_token_apart(tmp_path):
     home = WorkerHome(tmp_path / "worker")
     config = WorkerConfig(url="https://hub.example.org", worker_id=4, name="mac", projects=["demo"])
@@ -159,9 +147,6 @@ def test_the_state_directory_is_private_and_holds_the_token_apart(tmp_path):
     assert not PidLock(home.pid_path).acquire(), "a second daemon refuses to start"
     lock.release()
     assert home.read_pid() is None
-
-
-# Checkouts
 
 
 def _repo(path: Path, branch: str = "main") -> Path:
@@ -227,7 +212,6 @@ def test_the_harness_is_a_checkout_from_the_hubs_project_or_the_registrys_root(t
     }
     config = WorkerConfig(url="https://hub.example.org", worker_id=1, name="mac", projects=["demo"])
     assert checkouts.discover(replace(config, repos={"demo": held}), []) == expected
-    # an older config.json, without the harness, finds it in the registry's cluster, as `hub registry pull` wrote it
     cluster = {
         "name": "demo",
         "root": str(harness),
@@ -246,9 +230,6 @@ def test_registry_files_are_read_in_order_and_a_broken_one_is_skipped(tmp_path):
     first.write_text(json.dumps({"clusters": [{"name": "demo"}]}), encoding="utf-8")
     broken.write_text("{", encoding="utf-8")
     assert checkouts.registry_clusters([first, broken, tmp_path / "missing.json"]) == [{"name": "demo"}]
-
-
-# Runtimes and adapters
 
 
 class _Fake(adapter_module.Adapter):
@@ -294,9 +275,6 @@ def test_an_adapter_event_must_be_a_worker_kind_with_a_zoned_time():
     assert adapter_module.AgentEvent("plan", {"entries": []}).at.tzinfo is not None
 
 
-# Backoff
-
-
 def test_the_backoff_grows_from_1_to_60_seconds():
     pytest.importorskip("aiohttp")
     from evo_agents.worker.hubapi import Backoff
@@ -310,7 +288,6 @@ def test_the_backoff_grows_from_1_to_60_seconds():
 
 
 def test_the_backoff_stays_at_60_seconds_however_long_the_failures_go_on():
-    """A hub down for seven hours: 2**1024 does not fit a float, the backoff raised and the heartbeats ended (2026-11-21)."""
     pytest.importorskip("aiohttp")
     from evo_agents.worker.hubapi import Backoff
 
@@ -320,8 +297,6 @@ def test_the_backoff_stays_at_60_seconds_however_long_the_failures_go_on():
 
 
 def test_the_reads_a_run_needs_outlast_a_deploy_of_the_hub():
-    """A run's leases and its plan are read again for about three minutes while the hub does not answer: run #1766
-    failed on five reads, some 30 seconds of HTTP 500, while the hub deployed."""
     pytest.importorskip("aiohttp")
     from evo_agents.worker.credentials import core as credentials
     from evo_agents.worker.hubapi import OUTAGE_TRIES, Backoff
@@ -329,11 +304,8 @@ def test_the_reads_a_run_needs_outlast_a_deploy_of_the_hub():
 
     assert credentials.TAKE_TRIES == sessions.PLAN_TRIES == OUTAGE_TRIES
     backoff = Backoff(jitter=0)
-    waited = sum(backoff.next() for _ in range(OUTAGE_TRIES - 1))  # a wait between each two reads
-    assert waited * 0.8 >= 140, waited  # three minutes, near two and a half with the jitter at its lowest
-
-
-# Cleanup
+    waited = sum(backoff.next() for _ in range(OUTAGE_TRIES - 1))
+    assert waited * 0.8 >= 140, waited
 
 
 def test_worktrees_of_runs_that_ended_over_7_days_ago_are_removed(tmp_path, monkeypatch):
@@ -400,7 +372,7 @@ def test_a_plan_runs_directory_and_worktrees_go_7_days_after_it_ended_and_a_resu
     home = WorkerHome(tmp_path / "worker")
     home.ensure()
     old = (datetime.now(UTC) - timedelta(days=8)).isoformat()
-    for run_id in (5, 6):  # 5 ended; 6 was parked, and a run that resumed it took its worktrees over
+    for run_id in (5, 6):
         directory = home.worktree_path("demo", run_id)
         directory.mkdir()
         repos = []
@@ -430,7 +402,6 @@ def test_a_plan_runs_directory_and_worktrees_go_7_days_after_it_ended_and_a_resu
 
 
 def _old_plan_run(home: WorkerHome, checkout: Path, run_id: int) -> Path:
-    """Run ``run_id``: a plan run that ended 8 days ago, with its directory and one worktree of ``checkout``."""
     from evo_agents.worker.gitops import Workspace
 
     directory = home.worktree_path("demo", run_id)
@@ -456,7 +427,7 @@ def test_cleanup_resumed_run_adopted_while_the_cleanup_waits_keeps_its_worktrees
     directory = _old_plan_run(home, checkout, 1)
 
     class AdoptingHub(_MergedHub):
-        async def merged(self, run_ids):  # run 9 resumes run 1 while the cleanup waits for the hub
+        async def merged(self, run_ids):
             record = home.load_run(1)
             record.update({"dir": None, "repos": [], "resumed_by": 9, "moved_to": str(directory)})
             home.save_run(record)
@@ -465,7 +436,7 @@ def test_cleanup_resumed_run_adopted_while_the_cleanup_waits_keeps_its_worktrees
     config = WorkerConfig(url="https://hub.example.org", worker_id=1, name="mac", projects=["demo"])
     daemon = Daemon(home, config, "evw_x", adapters={})
     daemon.hub = AdoptingHub()
-    _old_plan_run(home, checkout, 2)  # a run of its own, so the cleanup asks the hub
+    _old_plan_run(home, checkout, 2)
     home.save_run({**home.load_run(2), "finished_at": datetime.now(UTC).isoformat()})
     assert asyncio.run(daemon.cleanup()) == [1], "the record of the run resumed goes"
     assert (directory / "alpha" / "README.md").exists(), "the worktrees the resumed run took stay"
@@ -518,7 +489,7 @@ def test_rmtree_off_loop_the_cleanup_removes_worktrees_and_run_directories_in_a_
     monkeypatch.setattr(home_module.shutil, "rmtree", rmtree)
     config = WorkerConfig(url="https://hub.example.org", worker_id=1, name="mac", projects=["demo"])
     daemon = Daemon(home, config, "evw_x", adapters={})
-    loop_thread = threading.current_thread().name  # asyncio.run runs the loop in this thread
+    loop_thread = threading.current_thread().name
     assert asyncio.run(daemon.cleanup()) == [1]
     assert not directory.exists() and not home.run_dir(1).exists()
     assert threads and loop_thread not in threads, "no rmtree ran on the event loop's thread"
@@ -534,7 +505,7 @@ def test_task_error_logged_when_a_background_task_of_the_daemon_fails(caplog):
     async def go():
         task = background.spawn(broken(), "heartbeat")
         await asyncio.wait([task])
-        await asyncio.sleep(0)  # the done callback runs on the next turn of the loop
+        await asyncio.sleep(0)
 
     with caplog.at_level(logging.ERROR, logger="evo_agents.worker"):
         asyncio.run(go())
@@ -543,7 +514,6 @@ def test_task_error_logged_when_a_background_task_of_the_daemon_fails(caplog):
 
 
 def _spawned(monkeypatch) -> list:
-    """The processes asyncio starts from now on, as they were started."""
     started = []
     real = asyncio.create_subprocess_exec
 
@@ -590,8 +560,6 @@ def test_diff_bounded_git_that_gives_no_answer_is_killed(tmp_path, monkeypatch):
 
 
 class _MergedHub:
-    """The hub's side of POST /v1/worker/merged: the runs it says merged, and each question it got."""
-
     def __init__(self, merged=(), refused: int | None = None):
         self.said, self.refused, self.asked = set(merged), refused, []
 
@@ -644,13 +612,13 @@ def test_merged_work_goes_at_the_next_cleanup_its_uncommitted_changes_kept_on_a_
         home.save_run({**record, "finished_at": ended, **extra})
         return path
 
-    first = plan_run(1, "feat/merged")  # merged, with work never committed
+    first = plan_run(1, "feat/merged")
     (first / "README.md").write_text("changed\n", encoding="utf-8")
     (first / "new.txt").write_text("not tracked\n", encoding="utf-8")
-    plan_run(2, "evo-run/2/demo")  # merged, nothing uncommitted: its evo-run branch goes
-    plan_run(3, "feat/parked", state="parked")  # merged, but parked
-    plan_run(4, "feat/open")  # its work has not merged
-    shared = plan_run(5, "feat/shared")  # merged, but a run that has not ended works in its directory
+    plan_run(2, "evo-run/2/demo")
+    plan_run(3, "feat/parked", state="parked")
+    plan_run(4, "feat/open")
+    shared = plan_run(5, "feat/shared")
     home.save_run({"id": 6, "kind": "chat", "dir": str(shared.parent), "repos": []})
     home.save_run({"id": 7, "kind": "plan", "dir": None, "repos": [], "resumed_by": 8, "finished_at": ended})
     config = WorkerConfig(url="https://hub.example.org", worker_id=1, name="mac", projects=["demo"])
@@ -712,11 +680,8 @@ def test_a_plan_runs_worktree_folders_are_valid_branch_names_and_never_collide()
     assert plan_branches(body) == {"a": "main", "b": None} and plan_branches({}) == {}
 
 
-# The usage of a plan run with a session per step
-
-
 def test_session_per_step_usage_of_a_session_keeps_its_largest_running_total_and_peak():
-    pytest.importorskip("aiohttp")  # the module of plan runs loads hubapi
+    pytest.importorskip("aiohttp")
     from evo_agents.worker.runner.sessions import session_usage
 
     turns = [
@@ -792,7 +757,7 @@ def test_the_first_request_of_a_session_is_its_first_turns_and_never_a_sum():
     from evo_agents.worker.runner.sessions import session_usage
 
     turns = [
-        {"input_tokens": 2, READ: None, CREATION: None},  # a turn that ended before any request
+        {"input_tokens": 2, READ: None, CREATION: None},
         {"input_tokens": 5, READ: 0, CREATION: 41_000},
         {"input_tokens": 3, READ: 40_500, CREATION: 600},
     ]

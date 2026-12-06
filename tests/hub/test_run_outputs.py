@@ -1,14 +1,3 @@
-"""The outputs of runs on the hub (plan run-outputs, step 1): what a worker and a local session send, what readers list
-and read, the bytes served from the hub's origin, the limits, the project's switch of tool images, deleting one, the
-questions that carry outputs, and the retention of tool images with the run's events.
-
-Criteria a7, a8 and a10 (its hub part) of the plan, and the hub's part of a4: an output belongs to a run and its
-readers alone read it (a local run's to its member); its bytes carry their type, nosniff and a sandbox, HTML and SVG
-never with the hub's origin; the dispatcher or an admin deletes one, audited, and its bytes go once nothing refers to
-them; 200 MiB a file, 500 outputs and 1 GiB a run, refused with 413 naming the limit; tool images go with the run's
-events unless something carries them, the other sources stay. The people, projects and files are fictional.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -43,11 +32,11 @@ from tests.hub.test_runs import (
     set_run,
 )
 
-LEAD = "lead-admin"  # an admin of the project
+LEAD = "lead-admin"
 LEAD_GRANT = {"role": "admin", "max_level": "internal"}
 PNG = b"\x89PNG\r\n\x1a\n" + b"northwind screenshot" * 20
 REPORT = b"# Report\n\nThe flaky wait test passes now.\n"
-VIDEO = bytes(range(256)) * 4  # 1 KiB standing in for an mp4
+VIDEO = bytes(range(256)) * 4
 SESSION = "0199a3c1-0000-7000-8000-00000000b001"
 REGISTER = {"machine": "mac-mini", "cwd": "/Users/lumen/evo-agents", "claude_email": "lumen@example.com"}
 YES_NO = [{"key": "yes", "label": "Yes"}, {"key": "no", "label": "No"}]
@@ -62,8 +51,6 @@ def client(hub_db, tmp_path, github, s3):
 
 @pytest.fixture
 def hub(client, github) -> dict:
-    """test_runs' members (owner and someone-else writers, reader a reader, a stranger, a hub admin without a grant)
-    and lead-admin, an admin of the project."""
     headers = members(client, github)
     headers["lead"] = bearer(live.sign_in(client, github, LEAD, 690)["token"])
     granted = client.put(f"/v1/admin/projects/{PROJECT}/grants/{LEAD}", json=LEAD_GRANT, headers=headers["admin"])
@@ -80,8 +67,6 @@ def item(data: bytes, name: str, media_type: str, source: str = "sent", **extra)
 
 
 def send(client, prefix: str, headers: dict, files: list[tuple[bytes, dict]]):
-    """Upload the bytes of ``files`` (data, output) that the project does not hold, then record the outputs, as a
-    machine does: the answer of the record."""
     asked = client.post(
         f"{prefix}/output-uploads",
         json={"items": [{key: output[key] for key in ("sha256", "size", "source")} for _, output in files]},
@@ -106,7 +91,6 @@ def sent(client, prefix: str, headers: dict, files: list[tuple[bytes, dict]]) ->
 
 
 def running(client, hub, step: int = 2) -> tuple[dict, int, str]:
-    """A worker of owner holding a run of ``step``: (worker, run id, the worker's prefix of the run)."""
     worker = add_worker(client, hub["owner"], f"mac-{step}")
     run_id = dispatched(client, hub["owner"], [step])[0]["id"]
     assert claim(client, worker)["id"] == run_id
@@ -130,9 +114,6 @@ def output_events(db, run_id: int) -> list[dict]:
     return [body for (body,) in sql(db, query) if "outputs" in body or "outputs_deleted" in body]
 
 
-# Sending and reading
-
-
 def test_a_worker_sends_outputs_that_readers_list_and_read_and_a_file_sent_again_is_the_same_output(
     client, hub, hub_db
 ):
@@ -153,7 +134,6 @@ def test_a_worker_sends_outputs_that_readers_list_and_read_and_a_file_sent_again
     assert output_events(hub_db, run_id) == [
         {"text": "2 output(s) recorded: screens/login.png, report.md", "outputs": [first["id"], second["id"]]}
     ]
-    # the same image sent on purpose is the output the run holds, kept now as sent, its bytes not uploaded again
     again = client.post(
         f"{prefix}/output-uploads",
         json={"items": [{"sha256": sha(PNG), "size": len(PNG), "source": "sent"}]},
@@ -202,12 +182,10 @@ def test_an_output_is_refused_for_a_name_type_or_upload_that_is_not_its_own(clie
     ):
         refused = client.post(f"{prefix}/outputs", json={"outputs": [bad]}, headers=worker["headers"])
         assert refused.status_code == 422, bad
-    # bytes the project does not hold are uploaded first
     missing = client.post(
         f"{prefix}/outputs", json={"outputs": [item(VIDEO, "clip.mp4", "video/mp4")]}, headers=worker["headers"]
     )
     assert missing.status_code == 409 and "does not hold the bytes" in missing.json()["message"]
-    # an upload names the bytes it was asked for
     ticket = client.post(
         f"{prefix}/output-uploads",
         json={"items": [{"sha256": sha(VIDEO), "size": len(VIDEO), "source": "sent"}]},
@@ -250,9 +228,6 @@ def test_output_limits_refuse_a_file_over_200_mib_and_a_run_past_its_outputs_or_
     assert listed(client, hub["owner"], run_id)["count"] == 2
 
 
-# The project's switch
-
-
 def test_the_tool_images_switch_of_an_admin_refuses_tool_outputs_and_the_machines_read_it(client, hub, hub_db):
     worker, run_id, prefix = running(client, hub)
     settings = f"/v1/projects/{PROJECT}/output-settings"
@@ -279,9 +254,6 @@ def test_the_tool_images_switch_of_an_admin_refuses_tool_outputs_and_the_machine
     a = tables.audit
     rows = sql(hub_db, select(a.c.target).where(a.c.action == "settings.outputs").order_by(a.c.id))
     assert rows == [(f"{PROJECT}/outputs tool_images=off",), (f"{PROJECT}/outputs tool_images=on",)]
-
-
-# The bytes
 
 
 def test_output_bytes_carry_their_type_nosniff_and_a_sandbox_and_serve_one_range(client, hub):
@@ -360,9 +332,6 @@ def test_a_presigned_link_downloads_an_output_for_its_readers_alone(client, hub)
     )
 
 
-# Deleting
-
-
 def test_the_dispatcher_or_an_admin_deletes_an_output_with_audit_and_its_bytes_go_once_nothing_refers_to_them(
     client, hub, hub_db, s3
 ):
@@ -373,7 +342,6 @@ def test_the_dispatcher_or_an_admin_deletes_an_output_with_audit_and_its_bytes_g
         worker["headers"],
         [(PNG, item(PNG, "shot.png", "image/png")), (REPORT, item(REPORT, "report.md", "text/markdown"))],
     )["outputs"]
-    # another run of the project holds the same report
     other_worker, other_run, other_prefix = running(client, hub, step=4)
     sent(client, other_prefix, other_worker["headers"], [(REPORT, item(REPORT, "report.md", "text/markdown"))])
     path = f"/v1/projects/{PROJECT}/runs/{run_id}/outputs"
@@ -412,15 +380,12 @@ def test_output_gc_keeps_a_blob_an_output_names_whatever_else_dropped_it(client,
         async with client.app.state.engine.begin() as conn:
             await blob_gc.lock_exclusive(conn)
             b = tables.blobs
-            await conn.execute(b.delete().where(b.c.sha256 == sha(PNG)))  # another part dropped its holding
+            await conn.execute(b.delete().where(b.c.sha256 == sha(PNG)))
             return await blob_gc.forget(conn, {sha(PNG): (len(PNG), outputs.KIND)})
 
     assert client.portal.call(forgotten) == [], "an output still names it: nothing to delete"
     deleted = client.portal.call(blob_gc.delete_pending, client.app.state.engine, client.app.state.blobs)
     assert deleted.objects == 0 and s3.get(blobs.blob_key(sha(PNG))) == PNG
-
-
-# Questions
 
 
 def test_a_question_of_a_plan_run_carries_outputs_of_its_own_run_and_its_readers_read_them(client, hub):
@@ -478,9 +443,6 @@ def test_a_local_session_sends_outputs_its_question_carries_and_only_its_member_
         assert client.get(a["url"], headers=hub[who]).status_code == 404, who
         assert client.get(decision["outputs"][0]["url"], headers=hub[who]).status_code == 404, who
     assert [o["id"] for o in listed(client, hub["owner"], run_id)["outputs"]] == [a["id"], b["id"]]
-
-
-# Retention
 
 
 def test_tool_outputs_prune_with_their_runs_events_and_sent_or_carried_outputs_stay(client, hub, hub_db, s3):

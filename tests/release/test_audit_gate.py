@@ -1,7 +1,3 @@
-"""The audit gate of a v* release (scripts/audit_gate.py, .github/workflows/audit.yml): an accepted advisory has a
-reason and an expiry, a line past its expiry turns the job red, a critical advisory of the web fails and a high one
-is an annotation, and release.yml and images.yml publish only after the audit."""
-
 import json
 import subprocess
 import sys
@@ -16,7 +12,6 @@ TODAY = "2026-12-04"
 
 
 def gate(*args: str, ignore: str = "") -> subprocess.CompletedProcess[str]:
-    """The gate on TODAY, with the repository's ignore file unless `ignore` names another."""
     options = ["--file", ignore] if ignore else []
     command = [sys.executable, str(GATE), *options, "--today", TODAY, *args]
     return subprocess.run(command, capture_output=True, text=True, check=False)
@@ -75,7 +70,7 @@ def test_a_critical_web_advisory_fails_a_high_one_is_an_annotation_and_an_ignore
 
 def test_release_and_images_publish_only_after_the_audit_which_runs_on_no_pull_request_or_main():
     audit = yaml.safe_load((WORKFLOWS / "audit.yml").read_text())
-    assert set(audit[True]) == {"workflow_call", "workflow_dispatch"}  # yaml reads the key `on` as True
+    assert set(audit[True]) == {"workflow_call", "workflow_dispatch"}
     steps = "\n".join(step.get("run", "") for step in audit["jobs"]["audit"]["steps"])
     assert "uv lock --check" in steps and "uv export --frozen --all-extras" in steps and "pip-audit" in steps
     assert "pnpm audit --prod --audit-level=critical" in steps and "audit_gate.py check" in steps

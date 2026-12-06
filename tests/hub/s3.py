@@ -1,12 +1,4 @@
-"""A fake S3 for the hub tests: moto's server in this process on a free port, no Docker.
-
-Every test gets a bucket and a key pair of its own with random values, so a credential that reaches a log line is
-easy to find. moto keeps its objects in the process, not in the server, so a server started again on the same port
-finds them. moto checks no signature: what R2 refuses on a presigned URL (another Content-Length, an expired URL)
-cannot be tested here, only that the hub signs it.
-
-moto and boto3 are imported inside the helpers: this module loads on a core install too.
-"""
+"""A fake S3 for the hub tests: moto's server in this process on a free port, no Docker."""
 
 from __future__ import annotations
 
@@ -16,7 +8,7 @@ import urllib.request
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
-REGION = "us-east-1"  # moto creates a bucket without a location constraint only here
+REGION = "us-east-1"
 
 
 @dataclass
@@ -37,7 +29,6 @@ class FakeS3:
         }
 
     def config(self) -> dict:
-        """The HubConfig fields of this store."""
         return {
             "s3_endpoint": self.endpoint,
             "s3_bucket": self.bucket,
@@ -83,13 +74,11 @@ class FakeS3:
         self.servers.append(server)
 
     def stop(self) -> None:
-        """Stop the server: the store stops answering, as R2 going away."""
         while self.servers:
             self.servers.pop().stop()
 
 
 def put_presigned(url: str, data: bytes) -> int:
-    """PUT ``data`` to a presigned URL as a client does; the HTTP status."""
     request = urllib.request.Request(url, data=data, method="PUT", headers={"Content-Type": "application/octet-stream"})
     with urllib.request.urlopen(request, timeout=10) as response:
         return response.status
@@ -102,8 +91,7 @@ def get_url(url: str) -> bytes:
 
 @contextmanager
 def fake_s3():
-    """A running fake S3 with an empty bucket; stopped on exit."""
-    logging.getLogger("werkzeug").setLevel(logging.ERROR)  # one line per request, with the presigned query string
+    logging.getLogger("werkzeug").setLevel(logging.ERROR)
     fake = FakeS3(
         endpoint="",
         bucket=f"evo-hub-test-{secrets.token_hex(6)}",

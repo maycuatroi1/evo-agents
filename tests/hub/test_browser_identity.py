@@ -1,12 +1,3 @@
-"""Browser identities on the hub (``evo_agents.hub.server.browser.service.identities`` and ``browser_profiles``), criterion a2
-of the plan agent-browser. A member creates, lists and deletes their own identity with the writer role, and no other
-member sees it; the project's identity is an admin's to create and delete, and every member sees it; its worker is the
-caller's own or a shared one that serves the project; names are unique per owner; a delete is refused while a run
-holds the identity. Each profile version is encrypted under a fresh data key sealed for its identity and version, so
-neither the bucket nor a table nor a log holds a cookie; the hub keeps two versions and records the older for
-deletion; a save that loses keeps nothing. Every write adds an audit row, and ``hub browser identity list|create|delete``
-print metadata only, with the keys of the contract."""
-
 import logging
 import secrets
 from functools import partial
@@ -44,7 +35,6 @@ ADMIN_GRANT = {"role": "admin", "max_level": "internal"}
 KEY = secrets.token_bytes(KEY_BYTES)
 PATH = f"/v1/projects/{PROJECT}/browser-identities"
 CHROMIUM = "Chromium 139.0.7258.5"
-# What no answer may carry: the blobs' hashes and the sealed data keys.
 HIDDEN = {f"{prefix}{name}" for prefix in ("", "previous_") for name in profile_models.VERSION_COLUMNS} - {"size"}
 
 if pg.DSN:
@@ -52,7 +42,6 @@ if pg.DSN:
 
 
 def marker() -> str:
-    """A cookie value drawn for this test, so that finding it anywhere cannot be a coincidence."""
     return "session=" + secrets.token_hex(16)
 
 
@@ -65,7 +54,6 @@ def client(hub_db, tmp_path, github):
 
 @pytest.fixture
 def hub(client, github) -> dict:
-    """The members of ``tests.hub.test_runs``, the owner made an admin of the project, and the owner's worker box."""
     headers = members(client, github)
     granted = client.put(f"/v1/admin/projects/{PROJECT}/grants/{OWNER}", json=ADMIN_GRANT, headers=headers["admin"])
     assert granted.status_code == 200, granted.text
@@ -75,7 +63,6 @@ def hub(client, github) -> dict:
 
 @pytest.fixture
 def stored(hub_db, tmp_path, github, s3):
-    """The hub with its sealing key and a bucket, the members of ``hub``, and what the profile functions take."""
     config = live.hub_config(hub_db, tmp_path, github, secrets_key=KEY, **s3.config())
     with TestClient(create_app(config), base_url="https://hub.test") as client:
         headers = members(client, github)
@@ -142,14 +129,12 @@ def audit_rows(db) -> list[tuple]:
 
 
 def versions(db, identity_id: int) -> tuple:
-    """(version, sha256, previous_sha256, deleted_at) of the identity."""
     b = tables.browser_identities
     query = select(b.c.version, b.c.sha256, b.c.previous_sha256, b.c.deleted_at).where(b.c.id == identity_id)
     return sql(db, query)[0]
 
 
 def pending(db) -> set[str]:
-    """The browser profiles recorded for deletion and not deleted yet."""
     d = tables.blob_deletions
     query = select(d.c.sha256).where(d.c.kind == profile_models.KIND, d.c.deleted_at.is_(None))
     return {row[0] for row in sql(db, query)}
@@ -183,16 +168,12 @@ def collect(hub) -> blob_gc.Deleted:
 
 
 def held(db, identity_id: int, worker_id: int) -> int:
-    """A running run that holds the identity; its id."""
     ids = {"project": project_id(db), "user": user_id(db, OWNER), "worker": worker_id}
     with live.connect(db) as conn:
         run_id = add_run(conn, ids, state="running", kind="release")
     b = tables.browser_identities
     sql(db, update(b).values(held_by_run=run_id).where(b.c.id == identity_id))
     return run_id
-
-
-# The routes
 
 
 def test_browser_identity_of_a_member_is_created_listed_and_deleted_by_that_member_alone(client, hub, hub_db, caplog):
@@ -205,7 +186,7 @@ def test_browser_identity_of_a_member_is_created_listed_and_deleted_by_that_memb
         "member",
         OWNER,
     )
-    assert identity["domains"] == ["github.com", "accounts.lumen.example"]  # once each, in the order given
+    assert identity["domains"] == ["github.com", "accounts.lumen.example"]
     assert (identity["worker"], identity["worker_owner"], identity["status"], identity["version"]) == (
         "box",
         OWNER,
@@ -219,9 +200,9 @@ def test_browser_identity_of_a_member_is_created_listed_and_deleted_by_that_memb
         True,
     )
     assert listed(client, hub["owner"]) == [identity]
-    assert listed(client, hub["other"]) == []  # another member never sees it, a writer or not
+    assert listed(client, hub["other"]) == []
     assert remove(client, hub["other"], identity["id"]).status_code == 404
-    assert remove(client, hub["admin"], identity["id"]).status_code == 404  # nor does an admin of the hub
+    assert remove(client, hub["admin"], identity["id"]).status_code == 404
 
     refused = create(client, hub["reader"], "github-reader")
     assert refused.status_code == 403 and "needs the writer role" in refused.json()["message"]
@@ -229,9 +210,9 @@ def test_browser_identity_of_a_member_is_created_listed_and_deleted_by_that_memb
 
     assert remove(client, hub["owner"], identity["id"]).status_code == 204
     assert listed(client, hub["owner"]) == []
-    assert versions(hub_db, identity["id"])[3] is not None  # kept, deleted
+    assert versions(hub_db, identity["id"])[3] is not None
     assert remove(client, hub["owner"], identity["id"]).status_code == 404
-    again = created(client, hub["owner"], "github-work")  # the name is free again
+    again = created(client, hub["owner"], "github-work")
     assert again["id"] != identity["id"]
 
     target = f"{PROJECT} browser-identity:"
@@ -240,7 +221,7 @@ def test_browser_identity_of_a_member_is_created_listed_and_deleted_by_that_memb
         ("browser_identity.delete", f"{target}{identity['id']}", OWNER, PROJECT),
         ("browser_identity.create", f"{target}{again['id']}", OWNER, PROJECT),
     ]
-    for record in caplog.records:  # the sites an identity logs in to stay out of the logs
+    for record in caplog.records:
         assert "accounts.lumen.example" not in str(vars(record)), record.getMessage()
 
 
@@ -258,7 +239,6 @@ def test_browser_identity_of_the_project_is_an_admins_to_create_and_delete_and_e
     gone = remove(client, hub["other"], project["id"])
     assert gone.status_code == 403 and "needs the admin role" in gone.json()["message"]
 
-    # names are unique per owner: the project's and a member's may share one, two of either may not
     mine = created(client, hub["owner"], "northwind-crm")
     add_browser_worker(client, hub["other"], "lab")
     theirs = created(client, hub["other"], "northwind-crm", worker="lab")
@@ -285,7 +265,7 @@ def test_browser_identity_of_the_project_is_an_admins_to_create_and_delete_and_e
 def test_browser_identity_needs_a_worker_of_the_member_or_a_shared_one_that_serves_the_project(client, hub, hub_db):
     box = {"id": sql(hub_db, select(tables.workers.c.id).where(tables.workers.c.name == "box"))[0][0]}
     add_browser_worker(client, hub["other"], "lab")
-    for name in ("box", "nowhere"):  # the owner's worker, not shared, and none at all
+    for name in ("box", "nowhere"):
         refused = create(client, hub["other"], "github-other", worker=name)
         assert refused.status_code == 422 and f"worker {name} is neither" in refused.json()["message"]
     assert created(client, hub["other"], "github-own", worker="lab")["worker_owner"] == OTHER
@@ -295,21 +275,21 @@ def test_browser_identity_needs_a_worker_of_the_member_or_a_shared_one_that_serv
     assert (on_shared["worker"], on_shared["worker_owner"], on_shared["owner_login"]) == ("box", OWNER, OTHER)
 
     w, wp = tables.workers, tables.worker_projects
-    sql(hub_db, delete(wp).where(wp.c.worker_id == box["id"]))  # box no longer serves the project
+    sql(hub_db, delete(wp).where(wp.c.worker_id == box["id"]))
     assert create(client, hub["other"], "github-elsewhere", worker="box").status_code == 422
     sql(hub_db, update(w).values(revoked_at=func.now()).where(w.c.name == "lab"))
     assert create(client, hub["other"], "github-revoked", worker="lab").status_code == 422
 
 
 def test_browser_identity_needs_a_worker_whose_daemon_reports_the_feature_browser(client, hub, hub_db):
-    plain = add_worker(client, hub["other"], "plain")  # its daemon never ran `evo-agents worker browser install`
+    plain = add_worker(client, hub["other"], "plain")
     refused = create(client, hub["other"], "github-plain", worker="plain")
     assert refused.status_code == 422
     assert "does not report the feature browser" in refused.json()["message"]
     assert "evo-agents worker browser install" in refused.json()["message"]
-    assert browser_beat(client, plain).status_code == 200  # installed, its daemon restarted
+    assert browser_beat(client, plain).status_code == 200
     assert created(client, hub["other"], "github-plain", worker="plain")["worker"] == "plain"
-    assert browser_beat(client, plain, None, features=()).status_code == 200  # a daemon that lost it
+    assert browser_beat(client, plain, None, features=()).status_code == 200
     assert create(client, hub["other"], "github-again", worker="plain").status_code == 422
 
 
@@ -334,9 +314,6 @@ def test_browser_identity_refuses_a_bad_name_domain_owner_or_worker(client, hub,
     assert sql(hub_db, select(func.count()).select_from(tables.browser_identities))[0][0] == 0
 
 
-# The profiles
-
-
 def test_browser_profile_is_sealed_per_version_and_two_are_kept_so_no_cookie_reaches_the_bucket_or_a_table(
     stored, caplog
 ):
@@ -354,7 +331,7 @@ def test_browser_profile_is_sealed_per_version_and_two_are_kept_so_no_cookie_rea
 
     assert opened(stored, identity["id"]) == (3, archives[2])
     assert opened(stored, identity["id"], previous=True) == (2, archives[1])
-    assert pending(stored.db) == {hashes[0]}  # the third save let the first version go
+    assert pending(stored.db) == {hashes[0]}
     for key in stored.s3.keys():
         assert cookie.encode() not in stored.s3.get(key), key
     assert cookie not in table_dump(stored.db)
@@ -399,7 +376,6 @@ def test_browser_profile_opens_only_as_the_identity_and_version_it_was_sealed_fo
     with pytest.raises(Unsealable):
         profiles.open_profile_blob(Sealer(secrets.token_bytes(KEY_BYTES)), first["id"], 1, blob, key)
 
-    # the version of one identity copied onto another does not open there
     copied = dict(zip(profile_models.VERSION_COLUMNS, (sha256, len(blob), sealed_key, key_nonce, key_id), strict=True))
     sql(stored.db, update(b).values(version=1, **copied).where(b.c.id == second["id"]))
     with pytest.raises(Unsealable):
@@ -423,7 +399,7 @@ def test_browser_profile_save_that_loses_keeps_the_version_there_and_records_its
         save(stored, identity["id"], 1, b"elsewhere", run_id=run_id + 1)
     assert save(stored, identity["id"], 1, b"second", run_id=run_id) == 2
     assert opened(stored, identity["id"]) == (2, b"second")
-    assert len(pending(stored.db)) == 2  # the two that lost, and no version kept
+    assert len(pending(stored.db)) == 2
     assert collect(stored).objects == 2
     assert opened(stored, identity["id"], previous=True) == (1, b"first")
 
@@ -436,7 +412,7 @@ def test_browser_profile_has_a_limit_so_its_sealed_blob_stays_within_its_kind():
     with pytest.raises(profile_models.ProfileTooLarge):
         profiles.seal_profile(sealer, 7, 1, bytes(profile_models.MAX_ARCHIVE_BYTES + 1))
     one, other = (profiles.seal_profile(sealer, 7, 1, b"same archive") for _ in range(2))
-    assert one.sha256 != other.sha256 and one.key.ciphertext != other.key.ciphertext  # a fresh data key each time
+    assert one.sha256 != other.sha256 and one.key.ciphertext != other.key.ciphertext
 
 
 def test_browser_identity_delete_drops_its_keys_and_records_both_profiles_for_deletion(stored):
@@ -456,9 +432,6 @@ def test_browser_identity_delete_drops_its_keys_and_records_both_profiles_for_de
     assert opened(stored, identity["id"]) is None
     with pytest.raises(profile_models.ProfileConflict, match="is deleted"):
         save(stored, identity["id"], 2, b"third")
-
-
-# The commands
 
 
 def test_browser_identity_commands_create_list_and_delete_printing_metadata_only(cli_hub, monkeypatch, capsys):
@@ -536,4 +509,4 @@ def test_browser_identity_commands_are_in_the_contract():
         name = f"hub browser identity {verb}"
         assert name in listed_, name
         assert set(listed_[name]["json"]["keys"]) >= set(BrowserIdentity.model_fields), name
-    assert OTHER  # a member of the hub fixture
+    assert OTHER

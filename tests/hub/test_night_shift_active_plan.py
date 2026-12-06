@@ -1,7 +1,3 @@
-"""A plan whose plan run is parked (or active) gets no second plan run: the night shift passes over it before any
-INSERT, and ``dispatch.insert_run`` refuses a plan run of it for every other dispatcher (the Loop, the Builder, a cron
-job) before the INSERT too, so ``runs_active_plan_key`` refuses nothing and Postgres logs no error each minute."""
-
 import logging
 from functools import partial
 
@@ -27,7 +23,6 @@ LAST_RUN_ID = select(func.pg_sequence_last_value(func.pg_get_serial_sequence("ru
 
 
 def parked_plan_run(night) -> int:  # noqa: F811
-    """A plan run of FLEET the owner dispatched by hand, which asked a question, waited and was parked."""
     client, worker = night.client, night.worker
     run = dispatched_plan(client, night.headers["owner"])
     assert claim(client, worker)["id"] == run["id"]
@@ -58,11 +53,11 @@ def test_the_night_shift_passes_over_a_plan_whose_plan_run_is_parked_without_an_
     caplog.set_level(logging.INFO, logger="evo_agents.hub.server.curator.service.shift")
 
     assert fire(night.client, NIGHT) == {"no_plan": 1}
-    assert fire(night.client, NIGHT) == {"no_plan": 1}  # the next minute alike
+    assert fire(night.client, NIGHT) == {"no_plan": 1}
 
     why = [r.why for r in caplog.records if r.getMessage() == "night shift has no plan to run"]
     assert why == [f"{FLEET}: has an active run"] * 2
-    assert sql(hub_db, LAST_RUN_ID) == last  # no INSERT reached Postgres: a refused one takes an id too
+    assert sql(hub_db, LAST_RUN_ID) == last
     r = tables.runs
     assert sql(hub_db, select(func.count()).where(r.c.plan_id == FLEET, r.c.kind == "plan")) == [(1,)]
 
@@ -72,7 +67,7 @@ def test_insert_run_refuses_a_plan_run_of_a_plan_with_one_parked_before_the_inse
     r = tables.runs
     ((project_id,),) = sql(hub_db, select(r.c.project_id).where(r.c.id == run_id))
     last = sql(hub_db, LAST_RUN_ID)
-    values = {"kind": "plan", "project_id": project_id, "plan_id": FLEET}  # what the Loop's plan run would start with
+    values = {"kind": "plan", "project_id": project_id, "plan_id": FLEET}
 
     async def go():
         async with night.client.app.state.engine.begin() as conn:
@@ -81,5 +76,5 @@ def test_insert_run_refuses_a_plan_run_of_a_plan_with_one_parked_before_the_inse
     with pytest.raises(ActivePlanRun) as refused:
         night.client.portal.call(partial(go))
     assert refused.value.run_id == run_id
-    assert type(refused.value.orig).__name__ == "UniqueViolation"  # what the dispatchers that caught the index read
+    assert type(refused.value.orig).__name__ == "UniqueViolation"
     assert sql(hub_db, LAST_RUN_ID) == last

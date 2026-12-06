@@ -1,7 +1,3 @@
-"""kg_impact on an in-RAM snapshot (``evo_agents.kg.snapshot.impact``): the dependents, documents and cut seeds a
-session's kg_impact found on a graph file of the same build, for each clearance (kept here as literal expected
-values), and the hub limit and seed cut of the walk."""
-
 from evo_agents.kg.snapshot import impact as snapshot_impact
 from evo_agents.kg.snapshot.impact import impact, impact_data
 from evo_agents.kg.snapshot.search import SnapshotSearch
@@ -12,8 +8,6 @@ from tests.kg.test_store import make_searchable
 SEARCH = "symbol:app:app/search.py::search"
 SEEDS = [SEARCH, "app:file:app/search.py", "usecase:KB-01"]
 
-# The shape of what kg_impact of a local session gave on a graph file at depth 3, by (sink, seed), with the app's code customer;
-# None where it answered an error (nothing the reader sees).
 IMPACT = {
     ("agent", "symbol:app:app/search.py::search"): None,
     ("agent", "app:file:app/search.py"): {"seeds": [], "impacted": [], "documents": [], "cut": []},
@@ -100,13 +94,11 @@ def built(tmp_path, kg_env, **kw):
 
 
 def reader(project, snap, sink: str = "agent") -> SnapshotSearch:
-    """``snap`` as the hub's engine reads it for ``sink``: its clearance and audience."""
     hub = hub_session(project, sink)
     return SnapshotSearch(snap, hub.clearance, hub.audience)
 
 
 def shape(data: dict) -> dict:
-    """What two impact results must agree on, whatever the label's rendering."""
     return {
         "seeds": [n["id"] for n in data["seeds"]],
         "impacted": [
@@ -124,7 +116,7 @@ def test_impact_finds_what_a_session_finds_for_each_clearance(tmp_path, kg_env):
         for seed in SEEDS:
             ours = impact_data(impact(search, [seed], depth=3))
             expected = IMPACT[(sink, seed)]
-            if expected is None:  # nothing the reader sees: the code is customer, the agent sink internal
+            if expected is None:
                 assert sink == "agent" and not ours["seeds"] and ours["not_found"] == 1
                 continue
             assert shape(ours) == expected, (sink, seed)

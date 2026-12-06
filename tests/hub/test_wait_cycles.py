@@ -1,23 +1,13 @@
-"""Two runs that wait on each other (criterion a5 of plan hub-steward): the wait graph of agent asks, its cycles, the
-run below that the hub wakes, and the reaper's pass that breaks a cycle once, with the last message of the other run
-and an event saying why.
-
-The case of 2026-11-11 is replayed with its run and wait ids: @ea-lead (#4573, resuming #4565) asked @ea-dev (#4574,
-wait #1118); #4574 escalated to the Orchestrator (#4575, wait #1119), which asked the owner, went on as #4980 and gave
-the work with wait #1119 to @ea-lead, whose session went on as #4982 and asked @ea-dev again (#4984 going on from
-#4574, wait #1143).
-"""
-
 from __future__ import annotations
 
 import pytest
 
-pytest.importorskip("sqlalchemy")  # wait_cycles reads the waits with SQLAlchemy: a core install has none
+pytest.importorskip("sqlalchemy")
 
 from evo_agents.hub.server import wait_cycles  # noqa: E402
 from evo_agents.hub.server.wait_cycles import Edge, Node  # noqa: E402
 
-RESUMED_BEFORE = {4565: 4573, 4575: 4980}  # when the Orchestrator #4980 reassigned
+RESUMED_BEFORE = {4565: 4573, 4575: 4980}
 RESUMED_AFTER = {**RESUMED_BEFORE, 4573: 4982, 4574: 4984}
 HOPS = {4573: Node(1, "ea-lead"), 4982: Node(1, "ea-lead"), 4574: Node(2, "ea-dev"), 4984: Node(2, "ea-dev")}
 
@@ -30,7 +20,6 @@ def test_reassign_of_the_real_case_would_have_given_the_wait_to_an_agent_that_wa
 
 
 def test_the_cycle_of_the_real_case_breaks_at_ea_devs_run_with_its_escalation_wait():
-    # the old reassign moved wait #1119 to #4982; open decisions follow the run that resumes their run
     waits = [(1118, 4982, 4574), (1119, 4984, 4982), (1143, 4982, 4984)]
     edges = wait_cycles.edges_of(waits, RESUMED_AFTER)
     assert {(e.wait_id, e.waiter, e.awaited) for e in edges} == {
@@ -61,8 +50,6 @@ def test_a_chain_of_resumed_runs_is_followed_to_its_last_run():
     assert wait_cycles.last_runs({1: 2, 2: 3}, [1, 2, 3, 9]) == {1: 3, 2: 3, 3: 3, 9: 9}
     assert wait_cycles.last_runs({1: 2, 2: 1}, [1])[1] in (1, 2), "a corrupt chain still ends"
 
-
-# On the hub
 
 from tests.hub import pg  # noqa: E402
 
@@ -103,7 +90,7 @@ if pg.DSN:
         assert breaks(client) == 0, "the reviewer waits on the fixer, and the fixer on the Orchestrator: no cycle"
 
         d, e = tables.decisions, tables.run_events
-        sql(hub_db, update(d).values(awaits_run_id=parent).where(d.c.id == made["decision_id"]))  # the old reassign
+        sql(hub_db, update(d).values(awaits_run_id=parent).where(d.c.id == made["decision_id"]))
         assert breaks(client) == 1
         state, answer = sql(hub_db, select(d.c.state, d.c.answer_text).where(d.c.id == made["decision_id"]))[0]
         assert state == "answered" and "wait on each other" in answer and "capped at five tries" in answer, answer
@@ -132,7 +119,6 @@ if pg.DSN:
         return client.portal.call(wait_cycles.answer_ended, client.app.state.engine)
 
     def test_the_reaper_answers_a_wait_whose_asked_run_ended_and_left_it_open(client, hub, hub_db):
-        # the case of 2026-12-04: run #17188 of @ea-dev ended done, and wait #2869 of @ea-lead's run stayed open
         studio, fixer, _lead, parent = led_desk(client, hub)
         asked = in_chats(client, studio, parent, "agent/asks", {"handle": "fixer", "body": "Fix the retry loop."})
         assert asked.status_code == 201, asked.text
@@ -146,7 +132,7 @@ if pg.DSN:
 
         r, d, e = tables.runs, tables.decisions, tables.run_events
         missed = update(r).values(state="done", finished_at=sql_now() - wait_cycles.ENDED_GRACE * 2)
-        sql(hub_db, missed.where(r.c.id == child))  # its end, as if its move had not answered the wait
+        sql(hub_db, missed.where(r.c.id == child))
         recent = update(r).values(finished_at=sql_now())
         sql(hub_db, recent.where(r.c.id == child))
         assert answers_ended(client) == 0, "inside the grace, the end's own answer may still come"

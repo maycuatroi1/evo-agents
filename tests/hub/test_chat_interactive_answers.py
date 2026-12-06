@@ -1,11 +1,3 @@
-"""Interactive answers in chats (plan chat-interactive-answers, step 1): an agent marks an HTML file it sends as an
-interactive answer, the hub refuses the mark on any other file, serves a marked file under a policy that loads
-libraries from a fixed list of CDNs only in a chat that is not restricted, read when it serves it, and a person's
-question sent from the answer goes in its thread to the agent that wrote it, at most ``chats.ANSWER_PROMPTS`` of a
-person in ``chats.ANSWER_WINDOW`` seconds. The people, projects and files are fictional, as in
-``tests.hub.test_chat_runs``, whose world this reuses.
-"""
-
 from __future__ import annotations
 
 from dataclasses import replace
@@ -39,11 +31,10 @@ from tests.hub.test_chats import OPEN_SINKS
 from tests.hub.test_run_outputs import REPORT, item, send, sent
 from tests.hub.test_runs import PROJECT
 
-app_key = credentials_api.app_key  # a fixture
-__all__ = ["hub"]  # a fixture of test_chat_runs, on this module's client
+app_key = credentials_api.app_key
+__all__ = ["hub"]
 
 CHART = b"<!doctype html><title>Wait times</title><script type=module src='https://esm.sh/chart.js'></script>\n"
-# Hub sinks cleared for customer: the project, and a chat of its agents, is restricted (``telegram.restricted``).
 CUSTOMER_SINKS = [{**sink, "clearance": {"level": "customer", "location": "any"}} for sink in OPEN_SINKS]
 
 
@@ -51,13 +42,11 @@ CUSTOMER_SINKS = [{**sink, "clearance": {"level": "customer", "location": "any"}
 def client(hub_db, tmp_path, github, app_key, s3):  # noqa: F811
     config = replace(credentials_api.hub_config(hub_db, tmp_path, github, app_key), **s3.config())
     with TestClient(create_app(config), base_url="https://hub.test") as client:
-        client.db = hub_db  # the hub of test_chat_runs gives its agents an account pool
+        client.db = hub_db
         yield client
 
 
 def answered(client, hub, worker: dict, chat: dict) -> tuple[dict, dict, dict, dict]:
-    """@reviewer's run in ``chat`` sends CHART marked interactive and posts it in the thread of the owner's mention:
-    (mention, spec, the output, the agent's message)."""
     mention, spec = started(client, hub, worker, chat)
     prefix = f"/v1/worker/runs/{spec['id']}"
     (chart,) = sent(
@@ -83,7 +72,6 @@ def test_agent_marks_html_output_interactive(client, hub):
     assert [(o["id"], o["interactive"]) for o in posted["outputs"]] == [(chart["id"], True)]
     shown = {m["id"]: m for m in thread(client, hub["other"], chat["id"], mention["id"])}
     assert [(o["id"], o["interactive"]) for o in shown[posted["id"]]["outputs"]] == [(chart["id"], True)]
-    # an output sent without the mark stays as before
     (report,) = sent(
         client,
         f"/v1/worker/runs/{spec['id']}",
@@ -109,7 +97,6 @@ def test_interactive_refuses_non_html(client, hub, tmp_path):
     big = b"<!doctype html>" + b" " * outputs.MAX_INTERACTIVE_BYTES
     too_big = send(client, prefix, worker["headers"], [(big, item(big, "big.html", "text/html", interactive=True))])
     assert too_big.status_code == 422 and f"at most {outputs.MAX_INTERACTIVE_BYTES} bytes" in too_big.text
-    # the worker's command refuses them before they leave the machine, and says why
     (tmp_path / "report.md").write_bytes(REPORT)
     (tmp_path / "big.html").write_bytes(big)
     (tmp_path / "waits.html").write_bytes(CHART)
@@ -137,9 +124,7 @@ def test_cdn_policy_only_in_unrestricted_chat(client, hub):
     assert "connect-src 'none'" in policy and "form-action 'none'" in policy
     assert "sandbox" in policy and "allow-same-origin" not in policy
     assert served.headers["cache-control"] == "private, no-cache"
-    # outside a chat the answer is any HTML file
     assert client.get(of_run, headers=hub["owner"]).headers["content-security-policy"] == outputs.HTML_POLICY
-    # the chat turns restricted: the next read gets the policy of any HTML file, from the same cached bytes too
     body = {**credentials_api.registration(credentials_api.DISPATCHED), "sinks": CUSTOMER_SINKS}
     assert client.put(f"/v1/projects/{PROJECT}", json=body, headers=hub["admin"]).status_code == 200
     assert client.get(f"/v1/chats/{chat['id']}", headers=hub["owner"]).json()["restricted"] is True
@@ -154,7 +139,6 @@ def test_follow_up_from_answer_wakes_its_agent(client, hub, hub_db):
     chat = created(client, hub["owner"], people=[OTHER])
     mention, spec, chart, posted = answered(client, hub, worker, chat)
     ended(client, worker, spec["id"])
-    # someone else wrote in the thread: a message without an @ no longer wakes the owner's session there
     other = client.post(
         f"/v1/chats/{chat['id']}/messages", json={"body": "nice", "reply_to": mention["id"]}, headers=hub["other"]
     )
@@ -171,7 +155,6 @@ def test_follow_up_from_answer_wakes_its_agent(client, hub, hub_db):
     shown = thread(client, hub["owner"], chat["id"], mention["id"])
     assert follow_up["id"] in [m["id"] for m in shown], "it goes in the answer's thread"
     assert next(m for m in shown if m["id"] == posted["id"])["from_answer"] is None
-    # an answer the chat does not carry, or a reply_to of another thread, is refused
     assert asked(client, hub["owner"], chat["id"], chart["id"] + 1000).status_code == 404
     elsewhere = client.post(f"/v1/chats/{chat['id']}/messages", json={"body": "a new topic"}, headers=hub["owner"])
     assert asked(client, hub["owner"], chat["id"], chart["id"], reply_to=elsewhere.json()["id"]).status_code == 422
@@ -192,15 +175,12 @@ def test_follow_up_rate_limited(client, hub):
     refused = asked(client, hub["owner"], chat["id"], chart["id"], text="one more week")
     assert refused.status_code == 429, refused.text
     assert refused.headers["retry-after"] == str(chats.ANSWER_WINDOW)
-    # the limit is a person's: someone else still asks, and the owner still writes in the chat
     assert asked(client, hub["other"], chat["id"], chart["id"]).status_code == 201
     plain = client.post(f"/v1/chats/{chat['id']}/messages", json={"body": "written by hand"}, headers=hub["owner"])
     assert plain.status_code == 201, plain.text
 
 
 def test_claimed_prompt_lets_cdns_load_only_in_unrestricted_chat(client, hub):
-    """Criterion a5: the prompt the worker claims says, from whether the chat is restricted now, whether an
-    interactive answer may load libraries from the CDNs."""
     worker = chat_worker(client, hub["owner"], "studio")
     chat = created(client, hub["owner"], people=[OTHER])
     _, spec = started(client, hub, worker, chat)

@@ -1,13 +1,3 @@
-"""Tests that fail on a slower runner or on another day, found by reading the source of tests/.
-
-Two shapes of a test that goes red without a change to the code (the tags of 2026-11 stopped on both):
-
-- a budget of elapsed time, ``time.monotonic() - started < 5``, outside a test marked ``wall_clock``: on a runner that
-  shares its CPUs the same code takes twice as long. Mark the test ``wall_clock`` (it is then left out of the release
-  gate) or wait for the event with a deadline, which compares the clock with a deadline and not with a number.
-- a date written in the test and compared with today's date: it passes until that day comes.
-"""
-
 from __future__ import annotations
 
 import ast
@@ -35,7 +25,6 @@ def _is_clock(node: ast.AST) -> bool:
 
 
 def _is_elapsed(node: ast.AST, names: set[str]) -> bool:
-    """``clock() - start``, or a name that holds one."""
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Sub):
         return _is_clock(node.left)
     return isinstance(node, ast.Name) and (node.id in names or node.id in ELAPSED_NAMES)

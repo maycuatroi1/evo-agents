@@ -1,9 +1,3 @@
-"""A build keeps its corpus items and its graph in the hub's tables (``evo_agents.hub.kg.store.rows``, migration 0248,
-plan kg-centralized-on-hub criterion a3): the graph read back hashes as the build and holds the rows a build in memory
-of the same corpus gives (``evo_agents.kg.build.build_rows``), its snapshot reads, searches and ranks as theirs, a second
-build writes only the rows that changed, a deleted item leaves the corpus, and the readers listening on ``kg_graph``
-hear of each build."""
-
 from __future__ import annotations
 
 import asyncio
@@ -77,16 +71,12 @@ def project_id(hub) -> int:
 
 
 def built_here(hub, laptop) -> StoreRows:
-    """The rows of the project as a build in memory of the machine's corpus gives them (``build_rows``), which hold
-    what the hub built."""
     project = laptop.project()
     assert memory.build(project).content_hash == read_back(hub.db, project_id(hub)).summary["content_hash"]
     return memory.rows_of(project)
 
 
 def placed(summary: dict) -> dict:
-    """``summary`` without what the hub and a machine give a build each its own way: when, its id, the file, the
-    inputs."""
     stats = {k: v for k, v in summary["stats"].items() if k not in ("state_digest", "inputs")}
     return {**{k: v for k, v in summary.items() if k not in ("built_at", "build_id", "file_bytes")}, "stats": stats}
 
@@ -142,7 +132,7 @@ def test_a_build_notifies_the_readers_of_kg_graph(hub, tmp_path, caplog):
         found, _ = build(hub, caplog)
         heard = list(listener.notifies(timeout=5, stop_after=1))
     assert [n.channel for n in heard] == [kg_graph_rows.CHANNEL]
-    assert json.loads(heard[0].payload) == {  # the first build: no rows before it to apply changes to
+    assert json.loads(heard[0].payload) == {
         "project_id": project_id(hub),
         "branch_id": 0,
         "build_id": found["id"],
@@ -167,7 +157,6 @@ def test_the_memo_keeps_the_first_result_of_a_row_hash(hub_db):
 
 
 def here_view(hub, laptop) -> SnapshotView:
-    """The snapshot of the build in memory of the machine's corpus, as a reader with no audience reads it."""
     return Snapshot.from_stored(built_here(hub, laptop)).view()
 
 
@@ -283,7 +272,7 @@ def test_a_snapshot_of_the_tables_reads_the_asked_rows_as_the_snapshot_of_a_buil
                 here.asked_clearance = None
                 moved += clearance is not None and view.search_scored(words) != here.search_scored(words)
                 here.asked_clearance = clearance
-        assert moved  # the asked rows changed a ranking
+        assert moved
         view.asked_weight = here.asked_weight = 0.5
         assert view.weight_of_asked() == 0.5
         assert view.search_scored("works") == here.search_scored("works")
@@ -321,8 +310,6 @@ def test_the_vectors_of_a_build_read_back_by_their_node_vec_key(hub_db):
 
 
 def test_writing_the_same_graph_again_changes_no_row(hub_db):
-    """Postgres keeps a jsonb object's keys in its own order: a row with an object (a review item, a cluster's value,
-    a file's code body) still compares equal once read back, so a build of an unchanged graph rewrites nothing."""
     pid = add_project(hub_db, "again")
     item = {"fingerprint": "f1", "title": "Two guides", "nodes": ["docs:doc:a", "docs:doc:b"], "kind": "duplicate"}
     rows = StoreRows(
@@ -390,8 +377,6 @@ def test_the_head_of_a_graph_reads_its_clusters_and_none_of_its_other_rows(hub_d
 
 
 def test_an_element_two_chats_reveal_keeps_its_guards_and_a_second_write_changes_no_row(hub_db):
-    """Migration 0267: the guards of a node and an edge each chat states with its own props are kept in
-    ``label_guards``, read back to the props of the chat their reader is in, and compare equal once read back."""
     units = {
         "u5": Label(1, 0, "U", frozenset({"demo"}), frozenset({"chat:5"})),
         "u6": Label(1, 0, "U", frozenset({"demo"}), frozenset({"chat:6"})),
@@ -436,10 +421,6 @@ def test_an_element_two_chats_reveal_keeps_its_guards_and_a_second_write_changes
 
 
 def test_a_heading_no_key_holds_is_shortened_and_the_build_succeeds(hub, tmp_path, caplog):
-    """A heading that swallowed a whole page (a draft pasted into one ``<h1>``, 17 000 characters) made a section id
-    no btree index of kg_nodes holds, and every build of its project failed with ``index row requires ... bytes``. A
-    connector that still sends such an anchor has it shortened (``id_bounds.bound_records``): the section, its child
-    and the edge between them land, and no node id is over the bound."""
     from evo_agents.kg.id_bounds import MAX_ID_BYTES
     from evo_agents.kg.text import bounded
 

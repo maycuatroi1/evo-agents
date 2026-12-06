@@ -1,8 +1,4 @@
-"""The notes of an entry.
-
-Revision ID: northwind_ledger_0002
-Revises: northwind_ledger_0001
-"""
+"""The notes of an entry."""
 
 import sqlalchemy as sa
 from alembic import op

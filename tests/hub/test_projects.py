@@ -1,9 +1,3 @@
-"""Projects on the hub: the read rule as a table of labels, grants, sink clearances and project sets; the write rule,
-whose refusals write nothing; registering a harness's project (a hub admin first, idempotent, audited without
-content); and ``hub registry pull``, which writes the hub's clusters and leaves every other cluster as it was.
-
-The rules and the registry run without Postgres; everything that needs the hub skips without EVO_HUB_TEST_DSN."""
-
 import json
 import logging
 import os
@@ -39,35 +33,26 @@ def rules(sinks=None, default_label=None, name="demo") -> ProjectRules:
     return ProjectRules(name, LEVELS, LOCATIONS, sinks, default_label)
 
 
-# The read rule
-
-
 @pytest.mark.parametrize(
     "label, max_level, sink, visible",
     [
-        # a reader whose grant reaches internal does not see a customer object, whatever the sink clears
         ({"level": "customer"}, "internal", AGENT, False),
         ({"level": "customer"}, "internal", "agent-any", False),
         ({"level": "internal"}, "internal", AGENT, True),
         ({"level": "public", "integrity": "T"}, "internal", AGENT, True),
-        # the sink bounds what a higher grant sees through it
         ({"level": "customer"}, "customer", AGENT, True),
         ({"level": "secret"}, "secret", AGENT, False),
         ({"level": "secret"}, "secret", "agent-any", True),
-        # locations: a sink without one admits every location, one with "any" admits only unrestricted objects
         ({"level": "internal", "location": "domestic-only"}, "secret", AGENT, True),
         ({"level": "internal", "location": "domestic-only"}, "secret", "agent-any", False),
-        # the projects of the label must be a subset of {demo}
         ({"level": "public", "projects": ["demo"]}, "secret", AGENT, True),
         ({"level": "public", "projects": []}, "secret", AGENT, True),
         ({"level": "public", "projects": ["demo", "other"]}, "secret", AGENT, False),
         ({"level": "public", "projects": ["other"]}, "secret", AGENT, False),
-        # fail closed: no grant, a max level or sink the project lacks, a sink clearing an unknown level
         ({"level": "public"}, None, AGENT, False),
         ({"level": "public"}, "top-secret", AGENT, False),
         ({"level": "public"}, "secret", "no-such-sink", False),
         ({"level": "public"}, "secret", "typo", False),
-        # an unknown level or location reads as the highest, an unreadable label hides its object
         ({"level": "galactic"}, "customer", AGENT, False),
         ({"level": "galactic"}, "secret", "agent-any", True),
         ({"level": "public", "location": "moon"}, "secret", "agent-any", False),
@@ -82,8 +67,6 @@ def test_the_read_rule(label, max_level, sink, visible):
 
 
 def test_the_read_rule_across_levels_grants_clearances_and_project_sets():
-    """Every object level, every grant (none and an unknown one included), every sink clearance and four project
-    sets, against the rule written as index arithmetic: L <= min(M, C) and projects within {demo}."""
     sinks = [{"id": f"s-{level}", "kind": "agent-session", "clearance": {"level": level}} for level in LEVELS]
     project = rules(sinks)
     checked = 0
@@ -106,9 +89,6 @@ def test_the_read_rule_across_levels_grants_clearances_and_project_sets():
     assert checked == 4 * 6 * 4 * 4
 
 
-# The write rule
-
-
 def refused(project: ProjectRules, label, role="writer") -> Refused:
     with pytest.raises(Refused) as caught:
         project.check_push(label, role)
@@ -124,7 +104,7 @@ def test_the_write_rule_needs_a_writer_and_a_label_the_hub_sink_clears():
         "projects": ["demo"],
     }
     assert project.check_push({"level": "public", "integrity": "T"}, "admin")["integrity"] == "T"
-    assert project.check_push(None, "writer")["level"] == "internal"  # the harness source's label by default
+    assert project.check_push(None, "writer")["level"] == "internal"
 
     assert refused(project, {"level": "public"}, role="reader").status == 403
     assert refused(project, {"level": "public"}, role=None).status == 403
@@ -161,10 +141,7 @@ def test_a_project_without_a_hub_sink_refuses_every_push_naming_the_sink_to_decl
         assert "declares no sink of kind hub" in str(refusal)
         assert "{id: hub, kind: hub, clearance: {level: customer, location: domestic-only}}" in str(refusal)
         assert "evo-agents hub project register" in str(refusal)
-    assert refused(project, {"level": "public"}, role="reader").status == 403  # the role is checked first
-
-
-# Registration: what the client reads from a harness
+    assert refused(project, {"level": "public"}, role="reader").status == 403
 
 
 def write(path: Path, text: str) -> Path:
@@ -217,7 +194,6 @@ sources:
 
 @pytest.fixture
 def home(tmp_path, monkeypatch) -> Path:
-    """A home directory of its own, so no test reads or writes the real ~/.claude or ~/.evo."""
     path = tmp_path / "home"
     path.mkdir()
     monkeypatch.setenv("HOME", str(path))
@@ -234,7 +210,7 @@ def make_harness(home: Path, harness: str = HARNESS_YAML, knowledge: str | None 
 
 def test_registration_reads_the_harness_with_the_loader(home):
     root = make_harness(home)
-    found = registration(root / "plans")  # any directory inside the harness
+    found = registration(root / "plans")
     assert found.project == "demo" and found.root == Path(os.path.realpath(root))
     body = found.body
     assert body["levels"] == LEVELS and body["locations"] == LOCATIONS
@@ -243,7 +219,6 @@ def test_registration_reads_the_harness_with_the_loader(home):
         {"id": AGENT, "kind": "agent-session", "clearance": {"level": "internal"}},
         {"id": "hub", "kind": "hub", "clearance": {"level": "internal"}},
     ]
-    # Paths another machine can rebuild: relative to the workspace, ~/ under the home, absolute elsewhere.
     assert body["harness"] == {"name": "demo", "workspace": "~/ws", "path": "demo-harness"}
     shared = os.path.realpath(Path(home.anchor, "opt", "shared-lib"))
     assert body["repos"] == [
@@ -258,9 +233,9 @@ def test_registration_reads_the_harness_with_the_loader(home):
 def test_registration_without_knowledge_yaml_is_fail_closed(home):
     root = make_harness(home, HARNESS_YAML.replace("knowledge_file: knowledge.yaml\n", ""), knowledge=None)
     found = registration(root)
-    assert found.project == "demo"  # the harness.yaml name
+    assert found.project == "demo"
     assert found.body["levels"] == LEVELS and found.body["sinks"] == []
-    assert found.body["default_label"]["level"] == "secret"  # no harness source: the highest level
+    assert found.body["default_label"]["level"] == "secret"
     assert "declares no sink of kind hub" in found.push_warning()
 
 
@@ -290,12 +265,7 @@ def test_paths_travel_relative_to_the_workspace(home):
     assert place("/opt/shared-lib", other) == Path("/opt/shared-lib")
 
 
-# hub registry pull
-
-
 class FakeHub:
-    """Hub.call answering GET /v1/projects from a list."""
-
     url = "https://hub.test"
 
     def __init__(self, projects):
@@ -327,12 +297,10 @@ FOREIGN = [
 
 
 def skill_format(data) -> bytes:
-    """The registry as the harness-engineering skill writes it."""
     return (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode()
 
 
 def fragment(entry, indent: int = 4) -> bytes:
-    """One cluster of a registry in skill format, as it sits in the file's clusters list."""
     text = json.dumps(entry, indent=2, ensure_ascii=False)
     return "\n".join(" " * indent + line if i else line for i, line in enumerate(text.splitlines())).encode()
 
@@ -359,7 +327,6 @@ def test_registry_pull_updates_hub_clusters_and_leaves_the_others_byte_identical
     result = hub_registry.pull(FakeHub([hub_project(), hub_project("new", "new-cluster", path="new-harness")]))
     assert result.registry == registry and result.changed
 
-    # The backup is the file exactly as it was, next to it, with its mode.
     assert result.backup.parent == registry.parent and result.backup.name.startswith("registry.json.bak.")
     assert result.backup.read_bytes() == original
     if os.name != "nt":
@@ -374,7 +341,7 @@ def test_registry_pull_updates_hub_clusters_and_leaves_the_others_byte_identical
         assert fragment(entry) in original and fragment(entry) in registry.read_bytes()
 
     ws = home / "ws"
-    demo = clusters[1]  # updated in place, keeping a key it does not own
+    demo = clusters[1]
     assert demo["root"] == str(ws / "demo-harness") and demo["workspace"] == str(ws)
     assert demo["repos"] == [str(ws / "app"), str(Path(ws.anchor, "opt", "shared-lib")), str(ws / "bare")]
     assert (
@@ -388,7 +355,6 @@ def test_registry_pull_updates_hub_clusters_and_leaves_the_others_byte_identical
     ]
     assert sorted(p.name for p in registry.parent.iterdir()) == ["registry.json", result.backup.name]
 
-    # A second pull finds nothing to change: no write, no new backup.
     written = registry.stat()
     again = hub_registry.pull(FakeHub([hub_project(), hub_project("new", "new-cluster", path="new-harness")]))
     assert not again.changed and again.backup is None
@@ -401,11 +367,11 @@ def test_registry_pull_places_paths_in_the_workspace_of_this_machine(home, tmp_p
     other = tmp_path / "elsewhere" / "code"
     path = tmp_path / "custom" / "registry.json"
     result = hub_registry.pull(FakeHub([hub_project()]), registry=path, workspace=other)
-    assert result.backup is None  # there was no file to back up
+    assert result.backup is None
     (cluster,) = json.loads(path.read_bytes())["clusters"]
     assert cluster["root"] == str(other / "demo-harness") and cluster["workspace"] == str(other)
     assert cluster["repos"] == [str(other / "app"), str(Path(other.anchor, "opt", "shared-lib")), str(other / "bare")]
-    assert not (home / ".claude").exists()  # the default registry was never touched
+    assert not (home / ".claude").exists()
 
 
 def test_registry_pull_skips_projects_without_paths_and_refuses_a_broken_registry(home, registry):
@@ -431,7 +397,7 @@ def test_registry_pull_never_overwrites_a_registry_changed_while_it_ran(home, re
     with pytest.raises(HubError, match="changed while the pull ran"):
         hub_registry.pull(FakeHub([hub_project()]))
     assert registry.read_bytes() == skill_format({"clusters": [FOREIGN[0]]})
-    assert sorted(p.name for p in registry.parent.iterdir()) == ["registry.json"]  # no backup left behind
+    assert sorted(p.name for p in registry.parent.iterdir()) == ["registry.json"]
 
 
 def test_a_failed_write_leaves_the_registry_whole_and_its_backup(home, registry, monkeypatch):
@@ -439,7 +405,7 @@ def test_a_failed_write_leaves_the_registry_whole_and_its_backup(home, registry,
     replace = os.replace
     calls = []
 
-    def fail_the_second(src, dst):  # the backup goes through, the registry itself does not
+    def fail_the_second(src, dst):
         calls.append(dst)
         if len(calls) == 2:
             raise OSError("disk full")
@@ -452,17 +418,13 @@ def test_a_failed_write_leaves_the_registry_whole_and_its_backup(home, registry,
     assert registry.read_bytes() == original
     (backup,) = registry.parent.glob("registry.json.bak.*")
     assert backup.read_bytes() == original
-    assert sorted(p.name for p in registry.parent.iterdir()) == ["registry.json", backup.name]  # no temporary file
-
-
-# The server: registration, listing and access
+    assert sorted(p.name for p in registry.parent.iterdir()) == ["registry.json", backup.name]
 
 
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 
 
 def body(**changes) -> dict:
-    """A registration as `hub project register` sends it."""
     values = {
         "levels": LEVELS,
         "locations": LOCATIONS,
@@ -481,8 +443,6 @@ def body(**changes) -> dict:
 
 
 def add_probe(app) -> None:
-    """Routes standing in for the memory endpoints of later steps: they read and push rows of ``memories`` through
-    ``project_access``, the way those endpoints start, and audit a push in the transaction that writes it."""
     from fastapi import Body, Request
     from sqlalchemy import insert, select
 
@@ -568,7 +528,6 @@ def content_rows(db) -> dict:
 
 
 def project_rows(db, *columns: str) -> list[tuple]:
-    """``columns`` of every row of projects."""
     from sqlalchemy import select
 
     from evo_agents.hub.tables import core as tables
@@ -577,7 +536,6 @@ def project_rows(db, *columns: str) -> list[tuple]:
 
 
 def users(client, github) -> dict:
-    """Tokens of a hub admin, a member, and a login without any grant."""
     return {
         "admin": live.bearer(live.sign_in(client, github, live.ADMIN, 1)["token"]),
         "member": live.bearer(live.sign_in(client, github, "member", 2)["token"]),
@@ -608,17 +566,15 @@ def test_registering_needs_a_hub_admin_first_and_is_idempotent(client, github, h
     assert project["harness"] == {"name": "demo", "workspace": "~/ws", "path": "demo-harness"}
     assert project["default_label"] == {"level": "internal", "location": "any", "integrity": "U", "projects": ["demo"]}
     assert [s["id"] for s in project["sinks"]] == [AGENT, "hub"] and project["repos"][0]["path"] == "app"
-    assert (project["role"], project["max_level"]) == (None, None)  # a hub admin is no member by being one
+    assert (project["role"], project["max_level"]) == (None, None)
     rows = content_rows(hub_db)
     assert (rows["projects"], rows["project_sinks"], rows["project_repos"]) == (1, 2, 1)
 
-    # The same body again changes nothing and leaves no audit row.
     before = project_rows(hub_db, "updated_at")
     again = client.put("/v1/projects/demo", json=body(), headers=who["admin"])
     assert (again.json()["created"], again.json()["changed"]) == (False, False)
     assert project_rows(hub_db, "updated_at") == before
 
-    # A project admin may update it; a reader may not, and a stranger learns nothing from the answer.
     grant(client, who["admin"], "member", "reader", "internal")
     for headers in (who["member"], who["stranger"]):
         denied = client.put("/v1/projects/demo", json=body(repos=[]), headers=headers)
@@ -629,7 +585,6 @@ def test_registering_needs_a_hub_admin_first_and_is_idempotent(client, github, h
     assert (updated.json()["changed"], updated.json()["repos"], updated.json()["role"]) == (True, [], "admin")
     assert content_rows(hub_db)["project_repos"] == 0
 
-    # Audit rows name the project and nothing it holds; the log neither.
     actions = [(login, action, target) for login, action, target in audit_rows(hub_db) if action.startswith("project")]
     assert actions == [(live.ADMIN, "project.register", "demo"), ("member", "project.update", "demo")]
     outcomes = [r.outcome for r in caplog.records if r.getMessage() == "project registration"]
@@ -686,7 +641,6 @@ def test_a_channel_sink_is_stored_at_register_and_listed_by_project_list_json(
     (listed,) = json.loads(capsys.readouterr().out)
     assert [s for s in listed["sinks"] if s["kind"] == "channel"] == [TELEGRAM_SINK]
 
-    # without it again, the project has no channel sink: no channel gets anything of its chats
     again = client.put("/v1/projects/demo", json=body(), headers=who["admin"])
     assert again.status_code == 200 and all(s["kind"] != "channel" for s in again.json()["sinks"])
 
@@ -805,14 +759,13 @@ def test_a_reader_with_max_level_internal_does_not_see_a_customer_object(client,
     assert seen.status_code == 200, seen.text
     assert seen.json() == ["internal.md", "public.md"]
 
-    grant(client, who["admin"], "member", "reader", "secret")  # the sink still bounds it at customer
+    grant(client, who["admin"], "member", "reader", "secret")
     assert client.get(f"/v1/test-probe/demo?sink={AGENT}", headers=who["member"]).json() == [
         "customer.md",
         "internal.md",
         "public.md",
     ]
     assert client.get("/v1/test-probe/demo?sink=no-such-sink", headers=who["member"]).json() == []
-    # Without a grant: a hub admin manages the project but reads nothing in it; a stranger gets the 404.
     assert client.get(f"/v1/test-probe/demo?sink={AGENT}", headers=who["admin"]).json() == []
     assert client.get(f"/v1/test-probe/demo?sink={AGENT}", headers=who["stranger"]).status_code == 404
 
@@ -835,7 +788,7 @@ def test_a_push_above_the_hub_sink_is_422_and_writes_nothing(client, github, hub
     assert "customer data" not in live.table_dump(hub_db)
 
     grant(client, who["admin"], "member", "reader", "secret")
-    before = content_rows(hub_db)  # the grant added an audit row
+    before = content_rows(hub_db)
     reader = client.post("/v1/test-probe/demo", json={"name": "a.md", "body": "x"}, headers=who["member"])
     assert reader.status_code == 403 and content_rows(hub_db) == before
 
@@ -868,11 +821,7 @@ def test_a_project_without_a_hub_sink_refuses_every_push(client, github, hub_db)
     assert content_rows(hub_db) == before
 
 
-# The CLI against `hub serve`
-
-
 def cli(args: list[str], home: Path, github, cwd: Path | None = None) -> subprocess.CompletedProcess:
-    """``evo-agents hub ARGS`` as the person whose home is ``home``."""
     env = pg.clean_env(HOME=str(home), EVO_HUB_GITHUB_URL=github.url)
     command = [sys.executable, "-m", "evo_agents", "hub", *args]
     return subprocess.run(command, env=env, capture_output=True, text=True, timeout=60, cwd=cwd)
@@ -904,7 +853,7 @@ def test_the_cli_registers_a_harness_and_pulls_the_registry(hub_db, tmp_path, gi
             assert signed.returncode == 0, signed.stderr + hub.log()
 
         (root / "docs").mkdir()
-        registered = cli(["project", "register"], home, github, cwd=root / "docs")  # from inside the harness
+        registered = cli(["project", "register"], home, github, cwd=root / "docs")
         assert registered.returncode == 0, registered.stderr + hub.log()
         assert "Registered project demo from" in registered.stdout and "4 repo(s), 2 sink(s)" in registered.stdout
         again = cli(["project", "register", str(root)], home, github)
@@ -923,7 +872,7 @@ def test_the_cli_registers_a_harness_and_pulls_the_registry(hub_db, tmp_path, gi
         (backup,) = registry.parent.glob("registry.json.bak.*")
         assert backup.read_bytes() == original
         clusters = json.loads(registry.read_bytes())["clusters"]
-        assert clusters[:3] == FOREIGN  # untouched, in place
+        assert clusters[:3] == FOREIGN
         for entry in FOREIGN[:2]:
             assert fragment(entry) in registry.read_bytes()
         ws = home / "ws"
@@ -933,7 +882,6 @@ def test_the_cli_registers_a_harness_and_pulls_the_registry(hub_db, tmp_path, gi
         assert unchanged.returncode == 0 and "nothing written" in unchanged.stdout
         assert len(list(registry.parent.glob("registry.json.bak.*"))) == 1
 
-        # Another machine, where nothing is cloned yet: the same clusters under its own home.
         elsewhere = cli(["registry", "pull", "--json"], laptop, github)
         assert elsewhere.returncode == 0, elsewhere.stderr
         report = json.loads(elsewhere.stdout)

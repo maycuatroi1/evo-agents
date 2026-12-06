@@ -1,12 +1,3 @@
-"""Signals of a project on the hub (``evo_agents.hub.signals``), as criterion a3 of plan living-lean-canvas names them:
-an admin creates an ingest key that writes signals and nothing else (its SHA-256 alone in the database, revocable); a
-service sends batches of signals (a key, a number or one piece of feedback, a source, a time, a tenant, a level)
-through POST /v1/signals/{project}; the keys are declared in the project's registry (unit, description, source); a
-signal carries the project's label like everything else; members read them by key and range of time. Batches are
-bounded in size and in rate, and the retention prunes old signals. The service, Northwind's knowledge base, is made
-up.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -37,7 +28,7 @@ from tests.hub.test_runs import PROJECT
 OTHER = "lumen"
 ZERO_RESULTS = "kb.search.zero_result_rate"
 TICKETS = "kb.support.feedback"
-MEMBERS = {  # login -> (github id, role, max level)
+MEMBERS = {
     "owner": (701, "admin", "internal"),
     "alice": (702, "writer", "internal"),
     "eve": (705, "reader", "internal"),
@@ -53,7 +44,6 @@ def client(hub_db, tmp_path, github):
 
 @pytest.fixture
 def hub(client, github) -> dict:
-    """The project with MEMBERS, a second project lumen owned by owner, and the registry's two keys; headers by login."""
     headers = {"admin": bearer(live.sign_in(client, github, ADMIN, 302)["token"])}
     for name in (PROJECT, OTHER):
         body = registration(OPEN_SINKS) | {"harness": {"name": name, "workspace": "~/ws", "path": f"{name}-harness"}}
@@ -102,9 +92,6 @@ def at(minutes_ago: int) -> str:
     return (datetime.now(UTC) - timedelta(minutes=minutes_ago)).isoformat()
 
 
-# Ingest keys
-
-
 def test_an_admin_creates_an_ingest_key_whose_token_is_shown_once_and_kept_as_its_hash(client, hub, hub_db):
     issued = ingest_key(client, hub["owner"], max_level="internal")
     token = issued["token"]
@@ -121,10 +108,10 @@ def test_an_admin_creates_an_ingest_key_whose_token_is_shown_once_and_kept_as_it
     listed = client.get(f"/v1/projects/{PROJECT}/signal-ingest-keys", headers=hub["owner"]).json()
     assert [k["name"] for k in listed] == ["northwind-kb"] and "token" not in listed[0]
     assert token not in json.dumps(listed)
-    for login in ("alice", "eve"):  # writers and readers neither see nor make ingest keys
+    for login in ("alice", "eve"):
         assert client.get(f"/v1/projects/{PROJECT}/signal-ingest-keys", headers=hub[login]).status_code == 403
         ingest_key(client, hub[login], name=f"by-{login}", expect=403)
-    ingest_key(client, hub["owner"], expect=409)  # one live key of a name
+    ingest_key(client, hub["owner"], expect=409)
     ingest_key(client, hub["owner"], name="above", max_level="top-secret", expect=422)
     audited = sql(
         hub_db, select(tables.audit.c.action, tables.audit.c.target).where(tables.audit.c.action.like("signal.%"))
@@ -139,7 +126,7 @@ def test_an_ingest_key_writes_signals_of_its_project_and_reaches_nothing_else(cl
     done = push(client, service, {"key": ZERO_RESULTS, "value": 0.12, "tenant": "northwind"})
     assert (done["accepted"], done["duplicates"], done["rejected"]) == (1, 0, [])
     refused = {
-        ("GET", f"/v1/projects/{PROJECT}/signals"),  # not even the signals it wrote
+        ("GET", f"/v1/projects/{PROJECT}/signals"),
         ("GET", f"/v1/signals/{PROJECT}"),
         ("GET", "/v1/projects"),
         ("GET", "/v1/auth/whoami"),
@@ -179,14 +166,11 @@ def test_a_revoked_ingest_key_is_refused_at_its_next_batch(client, hub, hub_db):
     assert client.get(f"/v1/projects/{PROJECT}/signal-ingest-keys", headers=hub["owner"]).json() == []
     listed = client.get(f"/v1/projects/{PROJECT}/signal-ingest-keys?revoked=true", headers=hub["owner"]).json()
     assert [k["id"] for k in listed] == [issued["id"]]
-    ingest_key(client, hub["owner"])  # the name is free again
+    ingest_key(client, hub["owner"])
     missing = client.post(f"/v1/projects/{PROJECT}/signal-ingest-keys/999999/revoke", headers=hub["owner"])
     assert missing.status_code == 404
     audited = sql(hub_db, select(tables.audit.c.action).where(tables.audit.c.action == "signal.ingest-revoke"))
     assert audited == [("signal.ingest-revoke",)]
-
-
-# Batches
 
 
 def test_each_item_of_a_batch_is_checked_alone_and_a_batch_sent_again_adds_nothing(client, hub, hub_db):
@@ -197,9 +181,9 @@ def test_each_item_of_a_batch_is_checked_alone_and_a_batch_sent_again_adds_nothi
         {"key": "kb.search.unknown", "value": 3, "external_id": "u-1"},
         {"key": ZERO_RESULTS, "text": "a number key takes no text"},
         {"key": TICKETS, "value": 2},
-        {"key": TICKETS, "text": "x" * 4000 + "é" * 60},  # 4,060 characters, 4,120 bytes in UTF-8
-        {"key": ZERO_RESULTS, "value": 0.2, "level": "customer"},  # above the key's max level
-        {"key": ZERO_RESULTS, "value": 0.2, "level": "classified"},  # no such level
+        {"key": TICKETS, "text": "x" * 4000 + "é" * 60},
+        {"key": ZERO_RESULTS, "value": 0.2, "level": "customer"},
+        {"key": ZERO_RESULTS, "value": 0.2, "level": "classified"},
         {"key": ZERO_RESULTS, "value": 0.2, "measured_at": (datetime.now(UTC) + timedelta(hours=1)).isoformat()},
         {"key": ZERO_RESULTS, "value": 0.2, "measured_at": (datetime.now(UTC) - timedelta(days=500)).isoformat()},
         {"key": ZERO_RESULTS, "value": 0.15, "level": "public", "synthetic": True, "external_id": "z-2"},
@@ -211,14 +195,14 @@ def test_each_item_of_a_batch_is_checked_alone_and_a_batch_sent_again_adds_nothi
     assert "not in the registry" in reasons[2] and "takes a number" in reasons[3] and "takes feedback" in reasons[4]
     assert "4 KiB" in reasons[5] and "above internal, the highest ingest key northwind-kb writes" in reasons[6]
     assert "not a level of project" in reasons[7] and "ahead of the hub's clock" in reasons[8]
-    assert "internal" not in reasons[7]  # an ingest key reads nothing of the project, its ladder included
+    assert "internal" not in reasons[7]
     assert "older than the 400 days" in reasons[9]
     assert done["rejected"][0]["external_id"] == "u-1" and done["rejected"][0]["key"] == "kb.search.unknown"
     again = push(client, service, items[0], items[1], items[-1])
     assert (again["accepted"], again["duplicates"], again["rejected"]) == (0, 3, [])
     s = tables.signals
     stored = sql(hub_db, select(s.c.via, s.c.source, s.c.label).order_by(s.c.id))
-    assert [source for _, source, _ in stored] == ["northwind-kb", "widget", "northwind-kb"]  # the key's by default
+    assert [source for _, source, _ in stored] == ["northwind-kb", "widget", "northwind-kb"]
     assert {via for via, _, _ in stored} == {"ingest"}
     labels = [label for _, _, label in stored]
     assert labels[0] == {"level": "internal", "location": "any", "integrity": "U", "projects": [PROJECT]}
@@ -282,9 +266,6 @@ def test_a_project_without_a_hub_sink_takes_no_signal(client, github, hub):
     assert refused.status_code == 422 and "no sink of kind hub" in refused.json()["message"]
 
 
-# The registry of keys
-
-
 def test_an_admin_keeps_the_registry_and_an_archived_key_takes_no_signal(client, hub, hub_db):
     listed = client.get(f"/v1/projects/{PROJECT}/signal-keys", headers=hub["eve"]).json()
     assert [(k["name"], k["kind"], k["unit"], k["source"]) for k in listed] == [
@@ -293,7 +274,7 @@ def test_an_admin_keeps_the_registry_and_an_archived_key_takes_no_signal(client,
     ]
     key(client, hub["alice"], "kb.search.latency_ms", "number", expect=403)
     key(client, hub["owner"], ZERO_RESULTS, "number", expect=409)
-    key(client, hub["owner"], "latency", "number", expect=422)  # one part only
+    key(client, hub["owner"], "latency", "number", expect=422)
     key(client, hub["owner"], "kb.search.latency_ms", "number", level="secret-ish", expect=422)
     made = key(client, hub["owner"], "kb.search.latency_ms", "number", unit="ms", level="public")
     assert (made["level"], made["created_by"], made["archived_at"]) == ("public", "owner", None)
@@ -305,7 +286,7 @@ def test_an_admin_keeps_the_registry_and_an_archived_key_takes_no_signal(client,
     )
     done = push(client, hub["alice"], {"key": "kb.search.latency_ms", "value": 120})
     assert done["accepted"] == 0 and "archived" in done["rejected"][0]["reason"]
-    key(client, hub["owner"], "kb.search.latency_ms", "number", expect=409)  # archived, the name stays taken
+    key(client, hub["owner"], "kb.search.latency_ms", "number", expect=409)
     names = [
         k["name"] for k in client.get(f"/v1/projects/{PROJECT}/signal-keys?archived=true", headers=hub["eve"]).json()
     ]
@@ -317,9 +298,6 @@ def test_an_admin_keeps_the_registry_and_an_archived_key_takes_no_signal(client,
         hub_db, select(tables.audit.c.action, tables.audit.c.target).where(tables.audit.c.action.like("signal.key%"))
     )
     assert ("signal.key-archive", f"{PROJECT} key=kb.search.latency_ms") in audited
-
-
-# Reading
 
 
 def test_members_read_signals_by_key_and_time_under_their_labels(client, hub):
@@ -340,15 +318,12 @@ def test_members_read_signals_by_key_and_time_under_their_labels(client, hub):
     assert [s["value"] for s in ranged] == [0.10, 0.20]
     assert [s["value"] for s in read(client, hub["eve"], key=ZERO_RESULTS, tenant="northwind")] == [0.10, 0.30]
     assert [s["value"] for s in read(client, hub["eve"], key=ZERO_RESULTS, limit=1)] == [0.10]
-    public = read(client, hub["outsider"])  # a grant up to public reads the public signals alone
+    public = read(client, hub["outsider"])
     assert [(s["key"], s["label"]["level"]) for s in public] == [(TICKETS, "public"), (ZERO_RESULTS, "public")]
     assert read(client, hub["eve"], key="kb.search.nobody") == []
     read(client, hub["eve"], expect=422, limit=0)
     outsider_of_lumen = client.get(f"/v1/projects/{OTHER}/signals", headers=hub["eve"])
     assert outsider_of_lumen.status_code == 404
-
-
-# The retention
 
 
 def test_the_retention_prunes_signals_measured_before_its_days(client, hub, hub_db):
@@ -375,7 +350,6 @@ def test_the_signal_pruning_runs_daily_once_and_its_days_are_configured():
 
 
 def test_signal_rows_carry_who_pushed_them_and_refuse_both_or_neither(hub_db, client, hub):
-    """The CHECK of 0074 holds what the routes promise, for a row written around them."""
     import psycopg
 
     push(client, hub["alice"], {"key": ZERO_RESULTS, "value": 0.5})
@@ -384,6 +358,6 @@ def test_signal_rows_carry_who_pushed_them_and_refuse_both_or_neither(hub_db, cl
     [row] = sql(hub_db, select(*(s.c[name] for name in names)))
     base = dict(zip(names, row, strict=True)) | {"measured_at": func.now(), "via": "member"}
     with pytest.raises(psycopg.errors.CheckViolation):
-        sql(hub_db, insert(s).values(**base))  # neither a value nor a text
+        sql(hub_db, insert(s).values(**base))
     with pytest.raises(psycopg.errors.CheckViolation):
-        sql(hub_db, insert(s).values(**base | {"value": 1.0, "via": "ingest"}))  # an ingest key's row names its key
+        sql(hub_db, insert(s).values(**base | {"value": 1.0, "via": "ingest"}))

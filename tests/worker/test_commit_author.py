@@ -1,7 +1,3 @@
-"""Who a run's commits name (``runner.authorship``): a chat run, and a run under a profile that is not its project's
-default, commit with the agent as author (``<handle>@<host of the hub>``) and the person who dispatched the run as
-co-author, the committer staying this machine's identity; any other run under the default profile commits as before."""
-
 from __future__ import annotations
 
 import asyncio
@@ -32,7 +28,6 @@ def spec(**extra) -> dict:
 
 @pytest.fixture(autouse=True)
 def plain_git(monkeypatch):
-    """Git configured by this test's repository alone, not by the GIT_CONFIG_* a worker run hands its commands."""
     for name in list(os.environ):
         if name.startswith("GIT_CONFIG") or name.startswith("GIT_AUTHOR") or name.startswith("GIT_COMMITTER"):
             monkeypatch.delenv(name)
@@ -76,9 +71,6 @@ def fake_run(run_spec: dict) -> SimpleNamespace:
     )
 
 
-# Who is the author
-
-
 def test_commit_author_of_a_chat_run_and_of_another_profile_is_the_agent_at_the_hub_host():
     chat = authorship.agent_author(spec(kind="chat", profile=DEFAULT), HUB)
     assert chat == authorship.Author("Claude", "claude@agents.omelet.tech")
@@ -93,13 +85,13 @@ def test_commit_author_of_any_other_default_profile_run_is_none():
     for other in (
         spec(profile=DEFAULT),
         spec(profile=DEFAULT, own_home=False, kind="plan"),
-        spec(kind="chat"),  # a run from before profiles
+        spec(kind="chat"),
         spec(own_home=True),
     ):
         assert authorship.agent_author(other, HUB) is None
         assert authorship.co_author_trailer(other) is None
         assert authorship.author_env(other, HUB) == {}
-        agent = "\n\nEvo-Agent: claude" if other.get("profile") else ""  # the run's agent, its trailer alone
+        agent = "\n\nEvo-Agent: claude" if other.get("profile") else ""
         assert authorship.commit_message(other, "run #7: x") == "run #7: x" + agent
     assert authorship.agent_author(spec(kind="chat", profile=DEFAULT), "") is None
 
@@ -111,9 +103,6 @@ def test_commit_coauthor_trailer_names_the_origin_with_the_github_noreply_email(
     assert authorship.co_author_trailer(spec(profile=SANDBOX, own_home=True, origin=None)) is None
     message = authorship.commit_message(spec(kind="chat", profile=DEFAULT), "run #7: fix")
     assert message == f"run #7: fix\n\n{TRAILER}\nEvo-Agent: claude"
-
-
-# The daemon's commit
 
 
 def test_commit_of_the_daemon_for_an_agent_run_has_the_agent_author_the_machine_committer_and_the_coauthor(tmp_path):
@@ -153,7 +142,6 @@ def test_commit_run_without_an_author_keeps_the_machine_identity(tmp_path):
 
 @pytest.mark.parametrize("ignored_by", [None, ".gitignore", "info/exclude"])
 def test_commit_run_keeps_the_result_directory_out_whether_or_not_the_work_tree_ignores_it(tmp_path, ignored_by):
-    # An agent that wrote .evo-run/ inside a repo that ignores it failed the run: git refused the excluding pathspec.
     path = repository(tmp_path)
     if ignored_by == ".gitignore":
         (path / ".gitignore").write_text(".evo-run/\n", encoding="utf-8")
@@ -172,9 +160,6 @@ def test_commit_run_keeps_the_result_directory_out_whether_or_not_the_work_tree_
     assert "feature.txt" in tree.stdout.decode().splitlines()
 
 
-# The agent's own commits
-
-
 def test_commit_author_of_the_agent_itself_comes_from_its_environment(tmp_path):
     env = {"PATH": os.environ.get("PATH", ""), "HOME": str(tmp_path)}
     daemon_hub = SimpleNamespace(url=HUB)
@@ -191,7 +176,6 @@ def test_commit_author_of_the_agent_itself_comes_from_its_environment(tmp_path):
     assert chat.env()["GIT_AUTHOR_EMAIL"] == "claude@agents.omelet.tech"
     assert "GIT_AUTHOR_NAME" not in default.env() and "GIT_AUTHOR_EMAIL" not in default.env()
     assert not any(name.startswith("GIT_COMMITTER") for name in own.env())
-    # a commit the agent makes with that environment names it as author, the machine as committer
     path = repository(tmp_path)
     (path / "agent.txt").write_text("by the agent\n", encoding="utf-8")
     agent_env = {**os.environ, **own.env()}

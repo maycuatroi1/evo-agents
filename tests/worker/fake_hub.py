@@ -1,20 +1,4 @@
-"""An in-memory hub of the worker protocol for the daemon's tests that need no Postgres: an aiohttp server on
-127.0.0.1 that answers the routes of ``/v1/worker/*`` a daemon and the commands of a plan run's agent call, with the
-rules of the real hub that those tests lean on (the transition table with the worker as actor, a waiting report only
-with a decision open or an answer not taken, a step done only with verify results that all exited 0).
-
-It holds the worker's end of a run's browser live view too (WS /v1/worker/runs/{id}/browser, ``BrowserLink``): the
-test reads the frames the broker sends and sends it the hub's and the viewer's.
-
-It serves the bundles of skills too, as the blob store does through a presigned GET (``/blobs/<sha256>``, no worker
-token), for the author runs it queues with ``skills``.
-
-The test drives the rest: it queues runs, answers decisions (an answer to a parked run queues the run that resumes it,
-pinned, with ``resume_of_run_id`` and the session, as ``decisions._resume`` does; for a parked author run, only once
-none of its decisions is open, the run that resumes it taking the answers its inbox holds), parks a waiting run as
-the reaper would, sets what a run's ask for credentials gets (``leases``, nothing by default), and reads what the
-worker sent.
-"""
+"""An in-memory hub of the worker protocol for the daemon's tests that need no Postgres."""
 
 from __future__ import annotations
 
@@ -40,11 +24,9 @@ TOKEN = "evw_" + "f" * 43
 
 
 class BrowserLink:
-    """One connection of a run's broker to the hub, as the test sees it."""
-
     def __init__(self, socket: web.WebSocketResponse):
         self.socket = socket
-        self.frames: asyncio.Queue[bytes] = asyncio.Queue()  # binary frames the broker sent, in order
+        self.frames: asyncio.Queue[bytes] = asyncio.Queue()
         self.closed = asyncio.Event()
         self.close_code: int | None = None
 
@@ -62,41 +44,34 @@ def _now() -> str:
 class FakeHub:
     def __init__(self, project: str = "demo"):
         self.project = project
-        self.plans: dict[str, dict] = {}  # plan id -> {"body", "revision"}
-        self.runs: dict[int, dict] = {}  # run id -> {"spec", "state", "moves", "events", ...}
+        self.plans: dict[str, dict] = {}
+        self.runs: dict[int, dict] = {}
         self.queue: list[int] = []
         self.decisions: dict[int, dict] = {}
         self.inbox: dict[int, list[dict]] = {}
-        self.quiet_finish = False  # an answer that ends the run asks no finish of the heartbeat: its message alone says
+        self.quiet_finish = False
         self.notices: list[dict] = []
-        self.backups: list[dict] = []  # what `evo-agents worker backup` recorded, with the run's id
-        self.autonomy_acts: list[dict] = []  # what the hook of autonomy asked, with the run's id
-        self.autonomy_answer: dict = {"mode": "notify", "told": True, "answered": False}  # the answer to each
-        self.doctor_reports: list[dict] = []  # what the daemon's doctor sent (POST /v1/worker/doctor)
+        self.backups: list[dict] = []
+        self.autonomy_acts: list[dict] = []
+        self.autonomy_answer: dict = {"mode": "notify", "told": True, "answered": False}
+        self.doctor_reports: list[dict] = []
         self.step_reports: list[dict] = []
-        self.findings: list[dict] = []  # what the agent of a review run recorded, with the run's id
+        self.findings: list[dict] = []
         self.proposals: list[dict] = []
-        self.playbook: list[dict] = []  # the deltas of the playbook the agent of a review run wrote
-        self.plan_puts: list[dict] = []  # what the agent of an author run put, with the run's id and the status
-        self.verdicts: list[dict] = []  # what the judge runs posted, with the run's id
-        # what the agent of a run did in group chats and what the daemon of a chat run or a task run told of its
-        # pushes: each with the run's id and the route (chat/messages, chat/reactions, chat/mentions, chats,
-        # chat/pulls, chat/repos, task/pulls, release/branch)
+        self.playbook: list[dict] = []
+        self.plan_puts: list[dict] = []
+        self.verdicts: list[dict] = []
         self.chat_calls: list[dict] = []
-        # the repos of the project, which a chat run's daemon may open in the run (chat/repos); None: any repo
         self.project_repos: list[str] | None = None
-        self.judge_inputs: dict[int, dict] = {}  # run id -> what GET .../judge answers it
-        self.judge_reads: list[int] = []  # the judge runs that read their inputs, in order
-        self.judge_routes: list[str] = []  # judge or merge-judge, of each read
-        self.judge_keys: dict[int, str] = {}  # run id -> the key its claim hands the daemon, which its routes take
-        self.judge_refused: list[tuple[str, int]] = []  # (route, run id) of each ask without the run's key
-        self.replays: list[dict] = []  # what the replay runs posted, with the run's id
-        self.replay_keys: dict[int, str] = {}  # run id -> the key its claim hands the daemon
-        self.probes: list[dict] = []  # what the probe runs posted, with the run's id
+        self.judge_inputs: dict[int, dict] = {}
+        self.judge_reads: list[int] = []
+        self.judge_routes: list[str] = []
+        self.judge_keys: dict[int, str] = {}
+        self.judge_refused: list[tuple[str, int]] = []
+        self.replays: list[dict] = []
+        self.replay_keys: dict[int, str] = {}
+        self.probes: list[dict] = []
         self.probe_keys: dict[int, str] = {}
-        # A history run's items, each {item, kind, source, fingerprint, lines, anchors, cut, excerpt}, handed out in
-        # order until reported; the groups that have no name and those named, which ``clusters`` hands; what its
-        # reports said (each with the run's id), and each ask of .../history/next (its body).
         self.history_items: list[dict] = []
         self.history_groups: list[dict] = []
         self.history_named: list[dict] = []
@@ -104,57 +79,39 @@ class FakeHub:
         self.history_asks: list[dict] = []
         self.history_keys: dict[int, str] = {}
         self.history_batch = 6
-        self.history_next_failures = 0  # asks of .../history/next answered 503 before the hub answers them
+        self.history_next_failures = 0
         self.last_heartbeat: dict | None = None
-        self.leases: dict[int, dict] = {}  # run id -> the {leases, missing} its ask for credentials gets
-        self.clone_origins: dict[str, str] = {}  # repo -> the origin a project lists for it, which a chat run may clone
-        self.credential_calls: list[tuple[str, int]] = []  # ("ask" or "give back", run id), in order
-        # What the worker said of its agent's usage limit (POST .../rate-limit), with the run's id, and what a rejected
-        # (or unauthorized) report gets: run id -> the answers in order, each with ``leases``, the run's next leases on
-        # a failover; a run without answers is told stop. ``rate_limit_route`` False answers 404, as a hub older than
-        # the route.
+        self.leases: dict[int, dict] = {}
+        self.clone_origins: dict[str, str] = {}
+        self.credential_calls: list[tuple[str, int]] = []
         self.rate_limits: list[dict] = []
         self.rate_limit_answers: dict[int, list[dict]] = {}
         self.rate_limit_route = True
         self.heartbeats = 0
-        # the worker's settings each heartbeat answer carries ({slots, name, labels}); None: none, as a hub before 0026
         self.settings: dict | None = None
-        # the declarations of plugins' runtimes each heartbeat answer carries (plugin_runtimes); empty: the key left out
         self.plugin_runtimes: list[dict] = []
-        # the projects whose graph the worker keeps fresh, each {project, received_at}, that each heartbeat answer of a
-        # daemon saying kg_sync carries (kg_sync); empty: the key left out
         self.kg_duties: list[dict] = []
-        # the hub's read of nightly ({commit, read_at}) and the owner's open Update now ({requested_at}) each heartbeat
-        # answer carries; None: the key left out, as a hub before 0065, or one that has not read nightly yet
         self.nightly: dict | None = None
         self.update_now: dict | None = None
-        # the owner's open Install browser ({requested_at}) each heartbeat answer of a daemon saying browser_install
-        # carries; None: the key left out
         self.browser_install: dict | None = None
-        self.outdated = False  # True: every worker call gets 426, as a hub that no longer speaks the daemon's protocol
-        self.claims_open = 0  # long polls of /v1/worker/claim not answered yet, a stopped daemon's last one among them
-        self.heartbeat_bodies: list[dict] = []  # every heartbeat the worker sent, in order
-        self.blobs: dict[str, bytes] = {}  # sha256 -> the bytes /blobs/<sha256> answers, a skill's bundle
+        self.outdated = False
+        self.claims_open = 0
+        self.heartbeat_bodies: list[dict] = []
+        self.blobs: dict[str, bytes] = {}
         self.blob_reads: list[str] = []
-        # The outputs of runs (docs/workers.md, Outputs): run id -> the outputs recorded, in order, each as the hub
-        # answers one; the bytes PUT to the uploads, by SHA-256; the project's switch of tool images, the limits the
-        # settings answer and hold, and the calls of output-uploads and outputs left to answer 503 (a hub that is down)
         self.outputs: dict[int, list[dict]] = {}
         self.output_bytes: dict[str, bytes] = {}
-        self.output_calls: list[tuple[str, int]] = []  # (route, run id) of each call of the outputs
+        self.output_calls: list[tuple[str, int]] = []
         self.tool_images = True
         self.output_limits = {"max_file_bytes": 200 * 1024 * 1024, "max_outputs": 500, "max_run_bytes": 1024**3}
         self.outputs_down = 0
-        self.verdicts_down = 0  # posts of a verdict left to answer 502, as a hub that redeploys
-        self.judge_inputs_down = 0  # reads of a judge run's inputs left to answer 502
-        self.browser_links: dict[int, list[BrowserLink]] = {}  # run id -> the broker's connections, in order
+        self.verdicts_down = 0
+        self.judge_inputs_down = 0
+        self.browser_links: dict[int, list[BrowserLink]] = {}
         self.browser_link_seen = asyncio.Event()
-        self.browser_refusal: int | None = None  # a code to close the broker's end with as soon as it connects
-        self.output_routes = True  # False: 404, as a hub older than the outputs
-        self._output_tickets: dict[str, tuple[str, int]] = {}  # upload id -> (sha256, size)
-        # The files people attached to messages (plan chat-attachments): id -> {meta, data}, as ``attach`` makes them;
-        # each read of GET .../attachments/{aid}/content (run id, attachment id), those left to answer 503, and the
-        # messages chat/read answers (each with its ``attachments``)
+        self.browser_refusal: int | None = None
+        self.output_routes = True
+        self._output_tickets: dict[str, tuple[str, int]] = {}
         self.files: dict[int, dict] = {}
         self.file_reads: list[tuple[int, int]] = []
         self.files_down: set[int] = set()
@@ -167,8 +124,6 @@ class FakeHub:
         self._queued = asyncio.Event()
         self._runner: web.AppRunner | None = None
         self.url = ""
-
-    # The server
 
     async def _blob(self, request: web.Request) -> web.StreamResponse:
         sha = request.match_info["sha"]
@@ -240,7 +195,7 @@ class FakeHub:
 
     @web.middleware
     async def _auth(self, request: web.Request, handler):
-        if request.path.startswith(("/blobs/", "/uploads/")):  # a presigned GET or PUT: the URL is the credential
+        if request.path.startswith(("/blobs/", "/uploads/")):
             return await handler(request)
         if request.headers.get(runs.PROTOCOL_HEADER) != runs.PROTOCOL_VERSION or self.outdated:
             return _error(426, "upgrade_required", "the worker protocol header is missing")
@@ -264,7 +219,6 @@ class FakeHub:
         return socket
 
     async def browser_link(self, run_id: int, timeout: float = 30.0, index: int = 0) -> BrowserLink:
-        """The ``index``-th connection of run ``run_id``'s broker, once it is there."""
         loop = asyncio.get_running_loop()
         deadline = loop.time() + timeout
         while len(self.browser_links.get(run_id, ())) <= index:
@@ -272,8 +226,6 @@ class FakeHub:
                 raise TimeoutError(f"run {run_id}'s browser did not connect {index + 1} times")
             await asyncio.sleep(0.05)
         return self.browser_links[run_id][index]
-
-    # What the test does
 
     def put_plan(self, body: dict) -> None:
         held = self.plans.get(body["id"])
@@ -321,7 +273,7 @@ class FakeHub:
             "prompt": run_prompts.build_plan_prompt(held["body"], repos),
             "plan": {"revision": held["revision"], "body": copy.deepcopy(held["body"])},
         }
-        return self.queue_run(**(spec | extra))  # ``extra`` may name the attempt, as the next one of a lost run
+        return self.queue_run(**(spec | extra))
 
     def queue_step_run(self, plan_id: str, key: str, repo: str, branch: str) -> int:
         held = self.plans[plan_id]
@@ -353,7 +305,6 @@ class FakeHub:
         )
 
     def queue_review_run(self, repos: list[str], prompt: str = "Review the project.", **extra) -> int:
-        """A review run over ``repos``, as the night shift queues it."""
         return self.queue_run(
             kind="review",
             project=self.project,
@@ -381,8 +332,6 @@ class FakeHub:
         )
 
     def queue_judge_run(self, repo: str, curator: dict, inputs: dict, prompt: str = "Judge the change.") -> int:
-        """A judge run of the change ``curator`` names, in ``repo``, as the night shift queues it; ``inputs`` is what
-        its GET .../judge answers, to the run's own key alone, which its claim hands the daemon."""
         key = secrets.token_urlsafe(16)
         run_id = self.queue_run(
             kind="judge",
@@ -414,8 +363,6 @@ class FakeHub:
         return run_id
 
     def queue_replay_run(self, repos: list[dict], curator: dict, prompt: str = "Do the step again.", **extra) -> int:
-        """A replay run of the task and the change ``curator`` names, over ``repos``, as the night shift queues it; its
-        claim hands the daemon the run's own key, which POST .../replay takes."""
         key = secrets.token_urlsafe(16)
         run_id = self.queue_run(
             kind="replay",
@@ -449,8 +396,6 @@ class FakeHub:
     def queue_probe_run(
         self, repos: list[dict], curator: dict, *, runtime: str = "claude-code", model: str | None = "opus", **extra
     ) -> int:
-        """A probe run of the probe and the change ``curator`` names, over ``repos``, as the night shift queues it; its
-        claim hands the daemon the run's own key, which POST .../probe takes."""
         key = secrets.token_urlsafe(16)
         run_id = self.queue_run(
             kind="probe",
@@ -482,8 +427,6 @@ class FakeHub:
         return run_id
 
     def queue_history_run(self, budget: dict | None = None, model: str = "haiku", **extra) -> int:
-        """A history run of the night, as the night shift queues it, on no plan and no repo; its claim hands the daemon
-        the run's own key, which its routes take."""
         key = secrets.token_urlsafe(16)
         spec = {"batch_items": self.history_batch, "batch_chars": 60_000, "batch_turns": 4, "naming_share": 0.1}
         run_id = self.queue_run(
@@ -517,8 +460,6 @@ class FakeHub:
         return run_id
 
     def add_skill(self, name: str, version: int, bundle: bytes, *, sha256: str | None = None) -> dict:
-        """A skill's bundle served at /blobs/<sha256>, and the ticket an author run's claim hands for it; ``sha256``
-        names another digest in the ticket than the bundle's, as a hub that recorded another bundle would."""
         digest = hashlib.sha256(bundle).hexdigest()
         self.blobs[digest] = bundle
         return {
@@ -542,8 +483,6 @@ class FakeHub:
         resume_of: int | None = None,
         session_id: str | None = None,
     ) -> int:
-        """An author run over ``repos`` (the harness first) with the skill tickets ``skills``, as the hub hands it; of
-        plan ``plan_id`` when it revises one; going on from parked author run ``resume_of`` in ``session_id``."""
         return self.queue_run(
             kind="author",
             project=self.project,
@@ -585,10 +524,6 @@ class FakeHub:
         parent_run_id: int | None = None,
         lost_attempt: dict | None = None,
     ) -> int:
-        """A chat run over ``repos`` on the branch ``branch`` (chat/<its id> by default), as the hub hands it; going on
-        in the session of chat run ``resume_of``; opened by chat message ``chat_message_id`` with its files
-        ``attachments``; attempt ``attempt`` of the run ``parent_run_id``, naming the lost attempt ``lost_attempt``
-        (``RunSpec.lost_attempt``) when the hub lost that run on this worker."""
         run_id = self.queue_run(
             kind="chat",
             project=self.project,
@@ -614,7 +549,7 @@ class FakeHub:
             plan=None,
         )
         spec = self.runs[run_id]["spec"]
-        spec["branch"] = branch or f"chat/{run_id}"  # before the claim: nothing awaits in between
+        spec["branch"] = branch or f"chat/{run_id}"
         spec["repos"] = [{"repo": name, "branch": spec["branch"]} for name in repos]
         spec["attachments"] = list(attachments or [])
         spec["chat_message_id"] = chat_message_id
@@ -625,7 +560,6 @@ class FakeHub:
     def queue_task_run(
         self, repos: list[str], prompt: str = "You are @triager. Fix the wait.", *, runtime: str = "claude-code"
     ) -> int:
-        """A task run over ``repos`` on the branch task/<its id>, as the hub hands it when a plugin dispatches it."""
         run_id = self.queue_run(
             kind="task",
             project=self.project,
@@ -651,15 +585,13 @@ class FakeHub:
             plan=None,
         )
         spec = self.runs[run_id]["spec"]
-        spec["branch"] = f"task/{run_id}"  # before the claim: nothing awaits in between
+        spec["branch"] = f"task/{run_id}"
         spec["repos"] = [{"repo": name, "branch": spec["branch"]} for name in repos]
         return run_id
 
     def queue_question_run(
         self, repos: list[str], prompt: str = "You are @helper. Answer the question.", *, runtime: str = "claude-code"
     ) -> int:
-        """A question run over ``repos`` on no branch, with one attempt, as the hub hands it when a core plugin asks an
-        agent type of its own (``question_dispatch``)."""
         run_id = self.queue_task_run(repos, prompt, runtime=runtime)
         spec = self.runs[run_id]["spec"]
         spec.update(kind="question", title="question to agent type helper", max_attempts=1, branch=None)
@@ -669,8 +601,6 @@ class FakeHub:
     def queue_release_run(
         self, repo: str, start: str, prompt: str = "Cut the next release.", *, runtime: str = "claude-code"
     ) -> int:
-        """A release run of cycle 7 in mode cut on ``repo`` from commit ``start``, as the hub hands it when a check
-        of the release schedule opens a cycle."""
         return self.queue_run(
             kind="release",
             project=self.project,
@@ -706,8 +636,6 @@ class FakeHub:
         )
 
     def queue_command_run(self, command: str, repo: str | None = None, *, timeout_min: int = 30) -> int:
-        """A command run of ``command`` in a worktree of ``repo``, or in an empty directory when None, as the hub hands
-        it when a cron job fires (``evo_agents.hub.server.command_dispatch``): no prompt, no model, one attempt."""
         return self.queue_run(
             kind="command",
             project=self.project,
@@ -735,8 +663,6 @@ class FakeHub:
         )
 
     def attach(self, name: str, data: bytes, media_type: str = "text/plain", *, sha256: str | None = None) -> dict:
-        """A file a person uploaded, as a message lists it (id, name, media_type, size, sha256); ``sha256`` other
-        than its bytes', as a hub whose blob went bad."""
         file_id = next(self._file_ids)
         meta = {
             "id": file_id,
@@ -749,15 +675,12 @@ class FakeHub:
         return dict(meta)
 
     def thread_reply(self, run_id: int, text: str, attachments: list[dict] | None = None) -> int:
-        """A message to the agent of chat run ``run_id`` in its thread, as the hub leaves it in the run's inbox; its
-        id there."""
         message_id = next(self._messages)
         message = {"id": message_id, "text": text, "decision_id": None, "delivered": False}
         self.inbox[run_id].append(message | {"attachments": list(attachments or [])})
         return message_id
 
     def answer(self, decision_id: int, option: str) -> int:
-        """Answer a decision as its run's owner; the run whose inbox took the answer."""
         decision = self.decisions[decision_id]
         assert decision["state"] == "open", decision
         decision.update(state="answered", answer=option)
@@ -767,21 +690,21 @@ class FakeHub:
         text += f"Chosen option: {option}."
         answer = {"id": next(self._messages), "text": text, "decision_id": decision_id, "delivered": False}
         chosen = next((item for item in decision.get("options") or [] if item["key"] == option), {})
-        if chosen.get("ends_run") is True:  # as resume.end_by_answer: nothing resumes the run, it ends
+        if chosen.get("ends_run") is True:
             if run["state"] == "parked":
                 self._move(run_id, "done")
-            elif not self.quiet_finish:  # the heartbeat says finish; quiet, only the answer's ends_run does
+            elif not self.quiet_finish:
                 run["finish"] = True
             self.inbox[run_id].append(answer | {"ends_run": True})
             return run_id
         if run["state"] == "parked" and run["spec"]["kind"] == "author":
             self.inbox[run_id].append(answer)
             if any(d["run_id"] == run_id and d["state"] == "open" for d in self.decisions.values()):
-                return run_id  # it waits in the parked run's inbox until the last answer, or a reply
+                return run_id
             return self._resume_author(run_id)
         if run["state"] == "parked":
             spec = run["spec"]
-            kept = {"session_per_step": True} if spec.get("session_per_step") else {}  # as the hub's resume keeps it
+            kept = {"session_per_step": True} if spec.get("session_per_step") else {}
             if spec["kind"] == "task":
                 new_id = self._resume_task(run_id)
             else:
@@ -798,7 +721,6 @@ class FakeHub:
         return run_id
 
     def _resume_task(self, run_id: int) -> int:
-        """Queue the task run that resumes parked task run ``run_id``: its prompt, branch and repos, in its session."""
         run = self.runs[run_id]
         spec = run["spec"]
         new_id = self.queue_task_run([], spec["prompt"], runtime=spec["runtime"])
@@ -812,8 +734,6 @@ class FakeHub:
         return new_id
 
     def _resume_author(self, run_id: int) -> int:
-        """Queue the author run that resumes parked author run ``run_id`` on the same terms, with its open decisions and
-        the messages of its inbox not delivered yet; the new run's id."""
         run = self.runs[run_id]
         spec = run["spec"]
         new_id = self.queue_author_run(
@@ -835,8 +755,6 @@ class FakeHub:
         return new_id
 
     def reply(self, run_id: int, text: str, attachments: list[dict] | None = None) -> int:
-        """The owner's reply in the chat of an author run, as POST .../messages leaves it; the run whose inbox took
-        it: for a parked run, the run that resumes it, queued on the same terms."""
         run = self.runs[run_id]
         assert run["spec"]["kind"] == "author", run["spec"]["kind"]
         if run["state"] == "parked":
@@ -847,7 +765,6 @@ class FakeHub:
         return run_id
 
     def finish(self, run_id: int) -> None:
-        """The owner ends the chat of an author run: a parked one is done at once, a held one ends at the worker."""
         run = self.runs[run_id]
         if run["state"] == "parked":
             self._move(run_id, "done")
@@ -855,19 +772,15 @@ class FakeHub:
             run["finish"] = True
 
     def lose(self, run_id: int) -> None:
-        """What the reaper does to a held run whose lease ran out: it is lost, and its worker lets it go."""
         assert self.runs[run_id]["state"] in runs.HELD_STATES, self.runs[run_id]["state"]
         self._move(run_id, "lost")
 
     def reattach(self, run_id: int) -> None:
-        """What the hub does when the worker that lost a run while silent names it again soon: the run is held again,
-        and the next heartbeat's answer says renew once."""
         assert self.runs[run_id]["state"] == "lost", self.runs[run_id]["state"]
         self._move(run_id, self.runs[run_id]["moves"][-2])
         self.runs[run_id]["renew"] = True
 
     def park(self, run_id: int) -> None:
-        """What the reaper does to a run that waited too long for its owner."""
         assert self.runs[run_id]["state"] == "waiting", self.runs[run_id]["state"]
         self._move(run_id, "parked")
 
@@ -887,8 +800,6 @@ class FakeHub:
                 )
             await asyncio.sleep(0.05)
         return self.runs[run_id]["state"]
-
-    # Routes
 
     def _move(self, run_id: int, state: str) -> None:
         run = self.runs[run_id]
@@ -993,7 +904,7 @@ class FakeHub:
         body = await request.json()
         state, new = run["state"], body["state"]
         question = run["spec"]["kind"] == "question" and new == "done"
-        if body.get("answer") is not None and not question:  # as runs.service.reports._check_answer
+        if body.get("answer") is not None and not question:
             return _error(422, "invalid", f"run {run_id}: only the report of done of a question run carries an answer")
         if question and not str(body.get("answer") or "").strip():
             return _error(422, "invalid", f"run {run_id} is a question run: report done with its answer")
@@ -1075,8 +986,6 @@ class FakeHub:
         return web.json_response({"run_id": run_id, "seq": len(run["events"]) + 1}, status=201)
 
     async def _in_chats(self, request: web.Request) -> web.Response:
-        """What the agent of a run does in chats, and the push a chat run's daemon tells of: recorded, and answered
-        as the hub would, with ids of its own; a mention of @itself is refused, and so is a read of message 999."""
         run_id, run = self._run(request)
         if run["state"] not in runs.HELD_STATES or run["spec"]["kind"] not in ("step", "plan", "author", "chat"):
             raise _refusal(404, f"run {run_id} is not held by this worker, or its agent does not talk in chats")
@@ -1109,10 +1018,6 @@ class FakeHub:
         return web.json_response(answer, status=200 if route in ("chat/reactions", "chat/read") else 201)
 
     def _open_repo(self, run_id: int, run: dict, body: dict) -> web.Response:
-        """A repo a chat run's daemon opened for its agent, answered as ``chats.routes.agents.open_repo`` does: added to the run's
-        repos on its branch, so the leases and the run that goes on in the session take it; 404 for a run that is not a
-        chat run, 422 for a repo the project does not list (``project_repos``), 409 for one the worker's last heartbeat
-        names no checkout of, unless its daemon clones what it lacks and ``clone_origins`` names one for it."""
         spec, name = run["spec"], body.get("repo")
         if spec["kind"] != "chat":
             raise _refusal(404, f"run {run_id} is a {spec['kind']} run: only a chat run's agent opens a repo here")
@@ -1129,7 +1034,7 @@ class FakeHub:
                 why = None
             if why is not None:
                 return _error(409, "conflict", f"worker mac has no checkout of {name} of project {self.project}: {why}")
-        repos = spec["repos"] = list(spec.get("repos") or [])  # NULL for a run that started with no repo
+        repos = spec["repos"] = list(spec.get("repos") or [])
         added = name not in [entry["repo"] for entry in repos]
         if added:
             repos.append({"repo": name, "branch": spec["branch"]})
@@ -1137,8 +1042,6 @@ class FakeHub:
         return web.json_response(answer)
 
     async def _in_triage(self, request: web.Request) -> web.Response:
-        """What the agent of a chat run does for a failed run: recorded in ``chat_calls`` under triage/rerun or
-        triage/plan, and answered as the hub does; a worker named ``nowhere`` is refused."""
         run_id, run = self._run(request)
         if run["state"] not in runs.HELD_STATES or run["spec"]["kind"] != "chat":
             raise _refusal(404, f"run {run_id} is not held by this worker, or is no chat run")
@@ -1148,7 +1051,7 @@ class FakeHub:
         if body.get("worker") == "nowhere":
             raise _refusal(422, "the owner has no worker nowhere: their workers are mac-mini")
         number = len(self.chat_calls)
-        if route == "triage/merge-check":  # a held merge check: judged again, or its failure handed back
+        if route == "triage/merge-check":
             state = "judging" if body.get("action") == "rejudge" else "failed"
             return web.json_response({"check_id": 7, "state": state, "message_id": 1000 + number})
         again = route == "triage/rerun" or body.get("rerun")
@@ -1160,14 +1063,12 @@ class FakeHub:
         return web.json_response(answer, status=201)
 
     async def _task_pulls(self, request: web.Request) -> web.Response:
-        """The push a task run's daemon tells of: recorded, and answered as the hub would, with a draft pull request
-        of its own; the branch of another run, or of another repo, is refused."""
         run_id, run = self._run(request)
         if run["state"] not in runs.HELD_STATES or run["spec"]["kind"] != "task":
             raise _refusal(404, f"run {run_id} is not a task run this worker holds")
         body = await request.json()
         entries = {entry.get("repo"): entry.get("branch") for entry in run["spec"].get("repos") or []}
-        expected = entries.get(body.get("repo")) or run["spec"]["branch"]  # the branch its task names for the repo
+        expected = entries.get(body.get("repo")) or run["spec"]["branch"]
         if body.get("branch") != expected:
             raise _refusal(422, f"run {run_id} pushes {expected}, not {body.get('branch')}")
         self.chat_calls.append({"run_id": run_id, "route": "task/pulls", **body})
@@ -1177,8 +1078,6 @@ class FakeHub:
         return web.json_response({**answer, "problem": None}, status=201)
 
     async def _release_branch(self, request: web.Request) -> web.Response:
-        """The push a release run's daemon tells of: recorded in ``chat_calls`` under release/branch, and answered as
-        the hub would; a branch other than release/<version> is refused."""
         run_id, run = self._run(request)
         if run["state"] not in runs.HELD_STATES or run["spec"]["kind"] != "release":
             raise _refusal(404, f"run {run_id} is not a release run this worker holds")
@@ -1192,8 +1091,6 @@ class FakeHub:
         )
 
     async def _attachment(self, request: web.Request) -> web.Response:
-        """The bytes of a file for the agent of a run this worker holds; 404 for any other run or file, 503 for a file
-        of ``files_down``."""
         run_id, run = self._run(request)
         file_id = int(request.match_info["aid"])
         self.file_reads.append((run_id, file_id))
@@ -1207,8 +1104,6 @@ class FakeHub:
     async def _uploads(self, request: web.Request) -> web.Response:
         self._run(request)
         return web.json_response({"uploads": []})
-
-    # The outputs of a run, as evo_agents.hub.server.outputs answers them
 
     def run_outputs(self, run_id: int) -> list[dict]:
         return self.outputs.get(run_id, [])
@@ -1317,7 +1212,6 @@ class FakeHub:
         )
 
     async def _put_plan(self, request: web.Request) -> web.Response:
-        """As the hub's PUT .../plan of an author run: one plan per run, never replaced without its revision."""
         run_id, run = self._run(request)
         if run["state"] not in runs.HELD_STATES or run["spec"]["kind"] != "author":
             raise _refusal(404, f"run {run_id} is not held by this worker, or not an author run")
@@ -1385,7 +1279,7 @@ class FakeHub:
         ):
             return _error(422, "invalid", "not a decision category of this kind of run")
         request = body.get("credential_request")
-        if request is not None and not body.get("options"):  # a credential request takes the hub's options
+        if request is not None and not body.get("options"):
             given = credential_requests.options(
                 request.get("env_var"), request.get("secret_name"), bool(request.get("hub_account"))
             )
@@ -1397,7 +1291,6 @@ class FakeHub:
         return web.json_response({"id": decision_id, "run_id": run_id, "state": "open"}, status=201)
 
     async def _wait(self, request: web.Request) -> web.Response:
-        """A wait of a plan run's agent, as a decision of category wait the test wakes with ``answer``."""
         run_id, _ = self._held_plan_run(request)
         body = await request.json()
         if not body.get("reason") or not (body.get("until") or body.get("on")):
@@ -1561,7 +1454,7 @@ class FakeHub:
             return _error(502, "bad_gateway", "Bad Gateway")
         body = await request.json()
         self.verdicts.append({"run_id": run_id, "route": request.path.rsplit("/", 1)[-1], **body})
-        weighed = bool((run["spec"].get("curator") or {}).get("merge_result"))  # a merge check's Judge weighs the signs
+        weighed = bool((run["spec"].get("curator") or {}).get("merge_result"))
         passed = body.get("verdict") == "pass" and (weighed or not body.get("signs"))
         return web.json_response({"id": 1, "state": "judged", "passed": passed})
 
@@ -1600,6 +1493,5 @@ def _error(status: int, code: str, message: str) -> web.Response:
 
 
 def _refusal(status: int, message: str) -> web.HTTPException:
-    """A refusal to raise from a route, in the hub's error shape."""
     error = web.HTTPNotFound if status == 404 else web.HTTPUnprocessableEntity
     return error(text=json.dumps({"error": "refused", "message": message}), content_type="application/json")

@@ -1,9 +1,3 @@
-"""The worker's guard of private names (``evo_agents.worker.guards.policy``, ``docs/guard.md``): the run's git hooks refuse a
-commit message or a push to a guarded repo that holds a name and still run the checkout's own hook with what git gave
-it, the daemon's own push is refused the same way, and the daemon keeps the hub's policy by its digest. The names are
-fictional (northwind, lumen).
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -37,8 +31,6 @@ def git(cwd, *args, env=None, check=True, **kw) -> subprocess.CompletedProcess:
 
 @pytest.fixture
 def setup(tmp_path):
-    """A bare remote the policy guards (as a path, the way git hands it to the hook), a checkout of it, the run's hooks
-    with the guard, and the environment the run's agent gets."""
     remote = tmp_path / "remote.git"
     git(tmp_path, "init", "-q", "--bare", str(remote))
     work = tmp_path / "work"
@@ -99,7 +91,7 @@ def test_the_daemons_own_push_is_refused_for_a_name_and_goes_elsewhere(setup):
     git(work, "commit", "-q", "-m", "c", env={guard_check.ENV: ""})
     with pytest.raises(gitops.PushRefused, match="northwind"):
         guard.check_push(work, "HEAD", "main", "origin", {guard_check.ENV: str(policy)})
-    guard.check_push(work, "HEAD", "main", "origin", {})  # no policy: nothing to check
+    guard.check_push(work, "HEAD", "main", "origin", {})
     git(work, "remote", "set-url", "--push", "origin", str(work.parent / "elsewhere.git"))
     guard.check_push(work, "HEAD", "main", "origin", {guard_check.ENV: str(policy)})
 

@@ -1,13 +1,3 @@
-"""The notice of a run's files on the hub (plan run-outputs, step 4): criteria a6 and the hub's part of a4.
-
-The files a run's agent sent, or left in its outputs directory, become one notice ``run_outputs`` to the run's owner,
-gathered a minute a run and never with an image taken out of a tool's result; it only reports (plan
-hub-attention-runtime, a4), so it is read already and the web alone gets it; the Inbox lists their outputs; a file a
-question carries goes with the question; a member turns the notice off and still gets questions; a channel cleared
-for the project gets the files of a decision with presigned links, a restricted project's channel the link alone; and
-Telegram's message of a restricted project names no file. The people, projects and files are fictional.
-"""
-
 from __future__ import annotations
 
 import dataclasses
@@ -41,7 +31,7 @@ SHOT = b"\x89PNG\r\n\x1a\n" + b"lumen settings page" * 20
 TOOL_SHOT = b"\x89PNG\r\n\x1a\n" + b"browser screenshot of a tool" * 20
 LATE = b"%PDF-1.7\n" + b"northwind invoice draft" * 10
 YES_NO = [{"key": "yes", "label": "Yes"}, {"key": "no", "label": "No"}]
-TELEGRAM = hub_api.Clearance("customer", "domestic-only", below=True)  # the clearance the Telegram channel holds
+TELEGRAM = hub_api.Clearance("customer", "domestic-only", below=True)
 N = tables.notifications
 D = tables.notification_deliveries
 OUTPUT_NOTICES = select(N.c.id, N.c.title, N.c.details, N.c.read_at).where(N.c.notice_kind == runs.OUTPUT_NOTICE)
@@ -60,8 +50,6 @@ def hub(client, github) -> dict:
 
 
 class Recording(notice_channels.Channel):
-    """A channel cleared as Telegram's is, which records what the hub's prepare gives it."""
-
     sent: list = []
 
     async def prepare(self, conn, notification):
@@ -79,7 +67,6 @@ def recording(monkeypatch):
 
 
 def local_run(client, hub, session: str = "0199a3c1-0000-7000-8000-00000000c001") -> tuple[int, str]:
-    """A local run of owner's session: (its id, the prefix its outputs and questions go to)."""
     registered = client.put(f"/v1/projects/{PROJECT}/local-runs/{session}", json=REGISTER, headers=hub["owner"])
     assert registered.status_code == 201, registered.text
     run_id = registered.json()["id"]
@@ -98,7 +85,6 @@ def output_notices_of(db) -> list[tuple]:
 
 
 def due_in(db, notification_id: int) -> list[float]:
-    """Seconds until each delivery of notification ``notification_id`` is due."""
     query = select(extract("epoch", D.c.next_at - func.now())).where(D.c.notification_id == notification_id)
     return [float(seconds) for (seconds,) in sql(db, query)]
 
@@ -109,7 +95,6 @@ def deliver(client, *, blobs=True) -> dict:
 
 
 def clear_hub_sink(db, level: str) -> None:
-    """The project's hub sink cleared for ``level`` in any location: internal is below Telegram's clearance."""
     sinks = tables.project_sinks
     sql(db, update(sinks).values(clearance={"level": level, "location": "any"}).where(sinks.c.kind == "hub"))
 
@@ -171,8 +156,6 @@ def test_a_worker_runs_files_in_its_outputs_directory_notify_its_owner(client, h
 
 
 def before_tiers(settings: dict) -> dict:
-    """The keys of the notification settings before the tiers and quiet hours came (tests/hub/test_push_tiers.py):
-    the same, with the same values."""
     return {key: settings[key] for key in ("notices", "hide_details")}
 
 
@@ -288,7 +271,7 @@ async def _channel_outputs(engine, notification):
 
 def test_a_restricted_projects_channel_gets_neither_files_nor_their_names(client, hub, hub_db, recording):
     add_channel(hub_db, OWNER, "recording")
-    clear_hub_sink(hub_db, "customer")  # at Telegram's level: restricted
+    clear_hub_sink(hub_db, "customer")
     _, prefix = local_run(client, hub)
     (shot,) = sent(client, prefix, hub["owner"], [(SHOT, item(SHOT, "northwind-contract.png", "image/png"))])["outputs"]
     ask_local(client, hub, prefix, [shot["id"]])

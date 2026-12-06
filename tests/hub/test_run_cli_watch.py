@@ -1,8 +1,3 @@
-"""``evo-agents hub run watch``: it wakes on a run's new state, a decision that opens or closes, and a plan's step that
-needs someone or was named, and on nothing else; it skips a look the hub could not answer for a moment, gives up
-after --for minutes with EXIT_NO_CHANGE, and exits at once when every run named has ended. Against a fake hub and a
-fake clock, without Postgres."""
-
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
@@ -18,9 +13,6 @@ PROJECT = "demo"
 
 
 class FakeHub:
-    """Answers each look from one of ``looks``, the next after each sleep: a dict of runs' states, open decisions and
-    plans' step statuses, or an exception to raise. The last look repeats."""
-
     url = "https://hub.example.org"
 
     def __init__(self, *looks):

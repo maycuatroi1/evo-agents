@@ -1,9 +1,3 @@
-"""The ledger S1 and the floor S3 on the hub (plan autonomy-levels, criterion a10): every decision of a hub gate writes
-the audit row ``autonomy.decided`` naming the run, its principal, its agent, the class, the mode and the result (K7 at
-a lease, K8 and K12 at the routes, a gate of ``autonomy_gates``, an act the worker's hook reports), once; the values the
-hub leased a run never reach the events it stores or the text of its agent's chat messages; a stop of autonomy ends the
-leases of the runs it cancels (test_autonomy_level_stop for the rest of the stop)."""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -57,7 +51,7 @@ def test_autonomy_level_ledger_of_k7_at_a_lease_names_run_principal_agent_class_
     pref(client, hub["owner"], K7="deny")
     run_id = plan_run(client, hub["owner"], worker := autonomy_worker(client, hub["owner"]))
     leased(client, worker, run_id)
-    leased(client, worker, run_id)  # the same decision again is written once
+    leased(client, worker, run_id)
     agent = agent_of(hub_db, run_id)
     ((target, login, _, by_token),) = audit_rows(hub_db, DECIDED)
     assert target.startswith(f"run:{run_id} principal={OWNER} agent={agent} K7 mode=deny result=withheld ")
@@ -68,7 +62,7 @@ def test_autonomy_level_ledger_of_k7_at_a_lease_names_run_principal_agent_class_
 def test_autonomy_level_ledger_of_k8_and_k12_at_the_routes_and_of_a_gate(client, hub, hub_db, as_run):
     agent = agent_of(hub_db, as_run)
     assert client.put("/v1/secrets/stripe", json=SECRET, headers=hub["owner"]).status_code == 403
-    assert client.get("/v1/secrets", headers=hub["owner"]).status_code == 200  # a read decides nothing
+    assert client.get("/v1/secrets", headers=hub["owner"]).status_code == 200
     head = f"run:{as_run} principal={OWNER} agent={agent}"
     assert decided(hub_db) == [f"{head} K8 mode=deny result=refused PUT /v1/secrets/{{name}}"]
 

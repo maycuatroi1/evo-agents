@@ -1,11 +1,3 @@
-"""The blob store: uploads through presigned PUTs to a fake S3 (moto, in this process), commits that read the bytes
-back and hash them, the size limit of each kind, the writer role, health with R2 down, retries, the cleanup of
-uploads nobody committed, and S3 credentials kept out of every log line. Also what bounds a commit's time on a store
-as slow to answer as R2: the calls it makes per upload, and the uploads all commits of a process work on at once,
-and a store the hub calls at an internal address while its presigned URLs name the public one.
-
-Each test gets a Postgres database and a bucket of its own; moto checks no signature (see ``tests.hub.s3``)."""
-
 import asyncio
 import hashlib
 import io
@@ -82,7 +74,6 @@ def hub(hub_db, tmp_path, s3):
 
 
 def member(db, project_id: int, login: str, role: str | None) -> dict:
-    """The Authorization header of ``login``, holding ``role`` on the project (no grant when None)."""
     token = live.insert_token(db, login)
     if role is not None:
         users, projects = tables.users, tables.projects
@@ -118,7 +109,6 @@ def ticket(hub, headers, project: str, data: bytes, kind: str = "kg-blob") -> di
 
 
 def upload(hub, headers, project: str, data: bytes, kind: str = "kg-blob") -> dict:
-    """Ask, PUT and commit one blob; the commit's answer."""
     found = ticket(hub, headers, project, data, kind)
     assert put_presigned(found["url"], data) == 200
     response = commit(hub, headers, project, found["upload_id"])
@@ -147,9 +137,6 @@ def head(s3, key: str) -> tuple:
     return found["ETag"], found["LastModified"], found["ContentLength"]
 
 
-# Uploads and commits
-
-
 def test_an_upload_through_a_presigned_put_then_commit_writes_exactly_one_blob_row(hub):
     alpha = live.add_project(hub.db, "alpha")
     writer = member(hub.db, alpha, "writer-1", "writer")
@@ -173,7 +160,7 @@ def test_an_upload_through_a_presigned_put_then_commit_writes_exactly_one_blob_r
     assert committed.json() == {"blobs": [{"sha256": sha(data), "size": len(data), "kind": "skill-bundle"}], "added": 1}
     assert blob_rows(hub.db) == [("alpha", sha(data), len(data), "skill-bundle", "writer-1", True)]
     assert hub.s3.get(blob_key(sha(data))) == data
-    assert hub.s3.keys("uploads/") == []  # the upload and its sealed copy are gone
+    assert hub.s3.keys("uploads/") == []
     assert pending(hub.db) == 0
     audit, projects = tables.audit, tables.projects
     filed = (
@@ -183,7 +170,7 @@ def test_an_upload_through_a_presigned_put_then_commit_writes_exactly_one_blob_r
     )
     assert live.sql(hub.db, filed) == [("blob.commit", "alpha", "alpha")]
 
-    again = commit(hub, writer, "alpha", found["upload_id"])  # an upload commits once
+    again = commit(hub, writer, "alpha", found["upload_id"])
     assert again.status_code == 422 and "unknown uploads" in again.json()["message"]
     assert len(blob_rows(hub.db)) == 1
 
@@ -196,7 +183,6 @@ def test_a_staged_object_unlike_its_declared_sha256_is_422_deleted_and_leaves_an
     upload(hub, alice, "alpha", good)
     before = head(hub.s3, blob_key(sha(good)))
 
-    # beta declares alpha's hash but PUTs other bytes of the same size
     forged = bytes(reversed(good))
     claimed = ticket(hub, bob, "beta", good)
     assert put_presigned(claimed["url"], forged) == 200
@@ -211,12 +197,11 @@ def test_a_staged_object_unlike_its_declared_sha256_is_422_deleted_and_leaves_an
             "problem": "the bytes uploaded do not have the declared SHA-256",
         }
     ]
-    assert hub.s3.keys("uploads/") == [] and pending(hub.db) == 0  # the staged object and its sealed copy are gone
+    assert hub.s3.keys("uploads/") == [] and pending(hub.db) == 0
     assert hub.s3.get(blob_key(sha(good))) == good and head(hub.s3, blob_key(sha(good))) == before
     assert hub.s3.get(blob_key(sha(forged))) is None
     assert [row[0] for row in blob_rows(hub.db)] == ["alpha"]
 
-    # One upload that does not match fails the whole commit: the good one is discarded with it.
     other = b"a blob of beta's own"
     tickets = ask(hub, bob, "beta", item(other), item(good)).json()["uploads"]
     by_hash = {t["sha256"]: t for t in tickets}
@@ -227,7 +212,6 @@ def test_a_staged_object_unlike_its_declared_sha256_is_422_deleted_and_leaves_an
     assert [row[0] for row in blob_rows(hub.db)] == ["alpha"]
     assert hub.s3.keys("uploads/") == [] and hub.s3.get(blob_key(sha(other))) is None
 
-    # Another size, or nothing uploaded at all, is refused the same way.
     short = ticket(hub, bob, "beta", good)
     put_presigned(short["url"], good[:10])
     problem = commit(hub, bob, "beta", short["upload_id"]).json()["detail"][0]["problem"]
@@ -238,7 +222,6 @@ def test_a_staged_object_unlike_its_declared_sha256_is_422_deleted_and_leaves_an
 
 
 def store_calls(store) -> list[str]:
-    """The S3 operations ``store`` sends from now on, by name, as botocore sends them (retries included)."""
     sent: list[str] = []
 
     def hook(event_name, **kwargs):
@@ -249,7 +232,6 @@ def store_calls(store) -> list[str]:
 
 
 def staged(hub, headers, project: str, blobs: list[bytes]) -> list[str]:
-    """Ask for uploads of ``blobs`` and PUT them; the upload ids, ready to commit."""
     asked = ask(hub, headers, project, *(item(data) for data in blobs))
     assert asked.status_code == 200, asked.text
     tickets = asked.json()["uploads"]
@@ -260,9 +242,6 @@ def staged(hub, headers, project: str, blobs: list[bytes]) -> list[str]:
 
 
 def test_a_commit_makes_three_store_calls_per_upload_and_one_delete(hub):
-    """On R2 every call took about 250 ms: a commit of 459 uploads at five calls each, 16 at a time, took 40 s in
-    production while the push waited 30. Now: copy to the sealed key, read it, copy it to the blob key, or for a blob
-    the hub records already ask whether its object is there instead of copying."""
     alpha, beta = live.add_project(hub.db, "alpha"), live.add_project(hub.db, "beta")
     alice = member(hub.db, alpha, "alice", "writer")
     bob = member(hub.db, beta, "bob", "writer")
@@ -274,7 +253,7 @@ def test_a_commit_makes_three_store_calls_per_upload_and_one_delete(hub):
     assert sorted(sent) == sorted(["CopyObject"] * 80 + ["GetObject"] * 40 + ["DeleteObjects"])
     assert all(hub.s3.get(blob_key(sha(data))) == data for data in blobs)
 
-    ids = staged(hub, bob, "beta", blobs[:10])  # beta must upload what alpha holds, and the hub checks it again
+    ids = staged(hub, bob, "beta", blobs[:10])
     sent.clear()
     assert commit(hub, bob, "beta", *ids).json()["added"] == 10
     assert sorted(sent) == sorted(["CopyObject"] * 10 + ["GetObject"] * 10 + ["HeadObject"] * 10 + ["DeleteObjects"])
@@ -282,8 +261,6 @@ def test_a_commit_makes_three_store_calls_per_upload_and_one_delete(hub):
 
 
 def test_commits_running_at_once_share_one_bound_on_the_uploads_they_work_on(hub):
-    """Each commit used to run 16 uploads at once, so three commits ran 48 against the store. The store's slots
-    (EVO_HUB_BLOB_CONCURRENCY, 32 by default) are shared by every commit of the process."""
     alpha = live.add_project(hub.db, "alpha")
     alice = member(hub.db, alpha, "alice", "writer")
     batches = [[f"commit {c} blob {i}\n".encode() for i in range(40)] for c in range(3)]
@@ -291,20 +268,17 @@ def test_commits_running_at_once_share_one_bound_on_the_uploads_they_work_on(hub
     lock = threading.Condition()
     calls = SimpleNamespace(now=0, peak=0)
 
-    def slow(**kwargs):  # every call takes a while, as on R2, and is counted while it does
+    def slow(**kwargs):
         with lock:
             calls.now += 1
             calls.peak = max(calls.peak, calls.now)
             lock.notify_all()
-            # Until more calls than one commit used to make run at once, each waits up to a second for the others: on
-            # a busy machine (pytest -n 4 on four CPUs) the commits' threads may start too far apart to overlap
-            # otherwise, and the peak would measure the scheduler instead of the bound.
             lock.wait_for(lambda: calls.peak > 16, timeout=1.0)
         time.sleep(0.03)
         with lock:
             calls.now -= 1
 
-    for operation in ("CopyObject", "GetObject", "HeadObject"):  # what an upload takes; the delete comes after
+    for operation in ("CopyObject", "GetObject", "HeadObject"):
         hub.store._s3.meta.events.register(f"before-send.s3.{operation}", slow)
     start = threading.Barrier(3)
     answers = []
@@ -320,7 +294,7 @@ def test_commits_running_at_once_share_one_bound_on_the_uploads_they_work_on(hub
         thread.join(60)
     assert [a.status_code for a in answers] == [200, 200, 200], [a.text for a in answers]
     assert sum(a.json()["added"] for a in answers) == 120
-    assert 16 < calls.peak <= 32, calls.peak  # parallel, within the shared bound
+    assert 16 < calls.peak <= 32, calls.peak
 
 
 def test_the_store_takes_its_bound_from_the_configuration(s3, hub_db, tmp_path):
@@ -363,8 +337,6 @@ def test_an_upload_larger_than_declared_is_refused_from_its_size_without_reading
 
 
 def test_bytes_put_again_after_the_check_never_reach_the_blob(hub):
-    """The URL works for 15 minutes; a second PUT between the check and the copy changes only the upload, since the
-    hub copies its sealed copy, which it hashed."""
     good, forged = b"checked bytes" * 10, b"swapped bytes" * 10
     upload_ = Upload(new_upload_id(), sha(good), len(good), "kg-blob")
     hub.s3.put(upload_key(upload_.upload_id), good)
@@ -395,7 +367,7 @@ def test_a_blob_only_another_project_holds_must_be_uploaded_and_checked_again(hu
     upload(hub, alice, "alpha", data)
 
     asked = ask(hub, bob, "beta", item(data))
-    assert asked.json()["present"] == [] and len(asked.json()["uploads"]) == 1  # knowing the hash is not enough
+    assert asked.json()["present"] == [] and len(asked.json()["uploads"]) == 1
     unsent = asked.json()["uploads"][0]
     refused = commit(hub, bob, "beta", unsent["upload_id"])
     assert refused.status_code == 422 and refused.json()["detail"][0]["problem"] == "nothing was uploaded"
@@ -411,7 +383,7 @@ def test_a_reader_asking_for_upload_urls_gets_403_and_nothing_is_issued(hub):
     alpha = live.add_project(hub.db, "alpha")
     reader = member(hub.db, alpha, "reader-1", "reader")
     stranger = member(hub.db, alpha, "stranger", None)
-    admin = member(hub.db, alpha, live.ADMIN, None)  # a hub admin without a grant manages, but pushes nothing
+    admin = member(hub.db, alpha, live.ADMIN, None)
     data = b"anything"
     refused = ask(hub, reader, "alpha", item(data))
     assert refused.status_code == 403 and refused.json()["error"] == "forbidden"
@@ -426,7 +398,7 @@ def test_a_reader_asking_for_upload_urls_gets_403_and_nothing_is_issued(hub):
     writer = member(hub.db, alpha, "writer-1", "writer")
     found = ticket(hub, writer, "alpha", data)
     put_presigned(found["url"], data)
-    assert commit(hub, reader, "alpha", found["upload_id"]).status_code == 403  # a reader commits nothing either
+    assert commit(hub, reader, "alpha", found["upload_id"]).status_code == 403
     assert blob_rows(hub.db) == [] and pending(hub.db) == 1
 
 
@@ -511,9 +483,6 @@ def test_presign_get_hands_out_a_short_lived_url_to_one_blob_and_no_route_reads_
     assert not any(path.startswith("/v1/blobs") and "get" in ops for path, ops in hub.app.openapi()["paths"].items())
 
 
-# R2 going away
-
-
 @pytest.mark.wall_clock
 def test_health_is_503_naming_r2_while_the_moto_server_is_stopped(hub):
     healthy = hub.client.get("/v1/health")
@@ -529,7 +498,7 @@ def test_health_is_503_naming_r2_while_the_moto_server_is_stopped(hub):
         "cache": "off",
         "broker": "off",
         "failed": [],
-        "reaper_last_pass_at": None,  # no job hub.recover_runs in a test database
+        "reaper_last_pass_at": None,
     }
     alpha = live.add_project(hub.db, "alpha")
     writer = member(hub.db, alpha, "writer-1", "writer")
@@ -553,15 +522,15 @@ def test_health_is_503_naming_r2_while_the_moto_server_is_stopped(hub):
         "cache": "off",
         "broker": "off",
         "failed": ["r2"],
-        "reaper_last_pass_at": None,  # no job hub.recover_runs in a test database
+        "reaper_last_pass_at": None,
     }
     assert hub.client.get("/v1/health/live").status_code == 200
     failed = commit(hub, writer, "alpha", found["upload_id"])
     assert failed.status_code == 503 and failed.json()["error"] == "unavailable"
     assert "try again" in failed.json()["message"]
-    assert pending(hub.db) == 1 and blob_rows(hub.db) == []  # the upload is kept for the retry
+    assert pending(hub.db) == 1 and blob_rows(hub.db) == []
 
-    hub.s3.start()  # same port, same objects
+    hub.s3.start()
     assert hub.client.get("/v1/health").json()["r2"] == "ok"
     retried = commit(hub, writer, "alpha", found["upload_id"])
     assert retried.status_code == 200, retried.text
@@ -591,7 +560,6 @@ class _Raw:
 
 
 def slow_down(attempts: list, failures: int):
-    """A botocore before-send hook answering the first ``failures`` attempts with 503 SlowDown."""
 
     def hook(request, **kwargs):
         attempts.append(time.monotonic())
@@ -609,7 +577,7 @@ def test_transient_errors_are_retried_with_backoff_and_then_fail_loudly(s3):
     attempts: list = []
     store._s3.meta.events.register("before-send.s3.HeadObject", slow_down(attempts, failures=2))
     assert store.size("some/key") == 5
-    assert len(attempts) == 3  # two 503s, then the answer
+    assert len(attempts) == 3
 
     attempts.clear()
     store = BlobStore(s3.endpoint, s3.bucket, s3.access_key_id, s3.secret_access_key, attempts=3)
@@ -646,16 +614,13 @@ def test_a_body_cut_off_while_reading_is_read_again(s3, monkeypatch):
     assert store.hash("some/key", len(data)) == (sha(data), len(data))
     assert len(reads) == 2
 
-    reads.clear()  # fetch writes the bytes it hashes: the cut-off first read is not left in the sink
+    reads.clear()
     sink = io.BytesIO()
     assert store.fetch("some/key", sink, len(data)) == (sha(data), len(data))
     assert sink.getvalue() == data and len(reads) == 2
-    larger = store.fetch("some/key", sink, 100)  # over the limit: the size says so, the sink keeps no more
+    larger = store.fetch("some/key", sink, 100)
     assert larger is not None and larger[1] > 100 and len(sink.getvalue()) <= 100
     assert store.fetch("no/such/key", io.BytesIO(), 100) is None
-
-
-# Cleanup
 
 
 def test_uploads_left_for_a_day_are_removed_with_their_rows(hub, tmp_path):
@@ -678,17 +643,12 @@ def test_uploads_left_for_a_day_are_removed_with_their_rows(hub, tmp_path):
         finally:
             await pool.close()
 
-    # Now: the row a day old goes; every object is younger than a day and stays.
     assert asyncio.run(clean(datetime.now(UTC))) == {"objects": 0, "rows": 1}
     assert live.sql(hub.db, select(cast(uploads.c.upload_id, Text))) == [(fresh["upload_id"],)]
     assert len(hub.s3.keys("uploads/")) == 2
-    # A day later: everything under uploads/ goes, and the blob stays.
     assert asyncio.run(clean(datetime.now(UTC) + timedelta(hours=25))) == {"objects": 2, "rows": 1}
     assert hub.s3.keys("uploads/") == [] and pending(hub.db) == 0
     assert hub.s3.keys() == [blob_key(sha(kept))]
-
-
-# Credentials and configuration
 
 
 def test_the_blob_store_takes_all_four_variables_or_none(s3):
@@ -712,9 +672,7 @@ def test_the_blob_store_takes_all_four_variables_or_none(s3):
 
 
 def test_the_hub_calls_the_store_at_its_internal_endpoint_and_presigns_for_the_public_one(s3, tmp_path):
-    """EVO_HUB_S3_INTERNAL_ENDPOINT: the hub's own reads, writes and health probe go there, so a graph larger than
-    what a proxy in front of the public address takes is written whole; clients get URLs signed for the public one."""
-    public = "https://blob.example.invalid"  # nothing answers there: any call of the hub to it would fail
+    public = "https://blob.example.invalid"
     dsn = {"EVO_HUB_DSN": "postgresql://hub@db/hub"}
     config = load_config({**dsn, **s3.env(), "EVO_HUB_S3_ENDPOINT": public, S3_INTERNAL_ENDPOINT: s3.endpoint + "/"})
     assert (config.s3_endpoint, config.s3_internal_endpoint) == (public, s3.endpoint)
@@ -732,11 +690,11 @@ def test_the_hub_calls_the_store_at_its_internal_endpoint_and_presigns_for_the_p
         for url in (store.presign_put(new_upload_id(), 3), store.presign_get(sha(data))):
             parts = urlsplit(url)
             assert f"{parts.scheme}://{parts.netloc}" == public
-            assert "host" in parse_qs(parts.query)["X-Amz-SignedHeaders"][0].split(";")  # SigV4 signs that host
+            assert "host" in parse_qs(parts.query)["X-Amz-SignedHeaders"][0].split(";")
     finally:
         store.close()
 
-    plain = BlobStore.from_config(load_config({**dsn, **s3.env(), S3_INTERNAL_ENDPOINT: ""}))  # compose's empty value
+    plain = BlobStore.from_config(load_config({**dsn, **s3.env(), S3_INTERNAL_ENDPOINT: ""}))
     assert plain.internal_endpoint == plain.endpoint == s3.endpoint and plain._signer is plain._s3
     assert urlsplit(plain.presign_get(sha(b"x"))).netloc == urlsplit(s3.endpoint).netloc
     plain.close()
@@ -751,7 +709,7 @@ def test_the_hub_calls_the_store_at_its_internal_endpoint_and_presigns_for_the_p
 
 
 def test_the_log_filter_masks_presigned_urls_and_botocore_debug_lines(s3):
-    config = load_config({"EVO_HUB_DSN": "postgresql://hub@db/hub", **s3.env()})  # registers the key pair
+    config = load_config({"EVO_HUB_DSN": "postgresql://hub@db/hub", **s3.env()})
     store = BlobStore.from_config(config)
     url = store.presign_put(new_upload_id(), 3)
     signature = parse_qs(urlsplit(url).query)["X-Amz-Signature"][0]
@@ -766,7 +724,7 @@ def test_the_log_filter_masks_presigned_urls_and_botocore_debug_lines(s3):
     botocore = logging.getLogger("botocore")
     level = botocore.level
     botocore.addHandler(handler)
-    botocore.setLevel(logging.DEBUG)  # the hub keeps botocore at WARNING; at DEBUG it logs every request header
+    botocore.setLevel(logging.DEBUG)
     try:
         store.size("missing/key")
         s3.put("some/key", b"x")
@@ -775,11 +733,11 @@ def test_the_log_filter_masks_presigned_urls_and_botocore_debug_lines(s3):
         botocore.removeHandler(handler)
         botocore.setLevel(level)
     text = stream.getvalue()
-    assert "Authorization" in text  # botocore did log the signed headers
+    assert "Authorization" in text
     pg.log_lines(text)
     for secret in (s3.secret_access_key, s3.access_key_id):
         assert secret not in text
-    assert not re.search(r"Signature[=:]\s*[0-9a-f]{64}", text)  # header signatures, botocore.auth's included
+    assert not re.search(r"Signature[=:]\s*[0-9a-f]{64}", text)
 
 
 def http(method: str, url: str, token: str | None = None, body: dict | None = None) -> tuple[int, dict]:
@@ -824,9 +782,6 @@ def test_hub_serve_logs_neither_the_s3_key_pair_nor_a_presigned_url(hub_db, tmp_
     assert "health check failed: blob store unavailable" in messages
 
 
-# Schema
-
-
 @pytest.mark.parametrize(
     "values, error",
     [
@@ -847,5 +802,5 @@ def test_the_blobs_table_refuses_bad_rows(hub_db, values, error):
         with pytest.raises(error):
             project_id = project + values.get("project_after", 0)
             conn.execute(insert(blobs).values(project_id=project_id, **row, created_by=None))
-        with pytest.raises(errors.ForeignKeyViolation):  # a project holding blobs is not deleted by accident
+        with pytest.raises(errors.ForeignKeyViolation):
             conn.execute(delete(projects).where(projects.c.id == project))

@@ -1,10 +1,3 @@
-"""K7 at the lease (``evo_agents.hub.server.autonomy.service.lease``), as criterion a6 of plan autonomy-levels names it: a run is
-leased only the credentials K7 of its principal allows, the runtime's sign-in aside. Under deny a GitHub token that reads
-for each repo alone and no git or env secret; under auto:run_branch a token that writes only for a repo whose ruleset
-keeps the App off its default branch, a token that reads elsewhere, and a git secret only for an origin whose default
-branch forbids a push; under auto:test_secrets the env secrets labelled test too. Each withholding writes the audit row
-``autonomy.refused`` naming the class, the mode and the source; a run at A5 is leased as before."""
-
 from __future__ import annotations
 
 import pytest
@@ -53,8 +46,6 @@ def pref(client, headers, **classes) -> None:
 
 
 def autonomy_worker(client, headers) -> dict:
-    """A worker of ``headers`` whose daemon says ``autonomy``, so it may claim a restricted run: a node of the pool of
-    the project's default agent, which has an account pool (``claimable``), so its runs are dispatched and claimed."""
     claimable(client)
     worker = worker_of(client, headers, "mac-mini")
     body = {"runtimes": worker["runtimes"], "checkouts": worker["checkouts"], "free_slots": 1, "features": FEATURES}
@@ -63,8 +54,6 @@ def autonomy_worker(client, headers) -> dict:
 
 
 def github_repos(github) -> None:
-    """evo-agents of MINE behind a ruleset no App may bypass; lumen-identity of THEIRS behind none. The workers' App is
-    installed on both, and the owner may push to both."""
     install(github, "evo-agents")
     github.add_repo(MINE, "evo-agents", rulesets=[dict(KEEPS_OFF)])
     github.install(THEIRS, "lumen-identity")
@@ -80,7 +69,7 @@ def secrets_of(client, hub) -> dict:
         "kb": sample("glpat-"),
     }
     env_secret(client, hub["owner"], "claude-oauth", "CLAUDE_CODE_OAUTH_TOKEN", values["claude"])
-    account_pool(client, "claude-oauth")  # the runtime's sign-in comes from the account pool of the run's agent
+    account_pool(client, "claude-oauth")
     env_secret(client, hub["owner"], "stripe", "STRIPE_API_KEY", values["stripe"])
     env_secret(client, hub["owner"], "stripe-test", "STRIPE_TEST_KEY", values["stripe-test"], environment="test")
     git_secret(client, hub["owner"], "gitlab-kb", GITLAB_KB, values["kb"])
@@ -115,7 +104,7 @@ def test_autonomy_level_lease_under_deny_gives_tokens_that_read_and_no_secret_bu
     for owner, name in ((MINE, "evo-agents"), (THEIRS, "lumen-identity")):
         token = leases[f"github-app:{owner}"]
         assert permissions(github, token)["contents"] == "read"
-        assert token["url_prefix"] == f"https://github.com/{owner}/{name}"  # that repo alone
+        assert token["url_prefix"] == f"https://github.com/{owner}/{name}"
     assert values["stripe"] not in str(answer) and values["kb"] not in str(answer)
     reason = missing(answer)["lumen-kb-docs"][1]
     assert "K7 (use a credential that writes or reaches a real environment) is deny" in reason
@@ -140,7 +129,6 @@ def test_autonomy_level_lease_under_run_branch_writes_only_where_a_ruleset_keeps
     assert permissions(github, mine)["contents"] == "write" and mine["url_prefix"] == f"https://github.com/{MINE}"
     assert permissions(github, theirs)["contents"] == "read"
     assert theirs["url_prefix"] == f"https://github.com/{THEIRS}/lumen-identity"
-    # a GitLab origin whose default branch the hub cannot see forbids a push gets no git secret, with the reason
     reason = missing(answer)["lumen-kb-docs"][1]
     assert "no forge secret on GitLab" in reason and "K7 (" in reason and "auto:run_branch" in reason
     assert values["kb"] not in str(answer) and values["stripe-test"] not in str(answer)

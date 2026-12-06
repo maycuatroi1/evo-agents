@@ -1,7 +1,3 @@
-"""A run's model chosen by its difficulty on the hub (plan super-board-parity-2, criterion a6): the project's policy
-section ``routing``, the claim that carries it to the worker, and the state reports that record what the routing did
-and the model the runtime used. The worker's side is in ``tests/worker/test_model_router.py``."""
-
 from __future__ import annotations
 
 import pytest
@@ -32,7 +28,6 @@ ROUTED = {"scorer": "haiku", "difficulty": "hard", "scored": True, "model": "cla
 
 
 def put_policy(client, hub, policy: dict) -> None:
-    """Owner, made an admin of the project, writes ``policy`` as its next revision."""
     grant = {"role": "admin", "max_level": "internal"}
     response = client.put(f"/v1/admin/projects/{PROJECT}/grants/{OWNER}", json=grant, headers=hub["admin"])
     assert response.status_code == 200, response.text
@@ -70,12 +65,10 @@ def test_model_router_claim_carries_the_ladder_only_while_routing_is_on(client, 
     routed = dispatched(client, hub["owner"], [2])[0]
     spec = claim(client, worker)
     assert (spec["id"], spec["model"]) == (routed["id"], None)
-    # the hub rated the run (a prescribed step: hard) and every rung of the claim is the model it chose
     assert spec["routing"]["ladder"] == dict.fromkeys(LADDER, LADDER["hard"])
     assert (spec["routing"]["difficulty"], spec["routing"]["source"]) == ("hard", "rule")
     moved(client, worker, routed["id"], "cancelled")
 
-    # a run the dispatch pinned to a model is not rated
     pinned = dispatched(client, hub["owner"], [2], runtime="claude-code", model="claude-opus-4-1")[0]
     spec = claim(client, worker)
     assert (spec["id"], spec["model"], spec["routing"]) == (pinned["id"], "claude-opus-4-1", None)
@@ -95,7 +88,6 @@ def test_model_router_reports_record_the_difficulty_its_cost_and_the_model_used(
     assert (shown["model_used"], shown["routing"]) == ("claude-opus-5-5", kept)
     assert shown["model"] is None, "the run keeps what the dispatch asked; the routing's choice is in routing"
 
-    # a report without them keeps what an earlier one said; the final one may name the model again
     moved(client, worker, run["id"], "failed", error="it stopped", model_used="claude-opus-5-5-20261001")
     assert of_run(hub_db, run["id"], "model_used", "routing") == [("claude-opus-5-5-20261001", kept)]
 

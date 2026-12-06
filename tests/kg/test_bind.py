@@ -28,14 +28,12 @@ from tests.kg.projects import write
 
 @pytest.fixture(autouse=True)
 def isolated(monkeypatch):
-    # Neither the developer's environment nor the machine's harness registries may leak in.
     monkeypatch.delenv("EVO_KG_PROJECT", raising=False)
     monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
     monkeypatch.setattr("evo_agents.harness.REGISTRY_PATHS", ())
 
 
 def harness(base: Path, home: Path, name: str, repos: tuple[str, ...] = ()):
-    """A minimal harness <base>/<name>-harness whose repos are sibling directories of it."""
     root = base / f"{name}-harness"
     listed = "".join(f"  - name: {r}\n    path: {r}\n" for r in repos) or "  []\n"
     write(root / "harness.yaml", f"name: {name}\nknowledge_file: knowledge.yaml\nrepos:\n{listed}")
@@ -48,7 +46,6 @@ def harness(base: Path, home: Path, name: str, repos: tuple[str, ...] = ()):
 
 
 def shared_pair(tmp_path, home):
-    """Two projects that both list the repo `shared`, so the index alone is ambiguous there."""
     alpha = harness(tmp_path, home, "alpha", ("shared", "only-alpha"))
     beta = harness(tmp_path, home, "beta", ("shared",))
     return alpha, beta, (tmp_path / "shared").resolve()
@@ -67,7 +64,6 @@ def test_bind_settles_a_directory_shared_by_several_projects(tmp_path, kg_env):
     assert bind(shared, "beta").name == "beta"
     assert resolve_project(directory=deep).name == "beta"
     assert resolve_project(directory=shared).name == "beta"
-    # Bindings live in their own file; the index remember() writes is untouched.
     assert (kg_env / "projects.json").read_text() == index_before
     assert set(read_index(kg_env)) == {"alpha", "beta"}
     assert read_bindings(kg_env) == {str(shared): {"project": "beta", "harness_root": str(beta.harness.root)}}
@@ -80,7 +76,6 @@ def test_bind_order_flag_env_binding_harness_index(tmp_path, kg_env, monkeypatch
     inside_alpha = alpha.harness.root / "docs"
     inside_alpha.mkdir()
     repo = (tmp_path / "only-alpha").resolve()
-    # Without a binding the harness and the index decide.
     assert resolve_project(directory=inside_alpha).name == "alpha"
     assert resolve_project(directory=repo).name == "alpha"
 
@@ -103,7 +98,7 @@ def test_bind_nearest_bound_ancestor_wins(tmp_path, kg_env):
     (inner / "src").mkdir(parents=True)
     (outer / "other").mkdir()
     bind(outer, "alpha")
-    bind(inner, str(beta.harness.root))  # a harness path names a project too
+    bind(inner, str(beta.harness.root))
     assert resolve_project(directory=inner / "src").name == "beta"
     assert resolve_project(directory=inner).name == "beta"
     assert resolve_project(directory=outer / "client").name == "alpha"
@@ -121,7 +116,6 @@ def test_bind_refuses_a_project_that_does_not_resolve(tmp_path, kg_env):
     with pytest.raises(ProjectError, match="unknown project 'nope'"):
         bind(loose, "nope")
     assert not (kg_env / "bound.json").exists()
-    # Without a name it pins what the directory resolves to now, so an unknown directory is refused too.
     with pytest.raises(ProjectError, match="no project contains"):
         bind(loose)
     assert not (kg_env / "bound.json").exists()
@@ -155,7 +149,7 @@ def test_bind_cli_binds_lists_and_removes(tmp_path, kg_env, monkeypatch, capsys)
     alpha, beta, shared = shared_pair(tmp_path, kg_env)
     monkeypatch.chdir(shared)
 
-    assert main(["kg", "bind"]) == 2  # ambiguous here, and no name given
+    assert main(["kg", "bind"]) == 2
     assert "evo-agents kg bind" in capsys.readouterr().err
     assert main(["kg", "bind", "--project", "nope"]) == 2
     assert "unknown project 'nope'" in capsys.readouterr().err
@@ -168,7 +162,7 @@ def test_bind_cli_binds_lists_and_removes(tmp_path, kg_env, monkeypatch, capsys)
     assert main(["kg", "bind", "--project", "beta", "--json", str(elsewhere)]) == 0
     assert json.loads(capsys.readouterr().out)["project"] == "beta"
     hub = sign_in(monkeypatch, alpha, beta)
-    main(["kg", "status", "--json"])  # other commands now resolve from the cwd
+    main(["kg", "status", "--json"])
     assert hub.asked == [("POST", "/v1/kg/alpha/tools/kg_status")]
     capsys.readouterr()
 
@@ -216,8 +210,6 @@ for _ in range(int(sys.argv[3])):
 
 
 def test_remember_from_processes_at_once_loses_no_project(tmp_path, kg_env):
-    # `kg bench run --jobs` builds several projects in one kg home at once: on Windows a reader's open handle made the
-    # replace of projects.json fail (WinError 5), and anywhere two read-change-writes could drop each other's entry.
     names = [f"p{i}" for i in range(4)]
     roots = [harness(tmp_path, tmp_path / "scratch-home", name).harness.root for name in names]
     procs = [

@@ -1,7 +1,3 @@
-"""The broad test runs a plan run's hook refuses (``evo_agents.worker.guards.test_runs``), from the commands of runs #1642
-and #1675 of evo-agents, which spent most of their time in tests the Judge and the release CI run again, and the checks
-of a whole JavaScript workspace it refuses (``evo_agents.worker.guards.workspace_checks``)."""
-
 from __future__ import annotations
 
 import asyncio
@@ -17,14 +13,12 @@ from evo_agents.worker.guards.command_classes import without_heredocs
 from evo_agents.worker.guards.waits import WaitGuard
 
 WT = "/home/evo/.evo/worker-evo-agents/worktrees/evo-agents-1642/evo-agents"
-HUB_FILES = " ".join(f"tests/hub/test_kg_{name}.py" for name in "abcdefghijk")  # 11 files
+HUB_FILES = " ".join(f"tests/hub/test_kg_{name}.py" for name in "abcdefghijk")
 REFUSED = [
-    # run #1675: the whole suite against a fresh Postgres, killed at its timeout after 28 minutes
     "docker run -d --name evo1675-pg -e POSTGRES_PASSWORD=test -p 55675:5432 postgres:16 >/dev/null && sleep 1; "
     f"cd {WT} && EVO_HUB_TEST_DSN=postgresql://postgres:test@localhost:55675/postgres timeout 1700 python -m pytest "
     "-q -n auto -x -p no:randomly 2>&1 | tail -25",
     "export EVO_HUB_TEST_DSN=x; timeout 580 python -m pytest -q -n auto --ignore=tests/hub 2>&1 | tail -8",
-    # run #1642: a directory, and a selection of 19 hub files under a 25-minute timeout
     "timeout 1200 python -m pytest -q -n auto tests/kg 2>&1 | tail -8",
     f"timeout 1500 python -m pytest -q -n 8 -p no:cacheprovider {HUB_FILES} > /tmp/pg1642.log 2>&1",
     f"python -m pytest -q {HUB_FILES}",
@@ -74,9 +68,6 @@ def test_the_plan_runs_prompt_names_the_same_limits():
     assert f"a `timeout` of at most {broad_tests.MAX_SECONDS} s" in rule
 
 
-# The checks of a whole JavaScript workspace (``evo_agents.worker.guards.workspace_checks``), from two plan runs on a worker of
-# 14 GB that started `pnpm check` in the background and stalled every run of the machine for close to an hour; the
-# workspace has the shape of theirs: `check` calls `typecheck`, which runs turbo in every package.
 ROOT_SCRIPTS = {
     "boundaries": "node tools/boundaries.mjs",
     "check": "pnpm boundaries && pnpm lint && pnpm typecheck && pnpm test",
@@ -87,7 +78,6 @@ ROOT_SCRIPTS = {
     "build:ts": "tsc -b",
 }
 WORKSPACE_REFUSED = [
-    # the command of the second run, started with run_in_background
     "pnpm install --frozen-lockfile > ../.evo-run/logs/check.log 2>&1 && pnpm check >> ../.evo-run/logs/check.log "
     '2>&1; echo "exit $?" >> ../.evo-run/logs/check.log',
     "timeout 3000 pnpm check 2>&1 | tail -30",
@@ -127,7 +117,6 @@ WORKSPACE_ALLOWED = [
     "yarn workspace @lumen/eval typecheck",
     "git commit -qm 'leave pnpm check to CI'",
     "evo-agents worker step 3 verify --repo lumen --verify 'pnpm check'",
-    # a pull request's body in a heredoc is text: the plan run's hook refused one that named a pytest run
     "cat > /tmp/pr-body.md <<'EOF'\n- `uv run pytest tests/test_library_import.py tests/test_overlays.py`: 75 passed.\n"
     "pnpm check\nturbo run typecheck\nEOF\ngh pr create --body-file /tmp/pr-body.md",
 ]
@@ -160,7 +149,7 @@ def test_a_script_is_read_where_the_command_runs(workspace):
     package = workspace / "packages" / "eval"
     assert broad_checks.whole_workspace("pnpm typecheck", package) is None
     assert broad_checks.whole_workspace("pnpm -w check", package) is not None
-    assert broad_checks.whole_workspace("pnpm check", None) is None  # no directory: nothing to read
+    assert broad_checks.whole_workspace("pnpm check", None) is None
     found = broad_checks.whole_workspace("pnpm check", workspace)
     assert "script check runs pnpm typecheck" in found and "turbo run typecheck" in found
 

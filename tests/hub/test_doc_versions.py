@@ -1,10 +1,3 @@
-"""The versions of a document in a chat and in a run (plan chat-doc-tracked-changes, step 1, criterion a6): the hub
-lists every file of one name, by the last part of its name without case, that the messages of a chat carry (threads
-included) or that a run took in its inbox and wrote, oldest first, each with its source, its sender and the URL of its
-bytes; to a member of the chat who clears the label of the message, or a reader of the run; nobody else. The people,
-projects and files are fictional, as in ``tests.hub.test_chat_runs``, whose world this reuses.
-"""
-
 from __future__ import annotations
 
 from dataclasses import replace
@@ -27,8 +20,8 @@ from tests.hub.test_run_outputs import item
 from tests.hub.test_run_outputs import sent as outputs_sent
 from tests.hub.test_runs import moved
 
-app_key = credentials_api.app_key  # a fixture
-__all__ = ["hub"]  # a fixture of test_chat_runs, on this module's client
+app_key = credentials_api.app_key
+__all__ = ["hub"]
 
 FIRST = b"# Requirements\n\nThe app sends one mail a day.\n"
 SECOND = b"# Requirements\n\nThe app sends one mail a week.\n"
@@ -40,7 +33,7 @@ OTHER_DOC = b"# Something else\n"
 def client(hub_db, tmp_path, github, app_key, s3):  # noqa: F811
     config = replace(credentials_api.hub_config(hub_db, tmp_path, github, app_key), **s3.config())
     with TestClient(create_app(config), base_url="https://hub.test") as client:
-        client.db = hub_db  # the hub of test_chat_runs gives its agents an account pool
+        client.db = hub_db
         yield client
 
 
@@ -123,7 +116,6 @@ def test_doc_versions_of_a_chat_list_the_attached_file_and_the_agents_outputs_of
 
 
 def started_from(client, hub, worker: dict) -> dict:
-    """The run the owner's last mention of @reviewer made, claimed by ``worker`` and running."""
     spec = claim(client, worker)
     assert spec is not None and spec["kind"] == "chat", spec
     moved(client, worker, spec["id"], "running", session_id="sess-1")
@@ -136,7 +128,6 @@ def test_doc_versions_of_a_chat_leave_out_the_messages_whose_label_the_reader_do
     inner = uploaded(client, hub["owner"], target, "plan.md", FIRST, media_type="text/markdown")
     before = to_chat(client, hub["owner"], chat["id"], "internal draft", [inner["id"]])
     assert before.status_code == 201 and before.json()["label"], before.text
-    # with no agent the chat holds no project's work, and someone without a grant may join it
     assert client.delete(f"{target}/agents/reviewer", headers=hub["owner"]).status_code == 204
     assert client.put(f"{target}/people/{STRANGER}", headers=hub["owner"]).status_code == 200
     outer = uploaded(client, hub["owner"], target, "PLAN.md", SECOND, media_type="text/markdown")
@@ -191,8 +182,6 @@ def test_doc_versions_of_a_run_list_its_messages_files_and_its_outputs_to_its_re
 
 
 def test_doc_versions_of_a_chat_run_leave_the_files_of_its_opening_message_to_the_chats_list(client, hub):
-    """The run's bytes route serves the files of its inbox alone, so the run's list names those; the files of the
-    chat message that opened a chat run are versions of the chat's list, served by the chat's route."""
     worker = chat_worker(client, hub["owner"], "studio")
     chat = created(client, hub["owner"], people=[OTHER])
     first = uploaded(client, hub["owner"], f"/v1/chats/{chat['id']}", "brief.md", FIRST, media_type="text/markdown")

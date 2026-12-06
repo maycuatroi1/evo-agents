@@ -1,14 +1,3 @@
-"""Shared workers narrowed to units of the org chart (``evo_agents.hub.server.workers.service.shares``), as criterion a5 of plan
-credential-sharing names them: schema 0107 and going back; the owner and a hub admin narrow a worker to a unit and
-take it back, each change audited worker.share or worker.unshare; a narrowed worker takes the runs of its owner and of
-a member whose live primary seat is in one of its units or below one, and no other member's, at claim, in the worker
-lists and in the candidates of a rerun; a shared worker with no unit keeps taking every writer's runs, and PATCH
-{"shared": ...} still turns sharing on and off; ``hub org worker list|share|unshare``. At claim, of the runs of no agent
-(ones from before agents) on a worker of no pool: a node of an agent's pool takes every run of its agent, whoever
-dispatched it, and a dispatch names no worker (``tests.hub.test_agent_pool_placement``).
-
-The parsing runs without Postgres; everything that needs the hub skips without EVO_HUB_TEST_DSN."""
-
 import pytest
 
 from evo_agents.hub.cli.org.workers import Unknown, find_worker, worker_line
@@ -42,9 +31,6 @@ if pg.DSN:
 KEYS = ["id", "worker", "owner", "shared", "units", "doctor_at", "doctor_high", "doctor_medium"]
 
 
-# Without a hub
-
-
 def test_worker_share_cli_commands_are_in_the_contract():
     printed = commands()
     for name in ("share", "unshare"):
@@ -73,9 +59,6 @@ def test_worker_share_cli_names_a_worker_by_name_or_owner_and_name():
     assert worker_line(rows[2]) == "bob/gpu  shared with every writer  (no doctor report)"
 
 
-# Against a hub
-
-
 def unit(client, hub, slug: str, parent: str = "root") -> None:
     body = {"slug": slug, "parent": parent, "kind": "team", "name": slug}
     response = client.post("/v1/org/units", json=body, headers=hub["admin"])
@@ -89,14 +72,12 @@ def seat(client, hub, slug: str, login: str | None = None) -> None:
 
 
 def doctor(client, worker: dict, *findings: dict) -> dict:
-    """The worker's daemon sends a doctor report with ``findings`` (none: a clean one)."""
     response = client.post("/v1/worker/doctor", json={"findings": list(findings)}, headers=worker["headers"])
     assert response.status_code == 200, response.text
     return response.json()
 
 
 def narrow(client, headers, worker: dict, slug: str, status: int = 200) -> dict:
-    """Narrow ``worker`` to unit ``slug``, after a clean doctor report of its daemon, which narrowing needs."""
     if status == 200:
         doctor(client, worker)
     response = client.put(f"/v1/org/workers/{worker['id']}/units/{slug}", headers=headers)
@@ -133,7 +114,7 @@ def test_worker_share_migration_adds_the_table_and_going_back_unshares_narrowed_
     assert not {row[0] for row in sql(hub_db, public)} & pg.WORKER_SHARE_TABLES
     w = tables.workers
     shared = dict(sql(hub_db, select(w.c.name, w.c.shared)))
-    assert shared == {"lab": False, "open": True}  # narrowed: never shared with every writer once the rows are gone
+    assert shared == {"lab": False, "open": True}
     assert migrate(hub_db.dsn).applied == ALL[ALL.index("0107") :]
     assert pg.WORKER_SHARE_TABLES <= {row[0] for row in sql(hub_db, public)}
 
@@ -148,7 +129,7 @@ def test_worker_share_access_owner_and_admin_narrow_and_take_back_each_audited(c
     assert list(made) == KEYS
     assert (made["worker"], made["owner"], made["shared"], made["units"]) == ("lab", OWNER, True, ["lab"])
     assert made["doctor_at"] is not None and (made["doctor_high"], made["doctor_medium"]) == (0, 0)
-    assert narrow(client, hub["owner"], lab, "lab")["units"] == ["lab"]  # already: nothing changes, nothing audited
+    assert narrow(client, hub["owner"], lab, "lab")["units"] == ["lab"]
     assert narrow(client, hub["admin"], lab, "ops")["units"] == ["lab", "ops"]
     for who, status in (("other", 404), ("reader", 404), ("stranger", 404)):
         narrow(client, hub[who], lab, "ops", status=status)
@@ -157,7 +138,7 @@ def test_worker_share_access_owner_and_admin_narrow_and_take_back_each_audited(c
     widen(client, hub["owner"], lab, "no-such-unit", status=404)
     assert widen(client, hub["owner"], lab, "lab")["units"] == ["ops"]
     last = widen(client, hub["admin"], lab, "ops")
-    assert (last["shared"], last["units"]) == (False, [])  # with its last unit, sharing ends
+    assert (last["shared"], last["units"]) == (False, [])
     widen(client, hub["owner"], lab, "ops", status=404)
     rows = [row[:3] for row in audit_rows(hub_db, "worker") if row[0] in ("worker.share", "worker.unshare")]
     assert rows == [
@@ -182,16 +163,16 @@ def test_worker_share_claim_takes_only_runs_of_members_seated_in_its_units(clien
     unit(client, hub, "bench", parent="lab")
     lab = add_worker(client, hub["owner"], "lab", slots=2, pool=None)
     narrow(client, hub["owner"], lab, "lab")
-    (theirs,) = dispatched(client, hub["other"], [4])  # someone-else is seated at the root only
+    (theirs,) = dispatched(client, hub["other"], [4])
     agentless(hub_db, theirs["id"])
     assert claim(client, lab) is None
     assert listed(client, hub["other"], lab) == []
     assert client.get(f"/v1/workers/{lab['id']}", headers=hub["other"]).status_code == 404
     (mine,) = dispatched(client, hub["owner"], [2])
     agentless(hub_db, mine["id"])
-    assert claim(client, lab)["id"] == mine["id"]  # its owner's runs, always
+    assert claim(client, lab)["id"] == mine["id"]
     moved(client, lab, mine["id"], "running", "failed", error="it stopped")
-    seat(client, hub, "bench")  # a primary seat below the unit the worker is narrowed to
+    seat(client, hub, "bench")
     assert listed(client, hub["other"], lab) == [lab["id"]]
     assert claim(client, lab)["id"] == theirs["id"]
 
@@ -201,7 +182,7 @@ def test_worker_share_rerun_candidates_follow_the_units(client, hub):
     unit(client, hub, "lab")
     unit(client, hub, "ops")
     seat(client, hub, "lab")
-    lab = add_worker(client, hub["owner"], "lab")  # a node of the pool of the project's default agent
+    lab = add_worker(client, hub["owner"], "lab")
     narrow(client, hub["owner"], lab, "lab")
     (run,) = dispatched(client, hub["other"], [4])
     assert claim(client, lab)["id"] == run["id"]
@@ -215,7 +196,7 @@ def test_worker_share_rerun_candidates_follow_the_units(client, hub):
 
     assert candidates() == ["lab"]
     narrow(client, hub["owner"], lab, "ops")
-    widen(client, hub["owner"], lab, "lab")  # still shared, now with ops alone
+    widen(client, hub["owner"], lab, "lab")
     assert candidates() == []
 
 
@@ -223,7 +204,7 @@ def test_worker_share_rerun_candidates_follow_the_units(client, hub):
 def test_shared_workers_without_a_unit_keep_every_writer_and_patch_shared_still_works(client, hub, hub_db):
     unit(client, hub, "lab")
     lab = add_worker(client, hub["owner"], "lab", slots=2, pool=None)
-    patch_shared(client, hub["owner"], lab, True)  # no unit: every writer of a project it serves
+    patch_shared(client, hub["owner"], lab, True)
     (first,) = dispatched(client, hub["other"], [4])
     agentless(hub_db, first["id"])
     assert claim(client, lab)["id"] == first["id"]
@@ -231,11 +212,11 @@ def test_shared_workers_without_a_unit_keep_every_writer_and_patch_shared_still_
     narrow(client, hub["owner"], lab, "lab")
     (second,) = dispatched(client, hub["other"], [5])
     agentless(hub_db, second["id"])
-    assert claim(client, lab) is None  # narrowed to lab, where someone-else holds no seat
+    assert claim(client, lab) is None
     patch_shared(client, hub["owner"], lab, False)
     rows = client.get("/v1/org/workers", headers=hub["owner"]).json()
-    assert [(row["shared"], row["units"]) for row in rows] == [(False, ["lab"])]  # the units stay
+    assert [(row["shared"], row["units"]) for row in rows] == [(False, ["lab"])]
     seat(client, hub, "lab")
-    assert claim(client, lab) is None  # not shared: the units take nobody in
+    assert claim(client, lab) is None
     patch_shared(client, hub["owner"], lab, True)
     assert claim(client, lab)["id"] == second["id"]

@@ -1,14 +1,3 @@
-"""The worker's hook of autonomy (plan autonomy-levels, criteria a8 and a9): the table of patterns that reads a Bash
-command into its classes (``evo_agents.worker.guards.command_classes``), one case for each pattern; the gate that acts on the
-mode of each class for the agent (deny refuses naming class, mode and source; ask refuses and names ``evo-agents worker
-ask --category``; notify lets through, records an event and asks the hub to tell the principal; auto lets through and
-records); the floor S2, a command of K9 only after a backup made within 24 hours, for every principal, A5 included;
-and the PreToolUse hook every claude-code run with a snapshot gets, beside the profile's.
-
-The hook is a second layer: a command wrapped in base64, kept in a script or run through ``eval`` gets past it, as the
-last tests show and ``docs/autonomy.md`` says.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -31,13 +20,9 @@ def classes(command: str) -> list[str]:
     return [hit.klass for hit in classify(command, WORKTREE, own_repos=OWN, default_branches=("trunk",))]
 
 
-# The table of patterns: one case each
-
-
 @pytest.mark.parametrize(
     ("command", "expected"),
     [
-        # K9: a forced push, the deletion of a remote branch
         ("git push --force origin feat/x", ["K9"]),
         ("git push -f origin feat/x", ["K9"]),
         ("git push --force-with-lease origin feat/x", ["K9"]),
@@ -45,19 +30,16 @@ def classes(command: str) -> list[str]:
         ("git push origin --delete feat/old", ["K9"]),
         ("git push origin :feat/old", ["K9"]),
         ("git -C app push -fu origin feat/x", ["K9"]),
-        # K9: DROP, TRUNCATE, DELETE without WHERE through an SQL client
         ('psql "$DATABASE_URL" -c "DROP TABLE users"', ["K9"]),
         ("mysql -e 'truncate table orders' shop", ["K9"]),
         ('psql -c "delete from sessions"', ["K9"]),
         ("sqlite3 app.db 'DELETE FROM jobs;'", ["K9"]),
         ("psql <<'SQL'\ndrop schema audit cascade;\nSQL", ["K9"]),
-        # K9: rm -rf outside the worktree
         ("rm -rf /var/lib/postgres", ["K9"]),
         ("rm -fr ../other-run", ["K9"]),
         ("sudo rm -r -f /srv/data", ["K9"]),
         ("rm --recursive --force ~/backups", ["K9"]),
         ('rm -rf "$DATA_DIR"', ["K9"]),
-        # K9: terraform destroy, kubectl delete, the recursive deletion of a bucket
         ("terraform destroy -auto-approve", ["K9"]),
         ("terraform apply -destroy", ["K9"]),
         ("kubectl delete namespace prod", ["K9"]),
@@ -66,32 +48,25 @@ def classes(command: str) -> list[str]:
         ("gsutil -m rm -r gs://acme-data", ["K9"]),
         ("gcloud storage rm --recursive gs://acme-data", ["K9"]),
         ("rclone purge remote:acme", ["K9"]),
-        # K5: gh pr merge, glab mr merge, a push to a default branch
         ("gh pr merge 12 --squash", ["K5"]),
         ("glab mr merge 4", ["K5"]),
         ("git push origin main", ["K5"]),
         ("git push origin HEAD:refs/heads/master", ["K5"]),
         ("git push origin feat/x:trunk", ["K5"]),
-        # K6: a push of a tag v*, gh release create
         ("git push origin v1.2.0", ["K6"]),
         ("git push origin refs/tags/v2.0.0", ["K6"]),
         ("git push --tags origin", ["K6"]),
         ("gh release create v1.2.0 --notes x", ["K6"]),
-        # K8: writes through evo-agents hub secret|account
         ("evo-agents hub secret set GITHUB_TOKEN --value-stdin", ["K8"]),
         ("evo-agents hub account add claude --name work", ["K8"]),
-        # K10: an issue or a pull request outside the run's repos
         ("gh issue create --repo other/lib --title Bug --body x", ["K10"]),
         ("gh pr create -R https://github.com/other/lib --fill", ["K10"]),
-        # K12: writes through evo-agents hub admin|policy|agent|org|autonomy
         ("evo-agents hub admin grant lena --role admin", ["K12"]),
         ("evo-agents hub policy set demo --mode auto", ["K12"]),
         ("evo-agents hub agent edit reviewer --allow tool=all", ["K12"]),
         ("python -m evo_agents hub org seat add ivan", ["K12"]),
         ("evo-agents hub autonomy pref --level A5", ["K12"]),
-        # several classes, each once, in the order the command reaches them
         ("git push --force origin main && gh release create v3", ["K9", "K5", "K6"]),
-        # bash -c: the script is read too
         ("bash -c 'git push --force origin feat/x'", ["K9"]),
         ('FOO=1 env BAR=2 sh -lc "kubectl delete pod web-1"', ["K9"]),
     ],
@@ -129,8 +104,6 @@ def test_autonomy_level_leaves_commands_of_no_class_alone(command):
 
 
 def test_autonomy_level_hook_is_a_second_layer_that_a_wrapped_command_gets_past():
-    """Base64 piped to a shell, a script written first and ``eval`` of a variable are not read: the hub's leases and
-    gates are the boundary, the hook only a second layer."""
     for command in (
         "echo Z2l0IHB1c2ggLS1mb3JjZSBvcmlnaW4gbWFpbgo= | base64 -d | sh",
         "printf 'git push --force origin main' > p.sh && sh p.sh",
@@ -138,9 +111,6 @@ def test_autonomy_level_hook_is_a_second_layer_that_a_wrapped_command_gets_past(
     ):
         assert classes(command) == [], command
     assert simple_commands("a && b; c | d\ne") == [["a"], ["b"], ["c"], ["d"], ["e"]]
-
-
-# The gate: what each mode does
 
 
 def modes(**given: str) -> dict:
@@ -245,12 +215,9 @@ def test_autonomy_level_auto_lets_through_and_records(tmp_path):
     assert check(gate(tmp_path, recorder, K5="deny"), "gh pr merge 1", tool="Read") is None, "Bash alone"
 
 
-# The floor S2: a backup made within 24 hours before K9, for every principal
-
-
 def test_autonomy_level_k9_needs_a_fresh_backup_even_at_a5(tmp_path):
     recorder = Recorder()
-    made = gate(tmp_path, recorder)  # every class auto: a principal at A5
+    made = gate(tmp_path, recorder)
     why = check(made, "psql -c 'DROP TABLE users'")
     assert "floor S2" in why and "make a backup first" in why and "evo-agents worker backup --target" in why
     old = datetime.now(UTC) - timedelta(hours=25)
@@ -270,9 +237,6 @@ def test_autonomy_level_deny_comes_before_the_backup_and_a_run_without_a_snapsho
     assert Gate.of(None, WORKTREE, tmp_path / "b.jsonl") is None
     assert Gate.of({"card": "x"}, WORKTREE, tmp_path / "b.jsonl") is None
     assert autonomy_hook.claude_hook(None) is None
-
-
-# The PreToolUse hook of a claude-code run
 
 
 def test_autonomy_level_claude_code_gets_the_hook_with_or_without_a_profile(tmp_path):
@@ -303,15 +267,12 @@ def test_autonomy_level_claude_code_gets_the_hook_with_or_without_a_profile(tmp_
     assert without.hooks is None, "a run without a snapshot launches as before"
 
 
-# The file floor (plan super-board-parity-1, step 2): every claude-code run, with a snapshot or without one.
-
-
 def floor_of(tmp_path, recorder: Recorder | None = None, config: Path | None = None) -> autonomy_hook.Floor:
     worktree = tmp_path / "worktrees" / "app-7"
-    (worktree / "api" / "src").mkdir(parents=True, exist_ok=True)  # a repo of a multi-repo plan, under the run's
+    (worktree / "api" / "src").mkdir(parents=True, exist_ok=True)
     env = {"CLAUDE_CONFIG_DIR": str(config)} if config else {}
     record = recorder.record if recorder else (lambda text, body: None)
-    temp = (tmp_path / "systmp",)  # pytest's tmp_path is itself under the system's temporary directory
+    temp = (tmp_path / "systmp",)
     return autonomy_hook.Floor.of(
         worktree, env, home=tmp_path / "home", temp=temp, record=record, run_id=7, agent="dev"
     )
@@ -343,12 +304,12 @@ def test_write_outside_leaves_the_run_temp_and_config_alone(tmp_path):
     recorder = Recorder()
     floor = floor_of(tmp_path, recorder, config=config)
     for path in (
-        "src/main.py",  # relative to the worktree
-        str(floor.worktree / "api" / "src" / "app.py"),  # a repo of a multi-repo plan
+        "src/main.py",
+        str(floor.worktree / "api" / "src" / "app.py"),
         str(floor.worktree / ".evo-run" / "result.json"),
         str(tmp_path / "systmp" / "scratch" / "notes.md"),
         str(config / "projects" / "x" / "memory" / "MEMORY.md"),
-        str(floor.worktree / ".env"),  # writing a secret file of the run is not reading one
+        str(floor.worktree / ".env"),
     ):
         assert floor.check("Write", {"file_path": path}) is None, path
     assert floor.check("NotebookEdit", {"notebook_path": "nb/a.ipynb"}) is None
@@ -425,10 +386,10 @@ def test_secret_file_read_or_copied_by_a_command_is_refused(tmp_path):
         assert floor.check("Bash", {"command": command}) is not None, command
     for command in (
         "cat .env.example",
-        "cp .env.example .env.local",  # .env.local does not exist yet: nothing secret is read
-        "python -m pytest -q",  # a program that reads .env itself
+        "cp .env.example .env.local",
+        "python -m pytest -q",
         "docker compose --env-file .env up -d",
-        "grep -rn id_rsa docs",  # a pattern, not a file
+        "grep -rn id_rsa docs",
         "ls -la",
     ):
         assert floor.check("Bash", {"command": command}) is None, command
@@ -497,10 +458,6 @@ def test_a_word_too_long_to_name_a_file_does_not_fail_the_floor(tmp_path):
     body = "x" * 400
     assert floor.check("Bash", {"command": f"gh pr create --body {body}"}) is None
     assert floor.check("Bash", {"command": f"cat {body}"}) is None
-
-
-# The environment dump (plan secrets-stay-out-of-transcripts, a3): a run that holds an env lease does not print its
-# whole environment.
 
 
 def dump_floor(tmp_path, leased=("NORTHWIND_API_KEY",)) -> autonomy_hook.Floor:

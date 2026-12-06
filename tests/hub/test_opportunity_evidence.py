@@ -1,13 +1,3 @@
-"""The evidence of an opportunity (plan opportunity-intake, criterion a2; ``evo_agents.hub.opportunities``,
-``evo_agents.hub.server.opportunity_evidence`` and ``evo_agents.hub.cli.opportunity``): a line is a problem's, with the
-8 signals of a problem and 7 more (wish, external_demand, window, reusable_asset, pull, intro, idle_capacity); the hub
-answers 422 for a personal label and for an excerpt over 300 characters; a writer adds and confirms, a reader reads, an
-outsider gets 404; ``opportunity show`` counts the lines and the independent sources; a problem's evidence keeps its 8
-signals. @builder's proposals of lines are ``tests.hub.test_builder``'s and the tool opportunity_evidence
-``tests.hub.test_mcp``'s.
-
-The model runs without Postgres; everything that needs the hub skips without EVO_HUB_TEST_DSN."""
-
 from __future__ import annotations
 
 import pytest
@@ -78,13 +68,13 @@ def test_opportunity_evidence_is_added_by_a_writer_confirmed_counted_and_read_by
     assert post("reader", LINE).status_code == 403
     for bad in ({**LINE, "label": "personal"}, {**LINE, "excerpt": "x" * 301}, {**LINE, "signal": "rumour"}):
         assert post("owner", bad).status_code == 422, bad
-    for signal in opportunities.SIGNALS:  # all fifteen are taken, each as another line
+    for signal in opportunities.SIGNALS:
         line = {**LINE, "signal": signal, "locator": signal}
         assert post("owner", line).status_code == 201, signal
     first = post("owner", LINE)
     assert first.status_code == 201, first.text
     assert (first.json()["code"], first.json()["opportunity"], first.json()["confirmed_by"]) == ("E-16", "O-1", None)
-    assert post("owner", LINE).status_code == 409  # the same line twice
+    assert post("owner", LINE).status_code == 409
     shown = hub.client.get(f"/v1/projects/{PROJECT}/opportunities/O-1", headers=hub.headers["reader"]).json()
     assert (shown["evidence_count"], shown["source_count"]) == (16, 1)
     assert_json_keys("hub opportunity show", shown)
@@ -101,7 +91,6 @@ def test_opportunity_evidence_is_added_by_a_writer_confirmed_counted_and_read_by
     assert outsider.status_code == 404
     rows = [row[1] for row in audit_rows(hub_db, "opportunity") if "evidence" in row[0]]
     assert len(rows) == 17 and all(LINE["excerpt"] not in row for row in rows)
-    # a problem's evidence keeps its 8 signals
     problem = {"statement": "Shelves run empty", "who": "shops", "when": "Thursday", "workaround": "they drive"}
     assert (
         hub.client.put(f"/v1/projects/{PROJECT}/problems/P-1", json=problem, headers=hub.headers["owner"]).status_code
@@ -139,7 +128,7 @@ def test_opportunity_evidence_from_the_command_line(hub_db, tmp_path, github, mo
             f"Opportunity O-1 of project {PROJECT} has no evidence.\n"
         )
         refused = run("owner", "evidence", "add", "O-1", *add, "--label", "personal")
-        assert refused.code == 1  # the hub answered 422
+        assert refused.code == 1
         assert run("reader", "evidence", "add", "O-1", *add, "--label", "internal").code == 1
         made = ok(run("owner", "evidence", "add", "O-1", *add, "--label", "internal", "--json"))
         assert_json_keys("hub opportunity evidence add", as_json(made))

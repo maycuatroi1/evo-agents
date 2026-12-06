@@ -1,7 +1,6 @@
 """growth, a core plugin of the tests with one rule of the Loop (extension point loop_rules): it makes a growth_idea
 work item, a job of its own, on a baseline of a canvas, on an event of its own and on the clock, and a growth_draft,
-a task of an agent type the project does not have. ``MODE`` steers what its handler answers.
-"""
+a task of an agent type the project does not have. ``MODE`` steers what its handler answers."""
 
 from __future__ import annotations
 
@@ -55,9 +54,9 @@ async def ideas(params, context):
         )
     if MODE.get("bad"):
         effects += [
-            {"effect": "work", "kind": "build", "key": "x"},  # a kind the rule did not declare
-            {"effect": "move", "item_id": MODE["bad"], "state": "done"},  # a work item that is not the plugin's
-            {"effect": "work", "kind": "growth_idea", "key": "g", "goal_id": 10**9},  # a goal that is not the project's
+            {"effect": "work", "kind": "build", "key": "x"},
+            {"effect": "move", "item_id": MODE["bad"], "state": "done"},
+            {"effect": "work", "kind": "growth_idea", "key": "g", "goal_id": 10**9},
         ]
     for item in params["items"]:
         if item["state"] == "running" and item["detail"].get("finish"):

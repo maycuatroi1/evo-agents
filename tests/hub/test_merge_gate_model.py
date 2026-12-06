@@ -1,6 +1,3 @@
-"""The rules of the merge queue's gate before merge (``evo_agents.hub.merge.gate``, plan gitlab-merge-queue, criterion
-a4), and who judges (``evo_agents.hub.curator.judges``): pure functions, no database. The repos and projects are fictional."""
-
 import json
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -28,9 +25,6 @@ def scope(**changes) -> merge_gate.Scope:
         "source": "plan",
     }
     return merge_gate.Scope(**{**given, **changes})
-
-
-# Scope
 
 
 def test_merge_gate_scope_takes_the_merge_requests_of_runs_and_labeled_ones():
@@ -70,11 +64,8 @@ def test_merge_gate_labeler_is_whoever_added_the_label_still_on():
         LabelEvent(5, "northwind-dev", "bug", "add"),
     ]
     assert merge_gate.labeler(events, "evo-merge") == 9
-    assert merge_gate.labeler(events[:2], "evo-merge") is None  # taken off again
+    assert merge_gate.labeler(events[:2], "evo-merge") is None
     assert merge_gate.labeler([], "evo-merge") is None
-
-
-# Gate 0
 
 
 def checked(**changes) -> list[str]:
@@ -102,9 +93,6 @@ def test_merge_gate_gate_0_needs_fast_forward_a_pipeline_and_a_branch_only_maint
     ]
 
 
-# Gate 1
-
-
 def test_merge_gate_gate_1_is_green_only_for_a_pipeline_that_passed_on_the_head():
     assert merge_gate.pipeline_state(HEAD, HEAD, "success", "Add the lumen report") == ("green", None)
     assert merge_gate.pipeline_state(HEAD, None, None, None) == ("pending", "no pipeline ran on its head yet")
@@ -117,9 +105,6 @@ def test_merge_gate_gate_1_is_green_only_for_a_pipeline_that_passed_on_the_head(
     )
     state, why = merge_gate.pipeline_state(HEAD, HEAD, "success", "Fix the report\n\n[skip ci]")
     assert state == "red" and "[skip ci]" in why
-
-
-# Gate 2
 
 
 def test_merge_gate_gate_2_holds_the_merge_request_to_its_plan_steps_repo_and_branch():
@@ -146,10 +131,10 @@ def test_merge_gate_a_plan_opens_its_merge_request_once_its_steps_in_the_repo_ar
     assert [step["id"] for step in merge_gate.steps_of(PLAN, "billing")] == [1]
     assert merge_gate.plan_branch(PLAN, "billing") == "plan/lumen"
     assert merge_gate.plan_ready(PLAN, "billing", "dev") is True
-    assert merge_gate.plan_ready(PLAN, "web", "dev") is False  # step 2 is pending
-    assert merge_gate.plan_ready(PLAN, "billing", "plan/lumen") is False  # its branch is the target
+    assert merge_gate.plan_ready(PLAN, "web", "dev") is False
+    assert merge_gate.plan_ready(PLAN, "billing", "plan/lumen") is False
     lone = {"repos": [{"repo": "billing", "branch": "b"}], "steps": [{"id": 1, "status": "done"}]}
-    assert merge_gate.plan_ready(lone, "billing", "dev") is True  # a step of a plan of one repo names none
+    assert merge_gate.plan_ready(lone, "billing", "dev") is True
     assert merge_gate.verify_of(PLAN, "billing") == ["pytest -q"]
     assert merge_gate.verify_of(PLAN, "web") == ["pnpm test"], "hack signs read the verify of every step"
     assert merge_gate.done_verify_of(PLAN, "billing") == ["pytest -q"]
@@ -165,9 +150,6 @@ def test_merge_gate_a_run_before_the_repo_went_auto_opens_nothing():
     assert merge_gate.auto_since(revisions, "billing") == now - timedelta(days=1)
     assert merge_gate.auto_since([(now, off), *revisions], "billing") is None
     assert merge_gate.auto_since([], "billing") is None
-
-
-# Gate 3 and the patch
 
 
 def gitlab_diff(path: str, diff: str, **flags) -> FileDiff:
@@ -202,16 +184,13 @@ def test_merge_gate_a_rebase_that_keeps_the_patch_keeps_its_fingerprint():
     assert merge_gate.patch_fingerprint(merge_gate.files_of([other])) != fingerprint
 
 
-# Gate 6
-
-
 def test_merge_gate_risk_is_high_for_risk_paths_the_tier_rules_and_what_the_graph_says_they_reach():
     assert merge_gate.risk_of("billing", ["src/report.py", "docs/report.md"]) == {"high": False, "reasons": []}
     found = merge_gate.risk_of("billing", ["db/migrations/0003_total.py"])
     assert found["high"] and "billing:db/migrations/0003_total.py is a risk path (**/migrations/**)" in found["reasons"]
     assert merge_gate.risk_of("billing", ["services/auth/token.py"])["high"]
     assert merge_gate.risk_of("billing", ["uv.lock"])["high"]
-    assert merge_gate.risk_of("billing", [".gitlab-ci.yml"])["high"]  # tier 3 path of the Curator's rules
+    assert merge_gate.risk_of("billing", [".gitlab-ci.yml"])["high"]
     policy = merge_gate.risk_of("billing", ["services/billing/charge.py"], risk_paths=["services/billing/**"])
     assert policy["high"] and "(services/billing/**)" in policy["reasons"][0]
     reached = merge_gate.risk_of("billing", ["src/report.py"], impacted=[("billing", "deploy/compose.yaml")])
@@ -224,9 +203,6 @@ def test_merge_gate_no_gate_caps_the_size_of_a_diff():
     paths = [f"src/report_{index}.py" for index in range(5000)]
     assert merge_gate.risk_of("billing", paths)["high"] is False
     assert "size" not in " ".join(merge_gate.GATES.values()) and "diff" not in " ".join(merge_gate.GATES.values())
-
-
-# The Judge
 
 
 VERDICT = {
@@ -284,8 +260,8 @@ def test_merge_gate_the_judge_is_claude_never_the_builders_model():
     assert judges.merge_judge_model(None, None, built=True) == ("sonnet", "a Claude model other than the Builder's")
     assert judges.merge_judge_model(None, "claude-sonnet-4-5", built=True)[0] == "opus"
     assert judges.merge_judge_model("haiku", "sonnet", built=True)[0] == "haiku"
-    assert judges.merge_judge_model("sonnet", "sonnet", built=True)[0] == "opus"  # the policy's is the Builder's
-    assert judges.merge_judge_model(None, None, built=False)[0] is None  # a person's: the runtime's default
+    assert judges.merge_judge_model("sonnet", "sonnet", built=True)[0] == "opus"
+    assert judges.merge_judge_model(None, None, built=False)[0] is None
     assert judges.merge_judge_model("sonnet", None, built=True, second=True)[0] == "opus"
     assert merge_gate.judges_merge_request({"role": "judge", "change_id": None})
     assert not merge_gate.judges_merge_request({"role": "judge", "change_id": 4})
@@ -320,7 +296,7 @@ def test_merge_gate_merge_decision_hands_a_gitlab_merge_request_to_the_queue_onl
     vars(facts).update(passed=False)
     assert judge.merge_decision(judge.MergeFacts(**vars(facts)))[0] == "open"
     vars(facts).update(passed=True, forge="github")
-    assert judge.merge_decision(judge.MergeFacts(**vars(facts)))[0] == "open"  # GitHub keeps the tier rules
+    assert judge.merge_decision(judge.MergeFacts(**vars(facts)))[0] == "open"
 
 
 def test_merge_gate_the_reasons_name_their_gate_and_fit_a_row():
@@ -364,8 +340,6 @@ def test_merge_gate_a_merge_request_that_left_the_queue_keeps_what_gitlab_said_o
     assert merge_gate.closed_detail("opened", None, HEAD) == {} and merge_gate.closed_detail(None, None, None) == {}
 
 
-# Finding memory (plan super-board-parity-1, step 3)
-
 ROUND_ONE = {
     **VERDICT,
     "verdict": "fail",
@@ -380,7 +354,6 @@ ROUND_ONE = {
 
 
 def round_one() -> list[dict]:
-    """The ledger after a first round that failed tests with one finding."""
     message = "I read it.\n```json\n" + json.dumps(ROUND_ONE) + "\n```"
     new, marks = merge_gate.findings_from_message(message)
     dimensions = merge_gate.dimensions_from_message(message)
@@ -394,7 +367,7 @@ def round_one() -> list[dict]:
 
 def test_merge_gate_finding_memory_gives_each_finding_an_id_dimension_path_line_and_text():
     ledger = round_one()
-    (finding,) = ledger  # the dimension it does not judge and the empty text are left out
+    (finding,) = ledger
     assert {key: finding[key] for key in ("id", "dimension", "path", "line", "text", "status")} == {
         "id": "F1",
         "dimension": "tests",
@@ -408,7 +381,7 @@ def test_merge_gate_finding_memory_gives_each_finding_an_id_dimension_path_line_
     ledger, raised = findings.record_round(
         ledger, names=merge_gate.DIMENSIONS, marks={}, new=[], dimensions=failed, run_id=11, head=OTHER
     )
-    assert [item["id"] for item in raised] == ["F2"]  # a failed dimension without a finding gets one of its reason
+    assert [item["id"] for item in raised] == ["F2"]
     assert raised[0]["text"] == "it renames the module" and raised[0]["path"] is None
     assert [item["id"] for item in ledger] == ["F1", "F2"]
 
@@ -425,7 +398,7 @@ def test_merge_gate_finding_memory_the_next_prompt_asks_for_a_mark_of_each_open_
         "northwind", repo="billing", folder=None, mr=mr, base="origin/dev", head=OTHER, plan=None, second=True,
         earlier=ledger,
     )  # fmt: skip
-    assert "# Findings of earlier rounds" not in second  # the second Judge marks only its own dimensions' findings
+    assert "# Findings of earlier rounds" not in second
     first = merge_gate.build_prompt("northwind", repo="billing", folder=None, mr=mr, base="origin/dev", head=HEAD,
                                     plan=PLAN)  # fmt: skip
     assert "# Findings of earlier rounds" not in first
@@ -443,7 +416,7 @@ def test_merge_gate_finding_memory_the_next_prompt_asks_for_a_mark_of_each_open_
 )  # fmt: skip
 def test_merge_gate_finding_memory_the_hub_fails_an_open_finding_whatever_the_judge_says(prior, why):
     ledger = round_one()
-    dimensions = VERDICT["dimensions"]  # the Judge passes every dimension
+    dimensions = VERDICT["dimensions"]
     passed, reasons = merge_gate.judge_round(
         "pass", dimensions, merge_gate.DIMENSIONS, ledger=ledger, marks=findings.read_marks(prior)
     )
@@ -480,7 +453,7 @@ def test_merge_gate_finding_memory_an_old_verdict_without_findings_still_reads()
     assert findings.ledger_of(old) == [] and findings.carried(old) is None
     assert findings.ledger_of(None) == [] and findings.ledger_of({"findings": "junk"}) == []
     assert merge_gate.findings_from_message("no verdict") == ([], {})
-    message = "```json\n" + json.dumps(VERDICT) + "\n```"  # a verdict with no findings or marks
+    message = "```json\n" + json.dumps(VERDICT) + "\n```"
     assert merge_gate.findings_from_message(message) == ([], {})
     ledger = round_one()
     assert findings.carried({"fingerprint": "f" * 64, "first": {}, "findings": ledger}) == {"findings": ledger}
@@ -496,9 +469,6 @@ def test_merge_gate_finding_memory_the_comment_names_new_findings_whole_and_old_
     new, still = findings.unposted(ledger)
     text = merge_gate.comment("gate 5 (Judge): the hub failed tests: F1 is not fixed", new=new, still=still)
     assert "no test covers" not in text and "Still open from an earlier comment: F1." in text
-
-
-# The security pass of every Judge (plan super-board-parity-1, step 4)
 
 
 def pass_reply(*items) -> str:
@@ -535,7 +505,7 @@ def test_security_pass_reads_what_the_agent_says_and_scores():
     from evo_agents.hub import security_pass
 
     found = security_pass.candidates(pass_reply(SQL, {"file": "a.py", "description": "x", "severity": "LOW"}, 5, {}))
-    assert [item["file"] for item in found] == ["app/db.py", "a.py"]  # the most severe first
+    assert [item["file"] for item in found] == ["app/db.py", "a.py"]
     assert found[0]["severity"] == "HIGH" and found[0]["line"] == 12 and found[1]["line"] is None
     assert security_pass.candidates(pass_reply()) == []
     assert security_pass.candidates("no object here") is None
@@ -593,4 +563,4 @@ def test_security_pass_findings_enter_the_ledger_and_a_later_round_supersedes_th
     later = findings.supersede(ledger, "security", run_id=8, head="d" * 40)
     assert later[0]["status"] == "no_longer_applies" and later[0]["marks"][0]["run_id"] == 8
     assert findings.open_findings(later, names) == []
-    assert ledger[0]["status"] == "open"  # the ledger it was given is not changed
+    assert ledger[0]["status"] == "open"

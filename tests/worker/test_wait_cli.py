@@ -1,6 +1,3 @@
-"""`evo-agents worker wait --network NAME` (plan workers-know-their-networks, criterion a5): the wait it opens names
-the network and needs no time nor event; it wakes on no event, so --on is refused with it."""
-
 import pytest
 
 from evo_agents.worker.cli.wait import WAIT, wait_body

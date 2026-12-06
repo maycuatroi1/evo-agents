@@ -1,8 +1,3 @@
-"""The follow-up of a finished run (step 5 of plan hub-ideas-from-orca): a message to a step run that ended done
-queues a run that goes on from it, reopened on the old worker in its session while that worker may keep its
-worktrees, else fresh on any worker with the old run's evidence in its prompt; the done step stays done, and a
-plan run of the plan makes the message 409."""
-
 from datetime import timedelta
 
 import pytest
@@ -36,7 +31,6 @@ SESSION = "0199a3c1-0000-7000-8000-0000000000f1"
 
 
 def done_run(client, hub, worker: dict) -> int:
-    """Step 2 dispatched, run by ``worker`` in session SESSION and done with its evidence: the run's id."""
     run_id = dispatched(client, hub["owner"], [2], approval="auto")[0]["id"]
     assert claim(client, worker)["id"] == run_id
     moved(client, worker, run_id, "running", session_id=SESSION)
@@ -74,7 +68,6 @@ def test_follow_up_reopens_done_step_run(client, hub, hub_db):  # noqa: F811
     assert of_run(hub_db, old, "state") == [("done",)]
     assert step(client, hub["owner"], 2)["status"] == "done"
 
-    # the worker gets it in the old session, with the message in its inbox
     spec = claim(client, worker)
     assert (spec["id"], spec["resume_of_run_id"], spec["session_id"], spec["follow_up"]) == (
         new,
@@ -82,7 +75,6 @@ def test_follow_up_reopens_done_step_run(client, hub, hub_db):  # noqa: F811
         SESSION,
         "reopened",
     )
-    # a second message to the old run goes nowhere: the follow-up goes on from it already
     again = send(client, hub["owner"], old, "And the index.")
     assert again.status_code == 409 and f"run #{new}" in again.json()["message"]
     assert again.json()["detail"][0]["follow_up"] == "refused"
@@ -92,7 +84,7 @@ def test_follow_up_reopens_done_step_run(client, hub, hub_db):  # noqa: F811
 def test_follow_up_starts_fresh_without_worktree(client, hub, hub_db):  # noqa: F811
     worker = add_worker(client, hub["owner"], "mac-mini")
     old = done_run(client, hub, worker)
-    set_run(hub_db, old, finished_at=func.now() - timedelta(days=8))  # its worktrees are gone by now
+    set_run(hub_db, old, finished_at=func.now() - timedelta(days=8))
 
     sent = send(client, hub["owner"], old, "Rename the queue table.")
     assert sent.status_code == 201, sent.text

@@ -1,7 +1,3 @@
-"""The worker's background service: the LaunchAgent plist and the systemd user unit it writes, and install, status and
-uninstall against a fake launchctl and a fake systemctl. No test runs launchctl or systemctl, so the file runs on any
-POSIX system."""
-
 import json
 import logging
 import os
@@ -19,12 +15,11 @@ from evo_agents.worker.home import PidLock, WorkerConfig, WorkerHome
 
 EVO = "/opt/tools/bin/evo-agents"
 SYSTEM = ["/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
-SELF_UPDATE_WARNING = service.self_update_warning  # the fixture home stubs it out
+SELF_UPDATE_WARNING = service.self_update_warning
 
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):
-    """A fake HOME, so ~/Library/LaunchAgents, ~/.config/systemd/user and ~/.evo/worker point into tmp_path."""
     path = tmp_path / "home"
     path.mkdir()
     monkeypatch.setenv("HOME", str(path))
@@ -33,7 +28,7 @@ def home(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "argv", [EVO])
     monkeypatch.setattr(service, "missing_extra", lambda: None)
     monkeypatch.setattr(service.time, "sleep", lambda seconds: None)
-    monkeypatch.setattr(service, "doctor_warnings", lambda spec: [])  # tests/worker/test_doctor.py covers it
+    monkeypatch.setattr(service, "doctor_warnings", lambda spec: [])
     monkeypatch.setattr(service, "self_update_warning", lambda: None)
     return path
 
@@ -54,7 +49,6 @@ def forbid_real_commands(monkeypatch):
 
 
 def print_output(state: str, pid: int | None, runs: int, last_exit: str) -> str:
-    """``launchctl print`` of the job, in the shape macOS prints it."""
     pid_line = f"\tpid = {pid}\n" if pid else ""
     return (
         f"gui/{os.getuid()}/{service.LABEL} = {{\n"
@@ -90,8 +84,6 @@ def print_output(state: str, pid: int | None, runs: int, last_exit: str) -> str:
 
 
 class FakeLaunchctl:
-    """launchctl for one job: bootstrap loads it in ``state``, bootout removes it, print shows it or exits 113."""
-
     def __init__(self, state="running", last_exit="(never exited)", fail=None):
         self.state = state
         self.last_exit = last_exit
@@ -122,8 +114,6 @@ class FakeLaunchctl:
 
 
 class FakeSystemctl:
-    """systemctl --user for one unit, which runs once it was restarted and stops when disabled with --now."""
-
     def __init__(self, missing=False, unit=service.UNIT):
         self.missing = missing
         self.unit = unit
@@ -160,9 +150,6 @@ class FakeSystemctl:
         return subprocess.CompletedProcess(argv, 0, "", "")
 
 
-# What the service runs
-
-
 def test_the_launch_agent_runs_the_daemon_with_the_path_of_the_install_and_again_after_an_error(home):
     path = "/Users/octo/.local/bin:relative/bin::/opt/homebrew/bin:/usr/bin/:/usr/bin:/Users/octo/.bun/bin"
     spec = service.build_spec(WorkerHome(), argv0=EVO, path=path)
@@ -177,10 +164,10 @@ def test_the_launch_agent_runs_the_daemon_with_the_path_of_the_install_and_again
                 + ["/bin", "/usr/sbin", "/sbin"]
             ),
             "EVO_WORKER_HOME": str(state),
-            "EVO_WORKER_REVOKED_EXIT": "0",  # launchd starts again a job that exits other than 0
+            "EVO_WORKER_REVOKED_EXIT": "0",
         },
         "WorkingDirectory": str(state),
-        "Umask": 63,  # 077: what the daemon and its agents write is the user's alone
+        "Umask": 63,
         "RunAtLoad": True,
         "KeepAlive": {"SuccessfulExit": False},
         "ThrottleInterval": 10,
@@ -257,9 +244,6 @@ def test_launchctl_print_is_read_at_its_top_level_only():
     assert facts["state"] == "running" and facts["pid"] == "4242" and facts["runs"] == "3"
     assert facts["last exit code"] == "1"
     assert facts["type"] == "LaunchAgent", "the coalition's nested type and state are not the job's"
-
-
-# Install, status and uninstall
 
 
 def test_install_status_and_uninstall_against_a_fake_launchctl(home, joined, monkeypatch, capsys):
@@ -347,9 +331,6 @@ def test_install_status_and_uninstall_against_a_fake_systemctl(home, joined, mon
     assert "evo-agents-worker.service (systemd) is not installed" in capsys.readouterr().out
 
 
-# One node per agent, side by side under one user
-
-
 def test_two_agents_nodes_run_side_by_side_under_one_user_each_with_a_service_of_its_own(
     home, tmp_path, monkeypatch, capsys
 ):
@@ -374,14 +355,13 @@ def test_two_agents_nodes_run_side_by_side_under_one_user_each_with_a_service_of
     assert sorted(path.name for path in units.iterdir()) == [
         "evo-agents-worker-lms.service",
         "evo-agents-worker-sandbox.service",
-        "evo-agents-workers.slice",  # one for both: their memory has one ceiling
+        "evo-agents-workers.slice",
     ]
     for handle, state in states.items():
         unit = (units / f"evo-agents-worker-{handle}.service").read_text(encoding="utf-8")
         assert f"EVO_WORKER_HOME={state}" in unit and f"EVO_WORKER_AGENT={handle}" in unit
         assert f"Description=evo-agents worker of agent {handle}:" in unit
 
-    # the service of one agent is the one the variable names, and uninstalling it leaves the other
     monkeypatch.setenv("EVO_WORKER_HOME", str(states["lms"]))
     monkeypatch.setenv("EVO_WORKER_AGENT", "lms")
     monkeypatch.setattr(subprocess, "run", fakes["lms"])
@@ -407,9 +387,6 @@ def test_the_node_of_an_agent_needs_a_state_directory_of_its_own_and_the_launch_
     assert service.build_plist(spec)["EnvironmentVariables"]["EVO_WORKER_AGENT"] == "sandbox"
     assert service.Systemd().service == service.UNIT, "a machine with one node keeps the fixed names"
     assert "EVO_WORKER_AGENT" not in service.build_spec(WorkerHome(), argv0=EVO).environment
-
-
-# Installing again keeps the worker's own variables
 
 
 OLD_ENVIRONMENT = {
@@ -451,7 +428,6 @@ def test_install_keeps_env_variables_of_the_worker_from_the_installed_launch_age
     assert kept_line in out.splitlines()
     assert "zai-coding-plan/glm-5.3-flash" not in out, "the install names the variables, never their values"
 
-    # installing again keeps them again, and a first install keeps nothing
     assert main(["worker", "service", "install"]) == 0
     assert plistlib.loads(plist_path.read_bytes())["EnvironmentVariables"] == environment
     capsys.readouterr()
@@ -476,7 +452,7 @@ def test_install_keeps_env_variables_of_the_worker_from_the_installed_systemd_un
     old = service.Spec(program=(EVO, "worker", "run", "--quiet"), path="/old/bin", home=Path("/old/state"))
     lines = service.build_unit(old).splitlines()
     at = next(index for index, line in enumerate(lines) if line.startswith("Environment="))
-    by_hand = [  # what an owner adds by hand, in the forms systemd reads
+    by_hand = [
         "Environment=EVO_WORKER_REVOKED_EXIT=5 EVO_WORKER_CLAUDE_CODE_EFFORT=low",
         'Environment="EVO_WORKER_OPENCODE_MODEL=zai-coding-plan/glm-5.3-flash" EVO_WORKER_CLAUDE_CODE_EFFORT=high',
         'Environment="EVO_WORKER_TMUX_SOCKET=/tmp/evo 50%%/tmux" HTTPS_PROXY=http://proxy.local:3128',
@@ -534,8 +510,8 @@ def test_run_on_a_machine_that_is_no_longer_a_worker_exits_so_the_service_leaves
     assert main(["worker", "run", "--quiet"]) == 3, "RestartPreventExitStatus of the systemd unit"
     assert "this machine is not a worker yet" in capsys.readouterr().err
     WorkerHome().save(WorkerConfig(url="https://hub.example.org", worker_id=7, name="mac", projects=["demo"]), "evw_x")
-    WorkerHome().forget()  # what `worker revoke` leaves
-    monkeypatch.setenv("EVO_WORKER_REVOKED_EXIT", "0")  # as the LaunchAgent sets it
+    WorkerHome().forget()
+    monkeypatch.setenv("EVO_WORKER_REVOKED_EXIT", "0")
     assert main(["worker", "run", "--quiet"]) == 0
     assert "this machine is not a worker yet" in capsys.readouterr().err
     for value in ("three", "256", "-1"):
@@ -623,9 +599,6 @@ def test_the_service_needs_launchd_or_systemd(home, joined, monkeypatch, capsys)
     monkeypatch.setattr(subprocess, "run", FakeSystemctl(missing=True))
     assert main(["worker", "service", "status"]) == 1
     assert "systemctl is not on PATH" in capsys.readouterr().err
-
-
-# The log
 
 
 def test_the_worker_log_rotates_at_10_mib_and_keeps_five_old_files(tmp_path):

@@ -1,8 +1,3 @@
-"""The Curator's merge requests on GitLab and the merge queue (``merge_gate.curator_judged``; plan gitlab-merge-queue,
-criterion a4 and the member's answer 5 of 2026-10-21): a change of any tier its Judge passed goes to the queue when the
-project's autonomy policy has its repo in mode auto and a forge secret covers it, through the same gates as a plan's;
-without a policy it stays open, as before (criterion a9). The world is ``tests.hub.test_curator_changes``'s."""
-
 from __future__ import annotations
 
 import secrets
@@ -45,8 +40,6 @@ REPO = "lumen-kb-docs"
 
 
 def judged_on_gitlab(world) -> dict:
-    """A tier 0 change of lumen-kb-docs built by the night shift (its push opens the merge request) and passed by its
-    Judge; the change."""
     owner = world.headers["owner"]
     git_secret(world.client, owner, "gitlab-dev", GITLAB_KB, sample("glpat-dev-"))
     written(world.client, owner, curator_charter(git_secret="gitlab-dev"))
@@ -64,7 +57,6 @@ def judged_on_gitlab(world) -> dict:
 
 
 def forge_and_policy(world) -> str:
-    """owner's forge secret over the GitLab group, and the policy with lumen-kb-docs in mode auto into main."""
     owner = world.headers["owner"]
     token = "glpat-" + secrets.token_hex(16)
     expires = (datetime.now(UTC) + timedelta(days=90)).isoformat()
@@ -90,7 +82,7 @@ def test_merge_gate_takes_the_curators_merge_request_its_judge_passed_when_the_p
     q = tables.merge_queue
     (row,) = sql(world.db, select(q.c.source, q.c.change_id, q.c.source_branch, q.c.target_branch, q.c.iid, q.c.state))
     assert tuple(row) == ("builder", change["id"], change["branch"], "main", None, "gating")
-    assert moved_on(world) == {}  # the change is open now: the job does not hand it twice
+    assert moved_on(world) == {}
 
     fake = FakeGitLab(token, host=KB_HOST)
     project = fake.add_project(PATH, protected={"main": {"push": [0], "merge": [40]}})
@@ -101,7 +93,7 @@ def test_merge_gate_takes_the_curators_merge_request_its_judge_passed_when_the_p
     )
     (row,) = sql(world.db, select(q.c.iid, q.c.state, q.c.reason, q.c.head_sha))
     assert tuple(row) == (opened.iid, "gating", "gate 1 (pipeline): no pipeline ran on its head yet", HEAD)
-    assert project.merge_requests[1].title == opened.title  # the hub opened none of its own
+    assert project.merge_requests[1].title == opened.title
 
 
 def test_merge_gate_a_curators_merge_request_without_a_policy_stays_open_as_before(world):

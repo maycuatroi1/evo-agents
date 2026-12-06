@@ -1,15 +1,3 @@
-"""What the Curator's review runs remember of a project, on the hub: the playbook of the Curator, changed by deltas alone
-(``evo_agents.hub.server.playbook``), what earlier nights found with what became of it (``evo_agents.hub.server.runs.routes.earlier``),
-both in the prompt of the next review run, a closed finding not recorded again without new evidence, and evidence that
-points at a line of a transcript. On test_history_runs' lab: the owner an admin with a charter, two sessions of theirs
-with transcripts, and the night's review run.
-
-Step 5 of plan history-driven-curator, criteria a4 (evidence of a line of a transcript, which the hub finds) and a11:
-the Reviewer sees, for each lens of its night, the findings of earlier nights with their proposals and the ledger's
-outcome, and the proposals the owner rejected lately; a closed finding is not recorded again without evidence it did
-not cite; the playbook's entries have ids, evidence and counters of helpful and harmful, and change by deltas through
-the worker's command, never written anew. Criterion a13: only additions to the contract."""
-
 from __future__ import annotations
 
 import json
@@ -37,7 +25,7 @@ from tests.hub.test_runs import OWNER, PROJECT, claim, moved
 
 LINE = {"kind": "transcript", "session_id": FIRST, "line": 5}
 PUSH = {"kind": "transcript", "session_id": FIRST, "line": 13}
-NEXT = date(2026, 10, 11)  # a night whose lenses are tool_errors, environment and corrections
+NEXT = date(2026, 10, 11)
 
 
 def delta(lab, run_id: int, **body):
@@ -68,9 +56,6 @@ def earlier_of(lab, **params) -> dict:
     return response.json()
 
 
-# Evidence of a line of a transcript
-
-
 def test_evidence_of_a_line_of_a_transcript_is_found_on_the_hub_or_refused(lab):
     two_sessions(lab)
     run_id = held_review(lab)
@@ -90,9 +75,6 @@ def test_evidence_of_a_line_of_a_transcript_is_found_on_the_hub_or_refused(lab):
     assert deleted.status_code == 200, deleted.text
     gone = finding(lab.client, lab.worker, run_id, evidence=[LINE])
     assert gone.status_code == 422 and "was deleted" in gone.json()["message"]
-
-
-# The playbook
 
 
 def test_a_review_run_changes_the_playbook_by_deltas_alone(lab):
@@ -126,7 +108,7 @@ def test_a_review_run_changes_the_playbook_by_deltas_alone(lab):
     assert again.status_code == 409 and "once a run" in again.json()["message"]
     assert written(lab, run_id, op="harmful", entry_id=every["id"], note="it misled me")["harmful"] == 1
     shown = playbook_of(lab)
-    assert [item["ref"] for item in shown["entries"]] == [entry["ref"], every["ref"]]  # the most helpful first
+    assert [item["ref"] for item in shown["entries"]] == [entry["ref"], every["ref"]]
     assert (shown["live"], shown["retired"]) == (2, 0)
     assert [item["ref"] for item in playbook_of(lab, lens="cost")["entries"]] == [every["ref"]]
 
@@ -151,7 +133,7 @@ def test_a_review_run_changes_the_playbook_by_deltas_alone(lab):
 
     moved(lab.client, lab.worker, run_id, "verifying", "done")
     ended = delta(lab, run_id, op="helpful", entry_id=entry["id"])
-    assert ended.status_code == 404  # only the agent of a review run its worker holds writes a delta
+    assert ended.status_code == 404
     assert (
         lab.client.get(f"/v1/projects/{PROJECT}/curator/playbook", headers=lab.headers["stranger"]).status_code == 404
     )
@@ -162,12 +144,7 @@ def run_events(lab, run_id: int) -> list[dict]:
     return lab.client.get(path, params={"limit": 1000}, headers=lab.headers["owner"]).json()["events"]
 
 
-# What earlier nights found
-
-
 def first_night(lab) -> dict:
-    """The first night's review: an environment finding with its proposal, which the owner rejects, another finding
-    left open, and two entries of the playbook; the run ended. What it made, by name."""
     two_sessions(lab)
     run_id = held_review(lab)
     closed = recorded(lab, run_id, lens="environment", title="The push to origin is rejected", evidence=[LINE])
@@ -181,8 +158,6 @@ def first_night(lab) -> dict:
 
 
 def next_review(lab, ended: int, when: date) -> dict:
-    """A review run of the night ``when`` like the ended review run ``ended``, claimed and running: its claim, with
-    the prompt the hub built for it."""
     r = tables.runs
     copied = (*REVIEW_COPY, "pinned_worker_id")
     (row,) = sql(lab.db, select(*(r.c[name] for name in copied)).where(r.c.id == ended))
@@ -209,7 +184,7 @@ def test_the_next_review_prompt_holds_earlier_findings_rejected_proposals_and_th
     assert f"- #{made['id']} (environment): {made['title']}; the owner's note: the remote is fine, not now" in text
     assert "# The playbook of the Curator for this project (curator_playbook gives it whole)" in text
     assert f"- {first['entry']['ref']} (environment, helpful 0, harmful 0): Pull before a push." in text
-    assert "Count cache reads." not in text  # an entry of a lens that is not tonight's
+    assert "Count cache reads." not in text
     assert "history_search" in text and "transcript_lines" in text and "Read in two tiers" in text
     assert "`evo-agents worker playbook add --lens LENS --text TEXT --evidence SPEC`" in text
     assert "`transcript:ID:LINE` or `transcript:ID:FILE:LINE`" in text
@@ -229,7 +204,7 @@ def test_earlier_findings_show_only_the_proposals_their_reader_reads_by_label(la
     first = first_night(lab)
     p, made = tables.proposals, first["proposal"]
     (label,) = sql(lab.db, select(p.c.label).where(p.c.id == made["id"]))[0]
-    sql(lab.db, update(p).values(label={**label, "level": "secret"}).where(p.c.id == made["id"]))  # above the hub sink
+    sql(lab.db, update(p).values(label={**label, "level": "secret"}).where(p.c.id == made["id"]))
     shown = earlier_of(lab, lens="environment")
     (item,) = shown["findings"]
     assert (item["id"], item["proposals"], item["status"], item["closed"]) == (first["closed"]["id"], [], "open", False)
@@ -248,7 +223,7 @@ def test_a_finding_like_a_closed_one_is_recorded_again_only_with_new_evidence(la
     other_lens = finding(lab.client, lab.worker, second, lens="tool_errors", title="Push rejected", evidence=[LINE])
     assert other_lens.status_code == 201
     more = recorded(lab, second, lens="environment", title="The push to origin is rejected", evidence=[LINE, PUSH])
-    assert len(more["evidence"]) == 2  # new evidence: recorded
+    assert len(more["evidence"]) == 2
     left = first["left"]
     repeat = finding(lab.client, lab.worker, second, lens="corrections", title=left["title"], evidence=[PUSH])
     assert repeat.status_code == 201, "an open finding is no closed one"

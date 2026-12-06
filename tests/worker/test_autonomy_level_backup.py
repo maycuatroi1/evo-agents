@@ -1,13 +1,3 @@
-"""``evo-agents worker backup`` (plan autonomy-levels, criterion a9) and the floor S3 at a push (criterion a10, its S3
-part) on the worker.
-
-The agent of a run records a backup: the command sends it to the hub (the fake hub keeps it) and keeps it in the run's
-``backups.jsonl``, where the hook of autonomy reads it; a time in the future and one without its zone are refused, and
-nothing is kept. Every push of the worker (``gitops.send``) refuses a commit whose message or added lines hold the
-value of one of the run's leases, in the daemon with the values it holds and in an agent's command through the run's
-socket (``op leaks``), and the refusal names the commit, never the value.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -32,7 +22,7 @@ from tests.worker.test_plan_runs import (  # noqa: E402
     with_daemon,
 )
 
-VALUE = "ghs_autonomyLevelLeaseValue0123456789"  # a lease value of the tests, of no account
+VALUE = "ghs_autonomyLevelLeaseValue0123456789"
 RUN = 9101
 
 
@@ -85,9 +75,6 @@ def test_autonomy_level_backup_refuses_outside_a_run(tmp_path, monkeypatch, caps
     assert cli_main(["worker", "backup", "--target", "db", "--location", "/b"]) == 1
     assert "EVO_RUN_ID is not set" in capsys.readouterr().err
     assert fresh_backup(backups_path(WorkerHome(tmp_path / "worker"), 1)) is None
-
-
-# The floor S3 at a push
 
 
 def _git(cwd, *args: str) -> str:

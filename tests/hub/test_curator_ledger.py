@@ -1,15 +1,3 @@
-"""The Curator's ledger, the outcome of its merged changes and the circuit breaker of the night shift
-(``evo_agents.hub.curator.ledger``, ``evo_agents.hub.server.curator.routes.ledger``, ``evo_agents.hub.server.outcomes``); and schema 0018.
-
-The checks step 7 of the curator-agent plan names for a11: each proposal has lines in a ledger the hub only adds to,
-each naming who acted (the hub's code, an agent with its run, a member), what happened, the commit, the default
-branch before and after, the figures that set the proposal off, the Judge's verdict, the pull request and when it
-merged; outcome_days after a merge (7 by default) the job curator.outcomes counts the same figures again with
-curator.collect's count and records keep, revert or unclear, and figures that got worse make the hub propose a revert
-of tier 1, a git revert of the merge commit; two jobs of a night in a row that failed or were reverted pause the
-project's night shift and tell its owner. The web shows a proposal's ledger on its page (web/e2e/curator.spec.ts).
-GitHub is the fake of ``tests.hub.fake_github``, as in ``tests.hub.test_curator_changes``."""
-
 from __future__ import annotations
 
 import ast
@@ -102,8 +90,6 @@ def measured(world, now) -> dict:  # noqa: F811
 
 
 def blocked(world, first: int, count: int, times: int) -> None:  # noqa: F811
-    """``count`` session digests of the project, from session ``first`` on, each with a command the harness blocked
-    ``times`` times, or none."""
     for index in range(first, first + count):
         body = {**digest_body(), "errors": []}
         if times:
@@ -114,8 +100,6 @@ def blocked(world, first: int, count: int, times: int) -> None:  # noqa: F811
 
 
 def merged_change(world, *, before: int = 1) -> dict:  # noqa: F811
-    """Three sessions with ``before`` blocked commands each, then a tier 0 proposal of the environment lens built,
-    judged and merged by the hub; the change."""
     blocked(world, 1, 3, before)
     through_the_judge(world)
     world.github.ci(HEAD, runs=GREEN, statuses=SUCCESS)
@@ -126,9 +110,6 @@ def merged_change(world, *, before: int = 1) -> dict:  # noqa: F811
 def merged_at(world) -> object:  # noqa: F811
     c = tables.curator_changes
     return sql(world.db, select(c.c.merged_at))[0][0]
-
-
-# The model
 
 
 FIGURES = {
@@ -155,7 +136,7 @@ FIGURES = {
 def test_ledger_trigger_takes_the_lens_figure_and_the_entries_its_evidence_points_at():
     texts = ["session:s-1:errors:0", "run:42:3", "session:s-1:repeated_commands:0", "session:s-1:user_turns:1"]
     found = ledger.trigger_of(FIGURES, "environment", texts)
-    assert found["night"] == "2026-10-08" and found["activity"] == 5 + 4 + 2 + 1  # sessions, and runs that ran
+    assert found["night"] == "2026-10-08" and found["activity"] == 5 + 4 + 2 + 1
     assert [(item["key"], item["value"]) for item in found["metrics"]] == [
         ("environment", 5.0),
         ("environment:harness_blocked", 3.0),
@@ -164,7 +145,7 @@ def test_ledger_trigger_takes_the_lens_figure_and_the_entries_its_evidence_point
         ("corrections", 1.0),
     ]
     assert found["metrics"][1]["what"] == "failures from the environment of cause harness_blocked"
-    by_run = ledger.trigger_of(FIGURES, "tool_errors", ["run:41:7"])  # a run's event points at its causes
+    by_run = ledger.trigger_of(FIGURES, "tool_errors", ["run:41:7"])
     assert [item["key"] for item in by_run["metrics"]] == [
         "tool_errors",
         "environment:hub_5xx",
@@ -175,7 +156,7 @@ def test_ledger_trigger_takes_the_lens_figure_and_the_entries_its_evidence_point
         "what": "steps of active plans that did not move",
         "value": 0.0,
     }
-    assert ledger.trigger_of(FIGURES, "docs_drift", [])["metrics"] == []  # a lens the figures do not count
+    assert ledger.trigger_of(FIGURES, "docs_drift", [])["metrics"] == []
     assert ledger.trigger_of(None, "environment", ["session:s-1:errors:0"]) == {
         "night": None,
         "since": None,
@@ -196,8 +177,8 @@ def _after(environment: int, digests: int, cost: float = 0.0) -> dict:
 @pytest.mark.parametrize(
     "after, result, words",
     [
-        (_after(12, 4), "revert", "the figures got worse: failures from the environment"),  # 3 a session, from 1
-        (_after(6, 6), "keep", "the figures held"),  # the same per session, over twice the sessions
+        (_after(12, 4), "revert", "the figures got worse: failures from the environment"),
+        (_after(6, 6), "keep", "the figures held"),
         (_after(0, 4), "keep", "the figures got better: failures from the environment"),
         (_after(1, 4), "keep", "the figures got better"),
         (_after(30, 2), "unclear", "too little activity to compare: 3 sessions and runs before, 2 after"),
@@ -220,10 +201,10 @@ def test_outcome_is_unclear_when_mixed_or_without_a_figure_and_a_small_rise_is_n
     assert found["result"] == "unclear" and "some figures got better and some worse" in found["reason"]
     assert [item["change"] for item in found["metrics"]] == ["worse", "better"]
     assert ledger.outcome_of({"activity": 9, "metrics": []}, _after(1, 9))["result"] == "unclear"
-    assert ledger.compare("environment", 0, 10, 1, 10) == "same"  # one is below MIN_WORSE
+    assert ledger.compare("environment", 0, 10, 1, 10) == "same"
     assert ledger.compare("environment", 0, 10, 2, 10) == "worse"
-    assert ledger.compare("cost_usd", 0.1, 10, 0.4, 10) == "same"  # under MIN_WORSE_USD
-    assert ledger.compare("environment", 10, 10, 12, 10) == "same"  # within WORSE_FACTOR
+    assert ledger.compare("cost_usd", 0.1, 10, 0.4, 10) == "same"
+    assert ledger.compare("environment", 10, 10, 12, 10) == "same"
 
 
 def test_outcome_revert_draft_is_an_outcome_plan_the_hub_takes():
@@ -237,7 +218,7 @@ def test_outcome_revert_draft_is_an_outcome_plan_the_hub_takes():
         pr_url="https://github.com/o/r/pull/1",
         reason="the figures got worse: x",
     )
-    check_draft(draft)  # plan.schema.json, in outcome steps
+    check_draft(draft)
     (step,) = draft["steps"]
     assert draft["id"] == "revert-7-a-wait-helper" and step["repo"] == "evo-agents"
     assert step["verify"] == ledger.revert_verify(sha) and f"{sha}^1" in step["verify"]
@@ -247,7 +228,7 @@ def test_outcome_revert_draft_is_an_outcome_plan_the_hub_takes():
     outcome = {"reason": "x", "metrics": [{"what": "times `a | b` ran", "before": 1, "after": 4, "change": "worse"}]}
     summary = ledger.revert_summary(proposal_id=7, change_id=3, merge_sha=sha, pr_url=None, outcome=outcome)
     assert summary.startswith(f"The Curator's change #3 of proposal #7 merged as {sha}. Counted again")
-    assert "| times `a \\| b` ran | 1 | 4 |" in summary  # a pipe in a figure's words stays in its cell
+    assert "| times `a \\| b` ran | 1 | 4 |" in summary
 
 
 def test_circuit_counts_the_jobs_that_went_wrong_at_the_end_of_the_night():
@@ -258,8 +239,6 @@ def test_circuit_counts_the_jobs_that_went_wrong_at_the_end_of_the_night():
 
 
 def _writes_of(tree: ast.AST) -> list[int]:
-    """Lines of ``update(...)`` or ``delete(...)`` calls whose table is curator_ledger, under any name it is bound
-    to in the module."""
     names = {"curator_ledger"}
     for node in ast.walk(tree):
         if isinstance(node, ast.Assign) and isinstance(node.value, ast.Attribute):
@@ -286,10 +265,7 @@ def test_ledger_lines_are_only_added_in_the_hub():
         if lines:
             writes[str(source.relative_to(ROOT))] = lines
     assert writes == {}, f"the ledger is only added to: {writes}"
-    assert _writes_of(ast.parse("lg = tables.curator_ledger\nupdate(lg).values(what='x')\n")) == [2]  # it would see
-
-
-# The ledger of a proposal
+    assert _writes_of(ast.parse("lg = tables.curator_ledger\nupdate(lg).values(what='x')\n")) == [2]
 
 
 def test_ledger_of_a_tier_0_proposal_from_its_review_to_its_merge(world):  # noqa: F811
@@ -324,7 +300,7 @@ def test_ledger_of_a_tier_0_proposal_from_its_review_to_its_merge(world):  # noq
     merged_line = lines["merged"]
     assert (merged_line["commit_sha"], merged_line["before_sha"], merged_line["after_sha"]) == (
         HEAD,
-        "0" * 40,  # the fake's main before the merge
+        "0" * 40,
         change["merge_sha"],
     )
     assert merged_line["merged_at"] == change["merged_at"] and merged_line["pr_number"] == change["pr_number"]
@@ -341,9 +317,9 @@ def test_ledger_reads_as_its_proposal_and_records_each_answer(world):  # noqa: F
     assert found["lines"][1]["what"] == f"{OWNER} deferred it for 7 days"
     assert found["lines"][2]["what"] == f"{OWNER} rejected it: not now"
     assert found["outcome_due_at"] is None and changes(world) == []
-    assert ledger_of(world, proposal_id, world.headers["other"])["lines"] == found["lines"]  # a reader of the project
+    assert ledger_of(world, proposal_id, world.headers["other"])["lines"] == found["lines"]
     url = path("proposals", str(proposal_id), "ledger")
-    assert world.client.get(url, headers=world.worker["headers"]).status_code == 403  # a worker token
+    assert world.client.get(url, headers=world.worker["headers"]).status_code == 403
     assert world.client.get(path("proposals", "999", "ledger"), headers=world.headers["owner"]).status_code == 404
 
 
@@ -372,9 +348,9 @@ def test_ledger_of_a_pull_request_merged_by_hand_and_one_closed(world):  # noqa:
     moved_on(world)
     judged(world)
     world.github.ci(HEAD, runs=GREEN, statuses=SUCCESS)
-    assert moved_on(world) == {"checked": 1, "open": 1}  # tier 1 waits for its owner
+    assert moved_on(world) == {"checked": 1, "open": 1}
     world.github.merge_by_hand(MINE, "evo-agents", BRANCH, OWNER, HAND_MERGE)
-    assert moved_on(world) == {}  # a pull request left open is read again only after an hour
+    assert moved_on(world) == {}
     c = tables.curator_changes
     sql(world.db, update(c).values(updated_at=func.now() - timedelta(hours=2)))
     assert moved_on(world) == {"merged_by_hand": 1}
@@ -401,12 +377,12 @@ def test_ledger_a_pull_request_left_open_that_github_refuses_is_read_again_an_ho
     world.github.ci(HEAD, runs=GREEN, statuses=SUCCESS)
     assert moved_on(world) == {"checked": 1, "open": 1}
     c = tables.curator_changes
-    sql(world.db, update(c).values(pr_number=99, updated_at=func.now() - timedelta(hours=2)))  # GitHub has no #99
+    sql(world.db, update(c).values(pr_number=99, updated_at=func.now() - timedelta(hours=2)))
     reads = len([r for r in world.github.requests if r.method == "GET" and r.path.endswith("/pulls/99")])
     assert moved_on(world) == {}
     assert len([r for r in world.github.requests if r.method == "GET" and r.path.endswith("/pulls/99")]) == reads + 1
     assert sql(world.db, select(c.c.updated_at > func.now() - timedelta(minutes=5)))[0][0] is True
-    assert moved_on(world) == {}  # not read again before an hour
+    assert moved_on(world) == {}
     assert len([r for r in world.github.requests if r.method == "GET" and r.path.endswith("/pulls/99")]) == reads + 1
     assert one_change(world)["state"] == "open"
 
@@ -421,7 +397,6 @@ NO_COMMITS = (
 
 
 def by_hand(world, *, merged: bool = True) -> None:  # noqa: F811
-    """A pull request #7 of BRANCH a member opened on GitHub, outside the hub, then merged as HAND_MERGE, or closed."""
     pull = FakePull(7, MINE, "evo-agents", BRANCH, HEAD, "main", base_sha="0" * 40)
     world.github.pulls[(MINE.lower(), "evo-agents", 7)] = pull
     if merged:
@@ -438,7 +413,7 @@ def test_ledger_a_branch_merged_by_hand_settles_a_change_whose_pull_request_gith
     accepted(world)
     builder(world)
     world.github.pull_refusals.append(NO_COMMITS)
-    assert moved_on(world) == {"refused": 1}  # no pull request of the branch on GitHub: the change says why
+    assert moved_on(world) == {"refused": 1}
     assert one_change(world)["reason"].endswith(f"(code custom: No commits between main and {BRANCH})")
     by_hand(world)
     world.github.pull_refusals.append(NO_COMMITS)
@@ -457,7 +432,7 @@ def test_ledger_a_branch_merged_by_hand_settles_a_change_whose_pull_request_gith
     assert (line["action"], line["actor"], line["actor_login"]) == ("merged", "user", OWNER)
     assert line["what"] == f"{OWNER} merged pull request #7 into main as {HAND_MERGE}"
     assert (line["before_sha"], line["after_sha"]) == ("0" * 40, HAND_MERGE) and found["outcome_due_at"] is not None
-    assert moved_on(world) == {}  # settled
+    assert moved_on(world) == {}
 
 
 def test_ledger_a_branch_whose_pull_request_was_closed_by_hand_closes_its_change(world):  # noqa: F811
@@ -483,7 +458,7 @@ def test_ledger_a_planned_change_with_no_step_left_whose_branch_was_merged_by_ha
     c = tables.curator_changes
     sql(world.db, update(c).values(updated_at=func.now() - timedelta(hours=2)))
     reads = branch_reads(world)
-    assert moved_on(world) == {} and branch_reads(world) == reads  # its step is ready: its branch is not read
+    assert moved_on(world) == {} and branch_reads(world) == reads
     assert fire(world.client, NIGHT)["builder"] == 1
     spec = claim(world.client, world.worker)
     moved(world.client, world.worker, spec["id"], "running")
@@ -495,12 +470,12 @@ def test_ledger_a_planned_change_with_no_step_left_whose_branch_was_merged_by_ha
     assert one_change(world)["reason"].startswith(
         f"its plan {PLAN_ID} has no step ready to run (step 1: its status is done"
     )
-    assert moved_on(world) == {}  # its last move is not an hour old
+    assert moved_on(world) == {}
     assert branch_reads(world) == reads
     sql(world.db, update(c).values(updated_at=func.now() - timedelta(hours=2)))
-    assert moved_on(world) == {} and branch_reads(world) == reads + 1  # no pull request of its branch yet
+    assert moved_on(world) == {} and branch_reads(world) == reads + 1
     assert one_change(world)["state"] == "planned"
-    assert moved_on(world) == {} and branch_reads(world) == reads + 1  # read again only after an hour
+    assert moved_on(world) == {} and branch_reads(world) == reads + 1
     by_hand(world)
     sql(world.db, update(c).values(updated_at=func.now() - timedelta(hours=2)))
     assert moved_on(world) == {"merged_by_hand": 1}
@@ -516,16 +491,13 @@ def test_ledger_a_planned_change_with_no_step_left_whose_branch_was_merged_by_ha
     assert acts(ledger_of(world, change["proposal_id"]))[-2:] == [("build_failed", "agent"), ("merged", "user")]
 
 
-# The outcome
-
-
 def test_outcome_waits_outcome_days_then_keeps_a_change_whose_figures_got_better(world):  # noqa: F811
     change = merged_change(world)
-    blocked(world, 10, 3, 0)  # after the merge: three sessions, nothing blocked
+    blocked(world, 10, 3, 0)
     when = merged_at(world)
     assert measured(world, when + timedelta(days=6)) == {"waiting": 1}
     assert measured(world, when + timedelta(days=7, minutes=1)) == {"keep": 1}
-    assert measured(world, when + timedelta(days=8)) == {}  # once
+    assert measured(world, when + timedelta(days=8)) == {}
     found = ledger_of(world, change["proposal_id"])
     line = found["lines"][-1]
     assert (line["action"], line["actor"], line["outcome"], line["commit_sha"]) == (
@@ -557,7 +529,7 @@ def test_outcome_after_the_charters_outcome_days_and_unclear_without_activity(wo
 
 def test_outcome_worse_figures_make_the_hub_propose_a_revert_of_tier_1(world):  # noqa: F811
     change = merged_change(world)
-    blocked(world, 10, 3, 4)  # after the merge: four blocked commands a session, from one
+    blocked(world, 10, 3, 4)
     assert measured(world, merged_at(world) + timedelta(days=8)) == {"revert": 1}
     original = ledger_of(world, change["proposal_id"])["lines"][-1]
     assert original["outcome"] == "revert" and "the figures got worse" in original["what"]
@@ -570,7 +542,7 @@ def test_outcome_worse_figures_make_the_hub_propose_a_revert_of_tier_1(world):  
         change["proposal_id"],
     )
     assert revert["title"].startswith("Revert: ") and revert["inbox_at"] is not None
-    sessions = sorted(item["session_id"] for item in revert["evidence"])  # the digests the worse figures count
+    sessions = sorted(item["session_id"] for item in revert["evidence"])
     assert sessions == [SESSIONS.format(index) for index in (10, 11, 12)]
     assert {item["field"] for item in revert["evidence"]} == {"errors"}
     assert revert["evidence_count"] == 3 and revert["paths"] == [{"repo": "evo-agents", "path": "tests/test_wait.py"}]
@@ -586,7 +558,7 @@ def test_outcome_worse_figures_make_the_hub_propose_a_revert_of_tier_1(world):  
     (note,) = sql(world.db, select(n.c.kind, n.c.details, n.c.link).where(n.c.proposal_id == revert_id))
     assert note[0] == "proposal" and note[1]["tier"] == 1 and note[1]["revert_of"] == change["proposal_id"]
 
-    answered(world.client, world.headers["owner"], revert_id, "accept")  # it becomes the Curator's plan
+    answered(world.client, world.headers["owner"], revert_id, "accept")
     planned = next(item for item in changes(world) if item["proposal_id"] == revert_id)
     assert planned["state"] == "planned" and planned["tier"] == 1 and planned["branch"].startswith("curator/")
     plan = world.client.get(f"/v1/projects/{PROJECT}/plans/{planned['plan_id']}", headers=world.headers["owner"])
@@ -601,7 +573,7 @@ def test_outcome_a_revert_counts_as_a_job_of_the_night_that_went_wrong(world):  
     zone = curator_charter()["window"]["timezone"]
     local = sql(world.db, select(func.timezone(zone, func.now())))[0][0]
     tonight = curator.night_of(local, time(22, 0))
-    assert "circuit" not in fire(world.client, None)  # one revert alone is one job gone wrong
+    assert "circuit" not in fire(world.client, None)
     r = tables.runs
     sql(
         world.db,
@@ -613,9 +585,6 @@ def test_outcome_a_revert_counts_as_a_job_of_the_night_that_went_wrong(world):  
     (schedule,) = status_of(world.client, world.headers["owner"])["schedules"]
     assert schedule["paused_by"] is None and f"run #{change['judge_run_id']} failed" in schedule["pause_reason"]
     assert f"the change of proposal #{change['proposal_id']} got worse figures" in schedule["pause_reason"]
-
-
-# The circuit breaker
 
 
 def notices(db, kind: str) -> list[tuple]:
@@ -630,7 +599,7 @@ def test_circuit_breaker_pauses_the_night_shift_after_two_failed_runs_in_a_row(n
     assert fire(client, NIGHT) == {"queued": 1}
     first = scheduled(hub_db)[-1]["id"]
     ended(client, night.worker, first)
-    assert fire(client, NIGHT) == {"queued": 1}  # one failure: the night goes on
+    assert fire(client, NIGHT) == {"queued": 1}
     second = scheduled(hub_db)[-1]["id"]
     ended(client, night.worker, second)
     assert fire(client, NIGHT) == {"circuit": 1}
@@ -659,7 +628,7 @@ def test_circuit_breaker_pauses_the_night_shift_after_two_failed_runs_in_a_row(n
 
     resumed = client.post(charter_path("resume"), headers=headers["owner"])
     assert resumed.status_code == 200 and resumed.json()["schedules"][0]["pause_reason"] is None
-    assert fire(client, NIGHT) == {"queued": 1}  # resuming starts the count again
+    assert fire(client, NIGHT) == {"queued": 1}
     ended(client, night.worker, scheduled(hub_db)[-1]["id"])
     assert fire(client, NIGHT) == {"queued": 1}
 
@@ -674,18 +643,18 @@ def test_circuit_a_done_run_breaks_the_row_and_a_cancelled_one_counts_neither_wa
     assert claim(client, night.worker)["id"] == done
     moved(client, night.worker, done, "running", "verifying", "done")
     assert fire(client, NIGHT) == {"queued": 1}
-    ended(client, night.worker, scheduled(hub_db)[-1]["id"])  # failed, done, failed
+    ended(client, night.worker, scheduled(hub_db)[-1]["id"])
     assert fire(client, NIGHT) == {"queued": 1}
     cancelled = scheduled(hub_db)[-1]["id"]
     assert control(client, headers["owner"], cancelled, "cancel").status_code == 200
-    assert fire(client, NIGHT) == {"queued": 1}  # failed, done, failed, cancelled
+    assert fire(client, NIGHT) == {"queued": 1}
     unstarted = scheduled(hub_db)[-1]["id"]
     assert claim(client, night.worker)["id"] == unstarted
     said = report(client, night.worker, unstarted, "failed", error="git worktree hung", failure_cause="checkout")
     assert said.status_code == 200, said.text
-    assert fire(client, NIGHT) == {"queued": 1}  # ..., cancelled, checkout: its agent never started, nothing held off
+    assert fire(client, NIGHT) == {"queued": 1}
     ended(client, night.worker, scheduled(hub_db)[-1]["id"])
-    assert fire(client, NIGHT) == {"circuit": 1}  # failed, done, failed, cancelled, checkout, failed
+    assert fire(client, NIGHT) == {"circuit": 1}
     assert notices(hub_db, "curator_paused")[0][2]["failed_in_a_row"] == 2
 
 
@@ -695,15 +664,13 @@ def test_circuit_breaker_of_one_and_a_night_that_ended_still_trips(night, hub_db
     assert fire(client, NIGHT) == {"queued": 1}
     run_id = scheduled(hub_db)[-1]["id"]
     ended(client, night.worker, run_id)
-    day = NIGHT + timedelta(hours=10)  # the window closed: the night is still the one that opened last
+    day = NIGHT + timedelta(hours=10)
     assert fire(client, day) == {"circuit": 1}
     assert status_of(client, headers["owner"])["paused"] is True
     assert notices(hub_db, "curator_paused")[0][2]["runs"] == [run_id]
 
 
 def failed_of(night, db, run_id: int, cause: str, at) -> None:  # noqa: F811
-    """The worker claims run ``run_id`` and fails it of ``cause``; it was queued a minute before ``at`` and ended at
-    ``at``, the time the tests fire the night shift at."""
     client = night.client
     assert claim(client, night.worker)["id"] == run_id
     moved(client, night.worker, run_id, "running")
@@ -718,38 +685,38 @@ def test_circuit_infra_failures_hold_off_their_runtime_and_never_pause(night, hu
     assert fire(client, NIGHT) == {"queued": 1}
     first = scheduled(hub_db)[-1]["id"]
     failed_of(night, hub_db, first, "account_auth", NIGHT)
-    assert fire(client, NIGHT + timedelta(minutes=1)) == {"infra": 1}  # claude-code waits 15 minutes, 20% either way
+    assert fire(client, NIGHT + timedelta(minutes=1)) == {"infra": 1}
     assert fire(client, NIGHT + timedelta(minutes=11)) == {"infra": 1}
-    assert fire(client, NIGHT + timedelta(minutes=19)) == {"queued": 1}  # the probe (half-open)
+    assert fire(client, NIGHT + timedelta(minutes=19)) == {"queued": 1}
     probe = scheduled(hub_db)[-1]["id"]
     failed_of(night, hub_db, probe, "account_auth", NIGHT + timedelta(minutes=20))
-    assert fire(client, NIGHT + timedelta(minutes=21)) == {"infra": 1}  # two in a row: 30 minutes
+    assert fire(client, NIGHT + timedelta(minutes=21)) == {"infra": 1}
     assert fire(client, NIGHT + timedelta(minutes=20 + 37)) == {"queued": 1}
     assert status_of(client, headers["owner"])["paused"] is False and notices(hub_db, "curator_paused") == []
     second = scheduled(hub_db)[-1]["id"]
     assert claim(client, night.worker)["id"] == second
     moved(client, night.worker, second, "running", "verifying", "done")
     set_run(hub_db, second, finished_at=NIGHT + timedelta(minutes=60))
-    assert fire(client, NIGHT + timedelta(minutes=61)) == {"queued": 1}  # it works again: no wait
+    assert fire(client, NIGHT + timedelta(minutes=61)) == {"queued": 1}
     assert sql(hub_db, select(tables.runs.c.failure_cause).where(tables.runs.c.id == first)) == [("account_auth",)]
 
 
 def test_circuit_agent_failures_around_an_infra_one_still_pause(night, hub_db):  # noqa: F811
     client, headers = night.client, night.headers
     written(client, headers["owner"], charter_body(max_runs_per_night=10, circuit_breaker={"max_failed_in_a_row": 2}))
-    earlier = NIGHT - timedelta(hours=1)  # the count starts before the night's runs end
+    earlier = NIGHT - timedelta(hours=1)
     sql(hub_db, update(tables.schedules).values(created_at=earlier, updated_at=earlier))
     assert fire(client, NIGHT) == {"queued": 1}
     agent = scheduled(hub_db)[-1]["id"]
     failed_of(night, hub_db, agent, "verify_failed", NIGHT)
     assert fire(client, NIGHT + timedelta(minutes=1)) == {"queued": 1}
     failed_of(night, hub_db, scheduled(hub_db)[-1]["id"], "hub_5xx", NIGHT + timedelta(minutes=2))
-    assert fire(client, NIGHT + timedelta(minutes=3)) == {"infra": 1}  # the hub: every kind waits
+    assert fire(client, NIGHT + timedelta(minutes=3)) == {"infra": 1}
     assert fire(client, NIGHT + timedelta(minutes=19)) == {"queued": 1}
     last = scheduled(hub_db)[-1]["id"]
-    ended(client, night.worker, last)  # no cause from the worker: the hub's guess, other, is the agent's
+    ended(client, night.worker, last)
     set_run(hub_db, last, finished_at=NIGHT + timedelta(minutes=20))
-    assert fire(client, NIGHT + timedelta(minutes=21)) == {"circuit": 1}  # failed, (infra), failed
+    assert fire(client, NIGHT + timedelta(minutes=21)) == {"circuit": 1}
     (details,) = [found for _, _, found, _ in notices(hub_db, "curator_paused")]
     assert details["runs"] == [agent, last] and details["failed_in_a_row"] == 2
 
@@ -762,14 +729,14 @@ def test_backoff_half_open_probes_stop_at_max_probes_per_day_and_tell_the_owner_
     assert shown_back["circuit_breaker"]["infra"] == infra
     at = NIGHT
     assert fire(client, at) == {"queued": 1}
-    for _ in range(3):  # the first failure, then two probes
+    for _ in range(3):
         failed_of(night, hub_db, scheduled(hub_db)[-1]["id"], "runtime", at)
         assert fire(client, at + timedelta(seconds=30)) == {"infra": 1}
         at += timedelta(minutes=2)
         if len(scheduled(hub_db)) < 3:
             assert fire(client, at) == {"queued": 1}
     assert len(scheduled(hub_db)) == 3
-    assert fire(client, at + timedelta(hours=1)) == {"infra": 1}  # the day's probes are used
+    assert fire(client, at + timedelta(hours=1)) == {"infra": 1}
     assert fire(client, at + timedelta(hours=2)) == {"infra": 1}
     owner_id = sql(hub_db, select(tables.users.c.id).where(tables.users.c.login == OWNER))[0][0]
     told = [found for found in notices(hub_db, "run_failed") if "dependency" in found[2]]
@@ -779,11 +746,10 @@ def test_backoff_half_open_probes_stop_at_max_probes_per_day_and_tell_the_owner_
     assert title == f"The night shift of {PROJECT} holds off runtime:claude-code: its probes of the day failed"
     assert details["dependency"] == "runtime:claude-code" and details["probes"] == 2 and details["failures"] == 3
     assert status_of(client, headers["owner"])["paused"] is False
-    assert fire(client, at + timedelta(days=1)) == {"queued": 1}  # the oldest probe is a day old
+    assert fire(client, at + timedelta(days=1)) == {"queued": 1}
 
 
 def without_infra(db) -> None:
-    """Take ``circuit_breaker.infra`` out of the stored charters, as a charter written before it has none."""
     c = tables.charters
     sql(db, update(c).values(body=c.c.body.delete_path(["circuit_breaker", "infra"])))
 
@@ -793,7 +759,7 @@ def test_infra_defaults_for_a_charter_without_them_which_writes_back_as_shown(ni
     written(client, headers["owner"], charter_body(max_runs_per_night=10))
     without_infra(hub_db)
     stored = sql(hub_db, select(tables.charters.c.body))[0][0]
-    assert stored["circuit_breaker"] == {"max_failed_in_a_row": 2}  # a charter written before infra
+    assert stored["circuit_breaker"] == {"max_failed_in_a_row": 2}
     found = shown(client, headers["owner"])
     assert found["circuit_breaker"]["infra"] == {"backoff_minutes": [15, 30, 60, 240], "max_probes_per_day": 6}
     body = {key: value for key, value in found.items() if key not in curator.CHARTER_META}
@@ -801,10 +767,7 @@ def test_infra_defaults_for_a_charter_without_them_which_writes_back_as_shown(ni
     without_infra(hub_db)
     assert fire(client, NIGHT) == {"queued": 1}
     failed_of(night, hub_db, scheduled(hub_db)[-1]["id"], "rate_limit", NIGHT)
-    assert fire(client, NIGHT + timedelta(minutes=11)) == {"infra": 1}  # the default backoff, 15 minutes
-
-
-# Schema 0018
+    assert fire(client, NIGHT + timedelta(minutes=11)) == {"infra": 1}
 
 
 def test_ledger_columns_of_0018_hold_together(world):  # noqa: F811
@@ -813,11 +776,11 @@ def test_ledger_columns_of_0018_hold_together(world):  # noqa: F811
     lg = tables.curator_ledger
     base = {"project_id": _project_id(db), "proposal_id": change["proposal_id"]}
     bad = [
-        {"action": "built", "actor": "agent", "what": "no run"},  # an agent's line names its run
-        {"action": "proposed", "actor": "curator", "what": "x", "outcome": "keep"},  # an outcome only on its line
-        {"action": "outcome", "actor": "curator", "what": "x"},  # and that line has one
-        {"action": "outcome", "actor": "curator", "what": "x", "outcome": "keep"},  # of a change
-        {"action": "proposed", "actor": "curator", "what": "x", "actor_id": 1},  # a member only on a user's line
+        {"action": "built", "actor": "agent", "what": "no run"},
+        {"action": "proposed", "actor": "curator", "what": "x", "outcome": "keep"},
+        {"action": "outcome", "actor": "curator", "what": "x"},
+        {"action": "outcome", "actor": "curator", "what": "x", "outcome": "keep"},
+        {"action": "proposed", "actor": "curator", "what": "x", "actor_id": 1},
         {"action": "proposed", "actor": "curator", "what": "x", "commit_sha": "main"},
         {"action": "proposed", "actor": "curator", "what": "two\nlines"},
         {"action": "copied", "actor": "curator", "what": "x"},
@@ -828,14 +791,14 @@ def test_ledger_columns_of_0018_hold_together(world):  # noqa: F811
             sql(db, insert(lg).values(**base, **values))
     good = {**base, "action": "outcome", "actor": "curator", "what": "x", "outcome": "keep", "change_id": change["id"]}
     sql(db, insert(lg).values(**good))
-    with pytest.raises(psycopg.errors.UniqueViolation):  # one outcome a change
+    with pytest.raises(psycopg.errors.UniqueViolation):
         sql(db, insert(lg).values(**good))
     s, p = tables.schedules, tables.proposals
-    with pytest.raises(psycopg.errors.CheckViolation):  # paused by nobody
+    with pytest.raises(psycopg.errors.CheckViolation):
         sql(db, update(s).values(paused_at=func.now()))
-    with pytest.raises(psycopg.errors.CheckViolation):  # a reason while it runs
+    with pytest.raises(psycopg.errors.CheckViolation):
         sql(db, update(s).values(pause_reason="why"))
-    with pytest.raises(psycopg.errors.CheckViolation):  # only a revert reverts
+    with pytest.raises(psycopg.errors.CheckViolation):
         sql(db, update(p).values(revert_of=change["proposal_id"]))
 
 
@@ -859,7 +822,7 @@ def test_ledger_migration_0018_goes_down_to_0017_and_up_again(world):  # noqa: F
     )
     move_to(db, "0017", down=True)
     assert sql(db, select(func.count()).select_from(p).where(p.c.id != change["proposal_id"])) == [(0,)]
-    assert sql(db, select(s.c.paused_by)) == [(owner_id,)]  # still paused, as its owner's pause
+    assert sql(db, select(s.c.paused_by)) == [(owner_id,)]
     assert sql(db, select(func.count()).select_from(n).where(n.c.title == "paused")) == [(0,)]
     move_to(db, "0018")
     assert sql(db, select(func.count()).select_from(tables.curator_ledger)) == [(0,)]

@@ -1,16 +1,3 @@
-"""Baselines of the core plugin canvas (``evo_agents.hub.server.canvas``: ``baselines``, ``decisions``, ``schedule``,
-``notices``, ``events``), as criterion a6 of plan living-lean-canvas names them.
-
-The plugin's job ``baseline`` proposes each canvas's baseline once a week at the time of the config's ``baseline``, in
-``baseline.timezone``, else the Curator charter's zone, else UTC: every change of status since the status in effect,
-the value check's proposals, test cards past their deadline without real evidence (extended or retired), and the new
-claims, included as they are. The writers who may decide get the notice canvas_baseline with a link; the member who
-changed a status, accepted the proposal that did, or opened a baseline at once, never decides it unless the config's
-self_approval is on, and a run never does. A rejection takes the claim back to the status in effect with a rev of kind
-baseline; once every item is decided the baseline is approved with a snapshot that never changes, and canvas.baseline
-names the changes that took effect. The product, Northwind Pantry, is made up.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -52,13 +39,12 @@ from tests.hub.test_strategist_agent import (  # noqa: F401
 from tests.hub.test_value_check import NUMBER_KEY, add_key, checked, project_id, push
 
 BASELINES = f"{CANVAS}/baselines"
-TODAY = datetime.now(UTC).date()  # the day it is for the hub, in UTC
-GONE = (TODAY - timedelta(days=3)).isoformat()  # a deadline that passed
+TODAY = datetime.now(UTC).date()
+GONE = (TODAY - timedelta(days=3)).isoformat()
 LATER = (TODAY + timedelta(days=30)).isoformat()
 
 
 def due_now(client, hub, **extra) -> None:
-    """The project's baselines due at 00:00 today, in UTC unless ``extra`` says otherwise."""
     today = WEEKDAYS[datetime.now(UTC).weekday()]
     values = {"baseline": {"weekday": today, "time": "00:00", "timezone": "UTC", **extra}}
     written = client.post(
@@ -68,7 +54,6 @@ def due_now(client, hub, **extra) -> None:
 
 
 def run_job(client) -> dict:
-    """One run of the plugin's job baseline, as the hub's job worker runs it: what it did in the project."""
     app = client.app
 
     async def work():
@@ -102,7 +87,6 @@ def items(found: dict) -> dict[str, dict]:
 
 
 def told(db) -> list[tuple[str, str, str]]:
-    """(login, title, link) of every canvas_baseline notice, by login."""
     n, users = tables.notifications, tables.users
     query = (
         select(users.c.login, n.c.title, n.c.link)
@@ -118,15 +102,12 @@ def events(db, kind: str) -> list[dict]:
     return [row[0] for row in sql(db, select(e.c.payload).where(e.c.kind == kind).order_by(e.c.id))]
 
 
-# The weekly baseline
-
-
 def test_canvas_baseline_week_of_the_schedule_comes_at_its_weekday_and_time():
     friday = schedule.Schedule(WEEKDAYS.index("friday"), datetime.min.time().replace(hour=16), "UTC", "utc")
-    assert schedule.week_of(datetime(2026, 10, 23, 15, 59), friday) is None  # a Friday, a minute early
+    assert schedule.week_of(datetime(2026, 10, 23, 15, 59), friday) is None
     assert schedule.week_of(datetime(2026, 10, 23, 16, 0), friday) == ("2026-W43", datetime(2026, 10, 23, 16, 0))
     assert schedule.week_of(datetime(2026, 10, 25, 9, 0), friday) == ("2026-W43", datetime(2026, 10, 23, 16, 0))
-    assert schedule.week_of(datetime(2026, 10, 26, 9, 0), friday) is None  # Monday: this week's is still to come
+    assert schedule.week_of(datetime(2026, 10, 26, 9, 0), friday) is None
     sunday = schedule.Schedule(WEEKDAYS.index("sunday"), datetime.min.time(), "UTC", "utc")
     assert schedule.week_of(datetime(2027, 1, 3, 0, 0), sunday) == ("2026-W53", datetime(2027, 1, 3, 0, 0))
 
@@ -142,7 +123,7 @@ def test_canvas_baseline_schedule_takes_the_config_zone_else_the_charters_else_u
 
         return client.portal.call(work)
 
-    assert zone_of() == (WEEKDAYS.index("friday"), "16:00", "UTC", "utc")  # the defaults
+    assert zone_of() == (WEEKDAYS.index("friday"), "16:00", "UTC", "utc")
     body = {"window": {"start": "22:00", "end": "06:00", "timezone": "Asia/Ho_Chi_Minh"}}
     owner = sql(hub_db, select(tables.users.c.id).where(tables.users.c.login == "owner"))[0][0]
     charter = {"project_id": project_id(hub_db), "revision": 1, "body": body, "created_by": owner}
@@ -150,7 +131,7 @@ def test_canvas_baseline_schedule_takes_the_config_zone_else_the_charters_else_u
     assert zone_of()[2:] == ("Asia/Ho_Chi_Minh", "charter")
     due_now(client, hub, timezone="Europe/Berlin", weekday="monday", time="09:30")
     assert zone_of() == (0, "09:30", "Europe/Berlin", "config")
-    due_now(client, hub, timezone="Mars/Olympus_Mons")  # a zone Postgres does not know: the charter's
+    due_now(client, hub, timezone="Mars/Olympus_Mons")
     assert zone_of()[2:] == ("Asia/Ho_Chi_Minh", "charter")
 
 
@@ -184,12 +165,12 @@ def test_canvas_baseline_job_proposes_once_a_week_tells_the_writers_and_another_
     assert items(baseline(client, hub["reader"], 1))["CL-1"]["decisions"] == [], "a reader decides nothing"
     link = f"/p/{PROJECT}/x/canvas/canvases/northwind-pantry/baselines/1"
     title = f"Baseline 1 of canvas northwind-pantry in {PROJECT} waits for your review"
-    assert told(hub_db) == [("owner", title, link), ("someone-else", title, link)]  # not chi, nor the reader
+    assert told(hub_db) == [("owner", title, link), ("someone-else", title, link)]
 
     refused = decide(client, hub["chi"], 1, "CL-1", "accepted", expect=403)
     assert "another writer decides it" in refused["message"]
     decide(client, hub["reader"], 1, "CL-1", "accepted", expect=403)
-    decide(client, hub["other"], 1, "CL-2", "accepted", expect=422)  # a new claim joins as it is
+    decide(client, hub["other"], 1, "CL-2", "accepted", expect=422)
     approved = decide(client, hub["other"], 1, "CL-1", "accepted")
     assert (approved["status"], approved["approved_by"], approved["waiting"]) == ("approved", ["someone-else"], 0)
     snapshot = {entry["claim"]: entry for entry in approved["snapshot"]}
@@ -216,7 +197,6 @@ def test_canvas_baseline_job_proposes_once_a_week_tells_the_writers_and_another_
         ["someone-else"],
     )
 
-    # approved never changes: no decision, and a later edit leaves the snapshot as it was
     decide(client, hub["owner"], 1, "CL-1", "rejected", expect=409)
     edit(client, hub["chi"], {"claim": "CL-1", "base_rev": 2, "text": "Corner shops run out between deliveries"})
     assert baseline(client, hub["reader"], 1)["snapshot"] == approved["snapshot"]
@@ -246,7 +226,6 @@ def test_canvas_baseline_rejecting_takes_the_claim_back_with_a_rev_of_kind_basel
     assert last["reason"] == "baseline 1: CL-1 rejected: no test planned yet"
     assert decided["snapshot"][0]["status"] == "assumption"
     assert [moved["to"] for moved in events(hub_db, "canvas.baseline")[0]["transitions"]] == []
-    # the rev is a rev like any other: chi takes it back
     undone = client.post(f"{CANVAS}/undo", json={"revs": [{"claim": "CL-1", "rev": 3}]}, headers=hub["chi"])
     assert undone.status_code == 200, undone.text
     assert claim_of(client, hub["reader"], "CL-1")["status"] == "testing"
@@ -332,9 +311,9 @@ def test_canvas_baseline_extends_or_retires_an_overdue_test_card_any_writer_deci
         "CL-3": ("new", None),
     }
     assert found["CL-1"]["decisions"] == ["extended", "retired", "deferred"], "the hub proposed it: chi decides too"
-    decide(client, hub["chi"], 1, "CL-1", "extended", expect=422)  # an extension takes its new deadline
+    decide(client, hub["chi"], 1, "CL-1", "extended", expect=422)
     decide(client, hub["chi"], 1, "CL-1", "extended", deadline=TODAY.isoformat(), expect=422)
-    decide(client, hub["chi"], 1, "CL-1", "accepted", expect=422)  # an overdue card is extended or retired
+    decide(client, hub["chi"], 1, "CL-1", "accepted", expect=422)
     decide(client, hub["chi"], 1, "CL-1", "extended", deadline=LATER)
     assert claim_of(client, hub["reader"], "CL-1")["test_card"]["deadline"] == LATER
     approved = decide(client, hub["other"], 1, "CL-2", "retired")
@@ -351,29 +330,24 @@ def test_canvas_baseline_extends_or_retires_an_overdue_test_card_any_writer_deci
     ]
 
 
-# A baseline at once, the next week's, and who never decides
-
-
 def test_canvas_baseline_opened_at_once_waits_for_another_writer_and_the_next_week_expires_it(client, hub, hub_db):
     edit(client, hub["chi"], {"claim": "CL-1", "base_rev": 1, "status": "testing", "test_card": CARD})
     edit(client, hub["chi"], {"cell": "solution", "text": "A reorder button"})
     opened(client, hub["reader"], "CL-1", expect=403)
-    opened(client, hub["chi"], "CL-2", expect=409)  # asks nothing: an assumption that no snapshot holds yet
+    opened(client, hub["chi"], "CL-2", expect=409)
     made = opened(client, hub["chi"], "CL-1")
     assert (made["kind"], made["number"], made["created_by"], made["week"]) == ("push", 1, "chi", None)
     assert list(items(made)) == ["CL-1"] and items(made)["CL-1"]["proposers"] == ["chi"]
-    opened(client, hub["other"], "CL-1", expect=409)  # baseline 1 holds it
+    opened(client, hub["other"], "CL-1", expect=409)
     assert [login for login, _, _ in told(hub_db)] == ["owner", "someone-else"]
-    # the week's comes before anyone decided: it expires baseline 1 and asks CL-1 again
     due_now(client, hub)
     assert run_job(client) == {"baselines": 1, "expired": 1, "proposed": 1, "told": 2}
     assert [row["status"] for row in client.get(BASELINES, headers=hub["reader"]).json()] == ["proposed", "expired"]
-    decide(client, hub["other"], 1, "CL-1", "accepted", expect=409)  # expired takes no decision
+    decide(client, hub["other"], 1, "CL-1", "accepted", expect=409)
     assert set(items(baseline(client, hub["reader"], 2))) == {"CL-1", "CL-2"}
 
 
 def self_approving(client, hub, body: dict) -> None:
-    """The project's layer of the plugin's config, as its admin writes it: ``body`` sets or unsets self_approval."""
     written = client.post(f"/v1/projects/{PROJECT}/plugins/canvas/config", json=body, headers=hub["owner"])
     assert written.status_code == 200, written.text
 
@@ -381,23 +355,21 @@ def self_approving(client, hub, body: dict) -> None:
 def test_canvas_baseline_with_self_approval_on_the_proposer_decides_and_the_item_says_who_did(client, hub, hub_db):
     edit(client, hub["chi"], {"claim": "CL-1", "base_rev": 1, "status": "testing", "test_card": CARD})
     self_approving(client, hub, {"values": {"self_approval": True}})
-    made = opened(client, hub["chi"], "CL-1")  # chi changed CL-1's status and opened the baseline
+    made = opened(client, hub["chi"], "CL-1")
     assert (items(made)["CL-1"]["proposers"], items(made)["CL-1"]["decisions"]) == (
         [],
         ["accepted", "rejected", "deferred"],
     )
-    assert [login for login, _, _ in told(hub_db)] == ["chi", "owner", "someone-else"]  # chi may decide, so is told
+    assert [login for login, _, _ in told(hub_db)] == ["chi", "owner", "someone-else"]
     i, users = tables.canvas.baseline_items, tables.users
     (proposers,) = sql(hub_db, select(i.c.proposers))[0]
     assert sql(hub_db, select(users.c.login).where(users.c.id.in_(proposers))) == [("chi",)], "kept as proposed"
 
-    # turned off again, the four-eyes rule is back for the same item
     self_approving(client, hub, {"unset": ["self_approval"]})
     assert items(baseline(client, hub["chi"], 1))["CL-1"]["decisions"] == []
     assert items(baseline(client, hub["reader"], 1))["CL-1"]["proposers"] == ["chi"]
     assert "another writer decides it" in decide(client, hub["chi"], 1, "CL-1", "accepted", expect=403)["message"]
 
-    # on: every other rule stays (a reader decides nothing), and chi's decision is recorded as chi's
     self_approving(client, hub, {"values": {"self_approval": True}})
     decide(client, hub["reader"], 1, "CL-1", "accepted", expect=403)
     approved = decide(client, hub["chi"], 1, "CL-1", "accepted", reason="the reorder test starts Monday")

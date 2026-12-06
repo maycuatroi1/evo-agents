@@ -1,19 +1,3 @@
-"""The thread a failed run opens in the triage chat (``evo_agents.hub.server.triage``, migration 0044), as criteria a2
-and a7 of the plan run-failure-triage name them.
-
-a2: a failed run of kind step, plan or author opens a thread in the triage chat of its project (one for all its plans;
-``tests.hub.test_triage_chats``), whose first message the hub writes: the state, the cause and whether the hub guessed
-it, the error, the step, the repo and branch, the last verify, the links of the run, and who could run it again; it
-mentions the project's default agent, which makes a chat run for the owner; the notice run_failed links to the thread.
-
-a7: one thread a run however often its failure is handled; a failed chat run of triage opens none; what the chat's runs
-cost holds no triage run back; a project's switch turns it off and the notice is the one it always was; review, judge, chat and local
-runs open none.
-
-A run the hub stopped on its owner's accounts for a variable, none of which is ready, gets the thread and the time the
-first is ready again, and no agent.
-"""
-
 from __future__ import annotations
 
 from dataclasses import replace
@@ -54,12 +38,9 @@ VAR = "CLAUDE_CODE_OAUTH_TOKEN"
 def failed_step(
     client, hub, worker, key: int = 2, *, cause="credentials", error=ERROR, plan=PLAN, who="owner", claims=2
 ) -> int:
-    """Dispatch step ``key`` of ``plan`` as member ``who``, have ``worker`` (theirs) claim it, in at most ``claims``
-    claims, and report it failed; its run id. ``worker`` is made a ready node of the pool of the project's default
-    agent first, where a step run goes (the core plugins' tests hand it a worker of another agent's pool)."""
     join_pool(client, worker, PROJECT)
     run_id = dispatched(client, hub[who], [key], plan_id=plan)[0]["id"]
-    claimed = [claim(client, worker) for _ in range(claims)]  # the chat runs earlier failures queued may come first
+    claimed = [claim(client, worker) for _ in range(claims)]
     assert run_id in [spec["id"] for spec in claimed if spec]
     body = {"error": error} | ({"failure_cause": cause} if cause else {})
     assert report(client, worker, run_id, "failed", **body).status_code == 200
@@ -67,8 +48,6 @@ def failed_step(
 
 
 def stopped_on_accounts(client, hub, hub_db, worker, *minutes: int | None) -> int:
-    """A step run the hub stopped on its owner's accounts for VAR, bound to the project, one cooling down for each of
-    ``minutes`` (None: one that is ready), and reported failed with cause rate_limit; its id."""
     run_id = dispatched(client, hub["owner"], [2])[0]["id"]
     assert run_id in [spec["id"] for spec in (claim(client, worker) for _ in range(2)) if spec]
     r, s = tables.runs, tables.secrets
@@ -76,7 +55,7 @@ def stopped_on_accounts(client, hub, hub_db, worker, *minutes: int | None) -> in
     ids = []
     for index, wait in enumerate(minutes):
         values = {"owner_id": owner_id, "name": f"claude-{index}", "kind": "env", "env_var": VAR}
-        sealed = {"sealed": bytes(32), "nonce": bytes(12), "key_id": "0" * 8}  # no lease reads it
+        sealed = {"sealed": bytes(32), "nonce": bytes(12), "key_id": "0" * 8}
         ((secret_id,),) = sql(hub_db, insert(s).values(**values, **sealed).returning(s.c.id))
         sql(hub_db, insert(tables.secret_bindings).values(secret_id=secret_id, project_id=project_id))
         until = None if wait is None else func.now() + timedelta(minutes=wait)
@@ -204,7 +183,7 @@ def test_what_the_chat_runs_cost_holds_no_triage_run_back(client, hub, hub_db):
     assert agent_run is not None
     assert sql(hub_db, select(r.c.budget).where(r.c.id == agent_run)) == [({},)], "a chat run has no cap"
     said = thread(client, hub["owner"], chat_id, root_id)
-    assert [item["author"]["kind"] for item in said] == ["hub"]  # the facts, and no refusal after them
+    assert [item["author"]["kind"] for item in said] == ["hub"]
 
 
 def test_a_run_stopped_on_accounts_none_of_which_is_ready_asks_no_agent_and_says_when_one_is(client, hub, hub_db):
@@ -291,13 +270,7 @@ def test_the_candidates_of_a_run_whose_cause_the_hub_guessed_say_so(client, hub,
     assert answer["cause_inferred"] is True and answer["triage"] is not None
 
 
-# A run that stops moving (plan hub-attention-runtime, a5): one running or verifying with no event for
-# STALE_MINUTES while its worker heartbeats, and one the reaper fails on its last attempt, open a thread with
-# the diagnosis, once a run.
-
-
 def running_step(client, hub, worker, key: int = 2) -> int:
-    """Step ``key`` dispatched by the owner, claimed by ``worker`` and running; its run id."""
     run_id = dispatched(client, hub["owner"], [key])[0]["id"]
     assert run_id in [spec["id"] for spec in (claim(client, worker) for _ in range(2)) if spec]
     moved(client, worker, run_id, "running")
@@ -305,8 +278,6 @@ def running_step(client, hub, worker, key: int = 2) -> int:
 
 
 def quiet_for(hub_db, run_id: int, minutes: int) -> None:
-    """Make run ``run_id`` have started ``minutes`` ago and said nothing since: its events, which are never updated,
-    are replaced by its start that long ago."""
     then = func.now() - timedelta(minutes=minutes)
     e, r = tables.run_events, tables.runs
     sql(hub_db, e.delete().where(e.c.run_id == run_id))
@@ -329,9 +300,9 @@ def test_a_stale_run_whose_worker_heartbeats_opens_one_thread_with_the_diagnosis
     worker = chat_worker(client, hub["owner"], "mac-mini", slots=4, pool=PROJECT)
     run_id = running_step(client, hub, worker)
     quiet_for(hub_db, run_id, STALE_MINUTES - 5)
-    assert stale_pass(client) == 0 and row_of(hub_db, run_id) == []  # not quiet long enough yet
+    assert stale_pass(client) == 0 and row_of(hub_db, run_id) == []
     quiet_for(hub_db, run_id, STALE_MINUTES + 5)
-    reaper_pass(client)  # the reaper's pass opens it
+    reaper_pass(client)
     ((chat_id, root_id, cause, inferred, agent_run),) = row_of(hub_db, run_id)
     assert (cause, inferred) == (STALE_CAUSE, False) and agent_run is not None
     body = root_of(client, hub, chat_id, root_id)["body"]
@@ -351,9 +322,9 @@ def test_a_stale_run_whose_worker_heartbeats_opens_one_thread_with_the_diagnosis
         assert line in body, line
     assert body.endswith(f"@{PROJECT}")
     r = tables.runs
-    assert sql(hub_db, select(r.c.state).where(r.c.id == run_id)) == [("running",)]  # the hub stops nothing itself
+    assert sql(hub_db, select(r.c.state).where(r.c.id == run_id)) == [("running",)]
     assert stale_pass(client) == 0 and reaper_pass(client) is not None
-    assert count(hub_db, tables.run_triage) == 1  # once a run
+    assert count(hub_db, tables.run_triage) == 1
 
 
 def test_a_stale_run_on_a_worker_that_sends_no_heartbeat_or_waiting_opens_no_thread(client, hub, hub_db):
@@ -363,10 +334,10 @@ def test_a_stale_run_on_a_worker_that_sends_no_heartbeat_or_waiting_opens_no_thr
     w, r = tables.workers, tables.runs
     gone = func.now() - timedelta(seconds=600)
     sql(hub_db, update(w).where(w.c.id == worker["id"]).values(last_heartbeat_at=gone))
-    assert stale_pass(client) == 0 and row_of(hub_db, run_id) == []  # the reaper's lease rules take that run
+    assert stale_pass(client) == 0 and row_of(hub_db, run_id) == []
     sql(hub_db, update(w).where(w.c.id == worker["id"]).values(last_heartbeat_at=func.now()))
     sql(hub_db, update(r).where(r.c.id == run_id).values(state="waiting", waiting_since=func.now()))
-    assert stale_pass(client) == 0 and row_of(hub_db, run_id) == []  # a run waiting for an answer is not stuck
+    assert stale_pass(client) == 0 and row_of(hub_db, run_id) == []
 
 
 def test_a_stale_run_of_a_project_with_triage_off_opens_no_thread(client, hub, hub_db):
@@ -405,6 +376,6 @@ def test_a_run_lost_on_its_last_attempt_opens_a_thread_with_the_diagnosis_and_on
         "Attempt: 1 of 1 (the last).",
     ):
         assert line in body, line
-    assert "-> failed" not in body.split("Last event:")[1].split("\n")[0]  # the hub's own move is not the last event
+    assert "-> failed" not in body.split("Last event:")[1].split("\n")[0]
     reaper_pass(client)
     assert count(hub_db, tables.run_triage) == 1

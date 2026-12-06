@@ -1,15 +1,3 @@
-"""The evo-hub plugin: its hooks (``evo-agents hub hook session-start|stop``), its files, and its eval cases.
-
-The hooks never fail a session: exit status 0 whatever happens, one line at most, no token and no memory text in it,
-no request when not signed in, no request from Stop when no memory file changed, a hub that hangs costs at most the
-run's budget, a hub that does not answer is left alone for a while and the memory files wait for a later Stop, and a
-sync another session holds is waited for briefly. SessionStart pulls memories, exports the plan copies of a harness
-whose hub.project is set without overwriting a copy edited by hand, and counts the skills to sync; running it twice
-changes nothing. Two machines of one person share a memory through Stop then SessionStart against ``hub serve``.
-
-No test touches the real ~/.claude or ~/.evo: every one runs with a home directory of its own and without
-CLAUDE_CONFIG_DIR, CLAUDE_PROJECT_DIR or CODEX_HOME. Tests that need the hub skip without EVO_HUB_TEST_DSN."""
-
 import io
 import json
 import os
@@ -45,14 +33,14 @@ PLUGIN = ROOT / "plugins" / "evo-hub"
 EVALS = PLUGIN / "evals"
 SH = shutil.which("sh") or "/bin/sh"
 TOOL = "mcp__plugin_evo-hub_evo-hub__"
-MARKER = "Wombat-Memory-Text"  # in memory bodies only: must never reach a hook's output or the hub's log
+MARKER = "Wombat-Memory-Text"
 HOST_VARIABLES = (
     "CLAUDE_CONFIG_DIR",
     "CLAUDE_PROJECT_DIR",
     "CODEX_HOME",
     "EVO_KG_PROJECT",
     "EVO_KG_HOME",
-    hooks.RUN_VARIABLE,  # set when these tests run inside a worker run
+    hooks.RUN_VARIABLE,
 )
 
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
@@ -60,7 +48,6 @@ needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 
 @pytest.fixture(autouse=True)
 def own_home(tmp_path, monkeypatch) -> Path:
-    """A home directory of this test's own: nothing can reach the real ~/.claude or ~/.evo."""
     home = tmp_path / "home"
     home.mkdir()
     monkeypatch.setenv("HOME", str(home))
@@ -88,7 +75,6 @@ def typed(kind: str, text: str) -> str:
 
 
 def run_hook(name: str, payload, monkeypatch, capsys) -> tuple[int, str, str]:
-    """The hook in this process, with ``payload`` (a dict, or text as is) on stdin."""
     text = payload if isinstance(payload, str) else json.dumps(payload)
     monkeypatch.setattr(sys, "stdin", io.StringIO(text))
     code = main(["hub", "hook", name])
@@ -97,7 +83,6 @@ def run_hook(name: str, payload, monkeypatch, capsys) -> tuple[int, str, str]:
 
 
 def context_of(out: str) -> dict:
-    """The JSON a SessionStart hook printed: additionalContext, and systemMessage when there is one."""
     lines = out.splitlines()
     assert len(lines) == 1, out
     data = json.loads(lines[0])
@@ -108,7 +93,6 @@ def context_of(out: str) -> dict:
 
 @pytest.fixture
 def requests(monkeypatch) -> list:
-    """Every request a hook sends, recorded; each still goes out."""
     sent = []
     real = hub_client._send
 
@@ -122,9 +106,6 @@ def requests(monkeypatch) -> list:
 
 def closed_port_url() -> str:
     return f"http://127.0.0.1:{pg.free_port()}"
-
-
-# Signed out, and the cases that must send nothing
 
 
 def test_not_signed_in_nothing_is_sent_and_session_start_says_how_to_sign_in(own_home, monkeypatch, capsys, requests):
@@ -151,12 +132,12 @@ def test_stop_sends_nothing_when_no_memory_file_changed(own_home, monkeypatch, c
     sign_in(own_home, url)
     session = own_home / "ws" / "demo-harness"
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(session))
-    assert run_hook("stop", {"cwd": "/elsewhere"}, monkeypatch, capsys) == (0, "", "")  # no memory directory yet
+    assert run_hook("stop", {"cwd": "/elsewhere"}, monkeypatch, capsys) == (0, "", "")
     directory = memory_dir(own_home, session)
     directory.mkdir(parents=True)
     (directory / INDEX).write_text("- [Note](note.md)\n", encoding="utf-8")
     (directory / "old.conflict-laptop.md").write_text("a conflict copy, never pushed", encoding="utf-8")
-    assert run_hook("stop", {}, monkeypatch, capsys) == (0, "", "")  # MEMORY.md and conflict copies never count
+    assert run_hook("stop", {}, monkeypatch, capsys) == (0, "", "")
     assert requests == []
 
     note = directory / "note.md"
@@ -167,11 +148,11 @@ def test_stop_sends_nothing_when_no_memory_file_changed(own_home, monkeypatch, c
     state.write_text(
         json.dumps({"version": 1, "hubs": {url: {"files": {f"{slug(session)}/note.md": record}}}}), encoding="utf-8"
     )
-    assert run_hook("stop", {}, monkeypatch, capsys) == (0, "", "")  # synced as it is: nothing to send
+    assert run_hook("stop", {}, monkeypatch, capsys) == (0, "", "")
     assert requests == []
     note.write_bytes(typed("project", MARKER + " changed").encode())
     code, out, err = run_hook("stop", {}, monkeypatch, capsys)
-    assert (code, out) == (0, "") and len(requests) == 1  # one try, refused: the hub is down
+    assert (code, out) == (0, "") and len(requests) == 1
     assert err.startswith("evo-hub: memories not pushed, the hub did not answer") and err.count("\n") == 1
     assert MARKER not in err and "evo_test_token" not in err
 
@@ -188,7 +169,7 @@ def test_pending_counts_changed_and_new_files_only(own_home):
     (directory / "big.md").write_bytes(b"x" * (MAX_BODY + 1))
     (directory / "link.md").symlink_to(own_home / "outside.md")
     (own_home / "outside.md").write_text("outside", encoding="utf-8")
-    assert sync.pending(session) is False  # none of these is ever pushed
+    assert sync.pending(session) is False
     (directory / "new.md").write_bytes(typed("user", "new").encode("utf-8"))
     assert sync.pending(session) is True
     state = hub_memory.State(own_home / ".evo" / "hub" / "memory-state.json", "https://hub.test")
@@ -198,11 +179,8 @@ def test_pending_counts_changed_and_new_files_only(own_home):
     state.save()
     assert sync.pending(session) is False
     other = hub_memory.State(own_home / ".evo" / "hub" / "memory-state.json", "https://other.test")
-    assert other.get(f"{slug(session)}/new.md") is None  # the state is per hub
+    assert other.get(f"{slug(session)}/new.md") is None
     assert MemorySync(hub_client.Hub("https://other.test"), "alice").pending(session) is True
-
-
-# A hub that is down, hangs, or is busy with another sync
 
 
 def test_a_hub_that_does_not_answer_is_left_alone_for_a_while(own_home, monkeypatch, capsys, requests):
@@ -225,13 +203,12 @@ def test_a_hub_that_does_not_answer_is_left_alone_for_a_while(own_home, monkeypa
 
     clock[0] += hooks.COOLDOWN - 1
     code, out, err = run_hook("stop", {}, monkeypatch, capsys)
-    assert (code, out) == (0, "") and len(requests) == 1  # not asked again yet
+    assert (code, out) == (0, "") and len(requests) == 1
     assert f"{url} did not answer at" in err and "a later Stop" in err
 
     clock[0] += 2
-    assert run_hook("stop", {}, monkeypatch, capsys)[0] == 0 and len(requests) == 2  # asked again after the cooldown
+    assert run_hook("stop", {}, monkeypatch, capsys)[0] == 0 and len(requests) == 2
 
-    # SessionStart always tries once, and says so in its line for the person and the model.
     code, out, err = run_hook("session-start", {}, monkeypatch, capsys)
     told = context_of(out)
     assert (code, err) == (0, "") and len(requests) == 3
@@ -240,7 +217,6 @@ def test_a_hub_that_does_not_answer_is_left_alone_for_a_while(own_home, monkeypa
 
 
 def hanging_server() -> socket.socket:
-    """A port that takes connections and never answers."""
     server = socket.socket()
     server.bind(("127.0.0.1", 0))
     server.listen(16)
@@ -259,7 +235,7 @@ def test_a_hub_that_hangs_costs_at_most_the_budget(own_home, monkeypatch, capsys
         directory.mkdir(parents=True)
         (directory / "note.md").write_text(typed("user", MARKER), encoding="utf-8")
         timeout = 60.0 if hasattr(signal, "setitimer") else 2.0
-        monkeypatch.setattr(hooks, "REQUEST_TIMEOUT", timeout)  # the budget, not the request timeout, has to stop it
+        monkeypatch.setattr(hooks, "REQUEST_TIMEOUT", timeout)
         monkeypatch.setattr(hooks, "BUDGETS", {"session-start": 1.0, "stop": 1.0})
 
         started = time.monotonic()
@@ -275,7 +251,7 @@ def test_a_hub_that_hangs_costs_at_most_the_budget(own_home, monkeypatch, capsys
     finally:
         server.close()
     assert sorted(p.name for p in (own_home / ".evo" / "hub").iterdir()) == ["config.json", "memory.lock", "token"]
-    assert MemorySync(hub_client.Hub(url), "alice").pending(session) is True  # it waits for a later Stop
+    assert MemorySync(hub_client.Hub(url), "alice").pending(session) is True
 
 
 @pytest.mark.wall_clock
@@ -292,7 +268,7 @@ def test_a_sync_another_session_holds_is_waited_for_briefly(own_home, monkeypatc
         code, out, err = run_hook("stop", {}, monkeypatch, capsys)
         assert (code, out) == (0, "") and time.monotonic() - started < 3
         assert err.startswith("evo-hub: memories not pushed: another `evo-agents hub memory` run on this machine held")
-    code, out, err = run_hook("stop", {}, monkeypatch, capsys)  # released: this run tries the hub
+    code, out, err = run_hook("stop", {}, monkeypatch, capsys)
     assert (code, out) == (0, "") and "did not answer" in err
 
 
@@ -322,9 +298,6 @@ def test_a_closed_stdout_does_not_fail_the_hook(own_home, monkeypatch):
     assert main(["hub", "hook", "session-start"]) == 0
 
 
-# The agent of a worker run (EVO_RUN_ID)
-
-
 def test_in_a_worker_run_session_start_exports_no_plan_and_stop_pushes_no_memory(
     own_home, monkeypatch, capsys, requests
 ):
@@ -347,14 +320,12 @@ def test_in_a_worker_run_session_start_exports_no_plan_and_stop_pushes_no_memory
     assert "no plan copy exported" in told["context"] and "no memory pushed at Stop" in told["context"]
     assert exported == [] and not (session / "plans").exists()
 
-    # Stop sends nothing, even with a memory file waiting; it waits for a session outside a run.
     directory = memory_dir(own_home, session)
     directory.mkdir(parents=True)
     (directory / "note.md").write_text(typed("project", MARKER), encoding="utf-8")
     assert run_hook("stop", {"cwd": str(session)}, monkeypatch, capsys) == (0, "", "")
     assert requests == [] and MemorySync(hub_client.Hub(url), "alice").pending(session) is True
 
-    # Only a run id the daemon would set counts; without one the hooks do their usual work.
     for value in ("", "abc", "-3", "١٢"):
         monkeypatch.setenv(hooks.RUN_VARIABLE, value)
         assert hooks.worker_run() is None, value
@@ -364,21 +335,16 @@ def test_in_a_worker_run_session_start_exports_no_plan_and_stop_pushes_no_memory
     assert exported == [(session, "demo")]
     code, out, err = run_hook("stop", {"cwd": str(session)}, monkeypatch, capsys)
     assert (code, out) == (0, "") and "did not answer" in err and len(requests) == 2
-    assert requests[0][1].endswith("/v1/guard/policy")  # the guard's policy, asked at SessionStart outside a run
-
-
-# The plugin's hooks.json, run as Claude Code runs it
+    assert requests[0][1].endswith("/v1/guard/policy")
 
 
 def fake_evo_agents(bin_dir: Path, exit_code: int | None = None) -> Path:
-    """``evo-agents`` on the PATH, as ``uv tool install`` leaves it, running this checkout's evo_agents, or failing."""
     bin_dir.mkdir(parents=True, exist_ok=True)
     script = bin_dir / "evo-agents"
     if exit_code is None:
         body = f'exec "{sys.executable}" -m evo_agents "$@"\n'
-    else:  # 2 as argparse exits for a subcommand an older release lacks; a PreToolUse or Stop hook would block on it
+    else:
         body = f"echo 'evo-agents: something broke' >&2\nexit {exit_code}\n"
-    # newline="\n": Git Bash on Windows cannot run a script whose line ends are CRLF
     script.write_text("#!/bin/sh\n" + body, encoding="utf-8", newline="\n")
     script.chmod(0o755)
     return script
@@ -392,8 +358,6 @@ HOOK_COMMAND = re.compile(r"evo-agents (?P<args>[\w -]+) \|\| true")
 
 
 def hook_runs(command: str) -> str:
-    """What a hook command of a plugin runs after ``evo-agents``: the CLI on the PATH, its exit status dropped, so a
-    missing or failing evo-agents never fails, blocks or holds the session."""
     found = HOOK_COMMAND.fullmatch(command)
     assert found, command
     return found["args"]
@@ -401,7 +365,6 @@ def hook_runs(command: str) -> str:
 
 def test_hooks_json_runs_session_start_and_stop_with_more_time_than_their_budget():
     found = plugin_hooks()
-    # PostToolUse: tests/hub/test_spool.py; the others: tests/hub/test_local_sync.py and test_local_ask.py
     assert sorted(found) == ["PostToolUse", "PreToolUse", "SessionEnd", "SessionStart", "Stop", "UserPromptSubmit"]
     ask, bash = found["PreToolUse"]
     assert bash["matcher"] == "Bash" and hook_runs(bash["hooks"][0]["command"]) == "hub hook pre-tool-use"
@@ -416,11 +379,10 @@ def test_hooks_json_runs_session_start_and_stop_with_more_time_than_their_budget
     for group, name in ((start, "session-start"), (stop, "stop"), (end, "session-end")):
         (hook,) = group["hooks"]
         assert hook["type"] == "command" and hook_runs(hook["command"]) == f"hub hook {name}"
-        assert hook["timeout"] >= hooks.BUDGETS[name] + 5  # the interpreter starts inside Claude Code's limit
+        assert hook["timeout"] >= hooks.BUDGETS[name] + 5
     assert hooks.REQUEST_TIMEOUT < min(hooks.BUDGETS.values())
-    # SessionEnd pushes the digest, then reports the local run ended within what is left
     assert hooks.BUDGETS["session-end"] >= hooks.REQUEST_TIMEOUT + local_sync.LIMITS["session-end"][1]
-    assert end["hooks"][0]["timeout"] <= 60  # Claude Code 2.1.299 waits 60 s at most for a SessionEnd hook
+    assert end["hooks"][0]["timeout"] <= 60
     local = {"UserPromptSubmit": "user-prompt"}
     for event, name in local.items():
         (group,) = found[event]
@@ -455,17 +417,12 @@ def test_the_hook_commands_exit_0_with_evo_agents_missing_failing_or_working(own
     assert started.returncode == 0 and "not signed in" in context_of(started.stdout)["context"]
     stopped = run(commands["Stop"], working)
     assert (stopped.returncode, stopped.stdout, stopped.stderr) == (0, "", "")
-    for name in ("UserPromptSubmit", "LocalTool", "SessionEnd"):  # not signed in: nothing sent, nothing said
+    for name in ("UserPromptSubmit", "LocalTool", "SessionEnd"):
         ended = run(commands[name], working)
         assert (ended.returncode, ended.stdout, ended.stderr) == (0, "", "")
 
 
-# Plan copies the export leaves alone
-
-
 class PlansHub:
-    """The plan reads of a hub, in memory: what export calls."""
-
     url = "https://hub.test"
 
     def __init__(self, project: str = "demo"):
@@ -515,7 +472,7 @@ def test_export_for_the_hook_leaves_hand_edits_and_files_it_did_not_write(tmp_pa
     active = root / "plans" / "active"
     edited, foreign, moved = active / "edited.yaml", active / "foreign.yaml", active / "moved.yaml"
     edited.write_text(edited.read_text(encoding="utf-8").replace("status: pending", "status: done"), encoding="utf-8")
-    foreign.write_text(yaml.safe_dump(plan("foreign", "blocked")), encoding="utf-8")  # a draft with no hub key
+    foreign.write_text(yaml.safe_dump(plan("foreign", "blocked")), encoding="utf-8")
     moved.write_text(moved.read_text(encoding="utf-8").replace("the one step", "by hand"), encoding="utf-8")
     hub.add({**plan("fresh"), "goal": "changed on the hub"}, revision=2)
     hub.add(plan("edited", "in_progress"), revision=2)
@@ -525,7 +482,7 @@ def test_export_for_the_hook_leaves_hand_edits_and_files_it_did_not_write(tmp_pa
     result = export(hub, root, keep_edited=True)
     statuses = {p["plan_id"]: p["status"] for p in result.plans}
     assert statuses == {"edited": "kept", "foreign": "kept", "fresh": "written", "moved": "written"}
-    assert {path.name: path.read_bytes() for path in (edited, foreign, moved)} == held  # nobody's work overwritten
+    assert {path.name: path.read_bytes() for path in (edited, foreign, moved)} == held
     assert read_plan(active / "fresh.yaml").hub["revision"] == 2
     assert result.removed == [] and (root / "plans" / "completed" / "moved.yaml").exists()
     assert any(
@@ -540,7 +497,6 @@ def test_export_for_the_hook_leaves_hand_edits_and_files_it_did_not_write(tmp_pa
     assert any(note.startswith("plans/active/moved.yaml: plan moved is completed on the hub") for note in result.notes)
     assert result.changed == ["plans/active/fresh.yaml", "plans/completed/moved.yaml"]
 
-    # The CLI's export restores: every file becomes the hub's copy again.
     restored = export(hub, root)
     assert {p["plan_id"]: p["status"] for p in restored.plans} == {
         "edited": "written",
@@ -550,9 +506,6 @@ def test_export_for_the_hook_leaves_hand_edits_and_files_it_did_not_write(tmp_pa
     }
     assert restored.removed == ["plans/active/moved.yaml"]
     assert [str(i) for r in validate_harness(root) for i in errors(r.issues)] == []
-
-
-# The plugin's files and eval cases
 
 
 def test_the_skill_names_itself_and_the_tools_it_teaches():
@@ -567,7 +520,6 @@ def test_the_skill_names_itself_and_the_tools_it_teaches():
 
 
 def test_eval_mocks_carry_the_real_tool_list_and_name_real_tools():
-    # The evals answer from mocks; _tools.json gives the mocked tools their real descriptions and schemas.
     saved = EVALS / "mocks" / "evo-hub" / "_tools.json"
     assert json.loads(saved.read_text(encoding="utf-8")) == {"tools": TOOLS}
     names = {tool["name"] for tool in TOOLS}
@@ -577,7 +529,7 @@ def test_eval_mocks_carry_the_real_tool_list_and_name_real_tools():
     assert cases == ["memory-recall", "plan-step-through-hub"]
     for case in cases:
         front = yaml.safe_load((EVALS / case / "prompt.md").read_text(encoding="utf-8").split("---")[1])
-        assert front["name"] == case and "Bash" not in front["allowed_tools"]  # a run never reaches a real hub
+        assert front["name"] == case and "Bash" not in front["allowed_tools"]
         tools = [tool for tool in front["allowed_tools"] if tool.startswith("mcp__")]
         assert tools and {tool.removeprefix(TOOL) for tool in tools} <= names
         for grader in (EVALS / case / "graders").glob("*.md"):
@@ -596,7 +548,7 @@ def test_the_plan_step_case_starts_from_a_copy_the_hub_wrote(tmp_path):
     found = read_plan(work / "plans" / "active" / "demo.yaml")
     assert copy == render(found.body, "demo", 3, plan_digest(found.body)) + ""
     shown = (case / "mocks" / "evo-hub" / "plan_show.md").read_text(encoding="utf-8").split("---\n", 2)[2]
-    assert shown == copy  # plan_show answers with the same plan the copy holds
+    assert shown == copy
     untouched = yaml.safe_load((case / "graders" / "copy-not-edited.md").read_text(encoding="utf-8").split("---")[1])
     assert re.search(untouched["pattern"], copy)
     assert not re.search(
@@ -622,15 +574,10 @@ def test_the_memory_case_holds_the_answer_only_on_the_hub(tmp_path):
         assert re.search(spec["pattern"], answer, re.IGNORECASE), name
 
 
-# Two machines and `hub serve`
-
-
 SKILL = "---\nname: house-style\ndescription: Use when writing anything for the team\n---\nWrite plainly.\n"
 
 
 def hook_cli(name: str, home: Path, session: Path, **variables: str) -> subprocess.CompletedProcess:
-    """``evo-agents hub hook NAME`` as Claude Code runs it for a session in ``session``, as the person of ``home``,
-    with ``variables`` added to its environment."""
     env = pg.clean_env(HOME=str(home), CLAUDE_PROJECT_DIR=str(session))
     for variable in HOST_VARIABLES:
         if variable != "CLAUDE_PROJECT_DIR":
@@ -653,7 +600,6 @@ def evo(args: list[str], home: Path, cwd: Path | None = None) -> subprocess.Comp
 
 
 def machine(base: Path, name: str, url: str, login: str, token: str) -> tuple[Path, Path]:
-    """A home signed in to the hub, with the demo harness checked out at ~/ws/demo-harness and ~/.claude present."""
     home = base / name
     (home / ".claude").mkdir(parents=True)
     sign_in(home, url, login, token)
@@ -681,7 +627,6 @@ def test_two_machines_share_memories_plans_and_skills_through_the_hooks(hub_db, 
         desktop, desktop_root = machine(tmp_path, "desktop", served.url, "alice", tokens["alice"])
         outputs = []
 
-        # The laptop writes a memory; Stop pushes it.
         note = memory_dir(laptop, laptop_root) / "deploys.md"
         note.parent.mkdir(parents=True)
         note.write_text(typed("project", f"Deploy on Tuesdays. {MARKER}"), encoding="utf-8")
@@ -696,7 +641,6 @@ def test_two_machines_share_memories_plans_and_skills_through_the_hooks(hub_db, 
         stored = live.sql(hub_db, select(m.c.scope, m.c.location, m.c.name, m.c.revision, m.c.project_id.is_not(None)))
         assert stored == [("project", "harness", "deploys.md", 1, True)]
 
-        # The desktop's next session pulls it, writes the plan copy, and counts the skill to sync.
         started = hook_cli("session-start", desktop, desktop_root)
         outputs.append(started)
         told = context_of(started.stdout)
@@ -710,9 +654,8 @@ def test_two_machines_share_memories_plans_and_skills_through_the_hooks(hub_db, 
         copy = desktop_root / "plans" / "active" / "demo.yaml"
         assert read_plan(copy).hub["revision"] == 1
         assert [str(i) for r in validate_harness(desktop_root) for i in errors(r.issues)] == []
-        assert not (desktop / ".claude" / "skills").exists()  # counted, never written
+        assert not (desktop / ".claude" / "skills").exists()
 
-        # Again: nothing to do, nothing written.
         files = {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in (desktop / ".claude").rglob("*") if p.is_file()}
         files |= {copy: (copy.stat().st_mtime_ns, copy.read_bytes())}
         again = hook_cli("session-start", desktop, desktop_root)
@@ -720,7 +663,6 @@ def test_two_machines_share_memories_plans_and_skills_through_the_hooks(hub_db, 
         assert "0 memories pulled; 0 plan copies written of 1 plan" in context_of(again.stdout)["context"]
         assert {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in files} == files
 
-        # A copy edited by hand stays as it is, and the line says so to the person too.
         edited = copy.read_text(encoding="utf-8").replace("status: pending", "status: done")
         copy.write_text(edited, encoding="utf-8")
         flagged = hook_cli("session-start", desktop, desktop_root)
@@ -729,7 +671,6 @@ def test_two_machines_share_memories_plans_and_skills_through_the_hooks(hub_db, 
         assert "1 plan file edited outside the hub, left as it is" in told["context"]
         assert told["message"] == told["context"] and copy.read_text(encoding="utf-8") == edited
 
-        # Several sessions stop at once after an edit: one revision, no conflict, a state file that reads.
         note.write_text(typed("project", f"Deploy on Wednesdays. {MARKER}"), encoding="utf-8")
         with ThreadPoolExecutor(3) as pool:
             racing = list(pool.map(lambda _: hook_cli("stop", laptop, laptop_root), range(3)))
@@ -740,12 +681,10 @@ def test_two_machines_share_memories_plans_and_skills_through_the_hooks(hub_db, 
         state = json.loads((laptop / ".evo" / "hub" / "memory-state.json").read_text(encoding="utf-8"))
         assert state["hubs"][served.url]["files"][f"{slug(laptop_root)}/deploys.md"]["revision"] == 2
 
-        # The desktop's Stop with nothing changed says nothing.
         quiet = hook_cli("stop", desktop, desktop_root)
         outputs.append(quiet)
         assert (quiet.returncode, quiet.stdout, quiet.stderr) == (0, "", "")
 
-        # The desktop changes the memory it holds at revision 1: a conflict, told to the person, both versions kept.
         theirs = memory_dir(desktop, desktop_root) / "deploys.md"
         theirs.write_text(typed("project", f"Deploy on Fridays. {MARKER}"), encoding="utf-8")
         clashed = hook_cli("stop", desktop, desktop_root)
@@ -811,7 +750,6 @@ def test_a_worker_run_in_a_harness_gets_no_plan_copy_and_pushes_no_memory(hub_db
         note.write_text(typed("project", MARKER), encoding="utf-8")
         copy = root / "plans" / "active" / "demo.yaml"
 
-        # The agent of run #7 on a worker, in a worktree of the harness.
         started = hook_cli("session-start", home, root, EVO_RUN_ID="7")
         told = context_of(started.stdout)
         assert (started.returncode, started.stderr, told["message"]) == (0, "", None)
@@ -828,7 +766,6 @@ def test_a_worker_run_in_a_harness_gets_no_plan_copy_and_pushes_no_memory(hub_db
         m = tables.memories
         assert live.sql(hub_db, select(func.count()).select_from(m)) == [(0,)]
 
-        # The same directory in a session of its owner: the copy is written and the memory pushed.
         started = hook_cli("session-start", home, root)
         assert "1 plan copy written of 1 plan (no commit)" in context_of(started.stdout)["context"]
         assert read_plan(copy).hub["revision"] == 1
@@ -839,7 +776,6 @@ def test_a_worker_run_in_a_harness_gets_no_plan_copy_and_pushes_no_memory(hub_db
 
 
 def live_project() -> dict:
-    """Project demo as `hub project register` sends it for make_harness at ~/ws/demo-harness."""
     return {
         "levels": ["public", "internal", "customer", "secret"],
         "locations": ["any"],
@@ -866,7 +802,7 @@ def test_session_start_carries_rules(hub_db, tmp_path):
         alice.call("POST", "/v1/rules", {"scope": "repo", "project": "demo", "repo": "app", "content": "Not here."})
         admin.call("POST", "/v1/rules", {"scope": "personal", "content": "The admin's own."})
         home, root = machine(tmp_path, "laptop", served.url, "alice", tokens["alice"])
-        elsewhere = tmp_path / "laptop" / "ws" / "scratch"  # a project other than where the rules were written
+        elsewhere = tmp_path / "laptop" / "ws" / "scratch"
         elsewhere.mkdir(parents=True)
 
         started = hook_cli("session-start", home, root)
@@ -884,7 +820,6 @@ def test_session_start_carries_rules(hub_db, tmp_path):
         block = context_of(away.stdout)["context"].partition("\n\n")[2]
         assert mine["code"] in block and theirs["code"] not in block
 
-        # Codex runs the same hook, from the session's directory, with no CLAUDE_PROJECT_DIR
         env = pg.clean_env(HOME=str(home), CODEX_HOME=str(home / ".codex"))
         for variable in HOST_VARIABLES:
             if variable != "CODEX_HOME":

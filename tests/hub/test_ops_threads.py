@@ -1,11 +1,3 @@
-"""The ops threads of a project's default system (plan hub-steward, criteria a8 to a10; ``ops_threads`` and
-``ops_actions``): a batch closed with items opens one thread to the system's Orchestrator, with a summary and no model
-call, and a new session; the Orchestrator acts on the batch inside a frame, with one decision of the owner a batch;
-the spend of ops threads stops at ``limits.ops_daily_usd``; two ops runs failed of their agent pause the system's ops;
-a cause key seen three times in seven days is marked recurring; the owner gets one digest a day, none on a day with
-nothing.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -43,7 +35,6 @@ KEY = "run.ended:agent:@reviewer"
 
 
 def ops_on(db, limits: dict | None = None) -> None:
-    """Make the system review (led by @lead) the project's default, its ops on, with ``limits``."""
     s = tables.agent_systems
     spec = {**LED, "ops": {"enabled": True}, **({"limits": limits} if limits else {})}
     sql(db, update(s).values(spec=spec, is_default=True).where(s.c.project_id == project_id(db), s.c.slug == "review"))
@@ -52,8 +43,6 @@ def ops_on(db, limits: dict | None = None) -> None:
 def batch(
     db, run_id: int | None = None, *, state: str = "ready", key: str = KEY, decision_id: int | None = None
 ) -> int:
-    """A batch of ``key`` closed ``state``, with one pending item: run ``run_id`` that failed, or wait
-    ``decision_id``."""
     b, i = tables.ops_batches, tables.ops_items
     row = {"project_id": project_id(db), "kind": "run.ended", "cause": "agent", "subject": "@reviewer"}
     values = {**row, "key": key, "state": state, "closes_at": func.now(), "closed_at": func.now()}
@@ -63,7 +52,6 @@ def batch(
 
 
 def item_batch(db, kind: str, cause: str, subject: str, payload: dict, run_id: int | None = None) -> int:
-    """A ready batch of one pending item of ``kind``, written from a hub event of ``payload``."""
     b, i, e = tables.ops_batches, tables.ops_items, tables.hub_events
     row = {"project_id": project_id(db), "kind": kind, "cause": cause, "subject": subject}
     values = {**row, "key": f"{kind}:{cause}:{subject}", "state": "ready", "closes_at": func.now()}
@@ -75,7 +63,6 @@ def item_batch(db, kind: str, cause: str, subject: str, payload: dict, run_id: i
 
 
 def failed(db, run_id: int, error: str) -> None:
-    """Run ``run_id`` failed of its agent, written straight, so no rule of the Orchestrator opens a thread for it."""
     set_run(db, run_id, state="failed", error=error, finished_at=func.now())
 
 
@@ -120,14 +107,12 @@ def ops(client, worker: dict, run_id: int, action: str, body: dict, status: int 
 
 
 def inbox(client, headers: dict, **params) -> dict[int, dict | None]:
-    """The member's notices, as the Inbox lists them: id to the ops batch that holds each."""
     response = client.get("/v1/me/notifications", params={"kind": "notice", **params}, headers=headers)
     assert response.status_code == 200, response.text
     return {item["id"]: item["ops"] for item in response.json()["notifications"]}
 
 
 def notice_of(db, login: str, run_id: int | None) -> int:
-    """A run_failed notice of run ``run_id`` for ``login``, written straight."""
     n, u = tables.notifications, tables.users
     (user_id,) = sql(db, select(u.c.id).where(u.c.login == login))[0]
     row = {"user_id": user_id, "kind": "notice", "notice_kind": "run_failed", "project_id": project_id(db)}
@@ -191,10 +176,10 @@ def test_the_orchestrator_acts_on_its_batch_inside_the_frame_with_one_decision_a
     lead_claims(client, lead, run_id)
 
     _, other = started(client, hub, studio, created(client, hub["owner"], agents=["reviewer", "fixer"]))
-    ops(client, studio, other["id"], "rerun", {"run_id": parent, "reason": "r"}, 404)  # a run in no ops thread
-    ops(client, lead, run_id, "rerun", {"run_id": run_id, "reason": "r"}, 404)  # not an item of the batch
+    ops(client, studio, other["id"], "rerun", {"run_id": parent, "reason": "r"}, 404)
+    ops(client, lead, run_id, "rerun", {"run_id": run_id, "reason": "r"}, 404)
     ops(client, lead, run_id, "answer-wait", {"decision_id": 1, "text": "go", "reason": "r"}, 404)
-    ops(client, lead, run_id, "curator-resume", {"reason": "r"}, 409)  # no schedule the breaker paused
+    ops(client, lead, run_id, "curator-resume", {"reason": "r"}, 409)
     acted = ops(client, lead, run_id, "rerun", {"run_id": parent, "reason": "the test is flaky, not the code"})
     assert acted["run_id"] and acted["handled"] == 1
     i = tables.ops_items
@@ -292,7 +277,7 @@ def test_a_batch_no_node_of_the_lead_can_take_stays_ready_with_no_thread_until_o
     failed(hub_db, parent, "the retry test fails")
     batch_id = batch(hub_db, parent)
     w = tables.workers
-    sql(hub_db, update(w).values(dispatch_from="web").where(w.c.id == lead["id"]))  # no node takes the ops run
+    sql(hub_db, update(w).values(dispatch_from="web").where(w.c.id == lead["id"]))
     assert threads_pass(client).get("opened", 0) == 0
     row = batch_row(hub_db, batch_id)
     assert (row["state"], row["thread_id"], row["run_id"]) == ("ready", None, None), "no run, no thread"
@@ -315,7 +300,7 @@ def test_the_events_of_an_ops_run_are_no_item_of_the_queue(client, hub, hub_db):
     threads_pass(client)
     (thread,) = ops_threads_of(hub_db)
     ops_run = thread["orchestrator_run_id"]
-    run_pass(client)  # the pass that turns the queue on starts at the newest event
+    run_pass(client)
     asked = {"run_id": ops_run, "decision_id": 1, "category": "triage", "asked_of": 1}
     record(client, hub_db, hub_events.DECISION_OPENED, **asked)
     record(client, hub_db, hub_events.RUN_ENDED, run_id=ops_run, run_kind="chat", state="failed", worker_id=7)
@@ -335,7 +320,7 @@ def test_a_mention_an_ops_run_makes_that_no_node_takes_writes_no_mention_refused
     joined = client.put(f"/v1/chats/{thread['chat_id']}/agents/fixer", headers=hub["owner"])
     assert joined.status_code == 200, joined.text
     w, e = tables.workers, tables.hub_events
-    sql(hub_db, update(w).values(dispatch_from="web").where(w.c.id == fixer["id"]))  # no node takes @fixer
+    sql(hub_db, update(w).values(dispatch_from="web").where(w.c.id == fixer["id"]))
     refused = select(func.count()).select_from(e).where(e.c.kind == hub_events.MENTION_REFUSED)
 
     handed = in_chats(client, lead, run_id, "chat/mentions", {"handle": "fixer", "body": "run the retry test again"})
@@ -361,7 +346,7 @@ def test_the_orchestrator_dispatches_a_stalled_plan_again(client, hub, hub_db):
     run_id = thread["orchestrator_run_id"]
     lead_claims(client, lead, run_id)
 
-    ops(client, lead, run_id, "plan-dispatch", {"plan_id": "no-such-plan", "reason": "r"}, 404)  # not in the batch
+    ops(client, lead, run_id, "plan-dispatch", {"plan_id": "no-such-plan", "reason": "r"}, 404)
     acted = ops(client, lead, run_id, "plan-dispatch", {"plan_id": plan, "reason": "step 1 waits on no one"})
     assert acted["run_id"] and acted["handled"] == 1
     t = tables.system_traces
@@ -380,7 +365,7 @@ def test_the_orchestrator_dispatches_a_stalled_plan_again(client, hub, hub_db):
     assert any(line.startswith(f"Decision: handed plan {plan} (revision 1) again") for line in lines), lines
 
     again = ops(client, lead, run_id, "plan-dispatch", {"plan_id": plan, "reason": "r"}, 409)
-    assert f"trace #{trace_id}" in again["message"], again  # its trace runs it now: the same refusal as a person's
+    assert f"trace #{trace_id}" in again["message"], again
 
 
 def test_the_orchestrator_sets_a_queued_runs_priority(client, hub, hub_db):
@@ -403,7 +388,7 @@ def test_the_orchestrator_sets_a_queued_runs_priority(client, hub, hub_db):
     lead_claims(client, lead, run_id)
 
     ops(client, lead, run_id, "priority", {"run_id": queued, "level": "asap", "reason": "r"}, 422)
-    ops(client, lead, run_id, "priority", {"run_id": run_id, "level": "high", "reason": "r"}, 409)  # running
+    ops(client, lead, run_id, "priority", {"run_id": run_id, "level": "high", "reason": "r"}, 409)
     acted = ops(client, lead, run_id, "priority", {"run_id": queued, "level": "urgent", "reason": "the owner waits"})
     assert (acted["run_id"], acted["handled"]) == (queued, 1)
     assert sql(hub_db, select(r.c.priority).where(r.c.id == queued)) == [("urgent",)]
