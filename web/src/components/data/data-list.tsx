@@ -6,31 +6,17 @@ import { type ReactNode, useId } from "react";
 
 import { cn } from "@/lib/utils";
 
-/**
- * One row of a list as a phone shows it (the kit's DataTable under 768 px): the title, its state at the end of the
- * line, and one meta line under it. What else a table row holds is on the object's own page, which the row opens.
- */
 export type DataListRow = {
-  /** The object's name, on one line, cut with an ellipsis. */
   title: ReactNode;
-  /** The object's page: the title links there, and the link's target covers the whole row. */
   href?: Route;
-  /** Classes for the title, such as `font-mono` for a name that is an identifier. */
   titleClassName?: string;
-  /** The title's tooltip, when it is cut. */
   titleText?: string;
-  /** Tags right after the title: Plan run, Hub admin, Current session. */
   tags?: ReactNode;
-  /** The row's state at the end of its first line: a StatusBadge, or another short value such as a time. */
   status?: ReactNode;
-  /** One line under the title, cut with an ellipsis; `metaText` is its whole text, as a tooltip. */
   meta?: ReactNode;
   metaText?: string;
-  /** The meta line says why something failed: `danger`. */
   danger?: boolean;
-  /** The row's buttons, at its end, always shown. */
   actions?: ReactNode;
-  /** `data-*` attributes of the row, for scripts and tests (`{ "run-id": 12 }`). */
   data?: Record<string, string | number | undefined>;
 };
 
@@ -97,11 +83,6 @@ function DataListItem({ row, compact }: { row: DataListRow; compact: boolean }) 
   );
 }
 
-/**
- * The rows of a table as a list, for screens under 768 px: rows of at least 60 px (52 px `compact`) whose title links
- * to the object's page with a target as large as the row, divided by hairlines. A named list, so a screen reader says
- * what it lists and how many rows it holds; each link is described by the row's state and meta line.
- */
 export function DataList({
   label,
   rows,

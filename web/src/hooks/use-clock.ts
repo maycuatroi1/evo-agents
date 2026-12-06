@@ -1,10 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
 
-/**
- * The browser's clock, read again only at the times `due` names: `due(now)` is when what the caller shows changes next
- * (null for never), so a page with many such cells sets one timer per cell for that moment instead of ticking every
- * second (use-now.ts). Null on the server and during hydration, so the two renders agree. Memoize `due`.
- */
 let stamp = 0;
 const read = () => stamp || (stamp = Date.now());
 const none = () => null;

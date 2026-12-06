@@ -1,9 +1,3 @@
-// The rule of DESIGN.md on explanatory copy, as data: no subtitle, section or dialog description, field hint or intro
-// that restates the title, the label or what the control plainly does. A message of messages/en.json whose key names
-// such copy (`description`, `subtitle`, `hint`, `intro`, `lead`, `help`, `blurb`, `explainer`, `tagline` among the
-// words of its key) is allowed only when eslint/copy-baseline.json lists it: under `frozen`, the copy there when the
-// rule landed, a list that may only shrink; or under `carries`, with the kind of fact DESIGN.md lets a hint keep (a
-// constraint, a consequence or a security fact) and why. scripts/check-copy.mjs runs these checks in `pnpm lint`.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,7 +22,6 @@ const COPY_WORDS = new Set([
 
 const webDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-/** Whether a message key (its last segment) names explanatory copy: one of its camelCase words is a copy word. */
 export function isCopyKey(key) {
   const words = key
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
@@ -37,7 +30,6 @@ export function isCopyKey(key) {
   return words.some((word) => COPY_WORDS.has(word));
 }
 
-/** The dotted paths of the messages that name explanatory copy, sorted. */
 export function copyKeys(messages, prefix = "") {
   const found = [];
   for (const [key, value] of Object.entries(messages)) {
@@ -48,14 +40,11 @@ export function copyKeys(messages, prefix = "") {
   return found.sort();
 }
 
-/** The baseline in a JSON text: `frozen`, the keys of the copy there when the rule landed; `carries`, a key to
- * `{kind, why}`. */
 export function parseCopyBaseline(text) {
   const raw = JSON.parse(text);
   return { frozen: raw.frozen ?? [], carries: raw.carries ?? {} };
 }
 
-/** Reads the baseline; a missing file reads as an empty one. */
 export function readCopyBaseline(file = path.join(webDir, COPY_BASELINE_FILE)) {
   try {
     return parseCopyBaseline(readFileSync(file, "utf8"));
@@ -69,8 +58,6 @@ export function readMessages(file = path.join(webDir, MESSAGES_FILE)) {
   return JSON.parse(readFileSync(file, "utf8"));
 }
 
-/** What is wrong with the messages against the baseline: copy it does not list, an entry that names no copy, a
- * `carries` entry without its kind or reason. */
 export function checkCopy(messages, baseline) {
   const problems = [];
   const keys = copyKeys(messages);
@@ -99,7 +86,6 @@ export function checkCopy(messages, baseline) {
   return problems;
 }
 
-/** What the baseline gained against the one on main: `frozen` only shrinks. */
 export function compareCopyBaselines(base, head) {
   const before = new Set(base.frozen);
   return head.frozen
@@ -111,7 +97,6 @@ export function compareCopyBaselines(base, head) {
     );
 }
 
-/** The frozen list for the messages as they are: every copy key that `carries` does not list. */
 export function freeze(messages, carries = {}) {
   return copyKeys(messages).filter((key) => !(key in carries));
 }

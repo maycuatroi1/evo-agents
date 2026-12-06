@@ -1,17 +1,8 @@
-/**
- * The sessions of a plan run with a session for each step, as the worker reports them in the run's usage when the run
- * ends (`usage.sessions`, evo_agents/worker/runner/sessions.py): each with its step, the agent session's id, the run
- * that ran it (a run that resumes a parked one lists the parked run's too) and the numbers of its usage. Pure
- * functions, shared by the run page and its tests.
- */
-
 export type StepSession = {
   step: string;
   sessionId: string | null;
   runId: number | null;
-  /** The largest context one request of the session read, null when its runtime did not report it. */
   peak: number | null;
-  /** The tokens its requests read from the prompt cache, 0 when it reported none. */
   cacheRead: number;
 };
 
@@ -42,7 +33,6 @@ function readSession(item: unknown): StepSession | null {
   };
 }
 
-/** The sessions a run's usage lists, in order, and how many earlier ones the worker left out; null for usage without a list. */
 export function readStepSessions(usage: unknown): StepSessions | null {
   if (!isRecord(usage) || !Array.isArray(usage.sessions)) return null;
   const sessions = usage.sessions.map(readSession).filter((item): item is StepSession => item !== null);

@@ -5,7 +5,6 @@ import { type NavCount, type NavGroup, PLUGIN_AREAS, type ProjectNavItem } from 
 import type { PluginNavLink } from "./plugin-nav";
 import type { ShortcutId } from "./shortcuts";
 
-/** A link of the sidebar as it draws it: an area of nav.ts, or a page a plugin adds. */
 export type NavLink = {
   key: string;
   testId: string;
@@ -19,10 +18,6 @@ export type NavLink = {
   group?: NavGroup;
 };
 
-/**
- * The counts of a fold's items, one a kind (summed), for its row while the items are out of sight: closed, or in the
- * menu of the folded sidebar.
- */
 export function foldCounts(links: readonly NavLink[]): { count: NavCount; value: number }[] {
   const sums = new Map<NavCount, number>();
   for (const link of links) {
@@ -33,11 +28,6 @@ export function foldCounts(links: readonly NavLink[]): { count: NavCount; value:
   return [...sums].map(([count, value]) => ({ count, value }));
 }
 
-/**
- * The project's links for the sidebar: its own areas (`own`, PROJECT_NAV less those it hides, drawn as `links`) with
- * the pages its plugins add (`pages`) in the folds they name, after a fold's own items or before its item marked
- * `pluginsBefore`. The pages of a fold that shows none of its own items close the list, fold by fold.
- */
 export function withPluginPages(own: readonly ProjectNavItem[], links: readonly NavLink[], pages: readonly PluginNavLink[]): NavLink[] {
   const waiting = new Map<NavGroup, NavLink[]>(PLUGIN_AREAS.map((group) => [group, []]));
   for (const page of pages) waiting.get(page.group)?.push({ ...page, value: null });

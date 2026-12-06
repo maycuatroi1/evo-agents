@@ -75,7 +75,7 @@ describe("the release page's model", () => {
 
   it("reads the release often only while its cycle has work in flight", () => {
     expect(inFlight(null)).toBe(false);
-    expect(inFlight(CYCLE)).toBe(true); // its fix run is running
+    expect(inFlight(CYCLE)).toBe(true);
     const idle = { ...CYCLE, runs: CYCLE.runs.map((run) => ({ ...run, state: "done" })), tags: [{ ...TAG, ci_state: "failed" as const }] };
     expect(inFlight(idle)).toBe(false);
     expect(inFlight({ ...idle, tags: [{ ...TAG, ci_state: "running" as const }] })).toBe(true);

@@ -11,7 +11,6 @@ import { whoamiQuery } from "@/lib/queries";
 import { docsKeys } from "./api";
 import type { Viewer } from "./model";
 
-/** The visitor as the Docs pages need them: their login and their role on the project. */
 export function useDocsViewer(project: string): Viewer | null {
   const { data } = useQuery(whoamiQuery(browserApi));
   if (!data) return null;
@@ -19,7 +18,6 @@ export function useDocsViewer(project: string): Viewer | null {
   return { login: data.login, role: role === "reader" || role === "writer" || role === "admin" ? role : null };
 }
 
-/** Reload what a save may have changed: the document's versions and the list of documents. */
 export function useDocumentRefresh(project: string) {
   const queryClient = useQueryClient();
   return useCallback(

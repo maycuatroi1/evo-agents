@@ -17,10 +17,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("metaTitle", { project: decodeURIComponent((await params).project) }) };
 }
 
-/**
- * A project's Curator, for any member with a grant on it: where its night shift stands and its nights, read on the
- * server so the page renders complete; the browser keeps them current.
- */
 export default async function ProjectCuratorPage({ params }: Props) {
   const project = decodeURIComponent((await params).project);
   const t = await getTranslations("states");

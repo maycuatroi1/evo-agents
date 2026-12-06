@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -26,7 +25,6 @@ vi.mock("@/lib/api/browser", () => ({
     }),
 }));
 
-/** An EventSource the test drives: open, deliver events, fail, end. */
 class FakeSource {
   static made: FakeSource[] = [];
   readyState = 0;
@@ -148,7 +146,6 @@ describe("useChatFeed", () => {
     expect(api.seen.some((call) => call.url.includes("/v1/chats/3/events?after=4&progress=true"))).toBe(true);
     expect(mainMessages(result.current.feed).map((item) => item.id)).toEqual([1, 2, 8]);
     expect(result.current.signal).toMatchObject({ degraded: true, pollMs: POLL_MS });
-    // 30 seconds on, the stream is tried again, from the last event read.
     await act(async () => {
       await vi.advanceTimersByTimeAsync(30_000);
     });

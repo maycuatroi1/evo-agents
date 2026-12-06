@@ -6,9 +6,6 @@ import { Badge } from "@/components/ui/badge";
 
 import type { AccountGroupId } from "./model";
 
-/**
- * One group of the Accounts page: its title with the number of accounts and its table, or a line saying there is none while the other group has some. A new group of accounts is one more of these.
- */
 export function AccountGroup({ id, count, children }: { id: AccountGroupId | "agent" | "pools"; count: number; children: ReactNode }) {
   const t = useTranslations("accounts.groups");
   return (

@@ -17,7 +17,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("metaTitle", { project: decodeURIComponent((await params).project) }) };
 }
 
-/** A project's agents, for every member of it; anyone else gets the no-access state (the API answers 403 or 404). */
 export default async function ProjectAgentsPage({ params }: Props) {
   const project = decodeURIComponent((await params).project);
   if (!PROJECT_NAME.test(project)) {

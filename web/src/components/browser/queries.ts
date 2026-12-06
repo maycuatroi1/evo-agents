@@ -7,19 +7,12 @@ import { csrfHeaders } from "@/lib/api/csrf";
 import type { components } from "@/lib/api/schema";
 import type { ApiSource } from "@/lib/queries";
 
-/**
- * What the Browser identities page reads and writes (docs/browser.md): the identities of a project the visitor may use
- * (GET .../browser-identities), a login session for one (POST .../login, a run of kind browser), and its switches. The
- * API decides again on every write.
- */
 type Schemas = components["schemas"];
 export type BrowserIdentity = Schemas["BrowserIdentity"];
 export type BrowserIdentityCreate = Schemas["BrowserIdentityCreate"];
 export type Worker = Schemas["Worker"];
 
-/** The page reads the list again this often, so a login that was saved shows its new version. */
 export const IDENTITIES_REFRESH_MS = 15_000;
-/** `browser_login.MAX_URL_CHARS` of the hub. */
 export const MAX_URL_CHARS = 2000;
 export const BROWSER_SEGMENT = "browser";
 
@@ -48,14 +41,11 @@ export const workersQuery = (api: ApiSource) =>
     queryFn: ({ signal }) => call(api().GET("/v1/workers", { params: { query: { revoked: false } }, signal })),
   });
 
-// Writes, each with the session's X-Evo-CSRF header.
-
 export async function createIdentity(api: ApiClient, project: string, body: BrowserIdentityCreate): Promise<BrowserIdentity> {
   const headers = await csrfHeaders(api);
   return call(api.POST("/v1/projects/{project}/browser-identities", { params: { path: { project } }, headers, body }));
 }
 
-/** A login session; `worker` set moves the identity to that worker once the session saves. */
 export async function loginIdentity(api: ApiClient, project: string, id: number, worker: string | null): Promise<Schemas["Run"]> {
   const headers = await csrfHeaders(api);
   return call(

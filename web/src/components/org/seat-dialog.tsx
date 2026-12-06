@@ -14,7 +14,6 @@ import { useOrgSubmit } from "./hooks";
 import type { Rights } from "./model";
 import { HANDLE, type OrgSeat, type OrgUnit, type SeatRole } from "./queries";
 
-/** What the seat dialog does: add a seat to `unit` (for `login` when it comes from the Unplaced list), or edit `seat`. */
 export type SeatTarget = { unit: string; seat?: OrgSeat; login?: string };
 
 type Props = {

@@ -75,7 +75,6 @@ describe("a task's line", () => {
     ]);
     expect(items.map((item) => (item.kind === "message" ? item.message.id : item.messages.map((one) => one.id)))).toEqual([1, [2, 3], 4, [5]]);
     expect(items[1]).toMatchObject({ kind: "notices", key: 2 });
-    // An agent's message that repeats nothing of the hub stays a message, even with the field set.
     expect(foldRepeats([message(6, 6, { author: LEAD, repeats: 1 })])[0].kind).toBe("message");
   });
 
@@ -153,7 +152,6 @@ describe("the direct chat on Home", () => {
     ];
     const items = directTaskLine(line);
     expect(items.map((item) => `${item.kind}:${item.message.id}`)).toEqual(["message:1", "message:2", "message:30", "task:31", "message:36", "message:37"]);
-    // While the task runs, the coordinator's words are the task's alone.
     const running = line.map((one) => (one.work ? { ...one, work: { ...one.work, status: "running" as const } } : one));
     expect(directTaskLine(running).map((item) => item.message.id)).toEqual([1, 2, 30, 31, 37]);
   });

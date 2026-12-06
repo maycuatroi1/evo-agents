@@ -13,7 +13,6 @@ import { BaselineStatusBadge } from "./badges";
 import { SectionCard } from "./chrome";
 import { baselineHref } from "./links";
 
-/** The baselines that wait for review, as a banner over the canvas: the first one opens, the count says the rest. */
 export function WaitingBaselines({ project, slug, baselines }: { project: string; slug: string; baselines: readonly CanvasBaselineSummary[] }) {
   const t = useTranslations("canvas.baselines");
   const waiting = baselines.filter((baseline) => baseline.status === "proposed" && baseline.waiting > 0);
@@ -38,7 +37,6 @@ export function WaitingBaselines({ project, slug, baselines }: { project: string
   );
 }
 
-/** A baseline as a line of the list: its number linking to its review, its week or who opened it, its state, when. */
 function BaselineLine({ project, slug, baseline }: { project: string; slug: string; baseline: CanvasBaselineSummary }) {
   const t = useTranslations("canvas.baselines");
   const what = baseline.kind === "weekly" ? t("weekly", { week: baseline.week ?? "" }) : t("push", { login: baseline.created_by ?? "" });
@@ -59,10 +57,6 @@ function BaselineLine({ project, slug, baseline }: { project: string; slug: stri
   );
 }
 
-/**
- * The baselines of a canvas, the newest first: the weekly ones the plugin proposes and those a writer opened for one
- * claim at once. An approved baseline is a snapshot of the status in effect of every claim, which never changes.
- */
 export function BaselinesCard({ project, slug, baselines }: { project: string; slug: string; baselines: readonly CanvasBaselineSummary[] }) {
   const t = useTranslations("canvas.baselines");
   const shown = [...baselines].sort((a, b) => b.number - a.number);

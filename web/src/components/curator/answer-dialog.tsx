@@ -20,7 +20,6 @@ import { type Proposal, type ProposalAction, proposalHref } from "./queries";
 
 export const ACTION_ICONS = { accept: Check, defer: CalendarClock, reject: ThumbsDown } as const;
 
-/** The answer buttons of an admin, in the kit's order: Accept (the page's primary action), Defer, Reject. */
 export function AnswerButtons({
   proposal,
   onAnswer,
@@ -55,13 +54,6 @@ export function AnswerButtons({
   );
 }
 
-/**
- * The confirm step of an answer: what accepting, deferring or rejecting does (accepting, as the proposal's tier says:
- * tiers 0 to 2 become the Curator's plan at once, tier 3 is never built), an optional note of one line for the
- * record, and for a deferral its days (1 to 90, 7 at first). Cmd or Ctrl with Enter sends from anywhere in it. The
- * dialog stays open while the answer goes out and shows a refusal in place; once the hub answers, a toast says so
- * and the dialog closes. After a 409 (answered meanwhile) the proposal shown behind it is the one the hub holds.
- */
 export function AnswerDialog({
   project,
   proposal,
@@ -73,7 +65,6 @@ export function AnswerDialog({
   proposal: Pick<Proposal, "id" | "title" | "tier">;
   action: ProposalAction | null;
   onClose: () => void;
-  /** Whether the toast links to the proposal's page (from the Inbox), or not (on that page). */
   linkBack?: boolean;
 }) {
   const t = useTranslations("curator.answer");

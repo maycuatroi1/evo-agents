@@ -7,14 +7,6 @@ import { call } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import type { ApiSource } from "@/lib/queries";
 
-/**
- * What the agent form offers on each axis, read from the hub as the admin sees it: their own secrets by name (and the
- * App's token), the global skills and the project's, the workers they see, those workers' labels and the pools they
- * own or see a node of, the models those workers list, and the other projects of their grants; the tools, runtimes and host are the API's own words, and a
- * plugin's environment, `<plugin>/<name>`, is typed by hand. A list the hub
- * does not answer is left empty and named in `failed`; the form still takes a value typed by hand on every axis, since
- * an allowlist may name what the admin cannot see (another member's secret or worker).
- */
 type Schemas = components["schemas"];
 type Secret = Schemas["Secret"];
 type Skill = Schemas["Skill"];
@@ -22,7 +14,6 @@ type Worker = Schemas["Worker"];
 type Project = Schemas["Project"];
 type Pool = Schemas["Pool"];
 
-/** One choice of an axis: its value as the allowlist keeps it, a word for its kind, and a line about it. */
 export type AxisOption = { value: string; tag?: string; detail?: string };
 export type AgentOptions = { byAxis: Record<Axis, AxisOption[]>; failed: Axis[] };
 
@@ -31,7 +22,6 @@ type Sources = {
   skills: Skill[] | null;
   workers: Worker[] | null;
   projects: Project[] | null;
-  /** The visitor's own pools; left out (or null) when not read, and the pools of the workers they see still show. */
   pools?: Pool[] | null;
 };
 
@@ -44,7 +34,6 @@ function runtimeModels(report: unknown): string[] {
   return models.filter((model): model is string => typeof model === "string" && model.trim() !== "");
 }
 
-/** The choices of each axis from what the hub answered; null for a list it did not answer. */
 export function optionsFrom(sources: Sources, project: string): AgentOptions {
   const failed: Axis[] = [];
   if (sources.secrets === null) failed.push("credential");
@@ -107,7 +96,6 @@ async function settled<T>(pending: Promise<T>): Promise<T | null> {
   }
 }
 
-/** The form's choices, read when the form opens; each list on its own, so one the hub refuses leaves the rest. */
 export const agentOptionsQuery = (api: ApiSource, project: string) =>
   queryOptions({
     queryKey: [...agentKeys.all(project), "options"] as const,
@@ -124,7 +112,6 @@ export const agentOptionsQuery = (api: ApiSource, project: string) =>
     staleTime: 30_000,
   });
 
-/** The agent packs a profile of the project may attach (GET .../agent-packs), read when the form opens. */
 export const agentPacksQuery = (api: ApiSource, project: string) =>
   queryOptions({
     queryKey: [...agentKeys.all(project), "packs"] as const,

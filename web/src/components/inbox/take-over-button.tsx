@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 
 import type { Decision } from "./queries";
 
-/** Take over, for the owner who may open the run's terminal now: the run page's Terminal tab, or `onTakeOver` there. */
 export function TakeOverButton({
   decision,
   href,

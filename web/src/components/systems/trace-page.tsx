@@ -22,7 +22,6 @@ import { useTraceStream } from "./use-trace-stream";
 
 type AgentRow = { agent: string; runs: number; messages: number; tools: number; queries: number; usd: number; errors: number };
 
-/** The work of each agent in a trace: its runs, the messages it sent, its tool calls and kg queries, its cost. */
 export function byAgent(spans: readonly TraceSpan[]): AgentRow[] {
   const rows = new Map<string, AgentRow>();
   for (const span of spans) {
@@ -40,11 +39,6 @@ export function byAgent(spans: readonly TraceSpan[]): AgentRow[] {
   return [...rows.values()];
 }
 
-/**
- * The page of one trace of an agent system (web/DESIGN.md, Agent systems): what it was (the system, its revision, who
- * opened it and when, its totals), the work of each agent in it, and the waterfall of its spans. It follows the
- * system's trace stream while the tab is in view, so a trace still running grows on the page.
- */
 export function TracePage({ project, slug, id }: { project: string; slug: string; id: number }) {
   const t = useTranslations("systems.traceView");
   const format = useFormatter();
@@ -52,7 +46,6 @@ export function TracePage({ project, slug, id }: { project: string; slug: string
   const trace = useQuery(systemTraceQuery(browserApi, project, slug, id));
   const spans = useMemo(() => trace.data?.spans ?? [], [trace.data]);
   const running = spans.some((span) => span.status === "running");
-  // The clock ticks while a span runs, so its bar grows; an ended trace needs none.
   const now = useNow(running) ?? 0;
   const bars = useMemo(() => waterfall(spans, now), [spans, now]);
   const agents = useMemo(() => byAgent(spans), [spans]);

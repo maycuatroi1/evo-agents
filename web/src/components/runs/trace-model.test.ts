@@ -17,12 +17,6 @@ import {
 } from "./trace-model";
 import { toolArgument } from "./trace-events";
 
-/**
- * The fixtures are events of real runs of the three runtimes' adapters in a scratch repository, and the fake adapter's
- * samples of Claude Code (web/scripts/trace_fixtures.py): the agent runs a command that fails, one that succeeds,
- * writes a file and answers.
- */
-
 type Fixture = { events: RunEvent[] };
 
 const fixtures = { "fake claude-code": fakeClaudeCode, "claude-code": claudeCode, opencode, codex } as Record<string, Fixture>;
@@ -51,7 +45,6 @@ describe("buildTrace on real runs", () => {
       expect(row.tool.ms).not.toBeNull();
       expect(row.tool.arg).not.toBeNull();
     }
-    // Nothing is lost: every event is in one item, or is an update or a usage report the rows and the usage card read.
     const shown = items.flatMap((item) => (item.type === "raw" ? item.events.map((event) => event.seq) : [item.seq]));
     expect(new Set(shown).size).toBe(shown.length);
   });
@@ -72,19 +65,17 @@ describe("buildTrace on real runs", () => {
     expect(rows.map((row) => row.tool.arg)).toEqual(["cat missing-file.txt", "ls -a", "printf 'ok' > selftest.txt"]);
     expect(rows.map((row) => row.tool.exitCode)).toEqual([1, 0, 0]);
     expect(rows[0].tool.status).toBe("failed");
-    expect(rows[2].tool.output).toBeNull(); // the command printed nothing; rawOutput holds only its exit and duration
+    expect(rows[2].tool.output).toBeNull();
   });
 
   it("folds opencode's thinking into the step that follows it, timed from the event before it", () => {
     const items = buildTrace(opencode.events as RunEvent[]);
     const agents = items.filter((item) => item.type === "agent");
     expect(agents).toHaveLength(4);
-    // Three thoughts before a tool call stand alone; the last folds into the answer.
     expect(agents.slice(0, 3).every((item) => item.type === "agent" && item.text === "" && item.thought !== null)).toBe(true);
     const last = agents[3];
     expect(last.type === "agent" && last.text).toContain("selftest.txt");
     expect(last.type === "agent" && last.thought?.text).toBe("Done. Reply with one short sentence.");
-    // From the event before it (opencode's step event at 28.511) to the thought (31.806).
     expect(last.type === "agent" && last.thought?.ms).toBe(3295);
     expect(tools(items)[0].tool).toMatchObject({ title: "bash", status: "failed", exitCode: 1 });
   });
@@ -120,7 +111,7 @@ describe("buildTrace on events out of order and of unknown shape", () => {
   it("reads events in seq order whatever order they come in, each seq once", () => {
     const events = codex.events as RunEvent[];
     const shuffled = [...events].reverse();
-    shuffled.splice(3, 0, events[5], events[9]); // two of them twice
+    shuffled.splice(3, 0, events[5], events[9]);
     expect(buildTrace(shuffled)).toEqual(buildTrace(events));
   });
 

@@ -26,15 +26,6 @@ import { ChatWithAgent } from "./chat-button";
 import { useAgentAdmin } from "./hooks";
 import { AgentBadges, ReadOnlyNote } from "./parts";
 
-/**
- * One agent of a project (web/DESIGN.md, Agents): its face, name and @handle, what it is for and the instructions its
- * runs get, its eight axes and the agent packs it attaches, its versions, the runs that went under it (`runs`, which
- * the route composes from the runs feature) and, for an agent other than the default, its memories (`memories`, from
- * the memories feature) and its accounts (`accounts`, from the accounts feature, for a live agent; the default takes
- * none). Chat opens the visitor's direct chat with it (for one who writes to
- * the project). An admin of the project edits it, changes its avatar and deletes it (never the default); everyone else
- * reads it. A deleted agent reads as before, under a note.
- */
 export function AgentDetail({
   project,
   handle,

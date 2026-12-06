@@ -1,10 +1,5 @@
 import { useSyncExternalStore } from "react";
 
-/**
- * The browser's clock, ticking every second while `active`, for durations and relative times that move while the page
- * is open (a build still running, a usage limit's reset). Null on the server and during hydration, so the two renders
- * agree; one timer serves every caller.
- */
 const TICK = 1_000;
 const listeners = new Set<() => void>();
 let current = 0;

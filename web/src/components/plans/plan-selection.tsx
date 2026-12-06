@@ -11,11 +11,6 @@ import type { PlanSummary } from "@/lib/plans";
 import type { PlanAction } from "./plan-actions";
 import { PlanWriteDialog } from "./plan-write-dialog";
 
-/**
- * The bar under the list while plans are ticked (web/DESIGN.md, Plans): how many, Abandon (one reason for all of them),
- * Close when every one is open with all its steps done or descoped, and Clear. It sticks to the foot of the screen,
- * as wide as the list. `onKeep` gets the ids a write left refused, so they stay ticked; the others are let go.
- */
 export function PlanSelectionBar({
   project,
   plans,

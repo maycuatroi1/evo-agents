@@ -9,13 +9,6 @@ import { open } from "./support/plans";
 import { chainSpec, putSystemByApi, type SystemSpec, systemOf, systemPath } from "./support/systems";
 import { toast } from "./support/toast";
 
-/**
- * @builder designs an agent system from a member's words (plan multi-agent-systems, criterion a11; docs/hub.md,
- * Designing a system with @builder): the designer's Builder panel is the chat with @builder (the chat home's frame);
- * what it proposes, a spec evo-agent-system/1 with the profiles it needs, shows on the canvas as faded, dashed nodes and
- * edges over the saved revision. Discard changes nothing; Accept, an admin's, makes the profile and writes the next
- * revision through @builder's approval. The spec plays @builder's worker; no model is asked anything.
- */
 test.skip(isDeployed, "runs a fake worker of @builder against the local stack");
 
 function main(page: Page) {
@@ -30,7 +23,6 @@ async function designerAt(page: Page, revision: number) {
   await expect(main(page).getByTestId("system-designer")).toHaveAttribute("data-revision", String(revision));
 }
 
-/** `spec` with an agent node of profile `handle` after `after`, which talks to it. */
 function withReviewer(spec: SystemSpec, after: string, handle: string): SystemSpec {
   return {
     ...spec,
@@ -55,7 +47,6 @@ test("an admin asks @builder in the designer, sees its proposal faded on the can
   await expect(panel.getByTestId("system-builder-chat").getByTestId("agent-chat")).toHaveAttribute("data-agent", BUILDER);
   await expect(panel.getByTestId("system-builder-proposal")).toHaveCount(0);
 
-  // The member's words go to @builder as a person's would; its worker takes the chat run.
   await panel.getByTestId("chat-home-composer-text").fill(`Add a reviewer after triage in ${slug}`);
   await panel.getByTestId("chat-home-composer-send").click();
   await expect(panel.getByTestId("chat-view")).toBeVisible();
@@ -65,7 +56,6 @@ test("an admin asks @builder in the designer, sees its proposal faded on the can
   expect(runId, "the message hands @builder a run").toBeTruthy();
   await builderStarts(live, runId!);
 
-  // @builder proposes a reviewer and the profile it needs: the canvas draws them faded over revision 1.
   const held = (await systemOf(me, project, slug)).spec as unknown as SystemSpec;
   const reviewer = uniqueName("reviewer");
   const change = {
@@ -83,13 +73,11 @@ test("an admin asks @builder in the designer, sees its proposal faded on the can
   await expect(node(page, triage)).toHaveAttribute("data-ghost", "");
   await expect(main(page).locator('[data-testid="system-edge"][data-ghost="added"]')).toHaveCount(1);
 
-  // Show the saved revision hides the proposal; Show on canvas draws it again.
   await card.getByTestId("system-builder-show").click();
   await expect(node(page, reviewer)).toHaveCount(0);
   await card.getByTestId("system-builder-show").click();
   await expect(node(page, reviewer)).toHaveAttribute("data-ghost", "added");
 
-  // Discard changes nothing: no revision, no profile, the canvas back to revision 1.
   await card.getByTestId("system-builder-discard").click();
   await expect(toast(page, `Proposal ${first} discarded; nothing changed`)).toBeVisible();
   await expect(card).toHaveCount(0);
@@ -97,7 +85,6 @@ test("an admin asks @builder in the designer, sees its proposal faded on the can
   expect((await systemOf(me, project, slug)).revision).toBe(1);
   await expect(agentOf(me, project, reviewer)).rejects.toThrow();
 
-  // The next proposal, accepted: the profile is made and the spec is revision 2, drawn as saved.
   const second = await builderProposes(live, runId!, { kind: "system", summary: "A reviewer after triage, again", target: { system: slug }, set: change });
   await expect(card).toHaveAttribute("data-proposal", String(second));
   await expect(node(page, reviewer)).toHaveAttribute("data-ghost", "added");

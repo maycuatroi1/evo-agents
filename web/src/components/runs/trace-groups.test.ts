@@ -48,11 +48,9 @@ describe("trace groups", () => {
     const shown = groupByIntent(items);
     expect(shown.map((item) => (item.type === "group" ? `${item.intent}:${item.calls.length}` : item.type))).toEqual(["explore:3", "agent", "test:2"]);
     const [explore, , tests] = shown;
-    // A search that finds nothing is no failure; a test that exits 1 is.
     expect(explore.type === "group" && explore.calls.filter(({ tool }) => callFailed(tool))).toHaveLength(0);
     expect(tests.type === "group" && tests.calls.filter(({ tool }) => callFailed(tool))).toHaveLength(1);
     expect(explore.type === "group" && groupObjects(explore)).toEqual(["plugins.py", "server", "plugins.md"]);
-    // A group keeps its first call's key as calls join it.
     expect(explore.key).toBe(`g${items[0].key}`);
   });
 

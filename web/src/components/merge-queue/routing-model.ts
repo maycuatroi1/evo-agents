@@ -1,18 +1,8 @@
-/**
- * The Token strategy of a project as the web reads and writes it, without React: the section `routing` of its
- * autonomy policy (`autonomy.ROUTING_KEYS`, docs/autonomy.md). Off by default; on, the hub rates a run that names no
- * model easy, medium or hard and gives it the ladder's model of that difficulty, or the overflow's (a cheaper gateway
- * model) once the subscription's weekly quota is down to its reserve or its five-hour window past its ceiling, as the
- * strategy says. The hub checks every write again.
- */
-
 export const ROUTING_STRATEGIES = ["surplus-first", "cost-first", "quota-burn"] as const;
 export type RoutingStrategy = (typeof ROUTING_STRATEGIES)[number];
 export const LEVELS = ["easy", "medium", "hard"] as const;
 export type Level = (typeof LEVELS)[number];
-/** The models of the native runtime (Claude Code) the ladder names without a prefix. */
 export const NATIVE_MODELS = ["haiku", "sonnet", "opus"] as const;
-/** The scorer's value that turns it off: a free prompt the rules cannot rate is then medium. */
 export const SCORER_OFF = "off";
 export const MAX_MODEL_CHARS = 200;
 const GATEWAY_MODEL = /^[a-z0-9][a-z0-9_-]{0,31}\/[^/\s]\S*$/;
@@ -44,7 +34,6 @@ const isTree = (value: unknown): value is Tree => typeof value === "object" && v
 const text = (value: unknown, fallback: string) => (typeof value === "string" && value !== "" ? value : fallback);
 const whole = (value: unknown, fallback: number) => (typeof value === "number" && Number.isInteger(value) ? value : fallback);
 
-/** The section `routing` of a policy (its body or its effective values), each key at its value or its default. */
 export function readRouting(policy: Tree): Routing {
   const routing = isTree(policy.routing) ? policy.routing : {};
   const ladder = isTree(routing.ladder) ? routing.ladder : {};
@@ -83,7 +72,6 @@ export const routingFormOf = (routing: Routing): RoutingForm => ({
 
 export type RoutingProblem = { code: "whole" | "range"; min: number; max: number } | { code: "required" } | { code: "model"; max: number };
 
-/** Why a model name is wrong, as `autonomy._model` says: one line of text, and `<prefix>/<model>` when it has a slash. */
 export function modelProblem(value: string, optional = false): RoutingProblem | null {
   const name = value.trim();
   if (name === "") return optional ? null : { code: "required" };
@@ -97,7 +85,6 @@ function percentProblem(value: string, bounds: { min: number; max: number }): Ro
   return number < bounds.min || number > bounds.max ? { code: "range", ...bounds } : null;
 }
 
-/** The problems of the form by field: `reservePct`, `ceilingPct`, `scorer`, `ladder.<level>`, `overflow.<level>`. */
 export function routingProblems(form: RoutingForm): Record<string, RoutingProblem> {
   const found: Record<string, RoutingProblem | null> = {
     reservePct: percentProblem(form.reservePct, RESERVE),
@@ -113,11 +100,6 @@ export function routingProblems(form: RoutingForm): Record<string, RoutingProble
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-/**
- * The section `routing` the form makes of `held` (the policy's newest body): as the rest of the policy, it keeps a key
- * the body set and the form left, adds one the form changed from its default and drops one put back to its default.
- * Null when it holds no key. The form must have no problem.
- */
 export function routingSection(form: RoutingForm, held: Tree): Tree | null {
   const before = isTree(held.routing) ? held.routing : {};
   const values: [string, unknown, unknown][] = [
@@ -144,14 +126,12 @@ export function routingSection(form: RoutingForm, held: Tree): Tree | null {
   return Object.keys(section).length > 0 ? section : null;
 }
 
-/** `policy` (a whole body) with `routing` as its section, or without one when it is null. */
 export function withRouting(policy: Tree, routing: Tree | null): Tree {
   const rest = { ...policy };
   delete rest.routing;
   return routing ? { ...rest, routing } : rest;
 }
 
-/** The model suggestions of a field: the native runtime's own, then the gateway models the project may run. */
 export function modelSuggestions(runnable: readonly { model: string }[]): string[] {
   return [...new Set([...NATIVE_MODELS, ...runnable.map((item) => item.model)])];
 }

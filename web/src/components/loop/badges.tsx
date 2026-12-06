@@ -8,13 +8,11 @@ import type { ItemKind, ItemState, LoopItem, ProjectGoal } from "@/lib/loop-quer
 
 import { GOAL_LOOKS, goalWord, KIND_ICONS, STATE_LOOKS, subjectOf } from "./model";
 
-/** A work item's state as a pill, in its tone: one pill per work item. */
 export function ItemStateBadge({ state, label, ...props }: StatusPillProps & { state: ItemState; label?: string }) {
   const t = useTranslations("loop.state");
   return <StatusPill look={STATE_LOOKS[state]} label={label ?? t(state)} data-status={state} data-testid="item-state" {...props} />;
 }
 
-/** What kind of work item it is, as the kit's tag: a name, never a state. */
 export function KindTag({ kind }: { kind: ItemKind }) {
   const t = useTranslations("loop.kind");
   const Icon = KIND_ICONS[kind];
@@ -26,20 +24,17 @@ export function KindTag({ kind }: { kind: ItemKind }) {
   );
 }
 
-/** A work item's kind as its icon alone, before a title that already names it ("Build UC ORD-1"). */
 export function KindIcon({ kind }: { kind: ItemKind }) {
   const Icon = KIND_ICONS[kind];
   return <Icon className="size-4 shrink-0 text-fg-subtle" aria-hidden="true" data-kind={kind} data-testid="item-kind-icon" />;
 }
 
-/** A goal's status as a pill: active, paused, or closed as achieved, dropped or expired. */
 export function GoalStatusBadge({ goal, ...props }: StatusPillProps & { goal: Pick<ProjectGoal, "status" | "close_reason"> }) {
   const t = useTranslations("loop.goalStatus");
   const word = goalWord(goal);
   return <StatusPill look={GOAL_LOOKS[word]} label={t(word)} data-status={word} data-testid="goal-status" {...props} />;
 }
 
-/** A work item's title: "Build UC ORD-1", or the kind alone while it is about nothing the reader may read. */
 export function useItemTitle(): (item: Pick<LoopItem, "kind" | "goal" | "claim" | "use_case" | "plan">) => string {
   const t = useTranslations("loop.title");
   const kind = useTranslations("loop.kind");
@@ -58,10 +53,6 @@ function count(value: unknown): number {
   return typeof value === "number" ? value : 0;
 }
 
-/**
- * Why a work item stands where it does, in one line, from its reason and the figures of that reason: "Worker
- * northwind-mini: offline", "3 of 3 development runs at work". Null for a work item with no reason (running, done).
- */
 export function useWaitingText(): (item: Pick<LoopItem, "reason" | "waiting" | "failures" | "task">) => string | null {
   const t = useTranslations("loop.reason");
   const cycle = useTranslations("loop.cycle");

@@ -15,12 +15,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-/**
- * Today (`/today`, which was Home before the chat home took `/`): the signed-in member's overview over every project of their grants (GET /v1/me/overview), the machines of their
- * workers for the Fleet card (GET /v1/machines) and Today (GET /v1/me/today), read on the server so the page renders complete, then kept current in
- * the browser. Today is read once a visit, here. A failed machines list or Today is not the page's failure: the Fleet
- * card asks again on its own, and Today says so inside its card.
- */
 export default async function TodayRoute() {
   const api = await serverApi();
   const client = getQueryClient();

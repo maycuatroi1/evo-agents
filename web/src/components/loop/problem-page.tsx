@@ -25,7 +25,6 @@ import { ProblemStatusBadge } from "./problem-status";
 
 type Open = "edit" | "close" | "reopen" | null;
 
-/** A closed problem says how it closed, why, and who closed it, above everything else on its page. */
 function ClosedBanner({ problem }: { problem: ProjectProblemShown }) {
   const t = useTranslations("problems.page");
   if (problem.status === "open") return null;
@@ -120,13 +119,6 @@ function ProblemView({ project, problem }: { project: string; problem: ProjectPr
   );
 }
 
-/**
- * One problem (/p/{project}/problems/{code}), for any member with a grant on the project: what hurts and who it hurts,
- * when, how they cope today, how much it hurts (its metric over its window, from its key's signals), the goals that
- * answer it, the claims of the canvases and the plans that point to it, and the Loop's chains that go from it; beside
- * them its owner, rank and revisions. A writer edits it whole, closes it as solved or dropped with a reason, and
- * reopens it; a reader reads.
- */
 export function ProblemPage({ project, code, initialError }: { project: string; code: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("problems.page");
   const state = useHubQuery(problemQuery(browserApi, project, code), initialError);

@@ -15,7 +15,6 @@ import { commitUrl, shortCommit, staleNightly, type UpdateProblem, updateProblem
 import { UPDATE_LOOKS } from "./update-badge";
 import { UpdateNow } from "./update-now";
 
-/** A commit of evo-agents as a chip: its first 7 characters, a link to its page on GitHub, and a copy button. */
 function Commit({ sha, testId }: { sha: string; testId: string }) {
   const t = useTranslations("workers.version");
   const href = commitUrl(sha);
@@ -34,12 +33,10 @@ function Commit({ sha, testId }: { sha: string; testId: string }) {
   );
 }
 
-/** One line in the muted voice under a value: when it was checked, since when it waits. */
 function Aside({ children }: { children: ReactNode }) {
   return <span className="block text-xs text-muted-foreground">{children}</span>;
 }
 
-/** What the Updates line says: the owner's lock first, then what the daemon last said of the tag nightly. */
 function Updates({ worker, isOwner }: { worker: Worker; isOwner: boolean }) {
   const t = useTranslations("workers.version.updates");
   const format = useFormatter();
@@ -92,10 +89,6 @@ function Updates({ worker, isOwner }: { worker: Worker; isOwner: boolean }) {
   );
 }
 
-/**
- * Where the tag nightly pointed when the hub last read it, the same for every worker. The hub reads it once a minute, so
- * the line says more only when that read is over 10 minutes old: the hub has not reached GitHub since, in amber.
- */
 function HubNightly({ nightly }: { nightly: Worker["nightly"] }) {
   const t = useTranslations("workers.version");
   const format = useFormatter();
@@ -123,11 +116,6 @@ function HubNightly({ nightly }: { nightly: Worker["nightly"] }) {
   );
 }
 
-/**
- * The evo-agents a worker runs: its release, the commit its install was built from (a link to GitHub), the commit
- * nightly points to as the hub read it, where its updates stand, and Update now. Its owner and a hub admin see the
- * same card, but only the owner asks for Update now; the owner locks the version in Settings.
- */
 export function VersionCard({ worker, isOwner }: { worker: Worker; isOwner: boolean }) {
   const t = useTranslations("workers.version");
   return (
@@ -158,10 +146,6 @@ export function VersionCard({ worker, isOwner }: { worker: Worker; isOwner: bool
   );
 }
 
-/**
- * What went wrong with the worker's updates, as notes above its cards, one per problem; nothing while its updates go
- * as they should. The daemon's own words (its error, why it cannot update itself) are shown as it sent them.
- */
 export function UpdateNotes({ worker, isOwner }: { worker: Worker; isOwner: boolean }) {
   const t = useTranslations("workers.update.note");
   const format = useFormatter();

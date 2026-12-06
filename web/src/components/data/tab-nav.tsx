@@ -6,14 +6,8 @@ import Link from "next/link";
 
 import { cn } from "@/lib/utils";
 
-/** A tab; `count` shows beside its label, and `countLabel` says it to screen readers ("2 open"). */
 export type TabLink = { id: string; label: string; href: Route; icon: LucideIcon; count?: number | null; countLabel?: string };
 
-/**
- * Tabs under a page head, as a plan's (plans/plan-header.tsx): links in a labelled nav, the current one underlined in
- * `brand` and named by aria-current, 44 px tall, scrolling sideways inside their own row when they do not fit. Each
- * tab's test id is `<tabTestId>-<id>`; the core plugins' pages share it (components/srs, components/tasks).
- */
 export function TabNav({
   label,
   tabs,

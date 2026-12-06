@@ -18,7 +18,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `${decodeURIComponent(name)} | ${t("metaTitle", { project: decodeURIComponent(project) })}` };
 }
 
-/** A plugin in a project: its permissions and pages, and the project's layer of its config. */
 export default async function ProjectPluginRoute({ params }: Props) {
   const { project: rawProject, name: rawName } = await params;
   const project = decodeURIComponent(rawProject);

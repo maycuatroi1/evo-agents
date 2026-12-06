@@ -25,12 +25,10 @@ const STATE_LOOKS: Record<"created" | "dismissed" | "expired", StatusLook> = {
   expired: { tone: "neutral", icon: TimerOff },
 };
 
-/** The job dialog's form for an offer: its name, schedule, agent and prompt, the job's threads in this chat. */
 function offerForm(card: CronCard, chatId: number): CronForm {
   return { ...emptyForm(card.timezone), name: card.name, cron: card.cron, agent: card.agent ?? "", chat: String(chatId), prompt: card.prompt };
 }
 
-/** The schedule in words, its expression and zone, and its next fires in the visitor's own time zone. */
 function Schedule({ card }: { card: CronCard }) {
   const t = useTranslations("cron.card");
   const text = useScheduleText();
@@ -58,7 +56,6 @@ function Schedule({ card }: { card: CronCard }) {
   );
 }
 
-/** Pause or Resume, Edit and Delete of the job a card links, for who manages it; the job is read from the project. */
 function JobButtons({ card }: { card: CronCard }) {
   const t = useTranslations("cron.actions");
   const jobs = useQuery({ ...cronJobsQuery(browserApi, card.project), enabled: card.job && card.can_manage });
@@ -96,7 +93,6 @@ function JobButtons({ card }: { card: CronCard }) {
   );
 }
 
-/** Create, Edit (the job dialog, prefilled) and Dismiss of an open offer, for a writer of the project. */
 function OfferButtons({ card, chatId }: { card: CronCard; chatId: number }) {
   const t = useTranslations("cron.card");
   const { busy, run } = useCronWrite<CronCard>(card.project);
@@ -135,13 +131,6 @@ function OfferButtons({ card, chatId }: { card: CronCard; chatId: number }) {
   );
 }
 
-/**
- * The card of a cron job an agent set up in a chat thread (docs/hub.md, Cron jobs), on the hub's message there.
- * Created: the job the agent made, under its owner's name, with its schedule, its next three fires in the visitor's
- * time zone, and Pause, Edit and Delete for who manages it. Proposed: what the agent offered, its prompt as written and
- * that it runs as who presses Create; a writer creates it, edits it first in the job dialog, or dismisses it. An offer
- * makes one job and closes; it expires after 7 days. A `message_changed` event redraws the card after each of these.
- */
 export function CronMessageCard({ chatId, card }: CronMessageCardProps) {
   const t = useTranslations("cron.card");
   const id = useId();

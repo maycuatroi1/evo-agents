@@ -29,7 +29,6 @@ function base(project: string): string {
   return `/p/${encodeURIComponent(project)}`;
 }
 
-/** Where a stage stands: reached (it has its object), hidden (the reader may not read it), or not yet. */
 type Shown = { reached: true; value: ReactNode; detail?: ReactNode } | { reached: false; hidden: boolean };
 
 function useStages(project: string, stages: LoopChainStages): Record<StageId, Shown> {
@@ -101,13 +100,6 @@ function useStages(project: string, stages: LoopChainStages): Record<StageId, Sh
   };
 }
 
-/**
- * The stages of a chain from the problem its goal answers to its release, in one container: the problem, the goal, the
- * claim (or the claims a brainstorm proposed), the use case, the frame task, the plan, the merge requests and the
- * release, each with its object and how it stands, "Not yet" while the chain has not come that far (or its goal answers
- * no problem), and "Not visible to you" for what the reader may not read. The cells share each row out: all eight in
- * one on a wide screen, two to a row on a phone.
- */
 export function ChainRail({ project, stages }: { project: string; stages: LoopChainStages }) {
   const t = useTranslations("loop.chain");
   const shown = useStages(project, stages);
@@ -152,7 +144,6 @@ export function ChainRail({ project, stages }: { project: string; stages: LoopCh
   );
 }
 
-/** The runs handed out along the chain, each as the newest run that goes on from it, with its kind and state. */
 export function ChainRuns({ project, stages }: { project: string; stages: LoopChainStages }) {
   const t = useTranslations("loop.chain");
   const runState = useTranslations("status.run");

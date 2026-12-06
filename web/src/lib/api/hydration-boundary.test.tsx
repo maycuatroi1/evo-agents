@@ -12,10 +12,6 @@ import { describe, expect, it } from "vitest";
 
 import { emptyEntries, HydrationBoundary } from "./hydration-boundary";
 
-/**
- * Rendered with react-dom/server, as the server sends the page: the shell's observer comes first in the tree and
- * creates the entry, then the page's boundary hands over what the server component fetched.
- */
 const KEY = ["workers"] as const;
 const never = () => new Promise<string[]>(() => {});
 
@@ -49,7 +45,6 @@ describe("HydrationBoundary", () => {
     const state = await prefetched(["mini", "studio"]);
     const html = render(new QueryClient(), (children) => <HydrationBoundary state={state}>{children}</HydrationBoundary>);
     expect(html).toContain("<main>mini, studio</main>");
-    // The shell rendered before the data arrived, here as in the browser's first render.
     expect(html).toContain("fleet: loading");
   });
 

@@ -11,11 +11,6 @@ import { cn } from "@/lib/utils";
 
 import { type CheckResult, DEFAULTS, HEX, INK, shownRatio } from "./branding-model";
 
-/**
- * One token of one theme in the Branding form: a colour picker and the same colour as #rrggbb text, both naming the
- * token and the theme, the default under it, and a reset to that default. Empty text leaves the token as
- * web/DESIGN.md has it.
- */
 export function ColorField({
   id,
   theme,
@@ -83,7 +78,6 @@ export function ColorField({
   );
 }
 
-/** The pairs of one theme with their ratio and whether each reaches what web/DESIGN.md asks, told by icon and word. */
 export function ThemeChecks({ theme, results }: { theme: Theme; results: CheckResult[] }) {
   const t = useTranslations("admin.branding");
   return (
@@ -115,11 +109,6 @@ export function ThemeChecks({ theme, results }: { theme: Theme; results: CheckRe
   );
 }
 
-/**
- * How the tokens of one theme draw the parts that use them: the logo tile, the selected nav item, a link and a link
- * under the pointer, the running pill. The colours are the ones typed (the defaults where none is), painted inline
- * since they are not the page's own tokens yet.
- */
 export function ThemePreview({ theme, palette, name }: { theme: Theme; palette: Record<string, string>; name: string }) {
   const t = useTranslations("admin.branding.preview");
   const ink = INK[theme];

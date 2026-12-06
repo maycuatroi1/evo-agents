@@ -57,20 +57,17 @@ import { ProjectSwitcher, useSelectedProject } from "./project-switcher";
 import { NAV_SHORTCUTS, ShortcutKeys } from "./shortcuts";
 import { UserMenu } from "./user-menu";
 
-/** The tone of each count: a person is needed (attention), an agent is working (running). */
 const COUNT_TONE: Record<NavCount, string> = {
   openDecisions: "bg-attention-soft text-attention",
   activeRuns: "bg-running-soft text-running",
   unreadChats: "bg-attention-soft text-attention",
 };
-/** The same tone as a dot on the icon when the sidebar is folded and the number has no room. */
 const COUNT_DOT: Record<NavCount, string> = {
   openDecisions: "bg-attention-solid",
   activeRuns: "bg-running",
   unreadChats: "bg-attention-solid",
 };
 
-/** A count at the end of a row in its tone, drawn for the eye, and as a dot on the icon when the sidebar is folded. */
 function CountMarks({ count, value, testId }: { count: NavCount; value: number; testId: string }) {
   return (
     <>
@@ -92,12 +89,6 @@ function CountMarks({ count, value, testId }: { count: NavCount; value: number; 
   );
 }
 
-/**
- * One nav item of the kit: icon and label, surface-selected with a brand icon when it is the page shown, and its count
- * at the end in its tone. The number is drawn for the eye; screen readers hear it in words after the label, through
- * the link's name (browsers put a space between flex items, so the words are not left to the text content). An item
- * that G and a letter open shows those keys while the pointer is over it or it has keyboard focus (shell/shortcuts.tsx).
- */
 function NavItem({ link, onNavigate }: { link: NavLink; onNavigate: () => void }) {
   const t = useTranslations("nav");
   const { count, value } = link;
@@ -137,13 +128,6 @@ type FoldProps = {
   onNavigate: () => void;
 };
 
-/**
- * A fold of the sidebar (nav.ts, NAV_GROUPS): a row with the fold's icon, label and a chevron that opens its items
- * below, indented on a guide line. Closed while it holds the page shown, the row is marked as that page's; closed, it
- * shows the counts of its items, said in words after its label. On the folded desktop sidebar the row is an icon, with
- * the dot of its items' counts, that opens the items in a menu beside it, the page shown marked there. The items stay
- * in the page while the fold is closed, hidden, so a page or a test can find each one.
- */
 function NavFold({ group, links, open, onOpenChange, onNavigate }: FoldProps) {
   const t = useTranslations("nav");
   const { state, isMobile } = useSidebar();
@@ -227,7 +211,6 @@ function NavFold({ group, links, open, onOpenChange, onNavigate }: FoldProps) {
           className="text-fg-subtle transition-transform duration-fast ease-standard group-data-[state=open]/menu-button:rotate-90 motion-reduce:transition-none"
         />
       </SidebarMenuButton>
-      {/* In the page while closed, hidden: the closed fold's links stay findable. */}
       <div id={itemsId} hidden={!open}>
         <SidebarMenu className="mt-px ml-4 w-auto gap-px border-l border-sidebar-border pl-2">
           {links.map((link) => (
@@ -239,19 +222,6 @@ function NavFold({ group, links, open, onOpenChange, onNavigate }: FoldProps) {
   );
 }
 
-/**
- * The sidebar of the kit's AppShell: the mark and name (the hub's branding's when it sets them), the project switcher,
- * Home, Today, Inbox, Chats and the selected project's systems and knowledge graph, its other areas and the pages its
- * plugins add, the hub's areas, then the
- * fleet line and the account at the foot. An area whose feature a hub admin turned off, for the hub or the project
- * shown, is left out. 240 px wide, folding to 56 px of icons on desktop (the header button, Ctrl or Cmd + B) and a
- * sheet under 768 px.
- *
- * The areas sit in folds (nav.ts, NAV_GROUPS). A fold is open while the visitor opened it, or for the project's two
- * cycles until they close it (`openGroups`, from the cookie, kept as they change it), or while it holds the page shown,
- * unless they closed it on that page; leaving the page closes a fold they did not open themselves, so the sidebar stays
- * short.
- */
 export function AppSidebar({ openGroups = NAV_GROUPS_OPEN }: { openGroups?: readonly NavGroup[] }) {
   const t = useTranslations("nav");
   const tApp = useTranslations("app");
@@ -296,7 +266,6 @@ export function AppSidebar({ openGroups = NAV_GROUPS_OPEN }: { openGroups?: read
       group: item.group,
     };
   };
-  // The project's areas marked `top` (its systems and knowledge graph) follow Home, Today, Inbox and Chats.
   const homeLinks = [
     ...HOME_NAV.filter((item) => shown(item)).map(hubLink),
     ...(project ? PROJECT_NAV.filter((item) => item.top && shown(item, project)).map((item) => projectLink(item, project)) : []),
@@ -311,8 +280,6 @@ export function AppSidebar({ openGroups = NAV_GROUPS_OPEN }: { openGroups?: read
     : [];
   const hubLinks = HUB_NAV.filter((item) => (!item.adminOnly || me?.admin) && shown(item)).map(hubLink);
 
-  // The fold of the page shown; a plugin's page is known by its path before the plugins are read, so Apps, where a page
-  // that names no area sits, renders open.
   const pluginFold: NavGroup = "apps";
   const pageFold =
     [...projectLinks, ...hubLinks].find((link) => link.active && link.group)?.group ??

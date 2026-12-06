@@ -13,7 +13,6 @@ import { whoamiQuery } from "@/lib/queries";
 import { canvasKeys } from "./api";
 import type { Viewer } from "./model";
 
-/** The visitor as the canvas pages need them: their login, to tell what they proposed, and their role on the project. */
 export function useCanvasViewer(project: string): Viewer | null {
   const { data } = useQuery(whoamiQuery(browserApi));
   if (!data) return null;
@@ -25,10 +24,6 @@ export function signInAgainOn401(error: unknown): void {
   if (isApiError(error) && error.kind === "unauthorized") window.location.assign(LOGIN_PATH);
 }
 
-/**
- * Reload what a write may have changed: the list of canvases (its counts) and everything of one canvas, its claims,
- * proposals and baselines.
- */
 export function useCanvasRefresh(project: string) {
   const queryClient = useQueryClient();
   return useCallback(
@@ -42,10 +37,6 @@ export function useCanvasRefresh(project: string) {
   );
 }
 
-/**
- * A write that a form or a dialog runs: busy while it runs, the refusal kept for the form to say beside itself (and
- * the error, for the 409 that names claims), a toast with what `write` returns once it worked, then `done`.
- */
 export function useCanvasWrite(project: string, slug: string | null) {
   const failure = useWriteFailure();
   const refresh = useCanvasRefresh(project);

@@ -13,10 +13,6 @@ const STATUS_LOOK: Record<ChatStatus, string> = {
   ended: "border-border bg-muted text-muted-foreground",
 };
 
-/**
- * Whose turn it is in an author run's chat: the agent works, it waits for the owner (and how many of its decisions
- * still wait for an answer), or the chat ended; `ending` once End chat was asked and the agent's turn is not over.
- */
 export function ChatStatusPill({ chat, owner, ending, open }: { chat: RunChat; owner: boolean; ending: boolean; open: number }) {
   const t = useTranslations("runs.author.chat");
   const who = { login: chat.owner, you: owner ? "yes" : "no" };
@@ -45,7 +41,6 @@ export function ChatStatusPill({ chat, owner, ending, open }: { chat: RunChat; o
   );
 }
 
-/** The agent at work in its turn: three dots that pulse, read out as "typing". */
 export function Typing() {
   const t = useTranslations("runs.author.chat");
   return (
@@ -63,7 +58,6 @@ export function Typing() {
   );
 }
 
-/** The Trace's own dots while the agent is at work, under its last row. */
 export function TraceTyping() {
   const t = useTranslations("runs.detail.trace");
   return (

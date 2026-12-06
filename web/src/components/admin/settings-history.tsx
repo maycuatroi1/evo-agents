@@ -12,19 +12,12 @@ import type { SettingsLayer } from "./settings-data";
 
 type Props = {
   versions: SettingsLayer[];
-  /** What a version sets, in a few words. */
   describe: (layer: SettingsLayer) => string;
   onRollback: (version: number, current: number) => void;
-  /** The version a rollback to is being written, if any. */
   pending: number | null;
   testId: string;
 };
 
-/**
- * Every version of a setting, the newest first, as the hub keeps them (evo_agents.hub.server.hub_admin.service.settings): who wrote
- * it and when, what it sets, and the older version a rollback copied. Rolling back to an older version writes it again
- * as the next one, so nothing is lost and the rollback itself can be rolled back.
- */
 export function SettingsHistory({ versions, describe, onRollback, pending, testId }: Props) {
   const t = useTranslations("admin.settings.history");
   const current = versions[0]?.version ?? 0;

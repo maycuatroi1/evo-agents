@@ -17,9 +17,6 @@ import { isClaudeAccount, resumable } from "./model";
 import { ProviderLogo } from "./provider-logo";
 import type { Account, AccountFigures } from "./queries";
 
-/** The cells the model and the service tables of the Accounts page have in common. */
-
-/** Columns that give way at narrow widths, by column id. */
 export const NARROW_HIDDEN = {
   projects: "hidden lg:table-cell",
   workers: "hidden xl:table-cell",
@@ -33,18 +30,11 @@ export type Actions = {
   onEdit: (account: Account) => void;
   onPause: (account: Account) => void;
   onRenew: (account: Account) => void;
-  /** A provider account's Change key and Delete; its Edit opens the provider form instead of weight and priority. */
   onKey?: (account: Account) => void;
   onDelete?: (account: Account) => void;
-  /** The weekly budget of a model account that reports no windows of its own. */
   onBudget?: (account: Account) => void;
 };
 
-/**
- * The first cell: the provider's logo, the account's name, then its provider's name as text, its variable, and
- * "weight N, priority M" only when `ranked` (the visitor has two or more accounts for the variable). `shared` adds the
- * Shared mark of an account the visitor shares with other members or agents.
- */
 export function AccountCell({ account, ranked, shared = false }: { account: AccountFigures; ranked: boolean; shared?: boolean }) {
   const t = useTranslations("accounts");
   const sub = [t(`providers.${account.provider}`), account.env_var, ranked ? t("rank", { weight: account.weight, priority: account.priority }) : null]
@@ -80,10 +70,6 @@ export function RunsCell({ day, week }: { day: number; week: number }) {
   );
 }
 
-/**
- * What a model account's runs cost over 24 hours and 7 days: "Cost" for an API key, and "API value" for a Claude
- * subscription, whose runs are not billed per run, with the tooltip that says so.
- */
 export function CostCell({ account }: { account: AccountFigures }) {
   const t = useTranslations("accounts");
   const format = useFormatter();
@@ -115,7 +101,6 @@ export function CostCell({ account }: { account: AccountFigures }) {
   );
 }
 
-/** The runs holding the account now; nothing at all when there is none. */
 export function HeldByCell({ held }: { held: AccountFigures["held_by"] }) {
   const t = useTranslations("accounts");
   if (held.length === 0) return null;
@@ -134,15 +119,10 @@ export function HeldByCell({ held }: { held: AccountFigures["held_by"] }) {
   );
 }
 
-/** When the account was last leased to a run; a dash for one that never was. */
 export function LastUsedCell({ at }: { at: string | null }) {
   return at ? <At value={at} /> : <span className="text-fg-subtle">-</span>;
 }
 
-/**
- * Renew token (a Claude account's), Edit and Pause or Resume of one account; a provider account's Edit opens its form,
- * and it has Change key and Delete besides. Budget sets the weekly budget of an account without windows of its own.
- */
 export function ActionButtons({ account, onEdit, onPause, onRenew, onKey, onDelete, onBudget }: { account: Account } & Actions) {
   const t = useTranslations("accounts");
   const paused = resumable(account);

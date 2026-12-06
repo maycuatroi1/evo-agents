@@ -46,7 +46,6 @@ function Group({ icon: Icon, title, empty, count, children, testId }: { icon: Lu
   );
 }
 
-/** One link as a line: what it points at now, then its remove button for a writer. */
 function Line({ link, name, onRemove, busy, children }: { link: TaskLink; name: string; onRemove: ((link: TaskLink, name: string) => void) | null; busy: boolean; children: ReactNode }) {
   const t = useTranslations("tasks.links");
   return (
@@ -136,12 +135,6 @@ function AddLink({ project, task }: { project: string; task: TaskDetail }) {
   );
 }
 
-/**
- * What a task links to, as it is now: the SRS items it implements (each opening its page while the project enables
- * srs, Retired once dropped from its document), the plan steps with their status in the plan and latest runs, runs and
- * pull requests. A link to what the visitor may not read shows that one is there and nothing of it. A writer removes a
- * link, and adds codes, plan steps, runs and pull requests in one line.
- */
 export function TaskLinks({ project, task, settings, writer }: { project: string; task: TaskDetail; settings: TasksSettings; writer: boolean }) {
   const t = useTranslations("tasks.links");
   const tKind = useTranslations("tasks.itemKind");

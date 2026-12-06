@@ -6,7 +6,6 @@ import type { SrsItem } from "./api";
 import { approveGate, caseAccess, caseFindings, fieldParts, fieldRows, fieldView, keysUnder, optionKey, ruleRows, shownCase, stepsChanged } from "./case-review-model";
 
 const before = ITEMS.find((one) => one.key === "uc1")!;
-/** The use case as the version under review reads it: an intent and a context written, the actor reworded, a step added. */
 const after: SrsItem = {
   ...before,
   fields: {
@@ -27,7 +26,6 @@ describe("a use case's review", () => {
       ["intent", "changed"],
       ["context", "added"],
     ]);
-    // The intent of an older use case is its objective.
     expect(rows[1].before).toBe("The customer turns a cart into an order");
     expect(rows[1].after).toBe("The customer turns a full cart into an order");
   });
@@ -102,7 +100,6 @@ describe("a use case's review", () => {
     );
     expect(groups.decide.map((one) => one.id)).toEqual([2]);
     expect(groups.advice.map((one) => one.id)).toEqual([3, 6]);
-    // One about another item (nfr1) holds that item's use case and the version, not this use case.
     expect(groups.elsewhere.map((one) => one.id)).toEqual([7]);
   });
 
@@ -113,7 +110,6 @@ describe("a use case's review", () => {
     expect(approveGate(null, caseFindings([finding(4, { item: "nfr1" })], keysUnder(ITEMS, "uc1")))).toBeNull();
     expect(approveGate(null, caseFindings([], new Set()))).toBeNull();
     expect(approveGate({ id: 9, state: "failed" }, null)).toBeNull();
-    // the project's config makes @ba advice: neither its review nor its points hold Agree
     expect(approveGate({ id: 9, state: "running" }, groups, false)).toBeNull();
     expect(approveGate({ id: 9, state: "done" }, groups, false)).toBeNull();
   });

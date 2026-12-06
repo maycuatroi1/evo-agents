@@ -41,7 +41,6 @@ function sayProblem(t: T, problem: RoutingProblem | undefined): string | null {
   return t(`problems.${problem.code}`, { min: problem.min, max: problem.max });
 }
 
-/** One text field of the form: a percent, or a model with the suggestions of the datalist `list`. */
 function Field({
   id,
   label,
@@ -93,12 +92,6 @@ function Field({
   );
 }
 
-/**
- * The Token strategy as a form, for an admin of the project: on or off, the strategy, the weekly reserve and the
- * five-hour ceiling, the scorer, and the ladder and overflow model of each difficulty, each model field suggesting the
- * runtime's own models and the gateway models the project may run. Save writes the next revision of the whole policy
- * with this section changed, at the revision shown (if_revision), so a policy changed meanwhile is never overwritten.
- */
 export function RoutingDialog({ project, policy, open, onOpenChange }: { project: string; policy: AutonomyPolicy; open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useTranslations("policy.routing");
   const ids = useId();

@@ -15,12 +15,6 @@ const TONES: Record<BannerTone, string> = {
   danger: "border-danger/30 bg-danger-soft text-danger",
 };
 
-/**
- * A banner across a page or a card: the tone's icon, a title in the text colour of its tone and one or two lines under
- * it, and its actions on the right, which wrap under the text on a phone. A `note` by default; an error that stops a
- * write is an `alert`, so a screen reader says it as it appears. The core plugins' pages draw their notes with it
- * (components/srs, components/tasks).
- */
 export function Banner({
   icon: Icon,
   title,

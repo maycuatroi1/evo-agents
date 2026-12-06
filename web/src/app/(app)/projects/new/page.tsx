@@ -8,7 +8,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-/** /projects/new, New project from data: the hub creates a project and reads the archive uploaded into it. */
 export default function NewProjectRoute() {
   return <NewProjectPage />;
 }

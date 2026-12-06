@@ -40,11 +40,6 @@ import { NotReadyBadge } from "./pool-badges";
 import { type Worker, workerHref } from "./queries";
 import { UpdateBadge } from "./update-badge";
 
-/**
- * The Workers view of the Workers page (`?view=workers`): the fleet's counts and every worker in one table, searched
- * and filtered from the URL (`?q=`, `?status=`).
- */
-
 const NARROW_HIDDEN = {
   slots: "hidden sm:table-cell",
   runtimes: "hidden sm:table-cell",
@@ -53,7 +48,6 @@ const NARROW_HIDDEN = {
   heartbeat: "hidden md:table-cell",
 };
 
-/** The filters in the URL, changed through the History API (Next.js syncs useSearchParams with it). */
 function useFilters(): [WorkerFilters, (next: WorkerFilters) => void] {
   const params = useSearchParams();
   const pathname = usePathname();
@@ -78,7 +72,6 @@ export function Summary({ summary }: { summary: WorkerSummary }) {
     : summary.neverSeen > 0
       ? t("offlineNever", { count: summary.neverSeen })
       : t("offlineNone");
-  // The fleet's state, not work in flight: the strip stays even when no worker is busy, so offline machines still show.
   return (
     <MetricStrip
       label={t("label")}
@@ -107,7 +100,6 @@ export function Summary({ summary }: { summary: WorkerSummary }) {
   );
 }
 
-/** "Not ready" for a worker that is up but takes no run, because its doctor found something; nothing otherwise. */
 function WorkerReady({ worker, compact }: { worker: Worker; compact?: boolean }) {
   const view = workerView(worker);
   const up = view === "idle" || view === "busy" || view === "draining";
@@ -144,7 +136,6 @@ function WorkersTable({ workers, caption }: { workers: Worker[]; caption: string
         id: "status",
         header: () => t("columns.status"),
         sortFn: "basic",
-        // Only what is unusual: no pill for an idle worker, then only what went wrong with its updates.
         cell: (info) => <WorkerState worker={info.row.original} />,
       }),
       helper.accessor("held_runs", {
@@ -214,8 +205,6 @@ function WorkersTable({ workers, caption }: { workers: Worker[]; caption: string
       getRowId={(row) => String(row.id)}
       columnClassNames={NARROW_HIDDEN}
       testId="workers-table"
-      // On a phone: the worker's name opening its page, an update that went wrong as an icon after it, its status, and
-      // its slots in use with the machine it runs on.
       mobile={(worker) => {
         const host = t("hostLine", { hostname: worker.hostname, os: worker.os, arch: worker.arch });
         const meta = t("mobileMeta", { held: worker.held_runs, slots: worker.slots, host });
@@ -246,7 +235,6 @@ export function WorkerList({ workers, onRegister }: { workers: Worker[]; onRegis
   const statusText = useStatusText("worker");
   const [filters, setFilters] = useFilters();
   const revoked = countByView(workers).revoked;
-  // No live worker, and no filter asking for the revoked ones: the page is empty, with what to do next.
   if (workers.length === revoked && filters.status === null && !filters.q) {
     return (
       <EmptyState icon={Server} title={t("empty.title")}>
@@ -262,7 +250,6 @@ export function WorkerList({ workers, onRegister }: { workers: Worker[]; onRegis
       </EmptyState>
     );
   }
-  // Counts follow the search, so each facet says how many of the matching workers it would show.
   const searched = filters.q ? workers.filter((worker) => matchesWorker(worker, filters.q)) : workers;
   const counts = countByView(searched);
   const shown = filterWorkers(workers, filters);

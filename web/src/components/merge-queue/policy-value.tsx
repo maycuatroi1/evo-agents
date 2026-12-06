@@ -7,13 +7,11 @@ import { messageKey, splitKey } from "./policy-model";
 
 type Words = ReturnType<typeof useTranslations<"policy">>;
 
-/** The words of a key: "Hold the next merge until", "UAT check job". */
 export function useKeyLabel() {
   const t = useTranslations("policy.keys");
   return useCallback((path: string) => t(`${messageKey(path)}.label` as Parameters<typeof t>[0]), [t]);
 }
 
-/** A dotted key of a comparison as people read it: "shop: PROD release", "Hold the next merge until". */
 export function useDottedLabel() {
   const label = useKeyLabel();
   return useCallback(
@@ -30,10 +28,6 @@ function choice(t: Words, path: string, value: string): string {
   return t.has(key as Parameters<Words>[0]) ? t(key as Parameters<Words>[0]) : value;
 }
 
-/**
- * A key's value as people read it: a choice in words, a rate as a percentage, minutes and hours with their unit, a
- * null in what it means ("the repo's default branch", "none"), a list of globs joined.
- */
 export function useValueText() {
   const t = useTranslations("policy");
   const format = useFormatter();

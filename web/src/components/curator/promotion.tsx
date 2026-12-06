@@ -12,16 +12,10 @@ import { agentHref } from "@/lib/agent-queries";
 import { TEXT_LINK } from "./parts";
 import type { PromotionView } from "./promotion-model";
 
-/** A memory of the project at a revision, on its page (the memories feature's route). */
 function memoryAt(project: string, memoryId: number, revision: number): Route {
   return projectHref(project, `memories/${memoryId}?revision=${revision}`);
 }
 
-/**
- * What a proposal of kind memory promotes, in place of a draft plan: the agents' memories it reads (each a link to the
- * revision it read, with its agent), the shared memory it merges into or the new one it makes, the whole memory after
- * the merge as the hub will write it, and once accepted the shared memory and revision it wrote.
- */
 export function Promotion({ project, promotion }: { project: string; promotion: PromotionView }) {
   const t = useTranslations("curator.promotion");
   const { sources, target, body, written } = promotion;

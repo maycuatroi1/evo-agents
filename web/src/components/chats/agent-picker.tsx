@@ -17,18 +17,10 @@ import {
 import type { ChatHomeAgent } from "@/lib/chat-keys";
 import { cn } from "@/lib/utils";
 
-/** The key that names one agent in the picker: handles are unique on the hub, the project goes with it for the eye. */
 export function agentKey(agent: Pick<ChatHomeAgent, "handle">): string {
   return agent.handle;
 }
 
-/**
- * The agent picker of the chat frame (web/DESIGN.md, Chat home): a button with the chosen agent's face, name and
- * project that opens a menu of the agents the visitor may chat with, one radio item each (face, name, @handle and
- * project), in the hub's order (the ones written to last first). Choosing one calls `onPick` with its handle. With
- * `title`, the button is that title and `ChevronsUpDown`, drawn as the text it stands in (a chat's head names the agent
- * there, so the name itself opens the menu), with "Choose another agent" for screen readers.
- */
 export function AgentPicker({
   agents,
   current,

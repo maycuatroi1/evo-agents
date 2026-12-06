@@ -33,18 +33,12 @@ const TABS: readonly { id: CuratorPage; icon: LucideIcon; page: CuratorPageSegme
   { id: "charter", icon: ScrollText, page: "charter" },
 ];
 
-/** Whether the night shift said, with the latest night's figures, that it could not keep the graph fresh. */
 function useSyncFailed(project: string): boolean {
   const { data } = useQuery(figuresQuery(browserApi, project));
   const sync = syncOf((data?.figures as Record<string, unknown> | undefined)?.kg_sync);
   return sync !== null && (sync.failed > 0 || sync.error !== null);
 }
 
-/**
- * The Curator's own pages as tabs under its head, the page shown underlined in `brand`, as the admin area's; the row
- * scrolls sideways when it does not fit. Graph health carries a `danger` dot while the night shift could not keep the
- * graph fresh, and nothing otherwise.
- */
 export function CuratorTabs({ project, waiting }: { project: string; waiting: number }) {
   const t = useTranslations("curator.tabs");
   const pathname = usePathname();
@@ -100,7 +94,6 @@ export function CuratorTabs({ project, waiting }: { project: string; waiting: nu
   );
 }
 
-/** Pause, or Resume while paused, for an admin or the owner of a schedule: a pause is confirmed first, a resume is not. */
 function PauseControl({ project, status }: { project: string; status: CuratorStatus }) {
   const t = useTranslations("curator");
   const rights = useCuratorRights(project, status);
@@ -170,10 +163,6 @@ function PauseControl({ project, status }: { project: string; status: CuratorSta
   );
 }
 
-/**
- * The head of the Curator's pages: "Curator", where its night shift stands as a pill, Pause or Resume for those who
- * may, and one line under it: the member it runs as and its window, or who paused it and when.
- */
 export function CuratorHeader({ project, status, actions }: { project: string; status: CuratorStatus; actions?: ReactNode }) {
   const t = useTranslations("curator");
   const tPeriod = useTranslations("curator.periods");

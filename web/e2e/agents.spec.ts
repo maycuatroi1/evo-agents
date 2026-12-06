@@ -15,14 +15,6 @@ import { packSkill, publishSkill } from "./support/skills";
 import { toast } from "./support/toast";
 import { heartbeat, registerWorker } from "./support/workers";
 
-/**
- * The Agents pages against the real API (docs/hub.md, Agent profiles): an admin creates an agent from the hub's own
- * lists (their secret, the project's skill, a worker's label, the models it lists) with an avatar, edits it into a new
- * version and deletes it, which then reads as before; a writer only reads; Chat on the list and on an agent's page opens
- * the visitor's direct chat with it; and Dispatch, Run plan and New plan queue their runs under the agent picked, which
- * its page then lists. An admin adds, renews, edits, pauses, resumes and deletes an agent's accounts on its page, which a
- * writer only reads and the default agent has none of. Pages render in English.
- */
 test.skip(isDeployed, "creates agents through the local stack");
 
 function main(page: Page) {
@@ -33,13 +25,11 @@ test("an admin creates an agent from the hub's own lists, with an avatar, and fi
   const me = await member([{ role: "admin", maxLevel: "internal" }]);
   const project = me.projects[0];
   const handle = uniqueName("reviewer");
-  // What the form offers: the admin's secret, the project's skill, a worker with a label and the models it lists.
   await putSecretByApi(me, "npm-token", { kind: "env", env_var: "NPM_TOKEN", projects: [project], value: secretValue("agents") });
   await publishSkill(await apiOf(me), await packSkill("team-notes", "Notes.", "Use when writing notes"), "team-notes", project);
   const gpu = await registerWorker(me, { name: uniqueName("gpu"), projects: [project], labels: ["gpu"] });
   await heartbeat(gpu.id, { runtimes: { "claude-code": { available: true, version: "2.1.289", models: ["claude-opus-4-1"] } } });
 
-  // The sidebar leads to the project's agents: its default agent, @<project>, every permission.
   await open(page, `/p/${project}`);
   await revealNavItem(page, "nav-agents");
   await page.getByTestId("nav-agents").click();
@@ -64,7 +54,6 @@ test("an admin creates an agent from the hub's own lists, with an avatar, and fi
   await dialog.getByTestId("agent-avatar-pick-input").setInputFiles({ name: "face.png", mimeType: "image/png", buffer: PIXEL_PNG });
   await expect(dialog.getByTestId("agent-avatar-field")).toContainText("face.png is uploaded once the agent is created.");
 
-  // Each axis picked from what the hub lists; a secret the admin cannot see, typed by hand.
   const allow = async (axis: string, values: string[]) => {
     const field = dialog.getByTestId(`agent-axis-${axis}`);
     await field.getByTestId(`agent-axis-${axis}-allowlist`).click();
@@ -87,7 +76,6 @@ test("an admin creates an agent from the hub's own lists, with an avatar, and fi
   await dialog.getByTestId("agent-save").click();
   await expect(dialog).toBeHidden();
 
-  // Its page: the agent as saved, version 2 since its avatar followed its creation.
   await page.waitForURL(`**${agentPath(project, handle)}`);
   await expect(toast(page, `Agent @${handle} created`)).toBeVisible();
   const detail = main(page).getByTestId("agent-detail");
@@ -107,7 +95,6 @@ test("an admin creates an agent from the hub's own lists, with an avatar, and fi
   await expect(versions.last()).toContainText("Created the agent.");
   await expect(main(page).getByTestId("agent-runs-empty")).toContainText("No run among the project's latest 200");
 
-  // What the hub holds.
   const saved = await agentOf(me, project, handle);
   expect(saved).toMatchObject({ name: "Code reviewer", color: "#16a34a", version: 2, instructions: "Review only; never push." });
   expect(saved.avatar_sha256).not.toBeNull();
@@ -121,7 +108,6 @@ test("an admin creates an agent from the hub's own lists, with an avatar, and fi
     runtime: { mode: "allowlist", allow: ["claude-code"] },
   });
 
-  // Back in the list, after the default: what it limits, by axis.
   await page.getByRole("navigation", { name: "Current location" }).getByRole("link", { name: "Agents" }).click();
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(1)).toContainText(`@${handle}, Reads diffs and leaves notes.`);
@@ -143,7 +129,7 @@ test("an admin edits and deletes an agent, which then reads as before; a writer 
   await main(page).getByTestId("agent-edit").click();
   const dialog = page.getByTestId("agent-dialog");
   await expect(dialog.getByRole("heading", { name: `Edit @${handle}` })).toBeVisible();
-  await expect(dialog.getByTestId("agent-handle-input")).toHaveCount(0); // a handle never changes
+  await expect(dialog.getByTestId("agent-handle-input")).toHaveCount(0);
   await expect(dialog.getByTestId("agent-save")).toBeDisabled();
   await dialog.getByTestId("agent-name-input").fill("Docs editor");
   await dialog.getByTestId("agent-axis-tool").locator('[data-value="edit"]').uncheck();
@@ -155,7 +141,6 @@ test("an admin edits and deletes an agent, which then reads as before; a writer 
   await expect(main(page).getByTestId("agent-version-row").first()).toContainText("Changed the name and tools.");
   expect((await agentOf(me, project, handle)).permissions.tool).toMatchObject({ mode: "allowlist", allow: ["read"] });
 
-  // Deleted, it takes no new run and leaves the list; one facet away it reads as before.
   await main(page).getByTestId("agent-delete").click();
   const confirm = page.getByTestId("agent-delete-dialog");
   await expect(confirm).toContainText(`@${handle} stays taken`);
@@ -173,10 +158,9 @@ test("an admin edits and deletes an agent, which then reads as before; a writer 
   await expect(main(page).getByTestId("agent-edit")).toHaveCount(0);
   expect((await agentOf(me, project, handle)).deleted_at).not.toBeNull();
 
-  // A writer of the project reads its agents, and changes none.
   const writer = newAccount("writer");
   await admin.grant(project, writer.login, "writer", "internal");
-  await signOut(page); // of the hub and the fake GitHub
+  await signOut(page);
   await signInAs(writer);
   await open(page, agentsPath(project));
   await expect(main(page).getByTestId("agents-read-only")).toContainText("only an admin of the project creates and changes them");
@@ -198,7 +182,7 @@ test("an agent's page lists its memories with where each stands and its last rev
   const read = await putMemory(api, { project, agent: handle, name: "claims.md", body: note("Claims") });
   const archived = await putMemory(api, { project, agent: handle, name: "old-deploys.md", body: note("Old deploys") });
   const stale = await putMemory(api, { project, agent: handle, name: "moved-paths.md", body: note("Moved paths") });
-  await putMemory(api, { project, name: "conventions.md", body: note("Conventions") }); // shared: no agent's
+  await putMemory(api, { project, name: "conventions.md", body: note("Conventions") });
   await markAgentMemory(read.id, { read: true });
   await markAgentMemory(archived.id, { archived: true });
   await markAgentMemory(stale.id, { stale: true });
@@ -212,12 +196,12 @@ test("an agent's page lists its memories with where each stands and its last rev
   await expect(row("claims.md").getByTestId("memory-status")).toHaveText("Active");
   await expect(row("old-deploys.md").getByTestId("memory-status")).toHaveAttribute("data-memory-status", "archived");
   await expect(row("moved-paths.md").getByTestId("memory-status")).toHaveText("Stale");
-  await expect(row("claims.md").locator("time")).toHaveCount(1); // read by a run of the agent
+  await expect(row("claims.md").locator("time")).toHaveCount(1);
   await expect(row("old-deploys.md")).toContainText("Never");
   const revision = row("claims.md").getByTestId("agent-memory-revision");
   await expect(revision).toHaveAttribute("data-revision", "1");
   await expect(revision).toContainText(`Revision 1 by ${me.login}`);
-  await expect(revision).toContainText("Not written by a run"); // a person pushed it, not a run of the agent
+  await expect(revision).toContainText("Not written by a run");
   await expect(card.getByTestId("agent-memories-all")).toHaveAttribute("href", `/p/${project}/memories?agent=${handle}`);
 
   await row("old-deploys.md").getByRole("link", { name: "Old deploys" }).click();
@@ -225,7 +209,6 @@ test("an agent's page lists its memories with where each stands and its last rev
   await expect(main(page).getByTestId("memory-archived")).toContainText("Archived");
   await expect(main(page).getByTestId("memory-agent")).toHaveAttribute("href", agentPath(project, handle));
 
-  // The default agent keeps no memory of its own: its page has no Memory card.
   await open(page, agentPath(project, project));
   await expect(main(page).getByTestId("agent-default")).toHaveText("Default");
   await expect(main(page).getByTestId("agent-memory-card")).toHaveCount(0);
@@ -246,7 +229,6 @@ test("Dispatch, Run plan and New plan queue their runs under the agent picked, a
     permissions: { runtime: { mode: "allowlist", allow: ["claude-code"] }, worker: { mode: "allowlist", allow: [live.worker.name] } },
   });
 
-  // Dispatch: the default agent first; the agent picked says what it limits, and refuses a runtime it leaves out.
   await open(page, `/p/${project}/runs`);
   await main(page).getByTestId("runs-empty-dispatch").click();
   const dispatch = page.getByTestId("dispatch-dialog");
@@ -260,11 +242,10 @@ test("Dispatch, Run plan and New plan queue their runs under the agent picked, a
   await expect(dispatch.getByTestId("dispatch-agent-problem")).toHaveText(`@${handle} does not allow Codex CLI: it allows Claude Code.`);
   await expect(dispatch.getByTestId("dispatch-submit")).toBeDisabled();
   await dispatch.getByRole("radio", { name: /^Claude Code/ }).check();
-  await expect(dispatch.getByTestId("dispatch-worker-select")).toHaveCount(0); // the hub places the run, within the agent's limits
+  await expect(dispatch.getByTestId("dispatch-worker-select")).toHaveCount(0);
   await dispatch.getByTestId("dispatch-submit").click();
   await expect(dispatch).toBeHidden();
 
-  // Run plan.
   await open(page, `/p/${project}/plans/${PLAN_RUN_PLAN}`);
   await main(page).getByTestId("run-plan").click();
   const planRun = page.getByTestId("plan-run-dialog");
@@ -273,7 +254,6 @@ test("Dispatch, Run plan and New plan queue their runs under the agent picked, a
   await planRun.getByTestId("plan-run-submit").click();
   await expect(planRun).toBeHidden();
 
-  // New plan: an author run, always on Claude Code, placed by the hub on a worker the agent allows.
   await open(page, `/p/${project}/plans`);
   await main(page).getByTestId("new-plan").click();
   const author = page.getByTestId("author-run-dialog");
@@ -282,7 +262,6 @@ test("Dispatch, Run plan and New plan queue their runs under the agent picked, a
   await author.getByTestId("author-run-submit").click();
   await expect(author).toBeHidden();
 
-  // The hub holds the three runs under the agent, at its version, and the agent's page lists them.
   const runs = await runsOf(me, project);
   expect(runs.map((run) => run.kind).sort()).toEqual(["author", "plan", "step"]);
   for (const run of runs) expect(run).toMatchObject({ profile: handle, profile_version: 1, requested_runtime: "claude-code" });
@@ -299,7 +278,6 @@ test("Chat on the agents list and on an agent's page opens the visitor's one dir
   const handle = uniqueName("helper");
   await createAgentByApi(me, project, { handle, name: "Helper", color: "#d97706" });
 
-  // The list: Chat in the row's actions, named by the agent; it opens the chat with its composer focused.
   await open(page, agentsPath(project));
   const row = main(page).getByTestId("agents-table").locator("tbody tr").filter({ has: page.locator(`[data-agent-link="${handle}"]`) });
   await row.hover();
@@ -312,7 +290,6 @@ test("Chat on the agents list and on an agent's page opens the visitor's one dir
   await expect(main(page).getByRole("heading", { level: 1 })).toHaveText("Helper");
   await expect(main(page).getByTestId("chat-head")).toHaveAttribute("data-kind", "direct");
 
-  // The agent's page: Chat beside its head opens the same chat, and the hub keeps one.
   await open(page, agentPath(project, handle));
   await main(page).getByTestId("agent-detail").getByTestId("agent-chat").click();
   await page.waitForURL(`**/chats/${chatId}`);
@@ -320,7 +297,6 @@ test("Chat on the agents list and on an agent's page opens the visitor's one dir
   const direct = (await chatsOf(me)).filter((item) => item.kind === "direct");
   expect(direct.map((item) => [item.id, item.direct_agent?.handle])).toEqual([[chatId, handle]]);
 
-  // A project the member only reads: its agents read as before, without Chat.
   await open(page, agentsPath(readOnly));
   await expect(main(page).getByTestId("agents-table").locator("tbody tr")).toHaveCount(1);
   await expect(main(page).getByTestId("agent-chat")).toHaveCount(0);
@@ -329,7 +305,6 @@ test("Chat on the agents list and on an agent's page opens the visitor's one dir
   await expect(main(page).getByTestId("agent-chat")).toHaveCount(0);
 });
 
-/** Pixels the page is wider than the window: zero when it does not scroll sideways. */
 async function overflow(page: Page): Promise<number> {
   return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 }
@@ -343,7 +318,6 @@ test("an admin adds, renews, edits, pauses, resumes and deletes an agent's accou
   const first = secretValue("agent-a");
   const second = secretValue("agent-b");
 
-  // The default agent takes no account: its page has no card.
   await open(page, agentPath(project, project));
   await expect(main(page).getByTestId("agent-about")).toBeVisible();
   await expect(main(page).getByTestId("agent-accounts")).toHaveCount(0);
@@ -354,7 +328,6 @@ test("an admin adds, renews, edits, pauses, resumes and deletes an agent's accou
   await expect(card.getByTestId("agent-accounts-count")).toHaveText("0");
   await expect(card.getByTestId("agent-accounts-empty")).toContainText(`@${handle} has no account of its own`);
 
-  // Add: every field is checked before anything is sent; the value is a password field.
   await card.getByTestId("agent-account-add").click();
   const dialog = page.getByTestId("agent-account-dialog");
   await expect(dialog.getByRole("heading", { name: `Add an account to @${handle}` })).toBeVisible();
@@ -382,13 +355,11 @@ test("an admin adds, renews, edits, pauses, resumes and deletes an agent's accou
   await expect(row.getByTestId("account-state")).toHaveAttribute("data-state", "ready");
   expect(await page.content()).not.toContain(first);
 
-  // The value is never filled back: a new dialog starts empty.
   await card.getByTestId("agent-account-add").click();
   await expect(dialog.getByTestId("agent-account-value")).toHaveValue("");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
 
-  // Renew sends the new value alone; Edit only what changed.
   await row.getByRole("button", { name: "Renew openai-a" }).click();
   await expect(dialog.getByRole("heading", { name: "Renew account openai-a" })).toBeVisible();
   await dialog.getByTestId("agent-account-value").fill(second);
@@ -404,7 +375,6 @@ test("an admin adds, renews, edits, pauses, resumes and deletes an agent's accou
   await expect(toast(page, "Account openai-a changed")).toBeVisible();
   expect((await agentAccountsOf(me, project, handle))[0]).toMatchObject({ weight: 3, workers: [gpu.name] });
 
-  // Pause and Resume: a pill only while paused.
   await row.getByRole("button", { name: "Pause account openai-a" }).click();
   await expect(toast(page, "Account openai-a paused")).toBeVisible();
   await expect(row.getByTestId("account-state")).toHaveAttribute("data-state", "paused");
@@ -419,7 +389,6 @@ test("an admin adds, renews, edits, pauses, resumes and deletes an agent's accou
   }
   await page.setViewportSize({ width: 1280, height: 900 });
 
-  // Delete asks first.
   await row.getByRole("button", { name: "Delete openai-a" }).click();
   const confirm = page.getByTestId("agent-account-delete-dialog");
   await expect(confirm).toContainText("Its value is gone for good");
@@ -428,11 +397,10 @@ test("an admin adds, renews, edits, pauses, resumes and deletes an agent's accou
   await expect(card.getByTestId("agent-accounts-empty")).toBeVisible();
   expect(await agentAccountsOf(me, project, handle)).toEqual([]);
 
-  // A writer of the project reads the accounts, and changes none.
   await putAgentAccountByApi(me, project, handle, "notion", { env_var: "NOTION_TOKEN", value: secretValue("notion"), workers: [gpu.name] });
   const writer = newAccount("writer");
   await admin.grant(project, writer.login, "writer", "internal");
-  await signOut(page); // of the hub and the fake GitHub
+  await signOut(page);
   await signInAs(writer);
   await open(page, agentPath(project, handle));
   await expect(card.getByTestId("agent-accounts-count")).toHaveText("1");

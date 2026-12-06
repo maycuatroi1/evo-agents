@@ -1,22 +1,11 @@
-/**
- * What the canvas of an agent system works out about its lines, apart from React Flow so it can be tested: how far
- * each line bows so two lines between the same nodes do not lie on each other, and what the pointer or the selection
- * brings into focus.
- */
-
-/** A line of the canvas, by its React Flow id and its ends. */
 export type Line = { id: string; source: string; target: string };
 
-/** What has the pointer or the selection: a node or a line. */
 export type Pointer = { node: string } | { line: string } | null;
 
-/** The nodes and lines in focus: the pointed node, its lines and the nodes at their other ends; or a line and its ends. */
 export type Focus = { nodes: ReadonlySet<string>; lines: ReadonlySet<string> };
 
-/** The space between two lines that share their ends, in px at their middle. */
 export const BEND_STEP = 28;
 
-/** How far each line bows to its own left: 0 for a line alone, and lines between the same two nodes spread apart. */
 export function bendsOf(lines: readonly Line[]): Map<string, number> {
   const pairs = new Map<string, Line[]>();
   for (const line of lines) {
@@ -35,7 +24,6 @@ export function bendsOf(lines: readonly Line[]): Map<string, number> {
   return bends;
 }
 
-/** What `pointer` brings into focus among `lines`, or null when nothing has it. */
 export function focusOf(lines: readonly Line[], pointer: Pointer): Focus | null {
   if (!pointer) return null;
   if ("line" in pointer) {

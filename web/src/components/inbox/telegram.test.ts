@@ -20,12 +20,12 @@ describe("telegramView", () => {
   it("waits for a link until it expires", () => {
     expect(telegramView(set(false, false), LINK, NOW)).toBe("pending");
     expect(telegramView(set(false, false), LINK, Date.parse(LINK.expires_at))).toBe("expired");
-    expect(telegramView(set(false, false), LINK, 0)).toBe("pending"); // before the clock's first tick
+    expect(telegramView(set(false, false), LINK, 0)).toBe("pending");
   });
 
   it("tells a chat Telegram refused from no chat at all", () => {
     expect(telegramView(set(true, false), null, NOW)).toBe("off");
-    expect(telegramView(set(true, false), LINK, NOW)).toBe("pending"); // a new link turns it on again
+    expect(telegramView(set(true, false), LINK, NOW)).toBe("pending");
     expect(telegramView(set(false, false), null, NOW)).toBe("unlinked");
   });
 });

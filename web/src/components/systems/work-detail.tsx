@@ -29,11 +29,6 @@ type Props = {
   nameOf: (node: string) => string;
 };
 
-/**
- * The work selected in Observe's list (web/DESIGN.md, Observe: work and timeline): its title, status, runs, cost and
- * time with its goal, links to its work chat and its trace, then its timeline by agent beside its hand-offs. The trace
- * stream reads it again each time it moves.
- */
 export function WorkDetail({ project, slug, id, trace, failed, onRetry, onClose, now, names, nameOf }: Props) {
   const t = useTranslations("systems.observe.work");
   const duration = useWorkDuration();

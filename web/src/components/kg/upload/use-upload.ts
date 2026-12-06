@@ -18,12 +18,6 @@ import {
 import { uploadKeys } from "@/lib/kg/upload-queries";
 import { forgetUpload, pendingFor, rememberUpload } from "@/lib/kg/upload-resume";
 
-/**
- * One archive's upload from this page, as a state the page draws: the file hashed (skipped when this browser started
- * the same file before), the upload started or resumed, the parts the store lacks sent, then joined. The upload goes
- * on while the page stays open; leaving it asks first. A reload loses only the bytes in flight: the same file chosen
- * again resumes (`upload-resume`).
- */
 export type UploadPhase =
   | { phase: "idle" }
   | { phase: "hashing"; file: File; read: number }
@@ -40,7 +34,6 @@ export function isBusy(state: UploadPhase): boolean {
   return state.phase === "hashing" || state.phase === "starting" || state.phase === "sending" || state.phase === "completing";
 }
 
-/** The bytes the store holds or that were sent so far, of the archive's size. */
 export function bytesSent(sent: Record<number, number>): number {
   return Object.values(sent).reduce((total, bytes) => total + bytes, 0);
 }
@@ -50,7 +43,6 @@ function aborted(error: unknown): boolean {
 }
 
 export type UploadHooks = {
-  /** The hub took the upload (and, for a new project, created it): its parts go next. */
   onStarted?: (started: KgUploadStarted, options: UploadOptions) => void;
   onDone?: (upload: KgUpload, options: UploadOptions) => void;
 };

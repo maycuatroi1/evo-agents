@@ -26,7 +26,6 @@ import { canWrite } from "./model";
 
 const MAX_BYTES = 8 * 1024 * 1024; // what the page reads into the box; the hub caps the tasks a file holds
 
-/** The text as JSON, or why it is not. */
 function parse(text: string): { data: TasksImport["data"] | null; error: string | null } {
   try {
     const data: unknown = JSON.parse(text);
@@ -37,7 +36,6 @@ function parse(text: string): { data: TasksImport["data"] | null; error: string 
   }
 }
 
-/** What an import holds and would make, as the hub's dry run says: counts, the tasks it skips, its problems. */
 function Preview({ result }: { result: TasksImportResult }) {
   const t = useTranslations("tasks.import");
   const errors = result.problems.filter((problem) => problem.level === "error").length;
@@ -196,12 +194,6 @@ function ImportForm({ project }: { project: string }) {
   );
 }
 
-/**
- * Tasks into a project from evo-tasks/1 JSON, once (/p/{project}/x/tasks/import, a page without a menu item): its
- * sprints and tasks, linked to SRS items by code, to plan steps and pull requests. The hub's dry run previews what it
- * would make and what is wrong first; a task imported before from the same source is skipped. Importing takes the
- * writer role.
- */
 export function ImportPage({ project, title }: { project: string; title: string }) {
   const t = useTranslations("tasks.import");
   const viewer = useTasksViewer(project);

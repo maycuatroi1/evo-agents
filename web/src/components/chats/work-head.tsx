@@ -10,10 +10,6 @@ import { observeHref, type WorkCard } from "@/lib/work";
 import type { ChatHeadSlots } from "./chat-header";
 import { WorkStatusPill } from "./work-look";
 
-/**
- * A work chat's head (web/DESIGN.md, Work card): the work's title, beside it the work's state and Work #N (its trace), and over the
- * members its system, linking to Observe of the system, and its coordinator, the system's entry agent.
- */
 export function workHeadSlots(card: WorkCard | null): ChatHeadSlots {
   if (!card) return {};
   return {

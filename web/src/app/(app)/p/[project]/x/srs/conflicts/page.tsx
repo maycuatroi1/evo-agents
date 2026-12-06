@@ -20,7 +20,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("conflicts", { project: decodeURIComponent((await params).project) }) };
 }
 
-/** The conflicts @ba found in the SRS documents of a project that enabled the core plugin srs, document by document. */
 export default async function SrsConflictsRoute({ params }: Props) {
   const project = decodeURIComponent((await params).project);
   if (!PROJECT_NAME.test(project)) notFound();

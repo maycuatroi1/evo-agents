@@ -8,19 +8,10 @@ import { HubAdmin, registration, uniqueName } from "./support/hub";
 import { sendOutputs } from "./support/outputs";
 import { open } from "./support/plans";
 
-/**
- * Interactive answers in a chat (plan chat-interactive-answers, criteria a3 and a4): the spec is the agent's machine,
- * sending an HTML file marked interactive and the message that carries it, as `worker output --interactive` and the
- * chat run's message do. The web shows it under the message's text in a frame `sandbox="allow-scripts"`, sized by the
- * page within bounds, loaded once the message comes near the viewport; an HTML file not marked stays a chip. A button
- * in the page asks through the bridge evo-answer/1, and the question goes to the agent in the answer's thread. At 375
- * and 1440 px, light and dark, axe finds nothing serious and the page never scrolls sideways.
- */
 test.skip(isDeployed, "runs a fake worker against the local stack");
 
 const BRIDGE = "evo-answer/1";
 
-/** An answer that speaks the bridge by itself, as one must in a restricted chat, where no helper loads. */
 const ANSWER_PAGE = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Plans compared</title>
 <style>html,body{margin:0;background:#fff;color:#111;font:14px/1.5 system-ui,sans-serif}main{padding:12px}
@@ -65,7 +56,6 @@ document.getElementById("insecure").onclick = function () { show(call("openLink"
 document.getElementById("navigate").onclick = function () { show(call("navigate", { to: "/chats" })); };
 </script></body></html>`;
 
-/** An answer that uses the hub's helper and its UI kit, served from 'self' in a chat that is not restricted. */
 const KIT_PAGE = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Kit answer</title>
 <link rel="stylesheet" href="/v1/plugin-ui/kit/1/evo-ui.css">
@@ -78,12 +68,6 @@ const PLAIN_PAGE = `<!doctype html><html lang="en"><head><title>Plain</title></h
 
 const html = (text: string) => Buffer.from(text, "utf8");
 
-/**
- * A chat that is not restricted, where agent Analyst answered in a thread with the two interactive answers and one
- * plain HTML file, then said each of `extra`. The stack's projects clear their hub sink at internal with no location,
- * which `telegram.restricted` reads as the top location, domestic-only: restricted, served without 'self' or the CDNs.
- * This project's hub sink names location any.
- */
 async function answeredChat(me: Member, extra: string[] = []) {
   const project = me.projects[0];
   const sinks = (registration().sinks ?? []).map((sink) =>
@@ -124,12 +108,9 @@ test("an interactive answer shows in its message in a sandboxed frame sized by i
   await expect(frame).toHaveAttribute("sandbox", "allow-scripts");
   expect(await frame.getAttribute("sandbox")).not.toContain("allow-same-origin");
   await expect(shown).toContainText("Plans compared");
-  // The page asked 420 px through resize; the web holds it.
   await expect.poll(() => frame.evaluate((element) => Math.round(element.getBoundingClientRect().height))).toBe(420);
   await expect(page.frameLocator(`[data-output-id="${answer.id}"] iframe`).locator("#context")).toContainText("theme light, en");
-  // The helper from the hub's kit answers too, from 'self'.
   await expect(page.frameLocator(`[data-output-id="${kit.id}"] iframe`).locator("#out")).toHaveText("ready light");
-  // The plain HTML file is a chip that opens the viewer; the answers are not chips.
   const chips = message.getByTestId("message-files").getByTestId("output-chip");
   await expect(chips).toHaveCount(1);
   await expect(chips.first()).toHaveAttribute("data-viewer", "html");
@@ -144,7 +125,6 @@ test("a button in the answer asks the agent that wrote it, in the answer's threa
   await expect(shown).toHaveAttribute("data-state", "ready");
   const inside = page.frameLocator(`[data-output-id="${answer.id}"] iframe`);
 
-  // A message posted by the page around the frame, not by the frame, is no request of the answer.
   await page.evaluate((bridge) => window.postMessage({ bridge, id: 1, method: "sendPrompt", params: { text: "forged" } }, "*"), BRIDGE);
 
   await inside.locator("#ask").click();
@@ -160,7 +140,6 @@ test("a button in the answer asks the agent that wrote it, in the answer's threa
   expect(thread.some((item) => item.body === "forged")).toBe(false);
   expect(thread.find((item) => item.body === "Compare Q3 too")?.mentions[0]).toMatchObject({ via: "answer" });
 
-  // openLink opens an https URL in a new tab, with no opener; anything else is refused, as is a method it lacks.
   await context.route("https://example.com/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<title>Source</title>" }));
   const [tab] = await Promise.all([context.waitForEvent("page"), inside.locator("#open").click()]);
   await tab.waitForLoadState();
@@ -187,7 +166,6 @@ test("the frame loads only once its message comes near the viewport", async ({ p
   await expect(shown.getByTestId("interactive-answer-frame")).toHaveCount(0);
   await shown.scrollIntoViewIfNeeded();
   await expect(shown).toHaveAttribute("data-state", "ready");
-  // The chat's own route, which serves the answer under the chat's policy, not the run's.
   await expect(shown.getByTestId("interactive-answer-frame")).toHaveAttribute("src", `/v1/chats/${chat.id}/outputs/${answer.id}/content`);
 });
 

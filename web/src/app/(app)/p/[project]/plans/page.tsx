@@ -19,7 +19,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("list.metaTitle", { project: decodeURIComponent((await params).project) }) };
 }
 
-/** The plans of a project, active and completed, with their progress and active plan runs. Read-only. */
 export default async function PlansPage({ params }: Props) {
   const project = decodeURIComponent((await params).project);
   if (!PROJECT_NAME.test(project)) return <NotFoundState />;

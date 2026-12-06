@@ -9,10 +9,6 @@ function isDark(): boolean {
   return typeof document !== "undefined" && document.documentElement.classList.contains("dark");
 }
 
-/**
- * The design tokens the graph canvases draw with, read again once the page's theme changes (next-themes switches the
- * root's class, then the tokens follow on the next frame). Before the browser can read them, the light theme's.
- */
 export function useCanvasTheme(): Theme {
   const { resolvedTheme } = useTheme();
   const [theme, setTheme] = useState<Theme>(() => (typeof document === "undefined" ? FALLBACK_THEME : readTheme(isDark())));

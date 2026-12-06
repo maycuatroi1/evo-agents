@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -25,7 +24,6 @@ vi.mock("@/lib/api/browser", () => ({
     }),
 }));
 
-/** An EventSource the test drives: open, deliver events, fail, end. */
 class FakeSource {
   static made: FakeSource[] = [];
   readyState = 0;
@@ -114,7 +112,7 @@ describe("useRunLog", () => {
     act(() => {
       source.send(event(1));
       source.send(event(2));
-      source.send(event(2)); // a repeat after a reconnect
+      source.send(event(2));
       source.send(event(1));
     });
     await flush();
@@ -128,7 +126,7 @@ describe("useRunLog", () => {
     act(() => {
       source.open();
       source.send(event(1));
-      source.fail(0); // the connection dropped; the browser reconnects with Last-Event-ID
+      source.fail(0);
     });
     expect(result.current.status).toBe("reconnecting");
     act(() => {
@@ -143,7 +141,7 @@ describe("useRunLog", () => {
     expect(result.current.moves.map((move) => move.to)).toEqual(["review"]);
     expect(source.closed).toBe(true);
     await flush(60_000);
-    expect(FakeSource.made).toHaveLength(1); // never reconnects after end
+    expect(FakeSource.made).toHaveLength(1);
     expect(api.seen).toHaveLength(0);
   });
 
@@ -194,7 +192,7 @@ describe("useRunLog", () => {
     const source = FakeSource.made[0];
     act(() => {
       source.open();
-      source.send(event(50)); // at or before the start: not read
+      source.send(event(50));
       for (const seq of [51, 52, 53, 54]) source.send(event(seq));
       source.send({ ...event(55), kind: "state", body: { from: "running", to: "verifying", actor: "worker" } });
     });
@@ -202,11 +200,9 @@ describe("useRunLog", () => {
     expect(result.current.events.map((item) => item.seq)).toEqual([53, 54, 55]);
     expect(result.current.lines.map((line) => line.seq)).toEqual([53, 54, 55]);
     expect(result.current.lastSeq).toBe(55);
-    // A later start does not move the stream already open.
     rerender({ known: 260, startAfter: 200 });
     expect(FakeSource.made).toHaveLength(1);
 
-    // The fallback reads on from the last event kept, never from the run's first.
     api.pages = [{ run_id: 7, state: "running", last_seq: 56, events: [event(56)], more: false }];
     act(() => source.fail(2));
     await flush(10);

@@ -7,14 +7,6 @@ import { revealNavItem } from "./support/nav";
 import { open } from "./support/plans";
 import { bumpAgentByApi, chainSpec, putSystemByApi, systemOf, systemPath, systemsPath } from "./support/systems";
 
-/**
- * The designer of agent systems against the real API (web/DESIGN.md, Agent systems): an admin creates a system from
- * the project's nav, adds agents from the palette, joins them by dragging from a handle or from the side panel,
- * describes an edge and saves a new revision; the hub's problems show on the node or edge they name and hold Save;
- * a pin behind its profile offers Upgrade; the config panel writes a new profile version and pins it; a revision saved
- * elsewhere meanwhile shows the conflict with the way to the latest; Test opens the chat with the entry agent; and a
- * writer only reads. Pages render in English.
- */
 test.skip(isDeployed, "creates agents and systems through the local stack");
 
 function main(page: Page) {
@@ -65,16 +57,13 @@ test("an admin creates a system from the nav at once, renames it, adds two agent
   await expect(page.getByTestId("nav-systems")).toHaveAttribute("aria-current", "page");
   await expect(main(page).getByTestId("systems-empty")).toBeVisible();
 
-  // New system creates one at once, with no form first: System 1 at system-1, in its designer.
   await main(page).getByTestId("systems-new").first().click();
   await page.waitForURL(`**${systemPath(project, "system-1")}`);
   await designerAt(page, 1);
   await expect(main(page).getByTestId("system-name")).toHaveText("System 1");
   await expect(node(page, "entry")).toBeVisible();
-  // Test needs a saved entry agent.
   await expect(main(page).getByTestId("system-test")).toBeDisabled();
 
-  // The first agent joins the entry by itself; the second one by the side panel's Connect to.
   await addAgent(page, triage);
   await expect(edges(page, "interacts")).toHaveCount(1);
   await addAgent(page, billing);
@@ -87,7 +76,6 @@ test("an admin creates a system from the nav at once, renames it, adds two agent
   await description.blur();
   await expect(main(page).getByTestId("system-state")).toHaveAttribute("data-dirty", "true");
 
-  // A rename from the title while the draft has changes: saved at once as revision 2, and the draft follows it.
   await main(page).getByTestId("system-name").click();
   const title = main(page).getByTestId("system-name-input");
   await expect(title).toHaveValue("System 1");
@@ -97,13 +85,11 @@ test("an admin creates a system from the nav at once, renames it, adds two agent
   await expect(main(page).getByTestId("system-revision")).toHaveText("Revision 2");
   await designerAt(page, 2);
   await expect(main(page).getByTestId("system-state")).toHaveAttribute("data-dirty", "true");
-  // Escape leaves the name as it is.
   await main(page).getByTestId("system-name").click();
   await title.fill("Nothing");
   await title.press("Escape");
   await expect(main(page).getByTestId("system-name")).toHaveText("Support desk");
 
-  // Undo takes the description back, redo brings it again.
   await main(page).getByTestId("system-undo").click();
   await expect(edges(page, "interacts")).toHaveCount(2);
   await main(page).getByTestId("system-redo").click();
@@ -116,7 +102,6 @@ test("an admin creates a system from the nav at once, renames it, adds two agent
   expect(saved.entry_agent).toBe(triage);
   expect(saved.spec.edges).toContainEqual({ from: triage, to: billing, kind: "interacts", description: "Hands over refunds and invoices." });
 
-  // The list reads it back.
   await open(page, systemsPath(project));
   const row = main(page).getByTestId("systems-table").locator("tbody tr");
   await expect(row).toHaveCount(1);
@@ -145,8 +130,6 @@ test("dragging from an agent's handle offers only the nodes an edge fits, and dr
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
-  // While dragging, the other agent offers Talks to; the curator offers the edge that fits the other way (it optimizes
-  // the agent); the entry, which already talks to this agent and talks to one alone, offers none.
   await expect(node(page, back)).toHaveAttribute("data-drop", "interacts");
   await expect(node(page, "curator")).toHaveAttribute("data-drop", "optimizes");
   await expect(node(page, "entry")).toHaveAttribute("data-drop", "none");
@@ -231,7 +214,6 @@ test("a revision saved elsewhere while editing shows the conflict, and Load late
   await open(page, systemPath(project, "race"));
   await designerAt(page, 1);
 
-  // Someone else saves revision 2 meanwhile.
   await putSystemByApi(me, project, "race", { ...spec, purpose: "Answers the front desk." }, 1);
 
   await edges(page, "interacts").first().click();

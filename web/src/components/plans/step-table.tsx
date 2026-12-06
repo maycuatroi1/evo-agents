@@ -13,10 +13,6 @@ import { DependsOn, formatDay, type StepContext as Context } from "./depends-on"
 import { stepHref } from "./links";
 import { BlockingBadge, StepStatusBadge } from "./status";
 
-/**
- * The List view: the plan's steps in plan order, sortable. Its own module so step-board.tsx stays
- * under the 400-line budget.
- */
 export default function StepTable({ steps, context }: { steps: PlanStep[]; context: Context }) {
   const t = useTranslations("plans.board");
   const format = useFormatter();
@@ -86,7 +82,6 @@ export default function StepTable({ steps, context }: { steps: PlanStep[]; conte
       columnClassNames={{ repo: "hidden md:table-cell", depends: "hidden lg:table-cell", done_at: "hidden xl:table-cell" }}
       testId="steps-table"
       empty={t("noMatch")}
-      // On a phone: the step's title opening its page, its status, and its key with the repo it changes.
       mobile={(step) => ({
         title: stepLabel(step) || step.key,
         titleText: stepLabel(step) || step.key,

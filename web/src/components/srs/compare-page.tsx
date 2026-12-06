@@ -103,12 +103,6 @@ function Changes({ project, doc, pair }: { project: string; doc: SrsDocument; pa
   );
 }
 
-/**
- * Two versions of a document compared item by item (/p/{project}/x/srs/documents/{slug}/compare?from=&to=): items are
- * matched by their key, so a renamed or renumbered item shows as changed, not as removed and added; how many items
- * changed, were added, removed or moved; each item's lines, unified or side by side. Without a pair it compares the
- * approved version with the latest.
- */
 export function ComparePage({ project, slug, from, to, initialError }: { project: string; slug: string; from: number | null; to: number | null; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("srs.compare");
   const state = useHubQuery(srsDocumentQuery(browserApi, project, slug, null), initialError);

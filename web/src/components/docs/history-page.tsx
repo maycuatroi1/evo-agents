@@ -67,10 +67,6 @@ function VersionsTable({ project, doc }: { project: string; doc: DocsDocument })
   );
 }
 
-/**
- * A document's history (/p/{project}/x/docs/documents/{slug}/history), the newest version first: what each changed,
- * its title, who saved it and when. A version's number opens it.
- */
 export function HistoryPage({ project, slug, initialError }: { project: string; slug: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("docs.history");
   const state = useHubQuery(docsDocumentQuery(browserApi, project, slug, null), initialError);

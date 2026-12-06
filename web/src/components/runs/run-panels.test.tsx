@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
@@ -15,8 +14,6 @@ import { RunSpend } from "./run-spend";
 import type { RunControls } from "./run-model";
 import { RunTimeline } from "./run-timeline";
 import { UsageMeter } from "./usage-meter";
-
-/** The run page's timeline and usage card, as the side column and the head of the page show them. */
 
 const run = {
   id: 12,
@@ -43,9 +40,7 @@ describe("UsageMeter", () => {
     expect(within(card).getByRole("img")).toHaveAccessibleName("Đọc cache 74,9 phần trăm, input 25,1, output dưới 0,1, suy luận dưới 0,1");
     const rows = within(card).getByTestId("run-usage-rows");
     expect(rows).toHaveTextContent("Đọc cache283.77674,9%");
-    // A part that rounds to 0.0 % says it is under 0.1 %.
     expect(rows).toHaveTextContent("Suy luận109dưới 0,1%");
-    // The cost is said once, on its line: the note under the rows names the cache writes alone.
     expect(within(card).getByTestId("run-usage-note")).toHaveTextContent(/^Ghi cache 0\.$/);
   });
 

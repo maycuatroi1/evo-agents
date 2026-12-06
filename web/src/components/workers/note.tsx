@@ -5,11 +5,6 @@ import { cn } from "@/lib/utils";
 
 export type NoteTone = "info" | "warning" | "danger" | "muted";
 
-/**
- * One line of what a worker's page says above its cards: why it is revoked, draining or offline, that a hub admin is
- * looking, or what went wrong with its updates. Each tone is a state's text on its soft ground (web/DESIGN.md, States):
- * `warning` is amber, a person is needed; `danger` is red, something failed.
- */
 export function Note({ tone, icon: Icon, children, testId }: { tone: NoteTone; icon: LucideIcon; children: ReactNode; testId?: string }) {
   return (
     <div

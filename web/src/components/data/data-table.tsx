@@ -27,17 +27,12 @@ import { cn } from "@/lib/utils";
 import { useInCard } from "./data-card";
 import { DataList, type DataListRow } from "./data-list";
 
-/** What a column says about itself to the table (`meta` of a column definition). */
 export type DataColumnMeta = {
-  /** The row's title cell (`CellMain`): it takes the width the other columns leave and cuts its lines to fit. */
   primary?: boolean;
-  /** A number, size, duration or time: right-aligned in tabular figures, its header too. */
   numeric?: boolean;
-  /** The row's actions: shown while the row is hovered or holds focus, wherever a pointer can hover. */
   actions?: boolean;
 };
 
-/** The table features every data table of the hub registers: client-side sorting and the column meta above. */
 export const dataTableFeatures = tableFeatures({
   rowSortingFeature,
   sortedRowModel: createSortedRowModel(),
@@ -47,12 +42,10 @@ export const dataTableFeatures = tableFeatures({
 
 export type DataTableFeatures = typeof dataTableFeatures;
 
-/** Build columns with `dataTableColumns<Row>().columns([...])`, which keeps each column's value type. */
 export function dataTableColumns<TData extends RowData>() {
   return createColumnHelper<DataTableFeatures, TData>();
 }
 
-/** Rows of 44 px, or 36 px for long logs such as the audit trail. */
 export type Density = "comfortable" | "compact";
 
 type DataTableProps<TData extends RowData> = {
@@ -61,29 +54,14 @@ type DataTableProps<TData extends RowData> = {
   caption: string;
   getRowId?: (row: TData) => string;
   initialSorting?: SortingState;
-  /** One line in place of the rows when there are none, such as "No plan matches the search." */
   empty?: ReactNode;
   density?: Density;
   testId?: string;
   columnClassNames?: Record<string, string>;
-  /**
-   * The row as a phone lists it: under 768 px the table becomes a list of these (title, state, one meta line), each
-   * opening the object's page, where the other columns are. Without it the table stays a table at every width.
-   */
   mobile?: (row: TData) => DataListRow;
-  /**
-   * What a row shows under its cells, the whole width of the table (an account's usage limits), or null for nothing.
-   * The row and its detail form one group, hovered together; the detail stays in view while the table scrolls sideways.
-   */
   detail?: (row: TData) => ReactNode;
 };
 
-/**
- * The primary cell of a row: the object's title on one line in `body-strong` (a link in `NAME_LINK` with
- * `truncate`, and tags after it), then at most one secondary line in `caption`, `fg-subtle`, or `danger` for a
- * failure. Both lines end in an ellipsis instead of wrapping, so a row never grows past two lines; `subTitle` gives
- * the whole secondary line as a tooltip. Use it in the column marked `primary`.
- */
 export function CellMain({
   children,
   sub,
@@ -116,26 +94,11 @@ export function CellMain({
   );
 }
 
-/**
- * A cell's content, from its column's `cell`. FlexRender mounts that function as a component of its own, so columns
- * rebuilt around fresh data (a page that refreshes its runs every 5 seconds) would remount every cell and drop what it
- * holds, such as an open Run plan dialog. Called inside this one component, the cell keeps its state across rebuilds.
- */
 function CellContent<TData extends RowData>({ cell }: { cell: Cell<DataTableFeatures, TData> }) {
   const render = cell.column.columnDef.cell;
   return typeof render === "function" ? render(cell.getContext()) : (render ?? null);
 }
 
-/**
- * The kit's table, accessible: real <table> markup with a caption, aria-sort on sorted headers and sort buttons
- * reachable by keyboard. The header sits on `surface-sunken` in 12 px `fg-muted`; rows are 44 px (36 px `compact`)
- * with cells in `fg-muted` and the title cell in `fg`; numbers line up on the right in tabular figures; the actions
- * of a row show while it is hovered or holds focus. Inside a `DataCard` the table draws no frame of its own; alone,
- * it is a card. Narrow screens hide the columns listed in `columnClassNames` (e.g. "hidden md:table-cell"); with
- * `mobile`, screens under 768 px get a list of rows instead (`DataList`), in the table's order, under the same test id
- * with `data-layout="list"`. With `detail`, each row is a group of its own (a `tbody`), with a second row across every
- * column when `detail` gives something for it.
- */
 export function DataTable<TData extends RowData>({
   data,
   columns,
@@ -202,9 +165,6 @@ export function DataTable<TData extends RowData>({
       );
     });
   const span = table.getAllLeafColumns().length;
-  // With `detail`, each row is a tbody of its own, so a row and its detail hover and part from the next as one. The
-  // detail's content is as wide as the scroll region (a size container then, globals.css) and sticks to its left
-  // edge, so a table wider than the screen never scrolls it out of view.
   const group = (row: (typeof rows)[number], more: ReactNode) => (
     <tbody
       key={row.id}

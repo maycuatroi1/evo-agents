@@ -14,12 +14,6 @@ const SIZES: Record<Size, { root: string; text: string }> = {
   xl: { root: "size-16", text: "text-2xl" },
 };
 
-/**
- * An agent's face (web/DESIGN.md, Agents): its avatar image, or while there is none (or it has not loaded) the first
- * letter of its name on its colour, in white or ink, whichever reads better on that colour. Round, as avatars are.
- * It is decorative next to the agent's name; give `label` where it stands alone. `src` shows an image picked but not
- * saved yet (a preview in the form).
- */
 export function AgentAvatar({
   agent,
   size = "default",

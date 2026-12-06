@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -71,7 +70,6 @@ afterEach(() => {
   delete (window as Partial<Window>).matchMedia;
 });
 
-/** A browser whose main pointer is a touch screen, as a phone's is: `(hover: none) and (pointer: coarse)` matches. */
 function onTouchScreen() {
   Object.defineProperty(window, "matchMedia", {
     configurable: true,

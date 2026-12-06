@@ -18,10 +18,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("metaTitle", { id: decodeURIComponent(id), project: decodeURIComponent(project) }) };
 }
 
-/**
- * One run of a project, for any member who may read its plan: the run is read on the server so the page renders with
- * it, then the browser follows its log live and refreshes it while it is active.
- */
 export default async function RunRoute({ params }: Props) {
   const { project: rawProject, id: rawId } = await params;
   const project = decodeURIComponent(rawProject);

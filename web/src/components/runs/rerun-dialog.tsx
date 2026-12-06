@@ -19,13 +19,6 @@ import { KEEP, rerunRun } from "./account-model";
 import { useRunFailure } from "./hooks";
 import { type Run, runHref, runKey, runKeys } from "./queries";
 
-/**
- * Rerun from the run's page: the run again, with the same runtime, model, mode, approval, timeout and worker, and the
- * account it takes. By default the rerun keeps the account picked by hand for the run, if one was; the visitor may
- * name another of their accounts bound to the project, or leave it to the rules. Nothing changes on screen until the
- * hub answers; then the toast links the new run and the page moves to it. A refusal stays in the dialog with the
- * hub's reason, such as an account paused since, shown by `errorView` (the page's inline error).
- */
 export function RerunDialog({
   run,
   open,

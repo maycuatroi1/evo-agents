@@ -8,17 +8,8 @@ import { setUiLocale } from "./support/locale";
 import { apiOf, markAgentMemory, type Memory, memoryFile, memoryProject, putMemory } from "./support/memories";
 import { toast } from "./support/toast";
 
-test.use({ uiLocale: "vi" }); // the assertions below read the Vietnamese copy of messages/vi.json
+test.use({ uiLocale: "vi" });
 
-/**
- * Memories on the web, against the real API: what a member browses, searches and reads is what the API returns for
- * the browser's own session, filtered by the grant's max level and by owner on the server. Each test seeds its own
- * project through the API as a writer whose grant reaches secret, and signs in as a reader whose grant reaches
- * internal.
- *
- * Locators stay inside #main: while a page streams in, React keeps a hidden copy of a segment outside it for a
- * moment, which a page-wide test id would also match.
- */
 test.skip(isDeployed, "seeds memories through the local stack");
 
 async function seededProject(admin: HubAdmin) {
@@ -76,7 +67,6 @@ test("a member browses a project's memories by location and type, searches them 
   expect(await memoryNames(table)).toEqual(["api-conventions.md", "deploy.md", "web-notes.md"]);
   await expect(page.locator("#main").getByTestId("memories-summary")).toHaveText("3 memory");
 
-  // Facets narrow the list and live in the URL.
   const locations = page.locator("#main").getByTestId("facet-location");
   await locations.locator('[data-facet-value="api"]').click();
   await expect(page).toHaveURL(/[?&]location=api/);
@@ -90,15 +80,13 @@ test("a member browses a project's memories by location and type, searches them 
   await page.locator("#main").getByRole("button", { name: "Xoá bộ lọc" }).click();
   await expect.poll(() => memoryNames(table)).toEqual(["api-conventions.md", "deploy.md", "web-notes.md"]);
 
-  // Full-text search, ranked by the API.
   await page.locator("#main").getByTestId("memories-search").fill("wombat");
   await expect(page.locator("#main").getByTestId("memories-summary")).toHaveText("1 kết quả cho “wombat”");
   await expect(page).toHaveURL(/[?&]q=wombat/);
   expect(await memoryNames(table)).toEqual(["deploy.md"]);
-  await page.reload(); // the search is in the URL, so a reload keeps it
+  await page.reload();
   await expect(page.locator("#main").getByTestId("memories-summary")).toHaveText("1 kết quả cho “wombat”");
 
-  // One memory, rendered from Markdown, and as written.
   await table.getByRole("link", { name: "Deploy notes" }).click();
   await expect(page).toHaveURL(new RegExp(`/p/${project}/memories/${deploy.id}$`));
   await expect(page.locator("#main").getByRole("heading", { level: 1, name: "Deploy notes" })).toBeVisible();
@@ -128,7 +116,6 @@ test("a reader whose grant reaches internal never sees a customer memory, even s
   });
   await signInAs(reader);
 
-  // The API answers the browser's own session by the grant: nothing above internal, by list, search or id.
   expect(await apiNames(page, `/v1/memories?project=${project}`)).toEqual(["internal-notes.md"]);
   for (const q of ["customer-acme.md", "customer-acme", "ACME", "platypus"]) {
     const names = await apiNames(page, `/v1/memories/search?project=${project}&q=${encodeURIComponent(q)}`);
@@ -187,7 +174,6 @@ test("another member's user and feedback memories are not listed, and the API an
     expect(JSON.stringify(body)).not.toContain(memory.name);
     expect((await page.request.get(`/v1/memories/${memory.id}/revisions/1`)).status()).toBe(404);
   }
-  // Its author still reads it.
   const mine = await authorApi.GET("/v1/memories/{memory_id}", { params: { path: { memory_id: own[0].id } } });
   expect(mine.response.status).toBe(200);
 
@@ -227,7 +213,7 @@ test("markdown holding a script tag shows it as text and never runs it", async (
   await expect(markdown).toContainText("<script>window.__pwned = 'script'</script>");
   await expect(markdown).toContainText("<img src=\"x\" onerror=\"window.__pwned = 'img'\">");
   await expect(markdown.locator("script, img, iframe, [onerror], [onclick]")).toHaveCount(0);
-  expect(await markdown.locator("a").count()).toBe(0); // the javascript: links are text
+  expect(await markdown.locator("a").count()).toBe(0);
   await markdown.getByText("click me").click();
   await markdown.getByText("raw link", { exact: false }).click();
   expect(await page.evaluate(() => (window as Window & { __pwned?: unknown }).__pwned)).toBeUndefined();
@@ -250,7 +236,6 @@ test("the history lists the revisions the reader may see and opens an older one"
   await page.goto(`/p/${project}/memories/${first.id}`);
   const history = page.locator("#main").getByTestId("revision-history");
   await expect(history).toBeVisible();
-  // Revision 1 carried a customer label: it is not in the reader's history at all.
   expect(await history.locator("li").evaluateAll((items) => items.map((item) => item.getAttribute("data-revision")))).toEqual(["3", "2"]);
   await expect(history.locator('[aria-current="page"]')).toContainText("Revision 3");
   await expect(page.locator("#main").getByTestId("memory-markdown")).toContainText("Final plan");
@@ -292,7 +277,6 @@ test("the memories filter by agent, an agent's memory names its agent, and a wri
   });
   await markAgentMemory(archived.id, { archived: true });
 
-  // A reader reads the archived memory and where it stands, and has no Restore.
   await signInAs(reader);
   await page.goto(`/p/${project}/memories/${archived.id}`);
   const main = page.locator("#main");
@@ -300,12 +284,12 @@ test("the memories filter by agent, an agent's memory names its agent, and a wri
   await expect(main.getByTestId("memory-archived")).toContainText("Người viết của dự án có thể khôi phục nó.");
   await expect(main.getByTestId("memory-restore")).toHaveCount(0);
   await expect(main.getByTestId("memory-agent")).toHaveText(`@${handle}`);
-  await signOut(page); // which clears the cookie of the page's language too
+  await signOut(page);
   await setUiLocale(page.context(), "vi");
   await signInAs(author);
   await page.goto(`/p/${project}/memories`);
   const table = main.getByTestId("memories-table");
-  await expect.poll(() => memoryNames(table)).toEqual(["deploy.md"]); // the shared ones, no agent's
+  await expect.poll(() => memoryNames(table)).toEqual(["deploy.md"]);
   const agents = main.getByTestId("facet-agent");
   await expect(agents.locator('[data-facet-value=""]')).toContainText("Dùng chung");
   await agents.locator(`[data-facet-value="${handle}"]`).click();
@@ -370,7 +354,6 @@ test("the memories pages fit 375 px without sideways scrolling", async ({ page, 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow, `${path} scrolls sideways`).toBeLessThanOrEqual(0);
   }
-  // Wide Markdown scrolls inside its own focusable region instead.
   await page.goto(`/p/${project}/memories/${memory.id}`);
   const table = page.locator("#main").getByRole("region", { name: "Bảng" });
   await expect(table).toBeVisible();

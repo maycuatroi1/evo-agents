@@ -22,7 +22,6 @@ const LAYER = { values: { greeting: "hi", retries: 2, loud: false, tags: ["a", "
 describe("plugin config form", () => {
   it("reads each field of the schema with its kind, title, bounds and default", () => {
     const fields = fieldsOf(SCHEMA);
-    // required first, secrets last, by title within each: the hub's JSONB keeps no order of the author's
     expect(fields.map((field) => [field.name, field.kind])).toEqual([
       ["greeting", "text"],
       ["channel", "choice"],
@@ -104,6 +103,6 @@ describe("plugin config form", () => {
     const cleared = { ...kept, token: { mode: "clear", value: "" } satisfies SecretDraft };
     expect(writeOf(fields, LAYER, cleared)).toEqual({ values: {}, unset: ["token"], if_version: 3 });
     const notHeld = { ...LAYER, secrets: [] };
-    expect(writeOf(fields, notHeld, cleared)).toBeNull(); // clearing what the layer does not set changes nothing
+    expect(writeOf(fields, notHeld, cleared)).toBeNull();
   });
 });

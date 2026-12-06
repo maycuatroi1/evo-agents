@@ -19,7 +19,6 @@ import { githubTagUrl, publishedTag } from "./model";
 import { PanelLine, Relative } from "./parts";
 import { CYCLES_PAGE, endedCyclesQuery, type ReleaseCycle, type ReleaseCycleList } from "./queries";
 
-/** How a cycle that ended ended, in one line: the version it published, or why it closed. */
 function useEnding() {
   const t = useTranslations("releases.past");
   return useCallback(
@@ -32,7 +31,6 @@ function useEnding() {
   );
 }
 
-/** The tags a cycle followed, each as its name with its CI as an icon. */
 function TagChips({ cycle, repo }: { cycle: ReleaseCycle; repo: string | null }) {
   const t = useTranslations("releases.past");
   if (cycle.tags.length === 0) return <span className="text-fg-subtle">{t("noTags")}</span>;
@@ -125,7 +123,6 @@ function PastTable({ project, list, repo }: { project: string; list: ReleaseCycl
   );
 }
 
-/** A pager button that keeps keyboard focus when it cannot act, as the admin lists' pager does. */
 function PageButton({ unavailable, onClick, ...props }: ComponentProps<typeof Button> & { unavailable: boolean }) {
   return (
     <Button
@@ -166,7 +163,6 @@ function Pager({ list, onOffset }: { list: ReleaseCycleList; onOffset: (offset: 
   );
 }
 
-/** The cycles that ended, newest first, a page at a time: how each ended, its tags with their CI, its runs and cost. */
 export function PastCycles({ project, repo }: { project: string; repo: string | null }) {
   const t = useTranslations("releases.past");
   const [offset, setOffset] = useState(0);

@@ -17,16 +17,6 @@ import {
 } from "./support/plugins";
 import { toast } from "./support/toast";
 
-/**
- * Criteria a10 and a22 of plan hub-agent-plugins in the browser, against the real API (web/DESIGN.md, Plugins): a hub
- * admin installs, upgrades and removes a plugin of the store and reads the publishers the operator trusts; an admin
- * of a project enables one through its consent and fills the form drawn from its config schema, a secret never shown
- * again, while a reader only reads; the page an isolated plugin adds opens from the project's menu in a sandboxed
- * frame that reads what the project granted through the bridge, with the viewer's session, and neither the hub's
- * cookies, the page around it, a fetch of its own nor a method the project did not grant; and the native page of the
- * core plugin notes, which the end-to-end build carries, exists only in a project that enabled it, its notes kept
- * while it is off. Each test publishes a plugin of its own from the sample of tests/fixtures/plugins/sample.
- */
 test.skip(isDeployed, "publishes and installs plugins through the local stack");
 
 function main(page: Page) {
@@ -53,7 +43,6 @@ test("a hub admin installs, upgrades and removes a plugin, and reads the publish
   await expect(toast(page, `Installed Sample 1.0.0`)).toBeVisible();
   await expect(row.getByTestId("plugin-state")).toHaveText("Installed");
 
-  // A newer version in the store is an upgrade waiting, on the row and on the plugin's page.
   await publishSample(id, "1.1.0");
   await page.reload();
   await expect(row.getByTestId("plugin-upgrade")).toHaveText("1.1.0 available");
@@ -70,7 +59,6 @@ test("a hub admin installs, upgrades and removes a plugin, and reads the publish
   await expect(toast(page, `Upgraded Sample to 1.1.0`)).toBeVisible();
   await expect(main(page).getByTestId("plugin-upgrade-open")).toHaveCount(0);
 
-  // The hub's own layer of the config: a field from the schema, saved as version 1.
   const form = main(page).getByTestId("instance-config-form");
   await form.getByTestId("config-field-greeting").fill("hello from the hub");
   await form.getByTestId("instance-config-form-save").click();
@@ -112,10 +100,8 @@ test("a project's admin enables a plugin through its consent and configures it, 
   await expect(toast(page, `Enabled Sample in ${project}`)).toBeVisible();
   await expect(row.getByTestId("plugin-project-state")).toHaveText("Enabled");
   expect((await projectPluginOf(me, project, id)).granted).toEqual(["runs:read"]);
-  // Its page joins the project's menu, before the project's Plugins.
   await expect(page.getByTestId(`nav-plugin-${id}-${SAMPLE_PAGE.name}`)).toHaveText(SAMPLE_PAGE.title);
 
-  // The form the schema draws: a text field with its default as the hint, and a secret given once.
   await row.locator(`[data-plugin-link="${id}"]`).click();
   const form = main(page).getByTestId("project-config-form");
   await expect(form.getByTestId("config-field-greeting")).toHaveAttribute("placeholder", "Default: hello");
@@ -132,13 +118,11 @@ test("a project's admin enables a plugin through its consent and configures it, 
   const layer = await projectConfigOf(me, project, id);
   expect([layer.version, layer.values, layer.secrets]).toEqual([1, { greeting: "hi" }, ["api_key"]]);
 
-  // A field the schema bounds is refused before anything goes out.
   await form.getByTestId("config-field-greeting").fill("x".repeat(41));
   await form.getByTestId("project-config-form-save").click();
   await expect(form.getByTestId("config-problem-greeting")).toHaveText("At most 40 characters.");
   expect((await projectConfigOf(me, project, id)).version).toBe(1);
 
-  // A reader reads what the layer sets, and changes nothing.
   const context = await browser.newContext({ baseURL: BASE_URL, reducedMotion: "reduce" });
   const readerPage = await context.newPage();
   await signIn(readerPage, reader);
@@ -172,33 +156,26 @@ test("a plugin's page opens in a sandbox from the project's menu and reaches the
   const inside = frameOf(page);
   await expect(inside.locator("#context")).toHaveText(`${id} in ${project} for ${me.login}`);
   await expect(inside.locator("#methods")).toHaveText("context, resize, route, navigate, toast, openLink, runs.list, runs.get");
-  // runs:read was granted: the page reads the project's runs with the viewer's session.
   await expect(inside.locator("#runs")).toHaveText("allowed: 0 runs");
-  // plans:read was not: the bridge refuses before the hub is asked.
   await expect(inside.locator("#plans")).toHaveText("refused: not_granted");
-  // The opaque origin of the sandbox: no cookie of the hub, no reach into the page around it, no fetch of its own.
   await expect(inside.locator("#cookie")).toHaveText("blocked: SecurityError");
   await expect(inside.locator("#parent")).toHaveText("blocked: SecurityError");
   await expect(inside.locator("#fetch")).toHaveText("blocked: TypeError");
   expect((await page.context().cookies()).some((cookie) => cookie.name === "evo_hub_session")).toBe(true);
-  // The hub checks the bridge's calls again, by the plugin they name: what the project granted it, and only that.
   const bridged = (path: string) => page.request.get(path, { headers: { "X-Evo-Plugin": id } });
   expect((await bridged(`/v1/projects/${project}/runs`)).status()).toBe(200);
   expect((await bridged(`/v1/projects/${project}/plans`)).status()).toBe(403);
   expect((await page.request.get(`/v1/projects/${project}/plans`)).status()).toBe(200);
-  // Loaded whole by the server too, the page's first requests wait for the bridge rather than go unanswered.
   await page.reload();
   await expect(frameOf(page).locator("#plans")).toHaveText("refused: not_granted");
   await expect(frameOf(page).locator("#runs")).toHaveText("allowed: 0 runs");
 
-  // The page's files carry a CSP of their own that keeps the sandbox when the URL is opened on its own.
   const src = (await frame.getAttribute("src")) ?? "";
   const direct = await page.request.get(src);
   expect(direct.status()).toBe(200);
   expect(direct.headers()["content-security-policy"]).toContain("sandbox allow-scripts allow-forms");
   expect(direct.headers()["content-security-policy"]).toContain("connect-src 'none'");
 
-  // Disabled, the plugin leaves the menu and its page is a 404.
   await page.goto(`/p/${project}/plugins/${id}`);
   await main(page).getByTestId("plugin-disable").click();
   await page.getByTestId("plugin-disable-confirm-confirm").click();
@@ -242,13 +219,11 @@ test("the core plugin notes adds a native page only where a project enabled it, 
   await main(page).getByTestId("notes-add").click();
   await expect(main(page).getByTestId("notes-list")).toContainText(note);
 
-  // Another project of the same member has not enabled it: no menu item, and the page is a 404.
   await page.goto(`/p/${other}`);
   await expect(page.getByTestId("nav-plugin-notes-entries")).toHaveCount(0);
   await page.goto(`/p/${other}/x/notes/entries`);
   await expect(page.getByTestId("state-not-found")).toBeVisible();
 
-  // Off, the page is a 404 and the menu forgets it; on again, the note is still there.
   await page.goto(`/p/${project}/plugins/notes`);
   await main(page).getByTestId("plugin-disable").click();
   await page.getByTestId("plugin-disable-confirm-confirm").click();
@@ -275,5 +250,5 @@ test("a reader of a project sees the plugins installed on the hub, read only, an
   await page.reload();
   const row = main(page).getByTestId("project-plugins-table").locator("tr", { has: page.locator(`[data-plugin-link="${id}"]`) });
   await expect(row.getByTestId("plugin-project-state")).toHaveText("Not enabled");
-  await expect(row.getByTestId("plugin-enable")).toHaveCount(0); // a reader enables nothing
+  await expect(row.getByTestId("plugin-enable")).toHaveCount(0);
 });

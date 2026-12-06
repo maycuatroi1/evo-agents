@@ -8,10 +8,8 @@ import { cn } from "@/lib/utils";
 
 import { type DigestLine } from "./agent-digest";
 
-/** How a line of the agent's digest shows: its icon and tone, who did it, what, and its meta (`useDigestLine`). */
 export type DigestView = { icon: LucideIcon; tone: "danger" | "success" | null; who: string; text: ReactNode; meta: string | null };
 
-/** The middle of the screen, the only part that scrolls. */
 export function ScreenScroll({ id, children }: { id: number; children: ReactNode }) {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" data-testid="decision-panel" data-decision-id={id}>

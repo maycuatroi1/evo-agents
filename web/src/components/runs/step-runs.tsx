@@ -20,14 +20,8 @@ import { useCanDispatch, useDispatchedToast, useViewer } from "./hooks";
 import { hasActiveRuns, LIVE_REFRESH_MS, readyStepsQuery, runsHref, runsQuery, stepRunsQuery } from "./queries";
 import { RunsTable } from "./runs-table";
 
-/** The Dispatch dialog, whose code loads after the page: the step page does not carry its form in its first load. */
 const DispatchDialog = dynamic(() => import("./dispatch-dialog").then((module) => module.DispatchDialog), { ssr: false });
 
-/**
- * The runs of one plan step on the step's page: whether the step is ready to run, the Run this step button for a
- * writer (it opens the Dispatch dialog with the step picked), and the step's latest runs, refreshed every 5 seconds
- * while one is active.
- */
 export function StepRuns({ project, planId, stepKey }: { project: string; planId: string; stepKey: string }) {
   const t = useTranslations("runs.step");
   const ids = useId();
@@ -36,10 +30,7 @@ export function StepRuns({ project, planId, stepKey }: { project: string; planId
   const runsOptions = runsQuery(browserApi, project, stepRunsQuery(planId, stepKey));
   const runs = useQuery(runsOptions);
   const live = hasActiveRuns(runs.data);
-  // The step's runs are the work in progress on its page: the top bar follows them while one is active.
   useLiveQuery(runsOptions, true);
-  // While a run of the step, or the plan's plan run, is active, its end can make the step ready again: ask as often as
-  // the list does.
   const ready = useQuery({
     ...readyStepsQuery(browserApi, project, planId),
     refetchInterval: (query) => (live || query.state.data?.plan_run ? LIVE_REFRESH_MS : false),
@@ -49,9 +40,7 @@ export function StepRuns({ project, planId, stepKey }: { project: string; planId
   const dispatched = useDispatchedToast();
   const readiness = ready.data?.steps.find((step) => step.key === stepKey) ?? null;
   const isReady = readiness?.ready === true;
-  // While the plan has a plan run, every step is that run's: Run this step stays locked, and says which run holds it.
   const planRun = ready.data?.plan_run ? { planId: ready.data.plan_id, run: ready.data.plan_run } : null;
-  // D runs this step while it is ready; otherwise D opens the project's Dispatch, as on the project's other pages.
   const dispatchKey = useDispatchShortcut(canDispatch && isReady ? () => setDispatching(true) : null);
 
   return (

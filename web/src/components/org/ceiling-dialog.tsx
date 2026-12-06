@@ -10,12 +10,10 @@ import { useOrgSubmit } from "./hooks";
 import type { Rights } from "./model";
 import { type Level, MAX_NOTE_CHARS, type OrgSeat, type OrgUnit } from "./queries";
 
-/** Whose ceiling the dialog sets: a unit's, or one seat's. */
 export type CeilingTarget = { unit: OrgUnit; seat?: undefined } | { seat: OrgSeat; unit?: undefined };
 
 type Props = { target: CeilingTarget | null; open: boolean; onOpenChange: (open: boolean) => void; rights: Rights };
 
-/** Writes the next ceiling of a unit or a seat: a level up to the viewer's own, and why. */
 export function CeilingDialog(props: Props) {
   if (!props.target) return null;
   const key = props.target.seat ? `seat-${props.target.seat.id}` : `unit-${props.target.unit?.slug}`;

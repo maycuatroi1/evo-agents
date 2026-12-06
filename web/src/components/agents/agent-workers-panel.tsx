@@ -22,18 +22,8 @@ import { type AxisDraft, draftOf, permissionsBody, sameAxis } from "./model";
 import { agentOptionsQuery } from "./options";
 import { ReadOnlyNote } from "./parts";
 
-/**
- * Where an agent's runs may go, on its own (web/DESIGN.md, Chats, the agent sheet): its worker axis, which a chat
- * opens from the agent's menu. A run under the agent, a chat run too, goes to a worker of the person who hands it the
- * work (or one shared with them) that the axis lets through: any, or only the workers, labels and pools it names, a
- * pool covering each of its nodes, those that join later too. An admin of the project changes it here, as a new
- * version of the agent against the one shown (`if_version`, so an edit made meanwhile is refused, not overwritten);
- * everyone else, and anyone for the project's default agent (which keeps every permission) or a deleted one, reads it.
- */
 export function AgentWorkersPanel({ project, handle }: { project: string; handle: string }) {
   const state = useHubQuery(agentQuery(browserApi, project, handle));
-  // Kept above the form, which starts again from each version the hub holds: a refused save stays said once the
-  // agent as it is now replaces the draft.
   const [failure, setFailure] = useState<WriteFailure | null>(null);
   return (
     <QueryView state={state} loading={<Skeleton className="h-56 w-full rounded-md" />}>
@@ -127,7 +117,6 @@ function WorkersForm({
   );
 }
 
-/** Why the visitor reads the axis here and cannot change it. */
 function ReadOnly({ project, agent, admin }: { project: string; agent: Agent; admin: boolean }) {
   const t = useTranslations("agents.workers");
   if (!admin) return <ReadOnlyNote project={project} />;
@@ -139,7 +128,6 @@ function ReadOnly({ project, agent, admin }: { project: string; agent: Agent; ad
   );
 }
 
-/** The axis as it stands: any worker, nothing, or the names, labels and pools it allows as chips. */
 function Summary({ agent }: { agent: Agent }) {
   const t = useTranslations("agents.workers");
   const tAxis = useTranslations("agents.axes");

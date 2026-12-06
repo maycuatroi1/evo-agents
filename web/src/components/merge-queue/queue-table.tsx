@@ -20,17 +20,11 @@ const NARROW_HIDDEN = {
   updated: "hidden sm:table-cell",
 };
 
-/** The second line of a row: why it waits or is blocked, or where it goes. */
 function lineOf(request: QueuedMergeRequest, into: string): { text: string; danger: boolean } {
   if (request.reason) return { text: request.reason, danger: groupOf(request.state) === "blocked" || request.state === "reverting" || request.state === "rolling_back" };
   return { text: into, danger: false };
 }
 
-/**
- * The merge requests of the queue, newest first: the title with its `!iid` and why it waits (in `danger` when it is
- * blocked or undone), the repo and target branch, where it comes from, its state and when it last moved. A title opens
- * the merge request in the sheet over the list; on a phone each row is one tap to it.
- */
 export function QueueTable({ requests, hrefOf, empty }: { requests: QueuedMergeRequest[]; hrefOf: (id: number) => Route; empty: string }) {
   const t = useTranslations("mergeQueue.table");
   const columns = useMemo(() => {

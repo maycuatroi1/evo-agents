@@ -19,10 +19,6 @@ import { SettingsCard } from "./parts";
 import { SwitchRow } from "./privacy-card";
 import { useSettingsWrite } from "./use-settings-write";
 
-/**
- * The times a chat channel gets its digest, as a list the member edits and saves together: each time one input, an
- * add button up to the hub's limit, a remove button on each (never the last). The hub keeps them earliest first.
- */
 function DigestTimes({ settings }: { settings: NotificationSettings }) {
   const t = useTranslations("notifications.digest");
   const ids = useId();
@@ -124,10 +120,6 @@ function DigestTimes({ settings }: { settings: NotificationSettings }) {
   );
 }
 
-/**
- * When the chat channels send (docs/notifications.md, Digests): the times of the digest, whether a weekend gets none,
- * and which channels the quiet hours hold, push among them. The switches apply at once; the times save together.
- */
 export function DigestCard({ settings, className }: { settings: NotificationSettings; className?: string }) {
   const t = useTranslations("notifications.digest");
   const channelName = useChannelName();

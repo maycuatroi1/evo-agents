@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -24,8 +23,6 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => params.current,
 }));
 
-// The canvas is Cytoscape on a <canvas>, which jsdom cannot draw: a list of buttons stands in for its nodes, a click
-// selecting one and a double click activating it, as the real canvas calls back.
 vi.mock("./explorer-canvas", () => ({
   ExplorerCanvas: ({
     elements,
@@ -58,7 +55,6 @@ vi.mock("./explorer-canvas", () => ({
   ),
 }));
 
-// The Entities view draws with sigma on WebGL, which jsdom has not: a list of its entities stands in.
 vi.mock("./entity-canvas", () => ({
   default: ({ set }: { set: WorkingSet }) => (
     <div data-testid="kg-entity-canvas">
@@ -222,7 +218,6 @@ describe("knowledge graph explorer", () => {
     );
     expect(screen.getByTestId("kg-view-entities")).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByTestId("kg-cluster-row")).toBeNull();
-    // an entity without relations is listed in the rail, not drawn
     expect((await screen.findAllByTestId("kg-entity-isolated-row")).map((row) => row.textContent)).toEqual([expect.stringContaining("Ada Lovelace")]);
     expect(requested.filter((url) => url.includes("/clusters"))).toEqual([]);
     await userEvent.click(screen.getByTestId("kg-view-clusters"));
@@ -257,7 +252,6 @@ describe("knowledge graph explorer", () => {
     const file = screen.getAllByTestId("kg-kind").find((k) => k.dataset.kind === "File")!;
     await userEvent.click(file);
     expect(file).toHaveAttribute("aria-pressed", "false");
-    // each cluster still holds its Requirement, so none fades
     expect(screen.getAllByTestId("stub-node").filter((n) => n.dataset.classes?.includes("filtered"))).toHaveLength(0);
     await userEvent.click(screen.getAllByTestId("kg-kind").find((k) => k.dataset.kind === "Requirement")!);
     expect(screen.getAllByTestId("stub-node").filter((n) => n.dataset.classes?.includes("filtered"))).toHaveLength(2);

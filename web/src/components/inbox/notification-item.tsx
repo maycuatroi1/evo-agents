@@ -22,14 +22,11 @@ import { isBranchNotice, isOpenProposal, isWaiting, machineFacts, mergeAsk } fro
 import { BranchFacts, MachineStoppedFacts, PluginNoticeFacts } from "./notice-facts";
 import type { Notification } from "./queries";
 
-/** The answer a notice of the merge queue asks of an admin: loaded only with such a notice, so the Inbox stays light. */
 const MergeNoticeActions = dynamic(() => import("./merge-notice").then((module) => module.MergeNoticeActions));
 
-/** A body longer than this, or of more lines, folds to three lines with a button to show the rest. */
 const FOLD_CHARS = 240;
 const FOLD_LINES = 3;
 
-/** Plain text the hub or an agent wrote (a notice's body): three lines first, the rest a click away. */
 function FoldedText({ text }: { text: string }) {
   const t = useTranslations("inbox.item");
   const ids = useId();
@@ -59,13 +56,11 @@ function FoldedText({ text }: { text: string }) {
   );
 }
 
-/** The triage thread a `run_failed` notice links to (the hub's /chats/ID?message=ID), or null: the run's page is its target. */
 export function triageThread(notification: Notification): Route | null {
   const link = notification.link ?? "";
   return notification.notice_kind === "run_failed" && link.startsWith("/chats/") ? (link as Route) : null;
 }
 
-/** Where a notice leads: the run's page, or the hub page its link names (never another site). */
 export function noticeHref(notification: Notification): Route | null {
   const thread = triageThread(notification);
   if (thread) return thread;
@@ -74,7 +69,6 @@ export function noticeHref(notification: Notification): Route | null {
   return link.startsWith("/") && !link.startsWith("//") ? (link as Route) : null;
 }
 
-/** The kind icon of a notification: a question for a decision, a bulb for a proposal, the notice's own otherwise. */
 export function NotificationIcon({ notification, className }: { notification: Notification; className?: string }) {
   const Icon =
     notification.kind === "decision"
@@ -87,7 +81,6 @@ export function NotificationIcon({ notification, className }: { notification: No
   return <Icon className={className} aria-hidden="true" />;
 }
 
-/** The state of a decision or a proposal as its pill, and a proposal's tier. */
 export function AskedBadges({ notification }: { notification: Notification }) {
   const tier = typeof notification.details?.tier === "number" ? notification.details.tier : null;
   const proposal = notification.kind === "proposal" && notification.proposal_id != null;
@@ -100,10 +93,6 @@ export function AskedBadges({ notification }: { notification: Notification }) {
   );
 }
 
-/**
- * The click on a link to a decision or a proposal: a plain click opens it in the sheet over the list without leaving
- * the page; a click with a modifier, or another button, leaves the browser to follow the link.
- */
 export function useFollow(
   notification: Notification,
   onOpenDecision: (id: number) => void,
@@ -123,11 +112,6 @@ export function useFollow(
   };
 }
 
-/**
- * What a notification says beyond its title: the repo, branch and commits of a push or merge, the plugin of a plugin's
- * notice, the body (folded to three lines), or in its place why the machine of a machine_stopped notice takes no run,
- * the files it carries and the answer a notice of the merge queue asks.
- */
 export function NotificationContent({ notification, onRead }: { notification: Notification; onRead: (id: number) => void }) {
   const tFiles = useTranslations("outputs.strip");
   const decision = notification.kind === "decision";
@@ -148,7 +132,6 @@ export function NotificationContent({ notification, onRead }: { notification: No
 
 const LINK = "inline-flex min-h-7 items-center gap-1 text-sm text-brand underline-offset-4 hover:underline max-md:min-h-11";
 
-/** The notices of no run that lead to a page of the hub, with the words of their link. */
 const PAGE_LINKS: ReadonlyMap<string, "openBaseline" | "openPluginNotice" | "openLogin" | "openReview" | "openThread" | "openMachine" | "openPlan"> = new Map([
   ["canvas_baseline", "openBaseline"],
   ["plugin_notice", "openPluginNotice"],
@@ -160,12 +143,6 @@ const PAGE_LINKS: ReadonlyMap<string, "openBaseline" | "openPluginNotice" | "ope
   ["plan_idle", "openPlan"],
 ]);
 
-/**
- * Where a notification leads: Answer or View for a decision or a proposal (into the sheet), the proposal's page, the
- * run of a notice or of a decision, the triage thread of a failed run, or the hub page of a notice of no run (a
- * baseline to review, a plugin's page, a page that wants a sign-in, an SRS version's review). Following a notice's link
- * reads it.
- */
 export function NotificationLinks({
   notification,
   href,
@@ -238,13 +215,6 @@ export function NotificationLinks({
   );
 }
 
-/**
- * One notification of the Inbox as a card: what waits for the reader's answer (an open decision or proposal), at the
- * top of the list. A decision opens in a sheet over the list (its title is a link to `/inbox?decision=ID`, which
- * `onOpenDecision` follows without leaving the page), and so does a tier 2 proposal of the Curator
- * (`/inbox?proposal=ID`, `onOpenProposal`). An unread one is marked by a dot, a heavier title and the words "Unread",
- * and offers Mark as read. The rest of the list are rows (`notification-row.tsx`).
- */
 export function NotificationItem({
   notification,
   href,
@@ -255,7 +225,6 @@ export function NotificationItem({
   reading,
 }: {
   notification: Notification;
-  /** Where the title of a decision or a proposal leads: the Inbox with it open, the filters kept. */
   href: Route | null;
   selected: boolean;
   onOpenDecision: (id: number) => void;

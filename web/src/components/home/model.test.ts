@@ -106,7 +106,6 @@ describe("Home's refresh", () => {
     expect(hasWork({ ...QUIET, counts: { ...QUIET.counts, running: 1 } })).toBe(
       true,
     );
-    // Runs that ended lately are no reason to hurry.
     const ended: Overview = {
       ...QUIET,
       recent_runs: [run(3, "done")],
@@ -147,7 +146,6 @@ describe("what Home names", () => {
     };
     expect(decisionsForYou(overview).map((item) => item.id)).toEqual([7, 16]);
     expect(waitOfRun(overview, { id: 14, project: "demo" })?.id).toBe(11);
-    // A run on a real decision too waits for a person: it shows as such, not as a wait.
     expect(waitOfRun(overview, { id: 15, project: "demo" })).toBeNull();
     expect(waitOfRun(overview, { id: 12, project: "demo" })).toBeNull();
   });

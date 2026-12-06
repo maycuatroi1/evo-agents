@@ -16,7 +16,6 @@ import { browserApi } from "@/lib/api/browser";
 import type { ApiErrorInfo } from "@/lib/api/errors";
 import { RULE_STATUSES, type Rule, type RuleStatus, rulesQuery, scopeText } from "@/lib/rule-queries";
 
-/** A rule's status as a pill: active green, proposed neutral (it waits for a person), retired an outline. */
 const RULE_LOOKS: Record<RuleStatus, StatusLook> = {
   active: { tone: "success", icon: CircleCheck },
   proposed: { tone: "neutral", icon: CircleDot },
@@ -30,7 +29,6 @@ function RuleStatusBadge({ status }: { status: RuleStatus }) {
   return <StatusPill look={RULE_LOOKS[status]} label={t(status)} data-status={status} data-testid="rule-status" />;
 }
 
-/** The rules as one table: each rule's code and content, its scope, status and recurrences. */
 function RulesTable({ project, rules }: { project: string; rules: Rule[] }) {
   const t = useTranslations("rules");
   const columns = useMemo(() => {
@@ -138,10 +136,6 @@ function Rules({ project, rules }: { project: string; rules: Rule[] }) {
   );
 }
 
-/**
- * The rules a member sees in a project (/p/{project}/rules): the project's and repos' rules and their own personal
- * ones, active first, filtered by status. They are written with `evo-agents hub rule set|accept|retire`.
- */
 export function RulesPage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("rules");
   const state = useHubQuery(rulesQuery(browserApi, project), initialError);

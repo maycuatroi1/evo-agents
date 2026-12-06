@@ -8,19 +8,12 @@ import { browserApi } from "@/lib/api/browser";
 import { useInboxViewer } from "./hooks";
 import { decisionQuery, locateDecisionQuery } from "./queries";
 
-/** The decision a sheet shows: its id, and its project when the caller knows it (Home, a notification on the page). */
 export type DecisionTarget = {
   id: number;
   project: string | null;
-  /** When its run parks, if the caller holds it already (the Home's overview). */
   parksAt?: string | null;
 };
 
-/**
- * The decision a sheet or the phone's screen shows: read from its project, or, for a link that names only the decision,
- * asked of each project the visitor holds a grant on at once. The question's heading takes focus once it shows, unless
- * the visitor has already moved on inside the sheet. `notFound` when no project of the visitor holds it.
- */
 export function useTargetDecision(
   target: DecisionTarget,
   headingRef: RefObject<HTMLHeadingElement | null>,

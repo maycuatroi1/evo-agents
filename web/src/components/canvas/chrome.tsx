@@ -7,7 +7,6 @@ import type { ReactNode } from "react";
 import { Banner } from "@/components/feedback/banner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-/** What a reader of the project may do on these pages: read, never write. */
 export function ReaderNote({ project, children }: { project: string; children: ReactNode }) {
   const t = useTranslations("canvas");
   return (
@@ -17,7 +16,6 @@ export function ReaderNote({ project, children }: { project: string; children: R
   );
 }
 
-/** A section of a page as a card: its h2, an optional count or action on the right, then its content. */
 export function SectionCard({
   title,
   action,
@@ -44,7 +42,6 @@ export function SectionCard({
   );
 }
 
-/** A term and its value in a list of facts, the value in the text colour. */
 export function Fact({ term, children, testId }: { term: ReactNode; children: ReactNode; testId?: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5" data-testid={testId}>

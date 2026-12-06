@@ -59,12 +59,6 @@ function Row({ name, window, now, weekly }: { name: string; window: CapacityWind
   );
 }
 
-/**
- * The popover of the Capacity chip: a block for each pool, the low ones first, with its provider's logo, the Session and
- * Weekly meters of the account with the most room (tone by the share, the figure beside it), when each resets, the
- * weekly pace, how many accounts cool down, and the age of the report when it is older than 30 minutes. It ends with a
- * link to the Accounts page.
- */
 export function CapacityPopover({ pools, now }: { pools: readonly CapacityPool[]; now: number }) {
   const t = useTranslations("live.capacity");
   const ordered = [...pools].sort((a, b) => Number(exhausted(b)) - Number(exhausted(a)) || peak(b) - peak(a) || a.id.localeCompare(b.id));

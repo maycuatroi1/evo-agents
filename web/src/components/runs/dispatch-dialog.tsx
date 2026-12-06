@@ -48,21 +48,12 @@ type Props = {
   project: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Called with the runs the hub queued, for the page to say so once the dialog closes. */
   onDispatched: (runs: Run[]) => void;
-  /** Where focus goes once the dialog has closed, for a dialog opened without a trigger (the command palette). */
   onCloseAutoFocus?: (event: Event) => void;
-  /** The plan, and the step of it, to start from: the step page opens the dialog on its own step. */
   plan?: string;
   step?: string;
 };
 
-/**
- * Dispatching runs: the ready steps of an active plan, each one queued as a run that the agent's own pool claims.
- * Steps that are not ready are listed with the reason and cannot be picked. The dialog names no worker; it fills the
- * account with the one it finds for the runs, which the visitor may change; what a field means shows from its info
- * icon. The content mounts each time the dialog opens, so it starts from the defaults.
- */
 export function DispatchDialog({ project, open, onOpenChange, onDispatched, plan, step, onCloseAutoFocus }: Props) {
   const write = useDispatch(project);
   const pending = write.isPending;
@@ -117,7 +108,6 @@ function DispatchForm({
   const me = useQuery(whoamiQuery(browserApi));
   const workersState = useQuery(workersQuery(browserApi));
 
-  // The plans a run can come from: the active ones, and the plan the dialog was opened on.
   const choices = (plans.data ?? [])
     .filter((summary) => summary.area === "active" || summary.plan_id === presetPlan)
     .map((summary) => ({ id: summary.plan_id, title: summary.title }));
@@ -142,7 +132,6 @@ function DispatchForm({
   const [browser, setBrowser] = useState("");
   const [asMe, setAsMe] = useState(false);
 
-  // The workers of the visitor's for the project, then those the agent lets claim the runs, and the one found for them.
   const own = me.data && workersState.data ? dispatchWorkers(workersState.data, me.data.login, project) : [];
   const mine = agentWorkers(own, agents.agent);
   const model = readModel(modelText, runtime, gateway.map((item) => item.model));

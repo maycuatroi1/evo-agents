@@ -2,13 +2,8 @@ import { expect, isDeployed, test } from "./support/fixtures";
 import { ADMIN_ACCOUNT, newAccount, uniqueName } from "./support/hub";
 import { apiOf, memoryFile, memoryProject, putMemory } from "./support/memories";
 
-test.use({ uiLocale: "vi" }); // the assertions below read the Vietnamese copy of messages/vi.json
+test.use({ uiLocale: "vi" });
 
-/**
- * Memories the visitor may not read, and failures: the API decides, the page shows its answer. Without a grant the
- * project is not found (the API answers 404, as for a project that does not exist); a hub admin without a grant is
- * told why nothing shows; a 5xx shows the error state with its request id and a retry.
- */
 test.skip(isDeployed, "seeds users through the local stack");
 
 test("a user without a grant finds neither the project's memories nor any one of them", async ({ page, admin, signInAs }) => {
@@ -55,8 +50,6 @@ test("a server error while searching shows the error state with its request id, 
   admin,
   signInAs,
 }) => {
-  // One memory the reader may read, so the list and its search field show: a project with none shows only its
-  // first-use empty state, without a toolbar over nothing.
   const project = uniqueName("mem-error");
   await admin.registerProject(project, memoryProject());
   const author = newAccount("author");
@@ -77,7 +70,7 @@ test("a server error while searching shows the error state with its request id, 
   );
   await page.locator("#main").getByTestId("memories-search").fill("anything");
   const failed = page.locator("#main").getByTestId("state-error");
-  await expect(failed).toBeVisible({ timeout: 20_000 }); // a 5xx is retried twice first
+  await expect(failed).toBeVisible({ timeout: 20_000 });
   await expect(failed).toContainText("Hub gặp lỗi khi xử lý yêu cầu");
   await expect(failed).toContainText("rid-e2e-search");
   await page.unroute("**/v1/memories/search?**");

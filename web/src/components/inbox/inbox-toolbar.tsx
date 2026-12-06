@@ -11,11 +11,6 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 
 import { type InboxFilters, MAX_QUERY_CHARS, NO_FILTERS } from "./model";
 
-/**
- * The filters on one line: the search of titles and bodies, unread or all, the kind, who handles it (the Orchestrator
- * of the default system, or only a person), and the project as a select (a member of many projects would otherwise
- * get a wall of chips); under 768 px the search beside "Filters (n)", whose sheet holds the rest (`ToolbarFilters`). A filter by run, set from a run's row, shows as a chip that clears it.
- */
 export function InboxToolbar({
   filters,
   projects,

@@ -6,7 +6,6 @@ import { Fragment } from "react";
 import { Kbd } from "@/components/ui/kbd";
 import { type KeyPart, keyText, type ModifierKey } from "@/lib/keyboard";
 
-/** A key in words, for screen readers: "Control", "Slash", "Question mark"; a letter as it is. */
 function useSpokenKey() {
   const t = useTranslations("shortcuts.keys");
   return (part: KeyPart, modifier: ModifierKey): string => {
@@ -20,7 +19,6 @@ function useSpokenKey() {
   };
 }
 
-/** A shortcut's keys in the dialog: one `kbd` per key, "then" between the strokes of a sequence, and all of it in words. */
 export function KeySequence({ keys, modifier }: { keys: readonly (readonly KeyPart[])[]; modifier: ModifierKey }) {
   const t = useTranslations("shortcuts");
   const spoken = useSpokenKey();

@@ -3,13 +3,6 @@ import forceAtlas2 from "graphology-layout-forceatlas2";
 
 import type { Theme } from "./canvas-theme";
 
-/**
- * The knowledge graph's canvases apart from the renderer: what a node and an edge carry on every canvas (the explorer's
- * scopes, a node's page, the Entities view), the layouts the canvases offer, and how a new graph takes the places the
- * last one had, so the reader keeps their bearings when a view grows. components/kg/sigma-canvas.tsx draws it with
- * sigma.js. Every node is a disc in its kind's colour; a ring marks the node a view grew from, a node expanded, a hub,
- * and a node that stands for more neighbours (hollow). Pure graphology, so it runs under vitest's jsdom.
- */
 export type CanvasLayout = "force" | "radial" | "tree";
 
 export type CanvasNode = {
@@ -17,17 +10,12 @@ export type CanvasNode = {
   kind: string;
   x: number;
   y: number;
-  /** The disc's radius on screen, in pixels, at the camera's first zoom. */
   size: number;
   color: string;
-  /** A ring inside the disc's edge, in `ringColor`, `ring` of the radius wide; 0 for none (node-ring.ts). */
   ringColor: string;
   ring: number;
-  /** What ranks the node for labels and for the radial layout's rings: a cluster's members, a node's edges. */
   weight: number;
-  /** The node this one came from: it starts beside it. */
   anchor?: string;
-  /** Drawn after the label as a small pill: an entity's code links. */
   badge?: string;
   hidden?: boolean;
 };
@@ -36,11 +24,8 @@ export type CanvasEdge = {
   label: string;
   size: number;
   color: string;
-  /** The sigma program: an arrow for an edge with a direction, a line otherwise. */
   type: "line" | "arrow";
-  /** Shown only while one of its ends is lit: a cluster's weaker links. */
   weak?: boolean;
-  /** Named only while one of its ends is lit, even with every relation named: an entity's link to code. */
   quiet?: boolean;
   hidden?: boolean;
 };
@@ -51,7 +36,6 @@ export function canvasGraph(): CanvasGraph {
   return new Graph<CanvasNode, CanvasEdge>({ type: "mixed", multi: true });
 }
 
-/** Ring widths, as a share of the radius: the view's own node and an expanded one, a hub, a hollow "+N" node. */
 export const RING = { strong: 0.3, soft: 0.22, hollow: 0.34 } as const;
 
 function parseHex(colour: string): [number, number, number] | null {
@@ -61,7 +45,6 @@ function parseHex(colour: string): [number, number, number] | null {
   return [0, 2, 4].map((at) => Number.parseInt(full.slice(at, at + 2), 16)) as [number, number, number];
 }
 
-/** `colour` taken `amount` of the way to `towards` (hex colours): a faded disc or line that stays opaque. */
 export function mix(colour: string, towards: string, amount: number): string {
   const a = parseHex(colour);
   const b = parseHex(towards);
@@ -70,12 +53,10 @@ export function mix(colour: string, towards: string, amount: number): string {
   return `#${a.map((value, i) => Math.round(value + (b[i]! - value) * t).toString(16).padStart(2, "0")).join("")}`;
 }
 
-/** The colour of an edge at rest on every canvas: the page's subtle text, most of the way to the surface. */
 export function restEdgeColour(theme: Pick<Theme, "subtle" | "surface">): string {
   return mix(theme.subtle, theme.surface, 0.55);
 }
 
-/** A place in [-1, 1]² picked from the id, so the same graph starts the layout from the same places on every visit. */
 export function seedPosition(id: string): { x: number; y: number } {
   let a = 2166136261;
   let b = 5381;
@@ -88,7 +69,6 @@ export function seedPosition(id: string): { x: number; y: number } {
 
 export type Place = { x: number; y: number };
 
-/** The scale of the graph laid out before, from the corners of `places`; 100 for none. */
 function spanOf(places: ReadonlyMap<string, Place>): { span: number; centre: Place } {
   if (places.size === 0) return { span: 100, centre: { x: 0, y: 0 } };
   let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -101,11 +81,6 @@ function spanOf(places: ReadonlyMap<string, Place>): { span: number; centre: Pla
   return { span: Math.max(maxX - minX, maxY - minY, 100), centre: { x: (minX + maxX) / 2, y: (minY + maxY) / 2 } };
 }
 
-/**
- * Gives every node of `graph` its first place: the one it had in the graph drawn before (`previous`), else beside its
- * anchor or a neighbour drawn before, else a place seeded by its id. Returns the ids new to the view, in the graph's
- * order; the canvas lays the view out again when there are any.
- */
 export function placeNodes(graph: Graph<CanvasNode, CanvasEdge>, previous: ReadonlyMap<string, Place>): string[] {
   const { span, centre } = spanOf(previous);
   const near = span * 0.04;
@@ -128,13 +103,11 @@ export function placeNodes(graph: Graph<CanvasNode, CanvasEdge>, previous: Reado
   return fresh;
 }
 
-/** Room between two discs side by side, in pixels at the first zoom. */
 const GAP = 22;
 
 const byWeight = (graph: Graph<CanvasNode, CanvasEdge>) => (a: string, b: string) =>
   graph.getNodeAttribute(b, "weight") - graph.getNodeAttribute(a, "weight") || (a < b ? -1 : a > b ? 1 : 0);
 
-/** Steps of every node from `root`, the edges taken either way; nodes out of its reach are left out. */
 function stepsFrom(graph: Graph<CanvasNode, CanvasEdge>, root: string): Map<string, number> {
   const out = new Map([[root, 0]]);
   const queue = [root];
@@ -149,10 +122,6 @@ function stepsFrom(graph: Graph<CanvasNode, CanvasEdge>, root: string): Map<stri
   return out;
 }
 
-/**
- * The ring of each node in the radial layout: its steps from `root` when there is one (a node's view, a node's page),
- * else one of four bands of weight with the heaviest in the middle (the overview's and a cluster's circles).
- */
 export function radialLevels(graph: Graph<CanvasNode, CanvasEdge>, root: string | null): Map<string, number> {
   const out = new Map<string, number>();
   if (root && graph.hasNode(root)) {
@@ -166,7 +135,6 @@ export function radialLevels(graph: Graph<CanvasNode, CanvasEdge>, root: string 
   return out;
 }
 
-/** Rings around the middle, the first ring alone in the middle when it holds one node; each ring wide enough for its discs. */
 export function radialPositions(graph: Graph<CanvasNode, CanvasEdge>, root: string | null): Map<string, Place> {
   const levels = radialLevels(graph, root);
   const rings = new Map<number, string[]>();
@@ -196,10 +164,6 @@ export function radialPositions(graph: Graph<CanvasNode, CanvasEdge>, root: stri
   return out;
 }
 
-/**
- * Rows by steps from `root` (else from the heaviest node), each row centred under the one before, a node beside the
- * others its parent brought in; nodes out of reach make a last row.
- */
 export function treePositions(graph: Graph<CanvasNode, CanvasEdge>, root: string | null): Map<string, Place> {
   const out = new Map<string, Place>();
   if (graph.order === 0) return out;
@@ -227,13 +191,11 @@ export function treePositions(graph: Graph<CanvasNode, CanvasEdge>, root: string
   return out;
 }
 
-/** ForceAtlas2 rounds: more for a small graph, fewer once places come from the graph before. */
 export function forceIterations(order: number, settled: boolean): number {
   if (settled) return 40;
   return order > 600 ? 120 : order > 200 ? 200 : 300;
 }
 
-/** ForceAtlas2 from the places the nodes have now; discs keep apart by their sizes. */
 export function forcePositions(graph: Graph<CanvasNode, CanvasEdge>, settled: boolean): Map<string, Place> {
   if (graph.order < 2) return new Map(graph.mapNodes((node) => [node, { x: 0, y: 0 }] as const));
   const positions = forceAtlas2(graph, {
@@ -244,7 +206,6 @@ export function forcePositions(graph: Graph<CanvasNode, CanvasEdge>, settled: bo
   return new Map(Object.entries(positions));
 }
 
-/** Where the nodes go for `layout`. `settled`: most places come from the graph before, so the force layout runs short. */
 export function layoutPositions(
   graph: Graph<CanvasNode, CanvasEdge>,
   layout: CanvasLayout,

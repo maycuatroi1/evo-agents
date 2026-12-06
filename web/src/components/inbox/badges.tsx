@@ -71,23 +71,15 @@ export const CATEGORY_ICON: Record<DecisionCategory, LucideIcon> = {
   spend_money: Wallet,
   architecture: Boxes,
   scope: Target,
-  // The categories of the classes of autonomy K5, K8 and K12 at ask: a merge, a credential, a grant or a policy.
   merge: GitMerge,
   credential: KeyRound,
   access: ShieldCheck,
-  // What the agent of a local Claude Code session asks that is none of the above.
   question: MessageCircleQuestionMark,
-  // What the agent of a chat run asks while it triages a failed run.
   triage: MessageSquare,
-  // What a stopped release cycle asks its owner: go on, close it, or pause the schedule.
   release: Tags,
-  // What the Loop asks a person after a work item failed a third time: retry it, drop it, or take it over.
   loop: IterationCw,
-  // What the agent of a run with a browser asks when a page wants a sign-in: Done, or Skip.
   login: LogIn,
-  // What the hub asks the principal of a run before it merges, deploys or releases for it (K5, K6 at ask).
   autonomy: ShieldQuestionMark,
-  // What the agent of a plan run opens to wait for a time or an event of the hub, which the hub answers itself.
   wait: Hourglass,
 };
 
@@ -154,16 +146,13 @@ export const NOTICE_LOOK: Record<NoticeKind, { icon: LucideIcon }> = {
   srs_adopt: { icon: ListTree },
   rule_proposed: { icon: Gavel },
   channel_digest: { icon: Newspaper },
-  // A core plugin's kind the web names (inbox.noticeKind): the feature tasks tells a member a task was assigned to them.
   tasks_assigned: { icon: ClipboardList },
 };
 
-/** Whether the web has a name and an icon for a kind of notice; a core plugin's own kind may have none. */
 export function isNoticeKind(kind: string): kind is NoticeKind {
   return Object.hasOwn(NOTICE_LOOK, kind);
 }
 
-/** What a notice is about, as the kit's tag: a kind is a name with square corners, never a round state pill. */
 export function NoticeKindBadge({ kind, className }: { kind: string; className?: string }) {
   const t = useTranslations("inbox.noticeKind");
   const Icon = isNoticeKind(kind) ? NOTICE_LOOK[kind].icon : Puzzle;
@@ -175,7 +164,6 @@ export function NoticeKindBadge({ kind, className }: { kind: string; className?:
   );
 }
 
-/** A decision as a notification: "Decision", with the icon the run pages use for a run that waits for one. */
 export function DecisionKindBadge({ className }: { className?: string }) {
   const t = useTranslations("inbox.kind");
   return (
@@ -186,8 +174,6 @@ export function DecisionKindBadge({ className }: { className?: string }) {
   );
 }
 
-/** The option the agent recommends, as the kit's brand tag "Agent's pick". */
-/** An option that says not yet: choosing it keeps the decision open, and the agent hears nothing. */
 export function WaitsTag({ className }: { className?: string }) {
   const t = useTranslations("inbox.decision");
   return (
@@ -206,7 +192,6 @@ export function AgentPickTag({ className }: { className?: string }) {
   );
 }
 
-/** The decision's state as the kit's pill: Waiting for you for the run's owner, Waiting for its owner for anyone else. */
 export function DecisionStatePill({ decision, access, size }: { decision: Decision; access: AnswerAccess; size?: "lg" }) {
   const t = useTranslations("inbox.decision");
   const label =

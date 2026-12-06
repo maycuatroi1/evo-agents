@@ -1,20 +1,10 @@
-/**
- * The live view of a run's browser, as `evo_agents/hub/browser/view.py` frames it: one binary websocket message per
- * frame, its first byte the frame's type. The viewer sends INPUT (an event of the person) and ACK (a screen frame
- * drawn); it reads SCREEN (a JPEG of the tab watched, after a JSON header), STATE (the mode and the tabs) and LINK
- * (whether the worker's end is there). Its first message is the hello, a text message with the session's CSRF value.
- */
-
 export const FRAME_INPUT = 0;
 export const FRAME_SCREEN = 1;
 export const FRAME_STATE = 2;
 export const FRAME_ACK = 3;
 export const FRAME_LINK = 5;
-/** A whole frame, its type byte included. */
 export const MAX_FRAME_BYTES = 512 * 1024;
-/** CSS pixels of the page, either way. */
 export const MAX_COORDINATE = 100_000;
-/** UTF-16 units of pasted text per frame: even escaped as \uXXXX (6 bytes a unit) one stays under MAX_FRAME_BYTES. */
 export const PASTE_CHUNK = 60_000;
 const MAX_URL_CHARS = 8192;
 const MAX_NAME_CHARS = 64;
@@ -22,9 +12,7 @@ const MAX_KEY_TEXT_CHARS = 16;
 
 export type BrowserMode = "agent" | "human";
 export type BrowserTab = { id: string; url: string; title: string };
-/** What the worker's broker says of the browser; `notice` once, when it refused something the person asked. */
 export type BrowserState = { mode: BrowserMode; tabs: BrowserTab[]; active: string | null; notice: string | null };
-/** The page's size in CSS pixels, the offset of its top and its zoom, as Chromium's screencast measures them. */
 export type ScreenHeader = { seq: number; width: number; height: number; top: number; scale: number };
 
 export type Frame =
@@ -109,7 +97,6 @@ function stateOf(payload: Uint8Array): Frame | null {
   return { type: "state", state: { mode: body.mode, tabs, active, notice } };
 }
 
-/** A frame from the hub; null for anything else (a text message, a type the viewer does not read, a broken body). */
 export function parseFrame(data: unknown): Frame | null {
   // A Uint8Array is copied, so the picture's bytes sit in an ArrayBuffer of their own (a Blob takes no shared memory).
   const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : data instanceof Uint8Array ? new Uint8Array(data) : null;
@@ -129,7 +116,6 @@ export function parseFrame(data: unknown): Frame | null {
   }
 }
 
-/** Pasted text in pieces of at most `size` UTF-16 units, never splitting a character made of two. */
 export function pasteChunks(text: string, size = PASTE_CHUNK): string[] {
   const chunks: string[] = [];
   let start = 0;
@@ -143,7 +129,6 @@ export function pasteChunks(text: string, size = PASTE_CHUNK): string[] {
   return chunks;
 }
 
-/** The URL the box opens: what the person typed, trimmed; the broker adds https to one without a scheme. */
 export function openUrl(typed: string): string | null {
   const url = typed.trim();
   return url && url.length <= MAX_URL_CHARS ? url : null;
@@ -151,7 +136,6 @@ export function openUrl(typed: string): string | null {
 
 export type Box = { left: number; top: number; width: number; height: number };
 
-/** Where a picture of `width` by `height` lies in `box` when it is drawn as large as fits, centered (object-fit contain). */
 export function fitted(box: Box, width: number, height: number): Box {
   if (width <= 0 || height <= 0 || box.width <= 0 || box.height <= 0) return { ...box, width: 0, height: 0 };
   const scale = Math.min(box.width / width, box.height / height);
@@ -162,10 +146,6 @@ export function fitted(box: Box, width: number, height: number): Box {
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
 
-/**
- * The page's point under a point of the window: `shown` is where the picture lies on screen, `header` the page it
- * shows. Null outside the picture unless `clampToPage` (a drag that left it keeps its last edge).
- */
 export function toPage(x: number, y: number, shown: Box, header: Pick<ScreenHeader, "width" | "height">, clampToPage = false): { x: number; y: number } | null {
   if (shown.width <= 0 || shown.height <= 0) return null;
   const rx = (x - shown.left) / shown.width;
@@ -180,10 +160,6 @@ export function toPage(x: number, y: number, shown: Box, header: Pick<ScreenHead
 
 type ModifierKeys = Pick<KeyboardEvent, "altKey" | "ctrlKey" | "metaKey" | "shiftKey">;
 
-/**
- * The broker's modifier bits (Alt 1, Ctrl 2, Meta 4, Shift 8). The run's Chromium runs on Linux, where shortcuts use
- * Ctrl: on an Apple device Command is sent as Ctrl, so Command C copies there as it does here.
- */
 export function modifiersOf(event: ModifierKeys, apple: boolean): number {
   const ctrl = event.ctrlKey || (apple && event.metaKey);
   return (event.altKey ? 1 : 0) | (ctrl ? 2 : 0) | (!apple && event.metaKey ? 4 : 0) | (event.shiftKey ? 8 : 0);
@@ -194,7 +170,6 @@ const CTRL = 2;
 const META = 4;
 const SHIFT = 8;
 
-/** Keys that type nothing, with the Windows key code Chromium's Input.dispatchKeyEvent wants; Enter types "\r". */
 const NAMED_KEYS: Record<string, number> = {
   Backspace: 8,
   Tab: 9,
@@ -220,7 +195,6 @@ const NAMED_KEYS: Record<string, number> = {
   ...Object.fromEntries(Array.from({ length: 12 }, (_, index) => [`F${index + 1}`, 112 + index])),
 };
 
-/** A printable key's code when the browser gives none: the letter's or digit's capital, or the code's. */
 function keyCodeOf(key: string, code: string, given: number): number {
   if (given > 0 && given <= 255) return given;
   if (/^Key[A-Z]$/.test(code)) return code.charCodeAt(3);
@@ -232,18 +206,11 @@ function keyCodeOf(key: string, code: string, given: number): number {
 
 type KeyLike = ModifierKeys & Pick<KeyboardEvent, "key" | "code" | "keyCode" | "isComposing">;
 
-/** Whether a key press is the paste shortcut, which the viewer leaves to the paste event so the text arrives as text. */
 export function isPasteKey(event: KeyLike, apple: boolean): boolean {
   const modifiers = modifiersOf(event, apple);
   return (event.key === "v" || event.key === "V") && (modifiers & CTRL) !== 0 && (modifiers & (ALT | META)) === 0;
 }
 
-/**
- * The key event to send for a key pressed or let go; null for one the page leaves to the text box: a key an input
- * method takes (Telex and VNI compose there, and a phone's keyboard says 229 or Unidentified), a dead key, and the
- * paste shortcut. A key that types sends its text, Enter "\r"; with Ctrl (Command on an Apple device) or Alt it sends
- * no text, as a shortcut. The Option key of a Mac and AltGr elsewhere type characters, which go as text.
- */
 export function keyEventOf(event: KeyLike, action: "down" | "up", apple: boolean): KeyInput | null {
   const { key, code } = event;
   if (event.isComposing || event.keyCode === 229 || key === "Process" || key === "Dead" || key === "Unidentified" || !key) return null;
@@ -265,18 +232,15 @@ export function keyEventOf(event: KeyLike, action: "down" | "up", apple: boolean
   return { ...base, keyCode, text: action === "down" ? key.slice(0, MAX_KEY_TEXT_CHARS) : "", modifiers };
 }
 
-/** The button a pointer event names, as the broker writes it. */
 export function buttonOf(button: number): MouseButton {
   return (["left", "middle", "right", "back", "forward"] as const)[button] ?? "none";
 }
 
-/** A wheel's movement in CSS pixels: a line is 16, a page the height of the view. */
 export function wheelDelta(delta: number, mode: number, pageHeight: number): number {
   const pixels = mode === 1 ? delta * 16 : mode === 2 ? delta * pageHeight : delta;
   return Math.round(clamp(pixels, -MAX_COORDINATE, MAX_COORDINATE) * 100) / 100;
 }
 
-/** A tab's name in the strip: its title, else its address without the scheme, else the blank page's. */
 export function tabName(tab: BrowserTab): string {
   if (tab.title.trim()) return tab.title.trim();
   return tab.url.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "").replace(/\/$/, "");

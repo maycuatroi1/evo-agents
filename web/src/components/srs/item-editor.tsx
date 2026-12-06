@@ -21,7 +21,6 @@ import { type SrsChange, type SrsDocument, type SrsItem, saveVersion, srsDocumen
 import { signInAgainOn401, useDocumentRefresh } from "./hooks";
 import { isRow } from "./model";
 
-/** One item of a 409: the text the member opened and the text the latest version holds now. */
 type Conflict = { item: string | null; code: string | null; base: string; latest: string };
 
 function conflictOf(error: unknown, key: string): Conflict | null {
@@ -41,7 +40,6 @@ function screenKeys(item: SrsItem): string[] {
   return item.refs.filter((ref) => ref.rel === "uses_screen").map((ref) => ref.to);
 }
 
-/** The screens a use case links, as checkboxes. */
 function ScreenPicker({ screens, value, onChange }: { screens: SrsItem[]; value: Set<string>; onChange: (next: Set<string>) => void }) {
   const t = useTranslations("srs.editor");
   if (screens.length === 0) return null;
@@ -71,12 +69,6 @@ function ScreenPicker({ screens, value, onChange }: { screens: SrsItem[]; value:
   );
 }
 
-/**
- * The editor of one item, over the document's latest version: its title (a heading's), its Markdown (a table row's
- * line), a use case's screens, and what the version changes. Saving makes the next version, a draft built on the
- * latest. When someone saved the same item since the version the member opened, the hub refuses (409) and the editor
- * shows their text beside the member's, to merge by hand and save again on the newer version.
- */
 export function ItemEditor({
   project,
   latest,
@@ -85,7 +77,6 @@ export function ItemEditor({
   onSaved,
 }: {
   project: string;
-  /** The document with its latest version whole. */
   latest: SrsDocument;
   itemKey: string;
   cancelHref: Route;

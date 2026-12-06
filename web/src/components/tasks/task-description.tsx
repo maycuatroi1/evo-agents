@@ -125,7 +125,6 @@ function Editor({ project, task, onDone }: { project: string; task: TaskDetail; 
   );
 }
 
-/** A task's description in Markdown, read as the hub renders people's text; a writer edits it with the title. */
 export function TaskDescription({ project, task, writer }: { project: string; task: TaskDetail; writer: boolean }) {
   const t = useTranslations("tasks.description");
   const [editing, setEditing] = useState(false);

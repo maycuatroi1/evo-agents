@@ -17,11 +17,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-/**
- * The signed-in member's Inbox: the page of notifications the URL's filters name and the unread count, read on the
- * server so the page renders complete, then refreshed in the browser every 10 seconds. A decision the URL opens
- * (`?decision=ID`, the link of every decision notification) is read in the browser beside the list.
- */
 export default async function InboxRoute({ searchParams }: Props) {
   const filters = readInboxFilters(fromRecord(await searchParams));
   const api = await serverApi();

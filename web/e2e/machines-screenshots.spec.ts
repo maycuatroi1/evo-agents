@@ -6,13 +6,6 @@ import { uniqueName } from "./support/hub";
 import { liveWorker } from "./support/runs";
 import { heartbeat, machineHistory, registerWorker, RUNTIMES } from "./support/workers";
 
-/**
- * Review screenshots of the Machines view (web/DESIGN.md, Machines view): a healthy machine with three workers, one
- * whose disk fell under its reserve, one whose daemon holds runs back for want of memory, one silent for 8 days, and
- * Home's Fleet card, then the machine page of one whose disk is low soon (web/DESIGN.md, Machine page), light and dark,
- * desktop and 375 px, written to E2E_SCREENSHOT_DIR. Skipped unless it is set; like screenshots.spec.ts it asserts
- * little beyond the page being ready, and that the machine page does not scroll sideways.
- */
 const dir = process.env.E2E_SCREENSHOT_DIR;
 
 const machineKey = (name: string) => `m-${createHash("sha256").update(name).digest("hex").slice(0, 16)}`;

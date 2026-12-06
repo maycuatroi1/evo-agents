@@ -19,7 +19,6 @@ import {
 
 const SELECT = "md:[&_select]:h-7 md:[&_select]:text-xs";
 
-/** A select among the toolbar's filters: "All owners" first (the empty value), then each choice. */
 function ChoiceSelect({
   label,
   all,
@@ -40,7 +39,6 @@ function ChoiceSelect({
       {(id) => (
         <NativeSelect id={id} value={value ?? ""} onChange={(event) => onChange(event.target.value || null)} className={SELECT} data-testid={testId}>
           <NativeSelectOption value="">{all}</NativeSelectOption>
-          {/* A value from the address the plans no longer hold stays chosen, so the filter can be seen and cleared. */}
           {[...choices, ...(value && !choices.includes(value) ? [value] : [])].map((choice) => (
             <NativeSelectOption key={choice} value={choice}>
               {choice}
@@ -52,11 +50,6 @@ function ChoiceSelect({
   );
 }
 
-/**
- * The toolbar of the plans list: Open or Completed with their counts, the search (`/` focuses it), then Owner, Problem
- * and Repo, Group and Sort; under 768 px the selects move into the "Filters (n)" sheet. Every choice is written to the
- * address by the page.
- */
 export function PlansToolbar({
   filters,
   counts,
@@ -67,7 +60,6 @@ export function PlansToolbar({
   filters: PlanListFilters;
   counts: Record<PlanListView, number>;
   choices: { owners: string[]; problems: string[]; repos: string[] };
-  /** The count said at the end of the toolbar. */
   shown: string;
   onChange: (filters: PlanListFilters) => void;
 }) {

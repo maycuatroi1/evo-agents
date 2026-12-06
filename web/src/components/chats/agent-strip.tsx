@@ -17,7 +17,6 @@ import { AgentStripSkeleton, STRIP_ROW } from "./agent-strip-skeleton";
 import { useChatFailure } from "./hooks";
 import { useAddableAgents } from "./use-addable-agents";
 
-/** The key that moves the focus from the agent at `index` of `count`, or null for a key the row leaves alone. */
 export function nextIndex(key: string, index: number, count: number): number | null {
   if (key === "ArrowRight") return (index + 1) % count;
   if (key === "ArrowLeft") return (index - 1 + count) % count;
@@ -26,14 +25,6 @@ export function nextIndex(key: string, index: number, count: number): number | n
   return null;
 }
 
-/**
- * The row of agents at the head of the chat list (web/DESIGN.md, Chats): the agents the visitor may chat with (not
- * deleted, of the projects they write to, the project the shell shows first), each its avatar with its name under it
- * (two lines at most) and a tooltip with its name, @handle and project. Pressing one, or Enter on it, opens the visitor's direct chat with
- * that agent (the one there is, or a new one) with the composer focused; the agent of the direct chat shown is marked.
- * One Tab stop: the arrows, Home and End move along the row, which scrolls sideways on its own. While the agents load it
- * shows rounds in their place; it says so when there are none, and which projects' agents could not be read.
- */
 export function AgentStrip({ current }: { current: string | null }) {
   const t = useTranslations("chats.strip");
   const format = useFormatter();

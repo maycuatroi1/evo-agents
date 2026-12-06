@@ -42,7 +42,6 @@ describe("openingViewport", () => {
     expect(view.zoom).toBe(OPENING_MIN_ZOOM);
     expect(view.x).toBeLessThanOrEqual(frame.width * 0.06);
     expect(view.x + graph.width * view.zoom).toBeGreaterThanOrEqual(frame.width * 0.94 - 0.001);
-    // Step 1 is on the canvas.
     const first = graph.nodes[0];
     expect(view.x + first.x * view.zoom).toBeGreaterThanOrEqual(0);
     expect(view.x + (first.x + first.width) * view.zoom).toBeLessThanOrEqual(frame.width);

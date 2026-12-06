@@ -8,8 +8,6 @@ import { Badge } from "@/components/ui/badge";
 import { renewalDue } from "./model";
 import type { AccountFigures, AccountState } from "./queries";
 
-/** The cells of the accounts table that read more than one field: its state, with a token's end. */
-
 const STATES: Record<AccountState, { icon: typeof CircleCheck; variant: "success" | "warning" | "secondary" | "destructive" }> = {
   ready: { icon: CircleCheck, variant: "success" },
   cooling: { icon: Snowflake, variant: "warning" },
@@ -18,7 +16,6 @@ const STATES: Record<AccountState, { icon: typeof CircleCheck; variant: "success
   "needs-relogin": { icon: KeyRound, variant: "destructive" },
 };
 
-/** A time in the visitor's short format, the full one as its tooltip. */
 export function At({ value }: { value: string }) {
   const format = useFormatter();
   const date = new Date(value);
@@ -29,7 +26,6 @@ export function At({ value }: { value: string }) {
   );
 }
 
-/** A day in the visitor's medium format, such as "Nov 3, 2026"; the day of the hub's time in UTC, as it was picked. */
 export function Day({ value }: { value: string }) {
   const format = useFormatter();
   return (
@@ -39,11 +35,6 @@ export function Day({ value }: { value: string }) {
   );
 }
 
-/**
- * Cooling until when, paused, expired or needing a new sign-in, as the hub read it when it answered, and nothing
- * visible for a ready account; under it, the day a token that
- * ends within 30 days ends, with the reminder to renew it, or the day an expired one ended.
- */
 export function StateCell({ account, now }: { account: AccountFigures; now: number }) {
   const t = useTranslations("accounts");
   const { icon: Icon, variant } = STATES[account.state];

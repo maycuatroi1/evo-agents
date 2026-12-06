@@ -43,7 +43,9 @@ Comments and docstrings follow [AGENTS.md](AGENTS.md#comments-and-docstrings). `
 holds each file to `tests/comments_baseline.json`, `python -m tests.comments report --json [PATH...]` counts comment
 lines, disallowed docstrings and long module docstrings, and `python -m tests.comments tighten` lowers the baseline
 after you delete some. `python scripts/strip_comments.py --check PATH...` lists what the rules let a machine delete;
-without `--check` it deletes it.
+without `--check` it deletes it. In `web/`, `node scripts/check-comments.mjs` (part of `pnpm lint`) does the same
+with `web/eslint/comments-baseline.json`, `--report --json` and `--tighten`, and `node scripts/strip-comments.mjs`
+is its codemod.
 
 Hub database tests need a test Postgres instance and `EVO_HUB_TEST_DSN`; see
 [tests/hub/pg.py](tests/hub/pg.py) for the test database setup. Tests that need unavailable optional dependencies or

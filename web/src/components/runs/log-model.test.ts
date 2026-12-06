@@ -110,7 +110,7 @@ describe("moves, filters and matches", () => {
 
   it("splits text around its matches for highlighting", () => {
     expect(splitMatches("Run the Tests, then test again", "test")).toEqual(["Run the ", "Test", "s, then ", "test", " again"]);
-    expect(splitMatches("İstanbul", "stan")).toEqual(["İstanbul"]); // lower case changes its length: no highlight
+    expect(splitMatches("İstanbul", "stan")).toEqual(["İstanbul"]);
     expect(splitMatches("nothing here", "zz")).toEqual(["nothing here"]);
     expect(splitMatches("whole", "  ")).toEqual(["whole"]);
   });

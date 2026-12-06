@@ -15,11 +15,6 @@ function isLevel(value: string): value is Level {
   return (LEVELS as readonly string[]).includes(value);
 }
 
-/**
- * The six levels as one radio group, each with what it lets agents do. A level above the ceiling stays in the list,
- * dimmed and out of reach, with the ceiling and the source that sets it. Native radios, so the arrow keys move and
- * check at once and skip a disabled level, as the browser does it.
- */
 export function LevelPicker({ settings, value, onChange }: { settings: AutonomySettings; value: Level; onChange: (level: Level) => void }) {
   const t = useTranslations("autonomy.settings");
   const tLevel = useTranslations("autonomy.levels");

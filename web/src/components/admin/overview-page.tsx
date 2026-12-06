@@ -43,7 +43,6 @@ const TONE_MARK: Record<AttentionTone, string> = {
   neutral: "text-muted-foreground",
 };
 
-/** A byte count as the overview reads it: "1.2 GB", "0 bytes". */
 export function useByteSize() {
   const format = useFormatter();
   return (bytes: number) => {
@@ -57,12 +56,6 @@ export function useByteSize() {
   };
 }
 
-/**
- * One row of a card's list that opens a page (the kit's `eh-li` as a link): a 20 px mark in its tone, the title over
- * one line of facts, and a chevron. Both are sentences that name a project or a count, so on a narrow screen each
- * wraps to a second line before it is cut. The title's link covers the row, so a click or tap anywhere opens the
- * page, and it is described by the facts. A row without a page has no link and no chevron.
- */
 function LinkRow({
   icon: Icon,
   tone,
@@ -179,7 +172,6 @@ function AttentionRow({ item }: { item: Attention }) {
   );
 }
 
-/** What may need an admin, each row opening the page that lists it filtered; a quiet line when nothing does. */
 function NeedsAttention({ overview }: { overview: AdminOverview }) {
   const t = useTranslations("admin.overview.attention");
   const items = attentionItems(overview);
@@ -230,7 +222,6 @@ function AccessRow({ grants }: { grants: ProjectGrantCounts }) {
   );
 }
 
-/** Every project with its grants by role, each opening the members list filtered to it. */
 function AccessByProject({ grants }: { grants: ProjectGrantCounts[] }) {
   const t = useTranslations("admin.overview.access");
   return (
@@ -368,11 +359,6 @@ function OverviewSkeleton() {
   );
 }
 
-/**
- * /admin, the hub's administration overview (web/DESIGN.md, Administration): the hub at a glance in one strip whose
- * cells open their pages, what may need an admin with the page that lists it filtered, and every project's access.
- * The row counts of every table are on /admin/diagnostics, linked at the foot.
- */
 export function AdminOverviewPage({ initialError }: { initialError: ApiErrorInfo | null }) {
   const t = useTranslations("admin");
   const state = useHubQuery(adminOverviewQuery(browserApi), initialError);

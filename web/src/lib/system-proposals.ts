@@ -5,12 +5,6 @@ import type { ApiSource } from "@/lib/queries";
 import { specOf, type Spec } from "@/lib/systems";
 import { type BuilderProposal, waitingKeys } from "@/lib/waiting-proposals";
 
-/**
- * The proposals of @builder of kind `system` (`evo_agents/core_plugins/builder/system_changes.py`): the spec
- * evo-agent-system/1 an agent system would have, with the agent profiles and named graphs it needs made first. They
- * wait for an admin of the project, who accepts or discards one in the designer's Builder panel; a writer's list of
- * them is empty. A project that does not enable @builder answers 404.
- */
 export type NewAgent = { handle: string; name: string };
 export type NewGraph = { name: string; description: string };
 export type SystemProposal = {
@@ -29,7 +23,6 @@ export const systemProposalKeys = {
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 
-/** What a waiting proposal of kind system sets, read defensively. */
 export function systemProposalOf(proposal: BuilderProposal): SystemProposal {
   const sets = isRecord(proposal.change.set) ? proposal.change.set : {};
   const agents = Array.isArray(sets.agents) ? sets.agents.filter(isRecord) : [];
@@ -44,7 +37,6 @@ export function systemProposalOf(proposal: BuilderProposal): SystemProposal {
   };
 }
 
-/** The waiting proposals of kind system the visitor may decide, newest first. */
 export const systemProposalsQuery = (api: ApiSource, project: string) =>
   queryOptions({
     queryKey: systemProposalKeys.of(project),
@@ -54,7 +46,6 @@ export const systemProposalsQuery = (api: ApiSource, project: string) =>
     retry: false,
   });
 
-/** The newest waiting proposal for the system `slug`, or null. */
 export function proposalFor(proposals: readonly BuilderProposal[] | undefined, slug: string): SystemProposal | null {
   const found = proposals?.find((proposal) => proposal.target.system === slug);
   return found ? systemProposalOf(found) : null;

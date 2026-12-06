@@ -9,19 +9,12 @@ import { revealNavItem } from "./support/nav";
 import { docsPath, enableDocs, GUIDE_TITLE, guidePath, seedGuide } from "./support/docs";
 import { toast } from "./support/toast";
 
-/**
- * The hub's feature docs in the browser, against the real API: a project the feature is on in has Docs in its menu;
- * a writer makes a document in the web with an image the hub keeps and serves, saves a second version, and reads the
- * first from its history; a reader reads every version with its images and finds no control that writes; a project
- * the feature is off in has no menu item, and its page and API answer 404.
- */
 test.skip(isDeployed, "enables the feature and seeds documents through the local stack");
 
 function main(page: Page) {
   return page.locator("#main");
 }
 
-/** The image is drawn: the browser fetched it from the hub and decoded it. */
 async function expectLoaded(image: Locator) {
   await expect(image).toBeVisible();
   await expect.poll(() => image.evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);

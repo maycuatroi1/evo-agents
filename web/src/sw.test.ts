@@ -4,10 +4,6 @@ import vm from "node:vm";
 
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * The service worker (public/sw.js) against a fake worker global: what a push shows, where a tap on it goes, and how a
- * replaced subscription reaches the hub. Real pushes need a push service, which the end-to-end tests do not have.
- */
 const SOURCE = readFileSync(fileURLToPath(new URL("../public/sw.js", import.meta.url)), "utf8");
 const ORIGIN = "https://hub.example.test";
 

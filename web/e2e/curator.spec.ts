@@ -9,23 +9,12 @@ import { open } from "./support/plans";
 import { liveWorker, REPO } from "./support/runs";
 import { toast } from "./support/toast";
 
-/**
- * A project's Curator on the web against the real API (e2e/support/curator.ts plays the hub's job and the worker on
- * duty): an admin writes the charter through the form, which refuses what the hub would, then pauses and resumes the
- * night shift; the Curator's page shows the night, the last review run and the nights before; the proposals list
- * filters by state, tier and lens with counts; a proposal shows its evidence (the run's log, the digest's entry, the
- * line of code), its findings, its draft plan and its ledger, and takes Accept, Defer and Reject; accepting a tier 2
- * proposal makes the Curator's plan at once, which the proposal's Change card links with its branch and the reason the
- * night shift passed it over; the Inbox lists the tier 2 proposal beside the decisions and answers it in a sheet; Home says where each project's Curator stands; a
- * reader reads everything and changes nothing; the weekly probe report flags only what is wrong, and a probe card shows its verify to admins alone. axe checks every page and the dialogs in light and dark.
- */
 test.skip(isDeployed, "writes charters and plays the night's worker through the local stack");
 
 function main(page: Page) {
   return page.locator("#main");
 }
 
-/** The digits of an hour and minute, as a time input takes them. */
 function hourAround(offset: number): string {
   return `${String((new Date().getUTCHours() + offset + 24) % 24).padStart(2, "0")}:00`;
 }
@@ -33,8 +22,6 @@ function hourAround(offset: number): string {
 test("an admin writes the charter from the web, and pauses and resumes the night shift", async ({ page, member }) => {
   const me = await member([{ role: "admin", maxLevel: "internal" }]);
   const project = me.projects[0];
-  // A worker whose daemon does not say it runs review runs: no pass of curator.collect (other specs run it at any
-  // time) queues a review run here, so the night shift stays on duty with nothing in flight.
   await liveWorker(me, project, uniqueName("night"));
 
   await open(page, `/p/${project}/curator`);
@@ -48,7 +35,6 @@ test("an admin writes the charter from the web, and pauses and resumes the night
   await expect(page).toHaveURL(new RegExp(`/p/${project}/curator/charter\\?edit=1$`));
   const form = main(page).getByTestId("charter-form");
 
-  // The form refuses what the hub would, before anything is sent, and the first wrong field takes focus.
   await form.getByTestId("charter-night-budget").fill("2");
   await form.getByTestId("charter-run-budget").fill("3");
   await form.getByTestId("charter-window-start").fill("23:00");
@@ -62,7 +48,6 @@ test("an admin writes the charter from the web, and pauses and resumes the night
   await form.getByTestId("charter-add-goal").click();
   await form.getByTestId("charter-goal-id").fill("faster-runs");
   await form.getByTestId("charter-goal-what").fill("Plan runs finish within an hour.");
-  // Read once: the view is checked against these, and the hour can turn between the form and the view.
   const [windowStart, windowEnd] = [hourAround(-2), hourAround(3)];
   await form.getByTestId("charter-window-start").fill(windowStart);
   await form.getByTestId("charter-window-end").fill(windowEnd);
@@ -88,7 +73,6 @@ test("an admin writes the charter from the web, and pauses and resumes the night
   await expect(main(page).getByTestId("charter-revision")).toHaveCount(1);
   await expectNoSeriousViolations(page, "the charter");
 
-  // A second save writes revision 2; the first stays readable.
   await main(page).getByTestId("charter-edit").click();
   await main(page).getByTestId("charter-night-budget").fill("3");
   await main(page).getByTestId("charter-save").click();
@@ -98,7 +82,6 @@ test("an admin writes the charter from the web, and pauses and resumes the night
   await expect(main(page).getByTestId("charter-old-revision")).toContainText("Revision 1");
   await expect(main(page).getByTestId("charter-night-budget-value")).toHaveText("$2.00");
 
-  // In its window with no run in flight, the night shift is on duty; a pause is confirmed, a resume is not.
   await main(page).getByTestId("curator-tab-overview").click();
   const state = main(page).getByTestId("curator-header").getByTestId("curator-state");
   await expect(state).toHaveText("On duty");
@@ -132,7 +115,6 @@ test("the night's review shows on the Curator's page, and its proposals filter b
   await expect(nights.getByTestId("curator-night-proposals")).toHaveText("4");
   await expectNoSeriousViolations(page, "the Curator's page");
 
-  // The review run's own page says what it is and leads back to its proposals.
   await main(page).getByTestId("curator-last-review-run").click();
   await expect(main(page).getByTestId("run-detail")).toHaveAttribute("data-kind", "review");
   await expect(main(page).getByTestId("run-proposals-link")).toHaveAttribute("href", `/p/${project}/curator/proposals?run=${night.runId}`);
@@ -179,7 +161,6 @@ test("a proposal shows where its evidence leads and its draft plan, and an admin
   await expect(main(page).getByTestId("proposal-tier-reasons").locator("li").first()).toBeVisible();
   await expect(main(page).getByTestId("proposal-paths")).toHaveText(`${REPO}:src/wait.py`);
 
-  // Its own evidence: a line of code on the forge; its finding's: the digest's entry and the run's log.
   await expect(main(page).getByTestId("evidence-code-link")).toHaveAttribute("href", "https://github.com/example-org/api/blob/main/src/worker.py#L42");
   const finding = main(page).getByTestId("proposal-finding");
   await expect(finding).toContainText("The harness blocks sleep followed by tail");
@@ -188,13 +169,12 @@ test("a proposal shows where its evidence leads and its draft plan, and an admin
   await expect(finding.getByTestId("evidence-digest")).toContainText(BLOCKED);
   await expect(finding.getByTestId("evidence-digest")).toContainText(`Pushed by ${me.login}`);
 
-  // The draft plan, as a plan or as the JSON the review run wrote.
   const draft = main(page).getByTestId("proposal-draft");
   await expect(draft.getByTestId("proposal-draft-steps")).toContainText("Wait helper");
   await expect(draft.getByTestId("proposal-draft-steps")).toContainText("pnpm test -- wait");
   await draft.getByTestId("proposal-draft-json").click();
   await expect(draft.getByTestId("proposal-draft-raw")).toContainText('"id": "curator-wait-helper"');
-  await expect(main(page).getByTestId("proposal-change")).toHaveCount(0); // no change before an answer
+  await expect(main(page).getByTestId("proposal-change")).toHaveCount(0);
   await expectNoSeriousViolations(page, "a proposal");
 
   await header.getByTestId("proposal-accept").click();
@@ -214,7 +194,6 @@ test("a proposal shows where its evidence leads and its draft plan, and an admin
   await expect(main(page).getByTestId("proposal-note")).toHaveText("Ship it after the release.");
   await expect(header.getByTestId("proposal-accept")).toHaveCount(0);
 
-  // Accepting it made the Curator's plan at once: the Change card links the plan, and the branch on GitHub.
   await expect(main(page).getByTestId("proposal-accepted-next")).toContainText("Its pull request stays open until a person merges it");
   const change = main(page).getByTestId("proposal-change");
   const planId = `curator-${wide.id}-curator-wait-helper`;
@@ -226,7 +205,6 @@ test("a proposal shows where its evidence leads and its draft plan, and an admin
   await expect(change.getByTestId("proposal-change-pull")).toHaveCount(0);
   await expect(change.getByTestId("proposal-change-reason")).toHaveCount(0);
 
-  // The night shift passes over it, since this hub has no Curator App to check the repo's ruleset with: the card says so.
   expect(await fireNight(project)).toHaveLength(1);
   await page.reload();
   const reason = main(page).getByTestId("proposal-change").getByTestId("proposal-change-reason");
@@ -273,7 +251,6 @@ test("a proposal's ledger says what happened to it, line by line, with the figur
   await expect(first.getByTestId("ledger-actor")).toContainText("Agent");
   await expect(first.getByTestId("ledger-run")).toHaveAttribute("href", `/p/${project}/runs/${night.runId}`);
   await expect(first.getByTestId("ledger-what")).toHaveText(`Review run #${night.runId} proposed it (feature, tier 2): ${TITLES[2]}`);
-  // The night's figures of its lens, and the entry its finding's evidence points at: the blocked command.
   await expect(first.getByTestId("ledger-figure")).toHaveCount(2);
   await expect(first.getByTestId("ledger-figure").first()).toHaveAttribute("data-key", "environment");
   await expect(first.getByTestId("ledger-figure").nth(1)).toContainText("failures from the environment of cause harness_blocked");
@@ -285,7 +262,7 @@ test("a proposal's ledger says what happened to it, line by line, with the figur
   const dialog = page.getByTestId("proposal-answer-dialog");
   await dialog.getByTestId("proposal-answer-note").fill("Go.");
   await dialog.getByTestId("proposal-answer-send").click();
-  await expect(lines).toHaveCount(3); // accepting a tier 2 proposal makes the Curator's plan in the same answer
+  await expect(lines).toHaveCount(3);
   await expect(lines.nth(1)).toHaveAttribute("data-action", "accepted");
   await expect(lines.nth(1).getByTestId("ledger-actor")).toContainText(me.login);
   await expect(lines.nth(1).getByTestId("ledger-what")).toHaveText(`${me.login} accepted it: Go.`);
@@ -298,11 +275,11 @@ test("a memory proposal shows what it promotes and the memory after the merge, a
   const project = me.projects[0];
   const handle = uniqueName("scout");
   const { source, shared, proposal } = await promotionNight(me, project, uniqueName("night"), handle);
-  expect(proposal.state).toBe("accepted"); // tier 0, and the charter's auto_merge names it
+  expect(proposal.state).toBe("accepted");
 
   await open(page, `/p/${project}/curator/proposals/${proposal.id}`);
   await expect(main(page).getByTestId("proposal-header").getByRole("heading", { level: 1 })).toHaveText(`Promote what @${handle} learned about claims`);
-  await expect(main(page).getByTestId("proposal-draft")).toHaveCount(0); // no plan: the promotion in its place
+  await expect(main(page).getByTestId("proposal-draft")).toHaveCount(0);
   const promotion = main(page).getByTestId("proposal-promotion");
   await expect(promotion.getByRole("heading", { level: 2 })).toHaveText("Promotion");
   const sources = promotion.getByTestId("promotion-sources").locator("li");
@@ -319,13 +296,11 @@ test("a memory proposal shows what it promotes and the memory after the merge, a
   const written = promotion.getByTestId("promotion-written-link");
   await expect(written).toHaveText(`shared memory #${shared.id}, revision 2`);
   await expect(written).toHaveAttribute("href", `/p/${project}/memories/${shared.id}?revision=2`);
-  // Its evidence is the agent's memory at the revision it read; its ledger says the hub promoted it.
   await expect(main(page).getByTestId("evidence-memory-link")).toHaveAttribute("href", `/p/${project}/memories/${source.id}?revision=1`);
   const promoted = main(page).getByTestId("proposal-ledger").locator('[data-testid="ledger-line"][data-action="promoted"]');
   await expect(promoted.getByTestId("ledger-action")).toHaveText("Promoted");
   await expectNoSeriousViolations(page, "a memory proposal");
 
-  // The shared memory's new revision names the proposal that wrote it; the agent's memory says where it went.
   await written.click();
   await expect(page).toHaveURL(new RegExp(`/p/${project}/memories/${shared.id}`));
   await expect(main(page).getByTestId("provenance-proposal").first()).toHaveAttribute("href", `/p/${project}/curator/proposals/${proposal.id}`);
@@ -371,13 +346,12 @@ test("the Inbox lists the tier 2 proposal beside the decisions, and an admin ans
   await expect(main(page).getByTestId("inbox-open-proposals")).toHaveCount(0);
   await expect(main(page).locator(`[data-proposal-id="${wide.id}"]`)).toHaveAttribute("data-proposal-state", "rejected");
 
-  // A link that names only the proposal finds its project.
   await open(page, `/inbox?proposal=${wide.id}`);
   await expect(page.getByTestId("proposal-sheet").getByTestId("proposal-panel")).toHaveAttribute("data-state", "rejected");
 });
 
 test("the Curator page shows the weekly probe report, flagging only what is wrong, and a proposal's probe card shows the verify to admins alone", async ({ page, admin, signInAs }) => {
-  test.slow(); // a night, a charter, a probe and its weeks, then two members' pages
+  test.slow();
   const owner = newAccount("owner");
   const reader = newAccount("reader");
   const project = uniqueName("probes");
@@ -390,7 +364,6 @@ test("the Curator page shows the weekly probe report, flagging only what is wron
   const task = "Wait for the deploy to finish, then say what changed.";
   const probe = await addProbe(owner, project, proposal.id, task, "python3 -m pytest -q tests/test_wait.py");
   await answerAs(owner, project, proposal.id, "accept");
-  // This week the mistake came back with the rule in place; last week the rule held while its absence let it through.
   await seedProbeWeeks(probe.id, [
     { ago: 0, on: [true, false], off: [false, false] },
     { ago: 1, on: [true, true], off: [false, false] },
@@ -427,7 +400,7 @@ test("the Curator page shows the weekly probe report, flagging only what is wron
   await expect(cardWeeks.nth(1).getByTestId("probe-flag")).toHaveCount(0);
   await expectNoSeriousViolations(page, "a proposal with its probe");
 
-  await signOut(page); // of the hub and the fake GitHub
+  await signOut(page);
   await signInAs(reader);
   await open(page, `/p/${project}/curator/proposals/${proposal.id}`);
   await expect(card.getByTestId("probe-card-task")).toHaveText(task);
@@ -456,7 +429,6 @@ test.describe("dark theme", () => {
     await expect(page.locator("html")).toHaveClass(/dark/);
     await expectNoSeriousViolations(page, "Today with a Curator (dark)");
 
-    // G then C opens the Curator of the project shown.
     await open(page, `/p/${project}`);
     await page.keyboard.press("g");
     await page.keyboard.press("c");
@@ -477,7 +449,6 @@ test.describe("dark theme", () => {
     await expect(main(page).getByTestId("proposal-accept")).toHaveCount(0);
     await expectNoSeriousViolations(page, "a proposal (dark)");
 
-    // The change the owner's yes made, as a reader reads it: its plan, its branch and why the night shift passed it over.
     const docs = night.proposals[0];
     await answerAs(owner, project, docs.id, "accept");
     expect(await fireNight(project)).toHaveLength(1);
@@ -508,7 +479,7 @@ test.describe("at 375 px", () => {
       await expectNoSeriousViolations(page, `${path} at 375 px`);
     }
     await expect(main(page).locator(`[data-proposal-id="${night.proposals[2].id}"]`)).toBeVisible();
-    await answerAs(me, project, night.proposals[2].id, "accept"); // its page carries the Change card, branch and all
+    await answerAs(me, project, night.proposals[2].id, "accept");
     for (const path of [`/p/${project}/curator/proposals/${night.proposals[2].id}`, `/p/${project}/curator/charter?edit=1`]) {
       await open(page, path);
       await expect(main(page).getByRole("heading", { level: 1 })).toBeVisible();

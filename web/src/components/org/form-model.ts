@@ -14,12 +14,6 @@ import {
   type UnitEdit,
 } from "./queries";
 
-/**
- * The forms of the Org page's dialogs, and the bodies they send: a create sends what the form holds, an edit only the
- * fields that changed (the API keeps a field left out, and clears reports_to or ends_on sent as null). The checks are
- * those of the API's models, said at the field before the hub is asked; the rules of who may write stay the hub's.
- */
-
 export type Problem = "slug" | "slugTaken" | "name" | "login" | "handle" | "project" | "reportsTo" | "internReportsTo" | "sponsor" | "agentSponsor" | "dates" | "note" | "level";
 export type Problems<F extends string> = Partial<Record<F, Problem>>;
 
@@ -55,7 +49,6 @@ export function unitCreateBody(form: UnitForm): UnitCreate {
   };
 }
 
-/** The fields of `unit` the form changed, with the revision the edit was made against (409 when it moved). */
 export function unitEditBody(unit: OrgUnit, form: UnitForm): UnitEdit {
   const body: UnitEdit = { if_revision: unit.revision };
   if (form.name.trim() !== unit.name) body.name = form.name.trim();
@@ -73,7 +66,6 @@ export type SeatForm = {
   role: SeatRole;
   reportsTo: string;
   sponsor: string;
-  /** Asked to be the person's primary seat; unchecked leaves it to the hub (primary when theirs now is at the root). */
   primary: boolean;
   startsOn: string;
   endsOn: string;
@@ -128,7 +120,6 @@ export function seatAddBody(form: SeatForm): SeatAdd {
   };
 }
 
-/** The fields of `seat` the form changed; an empty body changes nothing. */
 export function seatEditBody(seat: OrgSeat, form: SeatForm): SeatEdit {
   const body: SeatEdit = {};
   if (form.role !== seat.role) body.role = form.role;

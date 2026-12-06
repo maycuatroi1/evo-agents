@@ -17,7 +17,6 @@ function signInAgainOn401(error: unknown) {
   if (isApiError(error) && error.kind === "unauthorized") window.location.assign(LOGIN_PATH);
 }
 
-/** One write of the chart from the browser; success and failure alike read the chart again, so the page shows the hub's. */
 export function useOrgWrite() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -27,10 +26,6 @@ export function useOrgWrite() {
   });
 }
 
-/**
- * What to say when a write of the chart fails: the page's words for the status, and below them the hub's own reason,
- * which names the rule that refused it (who may change a unit, a level above the viewer's own, a seat already there).
- */
 export function useOrgFailure() {
   const failure = useWriteFailure();
   const t = useTranslations("org.errors");
@@ -46,10 +41,6 @@ export function useOrgFailure() {
   );
 }
 
-/**
- * A dialog's write: runs it, keeps the failure to show inside the dialog, and on success says so in a toast and
- * returns true, so the dialog closes.
- */
 export function useOrgSubmit() {
   const write = useOrgWrite();
   const failure = useOrgFailure();
@@ -75,7 +66,6 @@ const noChange = () => () => {};
 const today = () => utcDay(Date.now());
 const notYet = () => null;
 
-/** Today in UTC by the browser's clock, for seats that ended or end soon; null on the server and while hydrating. */
 export function useToday(): string | null {
   return useSyncExternalStore(noChange, today, notYet);
 }

@@ -15,11 +15,6 @@ import { fileBase64 } from "@/lib/avatars";
 import { AvatarPicker } from "./form-parts";
 import { useAgentFailure, useAvatarWrite } from "./hooks";
 
-/**
- * The agent's face on its page: the avatar, or its initial on its colour. An admin of the project uploads an image
- * (PNG, JPEG or WebP, at most 512 KiB), which applies at once as the agent's next version, or removes it after a
- * confirmation; each result is a toast. A deleted agent keeps its face as it was.
- */
 export function AvatarCard({ project, agent, admin }: { project: string; agent: Agent; admin: boolean }) {
   const t = useTranslations("agents.detail.avatar");
   const failure = useAgentFailure();

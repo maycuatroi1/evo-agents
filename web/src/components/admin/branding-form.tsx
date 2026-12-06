@@ -23,7 +23,6 @@ function formOf(layer: SettingsLayer): Form {
   return { name: typeof layer.values.name === "string" ? layer.values.name : "", colors: colorsOf(layer.values) };
 }
 
-/** What a save sends: the fields that differ from the layer, the name or the colours set or unset, at its version. */
 export function brandingWrite(layer: SettingsLayer, form: Form): SettingsWrite {
   const held = formOf(layer);
   const body: SettingsWrite = { values: {}, unset: [], if_version: layer.version };
@@ -40,12 +39,6 @@ export function brandingWrite(layer: SettingsLayer, form: Form): SettingsWrite {
   return body;
 }
 
-/**
- * The product's name and the colours of the four tokens a hub may set, for each theme, with the pairs web/DESIGN.md
- * measures and a preview beside the fields of each theme, both following what is typed. A save is held back while a
- * pair falls under its ratio or a field does not fit, since the hub would refuse it; once the hub answers, the page is
- * rendered again with the new colours, title and favicon.
- */
 export function BrandingForm({ layer, defaultName }: { layer: SettingsLayer; defaultName: string }) {
   const t = useTranslations("admin.branding");
   const ids = useId();

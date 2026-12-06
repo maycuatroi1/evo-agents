@@ -29,15 +29,8 @@ const NewChatDialog = dynamic(() => import("./new-chat-dialog").then((module) =>
 // The row of agents loads beside the list: its agents are read in the browser anyway, and its rounds stand in meanwhile.
 const AgentStrip = dynamic(() => import("./agent-strip").then((module) => module.AgentStrip), { ssr: false, loading: () => <AgentStripSkeleton /> });
 
-/** A filter shows over the list once it holds more than this many chats. */
 const FILTER_FROM = 6;
 
-/**
- * The visitor's chats (web/DESIGN.md, Chats): New chat at the top, the row of agents to chat with one to one under it
- * (`AgentStrip`), then the work chats under their system (`WorkGroupRows`), then the other chats, the latest active first, each with its face, name, last message and the messages of
- * others not read yet (`ChatRow`). The chat shown is marked. Read every 10 seconds while shown; a chat's own page keeps
- * its count at zero while it is in view.
- */
 export function ChatList({ activeId, initialError, className }: { activeId: number | null; initialError: ApiErrorInfo | null; className?: string }) {
   const t = useTranslations("chats.list");
   const state = useHubQuery({ ...chatsQuery(browserApi), refetchInterval: LIST_LIVE_MS }, initialError, { live: activeId === null });

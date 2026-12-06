@@ -3,13 +3,6 @@ import type { TrendRow } from "./trend-model";
 
 export { type SyncSource, syncOf, type SyncState } from "./graph-sync";
 
-/**
- * How the Graph health page reads the knowledge graph's health (docs/curator.md, kg_health; evo_agents.hub.kg.eval.coverage):
- * each git source of a measure against its repo's default branch, a build's coverage, the retrieval evaluation, what
- * agents got from the graph in their traces, and the worker's sync. Every part is a JSON object the hub wrote, so each
- * is read defensively: a value missing or of another type is null, never a zero.
- */
-
 function num(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
@@ -39,7 +32,6 @@ export type SourceHealth = {
   deleted: number | null;
   samples: { missing: string[]; stale: string[]; deleted: string[] };
   evidence: string[];
-  /** Why part of the source could not be read; null when all of it was. */
   why: string | null;
 };
 
@@ -65,13 +57,11 @@ export function sourcesOf(measure: Pick<KgMeasure, "sources"> | null | undefined
   });
 }
 
-/** A sum over the sources that say it; null when none does. */
 function sum(values: (number | null)[]): number | null {
   const held = values.filter((value): value is number => value !== null);
   return held.length > 0 ? held.reduce((total, value) => total + value, 0) : null;
 }
 
-/** The commits the graph lacks, the files it lacks, holds stale or deleted, and the longest wait, over its sources. */
 export function measureTotals(sources: readonly SourceHealth[]): { behind: number | null; off: number | null; lagHours: number | null } {
   const lags = sources.map((item) => item.lagHours).filter((value): value is number => value !== null);
   return {
@@ -87,7 +77,6 @@ export type BuildCoverage = {
   ambiguous: number | null;
   dangling: number | null;
   danglingEdges: number | null;
-  /** Python functions and methods outside tests that no call edge reaches, of them all. */
   uncalledFunctions: number | null;
   uncalledMethods: number | null;
 };
@@ -109,7 +98,6 @@ export function coverageOf(coverage: unknown): BuildCoverage | null {
 
 export type EvalScore = { questions: number | null; recall1: number | null; recall5: number | null; mrr: number | null; why: string | null };
 
-/** The retrieval evaluation of a measure's graph: kg_search's scores over the plan-step questions, or why there is none. */
 export function evalOf(value: unknown): EvalScore | null {
   if (typeof value !== "object" || value === null) return null;
   const found = record(value);
@@ -137,7 +125,6 @@ export type Retrieval = {
   evidence: string[];
 };
 
-/** What agents got from the graph in the night's sessions and runs (the figures' `kg_health.retrieval`). */
 export function retrievalOf(kgHealth: unknown): Retrieval | null {
   const found = record(record(kgHealth).retrieval);
   if (Object.keys(found).length === 0) return null;
@@ -157,7 +144,6 @@ export function retrievalOf(kgHealth: unknown): Retrieval | null {
   };
 }
 
-/** The measures as a trend, oldest first: commits behind, files off, and the evaluation's recall at 5 and MRR. */
 export function measureRows(view: Pick<KgHealthView, "measures">, label: (at: string) => { tick: string; title: string }): TrendRow[] {
   return [...view.measures]
     .reverse()
@@ -173,7 +159,6 @@ export function measureRows(view: Pick<KgHealthView, "measures">, label: (at: st
     });
 }
 
-/** The successful builds as a trend, oldest first: the shares of mentions resolved, ambiguous and dangling. */
 export function buildRows(builds: readonly KgBuildCoverage[], label: (at: string) => { tick: string; title: string }): TrendRow[] {
   return [...builds].reverse().map((build) => {
     const coverage = coverageOf(build.coverage);
@@ -185,7 +170,6 @@ export function buildRows(builds: readonly KgBuildCoverage[], label: (at: string
   });
 }
 
-/** A commit as its first 12 characters. */
 export function shortCommit(sha: string | null): string | null {
   return sha ? sha.slice(0, 12) : null;
 }

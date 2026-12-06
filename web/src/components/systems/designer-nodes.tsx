@@ -13,22 +13,6 @@ import type { Ghost } from "@/lib/system-diff";
 import { NODE_SIZE, ROUND_KINDS } from "@/lib/systems-layout";
 import { cn } from "@/lib/utils";
 
-/**
- * The shapes and lines of the designer's canvas (web/DESIGN.md, Agent systems). Each kind has a shape of its own: an
- * agent is a circle with the avatar of its profile and its name and pin under it, the orchestrator a larger circle
- * marked with `Network`, a knowledge graph a tile with the graph glyph, the entry a pill, the Curator a dashed square.
- * The lines between them are designer-edge.tsx.
- *
- * A problem the hub found turns the shape's edge red for an error and amber for a warning, with its mark on the shape;
- * a pin older than the profile's latest version offers Upgrade. While a line is dragged, the nodes it may end at show
- * the kind of edge it would make; the others fade. Drawing a proposal of @builder, what it adds is faded with a dashed
- * edge and line, what it drops fainter still, and what it changes is dashed.
- *
- * In Observe mode a node says its state (idle, working, waiting, failed) and its numbers; a working agent's circle
- * turns.
- */
-
-/** A knowledge graph: a hub joined to three nodes, two of which know each other. On Lucide's 24 px grid. */
 export const KnowledgeGraph = createLucideIcon("knowledge-graph", [
   ["circle", { cx: "12", cy: "12", r: "2.5", key: "hub" }],
   ["circle", { cx: "4.5", cy: "6", r: "2", key: "left" }],
@@ -42,7 +26,6 @@ export const KnowledgeGraph = createLucideIcon("knowledge-graph", [
 
 export const KIND_ICONS: Record<NodeKind, LucideIcon> = { entry: MessageCircle, agent: Bot, kg: KnowledgeGraph, curator: MoonStar, orchestrator: Network };
 
-/** The face of the profile an agent or the orchestrator pins. */
 export type NodeFace = Pick<Agent, "name" | "handle" | "color" | "icon_url">;
 
 export type SystemNodeData = {
@@ -50,24 +33,16 @@ export type SystemNodeData = {
   title: string;
   level: "error" | "warning" | null;
   problems: readonly SystemProblem[];
-  /** The latest version of the pinned profile, when it is newer than the pin. */
   newer: number | null;
-  /** The profile was deleted, or is not in the project. */
   missing: boolean;
   selected: boolean;
-  /** While a line is dragged: the kind of edge a drop here makes, "none" for no edge, null when no line is dragged. */
   drop: EdgeKind | "none" | null;
   canChange: boolean;
   onUpgrade: (id: string, version: number) => void;
-  /** The profile behind an agent or the orchestrator, for its avatar; null when it is not known. */
   face?: NodeFace | null;
-  /** A Curator optimizes it. */
   optimized?: boolean;
-  /** Another node or edge has the pointer: this one fades. */
   dimmed?: boolean;
-  /** Observe mode: the state of the node now, its numbers in words, and whether the design lacks it. */
   observed?: { state: NodeState; numbers: string; ghost: boolean };
-  /** What a proposal of @builder does to the node, when the canvas draws one. */
   ghost?: Ghost;
 };
 export type SystemFlowNode = Node<SystemNodeData, "system">;
@@ -76,7 +51,6 @@ const HANDLE =
   "!size-2.5 !rounded-full !border-2 !border-card !bg-neutral-solid hover:!bg-brand opacity-0 transition-opacity duration-fast group-hover/node:opacity-100 group-data-[selected=true]/node:opacity-100";
 const STILL_HANDLE = "!size-px !min-h-0 !min-w-0 !border-0 !bg-transparent opacity-0";
 
-/** The handles a node of `kind` declares, so React Flow draws lines before it has measured the node. */
 export function handlesOf(kind: NodeKind) {
   const { width, height } = NODE_SIZE[kind];
   return [
@@ -92,7 +66,6 @@ const STATE_TONE: Record<NodeState, string> = {
   failed: "bg-danger",
 };
 
-/** The state of a node in Observe mode: a dot in its tone and the word. */
 function NodeStateBadge({ state, className }: { state: NodeState; className?: string }) {
   const t = useTranslations("systems.observe");
   return (
@@ -111,7 +84,6 @@ function NodeStateBadge({ state, className }: { state: NodeState; className?: st
   );
 }
 
-/** The mark of a problem the hub found on the node. */
 function ProblemMark({ level }: { level: "error" | "warning" }) {
   const t = useTranslations("systems.designer");
   return level === "error" ? (
@@ -123,7 +95,6 @@ function ProblemMark({ level }: { level: "error" | "warning" }) {
 
 const BADGE = "absolute grid size-5 place-items-center rounded-full border border-border-strong bg-card";
 
-/** The Curator's mark on a node it optimizes, so its lines need not be drawn to say so. */
 function OptimizedMark({ className }: { className: string }) {
   const t = useTranslations("systems.designer");
   return (
@@ -133,7 +104,6 @@ function OptimizedMark({ className }: { className: string }) {
   );
 }
 
-/** The edge of a shape: its tone by problem or state, the selection ring, and how a drag or a proposal marks it. */
 function shapeLook(data: SystemNodeData): string {
   const { observed, level, selected, drop, ghost = null } = data;
   const tone = observed
@@ -155,7 +125,6 @@ function shapeLook(data: SystemNodeData): string {
   );
 }
 
-/** The profile's pin under an agent's name, or its graph under a graph's, with Upgrade when the pin is behind. */
 function Detail({ data, className }: { data: SystemNodeData; className?: string }) {
   const t = useTranslations("systems.designer");
   const { node, newer, missing, canChange } = data;
@@ -191,7 +160,6 @@ function Detail({ data, className }: { data: SystemNodeData; className?: string 
   );
 }
 
-/** A node's name, then its state (when `withState`) and numbers in Observe mode, or its detail otherwise. */
 function Words({ data, centred, withState }: { data: SystemNodeData; centred: boolean; withState: boolean }) {
   const t = useTranslations("systems.designer");
   const { title, observed, ghost = null } = data;
@@ -214,7 +182,6 @@ function Words({ data, centred, withState }: { data: SystemNodeData; centred: bo
   );
 }
 
-/** An agent or the orchestrator: its avatar in a circle, the name and pin under it (over it for the orchestrator). */
 function RoundShape({ data }: { data: SystemNodeData }) {
   const { node, face, observed, level } = data;
   const Icon = KIND_ICONS[node.kind];
@@ -256,7 +223,6 @@ function RoundShape({ data }: { data: SystemNodeData }) {
   );
 }
 
-/** A knowledge graph: a tile with the graph glyph, its name and the graph it names. */
 function GraphShape({ data }: { data: SystemNodeData }) {
   const { observed, level } = data;
   return (
@@ -275,7 +241,6 @@ function GraphShape({ data }: { data: SystemNodeData }) {
   );
 }
 
-/** The entry: a pill where a person's message comes in. */
 function EntryShape({ data }: { data: SystemNodeData }) {
   const { observed, level } = data;
   return (
@@ -289,7 +254,6 @@ function EntryShape({ data }: { data: SystemNodeData }) {
   );
 }
 
-/** The Curator: a dashed square that watches the system, its name and what it does beside it. */
 function CuratorShape({ data }: { data: SystemNodeData }) {
   const { observed, level } = data;
   return (

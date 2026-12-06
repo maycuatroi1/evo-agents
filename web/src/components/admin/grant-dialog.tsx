@@ -28,7 +28,6 @@ import { GrantConfirm } from "./grant-confirm";
 import { useWriteFailure } from "./notice";
 import { useAdminWrite } from "./use-admin-write";
 
-/** What the dialog opens with: empty, a user (from their page), or one of their grants (to change it). */
 export type GrantPreset = { login?: string; project?: string; role?: Role; maxLevel?: string; lockLogin?: boolean };
 
 type Grant = components["schemas"]["Grant"];
@@ -43,11 +42,6 @@ type Props = {
   onDone: (notice: Notice) => void;
 };
 
-/**
- * Granting a role on a project, in two steps: the form, then a summary to confirm. Nothing is written before the
- * confirmation. While the write runs the dialog cannot be dismissed, and a refusal is shown next to the button that
- * caused it. The form starts afresh each time the dialog opens (its content mounts on open).
- */
 export function GrantDialog({ open, onOpenChange, ...rest }: Props) {
   const write = useAdminWrite((api, input: GrantInput) => putGrant(api, input));
   const pending = write.isPending;
@@ -151,7 +145,7 @@ function GrantSteps({
     if (pending) return;
     let grant: Grant;
     try {
-      grant = await write.mutateAsync({ login: name, project, role, maxLevel }); // resolves once the lists are fresh
+      grant = await write.mutateAsync({ login: name, project, role, maxLevel });
     } catch {
       return; // shown next to the button, from the mutation's state
     }

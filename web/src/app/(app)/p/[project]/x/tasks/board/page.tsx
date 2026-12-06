@@ -23,10 +23,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("board", { project: await projectParam(params) }) };
 }
 
-/**
- * The board of a project that enabled the core plugin tasks; the layout has checked it did. `sprint` names the sprint
- * it shows and `backlog=1` asks for the tasks of no sprint; without either it opens on the active sprint.
- */
 export default async function TasksBoardRoute({ params, searchParams }: Props) {
   const project = await projectParam(params);
   const query = await searchParams;

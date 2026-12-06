@@ -11,7 +11,6 @@ import { cn } from "@/lib/utils";
 
 const hasFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes("Files");
 
-/** Why a file dropped or chosen is not taken: more than one, not an archive the hub reads, or empty. */
 export function refusal(files: File[]): { key: "oneFile" | "notArchive" | "empty"; name: string } | null {
   if (files.length !== 1) return { key: "oneFile", name: "" };
   const [file] = files;
@@ -20,11 +19,6 @@ export function refusal(files: File[]): { key: "oneFile" | "notArchive" | "empty
   return null;
 }
 
-/**
- * The archive to upload: dropped on the frame, or chosen with the button (the file input under it, which the
- * keyboard and screen readers reach as "Archive to upload"). A file the hub does not read is refused here, before any
- * byte is hashed or sent. Once chosen, the frame names the file and its size, and offers another.
- */
 export function ArchiveDrop({
   file,
   onFile,

@@ -16,7 +16,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("personalTitle") };
 }
 
-/** The visitor's personal memories: directories outside every hub project, which only their owner sees. */
 export default async function PersonalMemoriesPage({ searchParams }: Props) {
   const filters = readFilters(recordParams(await searchParams));
   const scope = { kind: "personal" } as const;

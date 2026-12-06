@@ -56,7 +56,6 @@ describe("secret form", () => {
     expect(checks({ name: "-x" }).name).toBe("nameInvalid");
     expect(checks({ name: "a".repeat(65) }).name).toBe("nameInvalid");
     expect(checks({ name: "claude-oauth" }, ["claude-oauth"]).name).toBe("nameTaken");
-    // A replace keeps its name: nothing to check.
     expect(secretProblems(form({ name: "" }), { adding: false, taken: [], now: NOW }).name).toBeUndefined();
   });
 
@@ -119,11 +118,11 @@ describe("secret form", () => {
   it("needs a project, and a value the hub takes", () => {
     expect(checks({ projects: [] }).projects).toBe("projectsRequired");
     expect(checks({ value: "" }).value).toBe("valueRequired");
-    expect(checks({ value: "é".repeat(8193) }).value).toBe("valueTooLong"); // 16386 bytes of UTF-8
+    expect(checks({ value: "é".repeat(8193) }).value).toBe("valueTooLong");
     expect(checks({ value: "a".repeat(16384) }).value).toBeUndefined();
     expect(checks({ value: "a\u0000b" }).value).toBe("valueNul");
     expect(checks({ kind: "git", urlPrefix: "https://gitlab.example.org", value: "one\ntwo" }).value).toBe("valueLines");
-    expect(checks({ value: "-----BEGIN-----\nline\n" }).value).toBeUndefined(); // an env value may span lines
+    expect(checks({ value: "-----BEGIN-----\nline\n" }).value).toBeUndefined();
   });
 
   it("ends a secret at 00:00 UTC of the day chosen, in the future", () => {
@@ -133,7 +132,6 @@ describe("secret form", () => {
     expect(expiresAt("15/09/2027")).toBeUndefined();
     expect(checks({ expires: "2026-10-07" }).expires).toBe("expiresPast");
     expect(checks({ expires: "2026-10-08" }).expires).toBeUndefined();
-    // A day left as the secret had it keeps the secret's own time.
     expect(expiresAt("2027-09-15", { ...SECRET, expires_at: "2027-09-15T13:30:00+00:00" })).toBe("2027-09-15T13:30:00+00:00");
     expect(expiresAt("2027-09-16", { ...SECRET, expires_at: "2027-09-15T13:30:00+00:00" })).toBe("2027-09-16T00:00:00.000Z");
   });

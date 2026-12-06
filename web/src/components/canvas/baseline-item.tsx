@@ -20,17 +20,12 @@ import { LIMITS, utcToday } from "./model";
 
 const DECISION_ICONS = { accepted: Check, rejected: X, deferred: Clock, extended: CalendarPlus, retired: Archive } as const;
 
-/** The day after `day` (YYYY-MM-DD), the earliest new deadline an extension takes. */
 function dayAfter(day: string): string {
   const next = new Date(`${day}T00:00:00Z`);
   next.setUTCDate(next.getUTCDate() + 1);
   return next.toISOString().slice(0, 10);
 }
 
-/**
- * What a reviewer decides of one item: accept, reject or defer a change of status; extend (with a new deadline after
- * today) or retire a test card past its deadline, or defer it. The reason is optional and kept with the rev it writes.
- */
 function DecideForm({ project, slug, number, item }: { project: string; slug: string; number: number; item: CanvasBaselineItem }) {
   const t = useTranslations("canvas.decide");
   const ids = useId();
@@ -110,7 +105,6 @@ function DecideForm({ project, slug, number, item }: { project: string; slug: st
   );
 }
 
-/** What the item asks, in words: from the status in effect to the one asked, or the deadline a test card passed. */
 function Ask({ item }: { item: CanvasBaselineItem }) {
   const t = useTranslations("canvas.item");
   const format = useFormatter();
@@ -129,7 +123,6 @@ function Ask({ item }: { item: CanvasBaselineItem }) {
   );
 }
 
-/** The decision made on an item: what, by whom, when, why, and the new deadline an extension gave. */
 function Decided({ item }: { item: CanvasBaselineItem }) {
   const t = useTranslations("canvas.item");
   const tDecision = useTranslations("canvas.decision");
@@ -146,10 +139,6 @@ function Decided({ item }: { item: CanvasBaselineItem }) {
   );
 }
 
-/**
- * One item of a baseline: the claim and what the item asks of it, the claim's evidence as it is now (each piece's kind,
- * direction and whether it is real), who may not decide it, then the decision made or the reviewer's form.
- */
 export function BaselineItem({ project, slug, number, item, open, viewer }: { project: string; slug: string; number: number; item: CanvasBaselineItem; open: boolean; viewer: string | null }) {
   const t = useTranslations("canvas.item");
   const tKind = useTranslations("canvas.itemKind");

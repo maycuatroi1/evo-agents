@@ -21,7 +21,6 @@ import { decisionHref, taskHref } from "./links";
 
 type WaitKind = TaskBlocker["waiting_kind"];
 
-/** Who or what a blocker waits on: a member by login, another task as a link to its page, or the words given. */
 function Waiting({ project, blocker }: { project: string; blocker: TaskBlocker }) {
   const t = useTranslations("tasks.blockers");
   if (blocker.waiting_kind === "task") {
@@ -195,10 +194,6 @@ function AddBlocker({ project, task, people }: { project: string; task: TaskDeta
   );
 }
 
-/**
- * What a task waits on: every open blocker with who or what it waits on, why and since when. A blocker from an open
- * decision links to the decision and ends when it is answered; a writer clears the ones set by hand and adds one.
- */
 export function TaskBlockers({ project, task, people, writer }: { project: string; task: TaskDetail; people: readonly TaskPerson[]; writer: boolean }) {
   const t = useTranslations("tasks.blockers");
   const titleId = useId();

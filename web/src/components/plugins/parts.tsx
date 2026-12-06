@@ -19,12 +19,6 @@ import { type StatusLook, StatusPill, type StatusPillProps } from "@/components/
 import type { Plugin, PluginPermission, ProjectPlugin } from "@/lib/plugin-queries";
 import { cn } from "@/lib/utils";
 
-/**
- * The small parts the plugin pages share (web/DESIGN.md, Plugins): the tier as a tag, the state in the store and in a
- * project as a pill (its looks live here, as `change-badge.tsx` keeps a proposal's change), an upgrade waiting, and
- * the list of permissions with what each lets the plugin do.
- */
-
 type StoreState = Plugin["state"];
 type ProjectState = "enabled" | "notEnabled" | "disabled";
 
@@ -47,7 +41,6 @@ export function StoreStateBadge({ state, ...props }: StatusPillProps & { state: 
   );
 }
 
-/** Where a plugin stands in a project: enabled there, not enabled, or turned off on the hub, which wins. */
 export function projectState(plugin: ProjectPlugin): ProjectState {
   if (plugin.state === "disabled") return "disabled";
   return plugin.enabled ? "enabled" : "notEnabled";
@@ -67,7 +60,6 @@ export function ProjectStateBadge({ plugin, ...props }: StatusPillProps & { plug
   );
 }
 
-/** The tier as a tag, what it means as its tooltip and, for screen readers, in words. */
 export function TierTag({ tier }: { tier: Plugin["tier"] }) {
   const t = useTranslations("plugins.tier");
   const Icon = tier === "core" ? Cpu : Box;
@@ -81,7 +73,6 @@ export function TierTag({ tier }: { tier: Plugin["tier"] }) {
   );
 }
 
-/** The newest version above the installed one that runs on this hub, as an attention tag. */
 export function UpgradeTag({ version }: { version: string }) {
   const t = useTranslations("plugins");
   return (
@@ -92,7 +83,6 @@ export function UpgradeTag({ version }: { version: string }) {
   );
 }
 
-/** A core plugin of the hub's image: installed, upgraded and removed with the image, never through the store. */
 export function ImageTag() {
   const t = useTranslations("plugins");
   return (
@@ -103,7 +93,6 @@ export function ImageTag() {
   );
 }
 
-/** A page's frame is a sandbox: said beside its title, what it means as its tooltip and in words. */
 export function SandboxTag() {
   const t = useTranslations("plugins.page");
   return (
@@ -115,7 +104,6 @@ export function SandboxTag() {
   );
 }
 
-/** The permissions a plugin may ask for (evo_agents.plugins.manifest.PERMISSIONS), whose words the web has. */
 export const PERMISSION_CODES = [
   "runs:read",
   "runs:dispatch",
@@ -131,11 +119,6 @@ function isPermissionCode(name: string): name is PermissionCode {
   return (PERMISSION_CODES as readonly string[]).includes(name);
 }
 
-/**
- * What a plugin asks for: each permission's code and what it lets the plugin do in the project, in the viewer's
- * language (the hub's words for a code this web does not know). `pending` marks those an upgrade added that the
- * project has not granted yet.
- */
 export function PermissionList({
   permissions,
   pending = [],

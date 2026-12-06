@@ -14,15 +14,6 @@ import { cn } from "@/lib/utils";
 import { sessionTurnsQuery, turnsInOrder, turnText } from "./chat-session";
 import { type Run, runHref } from "./queries";
 
-/**
- * The turns of a chat session (`chat-session.ts`) where the pages show them: the disclosure of a session's row on the
- * Runs page and the turns it opens, and the head of a turn's own page, with its session's title and the other turns.
- */
-
-/**
- * The turns of the session of `run` (one of them), oldest first, read again while one is active, and at once when the
- * run says the session has more than the list holds (a turn queued since).
- */
 function useSessionTurns(run: Run, enabled = true) {
   const session = run.session_run_id ?? run.id;
   const query = useQuery({ ...sessionTurnsQuery(browserApi, run.project, session), enabled });
@@ -34,7 +25,6 @@ function useSessionTurns(run: Run, enabled = true) {
   return { ...query, turns: data ? turnsInOrder(data.runs) : [] };
 }
 
-/** The disclosure of a session's row: "3 turns", its chevron turned down and the chip pressed while the turns show. */
 export function TurnsToggle({ run, open, controls, onToggle }: { run: Run; open: boolean; controls: string; onToggle: () => void }) {
   const t = useTranslations("runs.session");
   return (
@@ -54,7 +44,6 @@ export function TurnsToggle({ run, open, controls, onToggle }: { run: Run; open:
   );
 }
 
-/** One turn in a session's list: "Turn 2", what its message said as the link to its page, its state, number and start. */
 function TurnRow({ turn, session }: { turn: Run; session: Run }) {
   const t = useTranslations("runs.session");
   const format = useFormatter();
@@ -63,7 +52,6 @@ function TurnRow({ turn, session }: { turn: Run; session: Run }) {
   return (
     <li className="flex min-h-9 min-w-0 items-center gap-3 pl-3" data-testid="session-turn" data-turn={turn.session_turn ?? undefined} data-turn-run-id={turn.id}>
       <span className="w-14 shrink-0 text-xs text-fg-subtle tabular-nums">{t("turn", { turn: turn.session_turn ?? 1 })}</span>
-      {/* The link fills the line's height, so the whole line of words is the target. */}
       <Link
         href={runHref(turn.project, turn.id)}
         className={cn(NAME_LINK, "flex min-w-0 flex-1 items-center self-stretch rounded-xs text-[13px] leading-5")}
@@ -81,11 +69,6 @@ function TurnRow({ turn, session }: { turn: Run; session: Run }) {
   );
 }
 
-/**
- * The turns a session's row opened on the Runs page, oldest first, the conversation as it went, along a hairline under
- * the row; while they are read, as many grey lines as there are turns (four at most); when they cannot be, why, and
- * Try again.
- */
 export function SessionTurns({ run, id }: { run: Run; id: string }) {
   const t = useTranslations("runs.session");
   const { turns, data, isPending, isError, refetch } = useSessionTurns(run);
@@ -124,7 +107,6 @@ export function SessionTurns({ run, id }: { run: Run; id: string }) {
   );
 }
 
-/** A link to one turn of the session on a turn's page: its number, this one pressed; its words in its name and tooltip. */
 function TurnChip({ turn, run }: { turn: Run; run: Run }) {
   const t = useTranslations("runs.session");
   const current = turn.id === run.id;
@@ -150,11 +132,6 @@ function TurnChip({ turn, run }: { turn: Run; run: Run }) {
   );
 }
 
-/**
- * The head of a chat turn's page, over its one line: the session's title; and when the session has more than this
- * turn, "Turn 2 of 3", what this turn's message said when it is not the first, and a link to each turn by its number.
- * Under 768 px the title and the turn's words take two lines each at most, the words under the links of 44 px.
- */
 export function ChatSessionHead({ run }: { run: Run }) {
   const t = useTranslations("runs.session");
   const count = run.session_turns ?? 1;

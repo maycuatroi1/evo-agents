@@ -39,10 +39,6 @@ import { useAdminWrite } from "./use-admin-write";
 
 type Props = { open: boolean; onOpenChange: (open: boolean) => void; projects: Project[] };
 
-/**
- * Making an invite link: what it gives, how long it stays open and, if one login alone may accept it, which. The
- * answer's link is shown once, to copy; closing the dialog drops it, since the hub keeps only its hash.
- */
 export function InviteDialog({ open, onOpenChange, projects }: Props) {
   const write = useAdminWrite((api, input: InviteInput) => createInvite(api, input));
   const pending = write.isPending;

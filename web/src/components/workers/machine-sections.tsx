@@ -16,10 +16,8 @@ import { KNOWN_RUNTIMES } from "./model";
 import { workerHref } from "./queries";
 import { nightlyCommit, shortCommit } from "./self-update";
 
-/** How many workers the machine page's table lists before "Show all N workers". */
 export const PAGE_WORKERS = 10;
 
-/** Runtimes and logins: per runtime, how many of its workers are signed in, on the hub's lease, signed out or unknown. */
 export function Logins({ machine }: { machine: MachineDetail }) {
   const t = useTranslations("workers.machine.logins");
   const rows = loginRows(machine.logins);
@@ -60,7 +58,6 @@ export function Logins({ machine }: { machine: MachineDetail }) {
   );
 }
 
-/** Daemons: each version its workers run, with its commit, whether that is nightly, and how many workers run it. */
 export function Daemons({ machine }: { machine: MachineDetail }) {
   const t = useTranslations("workers.machine.daemons");
   const nightly = machine.workers.map((worker) => nightlyCommit(worker)).find((commit) => commit !== null) ?? null;
@@ -103,7 +100,6 @@ export function Daemons({ machine }: { machine: MachineDetail }) {
 const HEAD = "h-8 bg-surface-sunken px-3 text-xs font-medium text-muted-foreground first:pl-4 last:pr-4";
 const CELL = "h-10 px-3 py-1.5 text-muted-foreground first:pl-4 last:pr-4";
 
-/** Workers on this machine: those holding runs first, the first PAGE_WORKERS of them, then a link to all of them. */
 export function MachineWorkerTable({ machine }: { machine: MachineDetail }) {
   const t = useTranslations("workers.machine.workers");
   const tWorkers = useTranslations("workers");

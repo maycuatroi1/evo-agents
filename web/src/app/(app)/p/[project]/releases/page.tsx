@@ -17,10 +17,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("metaTitle", { project: decodeURIComponent((await params).project) }) };
 }
 
-/**
- * A project's daily release, for any member with a grant on it: its schedule, its checks, the cycle open now and the
- * cycles that ended, read on the server so the page renders complete; the browser keeps them current.
- */
 export default async function ProjectReleasesPage({ params }: Props) {
   const project = decodeURIComponent((await params).project);
   const t = await getTranslations("states");

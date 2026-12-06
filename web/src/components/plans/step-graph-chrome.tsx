@@ -15,15 +15,9 @@ import { cn } from "@/lib/utils";
 import { stepLook, useStepStatusText } from "./status";
 import { LineSample } from "./step-graph-parts";
 
-/**
- * The Graph view's bar above the canvas: the legend and the zoom buttons, kept out of the canvas so no step sits under
- * them. Fit shows the whole plan, never past zoom 1 (FIT of lib/plan-graph/viewport.ts).
- */
-
 const reducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Moves of the canvas take this long, or no time at all under prefers-reduced-motion. */
 export const motion = (duration: number) => ({ duration: reducedMotion() ? 0 : duration });
 
 export function Legend({ graph, children }: { graph: PlanGraph; children?: ReactNode }) {

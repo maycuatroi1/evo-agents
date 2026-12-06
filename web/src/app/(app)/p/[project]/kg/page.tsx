@@ -24,13 +24,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `${t("title")}: ${decodeURIComponent((await params).project)}` };
 }
 
-/**
- * /p/{project}/kg?cluster=&node=&q=&kind=&view=&graph=: the explorer, with the builds, the graph's summary and the search the
- * URL names prefetched with the visitor's cookie; the clusters, a cluster and a neighbourhood are read in the browser,
- * so the page shows before the graph is drawn. A URL that names no view, scope or search also prefetches the entity
- * graph, which picks the view it opens on (./kg-explorer.tsx). The builds' filter lived here before the builds had a
- * page of their own: `?builds=` goes there.
- */
 export default async function KgPage({ params, searchParams }: Props) {
   const project = decodeURIComponent((await params).project);
   if (!PROJECT_NAME.test(project)) notFound();

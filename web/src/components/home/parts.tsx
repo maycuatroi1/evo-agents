@@ -8,9 +8,6 @@ import { countText } from "@/components/shell/nav";
 import { Ago } from "@/components/workers/ago";
 import { cn } from "@/lib/utils";
 
-/** The pieces every card of Home is made of (web/DESIGN.md, Home): the card and its head, a row, a count, a time. */
-
-/** A count drawn as a round pill in its tone; its words are said by the caller. */
 export function CountPill({ value, tone, testId }: { value: number; tone: "attention" | "running" | "neutral"; testId?: string }) {
   return (
     <span
@@ -28,7 +25,6 @@ export function CountPill({ value, tone, testId }: { value: number; tone: "atten
   );
 }
 
-/** The kit's card with a head: a 48 px head (the h2, its count, a link on the right) above the card's rows. */
 export function HomeCard({
   title,
   count,
@@ -42,7 +38,6 @@ export function HomeCard({
   action?: ReactNode;
   children: ReactNode;
   testId: string;
-  /** The card's anchor, for a link to it from another page. */
   id?: string;
 }) {
   const headingId = useId();
@@ -67,11 +62,6 @@ export function HomeCard({
 
 export const CARD_LINK = "rounded-xs text-[13px] font-medium text-brand underline-offset-4 hover:text-brand-hover hover:underline max-md:py-3";
 
-/**
- * One row of a card's list (the kit's `eh-li`): a 20 px mark centred on the title and its facts, the title over one
- * line of facts, and what ends the row on the right. In a card narrower than 576 px (a phone, or the column beside Fleet
- * at 1024 px) the end moves under the facts, so the title keeps the width; the mark stays centred on the text.
- */
 export function Row({ mark, title, sub, end, testId, data }: { mark: ReactNode; title: ReactNode; sub: ReactNode; end?: ReactNode; testId: string; data?: Record<string, string | number> }) {
   return (
     <li
@@ -93,7 +83,6 @@ export function Row({ mark, title, sub, end, testId, data }: { mark: ReactNode; 
   );
 }
 
-/** "12 min", "1 h 5 min" or "under 1 min", as the runs pages say a duration. */
 export function useDuration() {
   const t = useTranslations("runs.duration");
   return (ms: number) => {
@@ -103,7 +92,6 @@ export function useDuration() {
   };
 }
 
-/** The pulsing dot of an agent at work: the only one in its row. */
 export function LiveDot() {
   return (
     <span className="relative inline-flex size-2 rounded-full bg-running" aria-hidden="true">

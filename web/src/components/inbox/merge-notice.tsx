@@ -115,7 +115,6 @@ function ReleaseAction({ project, queueId, view, done }: { project: string; queu
   );
 }
 
-/** A confirmed write of the notice: the revert of a suspect, or the reset of a breaker. */
 function Confirmed({
   label,
   icon: Icon,
@@ -245,11 +244,6 @@ function ResumeAction({ project, repo, view, done }: { project: string; repo: st
   );
 }
 
-/**
- * The answer a notice of the merge queue asks of an admin, in the notice itself: the merge queue page's link, and
- * OK or Faulty, Approve release, Revert one of the suspects or Reset breaker. The project's queue tells whether the
- * question is still open; once it is answered, here or elsewhere, the notice says so instead of offering the buttons.
- */
 export function MergeNoticeActions({ notification, onRead }: { notification: Notification; onRead: (id: number) => void }) {
   const t = useTranslations("inbox.merge");
   const ask = mergeAsk(notification);

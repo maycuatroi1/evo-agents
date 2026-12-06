@@ -6,13 +6,6 @@ import { expect, isDeployed, test } from "./support/fixtures";
 import { uniqueName } from "./support/hub";
 import { open } from "./support/plans";
 
-/**
- * The Curator's History, Graph health and Runtime pages against the real API, once the night's figures are counted
- * (e2e/support/curator.ts plays the hub's job and the worker on duty): each opens from the Curator's tabs, names itself
- * in the trail, and shows what the stack holds of the project, the empty or hidden state where it holds nothing (no
- * graph on the stack's hub, a new project's transcripts); the history's search keeps its words in the URL and says
- * when nothing matches; the charter form keeps the replays and the history run as written. axe checks each page.
- */
 test.skip(isDeployed, "writes charters and plays the night's worker through the local stack");
 
 function main(page: Page) {
@@ -48,7 +41,6 @@ test("the History page says how far the hub holds the history, and searches it",
   await expect(main(page).getByTestId("history-search-idle")).toBeVisible();
   await expect(field).toHaveValue("");
 
-  // The sessions' filters live in the URL too, and a filter nothing matches offers to clear it.
   await main(page).getByTestId("history-sessions-outcome").selectOption("abandoned");
   await expect(page).toHaveURL(/[?&]outcome=abandoned/);
 });
@@ -62,8 +54,6 @@ test("the Graph health and Runtime pages open from the Curator's tabs", async ({
   await main(page).getByTestId("curator-tab-graph").click();
   await expect(page).toHaveURL(new RegExp(`/p/${project}/curator/graph$`));
   await expect(main(page).getByTestId("graph-page")).toBeVisible();
-  // The stack's hub builds no graph of this project: the page says what it measures, or that its label is not the
-  // visitor's to read.
   await expect(main(page).getByTestId("graph-empty").or(main(page).getByTestId("graph-hidden"))).toBeVisible();
   await expectNoSeriousViolations(page, "the graph's health");
 

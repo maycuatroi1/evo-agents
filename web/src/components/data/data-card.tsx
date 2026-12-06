@@ -6,23 +6,14 @@ import { cn } from "@/lib/utils";
 
 const InCard = createContext(false);
 
-/**
- * Whether a table, a state or a skeleton renders inside a `DataCard`, which draws the frame: they then draw none of
- * their own, so a list is one card and never a card inside a card.
- */
 export function useInCard(): boolean {
   return useContext(InCard);
 }
 
-/** Content framed by something else, such as a sheet: the tables, states and skeletons inside draw no frame. */
 export function InFrame({ children }: { children: ReactNode }) {
   return <InCard.Provider value>{children}</InCard.Provider>;
 }
 
-/**
- * The card a list lives in (the kit's DataTable): the toolbar on top, then the table, or the empty, no-results or
- * loading state in its place, then an optional footer such as the pager. A footer that renders nothing takes no room.
- */
 export function DataCard({
   toolbar,
   footer,
@@ -34,7 +25,6 @@ export function DataCard({
   toolbar?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
-  /** The rows shown are the previous page's while the next one loads. */
   busy?: boolean;
   className?: string;
   testId?: string;
@@ -55,19 +45,12 @@ export function DataCard({
   );
 }
 
-/**
- * The toolbar at the top of a list's card: the search, the filter chips with their counts, then the number of
- * results on the right, said again in a polite live region when it changes. It is the list's search landmark. Under
- * 768 px it keeps to one row, the search beside the "Filters (n)" button (`ToolbarFilters`), and the number of results
- * moves to a line of its own under them.
- */
 export function DataToolbar({
   label,
   children,
   count,
   countTestId,
 }: {
-  /** The landmark's name: what the list is ("Runs of project evo-agents"). */
   label: string;
   children: ReactNode;
   count?: ReactNode;

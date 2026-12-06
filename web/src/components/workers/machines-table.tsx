@@ -19,10 +19,8 @@ import { type Machine, machineHref, type Worker } from "./queries";
 
 const HEAD = "h-9 bg-surface-sunken px-3 text-xs font-medium text-muted-foreground first:pl-4 last:pr-4";
 const CELL = "h-14 px-3 py-2 align-middle text-muted-foreground first:pl-4 last:pr-4";
-/** A meter's cell: its caption goes under the figure when the column is narrow. */
 const METER_CELL = cn(CELL, "whitespace-normal");
 
-/** What a row says instead of its meters: how old its figures are, or that its daemons send none. */
 function NoFigures({ machine }: { machine: Machine }) {
   const t = useTranslations("workers.machines");
   const format = useFormatter();
@@ -110,7 +108,6 @@ function MachineRow({ machine, workers, open, onToggle }: { machine: Machine; wo
       {open ? (
         <TableRow className="hover:bg-transparent">
           <TableCell colSpan={8} className="bg-background px-3 pt-0 pb-3 pl-14 whitespace-normal">
-            {/* Sized by the row's columns, not by the inner table, which scrolls on its own when wider. */}
             <div className="w-0 min-w-full">
               <MachineWorkers machine={machine} workers={workers} />
             </div>
@@ -121,7 +118,6 @@ function MachineRow({ machine, workers, open, onToggle }: { machine: Machine; wo
   );
 }
 
-/** A machine as a phone lists it: its name and pills, one line of counts, and three small meters. */
 function MachineItem({ machine }: { machine: Machine }) {
   const t = useTranslations("workers.machines");
   const report = machineReport(machine);
@@ -161,10 +157,6 @@ function MachineItem({ machine }: { machine: Machine }) {
   );
 }
 
-/**
- * The Machines view's table (web/DESIGN.md, Machines view): one row per machine, those that need a person first as
- * the hub orders them, each opening to the workers on it. Under 768 px, a list of machines with three small meters.
- */
 export function MachinesTable({ machines, groups }: { machines: Machine[]; groups: Map<string, Worker[]> }) {
   const t = useTranslations("workers.machines");
   const phone = useIsMobile();

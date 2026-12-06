@@ -9,12 +9,6 @@ import { OtherStatusBadge, type StatusLook, StatusPill, type StatusPillProps } f
 
 export type ClaimStatus = components["schemas"]["CanvasClaim"]["status"];
 
-/**
- * A claim's status, as the canvas pages and a problem's page show it, rather than in `STATUS_LOOKS` (web/DESIGN.md,
- * components/canvas): an assumption is neutral, testing is being checked (violet), a validated claim is green, an
- * invalidated one red, a retired one an outline. Amber is kept for what needs a person: a baseline that waits for
- * review, a test card past its deadline.
- */
 export const CLAIM_STATUS_LOOKS = {
   assumption: { tone: "neutral", icon: CircleDashed },
   testing: { tone: "review", icon: FlaskConical },
@@ -32,7 +26,6 @@ export function ClaimStatusBadge({ status, ...props }: StatusPillProps & { statu
   return <StatusPill look={CLAIM_STATUS_LOOKS[status]} label={t(status)} data-status={status} data-testid="claim-status" {...props} />;
 }
 
-/** A claim's status as the hub wrote it: its pill, or the text as written for a status the web does not know yet. */
 export function AnyClaimStatusBadge({ status, ...props }: StatusPillProps & { status: string }) {
   return isClaimStatus(status) ? <ClaimStatusBadge status={status} {...props} /> : <OtherStatusBadge raw={status} data-testid="claim-status" {...props} />;
 }

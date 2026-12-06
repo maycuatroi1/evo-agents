@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { screen, within } from "@testing-library/react";
 import type { Route } from "next";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -29,7 +28,6 @@ function columns() {
   ]);
 }
 
-/** A phone's 375 px screen, or a laptop's, as `useIsMobile` reads it. */
 function screenWidth(phone: boolean) {
   vi.stubGlobal(
     "matchMedia",
@@ -71,19 +69,15 @@ describe("DataTable under 768 px", () => {
     expect(frame).toHaveAttribute("data-layout", "list");
     const list = within(frame).getByRole("list", { name: "Runs" });
     const items = within(list).getAllByRole("listitem");
-    // The table's order: sorted by run, #4 first.
     expect(items.map((item) => item.getAttribute("data-run-id"))).toEqual(["4", "7"]);
 
     const link = within(items[0]).getByRole("link", { name: "Claude Code, take over rồi hand back" });
     expect(link).toHaveAttribute("href", "/runs/4");
-    // The link's target covers the row, a touch target of at least 60 px.
     expect(link.className).toContain("after:absolute");
     expect(items[0].className).toContain("min-h-[60px]");
-    // The state and the meta line describe the link; a failure is in danger.
     const described = (link.getAttribute("aria-describedby") ?? "").split(" ").map((id) => document.getElementById(id));
     expect(described.map((node) => node?.textContent)).toEqual(["Failed", "The agent did not write result.json"]);
     expect(described[1]).toHaveClass("text-danger", "truncate");
-    // Other buttons in the row sit above the link's cover.
     expect(within(items[0]).getByRole("button", { name: "Rerun 4" })).toBeInTheDocument();
     expect(items[0].className).toContain("[&_:is(a,button):not([data-row-link])]:relative");
   });

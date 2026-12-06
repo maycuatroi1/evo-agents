@@ -33,13 +33,6 @@ import { type AnswerAccess, answerAccess, answerBody, answerProblem, mayBeRule, 
 import { type Decision, MAX_ANSWER_BYTES } from "./queries";
 import { WaitCard } from "./wait-card";
 
-/**
- * The kit's DecisionCard (web/DESIGN.md, components/inbox): an agent's question to the owner of its plan run, the
- * context it gave, the options with the agent's pick chosen, and one answer that lets the agent go on. The same card
- * sits in the Inbox's sheet, in the sheet Home opens, in the side column of a plan run's page and in an author run's Chat.
- */
-
-/** A link in the card's head: text colour with a quiet underline, cobalt under the pointer. */
 const HEAD_LINK =
   "rounded-xs font-medium text-foreground underline decoration-foreground/30 underline-offset-2 hover:text-brand hover:decoration-current";
 const LINK = "text-brand underline-offset-4 hover:text-brand-hover hover:underline";
@@ -53,10 +46,6 @@ function useShortDuration() {
   };
 }
 
-/**
- * "asked 6 minutes ago, parks in 23 h 54 min", or "parked 3 hours ago" once the run has parked; and, once the person
- * asked chose an option that keeps it open, when they said not yet.
- */
 export function AskedTiming({ decision, parksAt, className = "ml-auto" }: { decision: Decision; parksAt: string | null; className?: string }) {
   const t = useTranslations("inbox.decision");
   const duration = useShortDuration();
@@ -84,10 +73,6 @@ export function AskedTiming({ decision, parksAt, className = "ml-auto" }: { deci
   );
 }
 
-/**
- * Where a decision comes from: the project, then its plan and step; or, for an author run's (it has no plan), the run's
- * title, which says what the run is about. Nothing links to a plan the decision does not have.
- */
 export function DecisionWhere({ decision, link, className }: { decision: Decision; link: string; className?: string }) {
   const t = useTranslations("inbox.decision");
   const title = useDecisionRunTitle(decision);
@@ -116,11 +101,6 @@ export function DecisionWhere({ decision, link, className }: { decision: Decisio
   );
 }
 
-/**
- * The card's head: the decision's state as the kit's pill (Waiting for you, for the run's owner), its category, where
- * it comes from (the run, the project, plan and step, or an author run's title; on the run's own page only the step), and when it was asked and
- * when the run parks, or who answered and when. Amber while it waits for a person, sunken once it is closed.
- */
 function DecisionHead({ decision, where, access, parksAt }: { decision: Decision; where: "inbox" | "run"; access: AnswerAccess; parksAt: string | null }) {
   const t = useTranslations("inbox.decision");
   const open = decision.state === "open";
@@ -162,11 +142,6 @@ function DecisionHead({ decision, where, access, parksAt }: { decision: Decision
   );
 }
 
-/**
- * The agent's context, Markdown rendered without raw HTML or images (the memories' `SafeMarkdown`), folded after four
- * lines with a button for the rest. Focus moving into the folded part (a link, a code block) unfolds it. On the phone's
- * screen (`screen`) it reads at 15 px.
- */
 export function FoldedContext({ text, screen = false }: { text: string; screen?: boolean }) {
   return (
     <ContextFold text={text} screen={screen}>
@@ -177,7 +152,6 @@ export function FoldedContext({ text, screen = false }: { text: string; screen?:
   );
 }
 
-/** Who answered is in the head; here the option chosen or a free answer, the channel, their words, delivery and the run that took it. */
 export function AnswerSummary({ decision }: { decision: Decision }) {
   const t = useTranslations("inbox.decision");
   const option = chosenOption(decision);
@@ -216,14 +190,6 @@ export function AnswerSummary({ decision }: { decision: Decision }) {
   );
 }
 
-/**
- * The owner's answer, as state a layout renders: the options with the agent's pick chosen, so one click on Send answer
- * (or Cmd or Ctrl with Enter anywhere in the form) answers with it; Clear the choice leaves words alone as the answer.
- * Nothing chosen or written, or words over 4 KiB of UTF-8, is refused beside the field. What the hub says is a toast:
- * the answer sent, with a link to the run that takes it, or why the hub refused it, which stays until dismissed; after a
- * 409 the decision is shown as the hub holds it; a credential request's value goes its own way (`useCredentialAnswer`).
- * The card (`AnswerForm`) and the phone's screen lay it out.
- */
 export function useAnswerForm(
   decision: Decision,
   { onAnswered, onConflict }: { onAnswered?: (decision: Decision) => void; onConflict?: (decision: Decision) => void } = {},
@@ -253,7 +219,6 @@ export function useAnswerForm(
     if (answer.isPending || credential.pending) return;
     const found = answerProblem(option, text, isHubDecision(decision), optionWaits(decision, option));
     setProblem(found);
-    // Focus goes where the answer needs work: the first option, or the field (`AnswerFields` gives them these ids).
     if (found === "empty" || found === "option") return document.getElementById(`${ids}-options`)?.querySelector<HTMLInputElement>("input")?.focus();
     if (found === "long" || found === "waits") return document.getElementById(`${ids}-text`)?.focus();
     if (credential.blocks(option, text) || credential.send(option, text)) return;
@@ -300,7 +265,6 @@ export function useAnswerForm(
   };
 }
 
-/** The card's answer form (`AnswerFormView`), with the state `useAnswerForm` keeps for it. */
 function AnswerForm({
   decision,
   flush,
@@ -318,16 +282,6 @@ function AnswerForm({
   return <AnswerFormView form={form} flush={flush} onTakeOver={onTakeOver} />;
 }
 
-/**
- * One decision as the kit's DecisionCard. While it is open: the head on `attention-soft`, the question, the agent's
- * context folded after four lines, why it recommends its option, how to undo the act and its evidence, then for the
- * run's owner the answer form, and for anyone else the options and why they cannot answer. Once answered: one compact block, the head sunken with who answered and when, the question quiet
- * and the answer under it; expired or cancelled, the same with what happened.
- *
- * `where` inbox (the sheet of the Inbox and of Home) names the run, project, plan and step in the head and makes the
- * question an h2; `where` run (a plan run's own page) names only the step and makes it an h3 under the page's section.
- * `flush` drops the card's own edge, for a sheet that is the card, and keeps the form's footer in view at its foot.
- */
 export function DecisionCard({
   decision,
   where,
@@ -344,15 +298,11 @@ export function DecisionCard({
   where: "inbox" | "run";
   headingRef?: Ref<HTMLHeadingElement>;
   flush?: boolean;
-  /** When the run parks, if the caller holds it already (the Home's overview); read from the overview otherwise. */
   parksAt?: string | null;
-  /** When the run parked, for a wait's timeline (the run's page knows it). */
   parkedAt?: string | null;
   onAnswered?: (decision: Decision) => void;
   onConflict?: (decision: Decision) => void;
-  /** On the run's own page: show its Terminal tab, rather than going to the page. */
   onTakeOver?: () => void;
-  /** Under an agent's message in a chat thread: a wait's stop option reads Cancel wait. */
   inThread?: boolean;
 }) {
   const ids = useId();
@@ -361,7 +311,6 @@ export function DecisionCard({
   const parksAt = useParksAt(decision, knownParksAt);
   const level: HeadingLevel = where === "inbox" ? 2 : 3;
   const open = decision.state === "open";
-  // A wait asks nobody anything: its panel says what it waits for instead (web/DESIGN.md, The wait panel).
   if (isWait(decision)) {
     return <WaitCard decision={decision} where={where} headingRef={headingRef} flush={flush} parkedAt={parkedAt ?? null} inThread={inThread} onAnswered={onAnswered} onConflict={onConflict} />;
   }

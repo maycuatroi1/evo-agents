@@ -17,13 +17,8 @@ import { ProviderMark } from "./provider-mark";
 import { CATALOG_FILTERS, type CatalogFilter, catalogMatches, filterCounts, hostOf } from "./provider-model";
 import { type CatalogProvider, catalogQuery } from "./provider-queries";
 
-/** How many entries the catalog draws at first, and how many more each Show more adds. */
 const PAGE = 24;
 
-/**
- * The catalog of Add provider: a search by name and id, a filter by group with how many each holds, then the entries
- * as buttons, a page at a time. Claude signs in on a worker; any other entry opens the provider form.
- */
 export function ProviderCatalog({ onPick }: { onPick: (entry: CatalogProvider) => void }) {
   const t = useTranslations("accounts.provider.catalog");
   const catalog = useQuery(catalogQuery(browserApi));

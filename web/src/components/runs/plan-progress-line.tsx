@@ -4,7 +4,6 @@ import { cn } from "@/lib/utils";
 
 import type { Run } from "./queries";
 
-/** A plan run's progress: a bar of how much of its plan is done, then the step it is at, with that step's status. */
 export function PlanProgressLine({ run }: { run: Run }) {
   const t = useTranslations("runs.progress");
   const progress = run.plan_progress;

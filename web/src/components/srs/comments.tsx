@@ -24,7 +24,6 @@ import type { Thread } from "./model";
 
 export const MAX_COMMENT_CHARS = 20_000; // evo_agents.hub.tables.areas.srs.MAX_COMMENT_CHARS
 
-/** A box that writes a comment: on the document, a version, an item, or as an answer to a thread. */
 export function CommentForm({
   project,
   slug,
@@ -102,10 +101,6 @@ function Message({ project, comment }: { project: string; comment: SrsComment })
   );
 }
 
-/**
- * A thread: what it is about (an item's code, a version), whether it is open or who resolved it, its messages oldest
- * first, then for a writer an answer box and Resolve while it is open.
- */
 export function ThreadView({ project, slug, thread, writer }: { project: string; slug: string; thread: Thread; writer: boolean }) {
   const t = useTranslations("srs.comments");
   const failure = useWriteFailure();

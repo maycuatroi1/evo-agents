@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -99,7 +98,6 @@ describe("RerunDialog", () => {
     const select = within(dialog).getByTestId("dispatch-account-select") as HTMLSelectElement;
     await waitFor(() => expect(within(select).getAllByRole("option")).toHaveLength(5));
     const options = within(select).getAllByRole("option") as HTMLOptionElement[];
-    // keep, the rules, then the accounts bound to the project by name; a paused one cannot be picked
     expect(options.map((option) => option.value)).toEqual(["=keep", "", "claude-a", "claude-b", "claude-c"]);
     expect(options[2]).toBeDisabled();
     expect(options[4].textContent).toContain("lab-ws-01");

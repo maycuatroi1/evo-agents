@@ -6,12 +6,6 @@ import { csrfHeaders } from "@/lib/api/csrf";
 import type { components } from "@/lib/api/schema";
 import type { ApiSource } from "@/lib/queries";
 
-/**
- * What the Org page reads and writes (plan org-chart, docs/org-chart.md): the whole chart of GET /v1/org, each member's
- * runs at work over the projects the viewer holds a grant on (GET /v1/org/runs), and for a hub admin the people of the
- * hub with their grants (GET /v1/admin/users), for the Unplaced list. Every write is one route under /v1/org; the hub
- * decides who may make it (`evo_agents.hub.org`) and answers 403 naming why.
- */
 type Schemas = components["schemas"];
 export type OrgChart = Schemas["OrgChartView"];
 export type OrgUnit = Schemas["OrgUnitView"];
@@ -31,12 +25,9 @@ export type HeldStop = Schemas["HeldStop"];
 export type StopSet = Schemas["StopSet"];
 export type StopPreview = Schemas["StopPreview"];
 
-/** `org.LEVELS`, the lowest first. */
 export const LEVELS = ["A0", "A1", "A2", "A3", "A4", "A5"] as const satisfies readonly Level[];
 export const ROLES = ["lead", "member", "intern", "agent"] as const satisfies readonly SeatRole[];
-/** `org.SLUG_PATTERN`. */
 export const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/;
-/** `org_models.LOGIN_PATTERN` and `HANDLE_PATTERN`. */
 export const LOGIN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
 export const HANDLE = /^[a-z0-9][a-z0-9-]{0,99}$/;
 export const MAX_NAME_CHARS = 200;
@@ -66,21 +57,18 @@ export const orgRunsQuery = (api: ApiSource) =>
     refetchInterval: 30_000,
   });
 
-/** The hub's people with their grants; a hub admin's read alone. */
 export const orgUsersQuery = (api: ApiSource) =>
   queryOptions({
     queryKey: orgKeys.users,
     queryFn: ({ signal }) => call(api().GET("/v1/admin/users", { signal })),
   });
 
-/** Every seat's effective mode of each class and the stops that hold (plan autonomy-levels); anyone signed in. */
 export const orgAutonomyQuery = (api: ApiSource) =>
   queryOptions({
     queryKey: orgKeys.autonomy,
     queryFn: ({ signal }) => call(api().GET("/v1/autonomy/org", { signal })),
   });
 
-/** How many runs a stop of `target` would cancel or ask to stop, and whether one holds already. */
 export const stopPreviewQuery = (api: ApiSource, target: StopSet) =>
   queryOptions({
     queryKey: orgKeys.preview(target),
@@ -88,8 +76,6 @@ export const stopPreviewQuery = (api: ApiSource, target: StopSet) =>
       call(api().GET("/v1/autonomy/stops/preview", { params: { query: { scope: target.scope, login: target.login ?? undefined, unit: target.unit ?? undefined } }, signal })),
     staleTime: 0,
   });
-
-// Writes, each with the session's X-Evo-CSRF header.
 
 export type OrgWrite =
   | { kind: "createUnit"; body: UnitCreate }

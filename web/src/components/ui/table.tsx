@@ -3,10 +3,6 @@
 import * as React from "react"
 import { cn } from "cn"
 
-/**
- * `scrollLabel` names the scroll container: a table wider than the screen scrolls sideways inside it, so the
- * container takes keyboard focus (arrow keys scroll it) and needs a name for screen readers.
- */
 function Table({
   className,
   scrollLabel,

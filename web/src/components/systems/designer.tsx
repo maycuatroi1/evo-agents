@@ -29,7 +29,6 @@ import { useDesigner } from "./use-designer";
 
 const EDITABLE = "input, textarea, select, [contenteditable=true]";
 
-/** `spec` with `node` added and, for the first agent, the entry's edge to it, so the system has an entry agent. */
 function withAdded(spec: Spec, node: SpecNode, edgeFrom: string | null): Spec {
   const entry = spec.nodes.find((one) => one.kind === "entry");
   const edges = [...spec.edges];
@@ -50,7 +49,6 @@ function Designer({ project, system, slots }: DesignerProps) {
   const [testing, setTesting] = useState(false);
   const [building, setBuilding] = useState(false);
   const [showing, setShowing] = useState(true);
-  // While the Builder panel is open, the newest proposal of @builder for this system, drawn over the saved revision.
   const proposals = useQuery({ ...systemProposalsQuery(browserApi, project), enabled: building, refetchInterval: building ? 3000 : false });
   const proposal = useMemo(() => (building ? proposalFor(proposals.data, system.slug) : null), [building, proposals.data, system.slug]);
   const diff = useMemo(() => (proposal ? specDiff(specOf(system.spec), proposal.spec) : null), [proposal, system.spec]);
@@ -62,7 +60,6 @@ function Designer({ project, system, slots }: DesignerProps) {
   const placed = useMemo(() => placeProblems(designer.problems), [designer.problems]);
   const errors = designer.problems.filter((problem) => problem.level === "error").length;
 
-  // Leaving the page with unsaved changes asks first.
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -109,8 +106,6 @@ function Designer({ project, system, slots }: DesignerProps) {
     },
     [pin, spec.nodes, t],
   );
-  // React Flow's fitView waits for its next setNodes, which a controlled canvas does not make on its own: fit the view
-  // to the laid-out spec's own box instead.
   const store = useStoreApi();
   const layout = () => {
     const next = laidOut(spec);
@@ -146,7 +141,6 @@ function Designer({ project, system, slots }: DesignerProps) {
   return (
     <div className="flex flex-col gap-3">
       <ConflictBanner designer={designer} />
-      {/* The frame takes the keys of the designer: undo, redo, save and delete. */}
       <div className={DESIGNER_FRAME} onKeyDown={onKeyDown} data-testid="system-designer" data-revision={designer.revision}>
         <DesignerToolbar designer={designer} canChange={canChange} errors={errors} onAdd={addKind} onLayout={layout} onTest={() => setTesting(true)} testBlocked={testBlocked} onBuilder={() => setBuilding(!building)} building={building} />
         {placed.system.length ? <ProblemList problems={placed.system} className="border-b px-3 py-2" /> : null}
@@ -194,7 +188,6 @@ function Designer({ project, system, slots }: DesignerProps) {
   );
 }
 
-/** The designer of an agent system (web/DESIGN.md, Agent systems); loaded on demand by designer-lazy.tsx. */
 export default function SystemDesigner(props: DesignerProps) {
   return (
     <ReactFlowProvider>

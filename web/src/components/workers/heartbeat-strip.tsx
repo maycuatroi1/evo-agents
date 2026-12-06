@@ -6,7 +6,6 @@ import { cn } from "@/lib/utils";
 
 import { type BarState, heartbeatBars, lastGap, type MachineHeartbeat, STRIP_HOURS, unrecordedMinutes } from "./heartbeats";
 
-/** A bar with every recorded minute received is full and green, one with a missed minute short and red, one the hub had not recorded a 3 px stub. */
 const BAR: Record<BarState, string> = {
   received: "h-full bg-success-solid",
   missed: "h-2.5 bg-danger-solid",
@@ -15,11 +14,6 @@ const BAR: Record<BarState, string> = {
 
 const AXIS_HOURS = [24, 18, 12, 6] as const;
 
-/**
- * The last 24 hours of heartbeats (web/DESIGN.md, Machine page), from the minutes the hub recorded: 96 bars of 15
- * minutes. Shape and colour both tell a bar's state, and the counts and the latest gap are written under it, so the
- * strip itself is one image named with them.
- */
 export function HeartbeatStrip({ heartbeat, testId = "heartbeat-strip" }: { heartbeat: MachineHeartbeat; testId?: string }) {
   const t = useTranslations("workers.heartbeat");
   const format = useFormatter();

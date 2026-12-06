@@ -13,7 +13,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-/** The visitor's worker pools, with their nodes, refreshed in the browser every 10 seconds. */
 export default async function PoolsRoute() {
   const api = await serverApi();
   const client = getQueryClient();

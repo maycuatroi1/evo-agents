@@ -26,7 +26,6 @@ import type { RepoOrigin } from "./source";
 
 const NARROW_HIDDEN = { size: "hidden md:table-cell", source: "hidden lg:table-cell", published: "hidden sm:table-cell" };
 
-/** Whether a skill matches the filter text: its name or description holds every word, ignoring case. */
 export function matchesSkill(skill: Pick<Skill, "name" | "description">, text: string): boolean {
   const haystack = `${skill.name} ${skill.description}`.toLocaleLowerCase();
   return text
@@ -108,7 +107,6 @@ function SkillsTable({ skills, place, repos }: { skills: Skill[]; place: SkillPl
       initialSorting={[{ id: "name", desc: false }]}
       columnClassNames={NARROW_HIDDEN}
       testId="skills-table"
-      // On a phone: the skill's name opening it, its latest version, and what it is for.
       mobile={(skill) => ({
         title: skill.name,
         titleText: skill.name,
@@ -124,7 +122,6 @@ function SkillsTable({ skills, place, repos }: { skills: Skill[]; place: SkillPl
   );
 }
 
-/** The skills of a project, or the hub's global ones, with their latest version. */
 export function SkillsBrowser({ place, initialError }: { place: SkillPlace; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("skills");
   const tStates = useTranslations("states.noResults");

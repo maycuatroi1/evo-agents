@@ -22,10 +22,6 @@ function messages(error: unknown): string[] {
     .filter((message): message is string => typeof message === "string");
 }
 
-/**
- * A draft waiting for its writers: who wrote it and why, the request for changes that sent it back when one did, and,
- * for a writer, Submit for review. The hub refuses a draft with an error (422 with its problems), said here.
- */
 export function DraftBanner({ project, doc, version, writer }: { project: string; doc: SrsDocument; version: SrsVersion; writer: boolean }) {
   const t = useTranslations("srs.draft");
   const failure = useWriteFailure();

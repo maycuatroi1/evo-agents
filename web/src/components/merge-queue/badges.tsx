@@ -33,12 +33,6 @@ import { Tag } from "@/components/data/identifier";
 import { OtherStatusBadge, type StatusLook, StatusPill, type StatusPillProps } from "@/components/status/status-badge";
 import { type CheckResult, isMergeState, type MergeSource, MERGE_SOURCES, type MergeState, type SampleResult } from "@/lib/merge-queue";
 
-/**
- * The states of the merge queue's pages, as pills: only these pages and the Inbox's merge notices show them, so their
- * looks live here rather than in `STATUS_LOOKS`, each tone as web/DESIGN.md spends it. Running means the hub or a
- * Judge works on the merge request now; review, merged and followed to its checks; attention, a person is needed
- * (blocked, paused by the breaker, a breaker tripped, a sample to answer); danger, a check failed and the hub undoes it.
- */
 export const MERGE_STATE_LOOKS = {
   gating: { tone: "neutral", icon: Hourglass },
   judging: { tone: "running", icon: Scale },
@@ -69,7 +63,6 @@ const BREAKER_LOOKS = {
   tripped: { tone: "attention", icon: PowerOff },
 } as const satisfies Record<"armed" | "tripped", StatusLook>;
 
-/** A repo's breaker: armed lets the queue merge; tripped stops it until an admin resets it. */
 export function BreakerBadge({ state, ...props }: StatusPillProps & { state: string }) {
   const t = useTranslations("mergeQueue.breaker.state");
   if (state !== "armed" && state !== "tripped") return <OtherStatusBadge raw={state} data-testid="breaker-state" {...props} />;
@@ -82,7 +75,6 @@ const SAMPLE_LOOKS = {
   faulty: { tone: "danger", icon: CircleX },
 } as const satisfies Record<"waiting" | SampleResult, StatusLook>;
 
-/** An audit sample: waiting for an admin's answer, or answered ok or faulty. */
 export function SampleBadge({ result, ...props }: StatusPillProps & { result: string | null }) {
   const t = useTranslations("mergeQueue.sample.state");
   const key = result === "ok" || result === "faulty" ? result : "waiting";
@@ -95,7 +87,6 @@ const CHECK_LOOKS = {
   none: { tone: "neutral", icon: CircleDashed },
 } as const satisfies Record<CheckResult, StatusLook>;
 
-/** The result of a merge's own UAT or PROD check: "UAT passed", "PROD failed", "UAT: no result". */
 export function CheckBadge({ check, result, ...props }: StatusPillProps & { check: "uat" | "prod"; result: CheckResult }) {
   const t = useTranslations("mergeQueue.check");
   return (
@@ -118,7 +109,6 @@ export const SOURCE_ICONS: Record<MergeSource, LucideIcon> = {
   revert: Undo2,
 };
 
-/** Where a merge request comes from, as a tag: a kind is a name, never a state. */
 export function SourceTag({ source }: { source: string }) {
   const t = useTranslations("mergeQueue.source");
   const known = (MERGE_SOURCES as readonly string[]).includes(source) ? (source as MergeSource) : null;

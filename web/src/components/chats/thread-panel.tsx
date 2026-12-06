@@ -21,25 +21,17 @@ type Props = Omit<MessageActions, "onThread"> & {
   me: string | null;
   feed: Feed;
   root: number;
-  /** The message to show in view and marked, from a link to it. */
   highlight: number | null;
   loadThread: (root: number) => Promise<void>;
   onSent: (message: GroupMessage) => void;
   onClose: () => void;
-  /** Whether the thread takes the whole chat view, and the switch between that and its side place; none, no switch. */
   expanded?: boolean;
   onExpand?: (expanded: boolean) => void;
-  /** The ended chat takes no message: the composer is left out. */
   readOnly: boolean;
   className?: string;
   style?: CSSProperties;
 };
 
-/**
- * A thread (web/DESIGN.md, Chats): the message that starts it, its replies, and a composer that answers in it. From
- * xl a column beside the chat; below xl the same panel in a sheet. It reads the whole thread once it opens (the chat's
- * page holds only its latest messages), and the chat's stream keeps it current after that.
- */
 export function ThreadPanel({ chat, me, feed, root, highlight, loadThread, onSent, onClose, expanded = false, onExpand, readOnly, onReact, reacting, under, className, style }: Props) {
   const t = useTranslations("chats.thread");
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");

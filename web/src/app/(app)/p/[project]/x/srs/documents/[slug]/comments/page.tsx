@@ -17,7 +17,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("comments", await documentParams(params)) };
 }
 
-/** A document's comments as threads. */
 export default async function SrsCommentsRoute({ params }: Props) {
   const { project, slug } = await documentParams(params);
   const api = await serverApi();

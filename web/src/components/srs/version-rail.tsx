@@ -28,7 +28,6 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** A version's facts: who wrote it (and the agent's run that drafted it), what it was built on, when, and why. */
 export function VersionCard({ project, doc, version }: { project: string; doc: SrsDocument; version: SrsVersion }) {
   const t = useTranslations("srs.rail");
   const approved = doc.approved_version;
@@ -84,7 +83,6 @@ export function VersionCard({ project, doc, version }: { project: string; doc: S
   );
 }
 
-/** What the hub's checks found in a version: errors stop it going to review, warnings only show. */
 export function ChecksCard({ problems, hrefOf }: { problems: SrsProblem[]; hrefOf: (key: string) => Route }) {
   const t = useTranslations("srs.rail");
   const errors = problems.filter((problem) => problem.level === "error").length;
@@ -132,7 +130,6 @@ export function ChecksCard({ problems, hrefOf }: { problems: SrsProblem[]; hrefO
   );
 }
 
-/** The document's open threads, each with the item it is about. */
 export function CommentsCard({ project, slug }: { project: string; slug: string }) {
   const t = useTranslations("srs.rail");
   const { data } = useQuery({ ...srsCommentsQuery(browserApi, project, slug), retry: false });

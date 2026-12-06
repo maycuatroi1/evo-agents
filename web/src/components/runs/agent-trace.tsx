@@ -22,27 +22,9 @@ import { useTraceOutputs } from "./use-run-outputs";
 
 export type { TraceContext };
 
-/** A row of the trace to show, asked by the page (an output's Show in trace): its tool call, or else its seq. */
 export type TraceReveal = { call: string | null; seq: number | null; nonce: number };
 
-/**
- * The kit's AgentTrace, the default tab of a run's page: what the agent did, step by step (trace-model.ts reads the
- * events): its messages, its thinking folded under "Thought for 9s", each tool call as one row (folded, opened when it
- * failed; the output on `term-bg`, cut at 20 lines with "Show the full output"), the plan as a checklist, the owner's
- * messages, "Asked you" for a decision with a link to its card, and the moves between states in `caption`. A step's
- * report, the message a step's agent ends with, is a card (trace-report.tsx). A running run ends with the typing dots. It reads the same events as the Raw log (SSE, then polling), in a `role="log"` region
- * (polite) that follows the newest item unless the person scrolled up; past 500 items only the ones in view render.
- * Tool rows are `details`, so they open and close without script. Every http and https address in what the trace shows
- * is a link to a new tab (links.tsx); the one in a tool row's folded line is text there, since a link inside its
- * `summary` would also open and close the row, and the row's Input shows it as a link once opened. A shell call's
- * folded line is what the command does once its setup is done (`commandGist`), the whole command in its Input. Under
- * 768 px tool calls in a row are one block (trace-tools.tsx), a folded line takes two lines, times drop their seconds,
- * and the runtime events the trace does not read are left to the Raw log, with one line saying how many.
- */
-
-/** How close to the end (px) still counts as at the end. */
 const END_SLACK = 32;
-/** An item's height before it is measured. */
 const ITEM_ESTIMATE = 64;
 
 const NO_TASKS: readonly RunTask[] = [];
@@ -58,7 +40,6 @@ const Item = memo(
     item: NormalItem;
     context: TraceContext;
     tasks: readonly RunTask[];
-    /** A group of tool calls': "1:a,b", whether it is open and the keys of its open calls. */
     open: string;
     onToggle: (key: string, open: boolean) => void;
     signature: string;
@@ -87,7 +68,6 @@ const Item = memo(
   // `tasks` is left out: what a delegation shows of its tasks is in its signature.
 );
 
-/** What makes an item look different: the memo of a row re-renders only when it changes. */
 function signature(item: NormalItem, tasks: readonly RunTask[]): string {
   switch (item.type) {
     case "delegation":
@@ -110,11 +90,6 @@ function signature(item: NormalItem, tasks: readonly RunTask[]): string {
 
 type Virtual = ReturnType<typeof useVirtualizer<HTMLDivElement, HTMLLIElement>>;
 
-/**
- * The rail from an item's icon down to the next one. It says nothing of the item's position, which each list sets: in
- * flow and `relative` in the plain list, `absolute` in the virtual one; a `relative` here would win over that
- * `absolute` in `cn` and put every virtual row back in flow, below the ones rendered before it.
- */
 const LINE = "";
 
 function lineClass(item: NormalItem) {
@@ -132,7 +107,6 @@ function VirtualItems({
   scrollRef: RefObject<HTMLDivElement | null>;
   virtualRef: RefObject<Virtual | null>;
 }) {
-  // The app does not use the React Compiler, which this rule is about; the virtualizer re-renders through its own state.
   // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer<HTMLDivElement, HTMLLIElement>({
     count: items.length,
@@ -170,7 +144,6 @@ function VirtualItems({
   );
 }
 
-/** Where a row to reveal sits: its index among the items, and the call it is when it is one of a group's. */
 function revealTarget(items: readonly NormalItem[], reveal: TraceReveal) {
   for (let index = 0; index < items.length; index += 1) {
     const item = items[index];
@@ -195,22 +168,12 @@ export function AgentTrace({
   tasks: given,
 }: {
   events: readonly RunEvent[];
-  /**
-   * Whose trace this is: the main agent's (null), whose events name no subagent, or a subagent's, by the id of the
-   * `Agent` call that started it (its profile's Activity). Events of a run before subagents were named are the main's.
-   */
   agent?: string | null;
-  /** The run's tasks (run-tasks.ts), when the page has them already; else read from `events`. */
   tasks?: readonly RunTask[];
   status: LogStatus;
   context: TraceContext;
   shown?: boolean;
-  /** A row the page asks to show (Show in trace): opened, scrolled to the middle and focused, following stopped. */
   reveal?: TraceReveal | null;
-  /**
-   * From the xl breakpoint, take the height the parent gives (the run page's session card, as tall as the window
-   * allows) instead of growing with the items up to 70 % of the window.
-   */
   fill?: boolean | "always";
 }) {
   const t = useTranslations("runs.detail.trace");
@@ -220,8 +183,6 @@ export function AgentTrace({
   const built = useMemo(() => buildTrace(own), [own]);
   const read = useMemo(() => (given ? null : runTasks(deferred)), [given, deferred]);
   const tasks = given ?? read ?? NO_TASKS;
-  // Calls that did the same kind of work are one row; the runtime's bookkeeping events are left to the Raw log, and the
-  // hub's lines of files its calls show already are left out (output-index.ts).
   const hidden = useTraceOutputs()?.index?.hiddenSystem;
   const items = useMemo(() => {
     const grouped = groupByIntent(built);
@@ -324,10 +285,6 @@ export function AgentTrace({
         tabIndex={0}
         onScroll={onScroll}
         className={cn(
-          // Relative, so the typing dots' words for screen readers are clipped with the items rather than reaching
-          // past the trace and lengthening the page.
-          // Under 768 px the page goes on below the trace: at the trace's end, a swipe moves the page on.
-          // 8 px of padding taken back by the margin: the rows' hover reaches past their text without being clipped.
           "relative -mx-2 max-h-[min(70vh,44rem)] min-h-48 overflow-y-auto overscroll-contain px-2 pt-2 pb-3 focus-visible:outline-offset-[-2px] max-md:max-h-[min(65dvh,44rem)] max-md:overscroll-auto",
           fill === "always" ? "max-h-none min-h-0 flex-1 max-md:max-h-none max-md:overscroll-contain" : fill && "xl:max-h-none xl:min-h-0 xl:flex-1",
         )}

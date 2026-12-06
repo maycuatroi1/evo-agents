@@ -36,14 +36,12 @@ function Count({ count }: { count: number }) {
   return <span className="tabular-nums">{count}</span>;
 }
 
-/** A goal's status as the problem lists it: active or paused, or closed, since the problem's read does not say how. */
 function ProblemGoalStatus({ goal }: { goal: ProblemGoal }) {
   const t = useTranslations("problems.page");
   if (goal.status === "closed") return <StatusPill look={{ tone: "outline", icon: CircleMinus }} label={t("goalClosed")} data-status="closed" data-testid="goal-status" />;
   return <GoalStatusBadge goal={{ status: goal.status, close_reason: null }} />;
 }
 
-/** The goals whose newest revision answers the problem, each opening its page. */
 export function GoalsSection({ project, goals }: { project: string; goals: ProblemGoal[] }) {
   const t = useTranslations("problems.page");
   return (
@@ -69,7 +67,6 @@ export function GoalsSection({ project, goals }: { project: string; goals: Probl
 
 type CanvasGroup = { slug: string; name: string; claims: ProblemClaim[] };
 
-/** The claims by canvas, in the order the hub lists them (by canvas, then by code). */
 function byCanvas(claims: readonly ProblemClaim[]): CanvasGroup[] {
   const groups = new Map<string, CanvasGroup>();
   for (const claim of claims) {
@@ -80,7 +77,6 @@ function byCanvas(claims: readonly ProblemClaim[]): CanvasGroup[] {
   return [...groups.values()];
 }
 
-/** The claims of the project's canvases that link the problem, by canvas, each with its cell and status. */
 export function ClaimsSection({ project, claims }: { project: string; claims: ProblemClaim[] }) {
   const t = useTranslations("problems.page");
   const cells = useTranslations("canvas.cell");
@@ -125,10 +121,6 @@ export function ClaimsSection({ project, claims }: { project: string; claims: Pr
   );
 }
 
-/**
- * One plan that names the problem: its title opening it, its id, its area as its state (active, or completed as the
- * plans list groups them) and its steps done as words and a meter.
- */
 function PlanRow({ project, plan }: { project: string; plan: ProblemPlan }) {
   const t = useTranslations("problems.page");
   const progress = useTranslations("plans.progress");
@@ -156,7 +148,6 @@ function PlanRow({ project, plan }: { project: string; plan: ProblemPlan }) {
   );
 }
 
-/** The plans whose body names the problem, each with its state and progress. */
 export function PlansSection({ project, plans }: { project: string; plans: ProblemPlan[] }) {
   const t = useTranslations("problems.page");
   return (
@@ -174,7 +165,6 @@ export function PlansSection({ project, plans }: { project: string; plans: Probl
   );
 }
 
-/** The Loop's work items that go from the problem, by chain: what the Loop did and does for it. */
 export function LoopSection({ project, problem }: { project: string; problem: ProjectProblemShown }) {
   const t = useTranslations("problems.page");
   const found = useHubQuery({

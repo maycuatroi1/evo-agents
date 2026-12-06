@@ -29,10 +29,8 @@ import { DEFAULT_FACET, facetCount, filtersSearch, isFiltered, KIND_FILTERS, typ
 import { type RunsSummary, summarizeRuns } from "./runs-summary";
 import { RunsTable } from "./runs-table";
 
-/** The Dispatch dialog, whose code loads after the page: the runs page does not carry its form in its first load. */
 const DispatchDialog = dynamic(() => import("./dispatch-dialog").then((module) => module.DispatchDialog), { ssr: false });
 
-/** The filters in the URL, changed through the History API (Next.js syncs useSearchParams with it). */
 function useFilters(): [RunFilters, (next: RunFilters) => void] {
   const params = useSearchParams();
   const pathname = usePathname();
@@ -41,10 +39,6 @@ function useFilters(): [RunFilters, (next: RunFilters) => void] {
   return [filters, set];
 }
 
-/**
- * How many runs are running, queued, waiting for review and failed, in one strip; while none runs, waits or is parked,
- * one quiet line instead, with Dispatch for a writer.
- */
 function Summary({ summary, onDispatch }: { summary: RunsSummary; onDispatch: (() => void) | null }) {
   const t = useTranslations("runs.summary");
   const tRuns = useTranslations("runs");
@@ -122,7 +116,6 @@ function RunList({ project }: { project: string }) {
   const tStates = useTranslations("states.noResults");
   const viewer = useViewer();
   const [filters, setFilters] = useFilters();
-  // Live like the summary: while the hub cannot be reached the list keeps what it showed, and the top bar says so.
   const { state, stale } = usePagedQuery(runsQuery(browserApi, project, listQuery(filters)), null, { live: true });
   const caption = t("caption", { project });
   const inUse: ActiveFilter[] = [
@@ -237,18 +230,12 @@ function RunList({ project }: { project: string }) {
   );
 }
 
-/**
- * The runs of a project: how many are running, queued, waiting for review and failed; the list with its state facets
- * and search, refreshed every 5 seconds while a run is active; and, for a writer, the Dispatch dialog.
- */
 export function RunsPage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("runs");
   const canDispatch = useCanDispatch(project);
-  // The page's main query: the top bar says from it whether the page is current (every 5 seconds while a run is active).
   const summary = useHubQuery(runsSummaryQuery(browserApi, project), initialError, { live: true });
   const [dispatching, setDispatching] = useState(false);
   const dispatched = useDispatchedToast();
-  // D opens this page's Dispatch, the one its button opens.
   const dispatchKey = useDispatchShortcut(canDispatch ? () => setDispatching(true) : null);
 
   return (
@@ -268,7 +255,6 @@ export function RunsPage({ project, initialError }: { project: string; initialEr
       <QueryView state={summary} loading={<ListSkeleton metrics={4} />}>
         {(active) =>
           facetCount(active.counts, null) === 0 ? (
-            // No run in the project yet, in any state: how to start one.
             <EmptyState icon={Play} title={t("empty.title")}>
               {canDispatch ? (
                 <Button onClick={() => setDispatching(true)} data-testid="runs-empty-dispatch">

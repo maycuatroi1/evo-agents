@@ -20,10 +20,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("canvas", await canvasParams(params)) };
 }
 
-/**
- * A canvas whole, with archived claims too when the address asks (`?archived=1`), its proposals and its baselines; all
- * read on the server, so the grid renders complete.
- */
 export default async function CanvasRoute({ params, searchParams }: Props) {
   const { project, slug } = await canvasParams(params);
   const archived = (await searchParams).archived === "1";

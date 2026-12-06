@@ -14,11 +14,6 @@ import type { useAgentProfile } from "./run-page-state";
 import type { RunTask } from "./run-tasks";
 import type { LogStatus } from "./use-run-log";
 
-/**
- * The session card's Trace tab on a run's page: the Running now panel (`panel`) over the main agent's trace, or, while a
- * subagent's profile is open (`viewed`), that profile in their place. The main agent's trace stays mounted under a
- * profile, so it keeps its place and its open rows when the person comes back to it.
- */
 export function RunTraceView({
   viewed,
   profile,
@@ -66,12 +61,10 @@ export function RunTraceView({
   );
 }
 
-/** The head of a phone's session screen: Back, and the run, with the subagent whose profile is open. */
 export function ScreenHead({ runId, agent, onBack }: { runId: number; agent: string | null; onBack: () => void }) {
   const t = useTranslations("runs.detail");
   return (
     <div className="-ml-2 flex items-center gap-2">
-      {/* Over a subagent's profile, Back steps back to the main agent's trace first. */}
       <Button type="button" variant="ghost" size="icon" onClick={onBack} aria-label={agent ? t("agent.back") : t("preview.back", { id: runId })} data-testid="run-screen-back">
         <ChevronLeft aria-hidden="true" />
       </Button>

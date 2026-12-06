@@ -22,7 +22,6 @@ import { SectionCard } from "./section-card";
 import { SharedSwitch } from "./shared-switch";
 import { addWorkerUnit, type DoctorVerdict, doctorVerdict, removeWorkerUnit, workerSharesQuery, type WorkerShares } from "./worker-shares";
 
-/** Why the doctor keeps the worker from a unit, in the hub's terms; null when it does not. */
 function useBlocked(verdict: DoctorVerdict): string | null {
   const t = useTranslations("workers.sharing.blocked");
   if (verdict.state === "none") return t("none");
@@ -31,7 +30,6 @@ function useBlocked(verdict: DoctorVerdict): string | null {
   return null;
 }
 
-/** The newest doctor report: when it came and what it found by severity, a pill only for what is wrong. */
 function DoctorReport({ entry, verdict }: { entry: WorkerShares; verdict: DoctorVerdict }) {
   const t = useTranslations("workers.sharing.doctor");
   return (
@@ -64,7 +62,6 @@ function DoctorReport({ entry, verdict }: { entry: WorkerShares; verdict: Doctor
   );
 }
 
-/** The units the worker is narrowed to, each with a way to take it back, then a unit to add, or why none may be. */
 function Units({ worker, entry, blocked }: { worker: Worker; entry: WorkerShares; blocked: string | null }) {
   const t = useTranslations("workers.sharing");
   const ids = useId();
@@ -169,12 +166,6 @@ function Units({ worker, entry, blocked }: { worker: Worker; entry: WorkerShares
   );
 }
 
-/**
- * The owner's Sharing card of a worker (plan credential-sharing): the switch that shares it, the newest report of its
- * doctor next to it, and the units of the org chart it is narrowed to, with Add and Remove. The hub narrows a worker
- * only while its doctor's newest report is under 48 hours old and has no high finding, so Add, and the switch of a
- * worker narrowed to units, stay off with the reason until it is.
- */
 export function WorkerSharing({ worker }: { worker: Worker }) {
   const t = useTranslations("workers.sharing");
   const query = useQuery(workerSharesQuery(browserApi));

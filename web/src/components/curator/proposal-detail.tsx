@@ -37,7 +37,6 @@ import { promotionView } from "./promotion-model";
 import { TEXT_LINK } from "./parts";
 import { type Change, type Finding, findingQuery, type Proposal, type ProposalAction, proposalHref, proposalQuery } from "./queries";
 
-/** The repos of the project, for links to code; none while they load or when the project cannot be read. */
 function useRepos(project: string): RepoInfo[] {
   const { data } = useQuery(projectQuery(browserApi, project));
   return data?.repos ?? [];
@@ -61,7 +60,6 @@ function FindingItem({ project, finding, repos }: { project: string; finding: Fi
   );
 }
 
-/** The findings a proposal rests on, each read on its own (the hub keeps them apart), in the order the proposal names them. */
 function Findings({ project, ids, repos }: { project: string; ids: number[]; repos: RepoInfo[] }) {
   const t = useTranslations("curator.finding");
   const found = useQueries({ queries: ids.map((id) => findingQuery(browserApi, project, id)) });
@@ -104,7 +102,6 @@ function PathList({ paths, testId }: { paths: { repo: string; path: string }[]; 
   );
 }
 
-/** Why the hub gave the proposal its tier, rule by rule, and what it would change. */
 function TierCard({ proposal }: { proposal: Proposal }) {
   const t = useTranslations("curator.proposal");
   const tTier = useTranslations("curator.tier");
@@ -138,7 +135,6 @@ function TierCard({ proposal }: { proposal: Proposal }) {
   );
 }
 
-/** The answer as the hub holds it: who answered, when and with what note; or that it waits, and for whom. */
 function AnswerCard({ project, proposal, admin }: { project: string; proposal: Proposal; admin: boolean }) {
   const t = useTranslations("curator.proposal");
   let body: ReactNode;
@@ -200,7 +196,6 @@ function AnswerCard({ project, proposal, admin }: { project: string; proposal: P
   );
 }
 
-/** What accepting the proposal made (change-card.tsx), its state in the card's head; no card without one. */
 function ChangeCard({ project, change, repos }: { project: string; change: Change; repos: RepoInfo[] }) {
   const t = useTranslations("curator.proposal.change");
   return (
@@ -210,12 +205,6 @@ function ChangeCard({ project, change, repos }: { project: string; change: Chang
   );
 }
 
-/**
- * The body of a proposal, the same on its page and in the Inbox's sheet: its summary, its evidence and the findings
- * it rests on, its draft plan (for a promotion of agents' memories, what it promotes into which shared memory, in its
- * place); and beside them from xl (under them below, two by two from md) the answer, the change accepting it made, and
- * why it has its tier. The state and the answer buttons are in the head, so the page reads the proposal first.
- */
 export function ProposalBody({ project, proposal, admin, compact = false }: { project: string; proposal: Proposal; admin: boolean; compact?: boolean }) {
   const t = useTranslations("curator.proposal");
   const repos = useRepos(project);
@@ -262,7 +251,6 @@ export function ProposalBody({ project, proposal, admin, compact = false }: { pr
   );
 }
 
-/** The head of a proposal: its title, its state, its tier, kind and lens, the admin's answers, and the run that proposed it. */
 function ProposalHead({ project, proposal, onAnswer }: { project: string; proposal: Proposal; onAnswer: ((action: ProposalAction) => void) | null }) {
   const t = useTranslations("curator.proposal");
   return (
@@ -292,7 +280,6 @@ function ProposalHead({ project, proposal, onAnswer }: { project: string; propos
   );
 }
 
-/** A revert the hub proposed itself, once the figures of a merged change got worse: which proposal it undoes. */
 function RevertNote({ project, of }: { project: string; of: number }) {
   const t = useTranslations("curator.proposal");
   return (
@@ -312,12 +299,6 @@ function RevertNote({ project, of }: { project: string; of: number }) {
   );
 }
 
-/**
- * One proposal of the Curator: what it would change and why, the evidence behind it (each piece a link to the run,
- * the digest's entry or the line of code), the findings it rests on, its draft plan, the change accepting it made, its
- * ledger (what happened to it, line by line), and for an admin of the project Accept, Defer and Reject, each confirmed
- * in a dialog with an optional note. A proposal the visitor may not read is not found.
- */
 export function ProposalPage({ project, id, initialError }: { project: string; id: number; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("curator.proposal");
   const viewer = useCuratorViewer(project);

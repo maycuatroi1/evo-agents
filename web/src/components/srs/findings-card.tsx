@@ -17,7 +17,6 @@ import type { SrsFinding, SrsReviewRun } from "./api";
 import { FindingItem } from "./finding-item";
 import { groupFindings, reviewBroke, reviewHolds } from "./findings-model";
 
-/** @ba's review run of a round: `#431`, linking to the run's page, and its state as a pill. */
 export function ReviewRunRef({ project, run }: { project: string; run: SrsReviewRun }) {
   const t = useTranslations("srs.findings");
   return (
@@ -28,7 +27,6 @@ export function ReviewRunRef({ project, run }: { project: string; run: SrsReview
   );
 }
 
-/** A group of findings under its heading and count: the ones to decide, the other open ones, the settled ones. */
 export function FindingsGroup({ title, count, tone, testId, children }: { title: string; count: number; tone: "attention" | "neutral"; testId: string; children: ReactNode }) {
   const id = useId();
   return (
@@ -54,15 +52,6 @@ export function FindingsGroup({ title, count, tone, testId, children }: { title:
 
 export type FindingsRead = { data: SrsFinding[] | undefined; isPending: boolean; isError: boolean; refetch: () => unknown };
 
-/**
- * The Findings card of a version's review page (criterion a14 of plan srs-conflicts-and-tasks): the conflicts @ba found
- * in the document, the open ones to decide first with their count, then the other open ones, then the settled ones with
- * who settled them, when and the message that did. While @ba's review of the round is queued or running the card says
- * so and the page reads the findings again until it ends; a review of a version in review that failed, was lost or
- * cancelled is said too.
- * Readers see it as writers do; nothing on it settles or waives a finding (that is the settle chat's and an admin's
- * `evo-agents hub srs waive`).
- */
 export function FindingsCard({
   project,
   slug,

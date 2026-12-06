@@ -25,7 +25,6 @@ async function names(params: Props["params"]) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await getTranslations("srs.meta");
   const found = await names(params);
-  // The tab names the use case by its code, as the page does; its key until the version is read.
   const api = await serverApi();
   const client = getQueryClient();
   const shown = srsDocumentQuery(() => api, found.project, found.slug, found.number);
@@ -34,10 +33,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("caseReview", { ...found, key: item?.code ?? item?.title ?? found.key }) };
 }
 
-/**
- * The review of one use case of a version, by the use case's key: what it says, what this version changed, @ba's
- * points to settle and the decision. The hub's notices link here when a version has one use case to review.
- */
 export default async function SrsCaseReviewRoute({ params }: Props) {
   const { project, slug, number, key } = await names(params);
   const api = await serverApi();

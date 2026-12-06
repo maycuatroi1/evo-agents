@@ -21,7 +21,6 @@ function Mono({ children, title }: { children: ReactNode; title?: string }) {
   );
 }
 
-/** The graph the pages read: which build made it and when, its content hash, its artifact, its config and its times. */
 export function GraphInUse({ graph, className }: { graph: KgBuild | undefined; className?: string }) {
   const t = useTranslations("kg.graphInUse");
   const bytes = useByteSize();

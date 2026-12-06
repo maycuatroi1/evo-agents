@@ -16,15 +16,6 @@ import {
 
 type RunState = components["schemas"]["Run"]["state"];
 
-/**
- * The hub as the bridge reads it for a page of `plugin` in `project`: each method through the typed client with the
- * viewer's session cookie, so the hub decides again what the viewer may read; a route of the plugin itself through
- * /v1/x/<plugin>/<project>/<path>, with the session's CSRF header on a write. Every call names the plugin in
- * PLUGIN_HEADER, so the hub also checks it against what the project grants the plugin now. A refusal of the hub becomes
- * `hub_refused` with its status and message, no answer `hub_unavailable`. A route's body that is a Blob goes as it is,
- * with its own type, and an answer of an image or of bytes (BINARY) comes back as a Blob, both within
- * MAX_ROUTE_FILE_BYTES; any other answer is JSON or text of MAX_ROUTE_BODY_BYTES at most.
- */
 async function read<T>(pending: Promise<T>): Promise<T> {
   try {
     return await pending;
@@ -64,7 +55,6 @@ async function bodyOf(response: Response): Promise<unknown> {
   return text;
 }
 
-/** The request a records call makes: its method, path below /plugins/<plugin>/records/, query and body. */
 function recordsRequest(call: RecordsCall): { method: string; path: string; query: Record<string, string>; body?: unknown } {
   const base = encodeURIComponent(call.collection);
   switch (call.op) {

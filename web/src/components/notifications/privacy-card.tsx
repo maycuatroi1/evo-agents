@@ -11,7 +11,6 @@ import { useSettingsWrite } from "./use-settings-write";
 
 type NoticeKind = NotificationSettings["notices"][number]["kind"];
 
-/** A setting that applies as soon as it is flipped: its label and hint on the left, the switch on the right. */
 export function SwitchRow({
   label,
   hint,
@@ -53,10 +52,6 @@ export function SwitchRow({
   );
 }
 
-/**
- * What a push may show on a locked screen (docs/notifications.md, What a push carries): with details hidden, only the
- * kind of thing, the project and the link. Applied as soon as it is flipped.
- */
 export function LockScreenCard({ settings, className }: { settings: NotificationSettings; className?: string }) {
   const t = useTranslations("notifications.privacy");
   const hide = useSettingsWrite<boolean>({
@@ -78,10 +73,6 @@ export function LockScreenCard({ settings, className }: { settings: Notification
   );
 }
 
-/**
- * The kinds of notice a member may turn off for every channel, the Inbox included, as the Inbox's Notices dialog
- * offers them (today the files an agent sends from the member's runs).
- */
 export function NoticesCard({ settings, className }: { settings: NotificationSettings; className?: string }) {
   const t = useTranslations("inbox.settings");
   const tCard = useTranslations("notifications.notices");

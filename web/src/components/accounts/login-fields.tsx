@@ -9,8 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-/** The parts of the Add Claude account dialog: hints and problems, notes, the checklists, the steps and the command. */
-
 export function Hint({ id, children }: { id: string; children: ReactNode }) {
   return (
     <p id={id} className="text-xs text-pretty text-muted-foreground">
@@ -28,10 +26,8 @@ export function FieldError({ id, text, testId }: { id: string; text: string | nu
   );
 }
 
-/** Inline code in a sentence: a command or a variable. */
 export const code = (chunks: ReactNode) => <code className="rounded-xs bg-muted px-1 font-mono text-xs text-foreground">{chunks}</code>;
 
-/** A note in the form: neutral on `muted`, or amber when the person should act on it, with what to do as `children`. */
 export function Note({
   tone,
   icon: Icon,
@@ -44,7 +40,6 @@ export function Note({
   icon: LucideIcon;
   text: ReactNode;
   children?: ReactNode;
-  /** Said by a screen reader when it appears, for a note that follows what the person types. */
   live?: boolean;
   testId?: string;
 }) {
@@ -66,11 +61,6 @@ export function Note({
   );
 }
 
-/**
- * Names to pick with checkboxes, two to a row from `sm`: the projects or the workers of an account. A picked one is
- * `surface-selected` inside a brand edge, and its box checked, so colour is not the only cue. While `locked`, only the
- * picked ones may change: the hub takes an account's workers or its pools, not both.
- */
 export function CheckList({
   idPrefix,
   names,
@@ -117,7 +107,6 @@ export function CheckList({
   );
 }
 
-/** Two checkbox rows while their names load. */
 export function CheckListSkeleton() {
   return (
     <div className="grid gap-2 sm:grid-cols-2" aria-hidden="true">
@@ -127,7 +116,6 @@ export function CheckListSkeleton() {
   );
 }
 
-/** A dashed box that says why there is nothing to pick. */
 export function EmptyPick({ children, testId }: { children: ReactNode; testId: string }) {
   return (
     <p className="rounded-md border border-dashed px-3 py-2.5 text-sm text-pretty text-muted-foreground" data-testid={testId}>
@@ -136,10 +124,6 @@ export function EmptyPick({ children, testId }: { children: ReactNode; testId: s
   );
 }
 
-/**
- * The workers or the pools whose runs may take a new account, the visitor's own. The hub takes one list or the other:
- * while the other list holds a name, this one is `locked` and its hint says so.
- */
 export function BindingPick({
   id,
   list,
@@ -173,7 +157,6 @@ export function BindingPick({
   );
 }
 
-/** What a renewal keeps: the account's projects, and its workers or its pools, read only. */
 export function KeptBindings({ projects, workers, pools }: { projects: readonly string[]; workers: readonly string[]; pools: readonly string[] }) {
   const t = useTranslations("accounts.login");
   const value = "min-w-0 font-mono text-[13px] [overflow-wrap:anywhere]";
@@ -202,7 +185,6 @@ export function KeptBindings({ projects, workers, pools }: { projects: readonly 
   );
 }
 
-/** The numbered steps to get a token from `claude setup-token`, ending at the field it is pasted in. */
 export function SetupSteps() {
   const t = useTranslations("accounts.login.steps");
   const steps = [t.rich("run", { code }), t("approve"), t("paste")];
@@ -223,11 +205,6 @@ export function SetupSteps() {
   );
 }
 
-/**
- * The `hub account login` command to copy: the text in a code line that scrolls when it is wider than the dialog,
- * and a button that copies it and says so in a toast, or selects it where the clipboard is refused. While a field the
- * command needs is missing, the button is off and the line shows a placeholder in its place.
- */
 export function LoginCommand({ command, complete }: { command: string; complete: boolean }) {
   const t = useTranslations("accounts.login.command");
   const line = useRef<HTMLElement>(null);
@@ -239,7 +216,6 @@ export function LoginCommand({ command, complete }: { command: string; complete:
       className="flex min-w-0 items-stretch overflow-hidden rounded-md border bg-muted/60"
       data-testid="login-command"
     >
-      {/* Focusable so a keyboard can scroll a command wider than the dialog. */}
       <code
         ref={line}
         className="min-w-0 flex-1 overflow-x-auto px-3 py-2 font-mono text-xs leading-5 whitespace-nowrap text-foreground"

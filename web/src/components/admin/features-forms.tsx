@@ -15,7 +15,6 @@ import { type FeatureId, type Features } from "@/lib/hub-settings";
 import { type SettingsLayer, type SettingsWrite, writeFeatures } from "./settings-data";
 import { useSettingsWrite } from "./use-settings-write";
 
-/** What a project's layer does with a feature: nothing (it follows the hub's), or turns it on or off. */
 export type Choice = "hub" | "on" | "off";
 type Choices = Partial<Record<FeatureId, Choice>>;
 
@@ -25,10 +24,6 @@ function choicesOf(layer: SettingsLayer, ids: readonly FeatureId[]): Record<Feat
   return Object.fromEntries(ids.map((id) => [id, pick(id)])) as Record<FeatureId, Choice>;
 }
 
-/**
- * What a save of a layer sends: each feature whose choice changed, set to true or false, or unset to follow the layer
- * below (for the hub's own layer, on). Only those that changed, at the layer's version.
- */
 export function featuresWrite(layer: SettingsLayer, ids: readonly FeatureId[], edits: Choices): SettingsWrite {
   const held = choicesOf(layer, ids);
   const body: SettingsWrite = { values: {}, unset: [], if_version: layer.version };
@@ -45,15 +40,9 @@ type Props = {
   layer: SettingsLayer;
   project: string | null;
   ids: readonly FeatureId[];
-  /** What the hub's own layer makes of each feature: a project row says what following it means. */
   hub: Features | undefined;
 };
 
-/**
- * The features one layer sets, as a form: for the hub's own layer a switch per feature (off sets it off, on unsets
- * it, since every feature is on by default); for a project's layer a choice of following the hub, on or off, for each
- * feature a project may set. Saving writes the next version of the layer, and the sidebar follows at once.
- */
 export function FeatureLayerForm({ layer, project, ids, hub }: Props) {
   const t = useTranslations("admin.features");
   const formId = useId();

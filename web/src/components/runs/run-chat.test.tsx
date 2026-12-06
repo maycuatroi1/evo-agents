@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -145,13 +144,11 @@ describe("RunChatPanel", () => {
     expect(lines[0]).toHaveTextContent("Yêu cầu10:00 7/10/26Let members write plans from the web.");
     expect(within(lines[1]).getByText("New plan").tagName).toBe("STRONG");
     expect(lines[2]).toHaveTextContent("Bạn10:06 7/10/26Yes, in its header.");
-    // The agent's last message, while the chat waits, is the question waiting for a reply.
     expect(within(lines[3]).getByTestId("run-chat-asks")).toHaveTextContent("Đang chờ trả lời");
     expect(within(lines[1]).queryByTestId("run-chat-asks")).toBeNull();
     const plan = within(chat).getByTestId("run-chat-plan");
     expect(plan).toHaveAttribute("href", "/p/demo/plans/web-authoring");
     expect(plan).toHaveTextContent("Plan web-authoring, revision 2");
-    // The chat goes on in the run that resumed this parked one.
     expect(within(chat).getByTestId("run-chat-continues")).toHaveTextContent("Chat này tiếp tục ở run #44.");
     expect(within(chat).getByRole("link", { name: "run #44" })).toHaveAttribute("href", "/p/demo/runs/44");
   });
@@ -161,7 +158,6 @@ describe("RunChatPanel", () => {
     show(RUN, true);
     const log = await screen.findByRole("log", { name: "Chat của run #41" });
     await waitFor(() => expect(within(log).getAllByTestId("run-chat-decision")).toHaveLength(2));
-    // In the order of the chat: the decision asked in the first turn after its agent's message, the open one after the last.
     expect(Array.from(log.children).map((line) => line.getAttribute("data-testid"))).toEqual([
       "run-chat-request",
       "run-chat-agent",
@@ -173,18 +169,15 @@ describe("RunChatPanel", () => {
     const [answered, open] = within(log).getAllByTestId("run-chat-decision");
     expect(answered).toHaveAttribute("id", "run-decision-5");
     expect(answered).toHaveAttribute("data-state", "answered");
-    // Answered, the card is one block with the answer; the owner's choice is not a message of the chat again.
     expect(within(answered).getByTestId("decision-answer")).toHaveTextContent("Keep it small.");
     expect(within(answered).queryByRole("radio")).toBeNull();
     expect(within(log).getAllByTestId("run-chat-owner")).toHaveLength(1);
-    // Open, it takes the owner's answer with the mouse, the agent's pick chosen.
     expect(open).toHaveAttribute("id", "run-decision-8");
     expect(await within(open).findByRole("radio", { name: /Plan runs only/ })).toBeChecked();
     expect(within(open).getByTestId("decision-send")).toBeInTheDocument();
     expect(within(open).queryByTestId("decision-plan-link")).toBeNull();
     expect(screen.getByTestId("run-chat-status")).toHaveTextContent("1 quyết định đang chờ bạn");
     expect(screen.getByTestId("run-chat-status")).toHaveAttribute("data-open-decisions", "1");
-    // The reply box and End chat stay.
     expect(screen.getByTestId("run-chat-reply")).toBeInTheDocument();
     expect(screen.getByTestId("run-chat-end")).toBeInTheDocument();
     const reads = api.seen.filter((request) => new URL(request.url).pathname === "/v1/projects/demo/decisions");
@@ -252,7 +245,6 @@ describe("RunChatPanel", () => {
   it("says when the chat cannot be read, with a retry", async () => {
     api.chat = undefined;
     show(RUN, true);
-    // An empty body is not a chat: the read fails and the panel says so.
     expect(await screen.findByTestId("run-chat-error")).toHaveTextContent("Không tải được chat.");
     expect(screen.getByTestId("run-chat-retry")).toBeInTheDocument();
   });

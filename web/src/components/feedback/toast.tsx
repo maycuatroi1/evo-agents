@@ -12,33 +12,20 @@ import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 
-/**
- * The result of a write, as the kit's Toast (web/DESIGN.md, Toasts): bottom right, a past-tense title ("Run #13
- * dispatched"), one sentence, and a link back to what the action changed. A success or a note closes after 5 seconds
- * (the timer pauses while the pointer is over it or the tab is hidden); a failure stays until it is dismissed, says
- * what to do and carries the request id. Toasts sit in Sonner's polite live region, kept readable while a dialog is
- * open; a failure is also an alert.
- */
 export type ToastTone = "success" | "info" | "error" | "running";
 
 export type ToastLink = { label: string; href: Route };
 
 export type Notice = {
   tone: ToastTone;
-  /** The title: what happened, in the past tense, or for a failure what could not be done ("Couldn't rerun #4"). */
   text: string;
-  /** One sentence under the title: what it means now, or for a failure what happened and what to do. */
   description?: string | null;
-  /** The hub's own message, for a failure the hub refused. */
   detail?: string | null;
   requestId?: string | null;
-  /** The way back to what the action changed; left out while that page is the one shown. */
   link?: ToastLink | null;
-  /** A toast with the same id is replaced: a running toast becomes its result. */
   id?: string;
 };
 
-/** How long a success or a note stays, as the kit says. */
 export const TOAST_MS = 5_000;
 
 const LOOK: Record<ToastTone, { icon: LucideIcon; className: string }> = {
@@ -106,7 +93,6 @@ function ToastCard({ id, notice }: { id: string | number; notice: Notice }) {
   );
 }
 
-/** Shows `notice` as a toast and returns its id; a failure or a running toast stays until dismissed or replaced. */
 export function notify(notice: Notice): string | number {
   const sticky = notice.tone === "error" || notice.tone === "running";
   return toast.custom((id) => <ToastCard id={id} notice={notice} />, {
@@ -115,10 +101,6 @@ export function notify(notice: Notice): string | number {
   });
 }
 
-/**
- * A write that failed: what could not be done as the title, then the words `useWriteFailure` chose for the hub's
- * answer, its message and the request id. It stays until dismissed.
- */
 export function notifyFailure(title: string, failure: WriteFailure, link?: ToastLink | null): string | number {
   return notify({
     tone: "error",
@@ -130,7 +112,6 @@ export function notifyFailure(title: string, failure: WriteFailure, link?: Toast
   });
 }
 
-/** The page's toaster, with its landmark named in the visitor's language. */
 export function HubToaster() {
   const t = useTranslations("toast");
   return <Toaster containerAriaLabel={t("region")} />;

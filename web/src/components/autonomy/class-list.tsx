@@ -13,7 +13,6 @@ import type { AutonomySettings, SettingsClass } from "./queries";
 
 const FIGURE_ORDER = ["refused", "asked", "decisions", "merged", "reverted", "rolled_back"] as const;
 
-/** A class's last 30 days in one line; nothing for a class the hub records nothing of. */
 function Figures({ settings, klass }: { settings: AutonomySettings; klass: string }) {
   const t = useTranslations("autonomy.figures");
   const counts = figureCounts(settings, klass);
@@ -87,8 +86,6 @@ function ClassRow({ settings, klass, held, draft, onChange }: { settings: Autono
   );
 }
 
-/** The twelve classes: each one's effective mode and source, a flag when the ceiling lowers it below the preference,
- * its figures, and the override the preference sets for it. */
 export function ClassList({ settings, draft, onChange }: { settings: AutonomySettings; draft: Draft; onChange: (klass: string, mode: string) => void }) {
   const t = useTranslations("autonomy.settings");
   return (

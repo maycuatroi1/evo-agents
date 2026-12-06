@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -92,13 +91,11 @@ describe("PeoplePicker", () => {
     expect(logins()).toEqual(["lan"]);
     await user.keyboard("{Enter}");
     expect([picked(), (search as HTMLInputElement).value]).toEqual(["lan", ""]);
-    // nobody listed matches: the login typed is offered, and Enter adds it
     await user.type(search, "@octo-cat");
     expect(logins()).toEqual([]);
     expect(screen.getByTestId("people-option-typed")).toHaveAttribute("data-login", "octo-cat");
     await user.keyboard("{Enter}");
     expect(picked()).toBe("lan,octo-cat");
-    // a search that is no login offers nothing and says so
     await user.type(search, "no one here");
     expect(screen.queryByTestId("people-option-typed")).toBeNull();
     expect(screen.getByTestId("people-empty")).toBeInTheDocument();

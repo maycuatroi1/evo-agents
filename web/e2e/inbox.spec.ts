@@ -23,15 +23,6 @@ import { localAsk, localState, registerLocal } from "./support/local";
 import { expandInbox } from "./support/inbox";
 import { toast } from "./support/toast";
 
-/**
- * The Inbox and the bell against the real API: the bell in the top bar counts the member's unread notifications (read
- * every 10 seconds, its name says the number), the Inbox lists the decisions still open first and the notices after
- * (a push into a default branch with its repo, branch and commits), and filters and marks them read. The run's owner
- * answers a decision in the sheet the Inbox opens over its list (the kit's DecisionCard, the agent's pick chosen) and
- * from the run's page; the answer reaches the run's inbox for the worker, and a decision once answered offers no form
- * and the hub refuses a second answer. Another member reads the decision but cannot answer it. The specs play the
- * worker. Pages render in English.
- */
 test.skip(isDeployed, "asks decisions and sends notices through the local stack");
 
 const QUESTION = "Deploy the plan-runs build to staging now?";
@@ -55,7 +46,6 @@ test("the bell counts unread notifications, and the Inbox lists open decisions f
     branch: "main",
     commits: [COMMIT, SHA_2],
   });
-  // The push only reports: the hub stores it read, so the bell counts the decision and the failed run's notice.
   await sendNotice(live, run.id, { kind: "run_failed", title: `Run #${run.id} failed at step 2`, body: "pnpm test failed: 2 of 48 tests." });
   expect(await notificationCount(me)).toEqual({ unread: 2, open_decisions: 1, open_proposals: 0 });
 
@@ -65,7 +55,6 @@ test("the bell counts unread notifications, and the Inbox lists open decisions f
   await expect(bell).toHaveAccessibleName("Inbox: 2 unread notifications, 1 decision waits for your answer");
   await expect(page.getByTestId("inbox-bell-count")).toHaveText("2");
 
-  // A new decision reaches the bell within one read, without a reload, and is announced.
   const second = await askDecision(live, run.id, SECOND, "4");
   await expect(bell).toHaveAttribute("data-unread", "3", { timeout: 15_000 });
   await expect(bell).toHaveAccessibleName("Inbox: 3 unread notifications, 2 decisions wait for your answer");
@@ -84,14 +73,12 @@ test("the bell counts unread notifications, and the Inbox lists open decisions f
   await expect(waiting.nth(1).getByTestId("notification-open")).toHaveText(`Run #${run.id} asks: ${QUESTION}`);
   await expect(waiting.nth(1).getByTestId("notification-open")).toHaveAttribute("href", `/inbox?decision=${decision}`);
 
-  // The unread notice of the failed run shows its title and the first line of its body.
   const notice = main(page).getByTestId("inbox-rest").getByTestId("notification");
   await expect(notice).toHaveCount(1);
   await expect(notice).toHaveAttribute("data-unread", "true");
   await expect(notice.getByTestId("notice-kind")).toHaveText("Run failed");
   await expect(notice.getByTestId("notification-snippet")).toHaveText("pnpm test failed: 2 of 48 tests.");
 
-  // The push comes last, among the reports, read; opened, it names its repo, branch and commits.
   const report = main(page).getByTestId("inbox-reports").getByTestId("notification");
   await expect(report).toHaveCount(1);
   await expect(report).toHaveAttribute("data-unread", "false");
@@ -107,7 +94,6 @@ test("the bell counts unread notifications, and the Inbox lists open decisions f
   ]);
   await expect(report.getByTestId("notification-run-link")).toHaveAttribute("href", runPath(project, run.id));
 
-  // J and K move focus from row to row: the cards of what waits, then the notice's row.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press("j");
   await expect(waiting.nth(0).getByTestId("notification-open")).toBeFocused();
@@ -117,13 +103,11 @@ test("the bell counts unread notifications, and the Inbox lists open decisions f
   await page.keyboard.press("k");
   await expect(waiting.nth(1).getByTestId("notification-open")).toBeFocused();
 
-  // Filters live in the URL.
   await main(page).getByTestId("inbox-facet-kind").getByRole("button", { name: "Notices" }).click();
   await expect(page).toHaveURL(/\?kind=notice$/);
   await expect(main(page).getByTestId("notification")).toHaveCount(2);
   await expect(main(page).getByTestId("inbox-summary")).toHaveText("2 notifications match.");
 
-  // Marking the notice read lowers the bell at once.
   await notice.getByTestId("notification-mark-read").click();
   await expect(notice).toHaveAttribute("data-unread", "false");
   await expect(bell).toHaveAttribute("data-unread", "2");
@@ -133,7 +117,6 @@ test("the bell counts unread notifications, and the Inbox lists open decisions f
   await main(page).getByTestId("inbox-clear-filters").click();
   await expect(main(page).getByTestId("notification")).toHaveCount(4);
 
-  // Mark all as read leaves the decisions open: they still wait for an answer.
   await main(page).getByTestId("inbox-mark-all").click();
   await expect(toast(page, "2 notifications marked as read")).toBeVisible();
   await expect(bell).toHaveAttribute("data-unread", "0");
@@ -184,7 +167,6 @@ test("the owner answers a decision from the Inbox, and an answered decision take
   const { live, run, decision } = await planRunUnderway(me, project, uniqueName("inbox"), { waiting: true });
   if (decision === null) throw new Error("the plan run asked no decision");
 
-  // The notification's link opens the decision in a sheet over the list, and opening it reads the notification.
   await open(page, `/inbox?decision=${decision}`);
   const panel = page.getByTestId("decision-sheet");
   await expect(panel).toHaveAccessibleName(`Decision #${decision}`);
@@ -195,25 +177,21 @@ test("the owner answers a decision from the Inbox, and an answered decision take
   await expect(panel.getByTestId("decision-context-markdown").locator("strong")).toHaveText("staging");
   await expect(panel.getByTestId("decision-run-link")).toHaveAttribute("href", runPath(project, run.id));
   await expect(panel.getByTestId("decision-step-link")).toHaveText("step 3");
-  // The run waits for the answer: the head says when it parks, a few minutes after it started waiting (the hub parks every waiting run within minutes).
   await expect(panel.getByTestId("decision-parks")).toHaveText(/^parks in \d+ min$/);
   await expect(panel.getByTestId("decision-choice-deploy").getByTestId("decision-recommended")).toHaveText("Agent's pick");
   await expect(panel.getByTestId("decision-choice-wait").getByTestId("decision-recommended")).toHaveCount(0);
   await expect(panel.getByRole("radio", { checked: true })).toHaveAccessibleName("Deploy to staging now Agent's pick");
   await expect(panel.getByTestId("decision-form-hint")).toHaveText("The agent continues as soon as you answer.");
-  // The run waits, and its worker keeps the web terminal closed: no Take over.
   await expect(panel.getByTestId("decision-takeover")).toHaveCount(0);
   await expect(page.getByTestId("inbox-bell")).toHaveAttribute("data-unread", "0");
   const item = main(page).locator(`[data-testid="notification"][data-decision-id="${decision}"]`);
   await expect(item).toHaveAttribute("aria-current", "true");
 
-  // With the agent's pick cleared, nothing chosen or written is refused before the hub is asked.
   await panel.getByTestId("decision-clear-option").click();
   await expect(panel.getByRole("radio", { checked: true })).toHaveCount(0);
   await panel.getByTestId("decision-send").click();
   await expect(panel.getByTestId("decision-problem")).toHaveText("Pick an option or write an answer first.");
 
-  // Another option and a note, sent with Cmd or Ctrl and Enter from the note.
   await panel.getByRole("radio", { name: /Wait until tomorrow/ }).check();
   await panel.getByTestId("decision-text").fill("Staging is frozen until the backup finishes.");
   await panel.getByTestId("decision-text").press("ControlOrMeta+Enter");
@@ -226,7 +204,6 @@ test("the owner answers a decision from the Inbox, and an answered decision take
   await expect(panel.getByTestId("decision-delivery")).toHaveAttribute("data-delivered", "false");
   await expect(item).toHaveAttribute("data-decision-state", "answered", { timeout: 12_000 });
 
-  // The answer waits in the run's inbox for the worker, naming the decision and the option.
   const [message] = await workerInbox(live, run.id);
   expect(message.sent_by).toBe(me.login);
   expect(message.text).toContain(`Answer to decision #${decision} (scope): ${QUESTION}`);
@@ -234,7 +211,6 @@ test("the owner answers a decision from the Inbox, and an answered decision take
   expect(message.text).toContain("Staging is frozen until the backup finishes.");
   expect((await decisionOf(me, project, decision)).state).toBe("answered");
 
-  // Once answered, the decision takes no other answer: no form on the page, and the hub says 409.
   expect(await answerByApi(me, project, decision, { option: "deploy" })).toBe(409);
   await open(page, `/inbox?decision=${decision}`);
   await expect(panel.getByTestId("decision-answer")).toBeVisible();
@@ -243,7 +219,6 @@ test("the owner answers a decision from the Inbox, and an answered decision take
   await expect(panel.getByTestId("decision-answer-option")).toHaveAttribute("data-key", "wait");
   expect((await decisionOf(me, project, decision)).answer_option).toBe("wait");
 
-  // Close goes back to the list, with the decision now among the past ones and focus on its link.
   await panel.getByTestId("decision-close").click();
   await expect(page).toHaveURL(/\/inbox$/);
   await expect(page.getByTestId("decision-sheet")).toHaveCount(0);
@@ -257,7 +232,6 @@ test("the sheet's card says why the agent picks its option, that the act cannot 
   await seedPlanRunPlan(me, project);
   const { live, run } = await planRunUnderway(me, project, uniqueName("inbox-why"));
   const decision = await askDecision(live, run.id, SECOND, "3", {
-    // a category of no class: the specs run at A5, whose card leaves deleting data to the agent (409)
     category: "architecture",
     options: [
       { key: "drop", label: "Drop it" },
@@ -291,7 +265,6 @@ test("the Inbox's Notices still turn a notice off, and lead to every notificatio
   await expect(files).not.toBeChecked();
   await dialog.getByRole("link", { name: "All notification settings" }).click();
   await expect(page).toHaveURL(/\/settings\/notifications$/);
-  // The page holds what the dialog changed.
   await expect(main(page).getByTestId("notice-run_outputs").getByRole("switch")).not.toBeChecked();
 });
 
@@ -305,14 +278,12 @@ test("an answer sent while the page was open is refused with the hub's reason", 
   const panel = page.getByTestId("decision-sheet");
   await expect(panel.getByRole("radio", { name: /Deploy to staging now/ })).toBeChecked();
 
-  // The owner answers from the command line before sending the form.
   expect(await answerByApi(me, project, decision, { option: "wait" })).toBe(200);
   await panel.getByTestId("decision-send").click();
   const alert = toast(page, "Couldn't send the answer");
   await expect(alert).toHaveAttribute("role", "alert");
   await expect(alert).toContainText("The decision was answered or closed meanwhile, or its run ended.");
   await expect(alert).toContainText(`decision ${decision} is answered, not open`);
-  // The card reads the decision again and shows it as the hub holds it.
   await expect(panel.getByTestId("decision-state")).toHaveText("Answered");
   await expect(panel.getByTestId("decision-form")).toHaveCount(0);
   await expect(panel.getByTestId("decision-answer-option")).toContainText("Wait until tomorrow");
@@ -343,7 +314,6 @@ test("the owner answers from the run's page, and another member reads the decisi
   expect(message.text).toContain("Chosen option: deploy, Deploy to staging now.");
   expect(await answerByApi(me, project, decision, { text: "again" })).toBe(409);
 
-  // Another writer of the project reads a decision of the run but cannot answer it; the hub refuses them with 403.
   const colleague = newAccount("colleague");
   await admin.grant(project, colleague.login, "writer", "internal");
   const other = await askDecision(live, run.id, SECOND, "4");
@@ -369,14 +339,12 @@ test("the owner takes over from a decision while the agent still works, in the r
   const me = await member([{ role: "writer", maxLevel: "internal" }]);
   const project = me.projects[0];
   await seedPlanRunPlan(me, project);
-  // The agent asks and goes on working: the run stays running, on a worker that allows the web terminal.
   const { live, run } = await planRunUnderway(me, project, uniqueName("desk"), { terminal: true });
   const decision = await askDecision(live, run.id, QUESTION);
 
   await open(page, `/inbox?decision=${decision}`);
   const sheet = page.getByTestId("decision-sheet");
   await expect(sheet.getByTestId("decision-form")).toBeVisible();
-  // No park time while the agent works.
   await expect(sheet.getByTestId("decision-parks")).toHaveCount(0);
   const takeOver = sheet.getByTestId("decision-takeover");
   await expect(takeOver).toHaveAttribute("href", `${runPath(project, run.id)}?view=terminal`);
@@ -386,14 +354,12 @@ test("the owner takes over from a decision while the agent still works, in the r
   const log = main(page).getByTestId("run-log");
   await expect(log).toHaveAttribute("data-tab", "terminal");
 
-  // On the run's own page the card's Take over shows the Terminal tab without leaving it; the Trace is the first tab.
   await open(page, runPath(project, run.id));
   await expect(log).toHaveAttribute("data-tab", "trace");
   const card = main(page).getByTestId("run-decisions").getByTestId("decision");
   await card.getByTestId("decision-takeover").click();
   await expect(log).toHaveAttribute("data-tab", "terminal");
   await expect(main(page).getByTestId("run-tab-terminal")).toBeFocused();
-  // No navigation: the tab shown is kept in the URL in place.
   await expect(page).toHaveURL(new RegExp(`${runPath(project, run.id)}\\?view=terminal$`));
 
 });
@@ -425,7 +391,6 @@ test("the Inbox and a decision never scroll sideways at 375, 768 and 1024 px", a
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect.soft(overflow, `${path} at ${width} px scrolls sideways`).toBeLessThanOrEqual(0);
     }
-    // The sheet fits the viewport, and its card does not scroll sideways inside it.
     await open(page, `/inbox?decision=${decision}`);
     const sheet = page.getByTestId("decision-sheet");
     await expect(sheet.getByTestId("decision-form")).toBeVisible();
@@ -458,7 +423,6 @@ test.describe("in Vietnamese", () => {
     await expect(panel.getByTestId("decision-recommended")).toHaveText("Agent đề xuất");
     await expect(panel.getByTestId("decision-send")).toHaveAccessibleName("Gửi câu trả lời");
     await expect(panel.getByTestId("decision-form-hint")).toHaveText("Agent làm tiếp ngay khi bạn trả lời.");
-    // Back closes the decision again, and focus returns to the Answer button that opened it.
     await page.goBack();
     await expect(page).toHaveURL(/\/inbox$/);
     await expect(page.getByTestId("decision-sheet")).toHaveCount(0);
@@ -471,7 +435,6 @@ test("the owner answers a question of a local session from the Inbox while its t
   const project = me.projects[0];
   const { run } = await registerLocal(me, project, "7c1d2e3f-0000-4000-8000-000000000b01");
   const decision = await localAsk(me, project, run.id, "Which branch do I push to?");
-  // The turn ended before the person answered: the session is idle, and takes the answer at its next turn.
   await localState(me, project, run.id, { state: "idle" });
 
   await open(page, `/inbox?decision=${decision}`);
@@ -482,7 +445,6 @@ test("the owner answers a question of a local session from the Inbox while its t
   await panel.getByTestId("decision-send").click();
   await expect(panel.getByTestId("decision-answer-option")).toContainText("Fix the test");
 
-  // A question of a session that ended gets no answer: the hub refuses it, and the form says why.
   const gone = await registerLocal(me, project, "7c1d2e3f-0000-4000-8000-000000000b02");
   const late = await localAsk(me, project, gone.run.id, "Is it too late?");
   await localState(me, project, gone.run.id, { state: "ended" });

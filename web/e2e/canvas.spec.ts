@@ -26,13 +26,6 @@ import { apiOf } from "./support/memories";
 import { revealNavItem } from "./support/nav";
 import { toast } from "./support/toast";
 
-/**
- * Criterion a8 of plan living-lean-canvas in the browser, against the real API: a project that enabled the core plugin
- * canvas has Lean Canvas in its menu, a canvas's grid of nine cells with each claim's status, a claim's evidence, its
- * history with what each rev changed and its undo, the 409 of an edit made at an old rev, the proposals that wait to be
- * accepted, a baseline's review from the Inbox, and the Signals page with a key's latest value and series; a reader only
- * reads; a project that has not enabled it has no menu item, and its pages and API answer 404.
- */
 test.skip(isDeployed, "enables plugins and seeds canvases through the local stack");
 
 function main(page: Page) {
@@ -148,7 +141,6 @@ test("an edit made at an old rev is refused with what changed, then carried over
   await main(page).getByTestId("claim-edit").click();
   const editor = main(page).getByTestId("claim-editor");
   await editor.getByTestId("claim-confidence").selectOption("high");
-  // Another writer changes the claim's text while the editor is open.
   await editByApi(other, project, [{ claim: "CL-3", base_rev: 1, text: "Checkout in one tap, on every shop" }]);
   await editor.getByTestId("claim-save").click();
   const conflict = editor.getByTestId("claim-conflict");
@@ -171,7 +163,6 @@ test("signals become evidence through the value check, which proposes; a writer 
   expect((await pushConversions(me, project)).accepted).toBe(3);
   expect(await valueCheck(project)).toMatchObject({ evidence: 1, proposals: 1 });
 
-  // The claim's evidence pane: the hub's piece, real, with the check it rests on.
   await page.goto(claimPath(project, "CL-1"));
   const evidence = main(page).getByTestId("claim-evidence").getByTestId("evidence");
   await expect(evidence).toHaveAttribute("data-kind", "signal");
@@ -181,7 +172,6 @@ test("signals become evidence through the value check, which proposes; a writer 
   await expect(basis).toHaveAttribute("data-result", "met");
   await expect(basis).toContainText("from 3 signals over 30 days");
 
-  // The proposal waits on the canvas until a writer accepts it.
   await page.goto(canvasPath(project));
   const proposal = main(page).getByTestId("canvas-proposals").getByTestId("proposal");
   await expect(proposal).toContainText("value check");
@@ -191,7 +181,6 @@ test("signals become evidence through the value check, which proposes; a writer 
   await expect(main(page).getByTestId("canvas-proposals")).toHaveCount(0);
   await expect(cell(page, "problem").getByTestId("claim-status")).toHaveText("Validated");
 
-  // The Signals page: the key's latest value, then its series, of one tenant and of another that sent nothing.
   await page.goto(claimPath(project, "CL-1"));
   await main(page).getByTestId("evidence-basis-signals").click();
   await expect(page).toHaveURL(signalsPath(project, `?key=${METRIC}`));
@@ -219,7 +208,6 @@ test("another writer reviews baselines from the Inbox: accepts a change of statu
   const first = await openBaselineByApi(owner, project, "CL-1");
   const second = await openBaselineByApi(owner, project, "CL-2");
 
-  // Whoever opened a baseline, or changed the status, may not decide it.
   const ownerApi = await apiOf(owner);
   const refused = await ownerApi.POST("/v1/x/canvas/{project}/canvases/{slug}/baselines/{number}/items/{ref}/decide", {
     params: { path: { project, slug: "northwind", number: first, ref: "CL-1" } },
@@ -227,7 +215,6 @@ test("another writer reviews baselines from the Inbox: accepts a change of statu
   });
   expect(refused.response.status).toBe(403);
 
-  // The notice in the reviewer's Inbox opens the review.
   await page.goto("/inbox");
   const notice = main(page).locator(`[data-testid="notification"][data-notice-kind="canvas_baseline"]`).filter({ hasText: `Baseline ${first} ` });
   await expect(notice.getByTestId("notice-kind")).toHaveText("A Lean Canvas baseline waits for your review");
@@ -244,7 +231,6 @@ test("another writer reviews baselines from the Inbox: accepts a change of statu
   await expect(item.getByTestId("baseline-decided")).toHaveAttribute("data-decision", "accepted");
   await expect(main(page).getByTestId("baseline-snapshot").locator('li[data-claim="CL-1"]')).toContainText("Testing");
 
-  // The overdue test card: extending it needs a day after today.
   await page.goto(baselinePath(project, second));
   const overdue = main(page).locator('[data-testid="baseline-item"][data-claim="CL-2"]');
   await expect(overdue).toHaveAttribute("data-kind", "overdue");
@@ -256,7 +242,6 @@ test("another writer reviews baselines from the Inbox: accepts a change of statu
   await expect(main(page).getByTestId("baseline-head").getByTestId("baseline-status")).toHaveText("Approved");
   expect((await claimByApi(owner, project, "CL-2")).test_card?.deadline).toBe("2099-06-30");
 
-  // The canvas lists both baselines, approved, and nothing waits any more.
   await page.goto(canvasPath(project));
   await expect(main(page).getByTestId("canvas-baselines").getByTestId("baseline-line")).toHaveCount(2);
   await expect(main(page).getByTestId("canvas-baseline-waiting")).toHaveCount(0);

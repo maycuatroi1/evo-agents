@@ -3,10 +3,6 @@
 import { TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-/**
- * What the hub refused, in the owner's Settings card, next to what was tried: the same alert as a dialog's inline
- * error. `title` names what could not be done when the reason alone would not say it ("Couldn't lock the version").
- */
 export function FormError({
   title,
   text,

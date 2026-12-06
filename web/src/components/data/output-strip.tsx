@@ -10,15 +10,10 @@ import { cn } from "@/lib/utils";
 import { OutputChip } from "./output-tile";
 import type { OutputViewerProps } from "./output-viewer";
 
-/** The viewer, loaded the first time a file is opened: a page that only lists files carries none of it. */
 const LazyViewer = dynamic(() => import("./output-viewer").then((module) => module.OutputViewer), { ssr: false }) as <F extends ViewedFile>(
   props: OutputViewerProps<F>,
 ) => ReactNode;
 
-/**
- * Which output the viewer shows (null: closed), and the viewer itself once one was opened, kept mounted afterwards so
- * it closes as a dialog does and gives focus back to the button that opened it.
- */
 export function useOutputViewer<F extends ViewedFile>(outputs: readonly F[], actions?: OutputViewerProps<F>["actions"]) {
   const [openId, setOpenId] = useState<number | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -35,14 +30,8 @@ export function useOutputViewer<F extends ViewedFile>(outputs: readonly F[], act
   return { openId, open, viewer };
 }
 
-/** At most this many chips show; the rest are one button that opens the viewer on the first of them. */
 const SHOWN = 8;
 
-/**
- * The files a trace row, a question, a chat message or a notice carries, as a list of chips (an image as its
- * thumbnail, any other file as its icon, name and size) that open the viewer over all of them. `onOpen` lets a page
- * hold one viewer for its strips (the run page); without it the strip holds its own.
- */
 export function OutputStrip<F extends ViewedFile>({
   outputs,
   label,
@@ -51,7 +40,6 @@ export function OutputStrip<F extends ViewedFile>({
   testId = "output-strip",
 }: {
   outputs: readonly F[];
-  /** The list's accessible name: "Files of this question". */
   label: string;
   onOpen?: (output: F, list: readonly F[]) => void;
   className?: string;

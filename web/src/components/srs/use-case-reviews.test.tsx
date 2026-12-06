@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -26,7 +25,6 @@ vi.mock("@/lib/api/browser", () => ({
     }),
 }));
 
-/** jsdom has no ResizeObserver; Radix measures with one. */
 class ResizeObserverStub {
   observe() {}
   unobserve() {}
@@ -65,11 +63,9 @@ describe("UseCaseReviews", () => {
     expect(within(rows[0]).getByRole("link", { name: "UC ORD-1" })).toHaveAttribute("href", "/p/demo/x/srs/documents/demo-shop/items/UC%20ORD-1?v=3");
     expect(within(rows[0]).getByTestId("srs-case-state")).toHaveAttribute("data-status", "pending");
     expect(within(rows[1]).getByText("giữ từ v2, use case vẫn như cũ")).toBeInTheDocument();
-    // A dropped use case is read at the version approved last.
     expect(within(rows[2]).getByRole("link", { name: "UC ORD-3" })).toHaveAttribute("href", "/p/demo/x/srs/documents/demo-shop/items/UC%20ORD-3?v=2");
     expect(within(rows[2]).getByText("Name the gateway")).toBeInTheDocument();
     expect(screen.getByTestId("srs-cases-holds")).toHaveTextContent("Chưa duyệt được v3");
-    // Each opens the use case's own review, with its text, its changes and @ba's points.
     const open = within(rows[0]).getByTestId("srs-case-open");
     expect(open).toHaveTextContent("Đọc và duyệt");
     expect(open).toHaveAttribute("href", "/p/demo/x/srs/documents/demo-shop/versions/3/cases/uc1");

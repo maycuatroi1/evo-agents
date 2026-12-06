@@ -39,7 +39,7 @@ import {
   type Viewer,
 } from "./model";
 
-const NO_SPRINT = "__none__"; // the sprint picker's value for the tasks of no sprint
+const NO_SPRINT = "__none__";
 
 function BoardSkeleton() {
   return (
@@ -212,12 +212,6 @@ function BoardBody({
   );
 }
 
-/**
- * The board of a project that enabled the core plugin tasks (/p/{project}/x/tasks/board; web/DESIGN.md, Plugins): the
- * tasks of one sprint, the active one unless the URL names another or asks for the tasks of no sprint, in a column per
- * status. Filters keep a role, an SRS code or the visitor's own tasks. A writer moves a card to another status by
- * dragging it or from its menus, assigns it from its Assignee menu, and adds a task; a reader reads.
- */
 export function BoardPage({ project, title, ask, initialError }: { project: string; title: string; ask: BoardAsk; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("tasks.board");
   const viewer = useTasksViewer(project);

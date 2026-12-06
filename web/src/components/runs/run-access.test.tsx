@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -12,8 +11,6 @@ import { renderVi } from "@/test/render";
 import type { Run } from "./queries";
 import { AsOwnerBadge, RunAccess } from "./run-access";
 import { RunCredentials } from "./run-credentials";
-
-/** A run that runs as its owner: the card that says so, who let it and since when, and the owner's Revoke. */
 
 const api = vi.hoisted(() => ({
   answer: null as null | ((request: Request) => Response | Promise<Response>),

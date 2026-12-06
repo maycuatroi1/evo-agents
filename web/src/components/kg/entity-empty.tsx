@@ -17,14 +17,6 @@ import { COST_MODEL, type EntitySetup, estimateCost } from "@/lib/kg/entity-grap
 import { entityKeys, entitySetupQuery } from "@/lib/kg/entity-queries";
 import { buildsHref } from "@/lib/kg/routes";
 
-/**
- * The Entities view of a graph with no entities: why it is empty, what reading its documents with a model would cost,
- * and one button (the writer role) that turns the entities step on when the strategy has none and queues a build
- * (POST /v1/kg/{project}/entities/setup). While that build is queued or running the panel says so and reads the setup
- * again every 10 s; once the build is done the graph is read again, and the view fills if it read entities. A sink the
- * project's knowledge.yaml lacks is named, with the button off: the hub cannot add it, a push of the harness can. The
- * estimate is a figure measured on MuSiQue, not a quote: the step's ceiling caps a build.
- */
 export function EntitiesEmpty({ project, documents }: { project: string; documents: number | null }) {
   const t = useTranslations("kg.explorer.entities.empty");
   const format = useFormatter();

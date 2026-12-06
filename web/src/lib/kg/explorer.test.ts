@@ -148,11 +148,11 @@ describe("explorer cluster", () => {
     const byId = new Map(drawing.elements.map((e) => [e.data.id, e]));
     expect(byId.get("c0.0")?.classes).toEqual(["cluster"]);
     expect(byId.get("c0.0")?.data).toMatchObject({ size: 2, diameter: 92 });
-    expect(byId.get("c0.1")?.classes).toContain("filtered"); // its kinds are all File
+    expect(byId.get("c0.1")?.classes).toContain("filtered");
     expect(byId.get("m4")?.classes).toContain("member");
     expect(byId.has("m1")).toBe(false);
     const links = drawing.elements.filter((e) => e.group === "edges").map((e) => [e.data.source, e.data.target, e.data.weight]);
-    expect(links).toEqual([["c0.0", "c0.1", 1]]); // m1-m2 inside c0.0 is no link; m1-m3 joins the parts
+    expect(links).toEqual([["c0.0", "c0.1", 1]]);
   });
 
   it("draws a cluster without parts member by member, sized by their edges inside it", () => {

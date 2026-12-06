@@ -18,7 +18,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("metaGraph", { project: decodeURIComponent((await params).project) }) };
 }
 
-/** The health of a project's knowledge graph over time and the night's figures that hold the worker's sync, read on the server. */
 export default async function ProjectGraphHealthPage({ params }: Props) {
   const project = decodeURIComponent((await params).project);
   const t = await getTranslations("states");

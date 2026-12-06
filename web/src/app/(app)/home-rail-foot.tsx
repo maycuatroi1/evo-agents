@@ -15,11 +15,6 @@ import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { useModifierKey } from "@/lib/keyboard";
 
-/**
- * The foot of Home's rail (web/DESIGN.md, Chat home), what the top bar holds on the other pages: the command palette
- * with its key, the Inbox with its count, Today, whether the page is current (shown only when it is not), and the
- * account. Composed here, in the app, since the chat feature may not reach into the palette's or the inbox's.
- */
 export function HomeRailFoot() {
   const t = useTranslations("chatHome");
   const { open, openPalette } = usePalette();

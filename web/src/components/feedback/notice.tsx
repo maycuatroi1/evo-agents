@@ -6,12 +6,6 @@ import { useCallback } from "react";
 
 import { errorKind, isApiError } from "@/lib/api/errors";
 
-/**
- * Failures of writes. A write's result is a toast (components/feedback/toast.tsx); a failure inside a dialog that stays
- * open is said here instead, next to the action that failed, until the dialog closes or the action is tried again.
- */
-
-/** An inline error inside a dialog, next to the action that failed. */
 export function InlineError({ text, detail, requestId }: { text: string; detail?: string | null; requestId?: string | null }) {
   const t = useTranslations("admin.notice");
   return (
@@ -34,10 +28,6 @@ export type WriteFailure = { text: string; detail: string | null; requestId: str
 
 type Overrides = Partial<Record<403 | 404 | 409 | 422, string>>;
 
-/**
- * What to tell the admin when a write fails, by status. On a 401 the page is already on its way to the sign-in page.
- * The API's own message is English and kept as a detail for 422, where it names the field the hub refused.
- */
 export function useWriteFailure() {
   const t = useTranslations("admin.errors");
   return useCallback(

@@ -7,10 +7,6 @@ import { Tag } from "@/components/data/identifier";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Agent } from "@/lib/agents";
 
-/**
- * The agent packs an agent attaches, read only: each pack as `<plugin>/<name>` with the version of its plugin the
- * agent pins. The default agent attaches none and shows no card.
- */
 export function AgentPacks({ agent }: { agent: Agent }) {
   const t = useTranslations("agents.detail.packs");
   if (agent.is_default) return null;

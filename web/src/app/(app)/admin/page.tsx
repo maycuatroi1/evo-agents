@@ -13,7 +13,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-/** Only hub admins get data here; the API answers 403 to anyone else, and the page says so. */
 export default async function AdminPage() {
   const api = await serverApi();
   const client = getQueryClient();

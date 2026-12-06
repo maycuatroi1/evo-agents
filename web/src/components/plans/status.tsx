@@ -16,17 +16,10 @@ import {
 } from "@/components/status/status-badge";
 import { REPO_STATUSES, type RepoStatus, type StepGroup } from "@/lib/plans";
 
-/**
- * A plan's steps and repos on the shared `StatusBadge` (web/DESIGN.md): what the plan pages add is a status the hub
- * does not know (`other`, kept as written) and the blocking flag.
- */
-
-/** A step group's look; `other` is a question mark in an outline. */
 export function stepLook(group: StepGroup): StatusLook {
   return group === "other" ? OTHER_LOOK : STATUS_LOOKS.step[group];
 }
 
-/** The word for a step's status; `raw` is the status as written when it is none of the four. */
 export function useStepStatusText() {
   const text = useStatusText("step");
   const t = useTranslations("status");
@@ -44,9 +37,7 @@ export function StepStatusBadge({
   group: StepGroup;
   raw?: string | null;
   className?: string;
-  /** `lg` beside a page's h1. */
   size?: "default" | "lg";
-  /** In place of the kind's own test id, where a page shows the same step's pill twice. */
   testId?: string;
 }) {
   const id = testId ? { "data-testid": testId } : {};
@@ -57,7 +48,6 @@ export function StepStatusBadge({
   );
 }
 
-/** The status icon alone, with its word for screen readers (for dense lists where a pill would crowd). */
 export function StepStatusIcon({ group, raw = null, className }: { group: StepGroup; raw?: string | null; className?: string }) {
   const label = useStepStatusText();
   return group === "other" ? (
@@ -67,7 +57,6 @@ export function StepStatusIcon({ group, raw = null, className }: { group: StepGr
   );
 }
 
-/** A step marked `blocking: true` holds the plan back until it is done: a property of the step, so a tag. */
 export function BlockingBadge({ blocking, showFalse = false }: { blocking: boolean | null; showFalse?: boolean }) {
   const t = useTranslations("plans.step");
   if (blocking !== true && !showFalse) return null;

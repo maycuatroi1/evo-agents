@@ -30,11 +30,6 @@ function Row({ label, children, testId }: { label: string; children: ReactNode; 
 
 const Model = ({ name }: { name: string | null }) => <span className={cn("font-mono text-xs", name === null && "font-sans text-fg-subtle")}>{name ?? "-"}</span>;
 
-/**
- * The project's Token strategy (the section `routing` of its policy) as the revision shown reads it: on or off, the
- * strategy, the weekly reserve and the five-hour ceiling, the scorer, and the ladder and overflow model of each
- * difficulty. An admin edits it from the newest revision in a dialog that loads when first opened.
- */
 export function RoutingPanel({ project, policy, editable }: { project: string; policy: AutonomyPolicy; editable: boolean }) {
   const t = useTranslations("policy.routing");
   const routing = readRouting(policy.effective);

@@ -29,7 +29,6 @@ import { WaitingProposals } from "./waiting-proposals";
 
 const NARROW_HIDDEN = { metric: "hidden md:table-cell", owner: "hidden lg:table-cell", changed: "hidden xl:table-cell" };
 
-/** The project's problems as one table: rank, then each problem opening its page, with who it hurts, its metric, status, owner and last change. */
 function ProblemsTable({ project, problems }: { project: string; problems: ProjectProblem[] }) {
   const t = useTranslations("problems.list");
   const metricText = useProblemMetricText();
@@ -121,7 +120,6 @@ function ProblemsTable({ project, problems }: { project: string; problems: Proje
   );
 }
 
-/** The status filter, read from the address (`?status=`) when the page opens and written back to it, so a link keeps it. */
 function useStatusFilter(): [ProblemStatus | null, (status: ProblemStatus | null) => void] {
   const params = useSearchParams();
   const pathname = usePathname();
@@ -182,12 +180,6 @@ function Problems({ project, problems, writer, onNew }: { project: string; probl
   );
 }
 
-/**
- * A project's problems (/p/{project}/problems), for any member with a grant on it: what hurts, before any solution,
- * the open ones first and each status by rank, filtered by status. A writer adds one here (New problem) or with
- * `evo-agents hub problem set`; goals, claims and plans point back to them. Above the list, a writer answers the
- * proposed problems that wait for them, an intake's among them.
- */
 export function ProblemsPage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("problems.list");
   const state = useHubQuery(problemsQuery(browserApi, project), initialError);

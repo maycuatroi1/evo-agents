@@ -9,18 +9,9 @@ import { brandingCss } from "@/lib/hub-settings";
 import { serverBranding } from "@/lib/hub-settings-server";
 import { mobileHint } from "@/lib/mobile-hint";
 
-// IBM Plex for the interface (Sans) and for data, logs and the terminal (Mono). Both carry the Vietnamese subset, so
-// the Vietnamese people write in plans, evidence and memories renders in the same faces as the English around it. The
-// files are in the repository (scripts/fonts.mjs), so a build never fetches them; plex.css sets --font-plex-sans and
-// --font-plex-mono, which globals.css reads.
 import "./fonts/plex.css";
 import "./globals.css";
 
-/**
- * The title and the favicon follow the hub's branding when it sets a name or a favicon (GET /v1/branding); without
- * one they are the web's own, public/icon.svg being the mark and public/apple-icon.png its tile for a phone's home
- * screen. A branded favicon drops the home screen tile too, so a branded hub never shows the evo-agents mark.
- */
 export async function generateMetadata(): Promise<Metadata> {
   const [t, branding] = await Promise.all([getTranslations("app"), serverBranding()]);
   const name = branding?.name ?? t("name");
@@ -47,8 +38,8 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const locale = await getLocale();
   const [requestHeaders, branding] = await Promise.all([headers(), serverBranding()]);
-  const nonce = requestHeaders.get("x-nonce") ?? undefined; // set by src/proxy.ts for every page
-  const colors = brandingCss(branding?.colors); // the branding's colours over the tokens; none without branding
+  const nonce = requestHeaders.get("x-nonce") ?? undefined;
+  const colors = brandingCss(branding?.colors);
   return (
     <html lang={locale} suppressHydrationWarning>
       <head>{colors ? <style data-testid="hub-branding">{colors}</style> : null}</head>

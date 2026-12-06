@@ -10,10 +10,8 @@ import { cn } from "@/lib/utils";
 import type { ItemKind, SrsPreview, SrsProblem } from "./api";
 import { KIND_ICONS } from "./badges";
 
-/** The checks whose errors refuse saving, not only submitting (evo_agents.hub.server.srs.doc.SAVE_CHECKS). */
 const SAVE_CHECKS = new Set(["code_pattern", "code_duplicate", "code_taken", "code_changed", "coded_item_dropped"]);
 
-/** The outline's indent by heading level; a table row sits deepest. */
 const INDENT = ["pl-3", "pl-6", "pl-9", "pl-12", "pl-15", "pl-18", "pl-21"];
 
 export function refusesSave(problem: SrsProblem): boolean {
@@ -30,11 +28,6 @@ function Names({ title, names, testId }: { title: string; names: string[]; testI
   );
 }
 
-/**
- * What an import holds and would do, as the hub's dry run says: items per kind, the problems (an error in a code
- * refuses saving, any other error only submitting for review, a warning nothing), for a next version the items it adds,
- * changes and drops, and the outline of what it read with the line each item starts on.
- */
 export function ImportPreview({ preview, next }: { preview: SrsPreview; next: boolean }) {
   const t = useTranslations("srs.import");
   const tKind = useTranslations("srs.itemKind");

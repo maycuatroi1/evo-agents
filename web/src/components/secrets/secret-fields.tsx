@@ -11,7 +11,6 @@ import type { SecretField, SecretForm, SecretProblems } from "./model";
 import { DEFAULT_GIT_USERNAME, MAX_ENV_VAR_CHARS, MAX_URL_PREFIX_CHARS, MAX_USERNAME_CHARS } from "./queries";
 import { FieldError, Hint } from "./secret-form-parts";
 
-/** What the fields of the secret form share: the form's ids, its state and how a field reports a problem. */
 export type FieldProps = {
   ids: string;
   form: SecretForm;
@@ -21,7 +20,6 @@ export type FieldProps = {
   problem: (field: SecretField) => string | null;
 };
 
-/** The fields of the secret's kind: the variable of an env secret, or the URL prefix and username of a git or forge one. */
 export function KindFields({
   ids,
   form,
@@ -103,7 +101,6 @@ export function KindFields({
   );
 }
 
-/** The projects the secret binds to, offered as checkboxes once the visitor's projects have loaded. */
 export function ProjectsField({
   ids,
   form,

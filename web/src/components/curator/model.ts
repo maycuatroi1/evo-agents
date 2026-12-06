@@ -8,13 +8,6 @@ import { type CuratorState, type CuratorStatus, type Lens, type Proposal, PROPOS
 import { codeUrl, type EvidenceView, type RepoInfo } from "./evidence-model";
 import { DEFER_DAYS, isLens, LINE, MAX_NOTE_CHARS, PROPOSAL_STATES, type Tier, TIERS } from "./vocab";
 
-/**
- * The Curator pages' pure parts: where a project's night shift stands in a word, the proposal list's filters in the
- * URL, what an answer may carry, where each piece of evidence leads, and which revision of the charter the page shows.
- * The hub's limits and vocabularies are in vocab.ts, the charter as a form and back in charter-model.ts; both are
- * exported from here too, as the pages import them.
- */
-
 export {
   AUTO_MERGE_TIERS,
   DEFER_DAYS,
@@ -47,19 +40,12 @@ function isProposalState(value: string | null | undefined): value is ProposalSta
   return (PROPOSAL_STATES as readonly string[]).includes(value ?? "");
 }
 
-// Where the night shift stands
-
-/** A project's night shift in a word, as the pill beside the Curator's title says it: `off` without a charter. */
 export type CuratorLook = CuratorState | "off";
 
 export function curatorLook(status: Pick<CuratorStatus, "charter" | "state">): CuratorLook {
   return status.charter === null || !status.state ? "off" : status.state;
 }
 
-/**
- * What the visitor may do on the Curator's pages: an admin of the project writes the charter and answers proposals;
- * an admin, or the owner of one of its schedules, pauses and resumes the night shift once it has a schedule.
- */
 export type CuratorRights = { charter: boolean; answer: boolean; pause: boolean };
 
 export function curatorRights(
@@ -71,16 +57,12 @@ export function curatorRights(
   return { charter: admin, answer: admin, pause: (status?.schedules.length ?? 0) > 0 && (admin || owner) };
 }
 
-// The proposals' filters
-
-/** The most pages the URL may name: 50 a page up to the API's largest offset. */
 const MAX_PAGE = 2000;
 
 export type ProposalFilters = {
   state: ProposalState | null;
   tier: Tier | null;
   lens: Lens | null;
-  /** The review run whose proposals the list shows, from a night's row. */
   run: number | null;
   page: number;
 };
@@ -102,7 +84,6 @@ export function readProposalFilters(source: ParamSource): ProposalFilters {
   };
 }
 
-/** The URL's query for a set of filters, in a stable order; empty when nothing is set. */
 export function proposalSearch(filters: ProposalFilters): string {
   const params = new URLSearchParams();
   if (filters.state) params.set("state", filters.state);
@@ -129,16 +110,12 @@ export function proposalListQuery(filters: ProposalFilters): ProposalQuery {
   };
 }
 
-// Answers
-
-/** An open or deferred proposal is answered; an accepted, rejected or dropped one is not. */
 export function isAnswerable(proposal: Pick<Proposal, "state">): boolean {
   return proposal.state === "open" || proposal.state === "deferred";
 }
 
 export type AnswerProblem = "noteLine" | "noteLong" | "days" | null;
 
-/** Why an answer cannot be sent as it stands: a note of more than one line or over 2,000 characters, or days out of 1 to 90. */
 export function answerProblem(action: ProposalAction, note: string, days: string): AnswerProblem {
   const words = note.trim();
   if (words && !LINE.test(words)) return "noteLine";
@@ -150,7 +127,6 @@ export function answerProblem(action: ProposalAction, note: string, days: string
   return null;
 }
 
-/** The body of an answer: the action, the note when there is one, and the days of a deferral. */
 export function answerBody(action: ProposalAction, note: string, days: string) {
   const words = note.trim();
   return {
@@ -159,8 +135,6 @@ export function answerBody(action: ProposalAction, note: string, days: string) {
     ...(action === "defer" ? { defer_days: Number(days) } : {}),
   };
 }
-
-// Evidence: where each piece leads; the forge's addresses and a digest's entry are in evidence-model.ts
 
 export { codeUrl, digestEntry, type EvidenceView, type RepoInfo, webBase } from "./evidence-model";
 
@@ -172,10 +146,6 @@ function int(value: unknown): number | null {
   return typeof value === "number" && Number.isInteger(value) ? value : null;
 }
 
-/**
- * Where a piece of evidence leads, as the hub resolved it: a run's event, a session's digest, a line of a session's
- * transcript, a line of code.
- */
 export function evidenceView(raw: Record<string, unknown>, project: string, repos: readonly RepoInfo[]): EvidenceView {
   const kind = raw.kind;
   if (kind === "run") {
@@ -213,18 +183,12 @@ export function evidenceView(raw: Record<string, unknown>, project: string, repo
   return { kind: "other", text: JSON.stringify(raw) };
 }
 
-// The charter's page
-
-/** `?revision=N` names an older revision to read; `?edit=1` the form, for an admin (never over an older revision). */
 export function readCharterView(source: ParamSource): { revision: number | null; edit: boolean } {
   const text = source.get("revision") ?? "";
   const revision = /^[1-9][0-9]{0,8}$/.test(text) ? Number(text) : null;
   return { revision, edit: source.get("edit") === "1" && revision === null };
 }
 
-// Nights
-
-/** A night's outcome, as its row says it: work in flight, every run done, a run that failed, or nothing queued. */
 export type NightOutcome = "active" | "failed" | "done" | "empty";
 
 export function nightOutcome(night: { runs: number; done: number; failed: number; active: number }): NightOutcome {
@@ -234,7 +198,6 @@ export function nightOutcome(night: { runs: number; done: number; failed: number
   return "empty";
 }
 
-/** "12.3%" of what a night may cost, for its meter; 0 without a budget. */
 export function budgetShare(cost: number, budget: number | null): number {
   if (budget === null || budget <= 0) return 0;
   return Math.min(1, Math.max(0, cost / budget));

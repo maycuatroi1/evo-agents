@@ -5,11 +5,6 @@ import { uniqueName } from "./support/hub";
 import { EXPECTED, seedInsights, utcDay } from "./support/insights";
 import { open } from "./support/plans";
 
-/**
- * A project's Insights against runs that ended on the last three UTC days (e2e/support/insights.ts): the columns of
- * the outcome and token charts carry the seeded counts, each chart's table says the same figures (failure rate and
- * durations included), the range lives in the URL, and a chart's tooltip follows the arrow keys.
- */
 test.skip(isDeployed, "seeds runs through the local stack");
 
 const CHARTS = ["outcomes", "failure", "duration", "tokens"] as const;
@@ -26,17 +21,14 @@ function bar(page: Page, chart: "outcomes" | "tokens", series: string, daysAgo: 
   return card(page, chart).locator(`[data-testid="insights-${chart}-bar"][data-series="${series}"][data-day="${utcDay(daysAgo)}"]`);
 }
 
-/** The cells of a table row after its day, as the page writes them. */
 async function cells(row: Locator): Promise<string[]> {
   return (await row.locator("td").allTextContents()).map((text) => text.trim());
 }
 
-/** "Oct 5": an end of the range as the page writes it. */
 function shortDay(daysAgo: number): string {
   return new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${utcDay(daysAgo)}T00:00:00Z`));
 }
 
-/** "Mon, Oct 5": the day as the page writes it in English, in UTC. */
 function dayText(daysAgo: number): string {
   return new Intl.DateTimeFormat("en", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(
     new Date(`${utcDay(daysAgo)}T00:00:00Z`),
@@ -63,7 +55,6 @@ test("the charts and their tables show the runs of each day, and the range lives
   );
   await expect(card(page, "tokens").getByTestId("insights-tokens-headline")).toHaveText("23,300 tokens from 3 runs that reported usage");
 
-  // The columns carry the seeded counts: one segment per outcome of the day, the stack's order bottom up.
   await expect(card(page, "outcomes").getByTestId("insights-outcomes-chart").locator("svg.recharts-surface")).toBeVisible();
   await expect(bar(page, "outcomes", "done", 2)).toHaveAttribute("data-value", "2");
   await expect(bar(page, "outcomes", "failed", 2)).toHaveAttribute("data-value", "1");
@@ -73,19 +64,16 @@ test("the charts and their tables show the runs of each day, and the range lives
   await expect(bar(page, "outcomes", "failed", 0)).toHaveAttribute("data-value", "1");
   await expect(bar(page, "outcomes", "stopped", 0)).toHaveAttribute("data-value", "1");
   await expect(card(page, "outcomes").getByTestId("insights-outcomes-bar")).toHaveCount(6);
-  // Heights follow the numbers: two done runs stand twice as tall as one, both at the baseline.
   const twoDone = await bar(page, "outcomes", "done", 2).boundingBox();
   const oneDone = await bar(page, "outcomes", "done", 1).boundingBox();
   expect(twoDone && oneDone ? twoDone.height / oneDone.height : 0).toBeCloseTo(2, 1);
   expect(twoDone && oneDone ? Math.abs(twoDone.y + twoDone.height - (oneDone.y + oneDone.height)) : 1).toBeLessThan(1);
-  // Tokens: the day with usage stacks its four kinds; the other days draw nothing.
   await expect(bar(page, "tokens", "cacheRead", 2)).toHaveAttribute("data-value", "17000");
   await expect(bar(page, "tokens", "input", 2)).toHaveAttribute("data-value", "4400");
   await expect(bar(page, "tokens", "output", 2)).toHaveAttribute("data-value", "1500");
   await expect(bar(page, "tokens", "reasoning", 2)).toHaveAttribute("data-value", "400");
   await expect(card(page, "tokens").getByTestId("insights-tokens-bar")).toHaveCount(4);
 
-  // Each chart's table says the same figures, the newest day first, the range in its foot.
   for (const chart of CHARTS) {
     const box = card(page, chart);
     await box.getByTestId(`insights-${chart}-view-table`).click();
@@ -102,11 +90,9 @@ test("the charts and their tables show the runs of each day, and the range lives
     }
     expect(await cells(region.getByTestId(`insights-${chart}-total`)), `${chart}, all days`).toEqual([...EXPECTED.total[chart]]);
   }
-  // A day without a run has no failure rate and no duration.
   const quiet = card(page, "duration").locator(`[data-testid="insights-duration-row"][data-day="${utcDay(5)}"]`);
   expect(await cells(quiet)).toEqual(["None", "None"]);
 
-  // The range: 7 and 90 days in the URL, 30 the plain address; the tables follow.
   const outcomes = card(page, "outcomes").getByTestId("insights-outcomes-row");
   await page.getByTestId("insights-range-7").click();
   await expect(page).toHaveURL(new RegExp(`/p/${project}/insights\\?days=7$`));
@@ -120,7 +106,6 @@ test("the charts and their tables show the runs of each day, and the range lives
   await expect(page).toHaveURL(new RegExp(`/p/${project}/insights$`));
   await expect(outcomes).toHaveCount(30);
 
-  // The server renders the range the URL names, its tables complete before any script runs.
   await open(page, `/p/${project}/insights?days=7`);
   await expect(page.getByTestId("insights-range-7")).toHaveAttribute("aria-pressed", "true");
   await expect(card(page, "outcomes").getByTestId("insights-outcomes-row")).toHaveCount(7);
@@ -139,10 +124,8 @@ test("a chart takes focus with Tab and its tooltip follows the arrow keys", asyn
   await box.getByTestId("insights-outcomes-view-table").focus();
   await page.keyboard.press("Tab");
   await expect(surface).toBeFocused();
-  // The kit's focus ring, which shadcn's chart container takes off the surface.
   expect(await surface.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("solid");
 
-  // Focus shows the first day; four steps right is the day two days ago, with two done and one failed.
   const tooltip = box.getByTestId("insights-tooltip");
   await expect(tooltip).toBeVisible();
   await expect(tooltip.locator("p")).toHaveText(dayText(6));
@@ -155,7 +138,6 @@ test("a chart takes focus with Tab and its tooltip follows the arrow keys", asyn
   await expect(tooltip.locator("p")).toHaveText(dayText(1));
   await expect(tooltip.locator('[data-line="cancelled"] dd')).toHaveText("1");
 
-  // The duration chart says both lines of a day, and none where nothing ran.
   const duration = card(page, "duration");
   const durationSurface = duration.getByTestId("insights-duration-chart").locator("svg.recharts-surface");
   await durationSurface.focus();

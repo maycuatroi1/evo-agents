@@ -15,11 +15,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("metaTitle") };
 }
 
-/**
- * The Chats area: the visitor's chats, read on the server so the list renders complete, beside the page shown (no
- * chat, or one). A layout, so the list stays mounted while the visitor moves from chat to chat. A 404 while a hub
- * admin has the chats feature off, as the API's routes for chats answer.
- */
 export default async function ChatsLayout({ children }: { children: ReactNode }) {
   await requireFeature("chats");
   const api = await serverApi();

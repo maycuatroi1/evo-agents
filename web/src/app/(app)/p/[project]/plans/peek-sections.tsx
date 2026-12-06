@@ -19,12 +19,6 @@ import { PEEK_RUNS, type StripStatus, stripStatus } from "@/lib/plan-list";
 import { type Plan, type PlanStep, type PlanSummary, parsePlan, stepLabel } from "@/lib/plans";
 import { cn } from "@/lib/utils";
 
-/*
- * The sections of the plans list's peek panel (plan-peek.tsx): the facts, the goal, the steps and the recent plan
- * runs. They live under the route because they join the plans and the runs features.
- */
-
-/** How much of the goal the panel shows before Read all. */
 const GOAL_CUT = 280;
 
 const STEP_ICON: Record<StripStatus, { icon: typeof CircleCheck; tone: string }> = {
@@ -36,7 +30,6 @@ const STEP_ICON: Record<StripStatus, { icon: typeof CircleCheck; tone: string }>
   other: { icon: CircleHelp, tone: "text-fg-subtle" },
 };
 
-/** The status a step has as written, for its mark: one of the four, or what the body says (descoped, ...). */
 export function writtenStatus(step: PlanStep): string | null {
   return step.group === "other" ? step.rawStatus : step.group;
 }
@@ -69,7 +62,6 @@ export function Goal({ goal }: { goal: string }) {
   );
 }
 
-/** The steps in plan order, each with its mark; the step a plan run is at carries the run's state. */
 export function Steps({ project, planId, steps, planRun }: { project: string; planId: string; steps: PlanStep[]; planRun: Run | null }) {
   const t = useTranslations("plans.peek");
   const tPhase = useTranslations("runs.planRun.phase");
@@ -113,7 +105,6 @@ export function Steps({ project, planId, steps, planRun }: { project: string; pl
   );
 }
 
-/** The plan's latest plan runs: state, when, why it failed, what it cost. */
 export function Runs({ project, planId }: { project: string; planId: string }) {
   const t = useTranslations("plans.peek");
   const format = useFormatter();

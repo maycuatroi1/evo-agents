@@ -46,7 +46,6 @@ function useWritePolicy(project: string) {
   });
 }
 
-/** The first wrong field, to give it focus: the policy's own keys in order, then each repo's. */
 function firstWrong(base: string, problems: PolicyProblems, repos: string[]): string | null {
   const global = KEYS.find((spec) => problems.global[spec.path]);
   if (global) return fieldId(base, "policy", global.path);
@@ -57,13 +56,6 @@ function firstWrong(base: string, problems: PolicyProblems, repos: string[]): st
   return problems.note ? `${base}-note` : null;
 }
 
-/**
- * The policy as a form, for an admin of the project: each repo's mode, target branch, PROD release and CI jobs, then
- * the merge, the Judge, the breaker and the audit samples. Every field repeats the hub's checks, so nothing goes out
- * while one is wrong, and the first wrong field takes focus. Saving writes the next revision, at the revision the form
- * was opened from (if_revision), so a policy changed meanwhile is never overwritten; a policy equal to the newest
- * writes nothing. A refusal of the hub shows above the buttons.
- */
 export function PolicyFormView({ project, policy }: { project: string; policy: AutonomyPolicy }) {
   const t = useTranslations("policy.form");
   const tPolicy = useTranslations("policy");
@@ -76,7 +68,6 @@ export function PolicyFormView({ project, policy }: { project: string; policy: A
   const [problems, setProblems] = useState<PolicyProblems | null>(null);
   const [error, setError] = useState<WriteFailure | null>(null);
   const repos = Object.keys(form.repos);
-  // Where each repo lives and whether the project still lists it; every repo counts as listed until the project is read.
   const listed = projectInfo.data?.repos ?? null;
   const facts: Record<string, RepoFacts & { branch: string | null }> = {};
   for (const repo of repos) {

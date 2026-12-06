@@ -17,17 +17,11 @@ import { PoolFields } from "./pool-fields";
 import { emptyPoolForm, POOL_FIELDS, type PoolErrors, type PoolField, type PoolForm, readPoolForm } from "./pool-model";
 import { createPool, MAX_SLOTS, poolHref, type PoolRequest } from "./queries";
 
-/** The first field with a problem gets the focus; a project is its first checkbox. */
 export function focusFirst(ids: string, errors: PoolErrors) {
   const first = POOL_FIELDS.find((field) => errors[field]);
   if (first) document.getElementById(first === "projects" ? `${ids}-project-0` : `${ids}-${first}`)?.focus();
 }
 
-/**
- * Making a pool: its name, projects and what every node gets. Once the hub answers, the visitor lands on the new
- * pool's page, where a join token adds its first node. A name the visitor uses for another pool already is said at the
- * name. The content mounts each time the dialog opens, so a new opening starts empty.
- */
 export function PoolDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const write = useWorkerWrite((api, body: PoolRequest) => createPool(api, body));
   const pending = write.isPending;

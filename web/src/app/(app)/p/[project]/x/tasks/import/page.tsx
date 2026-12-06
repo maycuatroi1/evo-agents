@@ -14,7 +14,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("import", { project: await projectParam(params) }) };
 }
 
-/** evo-tasks/1 JSON into the project's tasks, once, after the hub's dry run. */
 export default async function TasksImportRoute({ params }: Props) {
   const project = await projectParam(params);
   const plugin = await requirePlugin(TASKS_PLUGIN, project, "import");

@@ -41,13 +41,6 @@ import { MAX_PRIORITY, MAX_WEIGHT } from "./queries";
 
 export type ProviderTarget = { kind: "add"; entry: CatalogProvider } | { kind: "edit"; entry: CatalogProvider | null; account: ProviderAccount };
 
-/**
- * Add a provider account of a catalog entry, or Edit one: its name, base URL and API format (the catalog's, which the
- * person may change), its key (pasted, or an env secret of theirs), the projects and workers whose runs may take it,
- * the day it ends, and its models, with Test connection and Fetch models to ask the endpoint first. Edit keeps the
- * key and sends only what changed, with the weight and priority by which a pool of the provider picks it; Change key
- * is its own dialog. The key field is emptied as the form is sent, before the hub answers.
- */
 export function ProviderFormBody({
   target,
   onBack,
@@ -89,7 +82,6 @@ export function ProviderFormBody({
   const pending = write.pending;
   useEffect(() => onBusy(pending), [onBusy, pending]);
 
-  // The first free name, once the visitor's names are known, until the person types one.
   const suggested = target.kind === "add" && !named ? newProviderForm(target.entry, taken).name : null;
   const form = suggested === null ? draft : { ...draft, name: suggested };
 

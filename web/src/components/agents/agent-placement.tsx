@@ -7,10 +7,6 @@ import { agentPoolQuery } from "@/lib/agent-queries";
 import type { Agent } from "@/lib/agents";
 import { browserApi } from "@/lib/api/browser";
 
-/**
- * Where an agent's runs go, for an admin: its own pool and the nodes in it, and its account pool. A run of an agent
- * goes to a node of that pool, never to a machine named by hand.
- */
 export function AgentPlacement({ agent }: { agent: Agent }) {
   const t = useTranslations("agents.placement");
   const pool = agent.home_pool;

@@ -53,14 +53,8 @@ import { WorkerHeartbeat } from "./worker-heartbeat";
 import { WorkerSettings } from "./worker-settings";
 import { WorkerSharing } from "./worker-sharing";
 
-/**
- * One worker: its runtimes and browser (Install browser for its owner), scope, checkouts and version, the last 24 hours of heartbeats as the hub recorded them, a link to its machine, its latest runs, drain, resume
- * and revoke, and, for its owner, whom it is shared with and what its doctor found, its settings with the version
- * lock and the switch that keeps it to runs dispatched from the web.
- */
 export function WorkerDetail({ id, initialError }: { id: number; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("workers.detail");
-  // The page's main query: the top bar says from it whether the page is current (every 10 seconds).
   const state = useHubQuery(workerQuery(browserApi, id), initialError, { live: true });
   if (state.status === "error" && state.error.status === 404) {
     return <NotFoundState title={t("notFoundTitle")} description={t("notFoundDescription")} />;
@@ -96,7 +90,6 @@ function WorkerPage({ worker }: { worker: Worker }) {
         actions={<WorkerActions worker={worker} isOwner={isOwner} />}
       />
       <StatusNote worker={worker} isOwner={isOwner} admin={Boolean(me?.admin)} />
-      {/* Scope beside its runtimes and version, so the three facts cards end level whatever the width. */}
       <div className="grid gap-4 lg:grid-cols-2">
         <Scope worker={worker} isOwner={isOwner} className="lg:row-span-2" />
         <Runtimes worker={worker} isOwner={isOwner} />
@@ -290,10 +283,6 @@ function Scope({ worker, isOwner, className }: { worker: Worker; isOwner: boolea
 
 const ACTION_ICONS = { drain: Pause, undrain: Play, revoke: Power } as const;
 
-/**
- * Drain, Resume and Revoke. Each waits for the hub, then says what happened in a toast; a failure the confirm dialog can
- * not help with (Resume has none, a 404 or 409 means the worker changed) closes it and stays as a toast until dismissed.
- */
 function WorkerActions({ worker, isOwner }: { worker: Worker; isOwner: boolean }) {
   const t = useTranslations("workers.actions");
   const failure = useWorkerFailure();
@@ -305,7 +294,7 @@ function WorkerActions({ worker, isOwner }: { worker: Worker; isOwner: boolean }
 
   const run = async (action: WorkerAction) => {
     try {
-      await write.mutateAsync(action); // resolves once the worker queries were reloaded
+      await write.mutateAsync(action);
     } catch (error) {
       const failed = failure(error);
       if (action === "undrain" || failed.status === 404 || failed.status === 409) {

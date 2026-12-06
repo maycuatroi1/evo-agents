@@ -336,12 +336,6 @@ function SellerBody({ info }: { info: SellerInfo }) {
   );
 }
 
-/**
- * /admin/market/seller, for hub admins of a hub that sells plugins (the feature seller, docs/market.md, Selling
- * plugins): the orders buying hubs placed, each open one to mark paid with its invoice number, which issues the
- * licence, or to cancel; a month's revenue by publisher, split 80/20, with each publisher's share to mark paid out by
- * hand once the month is over; the key that signs the licences, its public half only; and the listings.
- */
 export function SellerPage({ initialError }: { initialError: ApiErrorInfo | null }) {
   const t = useTranslations("market.seller");
   const state = useHubQuery(sellerInfoQuery(browserApi), initialError);

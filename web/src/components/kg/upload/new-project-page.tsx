@@ -22,10 +22,6 @@ import { isBusy, type UploadPhase, useUpload } from "./use-upload";
 
 const LINK = "font-medium text-brand underline underline-offset-4 hover:text-brand-hover";
 
-/**
- * What a refused start means here, in this page's words: no right to create a project (403), or a name taken (409),
- * where the project's own Upload data page is the way on; otherwise the hub's own words (UploadProgress).
- */
 function Refusal({ state, project }: { state: UploadPhase; project: string }) {
   const t = useTranslations("kgUpload.newProject");
   if (state.phase !== "failed") return null;
@@ -49,24 +45,15 @@ function Refusal({ state, project }: { state: UploadPhase; project: string }) {
   return null;
 }
 
-/**
- * /projects/new, New project from data: a name, an archive, its source and label, then one call that has the hub
- * create the project with the default ladder and a hub sink clearing that label, and start the upload into it
- * (POST /v1/kg/{project}/uploads with `new_project`). The parts follow as on Upload data; once joined, the project's
- * Upload data page shows the report, the build and the kg_init run that the first build queues. Creating takes a hub
- * admin or an unused register right, which only the hub knows: the page offers it to everyone and says why it was
- * refused.
- */
 export function NewProjectPage() {
   const t = useTranslations("kgUpload");
   const ids = useId();
-  // Once the hub created the project (it took the upload), a retry resumes the upload into it.
   const [created, setCreated] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const onStarted = useCallback(
     (_: unknown, options: { project: string }) => {
       setCreated(options.project);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.projects }); // the switcher lists it now
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects });
     },
     [queryClient],
   );

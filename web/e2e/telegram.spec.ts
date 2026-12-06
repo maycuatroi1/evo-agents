@@ -6,12 +6,6 @@ import { open } from "./support/plans";
 import { codeOf, newChatId, pressStart } from "./support/telegram";
 import { toast } from "./support/toast";
 
-/**
- * Linking Telegram from the Inbox against the real API, with the stack's fake Bot API in place of Telegram
- * (e2e/support/telegram.ts): the dialog makes a one-time link, waits while the member presses Start in Telegram, says
- * the chat is linked once the hub's webhook took the code, and unlinks after a confirm step in place. A code used once
- * links nothing again. axe checks the dialog in each state, in light and dark, and at a phone's width.
- */
 test.skip(isDeployed, "links a chat through the local stack's fake Telegram");
 
 function dialogOf(page: Page) {
@@ -41,7 +35,7 @@ async function linkFromTheInbox(page: Page, username: string, theme: string): Pr
   await expect(dialog).toHaveAttribute("data-view", "linked", { timeout: 15_000 });
   await expect(dialog.getByTestId("telegram-linked")).toContainText(`Linked to @${username}`);
   await expect(toast(page, "Telegram linked")).toBeVisible();
-  expect(await pressStart(code, newChatId(), "someone_else")).toBe("link_failed"); // a code links once
+  expect(await pressStart(code, newChatId(), "someone_else")).toBe("link_failed");
   await expectNoSeriousViolations(page, `the Telegram dialog, linked (${theme})`);
 }
 
@@ -58,7 +52,6 @@ test("a member links a Telegram chat from the Inbox and unlinks it", async ({ pa
   await expect(dialog).toHaveAttribute("data-view", "unlinked");
   await expect(toast(page, "Telegram unlinked")).toBeVisible();
 
-  // Closing and opening again reads where the link stands from the hub.
   await dialog.getByTestId("telegram-close").click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByTestId("inbox-telegram")).toBeFocused();

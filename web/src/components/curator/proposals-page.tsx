@@ -42,7 +42,6 @@ import {
 } from "./model";
 import { type ProposalList, proposalHref, proposalsQuery, type ProposalSummary } from "./queries";
 
-/** The filters in the URL, changed through the History API (Next.js syncs useSearchParams with it). */
 function useFilters(): [ProposalFilters, (next: ProposalFilters) => void] {
   const params = useSearchParams();
   const pathname = usePathname();
@@ -69,7 +68,6 @@ function useMobileProposal() {
   };
 }
 
-/** The proposals as a table, newest first as the API sends them; under 768 px a list of rows. */
 export function ProposalsTable({ proposals, caption, testId = "proposals-table" }: { proposals: ProposalSummary[]; caption: string; testId?: string }) {
   const t = useTranslations("curator.proposals");
   const kind = useKindText();
@@ -291,10 +289,6 @@ function ProposalList({ project, state, stale, filters, setFilters }: {
   );
 }
 
-/**
- * The proposals of a project's review runs, newest first, filtered by state, tier and lens (and by review run, from a
- * night's row), each filter's values with how many proposals they hold. Read every minute.
- */
 export function ProposalsPage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const status = useCuratorStatus(project);
   const [filters, setFilters] = useFilters();

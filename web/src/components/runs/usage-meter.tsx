@@ -9,15 +9,6 @@ import { cn } from "@/lib/utils";
 import { isActiveState, type Run } from "./queries";
 import { type Cost, runUsage, shares, totalTokens, USAGE_PARTS, type UsagePart } from "./usage-model";
 
-/**
- * The kit's UsageMeter, in the run's side column: the tokens the runtime reported, as one total, a bar of cache read,
- * input, output and reasoning (`chart-5`, `chart-1`, `chart-3`, `chart-4`; each part keeps 3 px so a small share still
- * shows) and a row per part with its share; cache writes are said under it. The cost is the one the runtime reported,
- * or "not reported": the page never prices tokens itself. While the run goes on, the figures add up its usage reports
- * so far (usage-model.ts says how each runtime reports); once the worker reported the run's end, they are the run's.
- * Before the first report, or when none came, there is no card.
- */
-
 const SWATCH: Record<UsagePart, string> = {
   cacheRead: "bg-chart-5",
   input: "bg-chart-1",
@@ -25,7 +16,6 @@ const SWATCH: Record<UsagePart, string> = {
   reasoning: "bg-chart-4",
 };
 
-/** A cost as the runtime reported it, in its currency; an amount under a cent keeps four decimals. */
 export function useCost() {
   const format = useFormatter();
   return (cost: Cost) => {
@@ -54,12 +44,10 @@ export function UsageMeter({ run, events }: { run: Pick<Run, "usage" | "state" |
   const figures = usage?.figures ?? null;
   const total = figures ? totalTokens(figures) : 0;
   const share = figures ? shares(figures) : null;
-  // A part that is there but rounds to 0.0 % says so, rather than 0 %.
   const percent = (part: UsagePart) =>
     figures && share && figures[part] > 0 && share[part] < 0.1 ? t("tiny") : format.number(share?.[part] ?? 0, { maximumFractionDigits: 1 });
 
   const reportedAny = figures !== null && share !== null;
-  // Before the first report, or when none came, no card: the page shows what there is.
   if (!reportedAny) return null;
 
   return (

@@ -1,27 +1,16 @@
 import { type Agent, type AgentCreate, type AgentEdit, type AgentPermissions, AXES, type Axis, axisRule } from "@/lib/agents";
 import { COLOR, HANDLE, MAX_ALLOW, MAX_DESCRIPTION_CHARS, MAX_HANDLE_CHARS, MAX_INSTRUCTIONS_CHARS, MAX_NAME_CHARS, MAX_PACKS, MAX_STARTER_CHARS, MAX_STARTERS, normalizedItem, validItem } from "@/lib/agent-rules";
 
-/**
- * The agent form's state and the checks it repeats from the API (`agent_profiles.AgentCreate` and `AgentEdit`), so
- * nothing goes out while a field is wrong: a handle of lowercase letters, digits and hyphens that is no project's
- * name, a name of one line, the lengths, the colour, and allowlists of at most MAX_ALLOW items of the shape each axis
- * takes, at most MAX_PACKS agent packs, and at most MAX_STARTERS starters of one line each. The hub checks again and has the last word (a handle taken by another
- * project's agent is its 409, a pack whose plugin was turned off its 422).
- */
 export type AxisDraft = { mode: "all" | "allowlist"; allow: string[] };
-/** An agent pack the agent attaches: pack `name` of plugin `plugin`, pinned at version `version` of the plugin. */
 export type PackPin = { plugin: string; name: string; version: string };
 export type AgentDraft = {
   handle: string;
   name: string;
   description: string;
   instructions: string;
-  /** null: the hub picks one of its palette by the handle (creating only). */
   color: string | null;
   permissions: Record<Axis, AxisDraft>;
-  /** In the order the agent attaches them, each pack once. */
   packs: PackPin[];
-  /** The starters the chat home offers, one a line; blank lines are dropped. */
   starters: string;
 };
 
@@ -68,7 +57,6 @@ export function draftOf(agent: Agent): AgentDraft {
   };
 }
 
-/** The starters of a draft as the API takes them: one a line, trimmed, blank lines dropped. */
 export function startersOf(text: string): string[] {
   return text
     .split("\n")
@@ -80,10 +68,8 @@ function sameStarters(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((line, index) => line === b[index]);
 }
 
-/** `<plugin>/<name>`, how the hub names a pack. */
 export const packKey = (pin: Pick<PackPin, "plugin" | "name">) => `${pin.plugin}/${pin.name}`;
 
-/** The packs with `pin` attached last, or its version changed where it is attached already. */
 export function withPack(packs: readonly PackPin[], pin: PackPin): PackPin[] {
   const key = packKey(pin);
   return packs.some((other) => packKey(other) === key) ? packs.map((other) => (packKey(other) === key ? { ...pin } : other)) : [...packs, { ...pin }];
@@ -97,7 +83,6 @@ function samePacks(a: readonly PackPin[], b: readonly PackPin[]): boolean {
   return a.length === b.length && a.every((pin, index) => packKey(pin) === packKey(b[index]) && pin.version === b[index].version);
 }
 
-/** Add `item` to an allowlist as the hub keeps it: normalized, once. */
 export function withItem(draft: AxisDraft, axis: Axis, item: string): AxisDraft {
   const value = normalizedItem(axis, item);
   if (!value || draft.allow.includes(value)) return draft;
@@ -142,7 +127,6 @@ export function hasProblems(problems: DraftProblems): boolean {
   return Object.values(fields).some(Boolean) || Object.values(axes).some(Boolean);
 }
 
-/** The eight axes as the API takes them: `{mode: "all"}`, or the mode with its list. */
 export function permissionsBody(permissions: Record<Axis, AxisDraft>): AgentPermissions {
   return Object.fromEntries(
     AXES.map((axis) => {
@@ -152,7 +136,6 @@ export function permissionsBody(permissions: Record<Axis, AxisDraft>): AgentPerm
   ) as AgentPermissions;
 }
 
-/** Whether two drafts of one axis say the same: the mode, and for an allowlist the same items in the same order. */
 export function sameAxis(left: AxisDraft, right: AxisDraft): boolean {
   if (left.mode !== right.mode) return false;
   return left.mode === "all" || (left.allow.length === right.allow.length && left.allow.every((item, index) => item === right.allow[index]));
@@ -175,11 +158,6 @@ export function createBody(draft: AgentDraft): AgentCreate {
   };
 }
 
-/**
- * The PATCH of an edit: only what changed, against the version the form opened on (`if_version`, so an edit made
- * meanwhile is a 409, not overwritten); null when nothing changed. The packs go whole when any changed. The default
- * agent keeps every permission, no instructions and no pack, so its form sends none of them.
- */
 export function editBody(draft: AgentDraft, agent: Agent): AgentEdit | null {
   const before = draftOf(agent);
   const body: AgentEdit = {};
@@ -200,7 +178,6 @@ export function editBody(draft: AgentDraft, agent: Agent): AgentEdit | null {
   return Object.keys(body).length ? { ...body, if_version: agent.version } : null;
 }
 
-/** What a version changed against the one before it, by the snapshot the hub keeps of each (`AgentVersion.body`). */
 export type VersionChange = "name" | "description" | "instructions" | "color" | "avatar" | "starters" | Axis | "packs";
 
 const SNAPSHOT_FIELDS = [
@@ -219,9 +196,7 @@ function axisOf(body: Record<string, unknown>, axis: Axis): string {
   return mode === "allowlist" ? `allowlist:${JSON.stringify(Array.isArray(allow) ? allow : [])}` : "all";
 }
 
-/** The packs of a snapshot, compared whole; a version from before the packs has none. */
 const packsOf = (body: Record<string, unknown>) => JSON.stringify(Array.isArray(body.packs) ? body.packs : []);
-/** The starters of a snapshot, compared whole; a version from before the starters has none. */
 const startersIn = (body: Record<string, unknown>) => JSON.stringify(Array.isArray(body.starters) ? body.starters : []);
 
 export function versionChanges(newer: Record<string, unknown>, older: Record<string, unknown>): VersionChange[] {

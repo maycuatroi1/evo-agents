@@ -38,7 +38,6 @@ import {
 type Held = { sha256: string; url: string };
 type Format = "markdown" | "html";
 
-/** The images the editor holds, by name: the latest version's, then those uploaded here, previewed from the file. */
 function useImages(doc: DocsDocument | null) {
   const [images, setImages] = useState<Map<string, Held>>(
     () => new Map((doc?.shown.images ?? []).map((image) => [image.name, { sha256: image.sha256, url: image.url }])),
@@ -53,14 +52,6 @@ function useImages(doc: DocsDocument | null) {
   return { images, add };
 }
 
-/**
- * The editor of a document (web/DESIGN.md, Docs): a new one (`doc` null: its title, the slug made from it until edited,
- * its kind, the Markdown) or the next version of one, on the latest version it read and in its kind. Add images uploads
- * PNG, JPEG, WebP or GIF files to the hub and puts their Markdown at the cursor; Preview draws the Markdown as readers
- * will see it. An HTML page is its source alone: no image upload and no preview here, since the page runs only in the
- * hub's sandbox, where Save shows it. Save sends only the images the Markdown shows; a version someone saved meanwhile
- * refuses it (409), with the hub's words.
- */
 export function DocumentEditor({ project, doc }: { project: string; doc: DocsDocument | null }) {
   const t = useTranslations("docs.editor");
   const ids = useId();

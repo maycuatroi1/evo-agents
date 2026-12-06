@@ -9,14 +9,7 @@ import { Button } from "@/components/ui/button";
 
 import { useAuthorRunToast, useCanDispatch } from "./hooks";
 
-/** The author run dialog, whose code loads after the page: the plan pages do not carry its form in their first load. */
 const AuthorRunDialog = dynamic(() => import("./author-run-dialog").then((module) => module.AuthorRunDialog), { ssr: false });
-
-/**
- * The plan pages' side of author runs: New plan on the project's Plans page and Revise with agent on a plan's page,
- * each for a writer of the project (whoami's grants; the API decides again), each opening the author run dialog. The
- * toast after a dispatch links to the run's chat.
- */
 
 export function NewPlanButton({
   project,
@@ -24,7 +17,6 @@ export function NewPlanButton({
   testId = "new-plan",
 }: {
   project: string;
-  /** outline where another button is the view's primary one. */
   variant?: "default" | "outline";
   testId?: string;
 }) {

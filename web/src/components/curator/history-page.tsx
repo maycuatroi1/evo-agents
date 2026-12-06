@@ -35,10 +35,8 @@ import { useInsightFormat } from "./insight-format";
 import { NUMBER, Panel, PanelLine, PanelSkeleton, PanelTable, TABLE_CELL, TABLE_HEAD } from "./panel";
 import type { CuratorStatus } from "./queries";
 
-/** The CLI command that sends a machine's transcripts the hub does not hold yet. */
 const BACKFILL_COMMAND = "evo-agents hub sessions backfill --project";
 
-/** The filters in the URL, changed through the History API (Next.js syncs useSearchParams with it). */
 function useFilters(): [HistoryFilters, (next: HistoryFilters) => void] {
   const params = useSearchParams();
   const pathname = usePathname();
@@ -51,7 +49,6 @@ function isRunStatus(state: string): state is RunStatus {
   return Object.hasOwn(STATUS_LOOKS.run, state);
 }
 
-/** How much of the history the machines reported the hub holds, what waits for a backfill, and what was read. */
 function CoverageStrip({ coverage, history, usage }: { coverage: Coverage | null; history: HistoryStatus | null; usage: TranscriptUsage | null }) {
   const t = useTranslations("curator.history.coverage");
   const format = useInsightFormat();
@@ -102,7 +99,6 @@ function CoverageStrip({ coverage, history, usage }: { coverage: Coverage | null
   return <MetricStrip label={t("label")} metrics={metrics} testId="history-coverage" />;
 }
 
-/** What the transcripts on the hub come to, per member who uploaded them, and how long the hub keeps them. */
 function MembersPanel({ state }: { state: { usage: TranscriptUsage | null | undefined; error: ApiErrorInfo | null; retry: () => void } }) {
   const t = useTranslations("curator.history.members");
   const format = useInsightFormat();
@@ -179,7 +175,6 @@ function RunLine({ project, run }: { project: string; run: HistoryRunView }) {
   );
 }
 
-/** The night's history run: its cap and model, and its latest runs with what each read. */
 function RunsPanel({ project, state }: { project: string; state: HubQueryState<HistoryStatus> }) {
   const t = useTranslations("curator.history.runs");
   const format = useInsightFormat();
@@ -258,13 +253,6 @@ function HistoryBody({ project }: { project: string }) {
   );
 }
 
-/**
- * A project's history as the Curator reads it (`/p/{project}/curator/history`): how many of the sessions the machines
- * reported the hub holds the transcript of, what waits for a backfill and what the facets and the cheap model have
- * read; the transcripts per member; the history run; the search over every transcript, run log and group chat; the
- * clusters of the sessions; and the sessions and runs themselves, each with its transcript or log a click away. A
- * banner shows only when something needs a person: transcripts a backfill would send, facets that failed.
- */
 export function HistoryPage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const status = useCuratorStatus(project, initialError);
   return (

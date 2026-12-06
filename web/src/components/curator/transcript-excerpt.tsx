@@ -13,7 +13,6 @@ import { cn } from "@/lib/utils";
 
 import { transcriptWindowQuery } from "./insight-queries";
 
-/** Lines read before and after the line asked for around a hit, and from a session's first line. */
 const AROUND = 8;
 const FROM = 40;
 
@@ -23,13 +22,6 @@ function roleTone(role: string): string {
   return "text-muted-foreground";
 }
 
-/**
- * A stretch of a transcript the hub holds, read when asked for: the lines around a search hit (`around`), or the
- * first lines of a session (`from`), each line as its entries (what the person wrote, what the agent said, each tool
- * call and its result), the line asked for marked. Earlier lines and Later lines move the stretch within the file; the
- * evidence a finding would cite for the line asked for copies whole. A transcript the hub no longer holds, or one
- * beyond the visitor's grant, says so.
- */
 export function TranscriptExcerpt({
   project,
   session,
@@ -73,7 +65,6 @@ export function TranscriptExcerpt({
   const found = lines.data;
   const atStart = found.first <= 1;
   const atEnd = found.last >= found.lines;
-  // The next stretch starts right after the last line shown, the one before ends right before the first.
   const clamp = (value: number) => Math.min(Math.max(1, value), Math.max(1, found.lines));
   const earlier = () => setCenter(clamp(found.first - 1 - after));
   const later = () => setCenter(clamp(found.last + 1 + before));

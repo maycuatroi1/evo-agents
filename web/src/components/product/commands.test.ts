@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 
 import { hubLoginCommand, INSTALL_COMMAND } from "./commands";
 
-// The product page may only show commands the CLI has: each one is a line of README.md.
 const repoDir = fileURLToPath(new URL("../../../..", import.meta.url));
 const readme = readFileSync(path.join(repoDir, "README.md"), "utf8");
 const pyproject = readFileSync(path.join(repoDir, "pyproject.toml"), "utf8");

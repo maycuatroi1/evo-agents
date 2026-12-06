@@ -8,14 +8,11 @@ import { describe, expect, it } from "vitest";
 import { IMAGE_SIZES, type ImageSize, imagePath, OG_IMAGE, type ProductImage, type Scheme } from "./images";
 import manifest from "./images.json";
 
-// The page's images are cut from the demo's screenshots in docs/images by scripts/product-images.mjs: a new set of
-// shots without a new cut, or a crop edited by hand, fails here.
 const webDir = fileURLToPath(new URL("../../..", import.meta.url));
 const shotsDir = path.join(webDir, "..", "docs", "images");
 const publicDir = path.join(webDir, "public");
 const sha256 = (file: string) => createHash("sha256").update(readFileSync(file)).digest("hex");
 
-/** Width and height from a PNG's IHDR chunk. */
 function pngSize(file: string): { width: number; height: number } {
   const bytes = readFileSync(file);
   expect(bytes.subarray(1, 4).toString("latin1"), file).toBe("PNG");

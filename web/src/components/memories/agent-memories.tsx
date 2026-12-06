@@ -21,7 +21,6 @@ import { latestRevisionQuery, type Memory, memoryListQuery } from "./queries";
 
 const NARROW_HIDDEN = { read: "hidden lg:table-cell", revision: "hidden md:table-cell" };
 
-/** The memory's latest revision and where it came from: its number, the run, the person at its origin and the hop. */
 function LatestRevision({ project, memory }: { project: string; memory: Memory }) {
   const t = useTranslations("memories.agent");
   const state = useQuery(latestRevisionQuery(browserApi, memory.id, memory.revision));
@@ -113,13 +112,6 @@ function AgentMemoryTable({ project, handle, rows }: { project: string; handle: 
   );
 }
 
-/**
- * The memories of agent `handle` of `project` (web/DESIGN.md, Agents): each with its type, where it stands (active,
- * stale, archived or promoted by the Curator), when the agent last opened it and its latest revision with the run that
- * wrote it, the person at that run's origin and its hop; each a link to the memory's page. The agent's page receives
- * it as a slot, so the agents feature does not import this one. A link under the table opens the project's memories
- * filtered by the agent.
- */
 export function AgentMemories({ project, handle }: { project: string; handle: string }) {
   const t = useTranslations("memories.agent");
   const state = useQuery(memoryListQuery(browserApi, { kind: "project", project }, handle));

@@ -7,13 +7,6 @@ import type { TraceSummary } from "@/lib/systems";
 import { withTrace } from "@/lib/systems-observe";
 import { systemKeys, systemTraceStreamPath, TRACE_LIST_LIMIT } from "@/lib/systems-queries";
 
-/**
- * The traces of a system as they move (`GET .../traces/stream`, docs/hub.md, reading a trace), followed while the tab
- * is in view: each `trace` event puts the trace's summary in the list of recent traces and reads again what depends on
- * it (that trace, the metrics). A hidden tab closes the stream; showing it again reads the list and the metrics and
- * opens the stream from the last time it saw, so nothing that moved meanwhile is missed. The status says only whether
- * the stream fails, for a page that shows nothing while all is well.
- */
 export type TraceStreamStatus = "live" | "paused" | "failing" | "ended";
 
 const CLOSED = 2; // EventSource.CLOSED: the browser gave up and will not reconnect

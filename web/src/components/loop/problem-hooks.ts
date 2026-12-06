@@ -13,7 +13,6 @@ import { whoamiQuery } from "@/lib/queries";
 
 export type ProblemViewer = { login: string; writer: boolean };
 
-/** The visitor's login and whether they write the project's problems (the writer role or above); null until whoami is read. */
 export function useProblemViewer(project: string): ProblemViewer | null {
   const { data } = useQuery(whoamiQuery(browserApi));
   if (!data) return null;
@@ -23,11 +22,6 @@ export function useProblemViewer(project: string): ProblemViewer | null {
 
 type Overrides = Parameters<ReturnType<typeof useWriteFailure>>[1];
 
-/**
- * A write of a problem that a dialog runs: busy while it runs, the refusal kept for the dialog to say beside its
- * buttons (by status, in the words of `overrides`), then every read of the project's problems and goals again, whether
- * it worked or not, so a 409 shows what the other writer wrote. `done` gets what the write returned.
- */
 export function useProblemWrite<T>(project: string) {
   const queryClient = useQueryClient();
   const failure = useWriteFailure();

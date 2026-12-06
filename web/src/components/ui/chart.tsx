@@ -1,17 +1,10 @@
 "use client"
 
-/**
- * shadcn/ui's chart (Recharts) in the radix-nova style, on the kit's tokens (web/DESIGN.md, Charts): grid and
- * reference lines in `chart-grid`, axis ticks in `fg-muted`, the tooltip on `surface-raised` with `shadow-popover`
- * and container corners. Series take `chart-1` to `chart-5` through a ChartConfig's `color`, in that order.
- */
-
 import * as React from "react"
 import { cn } from "cn"
 import * as RechartsPrimitive from "recharts"
 import type { TooltipValueType } from "recharts"
 
-// Format: { THEME_NAME: CSS_SELECTOR }
 const THEMES = { light: "", dark: ".dark" } as const
 
 const INITIAL_DIMENSION = { width: 320, height: 200 } as const

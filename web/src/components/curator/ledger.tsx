@@ -30,14 +30,6 @@ import { LineRelease, LineReplay } from "./ledger-extras";
 import { TEXT_LINK, useMoney } from "./parts";
 import { type LedgerLine, ledgerQuery, proposalHref } from "./queries";
 
-/**
- * A proposal's ledger (web/DESIGN.md, components/curator): what happened to it, line by line, oldest first, as the hub
- * added the lines and never changed them. Each line is a mark in the tone of what it says, what happened, who did it
- * (the Curator's own code, an agent with its run, or a member), when, the commits, the pull request, the Judge's
- * verdict, and the figures: those that set the proposal off on its first line, and before and after the merge on its
- * outcome. An ordered list, so a screen reader hears the order.
- */
-
 const MARK: Record<LedgerTone, string> = {
   success: "bg-success-solid",
   danger: "bg-danger-solid",
@@ -60,7 +52,6 @@ function ActorTag({ line }: { line: LedgerLine }) {
   );
 }
 
-/** The commit a line is about, and the default branch before and after it, each a short hash that copies whole. */
 function Commits({ line }: { line: LedgerLine }) {
   const t = useTranslations("curator.ledger");
   if (!line.commit_sha && !line.before_sha && !line.after_sha) return null;
@@ -120,7 +111,6 @@ function useFigureText() {
   return (key: string, value: number) => (isMoney(key) ? money(value) : format.number(value, { maximumFractionDigits: 2 }));
 }
 
-/** The figures that set the proposal off, on its first line. */
 function TriggerTable({ line }: { line: LedgerLine }) {
   const t = useTranslations("curator.ledger");
   const figure = useFigureText();
@@ -161,7 +151,6 @@ const CHANGE_LOOK = {
   worse: "text-danger",
 } as const;
 
-/** The outcome of a merged change: kept, to revert or unclear, and each figure before and after the merge. */
 function Outcome({ project, line }: { project: string; line: LedgerLine }) {
   const t = useTranslations("curator.ledger");
   const figure = useFigureText();
@@ -282,7 +271,6 @@ function Line({ project, line, last }: { project: string; line: LedgerLine; last
   );
 }
 
-/** When the hub counts the figures of the merged change again: a moment ahead, as a date and time. */
 function OutcomeDue({ at }: { at: string }) {
   const t = useTranslations("curator.ledger");
   const format = useFormatter();
@@ -300,7 +288,6 @@ function OutcomeDue({ at }: { at: string }) {
   );
 }
 
-/** The ledger of a proposal, read with the proposal and again whenever it changes. */
 export function LedgerCard({ project, id }: { project: string; id: number }) {
   const t = useTranslations("curator.ledger");
   const state = useHubQuery(ledgerQuery(browserApi, project, id), null, { live: true });

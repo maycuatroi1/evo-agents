@@ -3,30 +3,16 @@ import type { RunnableModel } from "@/lib/runnable-models";
 import type { CatalogProvider, ProviderAccount } from "./provider-queries";
 import { type Account, CLAUDE_TOKEN_VAR } from "./queries";
 
-/**
- * The Providers and Models tabs without React: the visitor's model accounts by the provider they call, one card each,
- * and the models their projects may run, by provider. A Claude login, an Anthropic or OpenAI key set as an env secret
- * and a provider account of the catalog are all cards of the same shape: the provider, its keys, its models.
- */
 export type ProviderCardData = {
-  /** The catalog's id of the provider: claude, anthropic, openai, or the provider of a provider account. */
   id: string;
   entry: CatalogProvider | null;
-  /** The model accounts that call it, env secrets and provider accounts alike, by name. */
   accounts: Account[];
-  /** The provider accounts among them, as /v1/provider-accounts gives them, by name. */
   keys: Map<string, ProviderAccount>;
-  /** The models its provider accounts serve, each once, in their order. */
   models: string[];
 };
 
-/** The card an account goes on: a provider account's catalog provider, else the provider its variable signs in to. */
 export const cardOf = (account: Pick<Account, "gateway" | "provider">) => account.gateway?.provider ?? account.provider;
 
-/**
- * The cards of the visitor's model accounts: Claude first, as runs sign in with it by default, then by the provider's
- * name. `catalog` names each provider and gives its colour; a provider it lacks keeps its id as its name.
- */
 export function providerCards(
   accounts: readonly Account[],
   providers: readonly ProviderAccount[],
@@ -53,13 +39,10 @@ export function providerCards(
 
 export const cardName = (card: Pick<ProviderCardData, "id" | "entry">) => card.entry?.name ?? card.id;
 
-/** Whether the visitor signs in to Claude on their workers: a Claude account, whose runs take Claude Code's models. */
 export const hasClaudeLogin = (accounts: readonly Account[]) => accounts.some((account) => account.env_var === CLAUDE_TOKEN_VAR);
 
-/** One model of the Models tab: what a run asks for, who serves it, the runtimes that run it and where. */
 export type ModelRow = RunnableModel & { projects: string[] };
 
-/** The runnable models of every project, merged by name: a model two projects may run is one row naming both. */
 export function mergeRunnable(lists: readonly { project: string; models: readonly RunnableModel[] }[]): ModelRow[] {
   const rows = new Map<string, ModelRow>();
   for (const { project, models } of lists) {
@@ -77,7 +60,6 @@ export function mergeRunnable(lists: readonly { project: string; models: readonl
   return [...rows.values()].sort((a, b) => a.model.localeCompare(b.model));
 }
 
-/** The text colour that reads on a catalog colour: white or black, whichever has the higher WCAG contrast with it. */
 export function inkOn(color: string): "light" | "dark" {
   const hex = /^#([0-9a-f]{6})$/i.exec(color)?.[1];
   if (!hex) return "light";

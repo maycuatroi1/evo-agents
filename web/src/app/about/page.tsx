@@ -9,10 +9,6 @@ import { serverApi } from "@/lib/api/server";
 import { API_LOGIN_PATH, hasSession, LOGIN_PATH, SESSION_COOKIE } from "@/lib/config";
 import { requestOrigin } from "@/lib/request-origin";
 
-/**
- * The one page search engines may index (every other keeps the root layout's noindex). Its canonical URL is `/`,
- * where src/proxy.ts shows it to a visitor without a session; the OpenGraph image is a file of this origin.
- */
 export async function generateMetadata(): Promise<Metadata> {
   const [t, origin] = await Promise.all([getTranslations("product.meta"), requestOrigin()]);
   const title = t("title");
@@ -29,7 +25,6 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-/** Whether the hub signs people in with GitHub now (GET /v1/auth/config, which needs no session). */
 async function loginReady(): Promise<boolean> {
   try {
     return (await call((await serverApi()).GET("/v1/auth/config"))).web_login;

@@ -1,21 +1,10 @@
 import type { Position, Spec, SpecEdge, TraceSpan, TraceSummary } from "./systems";
 
-/**
- * Observe mode of an agent system (web/DESIGN.md, Agent systems; docs/hub.md, reading a trace): what the canvas shows
- * of the work going through the system, worked out from what the hub answers. The numbers of a node and of an edge
- * between agents come from `GET .../metrics` (its runs over the system's last traces); the state of a node, the edges
- * lit now and the queries of a knowledge graph come from the spans of the newest traces (`LIVE_TRACES`), which the
- * trace stream keeps current.
- */
-
 export const NODE_STATES = ["idle", "working", "waiting", "failed"] as const;
 export type NodeState = (typeof NODE_STATES)[number];
 
-/** The newest traces whose spans the canvas reads for the states of its nodes and the edges lit. */
 export const LIVE_TRACES = 5;
-/** How long an edge stays lit after work went through it. */
 export const LIT_MS = 10_000;
-/** The run states of a running span that is not moving on its own: queued for a worker, or waiting on an answer. */
 const WAITING_RUN_STATES = new Set(["queued", "waiting", "parked", "review"]);
 const INVOKE = "invoke_agent";
 const KG_TOOL = /^kg_/;
@@ -33,7 +22,6 @@ export type Numbers = {
 
 export type Metrics = { nodes: Map<string, Numbers>; edges: Map<string, Numbers> };
 
-/** The key of an edge crossed from node `from` to node `to`, whatever the kind of edge. */
 export const edgeKey = (from: string, to: string) => `${from}→${to}`;
 
 const num = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) ? value : 0);
@@ -50,7 +38,6 @@ function numbersOf(row: Record<string, unknown>): Numbers {
   };
 }
 
-/** The metrics as the API answers them (`Metrics`: lists of loose mappings), by node and by edge key. */
 export function metricsOf(raw: { nodes?: unknown; edges?: unknown } | null | undefined): Metrics {
   const nodes = new Map<string, Numbers>();
   const edges = new Map<string, Numbers>();
@@ -63,7 +50,6 @@ export function metricsOf(raw: { nodes?: unknown; edges?: unknown } | null | und
   return { nodes, edges };
 }
 
-/** Work that went from one node to another: a run another node started, a query of a graph, an ask the hub refused. */
 export type Crossing = { from: string; to: string; startedAt: number; endedAt: number | null; running: boolean; offDesign: boolean };
 
 const time = (value: string | null | undefined): number | null => {
@@ -71,15 +57,12 @@ const time = (value: string | null | undefined): number | null => {
   return Number.isNaN(at) ? null : at;
 };
 
-/** The kg node of `spec` that graph `graph` is, preferring one `from` has a uses_kg edge to. */
 function graphNode(spec: Spec, from: string, graph: string): string | null {
   const nodes = spec.nodes.filter((node) => node.kind === "kg" && (node.graph ?? "default") === graph);
   const used = nodes.find((node) => spec.edges.some((edge) => edge.kind === "uses_kg" && edge.from === from && edge.to === node.id));
   return (used ?? nodes[0])?.id ?? null;
 }
 
-/** The crossings the spans of a trace show: a run's span with the node it came from (a resumed turn crosses none), a
- * kg query toward its graph's node, and an ask the hub refused toward the node it was for. */
 export function crossings(spec: Spec, spans: readonly TraceSpan[]): Crossing[] {
   const out: Crossing[] = [];
   for (const span of spans) {
@@ -100,11 +83,6 @@ export function crossings(spec: Spec, spans: readonly TraceSpan[]): Crossing[] {
 
 const litAt = (crossing: Crossing, now: number) => crossing.running || (crossing.endedAt ?? crossing.startedAt) >= now - LIT_MS;
 
-/**
- * The state of each node now, from the spans of the newest traces: working while a run of it moves, waiting while its
- * runs are running but queued or waiting on an answer, failed when its latest run failed, else idle. A kg node works
- * while a query just read it; the entry works while any run of these traces moves.
- */
 export function nodeStates(spec: Spec, spans: readonly TraceSpan[], now: number): Map<string, NodeState> {
   const out = new Map<string, NodeState>(spec.nodes.map((node) => [node.id, "idle"]));
   const runs = spans.filter((span) => span.name === INVOKE && span.node);
@@ -127,7 +105,6 @@ export function nodeStates(spec: Spec, spans: readonly TraceSpan[], now: number)
   return out;
 }
 
-/** How many queries each kg node took in the spans read. */
 export function graphQueries(spec: Spec, spans: readonly TraceSpan[]): Map<string, number> {
   const out = new Map<string, number>();
   for (const crossing of crossings(spec, spans)) {
@@ -137,14 +114,8 @@ export function graphQueries(spec: Spec, spans: readonly TraceSpan[]): Map<strin
 }
 
 export type EdgeActivity = { count: number; lit: boolean; offDesign: number };
-/** An edge the spec lacks that work crossed: drawn dashed in the warning colour. */
 export type ExtraEdge = EdgeActivity & { from: string; to: string };
 
-/**
- * What went through each edge of the spec (by its index) and through edges it lacks: the count (the metrics' for
- * edges between agents, the queries read for a uses_kg edge), whether work crossed it in the last LIT_MS, and how many
- * crossings were off the design. A crossing the spec has an edge for lands on that edge, whatever its kind.
- */
 export function edgeActivity(spec: Spec, metrics: Metrics, spans: readonly TraceSpan[], now: number) {
   const found = crossings(spec, spans);
   const byKey = new Map<string, Crossing[]>();
@@ -175,7 +146,6 @@ export function edgeActivity(spec: Spec, metrics: Metrics, spans: readonly Trace
   return { edges, extra };
 }
 
-/** Nodes an off-design edge reaches that the spec lacks (an agent named `@handle`), each placed right of where it came from. */
 export function ghostNodes(spec: Spec, extra: readonly ExtraEdge[]): { id: string; position: Position }[] {
   const known = new Map(spec.nodes.map((node) => [node.id, node.position]));
   const out: { id: string; position: Position }[] = [];
@@ -194,21 +164,17 @@ export function ghostNodes(spec: Spec, extra: readonly ExtraEdge[]): { id: strin
   return out;
 }
 
-/** The traces whose spans the canvas reads: the newest LIVE_TRACES. */
 export function liveTraceIds(traces: readonly TraceSummary[]): number[] {
   return traces.slice(0, LIVE_TRACES).map((trace) => trace.id);
 }
 
-/** `traces` with `moved` in its place (or first, when new), newest first, as the stream says one moved. */
 export function withTrace(traces: readonly TraceSummary[] | undefined, moved: TraceSummary, limit: number): TraceSummary[] {
   const rest = (traces ?? []).filter((trace) => trace.id !== moved.id);
   return [moved, ...rest].sort((a, b) => b.id - a.id).slice(0, limit);
 }
 
-/** One bar of a trace's waterfall: where the span starts and how wide it is, in percent of the trace's time. */
 export type Bar = { left: number; width: number };
 
-/** The bars of a trace's spans over its time, from the first start to the last end (now for spans still running). */
 export function waterfall(spans: readonly TraceSpan[], now: number): Map<number, Bar> {
   const starts = spans.map((span) => time(span.started_at) ?? now);
   const ends = spans.map((span, index) => time(span.ended_at) ?? (span.status === "running" ? now : starts[index]));
@@ -224,7 +190,6 @@ export function waterfall(spans: readonly TraceSpan[], now: number): Map<number,
   return out;
 }
 
-/** The spans of a trace in the order of its tree (each under the span that started it), with their depth. */
 export function treeOrder(spans: readonly TraceSpan[]): { span: TraceSpan; depth: number }[] {
   const ids = new Set(spans.map((span) => span.id));
   const children = new Map<number | null, TraceSpan[]>();

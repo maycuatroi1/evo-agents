@@ -20,26 +20,22 @@ import { usageWindows } from "@/components/data/usage-model";
 type PrincipalCost = components["schemas"]["PrincipalCost"];
 type CostRow = PrincipalCost & { key: string; account: string };
 
-/** The highest usage of an account's windows not reset at `now`, in percent; null when it reported none. */
 export function peakPercent(account: Pick<Account, "last_usage">, now: number): number | null {
   const shares = usageWindows(account.last_usage, now).flatMap((window) => (window.percent === null ? [] : [window.percent]));
   return shares.length > 0 ? Math.max(...shares) : null;
 }
 
-/** Whether the account behind `share` is at or above the share's usage ceiling: shared runs then wait for it. */
 export function overCeiling(account: Pick<Account, "last_usage"> | undefined, share: CredentialShare, now: number): boolean {
   if (!account || share.usage_ceiling_pct === null) return false;
   const peak = peakPercent(account, now);
   return peak !== null && peak >= share.usage_ceiling_pct;
 }
 
-/** What an account may be shared as: one bound to a project, a Claude subscription asking for the warning. */
 export const shareTargets = (accounts: Account[]): ShareTarget[] =>
   accounts
     .filter((account) => account.projects.length > 0)
     .map((account) => ({ name: account.name, projects: account.projects, subscription: account.provider === "claude" }));
 
-/** Each account's runs and cost by the member they were made for, the visitor's own rows left out. */
 export function costRows(accounts: Account[], me: string | null): CostRow[] {
   return accounts.flatMap((account) =>
     account.cost_by_principal
@@ -101,11 +97,6 @@ function CostTable({ rows }: { rows: CostRow[] }) {
   );
 }
 
-/**
- * What the visitor's accounts are shared as, and what the members they are shared with spent with them. The hub
- * answers a member an account is shared with with their own row alone (GET /v1/accounts/{name}?owner=); here the
- * visitor is the owner and reads every member's row but their own, which the account's row already shows.
- */
 function CostByPrincipal({ accounts, shared }: { accounts: Account[]; shared: boolean }) {
   const t = useTranslations("accounts.costByPrincipal");
   const { data: me } = useQuery(whoamiQuery(browserApi));
@@ -129,10 +120,6 @@ function CostByPrincipal({ accounts, shared }: { accounts: Account[]; shared: bo
   );
 }
 
-/**
- * The shares of the visitor's accounts, then what the members they went to spent, once there is a share or a cost;
- * then the accounts other members share with the visitor, each with its owner.
- */
 export function AccountSharing({ accounts, now }: { accounts: Account[]; now: number }) {
   const t = useTranslations("accounts.sharing");
   const queryClient = useQueryClient();

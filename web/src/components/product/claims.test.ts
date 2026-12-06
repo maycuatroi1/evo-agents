@@ -9,11 +9,9 @@ import vi from "../../../messages/vi.json";
 import { CLAIMS, type ClaimKey } from "./claims";
 import { docHref, GETTING_STARTED, LOCAL_GRAPH, REPO_URL } from "./links";
 
-// Each product claim has a public reference. Links and anchors must survive documentation moves.
 const repoDir = fileURLToPath(new URL("../../../..", import.meta.url));
 const LANGUAGES = { en: en.product.claims, vi: vi.product.claims } as const;
 
-/** GitHub's anchor of a Markdown heading: lowercase, punctuation but `-` and `_` dropped, spaces to dashes. */
 function slug(heading: string): string {
   return heading
     .trim()
@@ -22,7 +20,6 @@ function slug(heading: string): string {
     .replace(/ /g, "-");
 }
 
-/** The anchors of a Markdown file's headings outside code fences, a repeated one with GitHub's -1, -2 suffix. */
 function anchors(file: string): Set<string> {
   const found = new Set<string>();
   const seen = new Map<string, number>();

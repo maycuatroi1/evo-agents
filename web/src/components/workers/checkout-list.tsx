@@ -11,14 +11,9 @@ import { readCheckouts } from "./model";
 import type { Worker } from "./queries";
 import { SectionCard } from "./section-card";
 
-/** How many checkouts the card lists before "Show all"; a list at most a few longer is shown whole. */
 const CHECKOUTS_SHOWN = 12;
 const CHECKOUTS_SLACK = 4;
 
-/**
- * The repositories the last heartbeat found, by project, in as many columns as the width allows. The directory they
- * all sit in is said once under the heading; a long list shows its first rows and "Show all".
- */
 export function CheckoutList({ worker }: { worker: Worker }) {
   const t = useTranslations("workers.detail.checkouts");
   const listId = useId();

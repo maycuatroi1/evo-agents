@@ -20,10 +20,6 @@ import { EMPTY_PROBLEM, formOf, formProblems, type ProblemForm, writeOf } from "
 
 type Written = Awaited<ReturnType<typeof writeProblem>>;
 
-/**
- * The form of a problem in a dialog: its fields, the refusal of the hub beside its buttons, Cancel and the submit
- * button, busy while the write runs. `held` is the problem an edit starts from, at the revision the page read.
- */
 function ProblemFormBody({
   project,
   held,
@@ -88,11 +84,6 @@ function ProblemFormBody({
   );
 }
 
-/**
- * A writer adds a problem: it takes the project's next code (read again just before the write, since a code is never
- * given twice) and only creates one (`if_revision` 0), so two writers adding at once never overwrite each other; the
- * page then opens the new problem.
- */
 export function NewProblemDialog({
   project,
   problems,
@@ -150,11 +141,6 @@ export function NewProblemDialog({
   );
 }
 
-/**
- * A writer edits a problem whole, from the revision the page read: its status and the reason it was closed stay as
- * they are (Close and Reopen change those). A write equal to the problem now writes nothing and says so; a 409 says
- * another writer wrote it since, and the page shows their revision.
- */
 export function EditProblemDialog({
   project,
   problem,

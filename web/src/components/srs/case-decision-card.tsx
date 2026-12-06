@@ -25,7 +25,6 @@ const MAX_REVIEW_CHARS = 10_000; // evo_agents.hub.tables.areas.srs.MAX_REVIEW_C
 type Decision = SrsReviewIn["decision"];
 type Done = { decision: Decision; approvedAll: boolean };
 
-/** Why Agree is not open yet, in one plain line. */
 function GateLine({ id, gate }: { id: string; gate: NonNullable<ApproveGate> }) {
   const t = useTranslations("srs.caseReview.decide.lock");
   const text =
@@ -44,7 +43,6 @@ function GateLine({ id, gate }: { id: string; gate: NonNullable<ApproveGate> }) 
   );
 }
 
-/** After a decision: what it did, the next use case waiting for the viewer, back to the list, or change it. */
 function DonePanel({ project, done, author, next, onAgain }: { project: string; done: Done; author: string; next: QueueCard | null; onAgain: () => void }) {
   const t = useTranslations("srs.caseReview.decide");
   const heading = useRef<HTMLParagraphElement>(null);
@@ -84,12 +82,6 @@ function DonePanel({ project, done, author, next, onAgain }: { project: string; 
   );
 }
 
-/**
- * Step 4, the decision: Agree, or Ask for changes with a note saying what to change, as one review of the use case
- * (the hub keeps the viewer's last). While something holds an approval, Agree is disabled with one plain line saying
- * what opens it; someone who may not review is told why. After a decision the card says what it did and offers the
- * next use case waiting for the viewer, or the list.
- */
 export function CaseDecisionCard({
   project,
   slug,

@@ -131,7 +131,6 @@ describe("the rest of the list by day and by run", () => {
     const run = today.entries[0];
     expect(run.type === "run" && run.unread).toBe(2);
     expect(yesterday.entries).toEqual([{ type: "single", notification: page[6] }]);
-    // the same moment is the next day in Ho Chi Minh City: run 12's notice of 20:00 UTC joins the 24th
     expect(groupInbox(page, "Asia/Ho_Chi_Minh").map((day) => day.key)).toEqual(["2026-10-24"]);
   });
 
@@ -212,7 +211,6 @@ describe("answers", () => {
     expect(answerProblem("deploy", "")).toBeNull();
     expect(answerProblem(null, "Wait for the backup")).toBeNull();
     expect(answerProblem(null, "ệ".repeat(MAX_ANSWER_BYTES / 3 + 1))).toBe("long");
-    // The hub does what an option of its own decisions says: words alone are not an answer to one.
     expect(answerProblem(null, "close it", true)).toBe("option");
     expect(answerProblem("close", "", true)).toBeNull();
     expect(answerProblem("later", "after the 30th", false, true)).toBe("waits");
@@ -235,7 +233,6 @@ describe("answers", () => {
     expect(answerAccess(open, "octo")).toBe("answer");
     expect(answerAccess({ ...open, run_state: "parked" }, "octo")).toBe("answer");
     expect(answerAccess({ ...open, run_state: "queued" }, "octo")).toBe("answer");
-    // A local session whose turn ended takes the answer at its next turn; one that ended takes none.
     expect(answerAccess({ ...open, run_state: "idle" }, "octo")).toBe("answer");
     expect(answerAccess({ ...open, run_state: "ended" }, "octo")).toBe("runGone");
     expect(answerAccess(open, "mona")).toBe("notOwner");
@@ -253,7 +250,6 @@ describe("answers", () => {
   });
 
   it("lets the owner answer a decision of the hub's own whatever its run is", () => {
-    // A stopped release cycle asks on its last run, done by then: the hub, not an agent, takes the answer.
     const stopped = { state: "open", owner: "octo", run_state: "done", category: "release" } as const;
     expect(answerAccess(stopped, "octo")).toBe("answer");
     expect(answerAccess({ ...stopped, category: "loop", run_state: "failed" }, "octo")).toBe("answer");
@@ -280,7 +276,7 @@ describe("the decision card", () => {
 
   it("picks the agent's pick for the owner, and nothing when it names no option offered", () => {
     expect(initialOption({ options, recommended: "deploy" })).toBe("deploy");
-    expect(initialOption({ options, recommended: null })).toBe("deploy"); // the option's own flag
+    expect(initialOption({ options, recommended: null })).toBe("deploy");
     expect(initialOption({ options: options.map((option) => ({ ...option, recommended: false })), recommended: null })).toBeNull();
     expect(initialOption({ options, recommended: "gone" })).toBeNull();
   });
@@ -290,7 +286,7 @@ describe("the decision card", () => {
     const waiting = { state: "open", run_state: "waiting" } as const;
     expect(parkTiming(waiting, "2026-10-05T09:30:00Z", now)).toEqual({ kind: "parksIn", ms: 90 * 60_000 });
     expect(parkTiming(waiting, "2026-10-05T07:00:00Z", now)).toEqual({ kind: "parksIn", ms: 0 });
-    expect(parkTiming(waiting, "2026-10-05T09:30:00Z", null)).toBeNull(); // before the page hydrates
+    expect(parkTiming(waiting, "2026-10-05T09:30:00Z", null)).toBeNull();
     expect(parkTiming({ state: "open", run_state: "parked" }, "2026-10-05T07:00:00Z", now)).toEqual({ kind: "parked", at: "2026-10-05T07:00:00Z" });
     expect(parkTiming({ state: "open", run_state: "running" }, null, now)).toBeNull();
     expect(parkTiming(waiting, null, now)).toBeNull();

@@ -17,15 +17,6 @@ import { open } from "./support/plans";
 import { dispatch, liveWorker, MODELS, openRunDetails, RUN_PLAN, runPath, runPlanBody, runsOf, seedRunPlan } from "./support/runs";
 import { toast } from "./support/toast";
 
-/**
- * Author runs from the web against the real API (docs/workers.md, Author runs): New plan on a project's Plans page and
- * Revise with agent on a plan's page and in the command palette, for a writer only; the dialog queues one run of kind
- * author on the visitor's worker with the request, model and timeout picked; the run's page opens on its Chat, where
- * the agent's question waits for the owner's reply, the reply goes to the agent, the plan it put is linked, and the
- * owner ends the chat; Home lists the run while it waits. axe looks at each in light and dark, the pages never scroll
- * sideways from 375 to 1440 px, and a run of another kind keeps its page. The specs play the worker. Pages render in
- * English.
- */
 test.skip(isDeployed, "dispatches author runs through the local stack");
 
 const QUESTION = "Should **New plan** sit in the head of the Plans page, or in its empty state only?";
@@ -33,7 +24,6 @@ const REPLY = "In the head, and in the empty state too.";
 const REQUEST = "Let members write plans from the web with an agent.\nKeep the CLI as it is.";
 const WRITTEN = "web-authoring";
 
-/** A new plan as an author run writes it: the runs plan without any progress, which only plan and step runs write. */
 function writtenPlan(id: string) {
   const body = runPlanBody(id);
   return {
@@ -47,7 +37,6 @@ function main(page: Page) {
   return page.locator("#main");
 }
 
-/** axe on what the page shows now, in light and in dark (the hub follows the system's scheme until one is picked). */
 async function axeBoth(page: Page, label: string) {
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
@@ -64,14 +53,13 @@ test("a writer starts New plan, answers the agent in the run's chat, follows the
   const project = me.projects[0];
   const live = await authorWorker(me, project, uniqueName("desk"));
 
-  // The Plans page of a project without a plan offers New plan in its head and in its empty state.
   await open(page, `/p/${project}/plans`);
   await expect(main(page).getByTestId("new-plan-empty")).toHaveText("New plan");
   await main(page).getByTestId("new-plan").click();
   const dialog = page.getByTestId("author-run-dialog");
   await expect(dialog.getByRole("heading", { name: "New plan" })).toBeVisible();
   await expect(dialog.getByTestId("author-run-runtime")).toContainText("Claude Code");
-  await expect(dialog.getByTestId("author-run-worker-select")).toHaveCount(0); // the hub places the run, no machine picker
+  await expect(dialog.getByTestId("author-run-worker-select")).toHaveCount(0);
   await dialog.getByTestId("author-run-submit").click();
   await expect(dialog.getByTestId("author-run-request-problem")).toHaveText("Say what the plan should achieve first.");
   await axeBoth(page, "the New plan dialog, with a blank request refused");
@@ -81,7 +69,6 @@ test("a writer starts New plan, answers the agent in the run's chat, follows the
   await dialog.getByTestId("author-run-submit").click();
   await expect(dialog).toBeHidden();
 
-  // One queued run of kind author, pinned to the worker, with the request as typed.
   const [run] = await runsOf(me, project);
   expect(run).toMatchObject({
     kind: "author",
@@ -99,7 +86,6 @@ test("a writer starts New plan, answers the agent in the run's chat, follows the
   await dispatched.getByRole("link", { name: "Open chat" }).click();
   await expect(page).toHaveURL(new RegExp(`/p/${project}/runs/${run.id}\\?tab=chat$`));
 
-  // The run's page opens on its Chat: the request first, and the agent not started yet.
   const chat = main(page).getByTestId("run-chat");
   await expect(main(page).getByTestId("run-detail")).toHaveAttribute("data-kind", "author");
   await expect(main(page).getByRole("tab", { name: "Chat" })).toHaveAttribute("aria-selected", "true");
@@ -109,7 +95,6 @@ test("a writer starts New plan, answers the agent in the run's chat, follows the
   await expect(chat.getByTestId("run-chat-no-plan")).toHaveText("No plan on the hub yet");
   await expect(main(page).getByTestId("run-composer")).toHaveCount(0);
 
-  // The worker takes it and the agent asks: the chat says it waits for the visitor, without a reload.
   await startAuthor(live, run.id);
   await agentAsks(live, run.id, QUESTION);
   await expect(chat.getByTestId("run-chat-status")).toHaveText("Waiting for you");
@@ -120,7 +105,6 @@ test("a writer starts New plan, answers the agent in the run's chat, follows the
   await expect(chat.getByTestId("run-chat-reply")).toContainText("The agent waits for your reply.");
   await axeBoth(page, "the chat waiting for a reply");
 
-  // Today lists the run while it waits for the visitor, linked to its chat.
   await open(page, "/today");
   const waiting = main(page).getByRole("region", { name: "Waiting for your reply" });
   const item = waiting.getByTestId("author-waiting-item");
@@ -130,7 +114,6 @@ test("a writer starts New plan, answers the agent in the run's chat, follows the
   await item.getByTestId("author-waiting-reply").click();
   await expect(page).toHaveURL(new RegExp(`/p/${project}/runs/${run.id}\\?tab=chat$`));
 
-  // The reply goes to the run, in the chat's order, and the agent works again.
   const box = chat.getByRole("textbox", { name: "Reply to the agent" });
   await box.fill(REPLY);
   await box.press("Control+Enter");
@@ -141,7 +124,6 @@ test("a writer starts New plan, answers the agent in the run's chat, follows the
   await expect(chat.getByTestId("run-chat-status")).toHaveText("Agent is working");
   await expect(chat.getByTestId("run-chat-typing")).toBeVisible();
 
-  // The agent puts its plan and says so: the chat links the plan and its revision.
   const written = await agentPuts(live, run.id, writtenPlan(WRITTEN));
   await agentAsks(live, run.id, "The plan is on the hub. Anything to change?");
   const link = chat.getByTestId("run-chat-plan");
@@ -149,7 +131,6 @@ test("a writer starts New plan, answers the agent in the run's chat, follows the
   await expect(link).toHaveAttribute("href", `/p/${project}/plans/${WRITTEN}`);
   await expect(chat.getByTestId("run-chat-agent")).toHaveCount(2);
 
-  // A lost connection keeps the chat on screen and says so; it comes back by itself.
   await page.route("**/v1/projects/*/runs/*/chat", (route) => route.abort("internetdisconnected"));
   await expect(chat.getByTestId("run-chat-offline")).toContainText("Can't reach the hub.");
   await expect(chat.getByTestId("run-chat-agent")).toHaveCount(2);
@@ -157,7 +138,6 @@ test("a writer starts New plan, answers the agent in the run's chat, follows the
   await page.unroute("**/v1/projects/*/runs/*/chat");
   await expect(chat.getByTestId("run-chat-offline")).toHaveCount(0);
 
-  // The owner ends the chat; the worker is told at its next heartbeat and the run is done after the turn.
   await chat.getByTestId("run-chat-end").click();
   const end = page.getByTestId("run-chat-end-dialog");
   await expect(end).toContainText("The agent finishes its turn, then the run ends done.");
@@ -193,7 +173,6 @@ test("Revise with agent from a plan's page and from the palette queues an author
   expect(run).toMatchObject({ kind: "author", plan_id: RUN_PLAN, state: "queued", pinned_worker_id: null, timeout_min: 120 });
   await expect(toast(page, `Author run #${run.id} dispatched`)).toContainText(RUN_PLAN);
 
-  // The palette offers both: New plan at once, Revise with agent once the plan is typed.
   await page.getByTestId("palette-trigger").click();
   const palette = page.getByTestId("command-palette");
   await expect(palette.locator(`[data-item="action:new-plan:${project}"]`)).toBeVisible();
@@ -206,10 +185,9 @@ test("Revise with agent from a plan's page and from the palette queues an author
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("author-run-dialog")).toBeHidden();
 
-  // The run's page names the plan it revises; the runs list tags the run.
   await open(page, runPath(project, run.id));
   await expect(main(page).getByTestId("run-plan-link")).toHaveAttribute("href", `/p/${project}/plans/${RUN_PLAN}`);
-  await open(page, `/p/${project}/runs?state=all`); // the run is queued: the page opens on Running
+  await open(page, `/p/${project}/runs?state=all`);
   await expect(main(page).locator(`[data-run-id="${run.id}"]`).first()).toBeVisible();
   await expect(main(page).getByTestId("run-kind").filter({ hasText: "Author run" })).toHaveCount(1);
 });
@@ -266,11 +244,8 @@ test("the Chat is a tab of the session region, beside the side column from 1280 
     { width: 1440, height: 900 },
   ]) {
     await page.setViewportSize(size);
-    // The notice's link: ?tab=chat opens the Chat, the first tab of an author run, among the session's tabs.
     await open(page, `${runPath(project, run.id)}?tab=chat`);
     if (size.width < 768) {
-      // On a phone the session, the Chat first, is a screen of its own, which the notice's link opens at once; leaving
-      // it shows the page: the head, the trace's latest rows with "Open the chat" and, asked for, the details.
       await expect(main(page).getByTestId("run-detail")).toHaveAttribute("data-screen", "session");
       await expect(chat.getByTestId("run-chat-agent")).toBeVisible();
       await main(page).getByTestId("run-screen-back").click();
@@ -303,10 +278,7 @@ test("the Chat is a tab of the session region, beside the side column from 1280 
     const sessionBox = (await session.boundingBox())!;
     const asideBox = (await aside.boundingBox())!;
     if (size.width >= 1280) {
-      // Two regions side by side, level at the top; the session fills the window down to its 24 px gutter, and the
-      // Chat fills the session card, as the Trace does: no space under it.
       expect(asideBox.x, `at ${size.width} px the side column is right of the session`).toBeGreaterThanOrEqual(sessionBox.x + sessionBox.width);
-      // The side column's 4 px of padding keep its cards' focus outlines inside it: its first card starts level.
       const sideTop = (await aside.getByTestId("run-side").boundingBox())!.y;
       expect(Math.abs(sideTop - sessionBox.y), `at ${size.width} px the two regions start level`).toBeLessThanOrEqual(1);
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -319,7 +291,6 @@ test("the Chat is a tab of the session region, beside the side column from 1280 
       ).toBeLessThanOrEqual(2);
       await expect(aside).toHaveAttribute("tabindex", "0");
     } else {
-      // One column: the side column first, the session under it.
       expect(asideBox.y + asideBox.height, `at ${size.width} px the side column is above the session`).toBeLessThanOrEqual(sessionBox.y);
     }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -343,7 +314,6 @@ test("the author pages fit from 375 to 1440 px without scrolling sideways, and a
   for (const width of [375, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     for (const [path, ready] of [
-      // On a phone the run's page shows the trace's latest rows; its Chat is on the session's screen.
       [runPath(project, run.id), width < 768 ? "run-trace-preview" : "run-chat-agent"],
       ["/today", "author-waiting-item"],
       [`/p/${project}/plans`, "plans-list"],
@@ -373,7 +343,6 @@ test("the author pages fit from 375 to 1440 px without scrolling sideways, and a
   expect.soft(overflow, "the chat's screen at 375 px scrolls sideways").toBeLessThanOrEqual(0);
   await axeBoth(page, "the chat at 375 px");
 
-  // A step run's page is as it was: no Chat tab, the Trace first, and the composer for its owner.
   await page.setViewportSize({ width: 1280, height: 900 });
   await liveWorker(me, project, uniqueName("step-box"));
   const [step] = await dispatch(me, project, ["2"]);

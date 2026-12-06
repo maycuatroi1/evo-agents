@@ -32,11 +32,9 @@ import { accountListQuery } from "./queries";
 
 const POOL_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/;
 
-/** An account a pool may take, as the add menu lists it: the visitor's own, or an agent's of the project. */
 type Candidate = { name: string; agent: string | null; provider: string };
 const candidateKey = (candidate: { name: string; agent: string | null }) => `${candidate.agent ?? ""}/${candidate.name}`;
 
-/** A write on a pool: it reloads the pools and the agents of the project whatever the hub answered. */
 function usePoolWrite<T>(project: string, write: (variables: T) => Promise<unknown>) {
   const queryClient = useQueryClient();
   const failureOf = useFailure();
@@ -55,10 +53,6 @@ function usePoolWrite<T>(project: string, write: (variables: T) => Promise<unkno
   });
 }
 
-/**
- * The accounts a pool of `project` may take: the visitor's model accounts, then the model accounts of the project's
- * agents, by name. A pool takes a name once, so the names it holds are left out.
- */
 function useCandidates(project: string) {
   const mine = useQuery(accountListQuery(browserApi));
   const agents = useQuery(allAgentAccountsQuery(browserApi));
@@ -285,12 +279,6 @@ function ProjectPools({ project }: { project: string }) {
   );
 }
 
-/**
- * The account pools of the projects the visitor administers (or every project, for a hub admin), a section per
- * project: its pools as cards, each with its accounts (a menu adds one of the visitor's model accounts or of the
- * project's agents, an X removes one) and the agents that use it; New pool; then which pool each agent of the project
- * runs on. Nothing shows for anyone else.
- */
 export function AccountPoolsGroup() {
   const me = useQuery(whoamiQuery(browserApi));
   const projects = me.data?.grants.filter((grant) => grant.role === "admin").map((grant) => grant.project) ?? [];

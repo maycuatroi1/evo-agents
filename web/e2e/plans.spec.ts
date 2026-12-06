@@ -18,19 +18,12 @@ import {
   seedPlans,
 } from "./support/plans";
 
-test.use({ uiLocale: "vi" }); // the assertions below read the Vietnamese copy of messages/vi.json
+test.use({ uiLocale: "vi" });
 
-/**
- * The plan pages against the real API (step 26 of the agent-hub plan): the list shows each plan's current step and
- * its steps in order, a step shows its evidence verbatim, the diff between two revisions shows exactly the lines that changed,
- * and no page asks the API to change a plan: until a writer opens a dialog (Run plan, Run this step), every request
- * the pages make is a GET. e2e/plan-runs.spec.ts covers what those dialogs send.
- */
 test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "seeds plans through the local stack");
 
 const WRITES = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
-/** Every request the page makes that would change a plan: a write to the plans API, or any write to a plans page. */
 function watchPlanWrites(page: Page): Request[] {
   const writes: Request[] = [];
   page.on("request", (request) => {
@@ -59,7 +52,6 @@ test.describe("plans", () => {
     await expect(page.getByTestId("plans-cli-note")).toHaveText("Sửa từ CLI");
     await expect(page.getByTestId("plans-read-only")).toHaveCount(0);
 
-    // Open by default: the active plan, named by its goal, with its slug, current step and one mark per step.
     const list = page.getByTestId("plans-list");
     await expect(list).toHaveAttribute("data-view", "open");
     await expect(page.getByTestId("plans-view-open")).toHaveAttribute("aria-pressed", "true");
@@ -81,7 +73,6 @@ test.describe("plans", () => {
     await expect(active).toHaveAttribute("data-finished", "false");
     await expect(active.getByRole("button")).toHaveCount(0);
 
-    // Completed: both completed plans, last changed first, faint since every step is done.
     await page.getByTestId("plans-view-completed").click();
     await expect(page).toHaveURL(new RegExp(`/plans\\?view=completed$`));
     await expect(list.getByTestId("plan-row")).toHaveCount(2);
@@ -90,7 +81,6 @@ test.describe("plans", () => {
     await expect(completed.getByTestId("plan-current-step")).toHaveText(`Xong cả ${COMPLETED_STEPS} bước`);
     await expect(completed.getByTestId("plan-steps-count")).toContainText(`${COMPLETED_STEPS}/${COMPLETED_STEPS} bước xong`);
 
-    // The search reads the id too, and `/` reaches it.
     const search = page.locator("#main").getByTestId("plans-search");
     await expect(search).toHaveAttribute("aria-keyshortcuts", "/");
     await page.keyboard.press("/");
@@ -100,7 +90,6 @@ test.describe("plans", () => {
     await expect(completed).toBeVisible();
     await expect(page.getByText("Hiện 1 trên 2 plan")).toBeVisible();
 
-    // A row opens the peek panel; its head opens the plan page, which also counts the done steps correctly.
     await completed.getByTestId("plan-link").click();
     await page.getByTestId("plan-peek-open").click();
     await expect(page).toHaveURL(new RegExp(`/plans/${COMPLETED_PLAN}$`));
@@ -118,7 +107,6 @@ test.describe("plans", () => {
     const row = page.getByTestId("plans-list").locator(`[data-plan-id="${ACTIVE_PLAN}"]`);
     const link = row.getByTestId("plan-link");
 
-    // A click opens the panel beside the list, not the plan page, and the address names the plan.
     await link.click();
     const peek = page.getByTestId("plan-peek");
     await expect(peek).toBeVisible();
@@ -134,7 +122,6 @@ test.describe("plans", () => {
     await expect(peek.getByTestId("plan-peek-repos")).not.toBeEmpty();
     await expect(peek.getByTestId("plan-peek-no-runs")).toBeVisible();
 
-    // The address keeps it open across a reload; Esc closes it and gives focus back to the row.
     await page.reload();
     await expect(page.getByTestId("plan-peek")).toBeVisible();
     await expect(page.getByTestId("plan-peek").getByTestId("plan-peek-steps")).toBeVisible();
@@ -143,7 +130,6 @@ test.describe("plans", () => {
     await expect(page).toHaveURL(new RegExp(`/p/${project}/plans$`));
     await expect(link).toBeFocused();
 
-    // Enter on the row opens it again; the menu holds Run plan, Abandon and Copy id.
     await page.keyboard.press("Enter");
     await expect(peek).toBeVisible();
     await peek.getByTestId("plan-peek-menu").click();
@@ -155,7 +141,6 @@ test.describe("plans", () => {
     await expect(page).toHaveURL(new RegExp(`/plans/${ACTIVE_PLAN}$`));
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(ACTIVE_PLAN);
 
-    // On a phone a tap opens the plan page, with no panel.
     await page.setViewportSize({ width: 375, height: 812 });
     await open(page, `/p/${project}/plans`);
     await page.getByTestId("plans-list").locator(`[data-plan-id="${ACTIVE_PLAN}"]`).getByTestId("plan-link").click();
@@ -176,7 +161,6 @@ test.describe("plans", () => {
     const bar = page.getByTestId("plans-selection-bar");
     await expect(bar).toHaveCount(0);
 
-    // Close shows only while every ticked plan has all its steps done.
     await finished.getByTestId("plan-select").check();
     await expect(finished).toHaveAttribute("data-selected", "true");
     await expect(bar.getByTestId("plans-selection-count")).toHaveText("Đã chọn 1");
@@ -186,7 +170,6 @@ test.describe("plans", () => {
     await expect(bar.getByTestId("plans-bulk-close")).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`/p/${project}/plans$`));
 
-    // One dialog and one reason for both; the hub refuses one of them, and the dialog says which.
     const abandons: string[] = [];
     page.on("request", (request) => {
       if (request.method() === "POST" && request.url().endsWith("/abandon")) abandons.push(new URL(request.url()).pathname);
@@ -209,7 +192,6 @@ test.describe("plans", () => {
     await expect(finished).toHaveCount(0);
     await expect(bar.getByTestId("plans-selection-count")).toHaveText("Đã chọn 1");
 
-    // Tried again once the hub takes it, the dialog closes and the open view is empty.
     await page.unroute(refused);
     await dialog.getByTestId("plans-abandon-confirm").click();
     await expect(dialog).toHaveCount(0);
@@ -228,7 +210,6 @@ test.describe("plans", () => {
       await page.emulateMedia({ colorScheme: scheme });
       for (const width of [375, 768, 1024, 1440]) {
         await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
-        // Grouped by repo, so the group headings are scanned too.
         await open(page, `/p/${project}/plans?group=repo`);
         await expect(page.getByTestId("plans-list").getByTestId("plan-row").first()).toBeVisible();
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -263,13 +244,11 @@ test.describe("plans", () => {
     await expect(card.locator("[data-blocking=true]")).toHaveText("Chặn tiến độ");
     await expect(card).toContainText("Sau");
 
-    // A long done column folds after 8 cards and opens on request.
     const done = page.getByTestId("board-column-done");
     await expect(done.getByTestId("step-card")).toHaveCount(8);
     await done.getByRole("button", { name: `Hiện cả ${ACTIVE_DONE} bước` }).click();
     await expect(done.getByTestId("step-card")).toHaveCount(ACTIVE_DONE);
 
-    // The list view shows the same steps in plan order, with depends_on.
     await page.getByTestId("steps-view-list").click();
     await expect(page.getByTestId("steps-view-list")).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("steps-table").getByRole("row")).toHaveCount(ACTIVE_STEPS + 1);
@@ -293,7 +272,6 @@ test.describe("plans", () => {
     await expect(page.getByTestId("step-what")).toContainText("PostToolUse");
     await expect(page.getByTestId("step-verify")).toContainText("pytest tests/kg/test_hooks.py -k post_tool -q");
 
-    // Previous and next step, and a step that has no evidence yet.
     await page.getByRole("navigation", { name: "Bước trước và bước sau" }).getByRole("link", { name: /Bước sau/ }).click();
     await expect(page).toHaveURL(new RegExp(`/steps/11$`));
     await expect(page.getByText("Chưa có bằng chứng: bước chưa xong.")).toBeVisible();
@@ -311,7 +289,6 @@ test.describe("plans", () => {
     await page.getByTestId("plan-tab-revisions").click();
     await expect(page).toHaveURL(`/p/${project}/plans/${ACTIVE_PLAN}/revisions`);
 
-    // The history: newest first, with actor, time and summary.
     const items = page.getByTestId("revision-item");
     await expect(items).toHaveCount(revisions);
     await expect(items.first()).toHaveAttribute("data-revision", "3");
@@ -319,10 +296,8 @@ test.describe("plans", () => {
     await expect(items.nth(1).getByTestId("revision-summary")).toHaveText("step 10: status in_progress -> done; set done_at, evidence");
     await expect(items.last().getByTestId("revision-summary")).toHaveText("created");
     await expect(items.first()).toContainText("e2e-member-");
-    // By default the latest revision is compared with the one before it.
     await expect(page.getByTestId("diff-title")).toHaveText("Thay đổi từ revision 2 tới revision 3");
 
-    // Pick revisions 1 and 2 in the form: a GET navigation, never a write.
     const form = page.getByTestId("compare-form");
     await form.getByLabel("Từ revision").selectOption("1");
     await form.getByLabel("Tới revision").selectOption("2");
@@ -339,22 +314,18 @@ test.describe("plans", () => {
     expect(await text("context")).toHaveLength(6);
     await expect(page.getByTestId("diff-stats")).toContainText(`+${CHANGED_LINES.added.length} dòng thêm`);
     await expect(page.getByTestId("diff-stats")).toContainText(`-${CHANGED_LINES.removed.length} dòng xoá`);
-    // Each changed line is named in words, not only by colour and sign.
     await expect(diff.locator("[data-kind=removed]").first()).toContainText("Xoá:");
     await expect(diff.locator("[data-kind=added]").first()).toContainText("Thêm:");
 
-    // Side by side puts the removed line beside the line that replaced it.
     await page.getByTestId("diff-mode-split").click();
     const row = diff.getByRole("row").filter({ hasText: "status: in_progress" });
     await expect(row).toContainText("status: done");
 
-    // The link of a history entry compares it with the revision before it.
     await items.nth(0).getByTestId("revision-compare").click();
     await expect(page).toHaveURL(`/p/${project}/plans/${ACTIVE_PLAN}/revisions?from=2&to=3`);
     await expect(items.first()).toHaveAttribute("aria-current", "true");
     await expect(page.getByTestId("plan-diff").locator("[data-kind=removed]")).toContainText(["status: blocked"]);
 
-    // The same revision on both sides says so instead of an empty diff.
     await open(page, `/p/${project}/plans/${ACTIVE_PLAN}/revisions?from=2&to=2`);
     await expect(page.getByTestId("diff-same")).toBeVisible();
     expect(writes.map((r) => `${r.method()} ${r.url()}`)).toEqual([]);
@@ -370,7 +341,6 @@ test.describe("plans", () => {
     });
     const { project, revisions } = await seeded(member);
     const base = `/p/${project}/plans`;
-    // The writer is offered Chạy plan on an active plan's page, not on a completed one's; neither sends anything.
     await open(page, `${base}/${ACTIVE_PLAN}`);
     await expect(page.locator("#main").getByRole("button", { name: "Chạy plan" })).toBeVisible();
     await open(page, `${base}/${COMPLETED_PLAN}`);
@@ -387,15 +357,11 @@ test.describe("plans", () => {
     ]) {
       await open(page, path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      // The list says in one line that plans are edited from the CLI; a plan's pages carry the read-only banner.
       if (path === base) await expect(page.getByTestId("plans-cli-note")).toBeVisible();
       else await expect(page.getByTestId("plans-read-only")).toContainText("evo harness step");
-      // No control on the page edits, deletes or completes a plan; the writer's Chạy plan (Run plan) and Chạy bước này
-      // (Run this step) only open a dialog, and the banner's Sao chép (Copy) only copies the command.
       await expect(page.getByRole("button", { name: /^(Sửa|Xoá|Lưu|Hoàn tất|Đánh dấu)/ })).toHaveCount(0);
     }
 
-    // Client-side moves too: tabs, a step, back, the board's list view, a search.
     await page.getByTestId("plan-tab-steps").click();
     await page.getByTestId("steps-view-list").click();
     await page.getByTestId("steps-search").fill("hook");
@@ -423,7 +389,6 @@ test.describe("plans", () => {
 
     await open(page, `/p/${project}/plans/${ACTIVE_PLAN}/revisions?from=1&to=2`);
     const split = page.getByTestId("diff-mode-split");
-    // Pressing again keeps the side-by-side view, so retrying until the page has hydrated is safe.
     await expect(async () => {
       await split.focus();
       await page.keyboard.press("Space");
@@ -451,7 +416,6 @@ test.describe("plans", () => {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow, path).toBeLessThanOrEqual(0);
     }
-    // On a phone the diff is always unified: the side-by-side toggle is not offered.
     await expect(page.getByTestId("diff-mode-split")).toBeHidden();
     await expect(page.getByTestId("diff-line").first()).toBeVisible();
   });

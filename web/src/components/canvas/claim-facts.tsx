@@ -11,7 +11,6 @@ import { Fact, SectionCard } from "./chrome";
 import { isOverdue, utcToday } from "./model";
 import { TestCardList } from "./test-card-list";
 
-/** A claim's test card as facts in its own card; a claim without one says so, since testing needs one. */
 export function TestCardFacts({ project, claim }: { project: string; claim: CanvasClaimDetail }) {
   const t = useTranslations("canvas.card");
   const card = claim.test_card;
@@ -27,7 +26,6 @@ export function TestCardFacts({ project, claim }: { project: string; claim: Canv
   );
 }
 
-/** The problems a claim addresses, the use cases that realize it and the signal keys that measure it, each opening its page. */
 export function ClaimLinks({ project, claim }: { project: string; claim: CanvasClaimDetail }) {
   const t = useTranslations("canvas.links");
   return (

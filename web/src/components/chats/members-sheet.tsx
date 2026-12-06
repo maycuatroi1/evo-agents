@@ -42,14 +42,6 @@ function Section({ title, count, children, testId }: { title: string; count: str
   );
 }
 
-/**
- * The chat's members in a sheet (web/DESIGN.md, Chats): its agents (any member adds one of a project they write to,
- * or takes one out) and its people (any member adds one; the creator takes others out; each may leave). The hub
- * checks every change again: a refusal shows at the top of the sheet with the hub's words, a change made is a toast,
- * and the chat's stream tells the other members. An agent's face and name open its menu (`AgentMenu`), whose sheet
- * takes this one's place. A direct chat's sheet is its Details: its agent and its person, for
- * good (nobody is added, taken out or leaves; a note says to start a group chat for that).
- */
 export function MembersSheet({ chat, me, open, onOpenChange }: { chat: Chat; me: string | null; open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useTranslations("chats.members");
   const queryClient = useQueryClient();

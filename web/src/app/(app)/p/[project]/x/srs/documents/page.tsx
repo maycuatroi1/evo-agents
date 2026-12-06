@@ -20,7 +20,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("documents", { project: decodeURIComponent((await params).project) }) };
 }
 
-/** The BA documents of a project that enabled the core plugin srs; the layout has checked it did. */
 export default async function SrsDocumentsRoute({ params }: Props) {
   const project = decodeURIComponent((await params).project);
   if (!PROJECT_NAME.test(project)) notFound();

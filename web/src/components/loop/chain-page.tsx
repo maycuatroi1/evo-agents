@@ -23,7 +23,6 @@ import { ChainRail, ChainRuns } from "./chain-rail";
 import { useTries } from "./items-table";
 import { ChainDelivery } from "./waiting-on";
 
-/** A card with its h2 in a 48 px head over its content. */
 function Card({ title, id, children, testId }: { title: string; id: string; children: ReactNode; testId: string }) {
   return (
     <section aria-labelledby={id} className="min-w-0 rounded-md border bg-card shadow-raised" data-testid={testId}>
@@ -43,7 +42,6 @@ const WAITING_TONE: Partial<Record<LoopItem["state"], { tone: BannerTone; icon: 
   waiting_human: { tone: "attention", icon: MessageSquare },
 };
 
-/** Why the work item waits, when it does: a person needed links to the Decisions page, where it is decided. */
 function WaitingBanner({ project, item }: { project: string; item: LoopItem }) {
   const t = useTranslations("loop.chain");
   const waiting = useWaitingText();
@@ -72,7 +70,6 @@ function WaitingBanner({ project, item }: { project: string; item: LoopItem }) {
   );
 }
 
-/** The chain's work items, each under the one it came of, this one marked. */
 function ChainItems({ project, found }: { project: string; found: LoopItemChain }) {
   const t = useTranslations("loop.chain");
   const parents = new Map(found.chain.map((item) => [item.id, item.parent]));
@@ -169,11 +166,6 @@ function ChainBody({ project, found }: { project: string; found: LoopItemChain }
   );
 }
 
-/**
- * One work item of a project's Loop with its chain (/p/{project}/loop/items/{id}), for any member with a grant on the
- * project, kept current while it is open: what it is and where it stands, why it waits, the stages of its chain from
- * the goal to the release, the chain's work items and what happened to this one. It only reads.
- */
 export function ChainPage({ project, id, initialError }: { project: string; id: number; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("loop.chain");
   const state = useHubQuery({ ...loopItemQuery(browserApi, project, id), refetchInterval: LOOP_REFRESH_MS }, initialError, { live: true });

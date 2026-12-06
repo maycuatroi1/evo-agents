@@ -31,7 +31,6 @@ import { NeedsYou } from "./machine-needs";
 import { MachinesTable } from "./machines-table";
 import type { Machines, Worker } from "./queries";
 
-/** The page's query string for `view`, keeping the search: Machines takes `state`, Workers takes `status`. */
 function viewSearch(view: PageView, params: URLSearchParams, change: Record<string, string | null> = {}): string {
   const next = new URLSearchParams();
   const q = "q" in change ? change.q : params.get("q");
@@ -44,7 +43,6 @@ function viewSearch(view: PageView, params: URLSearchParams, change: Record<stri
   return text ? `?${text}` : "";
 }
 
-/** The page's view and a way to change it, kept in the URL as `?view=` (Next.js syncs useSearchParams with it). */
 export function usePageView(): [PageView, (view: PageView) => void] {
   const params = useSearchParams();
   const pathname = usePathname();
@@ -55,7 +53,6 @@ export function usePageView(): [PageView, (view: PageView) => void] {
   return [readView(params), set];
 }
 
-/** Machines | Workers, at the start of either view's toolbar; a row of its own under 768 px. */
 export function ViewSwitch() {
   const t = useTranslations("workers.machines.view");
   const [view, setView] = usePageView();
@@ -144,10 +141,6 @@ function MachineSummary({ metrics }: { metrics: MachineMetrics }) {
 
 const FACET_ICONS = { needs_you: MACHINE_LOOKS.disk_low_soon.icon, busy: MACHINE_LOOKS.busy.icon, offline: WifiOff } as const;
 
-/**
- * The Machines view (web/DESIGN.md, Machines view): Needs you, the fleet's four figures, then the machines with their
- * meters, searched and filtered from the URL (`?q=`, `?state=`).
- */
 export function MachinesView({ data, workers }: { data: Machines; workers: Worker[] }) {
   const t = useTranslations("workers.machines");
   const tStates = useTranslations("states.noResults");

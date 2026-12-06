@@ -14,17 +14,8 @@ import type { Chat } from "@/lib/chats";
 
 import { useChatFailure } from "./hooks";
 
-/** The radio value of the projects' default, which no level of a ladder can be (a level starts with a letter or digit). */
 const DEFAULT = "";
 
-/**
- * The level of a group chat's label, in its head (web/DESIGN.md, Chats), for an admin of every project of its agents
- * (`chat.label_admin`): a menu of the levels the hub says it may be set to (`chat.label_levels`, lowest first, at or
- * below each project's default) and the projects' default. A choice is sent at once; the hub's answer is the chat as it
- * is now, and a refusal (someone in the chat would no longer clear the label, say) is said under the head through
- * `onProblem`. A message keeps the level it was sent at; only those sent after the change carry the new one. Nothing
- * is drawn for anyone else, a direct chat, or a chat without agents.
- */
 export function ChatLabelControl({ chat, onProblem }: { chat: Chat; onProblem: (problem: WriteFailure | null) => void }) {
   const t = useTranslations("chats.labelLevel");
   const queryClient = useQueryClient();

@@ -10,11 +10,6 @@ import { useInsightFormat } from "./insight-format";
 import { type FlaggedStatus, isFlagged } from "./probe-model";
 import type { ProbeArmCount, ProbeStatus, ProbeWeekResult } from "./probe-queries";
 
-/**
- * A probe's status as a pill, only when something is wrong: the mistake came back with the rule in place (`danger`),
- * the probe did not bring it back with the rule taken off, the change's diff no longer comes off the default branch,
- * or no probe run measured it. A probe that holds wears nothing, which is how the page says "as expected".
- */
 export const PROBE_LOOKS = {
   recurring: { tone: "danger", icon: Repeat2 },
   not_reproduced: { tone: "neutral", icon: FlaskConicalOff },
@@ -22,14 +17,12 @@ export const PROBE_LOOKS = {
   unmeasured: { tone: "outline", icon: CircleDashed },
 } as const satisfies Record<FlaggedStatus, StatusLook>;
 
-/** The flag of a probe's status, found by the e2e specs as `probe-flag`; nothing for `holds`. */
 export function ProbeFlag({ status, className }: { status: ProbeStatus; className?: string }) {
   const t = useTranslations("curator.probes.status");
   if (!isFlagged(status)) return null;
   return <StatusPill look={PROBE_LOOKS[status]} label={t(status)} className={className} data-testid="probe-flag" data-status={status} />;
 }
 
-/** One arm of a result: how many of its sessions repeated the mistake, of how many, and the recurrence the hub reckoned. */
 export function ArmCount({ arm, side }: { arm: ProbeArmCount; side: "on" | "off" }) {
   const t = useTranslations("curator.probes");
   const format = useInsightFormat();
@@ -42,7 +35,6 @@ export function ArmCount({ arm, side }: { arm: ProbeArmCount; side: "on" | "off"
   );
 }
 
-/** A result's runtime and model: the model the charter names, or the runtime's own choice. */
 export function ModelName({ runtime, model }: { runtime: string; model: string | null }) {
   const t = useTranslations("curator.probes");
   return (
@@ -53,10 +45,6 @@ export function ModelName({ runtime, model }: { runtime: string; model: string |
   );
 }
 
-/**
- * What the week before said of a result, when it said something else, whether its arms ran at the change's own commits
- * (its diff no longer comes off the tip; at the tip, the usual, says nothing), and why a stale or unmeasured one is so.
- */
 export function ResultNotes({
   status,
   previous,

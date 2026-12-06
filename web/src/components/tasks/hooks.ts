@@ -14,7 +14,6 @@ import { whoamiQuery } from "@/lib/queries";
 import { editTask, type Task, type TaskDetail, type TaskEdit, tasksKeys, type TasksSettings } from "./api";
 import { patchTask, type Viewer } from "./model";
 
-/** The visitor as the Tasks pages need them: their login, for their own tasks, and their role on the project. */
 export function useTasksViewer(project: string): Viewer | null {
   const { data } = useQuery(whoamiQuery(browserApi));
   if (!data) return null;
@@ -26,7 +25,6 @@ export function signInAgainOn401(error: unknown): void {
   if (isApiError(error) && error.kind === "unauthorized") window.location.assign(LOGIN_PATH);
 }
 
-/** Reload what a write may have changed: every list of tasks, the sprints (their counts) and the task, when named. */
 export function useTasksRefresh(project: string) {
   const queryClient = useQueryClient();
   return useCallback(
@@ -41,10 +39,6 @@ export function useTasksRefresh(project: string) {
   );
 }
 
-/**
- * Change a task from its own page, where the form that asked says a refusal next to itself: the hub is asked, the
- * task's page shows its answer, and the lists reload. Throws what the hub refused.
- */
 export function useTaskSave(project: string) {
   const queryClient = useQueryClient();
   const refresh = useTasksRefresh(project);
@@ -62,11 +56,6 @@ export function useTaskSave(project: string) {
   );
 }
 
-/**
- * Change a task from a list or the board: every list shows the change at once, the hub is asked, then the lists and
- * the task reload. A refusal puts the lists back as they were and says why in a toast; success says what changed when
- * `done` gives the words. Resolves with the task as the hub keeps it, or null when it refused.
- */
 export function useTaskEdit(project: string, settings: Pick<TasksSettings, "statuses"> | null) {
   const t = useTranslations("tasks.edit");
   const queryClient = useQueryClient();

@@ -29,7 +29,6 @@ import { WaitingProposals } from "./waiting-proposals";
 
 const NARROW_HIDDEN = { answers: "hidden md:table-cell", owner: "hidden lg:table-cell" };
 
-/** The project's opportunities as one table: each opening its page, with who gains, when its window closes, its status and the problems it answers. */
 function OpportunitiesTable({ project, opportunities }: { project: string; opportunities: ProjectOpportunity[] }) {
   const t = useTranslations("opportunities.list");
   const left = useDaysLeftText();
@@ -121,7 +120,6 @@ function OpportunitiesTable({ project, opportunities }: { project: string; oppor
   );
 }
 
-/** The status filter, read from the address (`?status=`) when the page opens and written back to it, so a link keeps it. */
 function useStatusFilter(): [OpportunityStatus | null, (status: OpportunityStatus | null) => void] {
   const params = useSearchParams();
   const pathname = usePathname();
@@ -182,12 +180,6 @@ function Opportunities({ project, opportunities, writer, onNew }: { project: str
   );
 }
 
-/**
- * A project's opportunities (/p/{project}/opportunities), for any member with a grant on it: what the project could win,
- * the nearest closing window first and those with no date last, filtered by status. A writer adds one here (New
- * opportunity) or with `evo-agents hub opportunity set`; goals and claims point back to them. Above the list, a
- * writer answers the proposed opportunities that wait for them, an intake's among them.
- */
 export function OpportunitiesPage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("opportunities.list");
   const state = useHubQuery(opportunitiesQuery(browserApi, project), initialError);

@@ -1,12 +1,9 @@
 import type { Notification } from "./queries";
 
-/** What a notice's `details` say, read as values of the right shape only (re-exported by `model.ts`). */
-
 const COMMIT = /^[0-9a-f]{7,64}$/i;
 
 export type NoticeFacts = { repo: string | null; branch: string | null; commits: string[] };
 
-/** A notice's repo, branch and commits from its `details`, keeping only values of the right shape. */
 export function noticeFacts(details: Notification["details"]): NoticeFacts {
   const text = (value: unknown) => (typeof value === "string" && value.trim() !== "" ? value : null);
   const commits = Array.isArray(details?.commits)
@@ -17,7 +14,6 @@ export function noticeFacts(details: Notification["details"]): NoticeFacts {
 
 export type PluginFacts = { plugin: string | null; topic: string | null };
 
-/** The plugin that sent a notice and its topic, from `details`, keeping only text. */
 export function pluginFacts(details: Notification["details"]): PluginFacts {
   const text = (value: unknown) => (typeof value === "string" && value.trim() !== "" ? value : null);
   return { plugin: text(details?.plugin), topic: text(details?.topic) };
@@ -37,7 +33,6 @@ export type MachineFacts = {
 
 const MACHINE_STATES = ["no_runs_disk", "offline", "held_memory", "quarantined"] as const;
 
-/** The machine a `machine_stopped` notice names, why it takes no run and its figures, from `details`. */
 export function machineFacts(details: Notification["details"]): MachineFacts {
   const text = (value: unknown) => (typeof value === "string" && value.trim() !== "" ? value : null);
   const figure = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);

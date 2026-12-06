@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -60,7 +59,6 @@ const ADA = {
 };
 const DETAIL: EntityDetail = { graph, node: ADA, aliases: [], citations: [], documents: 3, relations: [], neighbours: [], code: CODE, code_links: CODE.length };
 
-// The inspector reads GET /v1/kg/{project}/entity: Ada with her code.
 vi.mock("@/lib/api/browser", () => ({
   browserApi: () =>
     createApiClient({

@@ -14,11 +14,6 @@ type Wait = { key: string; icon: typeof CircleAlert; tone: string; text: string 
 const text = (value: unknown): string | null => (typeof value === "string" && value ? value : null);
 const ids = (value: unknown): string => (Array.isArray(value) ? value.filter((id): id is string => typeof id === "string").join(", ") : "");
 
-/**
- * What a use case in `delivering` waits on, one line each, as the hub says it (`waiting_on`: the release branch of a
- * repo its change is not in yet, with the pull request; the criteria that failed; the ones not checked, and those a
- * member must still sign). A use case that waits on nothing shows nothing.
- */
 export function useWaits() {
   const t = useTranslations("loop.waitingOn");
   return (waits: readonly Record<string, unknown>[] | undefined): Wait[] =>
@@ -45,7 +40,6 @@ export function useWaits() {
     });
 }
 
-/** The lines of what a use case waits on; null when it waits on nothing. */
 export function WaitLines({ waits, testId = "delivery-waits" }: { waits: readonly Record<string, unknown>[] | undefined; testId?: string }): ReactNode {
   const lines = useWaits()(waits);
   if (lines.length === 0) return null;
@@ -61,10 +55,6 @@ export function WaitLines({ waits, testId = "delivery-waits" }: { waits: readonl
   );
 }
 
-/**
- * On the page of a work item: the use cases of its chain that wait to count as delivered, each with what it waits on.
- * Only a use case that waits shows; a chain with none shows no card.
- */
 export function ChainDelivery({ project, found }: { project: string; found: LoopItemChain }) {
   const t = useTranslations("loop.chain");
   const state = useHubQuery({ ...loopQuery(browserApi, project), refetchInterval: LOOP_REFRESH_MS });

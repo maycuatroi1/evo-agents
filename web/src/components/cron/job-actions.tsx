@@ -18,7 +18,6 @@ import { type CronJob, deleteCronJob, pauseCronJob, resumeCronJob, runCronJob } 
 export type CronAction = "history" | "edit" | "run" | "pause" | "resume" | "delete";
 type Item = { id: CronAction; icon: LucideIcon; destructive?: boolean };
 
-/** What the visitor may do to a job: the history for anyone; Edit for its owner; the rest for its owner or an admin. */
 export function jobActions(job: CronJob): CronAction[] {
   const actions: CronAction[] = ["history"];
   if (job.can_change) actions.push("edit");
@@ -28,7 +27,6 @@ export function jobActions(job: CronJob): CronAction[] {
 
 const ICONS: Record<CronAction, LucideIcon> = { history: History, edit: PencilLine, run: Play, pause: CirclePause, resume: CirclePlay, delete: Trash2 };
 
-/** A job's actions behind one icon button, at the end of its row. */
 export function JobMenu({ job, onAction }: { job: CronJob; onAction: (action: CronAction) => void }) {
   const t = useTranslations("cron.actions");
   const items: Item[] = jobActions(job).map((id) => ({ id, icon: ICONS[id], destructive: id === "delete" }));
@@ -54,7 +52,6 @@ export function JobMenu({ job, onAction }: { job: CronJob; onAction: (action: Cr
   );
 }
 
-/** Run now and Resume, which need no dialog: the hub's answer is a toast. */
 export function useQuickActions(project: string) {
   const t = useTranslations("cron.actions");
   const { run } = useCronWrite<unknown>(project);
@@ -77,7 +74,6 @@ export function useQuickActions(project: string) {
   };
 }
 
-/** Pause a job, after a dialog that asks why; the reason, optional, shows in the list beside Paused. */
 export function PauseDialog({ project, job, onClose }: { project: string; job: CronJob; onClose: () => void }) {
   const t = useTranslations("cron.actions");
   const id = useId();
@@ -122,7 +118,6 @@ export function PauseDialog({ project, job, onClose }: { project: string; job: C
   );
 }
 
-/** Delete a job, after a dialog that says its fires go with it and its runs stay. */
 export function DeleteDialog({ project, job, onClose }: { project: string; job: CronJob; onClose: () => void }) {
   const t = useTranslations("cron.actions");
   const { busy, refused, run } = useCronWrite<unknown>(project);

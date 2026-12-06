@@ -10,11 +10,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { browserApi } from "@/lib/api/browser";
 import { workKeys } from "@/lib/work";
 
-/**
- * An open decision of the work that asks the visitor, answered in the work card (web/DESIGN.md, Work card): the inbox's
- * DecisionCard with its answer form, read from the system's project. An answer, or a 409 when someone answered first,
- * reads the card again.
- */
 export function WorkDecisionAnswer({ chatId, project, id }: { chatId: number; project: string; id: number }) {
   const t = useTranslations("chats.work.card");
   const queryClient = useQueryClient();

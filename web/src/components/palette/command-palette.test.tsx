@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -16,11 +15,8 @@ import { PaletteTrigger } from "./palette-trigger";
 const api = vi.hoisted(() => ({
   answers: {} as Record<string, unknown>,
   seen: [] as string[],
-  /** The run searches the palette sent, with their abort signals. */
   searches: [] as { q: string | null; signal: AbortSignal }[],
-  /** While set, a run search waits until this resolves (or its request is aborted). */
   gate: null as Promise<void> | null,
-  /** Answers held back until their promise resolves, by path. */
   hold: {} as Record<string, Promise<void>>,
 }));
 const nav = vi.hoisted(() => ({ project: "demo" as string | undefined, push: vi.fn() }));
@@ -61,9 +57,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 beforeAll(() => {
-  // A keyboard that labels its modifier Ctrl, whatever machine runs the tests.
   Object.defineProperty(window.navigator, "platform", { value: "Linux x86_64", configurable: true });
-  // cmdk measures its list and scrolls the selected item into view; jsdom has no layout.
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -111,7 +105,6 @@ function run(id: number, state: OverviewRun["state"], extra: Partial<OverviewRun
   };
 }
 
-/** What GET /v1/projects/{p}/runs holds, by path; the mock matches q against "#id title". */
 const RUNS: Record<string, OverviewRun[]> = {
   "/v1/projects/demo/runs": [run(42, "review", { title: "Runs page on the web", step_key: "4" }), run(13, "running")],
 };
@@ -138,7 +131,6 @@ const WRITER: Grant[] = [
 ];
 const READER: Grant[] = [{ project: "demo", role: "reader", max_level: "public" }];
 
-/** The palette in its provider; `shell` puts the shell's shortcuts around it, as the app does. */
 function setup(grants: Grant[] = WRITER, { shell = false }: { shell?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const whoami = { login: "octo", admin: false, token: {}, grants };
@@ -195,7 +187,7 @@ describe("isPaletteShortcut", () => {
     expect(isPaletteShortcut(key({ metaKey: true }), true)).toBe(true);
     expect(isPaletteShortcut(key({ ctrlKey: true }), false)).toBe(true);
     expect(isPaletteShortcut(key({ ctrlKey: true, key: "K" }), false)).toBe(true);
-    expect(isPaletteShortcut(key({ ctrlKey: true, key: "л" }), false)).toBe(true); // another layout, the same key
+    expect(isPaletteShortcut(key({ ctrlKey: true, key: "л" }), false)).toBe(true);
     expect(isPaletteShortcut(key({}), false)).toBe(false);
     expect(isPaletteShortcut(key({ ctrlKey: true, shiftKey: true }), false)).toBe(false);
     expect(isPaletteShortcut(key({ ctrlKey: true, metaKey: true }), false)).toBe(false);
@@ -229,7 +221,6 @@ describe("CommandPalette", () => {
     await waitFor(() => expect(screen.queryByTestId("command-palette")).toBeNull());
     await waitFor(() => expect(field).toHaveFocus());
 
-    // The top bar's field opens it too, and gets focus back.
     await openPalette(user);
     await user.keyboard("{Control>}k{/Control}");
     await waitFor(() => expect(screen.queryByTestId("command-palette")).toBeNull());
@@ -248,7 +239,6 @@ describe("CommandPalette", () => {
     expect(items(palette, "goto").slice(0, 3)).toEqual(["goto:demo:overview", "goto:demo:systems", "goto:demo:kg"]);
     expect(within(palette).getByRole("option", { name: /Run của demo/ })).toBeInTheDocument();
     expect(within(palette).getByTestId("palette-scope")).toHaveAttribute("data-scope", "demo");
-    // Nothing that deletes or stops: no cancel, drain, revoke or sign out.
     expect(within(palette).queryByRole("option", { name: /Huỷ|Thu hồi|Ngừng|Đăng xuất/ })).toBeNull();
   });
 
@@ -260,7 +250,6 @@ describe("CommandPalette", () => {
     await waitFor(() => expect(items(palette, "actions")).toEqual(["action:dispatch:demo", "action:new-plan:demo", "action:rerun:demo:8", "action:register"]));
     const options = () => within(palette).getAllByRole("option");
     await waitFor(() => expect(options()[0]).toHaveAttribute("aria-selected", "true"));
-    // The plans arrive: Run plan comes first, above Dispatch, and is the one selected.
     release();
     await waitFor(() => expect(items(palette, "actions")[0]).toBe("action:plan-run:demo:fleet"));
     expect(options()[0]).toHaveAttribute("aria-selected", "true");
@@ -289,7 +278,6 @@ describe("CommandPalette", () => {
     await user.keyboard("{Tab}");
     expect(scope).toHaveAttribute("data-scope", "docs");
     expect(within(palette).getByRole("combobox")).toHaveFocus();
-    // docs is read-only for octo: Register stays (they write in demo), Dispatch does not.
     await waitFor(() => expect(items(palette, "plans")).toEqual(["plan:docs:guides"]));
     expect(items(palette, "actions")).toEqual(["action:register"]);
     await user.keyboard("{Tab}");
@@ -310,7 +298,6 @@ describe("CommandPalette", () => {
     const palette = await openPalette(user);
     await user.type(within(palette).getByRole("combobox"), "#4");
     await waitFor(() => expect(items(palette, "runs")).toEqual(["run:demo:42"]));
-    // Typed faster than 150 ms apart: one request, for the whole query.
     expect(api.searches.map((search) => search.q)).toEqual(["#4"]);
 
     let open: () => void = () => {};
@@ -381,7 +368,6 @@ describe("CommandPalette", () => {
     expect(keys("goto:hub:inbox")).toBe("GI");
     expect(keys("goto:hub:workers")).toBe("GW");
     expect(keys("goto:demo:memories")).toBeNull();
-    // Looking in another project, its pages are not the ones G P and G R open.
     await user.keyboard("{Tab}");
     await waitFor(() => expect(items(palette, "goto")[0]).toBe("goto:docs:overview"));
     expect(keys("goto:docs:plans")).toBeNull();
@@ -393,7 +379,7 @@ describe("CommandPalette", () => {
     await user.click(field);
     await user.keyboard("{Control>}k{/Control}");
     const palette = await screen.findByTestId("command-palette", {}, { timeout: 5_000 });
-    expect(within(palette).queryByTestId("palette-group-help")).toBeNull(); // offered once asked for
+    expect(within(palette).queryByTestId("palette-group-help")).toBeNull();
     await user.type(within(palette).getByRole("combobox"), "phím tắt");
     await waitFor(() => expect(items(palette, "help")).toEqual(["help:shortcuts"]));
     await user.keyboard("{Enter}");

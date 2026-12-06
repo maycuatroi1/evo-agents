@@ -14,24 +14,14 @@ import { groupByIntent } from "./trace-groups";
 import { buildTrace } from "./trace-model";
 import { DelegationLine, GroupLine } from "./trace-preview";
 
-/** The latest rows of the compact trace. */
 const ROWS = 8;
 
-/**
- * The run's latest events: its first page, and when the log is longer, its last RECENT_EVENTS instead. A log whose
- * events the hub pruned reads as none while its `last_seq` still counts them.
- */
 async function latestEvents(project: string, id: number, signal: AbortSignal) {
   const first = await runEvents(browserApi(), project, id, 0, signal);
   if (!first.more) return first;
   return runEvents(browserApi(), project, id, Math.max(0, first.last_seq - RECENT_EVENTS), signal);
 }
 
-/**
- * A chat run's compact trace, under its turn line in the thread (`chats/turn-line.tsx`, through `message-cards.tsx`):
- * its latest groups of tool calls as the run page's trace names them, read once it opens and every 5 seconds while
- * the run works. A pruned log says so instead of "No tool call yet".
- */
 export function ChatTrace({ project, runId, active }: RunTraceProps) {
   const t = useTranslations("chats.message.turn");
   const read = useQuery({

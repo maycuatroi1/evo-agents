@@ -22,10 +22,6 @@ import {
   Workflow,
 } from "lucide-react";
 
-/**
- * The icons a plugin's page may name for its menu item (plugin.schema.json, $defs.page.icon): a fixed set, so a plugin
- * never brings an icon of its own into the shell; a name this web does not know is the puzzle.
- */
 export const PLUGIN_ICONS: Record<string, LucideIcon> = {
   puzzle: Puzzle,
   "file-text": FileText,
@@ -47,7 +43,6 @@ export const PLUGIN_ICONS: Record<string, LucideIcon> = {
   boxes: Boxes,
 };
 
-/** The icon of a plugin's menu item, decorative beside its title. */
 export default function PluginIconOf({ name }: { name: string }) {
   const Icon = PLUGIN_ICONS[name] ?? Puzzle;
   return <Icon aria-hidden="true" />;

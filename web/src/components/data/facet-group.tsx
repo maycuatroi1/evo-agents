@@ -8,33 +8,23 @@ import { cn } from "@/lib/utils";
 import { useInFilterSheet } from "./filter-sheet";
 
 export type FacetOption = {
-  /** null is "all". */
   value: string | null;
   label: string;
   icon?: LucideIcon;
-  /** Shown after the label; left out when it is not known (for example over search results). */
   count?: number;
   mono?: boolean;
 };
 
 type FacetGroupProps = {
   label: string;
-  /** Show the label before the chips, where a toolbar holds more than one group; otherwise it only names the group. */
   showLabel?: boolean;
   options: FacetOption[];
   selected: string | null;
   onSelect: (value: string | null) => void;
-  /** The accessible text of a count, such as "12 memories". */
   countLabel: (count: number) => string;
   testId?: string;
 };
 
-/**
- * One facet as the kit's filter chips: a labelled group of toggle buttons, 28 px with 6 px corners (44 px under
- * 768 px), the count after the label in tabular figures. The pressed chip is the filter in force: aria-pressed says
- * so, and it shows on `surface-selected` inside a `brand` edge in a heavier weight, so colour is not the only cue. In
- * the phone's filter sheet (`FilterSheet`) the label always shows, above the chips.
- */
 export function FacetGroup({ label, showLabel = false, options, selected, onSelect, countLabel, testId }: FacetGroupProps) {
   const id = useId();
   const inSheet = useInFilterSheet();

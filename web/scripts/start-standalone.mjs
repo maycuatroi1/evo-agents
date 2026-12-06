@@ -1,5 +1,3 @@
-// Runs the standalone server the production image runs (`node server.js`), after copying in the static assets
-// `next build` leaves outside .next/standalone. PORT and HOSTNAME choose where it listens.
 import { spawn } from "node:child_process";
 import { cpSync, existsSync } from "node:fs";
 import path from "node:path";

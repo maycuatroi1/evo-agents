@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -61,7 +60,6 @@ function setup() {
   );
 }
 
-// The tooltips measure their trigger, which jsdom cannot.
 class ResizeObserverStub {
   observe() {}
   unobserve() {}

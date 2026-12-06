@@ -23,13 +23,11 @@ import { series, sparkValues, type TrendRow } from "./trend-model";
 
 const HEALTH_COMMAND = "evo-agents hub kg health --project";
 
-/** A strip's sparkline of one series of a trend, oldest first; none with fewer than two values. */
 function spark(rows: TrendRow[], key: string, label: string) {
   const values = sparkValues(rows, key);
   return values ? { values, label } : null;
 }
 
-/** The worker could not keep the graph fresh: which sources failed and why. A banner only while one did. */
 function SyncFailure({ sync }: { sync: SyncState }) {
   const t = useTranslations("curator.graph.sync");
   const failed = sync.sources.filter((source) => source.status === "failed");
@@ -179,13 +177,6 @@ function GraphBody({ project, view, sync, retrieval }: { project: string; view: 
   );
 }
 
-/**
- * The knowledge graph's health over time (`/p/{project}/curator/graph`): how far each git source lags its repo's
- * default branch and which files the graph lacks, holds stale or still holds after their deletion, what each build
- * resolved, how retrieval scores on the project's own plan steps, what agents got from the graph in their traces, and
- * what the worker on duty said of keeping it fresh. A banner shows only when something failed: the worker's sync, or
- * the latest measure.
- */
 export function GraphHealthPage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("curator.graph");
   const status = useCuratorStatus(project, initialError);

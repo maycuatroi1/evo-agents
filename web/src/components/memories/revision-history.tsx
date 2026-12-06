@@ -24,15 +24,9 @@ type Props = {
   selected: number;
   hrefOf: (revision: number) => Route;
   initialError: ApiErrorInfo | null;
-  /** The project's first location, left out of label badges. */
   unrestricted?: string;
 };
 
-/**
- * The revisions of a memory the visitor may read, newest first, each a link to the file as it was, with where it came
- * from (the run, its agent, the person at its origin and its hop; or the Curator's proposal). The API leaves
- * out a revision whose label was above the visitor's grant, so the list can skip numbers; it never shows them.
- */
 export function RevisionHistory({ memory, selected, hrefOf, initialError, unrestricted }: Props) {
   const state = useHubQuery(memoryRevisionsQuery(browserApi, memory.id), initialError);
   return (

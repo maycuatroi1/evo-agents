@@ -9,11 +9,6 @@ import { browserApi } from "@/lib/api/browser";
 import { toInfo } from "@/lib/api/errors";
 import { retryChatTurn } from "@/lib/chat-queries";
 
-/**
- * Retry turn on the line of a turn that failed or was lost: the hub runs the agent again on exactly the message that
- * woke it, for the person who wrote that message alone. The new turn's line follows in the thread; a refusal (someone
- * else's turn, a later turn already ran) shows next to the button.
- */
 export function RetryTurn({ chatId, runId }: { chatId: number; runId: number }) {
   const t = useTranslations("chats.message.turn");
   const retry = useMutation({ mutationFn: () => retryChatTurn(browserApi(), chatId, runId) });

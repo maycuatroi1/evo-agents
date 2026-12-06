@@ -20,11 +20,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("metaTitle", { project: decodeURIComponent((await params).project) }) };
 }
 
-/**
- * A project's Insights, for any member with a grant on it: the runs by day over the range the URL names (`?days=7`,
- * 30 without it, or 90), read on the server so the page renders its figures and tables complete; the charts follow
- * in the browser.
- */
 export default async function ProjectInsightsPage({ params, searchParams }: Props) {
   const project = decodeURIComponent((await params).project);
   const t = await getTranslations("states");

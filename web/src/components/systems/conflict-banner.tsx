@@ -9,10 +9,6 @@ import { Button } from "@/components/ui/button";
 
 import type { Designer } from "./use-designer";
 
-/**
- * Someone saved the system since the designer opened it: the save was refused and nothing was lost. Load latest drops
- * this draft for the revision the hub holds; Keep my changes saves this draft over it on the next Save.
- */
 export function ConflictBanner({ designer }: { designer: Designer }) {
   const t = useTranslations("systems.conflict");
   const [loading, setLoading] = useState(false);

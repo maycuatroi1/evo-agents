@@ -26,7 +26,6 @@ import { PoolTokens } from "./pool-tokens";
 import { type Pool, type PoolNode, poolQuery, workerHref } from "./queries";
 import { SectionCard } from "./section-card";
 
-/** One pool of the visitor's: its nodes and whether each takes runs, its join tokens, and its settings. */
 export function PoolDetail({ name, initialError }: { name: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("workers.pools.detail");
   const state = useHubQuery(poolQuery(browserApi, name), initialError, { live: true });

@@ -12,10 +12,6 @@ import { setCharacterKeys, useCharacterKeys, useModifierKey } from "@/lib/keyboa
 import { KeySequence } from "./key-sequence";
 import { COLUMNS, SHORTCUTS } from "./shortcut-model";
 
-/**
- * The shortcuts dialog: every key in the registry by group, each in a row with what it does, where it works when not
- * everywhere, and its keys; at the foot, the switch that turns single keys off on this browser.
- */
 export function ShortcutsDialog({
   open,
   onOpenChange,
@@ -51,7 +47,6 @@ export function ShortcutsDialog({
             </Button>
           </DialogClose>
         </div>
-        {/* A region of its own that takes focus, so a keyboard can scroll the list where the screen is short. */}
         <div
           role="region"
           aria-label={t("list")}

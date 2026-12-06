@@ -1,11 +1,3 @@
-/**
- * The report a step's agent ends with, read back from its message: the plan-step contract of the execute-plan skill,
- * `key: value` lines in a fixed order from `step:` and `result: pass | fail`, with `verify_output` and `decisions` as
- * YAML block scalars (`|` and the lines indented under it). Read as Markdown its line breaks fold into one long
- * paragraph, so the Trace shows it as a card (trace-report.tsx). The report may sit in a code fence, with words before
- * or after it, which stay Markdown. Pure functions, shared by the card and its tests.
- */
-
 import { linesOf, reportStart, START } from "./step-report-start";
 
 const KEYS = [
@@ -28,26 +20,18 @@ export type ReportFile = { path: string; note: string | null };
 export type StepReport = {
   step: string;
   passed: boolean;
-  /** The commits' shas, oldest first. */
   commits: string[];
-  /** What `commits` says when it names no sha, such as "none (the verify failed)". */
   commitsNote: string | null;
   branch: string | null;
-  /** Each path with what follows it in brackets: "(new)". */
   files: ReportFile[];
-  /** "path: reason" lines; empty for none. */
   outsideScope: string[];
-  /** The plan's verify command and, when the agent ran another, the one it ran. */
   verify: { command: string; effective: string | null } | null;
-  /** The verify's last lines, verbatim. */
   verifyOutput: string | null;
   stash: string | null;
-  /** One entry per "Decision:", without that word; empty for none. */
   decisions: string[];
   notes: string | null;
 };
 
-/** A message that holds a report: the Markdown before it, the report, the Markdown after it. */
 export type ReportMessage = { lead: string; report: StepReport; tail: string };
 
 const FIELD = /^([a-z_]+):(?:[ \t]+(.*))?$/;
@@ -58,14 +42,12 @@ const NONE = /^none\b/i;
 
 const isKey = (word: string): word is Key => (KEYS as readonly string[]).includes(word);
 
-/** Lines without their common leading whitespace. */
 function dedent(lines: string[]): string[] {
   const indents = lines.filter((line) => line.trim()).map((line) => /^[ \t]*/.exec(line)?.[0].length ?? 0);
   const cut = indents.length ? Math.min(...indents) : 0;
   return lines.map((line) => line.slice(cut).trimEnd());
 }
 
-/** Lines without the blank ones at either end. */
 function trimBlank(lines: string[]): string[] {
   let start = 0;
   let end = lines.length;
@@ -103,7 +85,6 @@ function verifyOf(text: string | null): StepReport["verify"] {
   return { command: text.slice(0, at).trim(), effective: effective || null };
 }
 
-/** The report in `text`, or null when it holds none: a line `step: <id>` then a line `result: pass` or `result: fail`. */
 export function parseStepReport(text: string): ReportMessage | null {
   const lines = linesOf(text);
   const start = reportStart(lines);
@@ -173,10 +154,6 @@ export function parseStepReport(text: string): ReportMessage | null {
   };
 }
 
-/**
- * A shell command as lines a person can read and still paste: a new line after each `&&`, `||` and `;` outside quotes,
- * the lines after the first indented. A short command stays on one line.
- */
 export function shellLines(command: string, width = 80): string {
   if (command.length <= width || command.includes("\n")) return command;
   const parts: string[] = [];

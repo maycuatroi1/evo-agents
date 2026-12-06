@@ -8,10 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-/**
- * The card of the Curator's History, Graph health and Runtime pages: the kit's card with a 48 px head (the h2, one
- * line under it, an action on the right) above its rows, as Home's cards are; a section named by its title.
- */
 export function Panel({
   title,
   sub,
@@ -44,7 +40,6 @@ export function Panel({
   );
 }
 
-/** One quiet line inside a panel: nothing to list, or why. */
 export function PanelLine({ children, testId }: { children: ReactNode; testId?: string }) {
   return (
     <p className="px-4 py-6 text-[13px] text-pretty text-muted-foreground" data-testid={testId}>
@@ -53,7 +48,6 @@ export function PanelLine({ children, testId }: { children: ReactNode; testId?: 
   );
 }
 
-/** A panel's rows while they load: a few bars of text. */
 export function PanelSkeleton({ rows = 3 }: { rows?: number }) {
   return (
     <div className="flex flex-col gap-3 px-4 py-4" aria-hidden="true">
@@ -64,16 +58,13 @@ export function PanelSkeleton({ rows = 3 }: { rows?: number }) {
   );
 }
 
-/** A link in a panel's head or in a line of text: `brand` with a quiet underline, 44 px tall to a finger. */
 export const PANEL_LINK =
   "rounded-xs text-[13px] font-medium text-brand underline decoration-brand/40 underline-offset-4 hover:decoration-current max-md:inline-flex max-md:min-h-11 max-md:items-center";
 
-/** The head and the cells of a small table inside a panel, numbers on the right in tabular figures. */
 export const TABLE_HEAD = "h-9 px-3 text-left text-xs font-medium whitespace-nowrap text-muted-foreground first:pl-4 last:pr-4";
 export const TABLE_CELL = "h-10 px-3 text-[13px] text-muted-foreground first:pl-4 last:pr-4";
 export const NUMBER = "text-right tabular-nums whitespace-nowrap";
 
-/** A small table in its own focusable region, so a wide one scrolls inside the panel and never the page. */
 export function PanelTable({ label, children, testId }: { label: string; children: ReactNode; testId?: string }) {
   return (
     <div role="region" aria-label={label} tabIndex={0} className="overflow-x-auto focus-visible:outline-offset-[-2px]" data-testid={testId}>
@@ -88,10 +79,6 @@ export function PanelTable({ label, children, testId }: { label: string; childre
 // A button that cannot act right now keeps keyboard focus: `disabled` would drop it to the page's body as the page turns.
 const UNAVAILABLE = "aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
 
-/**
- * Previous and Next under a paged list, with the rows this page shows of all of them ("21 to 40 of 132"), said again
- * in a polite live region when the page turns. Nothing when everything fits on one page.
- */
 export function PrevNext({
   label,
   page,

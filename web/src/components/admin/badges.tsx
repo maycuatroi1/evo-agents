@@ -9,11 +9,6 @@ import { Badge } from "@/components/ui/badge";
 import type { AdminToken } from "./data";
 import type { InviteRow } from "./invite-data";
 
-/**
- * Badges of the admin area: an icon and a word each, so colour is never the only signal. A role or a kind (Hub admin,
- * a token's kind, this session) is a tag with square-ish corners; a state (active, expired, revoked) is a pill.
- */
-
 export function HubAdminBadge() {
   const t = useTranslations("admin.members");
   return (

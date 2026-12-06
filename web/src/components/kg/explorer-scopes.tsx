@@ -34,15 +34,12 @@ export type ScopeProps = {
   hiddenKinds: ReadonlySet<string>;
   layout: ExplorerLayout;
   onLayout: (layout: ExplorerLayout) => void;
-  /** The rail's search, and its sections every scope shares (the graph's figures and kinds), given the kinds it draws. */
   search: ReactNode;
   shared: (present: ReadonlySet<string> | null) => ReactNode;
   navigate: (scope: Scope) => void;
-  /** The overview's clusters, which the other scopes read for colours and names. */
   summary: HubQueryState<ClusterMap>;
 };
 
-/** A state in place of the canvas: loading, an error, nothing to draw. */
 export function CanvasState({ children }: { children: ReactNode }) {
   return <div className="absolute inset-0 flex items-center justify-center overflow-y-auto bg-background/80 p-6">{children}</div>;
 }
@@ -74,8 +71,6 @@ export function NotFound({ text, navigate }: { text: string; navigate: (scope: S
     </StatePanel>
   );
 }
-
-// -- Overview ------------------------------------------------------------------------------------------------------
 
 export function OverviewScope({ project, hiddenKinds, layout, onLayout, search, shared, navigate, summary }: ScopeProps) {
   const t = useTranslations("kg.explorer");
@@ -154,8 +149,6 @@ export function OverviewScope({ project, hiddenKinds, layout, onLayout, search, 
     />
   );
 }
-
-// -- Cluster -------------------------------------------------------------------------------------------------------
 
 export function ClusterScope({ id, project, hiddenKinds, layout, onLayout, search, shared, navigate, summary }: ScopeProps & { id: string }) {
   const t = useTranslations("kg.explorer");

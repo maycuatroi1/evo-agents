@@ -15,13 +15,12 @@ import { CaseStateBadge, CodeChip } from "./badges";
 import { signInAgainOn401, useDocumentRefresh } from "./hooks";
 import { caseHref } from "./links";
 
-/** What a use case's line on the contents says and offers, worked out from its item, its review and the versions. */
 export type UseCaseLine = {
-  label: string; // UC ORD-1 r3
-  state: SrsUseCase["state"] | null; // where its review stands in the version shown, when it is to review there
-  approved: number | null; // the revision the approved baseline holds
-  review: boolean; // it waits for a review the viewer can open
-  submit: boolean; // a writer may send it to review on its own
+  label: string;
+  state: SrsUseCase["state"] | null;
+  approved: number | null;
+  review: boolean;
+  submit: boolean;
 };
 
 export function useCaseLine(
@@ -45,11 +44,6 @@ export function useCaseLine(
   };
 }
 
-/**
- * A use case's line at the head of its contents: its code and revision, where its review stands (approved, waiting,
- * changes asked, sent on its own), a link to its review when it waits for one, and for a writer Send this use case to
- * review when the latest version, a draft, holds a revision of it not approved yet.
- */
 export function UseCaseStatus({
   project,
   slug,
@@ -67,7 +61,7 @@ export function UseCaseStatus({
   shown: SrsVersion;
   latest: SrsVersion | null;
   writer: boolean;
-  onReview?: boolean; // shown on the use case's own review: no link to it
+  onReview?: boolean;
 }) {
   const t = useTranslations("srs.useCaseLine");
   const refresh = useDocumentRefresh(project, slug);

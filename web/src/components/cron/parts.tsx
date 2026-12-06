@@ -11,10 +11,6 @@ import { useNow } from "@/hooks/use-now";
 import { describeCron, type ScheduleWords } from "./model";
 import { type CronFire, type CronJob, type CronKind, cronRunHref, type FireOutcome } from "./queries";
 
-/**
- * The states of the Cron jobs page: a fire's outcome and a paused job, as the shared `StatusPill`. Only this page shows
- * them, so their looks live here; each has its words under `cron` in messages/en.json and vi.json.
- */
 export const FIRE_LOOKS: Record<FireOutcome | "pending", StatusLook> = {
   started: { tone: "success", icon: CircleCheck },
   busy: { tone: "attention", icon: Hourglass },
@@ -37,7 +33,6 @@ export function PausedBadge() {
   return <StatusPill look={PAUSED_LOOK} label={t("paused")} data-testid="cron-paused" />;
 }
 
-/** What a job is, as a tag: Agent, Plan or Command. */
 export function KindTag({ kind }: { kind: CronKind }) {
   const t = useTranslations("cron.kind");
   const Icon = KIND_ICONS[kind];
@@ -49,14 +44,12 @@ export function KindTag({ kind }: { kind: CronKind }) {
   );
 }
 
-/** What a job starts, in one line: the agent it messages, the plan it runs, or its command line. */
 export function workText(job: CronJob): string {
   if (job.kind === "agent") return `@${job.agent ?? "?"}`;
   if (job.kind === "plan") return job.plan ?? "?";
   return job.command ?? "";
 }
 
-/** "in 5 hours" or "3 minutes ago", ticking; the full time is its tooltip, and the first render shows it whole. */
 export function Relative({ value }: { value: string }) {
   const format = useFormatter();
   const now = useNow(true);
@@ -69,7 +62,6 @@ export function Relative({ value }: { value: string }) {
   );
 }
 
-/** A cron expression in the visitor's words ("Weekdays at 09:00"), or "Custom schedule" for a shape it does not read. */
 export function useScheduleText(): (expression: string) => string {
   const t = useTranslations("cron.schedule");
   const format = useFormatter();
@@ -101,7 +93,6 @@ export function useScheduleText(): (expression: string) => string {
   };
 }
 
-/** The schedule in words over its expression and zone, the way the list and the history head show it. */
 export function ScheduleLine({ job }: { job: CronJob }) {
   const text = useScheduleText();
   return (
@@ -119,7 +110,6 @@ export function ScheduleLine({ job }: { job: CronJob }) {
   );
 }
 
-/** A fire's run, as `#N` to its page; nothing for a fire that started none. */
 export function RunLink({ project, fire }: { project: string; fire: CronFire }) {
   const t = useTranslations("cron.list");
   if (fire.run_id === null) return null;
@@ -130,10 +120,6 @@ export function RunLink({ project, fire }: { project: string; fire: CronFire }) 
   );
 }
 
-/**
- * The last fire in the list: its run and when, with a pill only when it did not start one (busy, missed, refused, or
- * still waiting for the hub), its reason under it in `danger` for a refusal.
- */
 export function LastFire({ project, job }: { project: string; job: CronJob }) {
   const t = useTranslations("cron.list");
   const fire = job.last_fire;

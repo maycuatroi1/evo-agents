@@ -10,11 +10,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { SrsVersion } from "./api";
 import { currentRound, type Policy, type Slot } from "./model";
 
-/**
- * The approvals a version needs and who gave them in its current round: one row per role the policy names, required
- * first, or, without a policy, one approval of a writer who wrote none of the versions under review (of any writer,
- * its author too, when the project turned `self_approval` on, which a line under the policy then says).
- */
 export function ApprovalsCard({
   project,
   policy,
@@ -116,7 +111,6 @@ export function ApprovalsCard({
   );
 }
 
-/** Every review the version had, by round, the newest first. */
 export function ReviewHistory({ version }: { version: SrsVersion }) {
   const t = useTranslations("srs.review");
   const tRole = useTranslations("srs.role");

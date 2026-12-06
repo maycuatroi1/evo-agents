@@ -19,16 +19,6 @@ import { ExternalLink } from "./links";
 import { isActiveState, type Run, type RunLease, runCredentialsQuery } from "./queries";
 import { type LeaseState, leaseState, leaseTargets } from "./run-model";
 
-/**
- * The credentials a run got from the hub (docs/credentials.md, What a run got), a card of the run page's side column:
- * each lease's name, its provider as a tag (Hub account for the run's own token of a run that runs as its owner), what
- * it answered for (a git lease's repos as links to their pages, the variable of an env or hub one), when it was
- * issued, when it ends and when it was given back, and its state as a pill, with a link to the Secrets page in its
- * head. Never a value: the hub's answer carries none. Shown to the member who dispatched the run alone, as the API
- * answers only them.
- */
-
-/** A lease's state in the kit's tones: out is held by the run's worker now (`brand`), the others are over. */
 const STATES: Record<LeaseState, { icon: typeof CircleDot; variant: "info" | "secondary" | "outline" }> = {
   out: { icon: CircleDot, variant: "info" },
   expired: { icon: TimerOff, variant: "secondary" },
@@ -89,7 +79,6 @@ function LeaseItem({ lease, now }: { lease: RunLease; now: number | null }) {
   );
 }
 
-/** The run's leases, read every 5 seconds while it is active, for its owner. */
 export function RunCredentials({ run }: { run: Run }) {
   const t = useTranslations("runs.detail.credentials");
   const id = useId();

@@ -28,7 +28,6 @@ export function KindTag({ kind }: { kind: SignalKind }) {
   );
 }
 
-/** A key's latest signal: its value with the key's unit (or the start of its feedback) and when it was measured. */
 export function LatestValue({ project, signalKey }: { project: string; signalKey: SignalKey }) {
   const t = useTranslations("signals.keys");
   const format = useFormatter();
@@ -58,10 +57,6 @@ export function LatestValue({ project, signalKey }: { project: string; signalKey
 
 const NARROW_HIDDEN = { kind: "hidden sm:table-cell", source: "hidden lg:table-cell", description: "hidden xl:table-cell xl:min-w-64" };
 
-/**
- * The keys of the project's registry, by name: each key opens its series, with its kind, unit, source and what it
- * measures, and its latest value with when it was measured. The key shown below the table is the selected row.
- */
 export function KeysTable({ project, keys, selected, hrefOf }: { project: string; keys: SignalKey[]; selected: string | null; hrefOf: (key: string) => Route }) {
   const t = useTranslations("signals.keys");
   const columns = useMemo(() => {

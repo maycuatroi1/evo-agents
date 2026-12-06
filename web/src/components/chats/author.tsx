@@ -5,8 +5,6 @@ import { useTranslations } from "next-intl";
 import { Tag } from "@/components/data/identifier";
 import type { ChatAuthor } from "@/lib/chats";
 
-/** An author's name as a message heads with it: an agent's name (its handle after it, no `@`, when the two differ), a
- * person's login, the hub, a guest's name (as the bridged group gave it) with a guest tag. */
 export function AuthorName({ author, me }: { author: ChatAuthor; me: string | null }) {
   const t = useTranslations("chats.message");
   if (author.kind === "hub") {

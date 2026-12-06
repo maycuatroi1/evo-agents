@@ -4,10 +4,6 @@ import { markedMarkdown } from "@/lib/marked-markdown";
 
 import { SafeMarkdown } from "./markdown";
 
-/**
- * Two versions of a Markdown document as one, rendered as SafeMarkdown renders the new one, with the words the new
- * version added and removed marked in place (lib/marked-markdown.ts). The document's HTML stays text, as in SafeMarkdown.
- */
 export function TrackedMarkdown({
   before,
   after,

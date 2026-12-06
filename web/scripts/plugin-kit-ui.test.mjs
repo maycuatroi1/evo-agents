@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -8,11 +7,6 @@ import { KIT_DIR } from "./build-plugin-kit.mjs";
 
 const SOURCE = readFileSync(path.join(KIT_DIR, "evo-ui.js"), "utf8");
 
-/**
- * evo-ui.js run as in a frame: a window whose parent records what the page posts, and the one message listener the
- * kit adds, which a test calls as the hub's web would answer. jsdom loads no script, so a test fires the load of
- * each i18n/<locale>.js the kit inserts once it has called evo.messages as that file would.
- */
 function framed() {
   const posted = [];
   const parent = { postMessage: (message) => posted.push(message) };

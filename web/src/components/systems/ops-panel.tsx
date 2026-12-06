@@ -32,7 +32,6 @@ function Section({ title, sub, actions, children, testId }: { title: string; sub
   );
 }
 
-/** Paused or at the cap: why, since when, and what an admin can do. Nothing while the ops run as they should. */
 function OpsAlert({ project, ops, admin }: { project: string; ops: SystemOps; admin: boolean }) {
   const t = useTranslations("systems.ops.alert");
   const format = useFormatter();
@@ -63,7 +62,6 @@ function OpsAlert({ project, ops, admin }: { project: string; ops: SystemOps; ad
   return null;
 }
 
-/** A system that is not the project's default: its ops settings are kept but the hub queues nothing for it. */
 function NotDefault({ project, system }: { project: string; system: SystemOut }) {
   const t = useTranslations("systems.ops");
   const setDefault = useSetDefault(project);
@@ -82,7 +80,6 @@ function NotDefault({ project, system }: { project: string; system: SystemOut })
   );
 }
 
-/** What the queue holds now, by state, and what the ops threads spent of their cap in the last 24 hours. */
 function OpsSummary({ ops }: { ops: SystemOps }) {
   const t = useTranslations("systems.ops.summary");
   const format = useFormatter();
@@ -126,12 +123,6 @@ function RecentBatches({ project, slug }: { project: string; slug: string }) {
   );
 }
 
-/**
- * The Ops tab of a system (docs/hub.md, Agent systems): how the Orchestrator of the project's default system handles
- * the project's operations events. A banner says when it is paused or at its daily cap, or that this system is not
- * the default; under it what the queue holds and spent, the settings (an admin changes them, as the system's next
- * revision), and the latest batches with their threads.
- */
 export function OpsPanel({ project, system }: { project: string; system: SystemOut }) {
   const t = useTranslations("systems.ops");
   const state = useHubQuery(systemOpsQuery(browserApi, project, system.slug));

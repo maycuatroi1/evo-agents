@@ -7,18 +7,12 @@ import { isApiError } from "@/lib/api/errors";
 import { LOGIN_PATH } from "@/lib/config";
 import { answerSample, approveRelease, askRevert, mergeKeys, resumeRepo, type SampleResult } from "@/lib/merge-queue";
 
-/** The member's notifications (`inboxKeys.all` of the Inbox): an answer marks the queue's notices read on the hub. */
 const NOTIFICATIONS = ["me", "notifications"] as const;
 
 function unauthorized(error: unknown): void {
   if (isApiError(error) && error.kind === "unauthorized") window.location.assign(LOGIN_PATH);
 }
 
-/**
- * What an admin of the project answers to the merge queue, from its pages or from the Inbox: an audit sample, the PROD
- * release of a merge, the revert of a merge, the reset of a repo's breaker. Each reads the project's queue and the
- * member's notifications again once the hub answered, whatever it answered.
- */
 function useMergeMutation<TVariables, TResult>(project: string, write: (variables: TVariables) => Promise<TResult>) {
   const queryClient = useQueryClient();
   return useMutation({

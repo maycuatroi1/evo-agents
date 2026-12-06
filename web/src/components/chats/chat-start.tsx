@@ -13,13 +13,6 @@ import { MAX_MESSAGE_BYTES, utf8Bytes } from "@/lib/chats";
 import { isChatSend, isSendShortcut } from "@/lib/keyboard";
 import { cn } from "@/lib/utils";
 
-/**
- * The start of a chat with an agent, before its first message (web/DESIGN.md, Chat home): the agent's face, name and
- * what it does in the middle of the frame, the composer under them, and the agent's starters as chips under the box. A
- * starter puts its words in the box and the focus there, to send as they are or after an edit: nothing is sent behind
- * the visitor's back. Enter sends and Shift with Enter adds a line, as in the chat's own composer; on a touch screen
- * Enter adds a line and Send sends. `onSend` opens the direct chat when there is none yet and sends the message.
- */
 export function ChatStart({
   agent,
   onSend,

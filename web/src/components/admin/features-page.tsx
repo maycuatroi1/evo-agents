@@ -22,7 +22,6 @@ import { SettingsHistory } from "./settings-history";
 import { featureLayerQuery, featureVersionsQuery, rollbackFeatures, type SettingsLayer } from "./settings-data";
 import { useSettingsWrite } from "./use-settings-write";
 
-/** The versions of one layer of features, with a rollback to each older one. */
 function FeatureHistory({ project }: { project: string | null }) {
   const t = useTranslations("admin.features");
   const tHistory = useTranslations("admin.settings.history");
@@ -62,7 +61,6 @@ function FeatureHistory({ project }: { project: string | null }) {
   );
 }
 
-/** One layer: its form once it is read. */
 function FeatureLayer({ project, ids }: { project: string | null; ids: readonly FeatureId[] }) {
   const layer = useHubQuery(featureLayerQuery(browserApi, project));
   const { data: hub } = useQuery(featuresQuery(browserApi));
@@ -73,7 +71,6 @@ function FeatureLayer({ project, ids }: { project: string | null; ids: readonly 
   );
 }
 
-/** A project's layer: the project picked, its form and its versions. */
 function ProjectFeatures({ ids }: { ids: readonly FeatureId[] }) {
   const t = useTranslations("admin.features");
   const selectId = useId();
@@ -121,11 +118,6 @@ function ProjectFeatures({ ids }: { ids: readonly FeatureId[] }) {
   );
 }
 
-/**
- * /admin/features, for hub admins: which features of the hub are on, for the whole hub and for each project (a
- * project's choice over the hub's), and every version of each layer with a rollback. A feature that is off leaves the
- * menus, and its pages and API routes answer 404 for the projects it is off for. Anyone else gets the API's 403.
- */
 export function AdminFeaturesPage({ initialError }: { initialError: ApiErrorInfo | null }) {
   const t = useTranslations("admin.features");
   const catalogue = useHubQuery(featuresQuery(browserApi), initialError);

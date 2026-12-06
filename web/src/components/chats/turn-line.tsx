@@ -17,17 +17,11 @@ import { type ChatTurn, type Clock, turnClock, turnLength, turnStart } from "./t
 
 const AGENT = (chunks: ReactNode) => <span className="rounded-xs bg-brand/10 px-0.5 font-medium text-brand">{chunks}</span>;
 
-/** A duration as the line says it: "45s", "2m 10s", "1h 5m". */
 function useClockText(): (clock: Clock) => string {
   const t = useTranslations("chats.message.turn");
   return (clock) => t(clock.key, clock.values);
 }
 
-/**
- * The Activity button of a turn line and the run's compact trace it opens under the line, read once opened
- * (`message-cards.tsx`, `trace`). Nothing without a trace to show, or a project to read the run in. From 768 px down
- * the button is 44 px tall, as every control there.
- */
 function TraceToggle({ project, runId, active }: { project: string | null; runId: number; active: boolean }) {
   const t = useTranslations("chats.message.turn");
   const Trace = useMessageCards().trace;
@@ -60,13 +54,6 @@ function TraceToggle({ project, runId, active }: { project: string | null; runId
   );
 }
 
-/**
- * The turn line of a run whose agent works (docs/hub.md, Group chats): "@reviewer working for 2m 10s: running tests",
- * its clock counting from the run's `started_at` in tabular figures, every second while the tab is in view, and what
- * the agent does now as the hub says it from its latest tool call. A run whose worker wrote nothing for
- * `QUIET_MINUTES` says so after it in the attention tone. The line is a polite status that a screen reader hears once,
- * "is working on it": the clock and the activity that change under it are hidden from it.
- */
 export function WorkingLine({ item, project }: { item: ChatProgress; project: string | null }) {
   const t = useTranslations("chats.message.turn");
   const clockText = useClockText();
@@ -105,11 +92,6 @@ export function WorkingLine({ item, project }: { item: ChatProgress; project: st
   );
 }
 
-/**
- * The hub's message that a run failed, was lost or was stopped, as the thread draws it in place of its bubble: one
- * compact line, "@reviewer failed after 40s: Rate limit", with the run's Activity. The bridges and Telegram carry the
- * message's own text.
- */
 export function TurnEnd({ turn, project, chatId = null }: { turn: ChatTurn; project: string | null; chatId?: number | null }) {
   const t = useTranslations("chats.message.turn");
   const clockText = useClockText();

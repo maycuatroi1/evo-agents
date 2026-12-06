@@ -15,16 +15,8 @@ import type { PlanTrace } from "./plan-run-choice";
 import { planTraceHref } from "./plan-run-outcome";
 import { type Run, runHref, type StepReadiness } from "./queries";
 
-/**
- * What the Run plan dialog says a plan run will do, and what keeps the hub from taking it now: the blockers above the
- * form, and the summary of its steps, repos, checkpoints and pushes. The dialog hands the summary the words of a
- * step's status (`useStepStatusText` of the plans feature), so this file stays within its own feature.
- */
-
-/** The blockers that also keep the hub from handing the plan to a system; the others are a plan run's own. */
 export const SYSTEM_BLOCKERS: readonly Blocker["kind"][] = ["curator", "trace", "planRun", "stepRun", "noPending"];
 
-/** What keeps the hub from taking a plan run of the plan now, or makes the run fail before its agent starts. */
 export type Blocker =
   | { kind: "curator" }
   | { kind: "planRun"; id: number; state: Run["state"]; login: string }
@@ -106,10 +98,6 @@ export function Blockers({ project, blockers }: { project: string; blockers: Blo
   );
 }
 
-/**
- * The steps the run does, its repos and their branches, and its checkpoints; how the agent takes them and where it
- * pushes show from the info icons, and a warning only when the plan names a default branch, where the agent merges.
- */
 export function ScopeSummary({ scope, statusText }: { scope: PlanRunScope; statusText: (group: StepGroup) => string }) {
   const t = useTranslations("runs.planRun.summary");
   const format = useFormatter();
@@ -218,7 +206,6 @@ export function ScopeSummary({ scope, statusText }: { scope: PlanRunScope; statu
   );
 }
 
-/** A term of the summary, with an info icon beside it for what it means. */
 function Term({ label, info, testId }: { label: string; info?: string; testId: string }) {
   return (
     <dt className="flex items-center gap-1.5 self-start text-muted-foreground">

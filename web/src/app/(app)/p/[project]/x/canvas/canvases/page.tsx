@@ -20,7 +20,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("canvases", { project: decodeURIComponent((await params).project) }) };
 }
 
-/** The Lean Canvases of a project that enabled the core plugin canvas; the layout has checked it did. */
 export default async function CanvasesRoute({ params }: Props) {
   const project = decodeURIComponent((await params).project);
   if (!PROJECT_NAME.test(project)) notFound();

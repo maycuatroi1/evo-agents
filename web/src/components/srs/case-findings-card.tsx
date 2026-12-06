@@ -15,7 +15,6 @@ import type { FindingsRead } from "./findings-card";
 import { reviewBroke, reviewHolds } from "./findings-model";
 import { StepCard } from "./step-card";
 
-/** A folded group of findings under a line that counts them: those to decide elsewhere, or the advice. */
 function Fold({ title, text, tone, testId, children }: { title: string; text: string; tone: "attention" | "neutral"; testId: string; children: ReactNode }) {
   return (
     <details className="group rounded-md border" data-testid={testId}>
@@ -31,7 +30,6 @@ function Fold({ title, text, tone, testId, children }: { title: string; text: st
   );
 }
 
-/** A finding given as advice: its summary and its sources, folded. */
 function Advice({ project, slug, finding }: { project: string; slug: string; finding: SrsFinding }) {
   return (
     <li className="flex min-w-0 flex-col gap-1 py-3 text-[13px] first:pt-0 last:pb-0" data-testid="srs-case-advice" data-finding={finding.id}>
@@ -41,12 +39,6 @@ function Advice({ project, slug, finding }: { project: string; slug: string; fin
   );
 }
 
-/**
- * Step 3, what @ba noted: the points to decide about this use case or a business rule under it, each a question with
- * its choices; then, folded, the points to decide elsewhere in the document (approval waits for those too) and the
- * other notes, advice only. While @ba still checks the version the card says so and the page reads the findings again;
- * with nothing to settle it says that in one line.
- */
 export function CaseFindingsCard({
   project,
   slug,
@@ -64,7 +56,6 @@ export function CaseFindingsCard({
   findings: FindingsRead;
   groups: CaseFindings | null;
   writer: boolean;
-  /** The config's `wait_for_ba`: off, @ba's points are advice and Agree does not wait for them. */
   waitForBa?: boolean;
 }) {
   const t = useTranslations("srs.caseReview");

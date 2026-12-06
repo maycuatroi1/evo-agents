@@ -229,7 +229,6 @@ function Queue({ project, filter, queue }: { project: string; filter: Required<R
   );
 }
 
-/** /p/{project}/kg/review: the review queue the reader can see, by rule then cluster, with dismissal for writers. */
 export function KgReviewPage({ project, filter, error }: { project: string; filter: Required<ReviewFilter>; error: ApiErrorInfo | null }) {
   const t = useTranslations("kg.review");
   const state = useHubQuery(kgReviewQuery(browserApi, project, filter), error);

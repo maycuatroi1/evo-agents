@@ -12,12 +12,10 @@ import { cn } from "@/lib/utils";
 import { type KeySpec, messageKey, type Problem } from "./policy-model";
 import { useKeyLabel, useValueText } from "./policy-value";
 
-/** The id of a key's field: `<base>-<scope>-<path>`, where scope is `policy` or a repo's index. */
 export function fieldId(base: string, scope: string, path: string): string {
   return `${base}-${scope}-${path.replace(/[^a-z0-9_-]/gi, "-")}`;
 }
 
-/** What is wrong with a field, in the visitor's language. */
 export function useProblemText() {
   const t = useTranslations("policy.problems");
   const format = (value: number) => String(value);
@@ -41,7 +39,6 @@ export function useProblemText() {
   };
 }
 
-/** A group of the form: its title and one sentence of what its keys decide, over its fields. */
 export function Group({ title, description, children, testId }: { title: string; description: string; children: ReactNode; testId: string }) {
   return (
     <fieldset className="min-w-0 rounded-md border bg-card shadow-raised" data-testid={testId}>
@@ -55,10 +52,6 @@ export function Group({ title, description, children, testId }: { title: string;
   );
 }
 
-/**
- * One key of the policy as a field: a select for a choice, a number or text input, a text area of globs (one a line).
- * Its label, its hint (what it decides, and its default) and its problem are tied to it for screen readers.
- */
 export function KeyField({
   base,
   scope,

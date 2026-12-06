@@ -20,10 +20,6 @@ import { EMPTY_OPPORTUNITY, formOf, formProblems, type OpportunityForm, writeOf 
 
 type Written = Awaited<ReturnType<typeof writeOpportunity>>;
 
-/**
- * The form of an opportunity in a dialog: its fields, the refusal of the hub beside its buttons, Cancel and the submit
- * button, busy while the write runs. `held` is the opportunity an edit starts from, at the revision the page read.
- */
 function OpportunityFormBody({
   held,
   title,
@@ -86,11 +82,6 @@ function OpportunityFormBody({
   );
 }
 
-/**
- * A writer adds an opportunity: it takes the project's next code (read again just before the write, since a code is never
- * given twice) and only creates one (`if_revision` 0), so two writers adding at once never overwrite each other; the
- * page then opens the new opportunity.
- */
 export function NewOpportunityDialog({
   project,
   opportunities,
@@ -147,11 +138,6 @@ export function NewOpportunityDialog({
   );
 }
 
-/**
- * A writer edits an opportunity whole, from the revision the page read: its status and the reason it was closed stay as
- * they are (Close and Reopen change those). A write equal to the opportunity now writes nothing and says so; a 409 says
- * another writer wrote it since, and the page shows their revision.
- */
 export function EditOpportunityDialog({
   project,
   opportunity,

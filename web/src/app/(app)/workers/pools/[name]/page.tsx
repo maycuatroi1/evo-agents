@@ -18,7 +18,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: POOL_NAME.test(name) ? name : t("title") };
 }
 
-/** One of the visitor's pools; another member's pool is not found, the same as a name no pool has. */
 export default async function PoolRoute({ params }: Props) {
   const name = decodeURIComponent((await params).name);
   const t = await getTranslations("workers.pools.detail");

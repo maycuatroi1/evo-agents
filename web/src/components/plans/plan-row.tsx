@@ -13,7 +13,6 @@ import { cn } from "@/lib/utils";
 import { planHref } from "./links";
 import { StepStrip } from "./progress";
 
-/** When the plan last changed: the time today, Yesterday, the weekday this week, then the date; the full time on hover. */
 function LastChange({ at, today, timeZone }: { at: string; today: string | null; timeZone: string }) {
   const t = useTranslations("plans.list");
   const format = useFormatter();
@@ -37,7 +36,6 @@ function LastChange({ at, today, timeZone }: { at: string; today: string | null;
   );
 }
 
-/** "Step 7 of 8: title" for the first step not done, in `danger` when it is blocked; else that every step is done. */
 function CurrentStep({ plan }: { plan: PlanSummary }) {
   const t = useTranslations("plans.list");
   const step = plan.current_step ?? null;
@@ -70,16 +68,6 @@ function CurrentStep({ plan }: { plan: PlanSummary }) {
   );
 }
 
-/**
- * One plan of the list (web/DESIGN.md, Plans): its name and slug with the mark of its active plan run, its current
- * step, the step strip with the steps done of the total, then its problems, who changed it last and when. The name's
- * link covers the row; the problem chips and the run's mark sit above that cover and open their own pages. A plan
- * whose steps are all done or descoped is written faint. The row holds no button: a plan changes from the CLI.
- *
- * From 768 px a click on the name (or Enter on its link) opens the plan's peek panel through `onPeek` instead of the
- * plan's page; a click with a modifier key still opens the page, in a new tab if asked. On a phone `onPeek` is null and
- * the link goes to the page. The checkbox before the name ticks the plan for the selection bar.
- */
 export const PlanRow = memo(function PlanRow({
   project,
   plan,
@@ -93,15 +81,12 @@ export const PlanRow = memo(function PlanRow({
 }: {
   project: string;
   plan: PlanSummary;
-  /** The badge of the plan's active plan run or system trace, from the plans list; null for none. */
   activity: ReactNode;
   today: string | null;
   timeZone: string;
   selected: boolean;
   onSelect: (planId: string, selected: boolean) => void;
-  /** Opens the peek panel on the plan; null where the link opens the plan's page (below 768 px). */
   onPeek: ((planId: string) => void) | null;
-  /** The peek panel shows this plan. */
   peeked: boolean;
 }) {
   const t = useTranslations("plans");
@@ -129,7 +114,6 @@ export const PlanRow = memo(function PlanRow({
     >
       <div className="flex min-w-0 flex-col gap-0.5">
         <div className="flex min-w-0 items-center gap-2">
-          {/* A 24 px target above the row's link, drawn as a 16 px box. */}
           <span className="relative z-[1] -my-1 -ml-1 inline-flex size-6 shrink-0 items-center justify-center">
             <input
               type="checkbox"
@@ -187,7 +171,6 @@ export const PlanRow = memo(function PlanRow({
           {plan.updated_by}
         </span>
         <LastChange at={plan.updated_at} today={today} timeZone={timeZone} />
-        {/* First from 768 px, as the columns read; last on a phone, so a tap on the line's start opens the plan. */}
         <ProblemChips project={project} codes={plan.problems ?? []} className="md:order-first" />
       </div>
     </li>

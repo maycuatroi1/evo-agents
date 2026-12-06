@@ -28,12 +28,6 @@ type Props = {
   onDispatched: (run: Run) => void;
 };
 
-/**
- * Run plan on a Curator's plan: the hub queues its Builder now, beside the night shift's other runs, by the Curator's
- * rules (POST .../curator/plans/{plan}/build). Focus starts on Cancel; the dialog stays open while the hub answers, and
- * a refusal shows inside it with the hub's reason, which says what to change (resume the night shift, raise a cap,
- * wait for the plan's run).
- */
 export function CuratorBuildDialog({ project, planId, open, onOpenChange, onDispatched }: Props) {
   const t = useTranslations("runs.planRun.curatorBuild");
   const failure = useWriteFailure();

@@ -1,12 +1,3 @@
-// The IBM Plex files the web serves from its own origin, kept in src/app/fonts so `next build` never reaches Google
-// Fonts: with next/font/google every build fetched them, and a release failed whenever Google answered slowly or with
-// a file URL Turbopack's font loader could not parse ("next/font/google queries have exactly one entry").
-//
-// `node scripts/fonts.mjs` asks the Google Fonts CSS API for the faces DESIGN.md names (section "Type"), as a browser
-// that takes woff2, keeps the subsets the hub is written in (latin, latin-ext, vietnamese), downloads each file once
-// and writes src/app/fonts/plex.css: an @font-face per file with its unicode-range, so a page loads only the subsets
-// its text needs, then a fallback face per family with the metrics next/font gives it, so the swap moves no line, and
-// the two variables globals.css reads. The files are Google's, unchanged, under the SIL OFL 1.1 (src/app/fonts/OFL.txt).
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -22,7 +13,6 @@ const CSS_API = "https://fonts.googleapis.com/css2";
 const USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
 const SUBSETS = ["latin", "latin-ext", "vietnamese"];
 
-/** The faces of DESIGN.md: the family, its weights, the variable globals.css reads, and the file names' stem. */
 export const FAMILIES = [
   { family: "IBM Plex Sans", weights: [400, 500, 600], variable: "--font-plex-sans", stem: "ibm-plex-sans" },
   { family: "IBM Plex Mono", weights: [400, 500], variable: "--font-plex-mono", stem: "ibm-plex-mono" },
@@ -34,7 +24,6 @@ async function fetchOk(url, init) {
   return response;
 }
 
-/** The @font-face blocks of the API's answer: subset (from the comment before each), weight, stretch, url and range. */
 export function parseFaces(css) {
   const faces = [];
   for (const match of css.matchAll(/\/\*\s*([\w-]+)\s*\*\/\s*@font-face\s*{([^}]*)}/g)) {
@@ -47,10 +36,6 @@ export function parseFaces(css) {
   return faces;
 }
 
-/**
- * One file per url: a variable family answers every weight with the same file, which becomes one face over the range
- * of its weights; a static one has a file, and a face, per weight.
- */
 export function groupFaces(faces) {
   const byUrl = new Map();
   for (const face of faces.filter((f) => SUBSETS.includes(f.subset))) {

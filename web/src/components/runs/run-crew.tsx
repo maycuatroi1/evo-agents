@@ -19,12 +19,6 @@ import { CircleAlert, CircleCheck } from "lucide-react";
 import { type CrewAsked, type CrewRun, crewOrder, hasCrew } from "./crew-model";
 import { type Run } from "./queries";
 
-/**
- * The crew of a run in its side column (plan hub-ideas-from-orca, a8), read lazily from GET .../runs/{id}/crew apart
- * from the run: who asked it, the runs it asked with the outcome each recorded, its trace and the open threads of the
- * Orchestrator about it. Rows that need a person come first, then failed, running and done; each has a state dot, its
- * age and Open run. A run with no such relation renders nothing, and so does a failed read: the card is an aid.
- */
 export function RunCrew({ run }: { run: Pick<Run, "project" | "id"> }) {
   const t = useTranslations("runs.detail.crew");
   const id = useId();
@@ -106,7 +100,6 @@ function Part({ title, testId, children }: { title: string; testId: string; chil
   );
 }
 
-/** One run of the crew: a state dot (its tone, its word for a screen reader), the agent and goal, its age, and a link. */
 function Row({ row, outcome = null }: { row: CrewRun; outcome?: CrewAsked | null }) {
   const t = useTranslations("runs.detail.crew");
   const look = STATUS_LOOKS.run[row.state as RunStatus] ?? STATUS_LOOKS.run.queued;

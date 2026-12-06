@@ -4,16 +4,8 @@ import { expect, isDeployed, test } from "./support/fixtures";
 import { ADMIN_ACCOUNT, type Account, bearerClient, type HubAdmin, machineToken, newAccount, uniqueName } from "./support/hub";
 import { AGENT_COMMIT, csrfHeader, heartbeat, NIGHTLY_COMMIT, registerWorker, workersOf } from "./support/workers";
 
-/**
- * A worker belongs to the member who registered it because the API says so, not because the web hides it: another
- * member sees nothing of it on the pages and gets 404 from every workers route, a reader cannot create a pairing
- * code, a web session cannot register a machine directly, and a hub admin may drain or revoke a worker but never set
- * it going again nor change its settings. The calls go straight to the API with the browser's session, CSRF header
- * included.
- */
 test.skip(isDeployed, "registers workers through the local stack");
 
-/** A writer of a new project with a worker of theirs that sent a heartbeat just now. */
 async function ownerWithWorker(admin: HubAdmin) {
   const owner: Account = newAccount("owner");
   const project = uniqueName("fleet");
@@ -29,7 +21,6 @@ test("another member sees nothing of my worker, on the pages or through the API"
   const ownerApi = bearerClient(await machineToken(owner));
   const pairing = await call(ownerApi.POST("/v1/workers/pairings", { body: { name: uniqueName("pair"), projects: [project], slots: 1, allow_web_terminal: false } }));
 
-  // Another writer, of another project; then of the same project too.
   const other = await member([{ role: "writer", maxLevel: "internal" }]);
   await admin.grant(project, other.login, "writer", "internal");
 
@@ -60,7 +51,6 @@ test("another member sees nothing of my worker, on the pages or through the API"
     expect(response.status(), `${method} ${path}`).toBe(404);
     expect((await response.json()).error).toBe("not_found");
   }
-  // Nothing changed for the owner.
   const mine = (await workersOf(owner)).find((w) => w.id === worker.id);
   expect(mine).toMatchObject({ status: "online", drained_at: null, revoked_at: null, slots: 1, version_locked: false });
 });
@@ -81,12 +71,10 @@ test("a reader cannot create a pairing code, in the dialog or through the API", 
   expect(refused.status()).toBe(403);
   expect((await refused.json()).message).toContain("needs the writer role");
 
-  // Without the CSRF header a cookie write is refused before anything else is looked at.
   const forged = await page.request.post("/v1/workers/pairings", { data: body });
   expect(forged.status()).toBe(403);
   expect((await forged.json()).message).toContain("X-Evo-CSRF");
 
-  // A web session cannot register a machine directly; that needs the machine's own token.
   const direct = await page.request.post("/v1/workers", {
     data: { ...body, hostname: "web.local", os: "macOS", arch: "arm64", agent_version: "0.3.0" },
     headers,
@@ -114,21 +102,19 @@ test("a hub admin sees every worker and may drain it, but only its owner resumes
   await dialog.getByTestId("drain-worker-dialog-name").fill(worker.name);
   await dialog.getByTestId("drain-worker-dialog-confirm").click();
   await expect(main.getByTestId("worker-status").first()).toHaveText("Draining");
-  await expect(main.getByTestId("worker-undrain")).toHaveCount(0); // not offered to an admin
+  await expect(main.getByTestId("worker-undrain")).toHaveCount(0);
 
   const refused = await page.request.post(`/v1/workers/${worker.id}/undrain`, { headers: await csrfHeader(page) });
   expect(refused.status()).toBe(403);
   expect((await refused.json()).message).toContain(`only ${owner.login}`);
   expect((await workersOf(owner)).find((w) => w.id === worker.id)?.status).toBe("draining");
 
-  // Nor change its settings: the page offers no form, and the hub refuses.
   await expect(main.getByTestId("worker-settings")).toHaveCount(0);
   const patched = await page.request.patch(`/v1/workers/${worker.id}`, { data: { slots: 4, name: "admin-named" }, headers: await csrfHeader(page) });
   expect(patched.status()).toBe(403);
   expect((await patched.json()).message).toContain(`only ${owner.login}`);
   expect((await workersOf(owner)).find((w) => w.id === worker.id)).toMatchObject({ slots: 1, name: worker.name });
 
-  // The owner can.
   const ownerApi = bearerClient(await machineToken(owner));
   const resumed = await call(ownerApi.POST("/v1/workers/{worker_id}/undrain", { params: { path: { worker_id: worker.id } } }));
   expect(resumed.status).toBe("online");
@@ -146,7 +132,7 @@ test("a hub admin sees the evo-agents a worker runs and its lock, but only its o
   await expect(main.getByTestId("worker-as-admin")).toBeVisible();
   await expect(main.getByTestId("worker-commit-sha")).toHaveText("ca3e9af");
   await expect(main.getByTestId("worker-updates")).toHaveText(`Locked by ${owner.login}: it stays on this version.`);
-  await expect(main.getByRole("switch", { name: "Lock version" })).toHaveCount(0); // the state, without the switch
+  await expect(main.getByRole("switch", { name: "Lock version" })).toHaveCount(0);
 
   const refused = await page.request.patch(`/v1/workers/${worker.id}`, { data: { version_locked: false }, headers: await csrfHeader(page) });
   expect(refused.status()).toBe(403);
@@ -168,7 +154,7 @@ test("a hub admin reads an open Update now of a worker, but the page offers it t
   await page.goto(`/workers/${worker.id}`);
   await expect(main.getByTestId("worker-as-admin")).toBeVisible();
   await expect(main.getByTestId("worker-updates")).toContainText("Waiting for an idle moment to install def5678");
-  await expect(main.getByTestId("update-now")).toHaveCount(0); // nothing open, and nothing offered
+  await expect(main.getByTestId("update-now")).toHaveCount(0);
 
   await call(ownerApi.POST("/v1/workers/{worker_id}/update-now", { params: { path: { worker_id: worker.id } } }));
   await page.reload();

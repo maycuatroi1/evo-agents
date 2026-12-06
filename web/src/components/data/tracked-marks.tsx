@@ -3,16 +3,8 @@ import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-/**
- * The elements of a tracked-changes document (lib/remark-tracked.ts) in SafeMarkdown's `tracked` mode. Added text is
- * `success` on `success-soft`; removed text is `danger` on `danger-soft` and struck through. Each mark also says what
- * it is in words for screen readers, so the colour is never the only cue. A whole block (a code block, a table) has
- * a bar on its start edge in the same colour. A `del` without `data-tracked` is the document's own strikethrough.
- */
-
 type MarkProps = ComponentPropsWithoutRef<"del"> & { node?: unknown; "data-tracked"?: string; "data-block"?: string };
 
-/** The tone of a word added or removed in place; the legend of the marked view shows it too (`doc-diff.tsx`). */
 export const TRACKED_TONE = {
   add: "rounded-xs bg-success-soft px-0.5 text-success no-underline",
   del: "rounded-xs bg-danger-soft px-0.5 text-danger line-through decoration-danger",

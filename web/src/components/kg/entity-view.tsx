@@ -38,12 +38,10 @@ const EntityCanvas = dynamic(() => import("./entity-canvas"), { ssr: false, load
 
 type Selection = { type: "node" | "edge"; id: string } | null;
 
-/** The neighbourhoods opened, as one value that keeps its identity while none of them changes (TanStack's combine). */
 function combineOpened(results: { data?: WorkingSet; isFetching: boolean }[]) {
   return { data: results.map((result) => result.data), fetching: results.some((result) => result.isFetching) };
 }
 
-/** What a keyboard or screen reader user is told about the canvas. */
 const ENTITY_HELP_ID = "kg-entity-help";
 
 export type EntityViewState = { focus: string | null; depth: Depth; limit: number };
@@ -51,14 +49,6 @@ export type EntityViewState = { focus: string | null; depth: Depth; limit: numbe
 const SELECT =
   "h-7 cursor-pointer rounded-sm border bg-card px-2 text-xs font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-md:h-11 max-md:text-base";
 
-/**
- * The explorer's Entities view: the graph of entities and relations the entities step read from the project's
- * documents, as LightRAG's web UI shows it. By default the entities the most documents mention with the relations
- * between them; with a focus (`?entity=`), the entities within a depth of it. A double click opens a node's
- * neighbours into the same canvas. The Code switch also draws the Directories, Files and Symbols the entities shown
- * point to; a click on one opens its node page. The focus, depth and node count live in the URL; the kinds hidden,
- * the selection, the code switch and the neighbourhoods opened last for the visit. Read-only.
- */
 export function EntityView({
   project,
   state,
@@ -67,7 +57,6 @@ export function EntityView({
 }: {
   project: string;
   state: EntityViewState;
-  /** The documents the reader can see, for the estimate of the empty state. */
   documents: number | null;
   onChange: (next: Partial<EntityViewState>) => void;
 }) {

@@ -21,7 +21,6 @@ const ROW =
   "flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left text-[13px] leading-[18px] transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-md:min-h-11";
 const ISOLATED_SHOWN = 30;
 
-/** A kind's colour as a dot, the same tone the canvas draws it in. */
 export function TypeDot({ kind, className }: { kind: string; className?: string }) {
   const { resolvedTheme } = useTheme();
   return (
@@ -46,10 +45,6 @@ function Row({ node, onPick, aside }: { node: Pick<EntityGraphNode, "id" | "kind
   );
 }
 
-/**
- * Find an entity: the drawn ones whose name holds the words first (picking one selects it and brings it into view),
- * then the graph's search over the same kinds for the ones outside the view (picking one centres the view on it).
- */
 export function EntitySearch({
   project,
   nodes,
@@ -119,7 +114,6 @@ export function EntitySearch({
   );
 }
 
-/** The figures of what is drawn against what the reader can see of the graph. */
 export function EntityStats({ shown, relations, total, totalRelations }: { shown: number; relations: number; total: number | null; totalRelations: number | null }) {
   const t = useTranslations("kg.explorer.entities.rail");
   const format = useFormatter();
@@ -146,7 +140,6 @@ export function EntityStats({ shown, relations, total, totalRelations }: { shown
   );
 }
 
-/** The legend of the canvas's colours, each kind a switch that hides or shows its entities. */
 export function TypeFilter({
   kinds,
   hidden,
@@ -199,7 +192,6 @@ export function TypeFilter({
   );
 }
 
-/** Entities without a relation among those shown: listed here rather than scattered over the canvas. */
 export function IsolatedList({ nodes, selected, onPick }: { nodes: EntityGraphNode[]; selected: string | null; onPick: (id: string) => void }) {
   const t = useTranslations("kg.explorer.entities.rail");
   const format = useFormatter();
@@ -231,7 +223,6 @@ export function IsolatedList({ nodes, selected, onPick }: { nodes: EntityGraphNo
   );
 }
 
-/** The entities whose neighbours the reader opened, each with a way to close them again. */
 export function ExpandedEntities({ nodes, onPick, onCollapse }: { nodes: Pick<EntityGraphNode, "id" | "kind" | "name">[]; onPick: (id: string) => void; onCollapse: (id: string) => void }) {
   const t = useTranslations("kg.explorer.entities.rail");
   if (nodes.length === 0) return null;

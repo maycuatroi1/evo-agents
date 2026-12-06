@@ -11,12 +11,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { type ApiErrorInfo, errorKind } from "@/lib/api/errors";
 import { cn } from "@/lib/utils";
 
-/**
- * The loading, empty and error states every data view uses (the kit's EmptyState). Each state is a landmark-free
- * block with a heading, so it reads the same to a screen reader wherever it appears; colour is never the only signal
- * (icon and text). Alone a state is a card; inside a `DataCard` (a list's card, under its toolbar) it draws no frame.
- */
-
 type StateProps = {
   icon: LucideIcon;
   title: string;
@@ -33,10 +27,6 @@ const TONES = {
   warning: "bg-attention-soft text-attention",
 } as const;
 
-/**
- * The icon in a 40 px `surface-sunken` square, a one-line title (15 px, 600), one sentence in `fg-muted` and the
- * actions, the primary one first, centred with 48 px above and below.
- */
 export function StatePanel({ icon: Icon, title, description, tone = "neutral", children, className, testId }: StateProps) {
   const inCard = useInCard();
   return (
@@ -64,18 +54,12 @@ export function StatePanel({ icon: Icon, title, description, tone = "neutral", c
   );
 }
 
-/** First use: what the page is for, said once, and the one thing to do next. */
 export function EmptyState(props: Omit<StateProps, "tone">) {
   return <StatePanel tone="neutral" testId="state-empty" {...props} />;
 }
 
-/** A filter in force, as the no-results state names it: "State" and "Active", "Search" and the query. */
 export type ActiveFilter = { label: string; value: string };
 
-/**
- * No row matches: the filters in force, each as a tag ("State: Active", "Search: credentials"), and Clear filters,
- * which puts the list back to everything.
- */
 export function NoResults({
   title,
   filters,
@@ -171,7 +155,6 @@ export function NotFoundState({ title, description }: { title?: string; descript
   );
 }
 
-/** A 5xx, no answer, or an unexpected 4xx: what failed, the request id to report, and a retry. */
 export function ServerErrorState({ error, onRetry }: { error: ApiErrorInfo; onRetry?: () => void }) {
   const t = useTranslations("states");
   const kind = errorKind(error.status);
@@ -197,7 +180,6 @@ export function ServerErrorState({ error, onRetry }: { error: ApiErrorInfo; onRe
   );
 }
 
-/** The state for any failed API call except 401, which never reaches a page (it goes to the sign-in page). */
 export function ApiErrorState({ error, onRetry }: { error: ApiErrorInfo; onRetry?: () => void }) {
   const kind = errorKind(error.status);
   if (kind === "forbidden") return <ForbiddenState error={error} />;
@@ -205,10 +187,6 @@ export function ApiErrorState({ error, onRetry }: { error: ApiErrorInfo; onRetry
   return <ServerErrorState error={error} onRetry={onRetry} />;
 }
 
-/**
- * Announced once to screen readers; the skeleton itself is decoration, and it shows only 300 ms after loading starts
- * so a quick answer never flashes it.
- */
 export function LoadingState({ children, className }: { children?: ReactNode; className?: string }) {
   const t = useTranslations("states");
   return (
@@ -238,11 +216,9 @@ export function PageSkeleton() {
   );
 }
 
-/** Bar widths that vary from row to row, so the skeleton reads as rows of text rather than stripes. */
 const TITLE_WIDTHS = ["w-[62%]", "w-[48%]", "w-[70%]", "w-[55%]", "w-[40%]", "w-[66%]"];
 const SUB_WIDTHS = ["w-[38%]", "w-[30%]", "w-[44%]", "w-[26%]", "w-[34%]", "w-[40%]"];
 
-/** A list's toolbar while it loads: the search field and three chips; on a phone, the 44 px field alone. */
 function ToolbarSkeleton() {
   return (
     <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
@@ -254,12 +230,6 @@ function ToolbarSkeleton() {
   );
 }
 
-/**
- * A table in the shape of the kit's rows: the header on `surface-sunken`, then 44 px rows of a short reference, a
- * title over its secondary line, a state pill and a figure on the right; on a phone, the list's 60 px rows of a title
- * over its line, with no header. `toolbar` adds the toolbar above. Alone it is a card; inside a `DataCard` it draws no
- * frame.
- */
 export function TableSkeleton({ rows = 5, toolbar = false }: { rows?: number; toolbar?: boolean }) {
   const inCard = useInCard();
   return (
@@ -285,10 +255,6 @@ export function TableSkeleton({ rows = 5, toolbar = false }: { rows?: number; to
   );
 }
 
-/**
- * A list page while it loads: the strip of counts above the list (`metrics` cells of MetricStrip, the same 78 px: a
- * 16 px label, a 30 px figure and a 16 px line), then the list's card.
- */
 export function ListSkeleton({ rows = 6, metrics = 0 }: { rows?: number; metrics?: number }) {
   return (
     <div className="flex flex-col gap-6">

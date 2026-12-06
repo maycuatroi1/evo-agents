@@ -8,16 +8,8 @@ import { apiOf } from "./support/memories";
 import { type Bundle, packSkill, publishSkill, sha256 } from "./support/skills";
 import { toast } from "./support/toast";
 
-test.use({ uiLocale: "vi" }); // the assertions below read the Vietnamese copy of messages/vi.json
+test.use({ uiLocale: "vi" });
 
-/**
- * Skills on the web, against the real API and the stack's S3: a member sees the project's skills and the global
- * ones, every version with its SHA-256, size and source commit on GitHub, and downloads a bundle by navigating to
- * the presigned URL the API hands out. The bytes saved hash to what the hub recorded.
- *
- * Locators stay inside #main: while a page streams in, React keeps a hidden copy of a segment outside it for a
- * moment, which a page-wide test id would also match.
- */
 test.skip(isDeployed, "publishes skills through the local stack");
 
 const COMMIT = "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432";
@@ -85,7 +77,6 @@ test("a member reads the project's skills and the shared ones, with every versio
   await expect(rows.nth(0)).toContainText("v2");
   await expect(rows.nth(0).locator(`[data-sha256="${second.sha256}"]`).first()).toBeAttached();
   await expect(rows.nth(1).locator(`[data-sha256="${first.sha256}"]`).first()).toBeAttached();
-  // v1 named only the repo: its link goes through the project's repo of that name, on GitHub.
   await expect(rows.nth(1).getByTestId("source-link")).toHaveAttribute(
     "href",
     "https://github.com/example-org/agent-skills/commit/0123abc",
@@ -114,7 +105,6 @@ test("downloading a bundle saves exactly the bytes whose SHA-256 the hub recorde
   expect(latestDownload.suggestedFilename()).toBe("team-notes-v2.tar.gz");
   await downloaded(second, await latestDownload.path());
   await expect(latest.getByTestId("download-status-v2")).toHaveText("Trình duyệt đang tải team-notes-v2.tar.gz.");
-  // The page stays; the bytes never went through a script (no fetch of the bucket from the page).
   await expect(page).toHaveURL(new RegExp(`/p/${project}/skills/team-notes$`));
 
   const [olderDownload] = await Promise.all([
@@ -147,7 +137,6 @@ test("the skills pages fit 375 px without sideways scrolling", async ({ page, ad
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow, `${path} scrolls sideways`).toBeLessThanOrEqual(0);
   }
-  // On a phone each version still offers its download.
   await page.goto(`/p/${project}/skills/team-notes`);
   await expect(page.locator("#main").getByTestId("skill-versions").getByTestId("download-v1")).toBeVisible();
 });
@@ -182,7 +171,6 @@ test("a hub admin keeps a shared skill for hub admins on its page, members stop 
   const names = (await call(memberApi.GET("/v1/skills", { params: { query: { scope: "global" } } }))).map((s) => s.name);
   expect(names).not.toContain(name);
 
-  // The admin's list tags it.
   await page.goto("/skills");
   const row = page
     .locator("#main")

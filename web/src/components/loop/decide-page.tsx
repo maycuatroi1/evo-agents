@@ -82,7 +82,6 @@ const GROUP_ICONS: Record<BoardGroup, LucideIcon> = {
   srs: FileText,
 };
 
-/** The baseline a goal waits on, opened in place: the use cases with their proposed states, and the admin's confirmation. */
 function BaselinePreview({ project, goal, admin }: { project: string; goal: string; admin: boolean }) {
   const t = useTranslations("loop.decide");
   const [open, setOpen] = useState(false);
@@ -96,7 +95,6 @@ function BaselinePreview({ project, goal, admin }: { project: string; goal: stri
   );
 }
 
-/** One thing that waits: what, since when, who may decide it, and the page where it is decided. */
 function BoardRow({ project, item, login }: { project: string; item: BoardItem; login: string | null }) {
   const t = useTranslations("loop.decide");
   const kind = useTranslations("loop.boardKind");
@@ -219,14 +217,6 @@ function Board({ project, board, login }: { project: string; board: DecisionBoar
   );
 }
 
-/**
- * A project's Decisions page (/p/{project}/decide), for any member with a grant on it, kept current while it is open:
- * everything that waits for a person, the three gates first (the goals, the canvases, the policy), then the Loop's
- * exceptions and the SRS its chain waits on; each with since when, who may decide it, and a link to the page where it
- * is decided, whose buttons call the object's own route. The proposals of claims read in place, by goal and run, and a
- * writer rejects a group of them with one reason through the canvas's own route. `extra` is what plugins
- * add above the board (the route passes the framed panels of the slot "decide", components/plugins/slot-panels).
- */
 export function DecidePage({ project, initialError, extra }: { project: string; initialError: ApiErrorInfo | null; extra?: ReactNode }) {
   const t = useTranslations("loop.decide");
   const viewer = useLoopViewer(project);

@@ -3,13 +3,8 @@
 import { Identifier } from "@/components/data/identifier";
 import { cn } from "@/lib/utils";
 
-/** How many chips a compact list shows before "+N". */
 const COMPACT_CHIPS = 2;
 
-/**
- * Names in a list of identifier chips: a worker's runtimes, checkouts, projects and labels. `compact`, for table
- * cells, keeps them on one line and sets the empty text at the chips' size.
- */
 export function ChipList({
   items,
   empty,
@@ -18,7 +13,6 @@ export function ChipList({
 }: {
   items: string[];
   empty: string;
-  /** In a table's row: one line, the first two chips and "+N" for the rest, which a tooltip and screen readers name. */
   compact?: boolean;
   label?: string;
 }) {

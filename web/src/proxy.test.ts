@@ -78,7 +78,6 @@ describe("proxy", () => {
     expect(first.headers.get("x-middleware-request-content-security-policy")).toBe(csp);
     expect(second.headers.get("content-security-policy")).not.toBe(csp);
     expect(first.headers.get("strict-transport-security")).toMatch(/^max-age=/);
-    // Images: the web's own, and the GitHub avatars of a chat's people, nothing else.
     expect(/(?:^|; )img-src ([^;]*)/.exec(csp)?.[1]).toBe("'self' data: blob: https://avatars.githubusercontent.com");
   });
 
@@ -142,9 +141,7 @@ describe("proxy", () => {
     const pages = config.matcher[0];
     if (typeof pages === "string") throw new Error("the first matcher is the pages' one");
     const source = new RegExp(`^${pages.source}$`);
-    // The browser fetches /sw.js again to check for an update, signed in or not: the proxy never sees it.
     expect(source.test("/sw.js")).toBe(false);
-    // A page named like it is still a page, and still asks for a session.
     for (const path of ["/sw", "/sw-settings"]) {
       expect(source.test(path), path).toBe(true);
       expect(proxy(request(path)).status, path).toBe(307);

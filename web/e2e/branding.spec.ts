@@ -6,16 +6,6 @@ import { ADMIN_ACCOUNT, uniqueName } from "./support/hub";
 import { clearHubSettings, PNG, setFeatures } from "./support/settings";
 import { toast } from "./support/toast";
 
-/**
- * Criterion a11 of plan hub-agent-plugins in the browser, against the real API: a hub admin brands the hub (a colour
- * under its contrast is held back; the name, the colours, the logo and the favicon reach the sidebar, the page and the
- * sign-in page; a rollback copies an older version back) and turns features off for a project or for the whole hub
- * (the entry leaves the menu, the page and the API answer 404, and turning it back on or rolling back restores them).
- *
- * The branding and the hub's own features show on every page, so this spec runs alone, before every other Chromium
- * spec (the hub-settings project of playwright.config.ts), its tests one after the other, and leaves the hub with
- * nothing set.
- */
 test.skip(isDeployed, "changes the branding and the features of the whole hub");
 test.describe.configure({ mode: "serial" });
 test.beforeAll(clearHubSettings);
@@ -33,7 +23,6 @@ test("a hub admin brands the hub, and the sidebar, the page and the sign-in page
   await expect(main.getByTestId("branding-version")).toHaveText("Not set");
   expect(await brandVariable(page)).toBe("#2f4bd8");
 
-  // A brand colour too pale for links on white is held back, naming the pairs it fails.
   await form.getByTestId("color-light-brand-input").fill("#9aa5ff");
   await expect(form.getByTestId("check-light-linkOnCard")).toHaveAttribute("data-passes", "false");
   await expect(form.getByTestId("check-light-linkOnCard")).toContainText("2.28:1, under 4.5:1");
@@ -55,7 +44,6 @@ test("a hub admin brands the hub, and the sidebar, the page and the sign-in page
   await expect.poll(() => brandVariable(page)).toBe("#0f766e");
   await expect(page).toHaveTitle("Branding | Acme Agents");
 
-  // The logo takes the mark's place; the favicon becomes the page's icon; both are served without a credential.
   await main.getByTestId("branding-logo-file").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: PNG });
   await expect(toast(page, "Logo saved")).toBeVisible();
   const logo = page.getByTestId("brand").getByTestId("hub-logo");
@@ -80,7 +68,6 @@ test("a hub admin brands the hub, and the sidebar, the page and the sign-in page
     await visitor.close();
   }
 
-  // Rolling back to version 1 brings back the name and colours alone: the mark returns in place of the logo.
   const history = main.getByTestId("branding-history");
   await expect(history.getByTestId("branding-history-version")).toHaveCount(3);
   await history.locator('[data-version="1"]').getByTestId("branding-history-rollback").click();
@@ -89,7 +76,6 @@ test("a hub admin brands the hub, and the sidebar, the page and the sign-in page
   await expect(page.getByTestId("brand").getByTestId("hub-logo")).toHaveCount(0);
   await expect(page.getByTestId("brand")).toHaveText("Acme Agents");
 
-  // With nothing set again, the web is its own.
   await clearHubSettings();
   await page.reload();
   await expect(page.getByTestId("brand")).toHaveText("Evo Agent Hub");
@@ -104,7 +90,7 @@ test("a hub admin turns a feature off for a project, and its menu entry, page an
 }) => {
   const project = uniqueName("features");
   await admin.registerProject(project);
-  await admin.grant(project, ADMIN_ACCOUNT.login, "reader", "internal"); // a hub admin reads a project with a grant
+  await admin.grant(project, ADMIN_ACCOUNT.login, "reader", "internal");
   await signInAs(ADMIN_ACCOUNT);
   await page.goto("/admin/features");
   const main = page.locator("#main");
@@ -125,7 +111,6 @@ test("a hub admin turns a feature off for a project, and its menu entry, page an
     `kg is turned off for project ${project} on this hub; a hub admin turns it on in the administration, Features`,
   );
 
-  // Following the hub again brings it back; rolling back to the first version turns it off once more.
   await page.goto("/admin/features");
   await main.getByTestId("features-project-select").selectOption(project);
   await main.getByTestId(`feature-${project}-kg-hub`).click();
@@ -152,7 +137,7 @@ test("a feature turned off for the whole hub leaves every member's menus, and it
   await page.goto(`/p/${project}`);
   await expect(page.getByTestId("nav-plans")).toBeVisible();
   await expect(page.getByTestId("nav-chats")).toHaveCount(0);
-  await expect(page.getByTestId("nav-curator")).toBeAttached(); // the project turns it back on for itself
+  await expect(page.getByTestId("nav-curator")).toBeAttached();
   await page.goto("/chats");
   await expect(page.locator("#main").getByTestId("state-not-found")).toBeVisible();
   const chats = await page.request.get("/v1/chats");
@@ -162,7 +147,6 @@ test("a feature turned off for the whole hub leaves every member's menus, and it
   await setFeatures(null, { unset: ["chats", "curator"] });
   await page.goto(`/p/${project}`);
   await expect(page.getByTestId("nav-chats")).toBeVisible();
-  // Curator and the knowledge graph come back in their folds.
   for (const back of ["nav-curator", "nav-kg"]) await expect(page.getByTestId(back)).toBeAttached();
   expect((await page.request.get("/v1/chats")).status()).toBe(200);
 });

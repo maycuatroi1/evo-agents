@@ -17,10 +17,8 @@ import { FieldError } from "./form-parts";
 import { type AxisDraft, withItem, withoutItem } from "./model";
 import type { AxisOption } from "./options";
 
-/** A list longer than this gets a filter field above it. */
 const FILTER_FROM = 8;
 
-/** The words an option shows: a tool, a runtime or the App's token in the visitor's language, anything else as named. */
 function useOptionText(axis: Axis) {
   const t = useTranslations("agents.form.axis");
   const tTools = useTranslations("agents.tools");
@@ -45,12 +43,6 @@ type ToolKey = keyof typeof TOOL_KEYS;
 const RUNTIME_KEYS = { "claude-code": true, opencode: true, codex: true } as const;
 type RuntimeKey = keyof typeof RUNTIME_KEYS;
 
-/**
- * One axis of the agent's permissions in its form: every value, or only those picked. Picking lists what the hub has
- * for the axis (the options), with a filter once the list is long, and takes a name typed by hand for what the admin
- * cannot see (another member's secret or worker, an MCP server); a name of the wrong shape is refused where it is
- * typed. An allowlist left empty allows nothing on the axis, and says so.
- */
 export function AxisField({
   axis,
   value,
