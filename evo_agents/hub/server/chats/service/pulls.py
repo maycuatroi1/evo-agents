@@ -46,14 +46,9 @@ from evo_agents.hub.server.security import Principal
 log = logging.getLogger(__name__)
 
 
-# The pull request of a chat run's branch
-
-
 async def _pushed_run(
     conn: AsyncConnection, user: Principal, run_id: int, body: ChatPushed
 ) -> tuple[AgentRun, ChatRun, str | None, str | None]:
-    """(the run, the chat run, the repo's origin and default branch) of a push the worker reports; 404 or 422 when it
-    is not the run's."""
     run = await agent_run(conn, user, run_id)
     found = await chat_run(conn, run_id) if run.kind == "chat" else None
     if found is None:
@@ -67,9 +62,6 @@ async def _pushed_run(
 
 
 async def pushed(engine: AsyncEngine, app, user: Principal, run_id: int, body: ChatPushed) -> ChatPull:
-    """The worker pushed the chat run's branch of a repo: its draft pull request into the branch it was made from
-    (``draft_pulls.open_for``) with the workers' GitHub App ``app`` (None: none), kept on the run and linked in the
-    thread; none for a branch with nothing to merge."""
     async with engine.begin() as conn:
         run, found, origin, default = await _pushed_run(conn, user, run_id, body)
         # the session's title: its first run's, which the branch names
@@ -116,11 +108,7 @@ async def pushed(engine: AsyncEngine, app, user: Principal, run_id: int, body: C
     return ChatPull(repo=body.repo, branch=body.branch, url=url, number=number, opened=opened, message_id=message_id)
 
 
-# The repos a chat run's agent opens
-
-
 async def _refuse_checkout(conn: AsyncConnection, run: AgentRun, worker, name: str) -> None:
-    """409 when the worker has no checkout of repo ``name`` of the run's project and cannot clone it."""
     project = run.profile.project
     if f"{project}/{name}" in (worker.checkouts or {}):
         return
@@ -136,8 +124,6 @@ async def _refuse_checkout(conn: AsyncConnection, run: AgentRun, worker, name: s
 
 
 async def open_repo(engine: AsyncEngine, user: Principal, run_id: int, body: ChatRepoIn) -> ChatRepo:
-    """The worker opened repo ``repo`` of the project in the chat run, as its agent asked: the hub adds it to the run's
-    repos on the run's branch (see the module's docstring)."""
     async with UnitOfWork(engine) as conn:
         run = await agent_run(conn, user, run_id)
         if run.kind != "chat":

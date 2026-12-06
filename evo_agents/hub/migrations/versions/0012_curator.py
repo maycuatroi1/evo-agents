@@ -44,7 +44,6 @@ def _stamp(name: str) -> sa.Column:
 
 
 def _together(first: str, second: str):
-    """Both columns set, or neither."""
     return col(first).is_(None) == col(second).is_(None)
 
 

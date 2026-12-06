@@ -94,7 +94,7 @@ def _cycles(metadata: MetaData) -> Table:
         Column("decision_id", BigInteger),  # what its last stop asked the owner, on its last run
         Column("triage_chat_id", BigInteger),  # the thread its last stop opened in the project's triage chat
         Column("triage_root_id", BigInteger),
-        Column("retries", JSONB, nullable=False, server_default="{}"),  # release_ci.RETRY_KINDS: retries made (0284)
+        Column("retries", JSONB, nullable=False, server_default="{}"),  # release_ci.RETRY_KINDS: retries made
         ForeignKeyConstraint(
             ["decision_id"], ["decisions.id"], ondelete="SET NULL", name="release_cycles_decision_id_fkey"
         ),
@@ -245,8 +245,6 @@ def _checks(metadata: MetaData) -> Table:
 def release_tables(
     metadata: MetaData, runs: Table, active: tuple[str, ...]
 ) -> tuple[Table, Table, Table, Table, Table]:
-    """The five tables of the daily release on ``metadata``, and ``runs_active_release_key`` on ``runs``, whose
-    ``active`` states hold one release run of a project at a time."""
     Index(
         "runs_active_release_key",
         runs.c.project_id,

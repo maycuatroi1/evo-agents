@@ -76,8 +76,6 @@ worker_router = APIRouter(prefix="/v1/worker", tags=["worker protocol"])
 
 
 class Session:
-    """One browser on one run's terminal, and the worker's end once it connects."""
-
     def __init__(self, terminals: Terminals, *, run_id: int, browser: WebSocket, user: Principal):
         self.terminals = terminals
         self.run_id = run_id
@@ -103,7 +101,6 @@ class Session:
         self.active = asyncio.get_running_loop().time()
 
     async def send(self, websocket: WebSocket, data: bytes) -> bool:
-        """Send a frame to one end; False when that end is gone."""
         async with self._locks.setdefault(id(websocket), asyncio.Lock()):
             try:
                 await websocket.send_bytes(data)
@@ -116,7 +113,6 @@ class Session:
         return True
 
     async def attach(self, websocket: WebSocket) -> None:
-        """The worker's end connected: send it the browser's size, then let frames pass."""
         self.worker = websocket
         sent = None
         while self.size is not None and self.size != sent and not self.ended.is_set():
@@ -128,8 +124,6 @@ class Session:
         self.touch()
 
     async def end(self, reason: str, how: str, *, browser_code: int = 1000, worker_code: int = 1000) -> None:
-        """End the session once: audit it, then close both ends. A later call waits until the first is done, so no
-        handler returns while its socket is still being closed."""
         if self.ended.is_set():
             await self.closed.wait()
             return
@@ -178,13 +172,10 @@ class Session:
 
 
 class Terminals:
-    """The terminal sessions of this api process, at most one per run."""
-
     def __init__(self):
         self._sessions: dict[int, Session] = {}
 
     def waiting(self, run_id: int) -> bool:
-        """Whether a browser waits for the worker's end of run ``run_id``: the heartbeat's terminal_open."""
         session = self._sessions.get(run_id)
         return session is not None and session.worker is None and not session.ended.is_set()
 
@@ -207,11 +198,7 @@ class Terminals:
             await session.end("the hub is shutting down", "shutdown", browser_code=1001, worker_code=1001)
 
 
-# The browser's end
-
-
 async def _hello(websocket: WebSocket) -> dict | None:
-    """The browser's first message as a dict, or None when the browser left first."""
     try:
         message = await asyncio.wait_for(websocket.receive(), HELLO_SECONDS)
     except TimeoutError:
@@ -232,7 +219,6 @@ async def _hello(websocket: WebSocket) -> dict | None:
 
 
 async def _open(websocket: WebSocket, project: str, run_id: int) -> Session | None:
-    """Check the browser's request and open its session; Refusal when it may not, None when it left first."""
     app = websocket.app
     config = app.state.config
     if config.web_login_missing():
@@ -279,7 +265,6 @@ async def _open(websocket: WebSocket, project: str, run_id: int) -> Session | No
 
 
 async def _from_browser(session: Session) -> None:
-    """Relay the browser's frames to the worker until the session ends."""
     websocket = session.browser
     while not session.ended.is_set():
         try:
@@ -315,7 +300,6 @@ async def _from_browser(session: Session) -> None:
 
 
 async def _watch(session: Session) -> None:
-    """End the session once it was idle for IDLE_SECONDS, or open for MAX_SECONDS."""
     loop = asyncio.get_running_loop()
     while not session.ended.is_set():
         now = loop.time()
@@ -356,11 +340,7 @@ async def browser_terminal(websocket: WebSocket, project: ProjectName, run_id: R
         await session.end("the browser closed the terminal", "browser")
 
 
-# The worker's end
-
-
 async def _attach(websocket: WebSocket, run_id: int) -> Session:
-    """Check the worker's request and join it to the browser waiting on the run; Refusal when it may not."""
     given = websocket.headers.get(PROTOCOL_HEADER)
     if given is None or given.strip() != PROTOCOL_VERSION:
         raise Refusal(
@@ -395,7 +375,6 @@ async def _attach(websocket: WebSocket, run_id: int) -> Session:
 
 
 async def _from_worker(session: Session, websocket: WebSocket) -> None:
-    """Relay the worker's frames to the browser until the session ends."""
     while not session.ended.is_set():
         try:
             message = await websocket.receive()

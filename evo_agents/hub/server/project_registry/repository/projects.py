@@ -16,13 +16,11 @@ from evo_agents.hub.tables import core as tables
 
 
 def with_grant(user_id):
-    """Projects left joined to the grant ``user_id`` holds on each, if any."""
     projects, grants = tables.projects, tables.grants
     return projects.outerjoin(grants, and_(grants.c.project_id == projects.c.id, grants.c.user_id == user_id))
 
 
 def sinks_of(project_id) -> ScalarSelect:
-    """The sinks of project ``project_id`` as one JSONB array of {id, kind, clearance}, by id; [] without one."""
     ps = tables.project_sinks
     sink = func.jsonb_build_object("id", ps.c.sink_id, "kind", ps.c.kind, "clearance", ps.c.clearance)
     listed = func.jsonb_agg(aggregate_order_by(sink, ps.c.sink_id), type_=JSONB)
@@ -49,13 +47,10 @@ _ACCESS = (
 
 
 async def access_row(conn: AsyncConnection, user_id: int | None, name: str):
-    """(id, levels, locations, default_label, role, max_level, sinks) of project ``name`` with the grant user
-    ``user_id`` holds on it, or None when it is not registered."""
     return (await conn.execute(_ACCESS, {"user_id": user_id, "name": name})).first()
 
 
 async def held(conn: AsyncConnection, project_id: int) -> dict:
-    """What the hub holds for project ``project_id``, in the form ``service.projects.desired`` gives it."""
     projects, project_sinks, project_repos = tables.projects, tables.project_sinks, tables.project_repos
     project = (
         await conn.execute(
@@ -90,7 +85,6 @@ async def held(conn: AsyncConnection, project_id: int) -> dict:
 
 
 async def write_children(conn: AsyncConnection, project_id: int, desired: dict) -> None:
-    """Replace the sinks and repos of project ``project_id`` with the ones of ``desired``."""
     project_sinks, project_repos = tables.project_sinks, tables.project_repos
     await conn.execute(delete(project_sinks).where(project_sinks.c.project_id == project_id))
     await conn.execute(delete(project_repos).where(project_repos.c.project_id == project_id))
@@ -109,7 +103,6 @@ async def write_children(conn: AsyncConnection, project_id: int, desired: dict) 
 
 
 async def stranded_grants(conn: AsyncConnection, project_id: int, levels: list[str]) -> Sequence[Row]:
-    """(login, max_level) of the grants on project ``project_id`` that reach a level not in ``levels``, by login."""
     grants, users = tables.grants, tables.users
     found = await conn.execute(
         select(users.c.login, grants.c.max_level)
@@ -121,9 +114,6 @@ async def stranded_grants(conn: AsyncConnection, project_id: int, levels: list[s
 
 
 def visible(user_id: int, admin: bool, run_project: str | None, name: str | None, archived: bool):
-    """The projects user ``user_id`` holds a grant on (every one for a hub ``admin``), only ``name`` when given, and
-    only ``run_project`` for the agent of a run, the archived ones only with ``archived``; with the user's grant, by
-    name."""
     projects, grants, archiver = tables.projects, tables.grants, tables.users.alias("archiver")
     query = select(
         projects.c.id,
@@ -162,12 +152,10 @@ async def visible_rows(
     page: Page,
     archived: bool,
 ):
-    """The rows of ``visible`` on ``page``."""
     return await page.rows(conn, visible(user_id, admin, run_project, name, archived))
 
 
 async def sinks_of_projects(conn: AsyncConnection, ids: list[int]):
-    """(project_id, sink_id, kind, clearance) of the sinks of the projects ``ids``, by sink id."""
     project_sinks = tables.project_sinks
     return await conn.execute(
         select(project_sinks.c.project_id, project_sinks.c.sink_id, project_sinks.c.kind, project_sinks.c.clearance)
@@ -177,7 +165,6 @@ async def sinks_of_projects(conn: AsyncConnection, ids: list[int]):
 
 
 async def repos_of_projects(conn: AsyncConnection, ids: list[int]):
-    """(project_id, name, origin, default_branch, path) of the repos of the projects ``ids``, by name."""
     project_repos = tables.project_repos
     return await conn.execute(
         select(
@@ -193,15 +180,12 @@ async def repos_of_projects(conn: AsyncConnection, ids: list[int]):
 
 
 async def locked_id(conn: AsyncConnection, name: str, *, one: bool = False) -> int | None:
-    """The id of project ``name``, its row locked until the transaction ends; None when it is not registered, or
-    NoResultFound with ``one``."""
     projects = tables.projects
     found = await conn.execute(select(projects.c.id).where(projects.c.name == name).with_for_update())
     return found.scalar_one() if one else found.scalar()
 
 
 async def insert_project(conn: AsyncConnection, name: str, created_by: int, fields: dict) -> int | None:
-    """Insert project ``name``; its id, or None when another request registered it a moment ago."""
     projects = tables.projects
     inserted = await conn.execute(
         pg_insert(projects)
@@ -213,7 +197,6 @@ async def insert_project(conn: AsyncConnection, name: str, created_by: int, fiel
 
 
 async def grant_role(conn: AsyncConnection, user_id: int, project_id: int) -> str | None:
-    """The role of the grant user ``user_id`` holds on project ``project_id``, or None."""
     grants = tables.grants
     return (
         await conn.execute(select(grants.c.role).where(grants.c.user_id == user_id, grants.c.project_id == project_id))

@@ -55,8 +55,6 @@ def _project_of(part) -> str | None:
 
 
 def message_label(label, chat_id: int, project: str, ladders: dict[str, LabelProject]) -> dict | None:
-    """The label in the graph of ``project`` of a message of chat ``chat_id`` labelled ``label`` (see the module), by
-    names; None when the message stays out of that graph. ``ladders`` holds the projects the label names."""
     own, audience = None, {f"chat:{chat_id}"}
     for part in label if isinstance(label, list) else [None]:
         name = _project_of(part)
@@ -78,8 +76,6 @@ def _rank(names: list[str], name) -> int:
 
 
 def join(labels: list[dict], project: LabelProject) -> dict:
-    """The join of message labels ``labels`` (by names) on the ladder of ``project``: the highest level and location,
-    integrity U unless every one is T, and the union of their audiences."""
     level = max((label.get("level") for label in labels), key=lambda name: _rank(project.levels, name))
     found = {"level": level, "integrity": "T" if all(label.get("integrity") == "T" for label in labels) else "U"}
     located = [label["location"] for label in labels if label.get("location") is not None]
@@ -100,7 +96,6 @@ def _author(row) -> tuple[str, str]:
 
 
 def message_item(source: str, row, label: dict) -> dict:
-    """The kg/1 item of the message of ``row`` (of ``messages_of``), labelled ``label`` (see the module)."""
     kind, author = _author(row)
     root = row.thread_root_id or row.id
     props = {
@@ -128,8 +123,6 @@ def message_item(source: str, row, label: dict) -> dict:
 
 
 def _group_item(source: str, kind: str, key: str, title: str, props: dict, members: list[tuple], rules) -> dict:
-    """The item of a thread or a chat whose messages in the graph are ``members``, (row, label) pairs: the join of
-    their labels on the ladder of ``rules``, the project, and the time of the newest."""
     return {
         "id": f"{source}:{kind}:{key}",
         "kind": kind,
@@ -141,8 +134,6 @@ def _group_item(source: str, kind: str, key: str, title: str, props: dict, membe
 
 
 async def read(conn: AsyncConnection, plugin: str, source: str, project_id: int, project: str) -> dict:
-    """The answer of the source ``source`` of plugin ``plugin`` for ``project`` (see the module): empty while the
-    project does not enable the plugin and grant it ``chats:read``."""
     empty = {"items": [], "identifiers": []}
     enabled = await enabled_in(conn, plugin, project_id)
     if enabled is None or READS not in effective_grant(enabled):

@@ -25,7 +25,6 @@ from evo_agents.hub.server.security import Principal
 
 
 def made_at(backup: BackupIn) -> tuple[datetime, bool]:
-    """When the backup was made, and whether it is fresh; 422 without a time zone or in the future."""
     now = datetime.now(UTC)
     made = backup.made_at or now
     if made.tzinfo is None:
@@ -38,7 +37,6 @@ def made_at(backup: BackupIn) -> tuple[datetime, bool]:
 async def record_backup(
     conn: AsyncConnection, user: Principal, run_id: int, backup: BackupIn, made_at: datetime
 ) -> int:
-    """Write the run event and the audit row of the backup; the event's seq."""
     body: dict = {"target": backup.target, "location": backup.location, "made_at": made_at.isoformat()}
     if backup.restore:
         body["restore"] = backup.restore
@@ -50,8 +48,6 @@ async def record_backup(
 
 
 async def _answered(conn: AsyncConnection, run_id: int, act: AutonomyActIn) -> tuple[bool, str | None]:
-    """Whether the decision the act names is the run's, of the class, answered, and holds for the act's head and
-    scope; and why not when its approval was given for another."""
     if act.decision_id is None:
         return False, None
     found = await store.decision(conn, act.decision_id, run_id, CLASS_CATEGORIES.get(act.klass, ()))
@@ -62,8 +58,6 @@ async def _answered(conn: AsyncConnection, run_id: int, act: AutonomyActIn) -> t
 
 
 async def act(conn: AsyncConnection, run_id: int, act: AutonomyActIn) -> AutonomyActOut:
-    """The mode of the act's class now and whether its decision is answered, written to the ledger; the principal
-    told when the mode is notify."""
     answered, stale = await _answered(conn, run_id, act)
     found = await run_autonomy.recheck(conn, run_id)
     if found is None:
@@ -78,18 +72,13 @@ async def act(conn: AsyncConnection, run_id: int, act: AutonomyActIn) -> Autonom
     return AutonomyActOut(mode=mode, told=mode == NOTIFY, answered=answered, stale=stale)  # pyright: ignore[reportArgumentType]
 
 
-# The routes, each in a transaction of its own that first checks the caller's worker claimed the run
-
-
 async def write_backup(engine: AsyncEngine, user: Principal, run_id: int, backup: BackupIn, made_at: datetime) -> int:
-    """``record_backup`` of the run the caller's worker claimed, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         await claimed_run(conn, user, run_id)
         return await record_backup(conn, user, run_id, backup, made_at)
 
 
 async def claimed_act(engine: AsyncEngine, user: Principal, run_id: int, act_in: AutonomyActIn) -> AutonomyActOut:
-    """``act`` of the run the caller's worker claimed, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         await claimed_run(conn, user, run_id)
         return await act(conn, run_id, act_in)

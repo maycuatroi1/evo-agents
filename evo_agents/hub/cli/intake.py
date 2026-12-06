@@ -86,8 +86,6 @@ PROPOSAL_ID = Arg("id", type=int, metavar="ID", help="the proposal's id")
 
 
 class Intakes(ProjectResource):
-    """The intakes of a project: /v1/projects/{p}/intakes and the routes below it (Gateway)."""
-
     collection = "intakes"
 
     def start(self, body: dict) -> dict:
@@ -104,8 +102,6 @@ class Intakes(ProjectResource):
 
 
 class Proposals(FeatureResource):
-    """The proposals of the core plugin builder in a project: /v1/x/builder/{p}/proposals (Gateway)."""
-
     feature = "builder"
     collection = "proposals"
 
@@ -119,11 +115,7 @@ class Proposals(FeatureResource):
         return self.call("POST", id_, "answer", body={"answer": answer})
 
 
-# Intakes
-
-
 def source_of(text: str) -> dict:
-    """A source as ``KIND:LABEL[:NAME]`` gives it; UsageError naming what is wrong."""
     kind, _, rest = text.partition(":")
     label, _, name = rest.partition(":")
     if kind not in intakes.SOURCE_KINDS or label not in intakes.SOURCE_LABELS:
@@ -135,7 +127,6 @@ def source_of(text: str) -> dict:
 
 
 def outcome_lines(outcome: dict) -> list[str]:
-    """What the hub made of an intake's result: its proposals, its tasks and its questions."""
     lines = []
     for proposal in outcome["proposals"]:
         what = "new problem" if proposal["kind"] == "new_problem" else "evidence for"
@@ -260,11 +251,7 @@ class IntakeList(HubCommand):
         return Result(found, Table(header, rows, empty))
 
 
-# The proposals an intake made
-
-
 def makes(proposal: dict) -> str:
-    """What a proposal of a problem or an opportunity makes: a new one, lines of evidence of one, or a change of one."""
     code = proposal["target"].get(proposal["kind"], "?")
     change = proposal["change"]
     if proposal["base_version"] == 0:
@@ -336,8 +323,6 @@ class ProposalShow(HubCommand):
 
 
 class ProposalAnswer(HubCommand):
-    """``proposal approve|reject ID``: one class, a subclass for each answer."""
-
     answer: ClassVar[str]
     arguments = (PROPOSAL_ID, PROJECT)
     output = PROPOSAL

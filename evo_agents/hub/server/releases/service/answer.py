@@ -63,8 +63,6 @@ async def _pause(conn: AsyncConnection, found, user: Principal) -> str:
 
 
 async def answer_stop(conn: AsyncConnection, user: Principal, decision_id: int, option: str) -> str:
-    """Do what ``option`` of decision ``decision_id`` says for the cycle that asked it (see the module), in the
-    caller's transaction; what the hub did, in words."""
     locked = await cycles_repo.asked_by(conn, decision_id)
     if locked is None or locked.state != "stopped":
         state = locked.state if locked else "gone"

@@ -47,7 +47,6 @@ col = sa.column
 
 
 def _probe_check(sources, origin) -> None:
-    """The check of curator_probes as 0130 wrote it, its source one of ``sources`` and ``origin`` what it names."""
     op.drop_constraint(PROBE_CHECK, "curator_probes", type_="check")
     op.create_check_constraint(
         PROBE_CHECK,

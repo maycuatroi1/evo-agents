@@ -42,7 +42,6 @@ SECRET_COLUMNS = ("NAME", "KIND", "TARGET", "PROJECTS", "WORKERS", "EXPIRES (UTC
 
 
 def pool_arg(runs: str = "get") -> Arg:
-    """``--pool NAME``, repeatable; ``runs`` is the verb of the help ("get" or "take")."""
     return Arg(
         "--pool",
         action="append",
@@ -53,20 +52,16 @@ def pool_arg(runs: str = "get") -> Arg:
 
 
 def where_text(item: dict) -> str:
-    """Where ``item``, a secret or an account of the API, is bound: on worker a, b, on pool ci, or on any worker of yours."""
     if item.get("pools"):
         return "on pool " + ", ".join(item["pools"])
     return "on " + (", ".join(item["workers"]) if item["workers"] else "any worker of yours")
 
 
 def where_cell(item: dict) -> str:
-    """The WORKERS cell of a listing: the workers, pool <name> for each pool, or any."""
     return ", ".join([*item["workers"], *(f"pool {name}" for name in item.get("pools") or ())]) or "any"
 
 
 def bound_to(args, existing: dict | None) -> dict:
-    """The workers and pools of a login's body: those given, else the account's when it is one already. ``str`` of
-    the ValueError raised for both says why."""
     if args.worker and args.pool:
         raise ValueError(BOTH)
     if args.worker is not None or args.pool is not None:
@@ -76,11 +71,7 @@ def bound_to(args, existing: dict | None) -> dict:
     return {"workers": existing["workers"], "pools": existing.get("pools") or []}
 
 
-# A secret as `hub secret list` shows it
-
-
 def target_text(secret: dict) -> str:
-    """What the secret answers for: its variable (and the environment it is labelled for), or its URL prefix."""
     if secret["kind"] == "env":
         labelled = f" ({secret['environment']})" if secret.get("environment") else ""
         return (secret["env_var"] or "-") + labelled
@@ -90,7 +81,6 @@ def target_text(secret: dict) -> str:
 
 
 def secret_row(secret: dict) -> tuple:
-    """The row of ``secret``, as the API gives it, under SECRET_COLUMNS."""
     return (
         secret["name"],
         secret["kind"],
@@ -102,18 +92,13 @@ def secret_row(secret: dict) -> tuple:
     )
 
 
-# `hub secret bind`
-
-
 def rebinding(args) -> dict:
-    """The body of PATCH /v1/secrets/{name}: the workers or the pools given, or no worker for ``--anywhere``."""
     if args.pool:
         return {"pools": args.pool}
     return {"workers": args.worker or []}
 
 
 def check_secret_name(name: str) -> None:
-    """UsageError for what cannot be the name of a secret, said as ``secret bind`` and ``hub account`` say it."""
     if not SECRET_NAME.fullmatch(name):
         raise UsageError(f"{name!r} is not a secret's name")
 

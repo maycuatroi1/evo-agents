@@ -52,14 +52,11 @@ cache.watch(
 
 
 def _projects():
-    """The ids of the projects that enable the plugin while it is installed and on."""
     on = enabled_query().where(tables.plugins.c.name == PLUGIN).subquery()
     return select(on.c.project_id)
 
 
 async def policy(conn: AsyncConnection) -> Policy:
-    """The policy of the hub now: every term of the projects that enable the plugin, hashed, their targets, and the
-    handle of every agent of the hub, hashed."""
     t, g = tables.guard_terms, tables.guard_targets
     terms = (await conn.execute(select(t.c.term).where(t.c.project_id.in_(_projects())))).scalars()
     targets = (await conn.execute(select(g.c.pattern, g.c.language).where(g.c.project_id.in_(_projects())))).all()
@@ -78,7 +75,6 @@ async def policy(conn: AsyncConnection) -> Policy:
 
 
 async def cached_policy(conn: AsyncConnection, store: cache.Cache | None) -> Policy:
-    """``policy``, through ``store`` when there is one."""
     if store is None:
         return await policy(conn)
 
@@ -96,13 +92,10 @@ async def cached_policy(conn: AsyncConnection, store: cache.Cache | None) -> Pol
 
 
 def digest_of(found: Policy) -> str:
-    """The digest a worker compares with the policy it holds; empty for a policy that guards nothing."""
     return found.digest() if found.applies() else ""
 
 
 def scrub(found: Policy | None, repo: str, *texts: str) -> list[str]:
-    """``texts`` with each private name replaced by MASK when ``repo`` (a URL or ``host/owner/repo``) is guarded;
-    as they are otherwise."""
     if found is None or not found.guards(repo):
         return list(texts)
     language = found.language(repo)

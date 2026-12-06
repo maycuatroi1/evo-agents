@@ -109,9 +109,6 @@ Check = Callable[[Any], str | None]
 
 @dataclass(frozen=True)
 class Key:
-    """One key of the policy: its dotted name within its section (or within a repo), its default, its check, and
-    what it means."""
-
     name: str
     default: Any
     check: Check
@@ -120,17 +117,12 @@ class Key:
 
 @dataclass(frozen=True)
 class RepoFacts:
-    """What the hub knows of a repo of the project: where it lives and its default branch."""
-
     origin: str | None = None
     default_branch: str | None = None
 
     @property
     def on_github(self) -> bool:
         return self.origin is not None and urlsplit(normalize_origin(self.origin)).hostname == GITHUB_HOST
-
-
-# Checks
 
 
 def _one_of(*options: str) -> Check:
@@ -200,7 +192,6 @@ def _globs(value) -> str | None:
 
 
 def _model(value) -> str | None:
-    """A runtime's own model (``haiku``) or a gateway model, ``<prefix>/<model>``."""
     why = _line(200)(value)
     if why is None and "/" in value and not GATEWAY_MODEL.fullmatch(value):
         return "a runtime's model such as sonnet, or a gateway model as <prefix>/<model>"
@@ -225,8 +216,6 @@ def _logins(value) -> str | None:
     )
     return None if right else f"a list of at most {MAX_BACKUP_ANSWERERS} distinct logins"
 
-
-# The keys
 
 LOOP_KEYS = (  # plan loop-engine: the Loop of the project, off by default; no estimate and no budget
     Key("loop.enabled", False, _flag, "true: the project's Loop makes work items and hands out their runs"),
@@ -406,7 +395,6 @@ MERGE_CHECK = "merge_check"
 
 
 def _tree(keys) -> dict:
-    """The keys as nested objects of their dotted names, a Key at each leaf."""
     tree: dict = {}
     for key in keys:
         *groups, last = key.name.split(".")
@@ -422,11 +410,7 @@ REPO_TREE = _tree(REPO_KEYS)
 SECTIONS = (REPOS, *TREE)
 
 
-# Checking a body
-
-
 def shown(value) -> str:
-    """``value`` as JSON writes it: a problem names ``false`` where YAML read ``off`` as a boolean."""
     try:
         text = json.dumps(value, ensure_ascii=False)
     except (TypeError, ValueError):
@@ -481,7 +465,6 @@ def _repo_problems(value, repos: Mapping[str, RepoFacts]) -> list[str]:
 
 
 def problems(body, repos: Mapping[str, RepoFacts]) -> list[str]:
-    """Each thing wrong with ``body`` as a policy of a project whose repos are ``repos``; empty when it is right."""
     if not isinstance(body, dict):
         return [f"the policy is an object of sections ({', '.join(SECTIONS)}), not {shown(body)}"]
     try:
@@ -493,9 +476,6 @@ def problems(body, repos: Mapping[str, RepoFacts]) -> list[str]:
     found = _repo_problems(body[REPOS], repos) if REPOS in body else []
     rest = {name: value for name, value in body.items() if name != REPOS}
     return found + _walk("", rest, TREE, SECTIONS)
-
-
-# Reading a body: every key at its value or its default
 
 
 def _read(tree, dotted: str, key: Key):
@@ -515,8 +495,6 @@ def _put(tree: dict, dotted: str, value) -> None:
 
 
 def repo_policy(body: Mapping | None, name: str, facts: RepoFacts | None = None) -> dict:
-    """Every key of repo ``name`` as ``body`` sets it, else at its default; the target branch defaults to the repo's
-    default branch on the hub (``facts``)."""
     named = (body or {}).get(REPOS)
     own = named.get(name) if isinstance(named, dict) else None
     own = own if isinstance(own, dict) else {}
@@ -530,8 +508,6 @@ def repo_policy(body: Mapping | None, name: str, facts: RepoFacts | None = None)
 
 
 def effective(body: Mapping | None, repos: Mapping[str, RepoFacts]) -> dict:
-    """The policy ``body`` makes, every key at its value or its default: each repo of the project, and each repo the
-    body names that the project no longer lists."""
     body = body or {}
     named = body.get(REPOS) if isinstance(body.get(REPOS), dict) else {}
     result: dict = {REPOS: {name: repo_policy(body, name, repos.get(name)) for name in sorted(set(repos) | set(named))}}
@@ -540,11 +516,7 @@ def effective(body: Mapping | None, repos: Mapping[str, RepoFacts]) -> dict:
     return result
 
 
-# Naming keys outside a body
-
-
 def flat(tree: Mapping, prefix: str = "") -> dict[str, Any]:
-    """The leaves of ``tree`` by dotted path, in the order the tree holds them."""
     leaves: dict[str, Any] = {}
     for name, value in tree.items():
         path = f"{prefix}.{name}" if prefix else str(name)
@@ -556,14 +528,12 @@ def flat(tree: Mapping, prefix: str = "") -> dict[str, Any]:
 
 
 def changes(before: Mapping, after: Mapping) -> list[tuple[str, Any, Any]]:
-    """(key, value before, value after) of each key whose value differs between two effective policies."""
     old, new = flat(before), flat(after)
     names = list(new) + [name for name in old if name not in new]
     return [(name, old.get(name), new.get(name)) for name in names if old.get(name) != new.get(name)]
 
 
 def key_path(name: str) -> tuple[str, ...] | None:
-    """The path within a body of the key dotted ``name`` names; None when the policy has no such key."""
     if any(key.name == name for key in KEYS):
         return tuple(name.split("."))
     rest = name.removeprefix(f"{REPOS}.")
@@ -577,7 +547,6 @@ def key_path(name: str) -> tuple[str, ...] | None:
 
 
 def _pruned(tree: dict) -> dict:
-    """``tree`` without the objects left empty."""
     kept = {}
     for name, value in tree.items():
         if isinstance(value, dict):
@@ -589,8 +558,6 @@ def _pruned(tree: dict) -> dict:
 
 
 def with_changes(body: Mapping, sets: Mapping[str, Any], unset) -> tuple[dict, list[str]]:
-    """``body`` with the keys of ``sets`` (dotted name -> value) set and those of ``unset`` cleared, objects left
-    empty dropped, and each dotted name the policy does not have; the body is unchanged when there is one."""
     unknown = [name for name in (*sets, *unset) if key_path(name) is None]
     if unknown:
         return dict(body), [f"{name}: the policy has no such key" for name in unknown]

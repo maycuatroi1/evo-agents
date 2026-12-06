@@ -14,7 +14,6 @@ PUBLISHERS_OUTPUT = returns_array(*PUBLISHER_KEYS, schema="PluginPublisher")
 
 
 def publisher_rows(item: dict) -> list[tuple]:
-    """One publisher's signers: the operator's first, then those hub admins trusted."""
     kind = "core" if item["core"] else "isolated"
     rows = []
     if item["operator"]:

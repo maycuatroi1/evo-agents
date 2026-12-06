@@ -93,7 +93,6 @@ router = APIRouter(tags=["plugins"], responses={401: {"model": ErrorBody}, **REF
 
 
 async def _answer(request: Request, work):
-    """``work(conn)`` in one transaction; a refusal as the hub's error body, nothing written."""
     try:
         async with UnitOfWork(request.app.state.engine) as conn:
             return await work(conn)
@@ -102,9 +101,6 @@ async def _answer(request: Request, work):
         return error_response(request, exc.status, exc.message, detail=detail)
     except IntegrityError:
         return error_response(request, 409, RACE)
-
-
-# Reading
 
 
 @router.get("/{project}/documents", response_model=list[SrsDocumentSummary])
@@ -222,9 +218,6 @@ async def export_version(
         return await reading.export_version(conn, user, project, slug, version, anchors, sink)
 
     return await _answer(request, work)
-
-
-# Writing
 
 
 @router.post("/{project}/import", response_model=SrsImportResult)
@@ -377,8 +370,6 @@ async def withdraw_version(
 
 
 async def _archived(request: Request, project: str, slug: str, user: Principal, sink: str | None, archived: bool):
-    """Archive document ``slug`` of ``project`` or unarchive it, queue a build of the knowledge graph, which leaves
-    archived documents out, and answer the document."""
 
     async def work(conn):
         return await writing.archive(conn, request.app.state.jobs, user, project, slug, sink, archived)
@@ -398,9 +389,6 @@ async def archive_document(request: Request, project: ProjectName, slug: Slug, u
 async def unarchive_document(request: Request, project: ProjectName, slug: Slug, user: CurrentUser, sink: Sink = None):
     """Open an archived document again, as an admin of the project. 409 when it is not archived."""
     return await _archived(request, project, slug, user, sink, False)
-
-
-# Comments
 
 
 @router.get("/{project}/documents/{slug}/comments", response_model=list[SrsComment])
@@ -473,9 +461,6 @@ async def reopen_comment(
     return await _resolved(request, project, slug, comment_id, user, sink, reopen=True)
 
 
-# Findings
-
-
 @router.get("/{project}/documents/{slug}/findings", response_model=list[SrsFinding])
 async def list_findings(
     request: Request,
@@ -532,9 +517,6 @@ async def waive_finding(
         return await writing.waive_finding(conn, user, project, slug, finding_id, body, sink)
 
     return await _answer(request, work)
-
-
-# Acceptance criteria of use cases
 
 
 @router.get("/{project}/documents/{slug}/acceptance", response_model=list[SrsUseCaseAcceptance])

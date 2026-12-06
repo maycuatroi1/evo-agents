@@ -73,7 +73,6 @@ def _run_values(read: Read) -> dict:
 
 
 def passed(read: Read, row: Landing) -> bool:
-    """Whether ``read`` is a run of the workflow that completed with success, past the attempt the hub ran again."""
     run = read.run
     if run is None or not run.completed or run.conclusion != "success":
         return False
@@ -81,7 +80,6 @@ def passed(read: Read, row: Landing) -> bool:
 
 
 def overdue(row: Landing, read: Read, now: datetime) -> str | None:
-    """Why the CI of ``row``'s branch is overdue now, or None."""
     since = row.ci_since or now
     run = read.run
     if run is None:
@@ -102,7 +100,6 @@ def overdue(row: Landing, read: Read, now: datetime) -> str | None:
 
 
 async def _stop(engine: AsyncEngine, row: Landing, reason: str, cause: str, **values) -> str:
-    """Keep ``values`` on ``row`` and stop its cycle of ``cause``, while it is open; stopped, or waiting."""
     async with engine.begin() as conn:
         if await cycles_repo.lock_state(conn, row.cycle_id) != "open":
             return "waiting"
@@ -114,7 +111,6 @@ async def _stop(engine: AsyncEngine, row: Landing, reason: str, cause: str, **va
 
 
 async def _no_actions(engine: AsyncEngine, row: Landing, problem: str) -> str:
-    """Stop the cycle of ``row``: the installation grants no actions write, so the hub cannot dispatch its CI."""
     async with engine.begin() as conn:
         if await cycles_repo.lock_state(conn, row.cycle_id) == "open":
             await notify_release(
@@ -131,8 +127,6 @@ async def _no_actions(engine: AsyncEngine, row: Landing, problem: str) -> str:
 
 
 async def _dispatch(engine: AsyncEngine, app: GitHubApp, where: tuple[str, str], row: Landing) -> str:
-    """Dispatch the pre-tag workflow on ``row``'s branch and begin to follow it; GitHubUnavailable goes up, a try of
-    the landing."""
     try:
         await dispatch(app, *where, row.pretag_workflow or "", row.branch)
     except NoActions as exc:
@@ -163,8 +157,6 @@ async def _dispatch(engine: AsyncEngine, app: GitHubApp, where: tuple[str, str],
 
 
 async def _rerun(engine: AsyncEngine, app: GitHubApp, where: tuple[str, str], row: Landing, read: Read) -> str | None:
-    """Run the failed jobs of the branch's run again, for a failure of the infrastructure alone; None when GitHub
-    refused, and the failure goes on as any other."""
     run = read.run
     assert run is not None
     try:
@@ -191,8 +183,6 @@ async def _rerun(engine: AsyncEngine, app: GitHubApp, where: tuple[str, str], ro
 
 
 async def _fix(engine: AsyncEngine, row: Landing) -> str:
-    """What the red CI of ``row``'s branch (its failures kept) leads to: a stop for a test that failed on the run it
-    fixes too, else a fix run of the branch; waiting while another release run of the project is active."""
     async with engine.begin() as conn:
         if await cycles_repo.lock_state(conn, row.cycle_id) != "open":
             return "waiting"
@@ -215,7 +205,6 @@ async def _fix(engine: AsyncEngine, row: Landing) -> str:
 
 
 async def _red(engine: AsyncEngine, row: Landing, read: Read) -> str:
-    """Keep the failed CI of ``row``'s branch, then stop on a run with no failed job, else ``_fix``."""
     run = read.run
     assert run is not None
     values = {"ci_state": "failed", "ci_failures": read.failures, "ci_problem": None, **_run_values(read)}
@@ -233,8 +222,6 @@ async def _red(engine: AsyncEngine, row: Landing, read: Read) -> str:
 
 
 async def _following(engine: AsyncEngine, row: Landing, read: Read, now: datetime) -> str:
-    """No verdict yet: keep where the CI stands (or why it is unread, telling the owner once of an installation that
-    grants no actions), and once it is overdue dispatch it again while the cycle has a retry left, else stop the cycle."""
     if read.problem:
         values: dict = {"ci_problem": releases.clip_reason(read.problem)}
         first = read.blocked and not (row.ci_problem or "").startswith(release_ci.ACTIONS_PERMISSION)
@@ -271,8 +258,6 @@ async def _following(engine: AsyncEngine, row: Landing, read: Read, now: datetim
 async def gate(
     engine: AsyncEngine, app: GitHubApp, where: tuple[str, str], row: Landing, *, now: datetime | None = None
 ) -> str | None:
-    """Whether release run ``row`` may land now (see the module): None once the pre-tag workflow passed on its branch,
-    or when its schedule has none; else what this pass did: dispatched, waiting, rerun, fix, retried or stopped."""
     if not row.pretag_workflow or row.ci_state == "passed":
         return None
     if row.ci_state == "failed":  # its fix not queued yet: another release run was active

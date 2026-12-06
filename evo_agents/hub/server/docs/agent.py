@@ -31,9 +31,6 @@ def _text(text: str, *, error: bool = False) -> dict:
 
 @dataclass(frozen=True)
 class Reader:
-    """The person the tool reads for, their access, the session's sink, and the access of the member whose worker
-    runs the agent when another."""
-
     access: ProjectAccess
     login: str
     sink: str | None
@@ -58,7 +55,6 @@ async def _access(conn: AsyncConnection, person: Principal, project: str) -> Pro
 
 
 async def reader(conn: AsyncConnection, params: dict, context: CoreContext) -> Reader:
-    """Who the tool of ``params`` reads for (see the module)."""
     if context.run_id is None:
         login = (params.get("caller") or {}).get("login") or ""
         user_id = await repository.user_id_of(conn, login)
@@ -104,7 +100,6 @@ async def _document(conn: AsyncConnection, who: Reader, slug: str, number: int |
 
 
 async def read(params: dict, context: CoreContext) -> dict:
-    """``docs__read``: the documents of the project, or one version of one: its Markdown, or an HTML page's source."""
     arguments = params.get("arguments") or {}
     assert context.engine is not None  # the hub hands a tool its engine
     try:

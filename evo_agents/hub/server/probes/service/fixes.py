@@ -65,9 +65,6 @@ async def assignments(
     *,
     pending: bool = True,
 ) -> list[Assignment]:
-    """The fix and replace assignments of a review run of project ``access`` on ``night``, as ``user`` (its owner)
-    reads the probes; with ``pending``, only those no review run of the week answered yet (see the module's
-    docstring). Fixes first, by change; then replacements, by probe."""
     current = probes.week_of(night)
     weeks = [current - WEEK * i for i in range(probes.REPEAT_WEEKS, 0, -1)]  # the older first
     rows = await repository.week_rows(conn, access.project_id, weeks)
@@ -121,7 +118,6 @@ async def assignments(
 async def fix_assignment(
     conn: AsyncConnection, access: ProjectAccess, user: Principal, night: date, change_id: int
 ) -> Assignment | None:
-    """The fix assignment of change ``change_id`` on ``night``, answered or not; None without one."""
     found = await assignments(conn, access, user, night, pending=False)
     return next((item for item in found if item.kind == "fix" and item.change_id == change_id), None)
 
@@ -129,16 +125,13 @@ async def fix_assignment(
 async def replace_assignment(
     conn: AsyncConnection, access: ProjectAccess, user: Principal, night: date, probe_id: int
 ) -> Assignment | None:
-    """The replace assignment of probe ``probe_id`` on ``night``; None without one."""
     found = await assignments(conn, access, user, night, pending=False)
     return next((item for item in found if item.kind == "replace" and item.probe_id == probe_id), None)
 
 
 async def open_fix(conn: AsyncConnection, change_id: int) -> int | None:
-    """The open (or deferred) fix proposal of change ``change_id``, if any."""
     return await repository.open_fix(conn, change_id)
 
 
 async def run_night(conn: AsyncConnection, run_id: int) -> date:
-    """The night of review run ``run_id``: its schedule's night, else today in the database."""
     return await repository.run_night(conn, run_id)

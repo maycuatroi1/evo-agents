@@ -13,7 +13,7 @@ from evo_agents.hub.server.errors import ErrorBody
 
 REFUSALS: dict[int | str, dict[str, Any]] = {code: {"model": ErrorBody} for code in (403, 404, 409, 422)}
 KIND_PATTERN = r"^[a-z][a-z0-9_-]{0,62}$"
-MAX_EXTERNAL_CHARS = 200  # migration 0165
+MAX_EXTERNAL_CHARS = 200
 UNLINKED_VIA = ("web", "cli", "bot", "admin")
 READS, WRITES = "chats:read", "chats:write"
 FROM_SESSION = (
@@ -61,7 +61,6 @@ class ChatBridgeCode(BaseModel):
 
 
 def external_id(value) -> str:
-    """``value``, the id of a group or of a message there, as the hub keeps it: 1 to MAX_EXTERNAL_CHARS characters."""
     if isinstance(value, bool) or not isinstance(value, (str, int)):
         raise ValueError("an external id is a string or an integer")
     text = str(value)

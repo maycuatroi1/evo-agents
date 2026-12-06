@@ -75,8 +75,6 @@ SLUG_ARG = Arg("slug", metavar="SLUG")
 
 
 class Documents(FeatureResource):
-    """The routes of the feature docs for one project, under /v1/x/docs/<project>/ (Gateway)."""
-
     feature = "docs"
 
     def list(self) -> list[dict]:
@@ -95,11 +93,7 @@ class Documents(FeatureResource):
         return self.hub.upload(self.path("images"), path, media_type)
 
     def image(self, url: str) -> bytes:
-        """The bytes of an image a version shows, at the URL the hub gave it."""
         return self.hub.get_bytes(url)
-
-
-# Reading
 
 
 def is_page(shown: dict) -> bool:
@@ -174,14 +168,8 @@ class DocsHistory(HubCommand):
         return Result(found, Table(("VERSION", "AUTHOR", "SAVED", "SUMMARY"), rows, bare=True))
 
 
-# Saving
-
-
 @dataclass
 class Prepared:
-    """A Markdown file ready to save: its title, its body with every local image named as the hub takes it, and the
-    file of each name."""
-
     title: str | None
     body: str
     files: dict[str, Path] = field(default_factory=dict)
@@ -189,7 +177,6 @@ class Prepared:
 
 
 def local_path(src: str) -> str | None:
-    """The relative path ``src`` names, decoded; None for a URL, an absolute path or an anchor."""
     src = src[1:-1] if src.startswith("<") and src.endswith(">") else src
     if not src or SCHEME.match(src) or src.startswith(("/", "#", "\\")):
         return None
@@ -202,8 +189,6 @@ def cleaned(segment: str) -> str:
 
 
 def image_name(relative: str, taken: set[str]) -> str:
-    """The name the hub takes for the image at ``relative``: the path itself when it is one, else its file's name
-    cleaned under ``images/``, made unique among ``taken``."""
     path = PurePosixPath(relative.replace("\\", "/"))
     parts = [part for part in path.parts if part != "."]
     name = "/".join(parts)
@@ -219,7 +204,6 @@ def image_name(relative: str, taken: set[str]) -> str:
 
 
 def heading_title(lines: list[str]) -> tuple[str | None, list[str]]:
-    """The title of the first line when it is a heading ``# Title``, and the lines without it."""
     first = next((at for at, line in enumerate(lines) if line.strip()), None)
     found = TITLE.match(lines[first]) if first is not None else None
     if first is None or found is None:
@@ -231,7 +215,6 @@ def heading_title(lines: list[str]) -> tuple[str | None, list[str]]:
 
 
 def prepare(file: Path, text: str) -> Prepared:
-    """``text``, the Markdown of ``file``, with its local images named (see the module)."""
     title, lines = heading_title(text.splitlines(keepends=True))
     prepared = Prepared(title, "")
     by_file: dict[Path, str] = {}
@@ -260,7 +243,6 @@ def prepare(file: Path, text: str) -> Prepared:
 
 
 def page_title(text: str) -> str | None:
-    """The text of an HTML page's ``<title>``, its entities decoded and its spaces joined; None without one."""
     found = PAGE_TITLE.search(text)
     if found is None:
         return None

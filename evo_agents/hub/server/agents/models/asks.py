@@ -74,9 +74,6 @@ class AgentAsked(BaseModel):
 
 @dataclass(frozen=True)
 class Answer:
-    """What the asking run gets (``agent``), the message that wakes its agent, and what its thread shows
-    (``thread``), with the message of the agent asked that it repeats (``repeats``), its answer; None for none."""
-
     agent: str
     thread: str
     repeats: int | None = None

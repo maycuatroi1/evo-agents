@@ -142,21 +142,16 @@ CHANGE = returns_object(*CHANGE_KEYS, schema="Change")
 
 
 class NightShift(ProjectResource):
-    """Where the night shift of a project stands, and its switch."""
-
     collection = "curator"
 
     def status(self) -> Any:
         return self.call("GET")
 
     def switch(self, action: str) -> Any:
-        """``action`` is pause or resume; the hub answers the status after it."""
         return self.call("POST", action)
 
 
 class Charters(ProjectResource):
-    """The charter of a project and its revisions."""
-
     collection = "curator/charter"
 
     def get(self, revision: int | None = None) -> Any:
@@ -170,12 +165,9 @@ class Charters(ProjectResource):
 
 
 class Proposals(ProjectResource):
-    """The proposals of a project's review runs."""
-
     collection = "curator/proposals"
 
     def list(self, **query: Any) -> Any:
-        """One page of the proposals: a list value repeats its key, a value of None is left out, in the order given."""
         given = urlencode({key: value for key, value in query.items() if value is not None}, doseq=True)
         return self.hub.call("GET", self.path() + (f"?{given}" if given else ""))
 
@@ -190,8 +182,6 @@ class Proposals(ProjectResource):
 
 
 class Findings(ProjectResource):
-    """What the review runs found."""
-
     collection = "curator/findings"
 
     def list(self, run: int | None, lens: str | None, limit: int | None, offset: int | None) -> Any:
@@ -199,8 +189,6 @@ class Findings(ProjectResource):
 
 
 class Figures(ProjectResource):
-    """The figures curator.collect counted for a night."""
-
     collection = "curator/figures"
 
     def get(self, night: str | None = None) -> Any:
@@ -208,8 +196,6 @@ class Figures(ProjectResource):
 
 
 class Changes(ProjectResource):
-    """What the accepted proposals became."""
-
     collection = "curator/changes"
 
     def list(self) -> Any:
@@ -220,8 +206,6 @@ class Changes(ProjectResource):
 
 
 class Protection(ProjectResource):
-    """The rulesets that keep the Curator's App off the project's repos."""
-
     collection = "curator/protection"
 
     def list(self) -> Any:

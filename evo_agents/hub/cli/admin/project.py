@@ -36,7 +36,6 @@ def admin_of(ctx: HubContext) -> ProjectAdmin:
 
 
 def check_state(args: argparse.Namespace) -> None:
-    """UsageError unless ``self-managed`` has --on with an --owner, or --off alone."""
     if args.on == args.off:
         raise UsageError("pass --on with --owner OWNER, or --off")
     if args.on and not args.owner:

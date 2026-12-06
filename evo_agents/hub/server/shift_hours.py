@@ -22,9 +22,6 @@ WAITING_STATES = ("planned", *replay.REPLAY_STATES)  # a change in one of these 
 async def cancel_queued(
     conn: AsyncConnection, schedule_ids: list[int], reason: str, *, changes_too: bool = True
 ) -> list[int]:
-    """Cancel the runs of ``schedule_ids`` still queued, but a run that resumes a parked one, which its owner's answer
-    queued, and, without ``changes_too``, a run of a Curator's change or the review run of a KG optimize run asked
-    for; their ids."""
     r = tables.runs
     query = (
         select(r.c.id)
@@ -45,8 +42,6 @@ async def cancel_queued(
 
 
 async def changes_waiting(conn: AsyncConnection, project_id: int) -> bool:
-    """Whether a change of the Curator in the project may want a run now: planned (its Builder), or in a state its
-    judge or replay runs come in."""
     c = tables.curator_changes
     query = select(exists().where(c.c.project_id == project_id, c.c.state.in_(WAITING_STATES)))
     return bool((await conn.execute(query)).scalar_one())

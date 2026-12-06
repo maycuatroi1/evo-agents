@@ -14,7 +14,7 @@ IDLE_TIMEOUT_MS = 15_000
 
 
 class BrowserUnavailable(Exception):
-    """Playwright or its Chromium is not on this machine."""
+    pass
 
 
 class PlaywrightPage:
@@ -58,7 +58,6 @@ class PlaywrightPage:
 
 @contextmanager
 def open_page(session: str | None, *, headless: bool = True) -> Iterator[tuple[PlaywrightPage, object]]:
-    """A page of a fresh Chromium that holds the login ``session`` (Playwright's storage state as JSON, None for none)."""
     try:
         from playwright.sync_api import sync_playwright
     except ImportError as exc:

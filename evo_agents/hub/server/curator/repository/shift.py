@@ -15,8 +15,6 @@ from evo_agents.hub.tables import core as tables
 
 
 def due_schedules(now: datetime | None):
-    """Each night_shift schedule of a live project the Curator is on for, with its project, its owner's login, the
-    newest revision of its charter, and the local time in the charter's zone at ``now`` (the database's now when None)."""
     s, c, p, u = tables.schedules, tables.charters, tables.projects, tables.users
     newest = (
         select(c.c.project_id, func.max(c.c.revision).label("revision")).group_by(c.c.project_id).subquery("newest")
@@ -52,12 +50,10 @@ async def all_due(conn: AsyncConnection, now: datetime | None):
 
 
 async def due_of_project(conn: AsyncConnection, project_id: int):
-    """The project's night_shift schedule as ``due_schedules`` reads it now; None without one."""
     return (await conn.execute(due_schedules(None).where(tables.schedules.c.project_id == project_id))).one_or_none()
 
 
 async def lock_schedule(conn: AsyncConnection, schedule_id: int):
-    """When the schedule was paused and last updated, its row locked; None when another transaction holds it."""
     s = tables.schedules
     locked = select(s.c.paused_at, s.c.updated_at).where(s.c.id == schedule_id).with_for_update(skip_locked=True)
     return (await conn.execute(locked)).one_or_none()

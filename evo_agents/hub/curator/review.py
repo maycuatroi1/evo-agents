@@ -263,8 +263,8 @@ ENVIRONMENT_CAUSES: tuple[tuple[str, re.Pattern], ...] = (
     ),
 )
 # The causes of runs that failed, for a run its worker named none of (``run_cause``): every run before schema 0024, and
-# those an older daemon or the hub ended. A git that could not ask for a password (run #9) is credentials, and a push
-# the remote refused because it moved on (run #16) is push_conflict, both before checkout, which names any branch.
+# those an older daemon or the hub ended. A git that could not ask for a password is credentials, and a push
+# the remote refused because it moved on is push_conflict, both before checkout, which names any branch.
 RUN_FAILURE_CAUSES: tuple[tuple[str, re.Pattern], ...] = (
     # first: the agent's summary the error ends with may hold the words of any cause below
     ("steps_left", re.compile(r"ended its turns with step\(s\) .* of the plan to do", re.I)),
@@ -313,26 +313,17 @@ RUN_FAILURE_CAUSES: tuple[tuple[str, re.Pattern], ...] = (
 
 
 class EvidenceProblem(ValueError):
-    """A piece of evidence that cannot be read; ``str`` says why for the agent that wrote it."""
-
-
-# Lenses
+    pass
 
 
 def lenses_for(night: date, count: int = LENSES_PER_NIGHT) -> list[str]:
-    """The ``count`` lenses of ``night``, in LENSES' order from the night's turn: consecutive nights take the next
-    ones, so each lens comes round every len(LENSES) / count nights."""
     names = [name for name in LENSES if name not in ON_DEMAND_LENSES]
     count = max(1, min(int(count), len(names)))
     start = (night.toordinal() * count) % len(names)
     return [names[(start + offset) % len(names)] for offset in range(count)]
 
 
-# Causes
-
-
 def environment_cause(text: str) -> str | None:
-    """The ENVIRONMENT_CAUSES name of a failure's text, or None when it reads as a failure of the work itself."""
     for name, pattern in ENVIRONMENT_CAUSES:
         if pattern.search(text or ""):
             return name
@@ -340,8 +331,6 @@ def environment_cause(text: str) -> str | None:
 
 
 def failure_cause(error: str | None, state: str) -> str:
-    """The cause of a run that ended ``failed`` or ``lost`` with ``error``, from RUN_FAILURE_CAUSES; ``lease_lost``
-    for a lost run without one, else ``other``."""
     for name, pattern in RUN_FAILURE_CAUSES:
         if pattern.search(error or ""):
             return name
@@ -349,22 +338,15 @@ def failure_cause(error: str | None, state: str) -> str:
 
 
 def run_cause(stored: str | None, error: str | None, state: str) -> str:
-    """The cause of a run that ended ``failed`` or ``lost``: the one its worker reported (runs.failure_cause), else the
-    one ``failure_cause`` reads in its error, for a run from before schema 0024, an older daemon's, or the hub's."""
     return stored or failure_cause(error, state)
 
 
 def is_correction(turn: str) -> bool:
-    """Whether a turn of the person reads as a correction of the agent (``corrections.is_correction``)."""
     return corrections.is_correction(turn)
 
 
 def normalize_command(command: str) -> str:
-    """A command as the figures count repeats of it: blanks folded, numbers of 3 digits or more as N."""
     return re.sub(r"\b\d{3,}\b", "N", " ".join((command or "").split()))
-
-
-# Evidence
 
 
 def _int(text: str, what: str, low: int = 1, high: int = 2**63 - 1) -> int:
@@ -400,9 +382,6 @@ def _memory_revision(rest: str, text: str) -> dict:
 
 
 def parse_evidence(text: str) -> dict:
-    """The evidence object of ``text`` as the command line takes it: ``session:ID``, ``session:ID:FIELD:INDEX``,
-    ``transcript:ID:LINE``, ``transcript:ID:FILE:LINE``, ``run:ID:SEQ``, ``code:REPO:PATH``, ``code:REPO:PATH:LINE``,
-    ``memory:ID:REV`` or ``span:ID``. EvidenceProblem when it is none of these."""
     kind, sep, rest = (text or "").strip().partition(":")
     if not sep or kind not in EVIDENCE_KINDS or not rest:
         raise EvidenceProblem(
@@ -444,7 +423,6 @@ def parse_evidence(text: str) -> dict:
 
 
 def evidence_text(item: dict) -> str:
-    """``item`` as the command line writes it: the inverse of ``parse_evidence``."""
     kind = item.get("kind")
     if kind == "session":
         if item.get("field") is not None:
@@ -466,11 +444,7 @@ def evidence_text(item: dict) -> str:
     return f"code:{item.get('repo')}:{item.get('path')}{line}"
 
 
-# The prompt
-
-
 def _rules(project: str, lenses=()) -> list[str]:
-    """The rules of a review run; a run of a lens in WHOLE_RUN_LENSES works to its cap instead of stopping early."""
     whole = any(name in WHOLE_RUN_LENSES for name in lenses)
     kinds = [f"  - {name} (tier {tier}): {what}" for name, (tier, what) in CHANGE_KINDS.items()]
     return [
@@ -543,7 +517,6 @@ def _rules(project: str, lenses=()) -> list[str]:
 
 
 def _short(value, items: int):
-    """``value`` with each of its lists, at any depth, cut to ``items``."""
     if isinstance(value, list):
         return [_short(item, items) for item in value[:items]]
     if isinstance(value, dict):
@@ -552,8 +525,6 @@ def _short(value, items: int):
 
 
 def _figures_text(figures: dict, lenses=()) -> str:
-    """The figures as the prompt shows them: JSON of the lists, each kept short, within FIGURES_BYTES; a figure of
-    LENS_FIGURES first when the night looks through its lens (``lenses``), else last."""
     tonight = [LENS_FIGURES[name] for name in lenses if name in LENS_FIGURES]
     others = [key for key in FIGURE_KEYS if key not in LENS_FIGURES.values()]
     shown = {}
@@ -569,8 +540,6 @@ def _figures_text(figures: dict, lenses=()) -> str:
 
 
 def skill_tiers(figures: dict) -> list[str]:
-    """What the night's figures say of skills and commands in each of three tiers, and which tier has no data: whether
-    they are called, whether they snag, whether the work they are loaded for gets done."""
     skills = [item for item in figures.get("skills") or [] if isinstance(item, dict)]
     sessions = figures.get("sessions") if isinstance(figures.get("sessions"), dict) else {}
     counted, digests = sessions.get("with_skills") or 0, sessions.get("digests") or 0
@@ -602,8 +571,6 @@ def skill_tiers(figures: dict) -> list[str]:
 
 
 def _earlier_text(earlier: dict) -> list[str]:
-    """What earlier nights found through the night's lenses, and the proposals the owner rejected lately, as the
-    prompt shows them (``evo_agents.hub.server.runs.routes.earlier.for_prompt``)."""
     lines = []
     for lens, found in (earlier.get("findings") or {}).items():
         for item in found:
@@ -627,9 +594,6 @@ def _earlier_text(earlier: dict) -> list[str]:
 
 
 def _product_lines(project: str, plugins) -> list[str]:
-    """What the Reviewer does through the lens product: it reads the product's numbers, and proposes claims through
-    the plugin canvas and changes of the autonomy policy through the plugin builder, each only where the project
-    enables that plugin (``plugins``); it writes neither, nor a goal or a baseline."""
     lines = [
         "",
         "# The lens product",
@@ -670,7 +634,6 @@ def _product_lines(project: str, plugins) -> list[str]:
 
 
 def _origin(provenance: dict | None) -> str:
-    """Where a revision of an agent's memory came from, in a few words."""
     if not provenance:
         return "written by a member, not by a run"
     what = [f"run {provenance.get('run')}"]
@@ -688,8 +651,6 @@ def _audience(item: dict) -> str:
 
 
 def assignment_lines(assignments: list[dict]) -> list[str]:
-    """What the weekly probe report asks of this run (``evo_agents.hub.server.probes.service.fixes``, ``Assignment.prompt``):
-    nothing when it asks nothing."""
     if not assignments:
         return []
     lines = []
@@ -733,8 +694,6 @@ def assignment_lines(assignments: list[dict]) -> list[str]:
 
 
 def memory_lines(memories: dict) -> list[str]:
-    """The agents' memories new or changed since the last review, with where each came from, the project's shared
-    memories, and how to propose a promotion (``evo_agents.hub.server.memories.service.promotion.for_prompt``)."""
     since = memories.get("since")
     when = f"since {since}" if since else "so far"
     lines = [
@@ -787,16 +746,6 @@ def build_review_prompt(
     assignments: list[dict] | None = None,
     optimize: list[str] | None = None,
 ) -> str:
-    """The prompt of the review run of ``project`` for ``night``: what the agent must and must not do, the lenses of
-    the night with what each looks for, what the lens product may propose through the plugins the project enables
-    (``plugins``, names) on a night of that lens, the repos and their worktrees (``worktrees`` maps a repo to its
-    folder under the agent's directory, the repo's name when it maps none), the project's ``goals``, what earlier
-    nights found through the night's lenses and the proposals rejected lately (``earlier``), the lines of the
-    project's playbook (``playbook``, ``evo_agents.hub.curator.playbook.prompt_lines``), the agents' memories to consider
-    promoting and the shared ones (``memories``, ``memory_lines``), what the weekly probe report assigns the run
-    (``assignments``, ``assignment_lines``), what the KG optimize run the review run belongs to measured and asks
-    (``optimize``, ``kg_optimize.prompt_lines``), and the night's figures, shortened (``_figures_text``); within
-    MAX_PROMPT_BYTES."""
     worktrees = worktrees or {}
     when = f"the night of {night.isoformat()}" if night else "this night"
     lines = [

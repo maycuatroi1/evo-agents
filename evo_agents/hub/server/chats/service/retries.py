@@ -27,10 +27,6 @@ RETRY_STATES = ("failed", "lost")
 
 
 async def retry_turn(engine: AsyncEngine, user: Principal, chat_id: int, run_id: int) -> TurnRetry:
-    """Run the failed turn of chat run ``run_id`` of chat ``chat_id`` again on the message that woke it (see the
-    module's docstring). 404 for no such run of the chat, 403 for anyone but the person at its origin, 409 for a run
-    that did not fail, was woken by an agent's message, is no longer the latest of its session, or whose message
-    reaches no run now."""
     async with UnitOfWork(engine) as conn:
         chat = await chat_access(conn, user, chat_id)
         row = await store.waking_message(conn, chat_id, run_id)

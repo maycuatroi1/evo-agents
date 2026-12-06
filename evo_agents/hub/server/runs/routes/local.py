@@ -107,9 +107,6 @@ async def post_events(
     return await service.post_events(request.app.state.engine, user, project, run_id, store)
 
 
-# Decisions
-
-
 @router.post(
     "/{project}/local-runs/{run_id}/decisions",
     status_code=201,

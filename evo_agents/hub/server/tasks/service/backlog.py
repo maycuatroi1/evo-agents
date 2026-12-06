@@ -37,7 +37,6 @@ def _edges(item_id: str, links: list) -> list[dict]:
 
 
 def ticket_item(source: str, config: Settings, row: TaskRow, people: People | None, links: list) -> dict:
-    """The kg/1 item of a task, as the hub finishes it (see the module)."""
     ref = config.ref(row.number)
     item_id = f"{source}:{TICKET}:{ref}"
     props = {
@@ -64,7 +63,6 @@ def ticket_item(source: str, config: Settings, row: TaskRow, people: People | No
 
 
 async def read(conn: AsyncConnection, source: str, project_id: int, project: str) -> dict:
-    """The answer of the source: an item per task of the project, and no identifiers."""
     config = await settings(conn, project_id, project)
     rows = await task_rows.all_tasks(conn, project_id)
     ids = [row.id for row in rows]

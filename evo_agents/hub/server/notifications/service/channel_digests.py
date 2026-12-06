@@ -57,12 +57,7 @@ TURNED_OFF = "the channel was turned off before its digest went out"
 WORDS = {"decision": "Decisions", "proposal": "Proposals of the Curator"}
 
 
-# The slot
-
-
 def due_slot(local_now: datetime, times, skip_weekend: bool) -> datetime | None:
-    """The digest slot due at ``local_now`` (a local time without zone) for ``times`` (HH:MM): the latest that opened
-    today at most DIGEST_GRACE ago, none on a weekend when ``skip_weekend``; None when none is due."""
     if skip_weekend and local_now.weekday() >= 5:
         return None
     opened = []
@@ -76,18 +71,12 @@ def due_slot(local_now: datetime, times, skip_weekend: bool) -> datetime | None:
 
 
 def digest_times(row) -> list[str]:
-    """The digest times a member chose (their preferences' ``digest_times``), else DEFAULT_DIGEST_TIMES."""
     found = row.digest_times if row is not None else None
     chosen = [text for text in found if isinstance(text, str)] if isinstance(found, list) else []
     return sorted(chosen) if chosen else list(DEFAULT_DIGEST_TIMES)
 
 
-# What a digest says
-
-
 def kind_word(kind: str) -> str:
-    """How a line of a digest names a kind of notification: as the Inbox does, a core plugin's kind by its manifest's
-    title, else its name."""
     if kind in WORDS:
         return WORDS[kind]
     if kind in telegram.NOTICE_WORDS:
@@ -99,8 +88,6 @@ def kind_word(kind: str) -> str:
 
 
 def code_of(row) -> str | None:
-    """The short code of one notification in a digest: the piece of work its details name (``details.group``), else
-    its decision's, proposal's or run's number."""
     details = row.details if isinstance(row.details, dict) else {}
     group = details.get(runs.NOTICE_GROUP)
     if isinstance(group, str) and group.strip():
@@ -110,9 +97,6 @@ def code_of(row) -> str | None:
 
 
 def summary(kind: str, rows: list) -> dict:
-    """The details of the digest of channel kind ``kind`` gathering ``rows`` (``repository.take``): how many, and each
-    project (None for no project), most first, with each kind of notification in it, most first, its count and its
-    short codes, oldest first, each once."""
     projects: dict = defaultdict(lambda: defaultdict(list))
     for row in rows:
         key = row.notice_kind if row.kind == "notice" and row.notice_kind else row.kind
@@ -135,7 +119,6 @@ def title(details: dict) -> str:
 
 
 def projects_of(details) -> list[str]:
-    """The projects a digest's details name."""
     found = details.get("projects") if isinstance(details, dict) else None
     return [p["project"] for p in found or [] if isinstance(p, dict) and isinstance(p.get("project"), str)]
 
@@ -150,8 +133,6 @@ def _line(line: dict, coded: bool) -> str:
 
 
 def text(details, kept=frozenset()) -> str:
-    """The body of a digest from its details: under each project in bold, one line a kind of notification with how
-    many and their short codes; a project of ``kept`` (one the channel's clearance keeps off) without the codes."""
     lines = []
     projects = details.get("projects") if isinstance(details, dict) else None
     for project in projects if isinstance(projects, list) else []:
@@ -164,12 +145,7 @@ def text(details, kept=frozenset()) -> str:
     return runs.clip("\n".join(lines), runs.MAX_NOTICE_BODY_BYTES)
 
 
-# The job
-
-
 async def _local_now(conn: AsyncConnection, zone: str | None, now: datetime, config, zones: dict) -> datetime:
-    """The local time at ``now`` in ``zone`` (the hub's web time zone when None), known zones remembered in ``zones``
-    for the pass."""
     name = zone or getattr(config, "web_time_zone", None) or DEFAULT_WEB_TIME_ZONE
     if name not in zones:
         known = name
@@ -181,7 +157,6 @@ async def _local_now(conn: AsyncConnection, zone: str | None, now: datetime, con
 
 
 async def _digest(conn: AsyncConnection, row, now: datetime, config, zones: dict) -> str:
-    """The digest of channel ``row`` at ``now``, in the caller's transaction; a word for the job's summary."""
     if not row.enabled:
         failed = await repository.fail_waiting(conn, row.channel_id, TURNED_OFF)
         log.info("channel digest dropped", extra={"channel_id": row.channel_id, "failed": failed})
@@ -220,8 +195,6 @@ async def _digest(conn: AsyncConnection, row, now: datetime, config, zones: dict
 
 
 async def send(engine: AsyncEngine, *, config=None, now: datetime | None = None) -> dict:
-    """One pass of ``hub.channel_digests`` at ``now`` (the database's now when None), each channel in a transaction
-    of its own; how many channels ended in each outcome."""
     async with engine.begin() as conn:
         if now is None:
             now = await repository.now(conn)

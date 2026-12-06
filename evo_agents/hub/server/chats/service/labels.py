@@ -64,7 +64,6 @@ def _refuse_level(chat: ChatAccess, level: str) -> None:
 
 
 async def _change(conn: AsyncConnection, user: Principal, chat: ChatAccess, level: str | None) -> bool:
-    """Make ``level`` (None: the default) the chat's level once the checks pass; whether it changed."""
     _settable(chat)
     await _refuse_non_admin(conn, user, chat)
     if level is not None:
@@ -83,8 +82,6 @@ async def _change(conn: AsyncConnection, user: Principal, chat: ChatAccess, leve
 
 
 async def set_level(engine: AsyncEngine, user: Principal, chat_id: int, level: str | None) -> tuple[Chat, bool]:
-    """Make ``level`` (None: the default) the level of chat ``chat_id`` for ``user``: the chat as it reads now, and
-    whether it changed."""
     async with UnitOfWork(engine) as conn:
         chat = await chat_access(conn, user, chat_id, lock=True)
         changed = await _change(conn, user, chat, level)

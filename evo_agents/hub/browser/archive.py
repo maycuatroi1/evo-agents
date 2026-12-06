@@ -49,8 +49,7 @@ HEADER_BYTES = 2048  # a member's tar and PAX headers and padding, at most, for 
 
 
 class ProfileArchiveError(ValueError):
-    """An archive that is not a profile as ``pack`` makes one: not a gzipped tar, a member of another kind or name, or
-    more than the limits."""
+    pass
 
 
 def _skipped(name: str) -> bool:
@@ -65,8 +64,6 @@ def _owned_by_none(info: tarfile.TarInfo, mode: int) -> tarfile.TarInfo:
 
 
 def pack(directory: Path) -> bytes:
-    """The archive of the profile in ``directory``, without its caches; symbolic links and other special files are
-    left out. Run it once Chromium has exited, so no file is half written."""
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w:gz", format=tarfile.PAX_FORMAT) as archive:
         for root, dirs, files in os.walk(directory):
@@ -87,9 +84,6 @@ def pack(directory: Path) -> bytes:
 
 
 class _Bounded(io.RawIOBase):
-    """The decompressed bytes of an archive, refused past ``limit``: a member's header says its size, the stream says
-    what it is."""
-
     def __init__(self, data: bytes, limit: int):
         self.inner = gzip.GzipFile(fileobj=io.BytesIO(data))
         self.limit = limit
@@ -111,7 +105,6 @@ class _Bounded(io.RawIOBase):
 
 
 def _members(archive: bytes, limit: int):
-    """Each member of ``archive`` with the stream it is read from, checked as ``check`` says."""
     headers = MAX_MEMBERS * HEADER_BYTES  # what the tar itself takes besides its members, at most
     stream = tarfile.open(fileobj=io.BufferedReader(_Bounded(archive, limit + headers)), mode="r|")
     try:
@@ -136,15 +129,10 @@ def _members(archive: bytes, limit: int):
 
 
 def check(archive: bytes, *, limit: int = MAX_UNPACKED_BYTES) -> int:
-    """The number of members of ``archive``; ``ProfileArchiveError`` when it is not a profile as ``pack`` makes one.
-    CPU-bound: run it in a thread."""
     return sum(1 for _ in _members(archive, limit))
 
 
 def unpack(archive: bytes, directory: Path, *, limit: int = MAX_UNPACKED_BYTES) -> None:
-    """Write the profile ``archive`` holds into ``directory``, empty or absent, checking it as it goes, then remove
-    what a process left in it. ``ProfileArchiveError`` for an archive ``check`` refuses; what was written stays for
-    the caller to remove."""
     directory.mkdir(mode=DIR_MODE, parents=True, exist_ok=True)
     for member, stream in _members(archive, limit):
         path = directory.joinpath(*PurePosixPath(member.name).parts)

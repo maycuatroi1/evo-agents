@@ -10,19 +10,16 @@ from evo_agents.hub.tables import core as tables
 
 
 async def insert_line(conn: AsyncConnection, values: dict) -> int:
-    """The one write of curator_ledger, a line of ``values``; its id."""
     lg = tables.curator_ledger
     return (await conn.execute(insert(lg).values(**values).returning(lg.c.id))).scalar_one()
 
 
 async def finding_evidence(conn: AsyncConnection, finding_ids: list[int]) -> list:
-    """The ``evidence`` of each finding of ``finding_ids``."""
     f = tables.findings
     return list((await conn.execute(select(f.c.evidence).where(f.c.id.in_(finding_ids)))).scalars())
 
 
 async def run_figures(conn: AsyncConnection, run_id: int):
-    """The row (``figures``, ``night``) of the night's figures review run ``run_id`` was queued on, or None."""
     cf, r = tables.curator_figures, tables.runs
     row = (
         await conn.execute(select(cf.c.figures, cf.c.night).where(cf.c.run_id == run_id).order_by(cf.c.id).limit(1))
@@ -40,7 +37,6 @@ async def run_figures(conn: AsyncConnection, run_id: int):
 
 
 async def recorded_proposal(conn: AsyncConnection, proposal_id: int):
-    """What the first line of proposal ``proposal_id`` reads of it."""
     p = tables.proposals
     return (
         await conn.execute(
@@ -62,13 +58,11 @@ async def recorded_proposal(conn: AsyncConnection, proposal_id: int):
 
 
 async def change(conn: AsyncConnection, change_id: int):
-    """The row of curator_changes ``change_id``."""
     c = tables.curator_changes
     return (await conn.execute(select(c).where(c.c.id == change_id))).one()
 
 
 async def builder_commit(conn: AsyncConnection, run_id: int) -> str | None:
-    """The commit the Builder's last step report named, else the run's own."""
     e, r = tables.run_events, tables.runs
     reported = e.c.body["step_report"]["commit_sha"].astext
     found = (
@@ -83,7 +77,6 @@ async def builder_commit(conn: AsyncConnection, run_id: int) -> str | None:
 
 
 async def lines(conn: AsyncConnection, proposal_id: int):
-    """The lines of proposal ``proposal_id``'s ledger, oldest first, with the login of their member."""
     lg, u = tables.curator_ledger, tables.users
     query = (
         select(
@@ -98,7 +91,6 @@ async def lines(conn: AsyncConnection, proposal_id: int):
 
 
 async def merged_change(conn: AsyncConnection, proposal_id: int):
-    """(id, merged_at) of the merged change of proposal ``proposal_id``, or None."""
     c = tables.curator_changes
     return (
         await conn.execute(
@@ -108,7 +100,6 @@ async def merged_change(conn: AsyncConnection, proposal_id: int):
 
 
 async def outcome_in(conn: AsyncConnection, change_id: int) -> bool:
-    """Whether the ledger has the outcome of change ``change_id``."""
     lg = tables.curator_ledger
     return (
         await conn.execute(select(exists().where(lg.c.change_id == change_id, lg.c.action == "outcome")))

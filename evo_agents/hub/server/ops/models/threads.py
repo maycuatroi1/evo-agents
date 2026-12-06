@@ -32,9 +32,6 @@ RECURRING_LINE = (
 
 @dataclass(frozen=True)
 class OpsSystem:
-    """The default system of a project as the ops threads read it, with its owner: the person who wrote it (the
-    project's creator for a system of none), as ``hub_runtime.core`` tells about its cap."""
-
     ref: SystemRef
     paused: bool
     failures: int
@@ -44,8 +41,6 @@ class OpsSystem:
 
 @dataclass(frozen=True)
 class Digest:
-    """What the ops of a project did since ``since`` and what waits on a person."""
-
     tier0: int
     orchestrator: int
     threads: int
@@ -56,7 +51,6 @@ class Digest:
 
 
 def lead_of(spec: dict | None) -> str | None:
-    """The Orchestrator of a system: the profile of its orchestrator node; None for none."""
     for node in (spec or {}).get("nodes") or ():
         if isinstance(node, dict) and node.get("kind") == "orchestrator" and node.get("profile"):
             return str(node["profile"])
@@ -64,12 +58,10 @@ def lead_of(spec: dict | None) -> str | None:
 
 
 def flat(text: str | None, fallback: str) -> str:
-    """``text`` (``fallback`` when empty) on one line, clipped to DIAGNOSIS_CHARS."""
     return runs.clip(" ".join(str(text or fallback).split()), DIAGNOSIS_CHARS)
 
 
 def item_line(row) -> str:
-    """One item of a batch's summary: what it is, its cause, a diagnosis, and the inbox command that shows it."""
     if row.decision_id is not None:
         what = f"decision #{row.decision_id} ({row.category or 'decision'}) waits: {flat(row.question, 'no question')}"
         shown = f"evo-agents hub inbox --show d{row.decision_id}"
@@ -96,8 +88,6 @@ def item_line(row) -> str:
 
 
 def work_line(row) -> str:
-    """A ``work.stuck`` item: the plugin, what it names the work by, its state and since when, and where it shows. The
-    words of the work stay with the plugin: its page and its tools tell them."""
     payload = row.payload or {}
     plugin, ref = payload.get("plugin") or row.subject.removeprefix("plugin:"), payload.get("ref") or "?"
     what = (
@@ -113,8 +103,6 @@ def work_line(row) -> str:
 
 
 def stalled_line(row, trace) -> str:
-    """A ``plan.stalled`` item: the plan, its revision and ready steps, its last trace ``trace`` (None for none), and
-    the handoff command."""
     payload = row.payload or {}
     plan_id = payload.get("plan_id") or row.subject.removeprefix("plan:")
     steps = [str(step) for step in payload.get("steps") or ()]
@@ -138,8 +126,6 @@ def stalled_line(row, trace) -> str:
 
 
 def queued_line(row, ahead: str) -> str:
-    """A ``run.queued_long`` item: the run, the node it waits for, how many runs are ahead of it (``ahead``), its
-    priority."""
     agent = f", @{row.handle}" if row.handle else ""
     node = "any node of its pool" if row.worker_id is None else f"node #{row.worker_id} ({row.worker or 'gone'})"
     what = (

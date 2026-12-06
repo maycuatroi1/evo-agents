@@ -26,20 +26,16 @@ MARKER = re.compile(r"^(?:[-*+•]|\(?\d{1,3}[.)]|ac\s*\d{1,4}\s*[.):-])\s+", re
 
 @dataclass(frozen=True)
 class Criterion:
-    """One acceptance criterion of a use case: its id in the version (``ac2``), its words and their digest."""
-
     id: str
     text: str
     digest: str
 
 
 def words(text: str) -> str:
-    """The words of a criterion as they are compared: Markdown emphasis left out, whitespace runs as one space."""
     return " ".join(text.replace("**", "").replace("`", "").split())
 
 
 def digest(text: str) -> str:
-    """The SHA-256 of the words of a criterion (``words``), in hex."""
     return hashlib.sha256(words(text).encode("utf-8")).hexdigest()
 
 
@@ -54,7 +50,6 @@ def _parts(field: str) -> list[str]:
 
 
 def criteria(fields: dict | None) -> list[Criterion]:
-    """The criteria of a use case whose fields are ``fields``, in order, ac1 first; none when it has no expectation."""
     field = (fields or {}).get(FIELD)
     if not isinstance(field, str) or not field.strip():
         return []

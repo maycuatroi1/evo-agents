@@ -13,7 +13,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def held_sources(conn: AsyncConnection, project_id: int) -> list[str]:
-    """The sources of the runs the hub holds for the project, ingested or pending, each once, by name."""
     ingests, pending = tables.kg_ingests, tables.kg_pending_runs
     sources = union(
         select(ingests.c.source).where(ingests.c.project_id == project_id),
@@ -23,7 +22,6 @@ async def held_sources(conn: AsyncConnection, project_id: int) -> list[str]:
 
 
 async def locked_digest(conn: AsyncConnection, project_id: int) -> str | None:
-    """The digest of the config the hub holds for the project, its row locked; None without one."""
     configs = tables.kg_configs
     held = (
         await conn.execute(select(configs.c.digest).where(configs.c.project_id == project_id).with_for_update())
@@ -32,7 +30,6 @@ async def locked_digest(conn: AsyncConnection, project_id: int) -> str | None:
 
 
 async def save(conn: AsyncConnection, project_id: int, config: dict, digest: str, user_id: int | None) -> None:
-    """Insert or replace the project's config."""
     configs = tables.kg_configs
     saved = pg_insert(configs).values(
         project_id=project_id,
@@ -56,8 +53,6 @@ async def save(conn: AsyncConnection, project_id: int, config: dict, digest: str
 
 
 async def drop_runs(conn: AsyncConnection, project_id: int, source: str) -> tuple[int, int, dict[str, int]]:
-    """Delete the project's runs of ``source``, pending ones first (a commit in progress finishes before), then
-    ingested ones: (ingested, pending, {log sha256: size} of their logs)."""
     logs = {}
     counts = []
     for runs in (tables.kg_pending_runs, tables.kg_ingests):
@@ -73,7 +68,6 @@ async def drop_runs(conn: AsyncConnection, project_id: int, source: str) -> tupl
 
 
 async def drop_logs(conn: AsyncConnection, project_id: int, hashes: list[str]) -> None:
-    """Delete the project's rows of the logs ``hashes``."""
     blobs = tables.blobs
     await conn.execute(
         delete(blobs).where(

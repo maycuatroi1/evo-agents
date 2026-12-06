@@ -45,7 +45,6 @@ def _key(table: str, column: str, target: str, *, ondelete: str):
 
 
 def _array(name: str, low: int):
-    """``name`` is a JSON array of ``low`` to MAX_SOURCES elements."""
     found = col(name)
     return sa.and_(
         sa.func.jsonb_typeof(found) == "array",
@@ -54,7 +53,6 @@ def _array(name: str, low: int):
 
 
 def _settled():
-    """An open finding carries nothing of a settling; a resolved or waived one its resolution and moment."""
     open_ = col("status") == "open"
     unsettled = sa.and_(col("resolution").is_(None), col("settled_by").is_(None), col("settled_at").is_(None))
     settled = sa.and_(col("resolution").is_not(None), col("settled_at").is_not(None))

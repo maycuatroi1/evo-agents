@@ -46,24 +46,20 @@ UNNUMBERED = re.compile(r"^\d+(?:\.\d+)*\.?\s+")
 
 
 class TemplateError(ValueError):
-    """A template or a pattern of the config the hub cannot use."""
+    pass
 
 
 def tidy(code: str) -> str:
-    """A code as shown: whitespace runs as one space."""
     return " ".join(code.split())
 
 
 def screen_number(code: str) -> int | None:
-    """The number of a screen's code ``SCR-<n>``; None for any other code."""
     found = re.fullmatch(r"scr-(\d+)", code_key(code))
     return int(found[1]) if found else None
 
 
 @dataclass(frozen=True)
 class Heading:
-    """What a heading's text makes: the kind of item, its code, its title and the fields its heading holds."""
-
     kind: str
     title: str
     code: str | None = None
@@ -73,15 +69,11 @@ class Heading:
 
 @dataclass(frozen=True)
 class Template:
-    """A template: its name, the pattern of each kind of code and the fields a use case fills before it is
-    submitted, its actor always."""
-
     name: str
     patterns: Mapping[str, re.Pattern]
     required: tuple[str, ...] = ("actor",)
 
     def code_problem(self, kind: str, code: str) -> str | None:
-        """Why ``code`` cannot be the code of an item of ``kind``; None when it can."""
         pattern = self.patterns.get(kind)
         if pattern is None:
             return f"an item of kind {kind} has no code"
@@ -90,8 +82,6 @@ class Template:
         return None
 
     def row_kind(self, cell: str, in_cbr_section: bool) -> str | None:
-        """The kind of item a table row is whose first cell is ``cell``: nfr anywhere, cbr under a heading of common
-        business rules; None for a row that stays text."""
         text = tidy(cell.replace("*", ""))
         if self.patterns["nfr"].fullmatch(text):
             return "nfr"
@@ -101,7 +91,6 @@ class Template:
 
 
 def heading(text: str) -> Heading:
-    """What the heading ``text`` (its #s gone) makes in srs-basic."""
     text = text.strip()
     found = USE_CASE.match(text)
     if found:
@@ -125,7 +114,6 @@ def heading(text: str) -> Heading:
 
 
 def heading_text(kind: str, title: str, code: str | None, fields: Mapping) -> str:
-    """The text of the heading of an item, the inverse of ``heading``."""
     if kind == "use_case" and code:
         return f"{code}: {title}"
     if kind == "business_rule" and code:
@@ -140,8 +128,6 @@ def heading_text(kind: str, title: str, code: str | None, fields: Mapping) -> st
 def template_of(
     name: str | None = None, patterns: Mapping[str, str] | None = None, required: Sequence[str] | None = None
 ) -> Template:
-    """The template ``name`` (srs-basic when None) with the patterns of ``patterns`` replacing its own, and the fields
-    of ``required`` a use case fills besides its actor."""
     name = name or TEMPLATES[0]
     unknown = [field for field in required or () if field not in USE_CASE_FIELDS]
     if unknown:

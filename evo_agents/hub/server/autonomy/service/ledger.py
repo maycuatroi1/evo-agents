@@ -18,7 +18,6 @@ NONE = "-"  # a principal or an agent the run has none of
 
 
 def target(run_id: int, principal: str | None, agent: str | None, klass: str, mode: str, result: str, act: str) -> str:
-    """The audit target of one decision."""
     return f"run:{run_id} principal={principal or NONE} agent={agent or NONE} {klass} mode={mode} result={result} {act}"
 
 
@@ -32,8 +31,6 @@ async def record(
     *,
     token_id: int | None = None,
 ) -> None:
-    """Write the decision of the gate of ``klass`` on run ``run_id`` for ``act``, once; nothing for a run the hub no
-    longer has."""
     row = await store.run_people(conn, run_id)
     if row is None:
         return

@@ -50,7 +50,6 @@ def _amount(cost) -> float | None:
 
 
 def _usage_of_events(runtime: str, bodies) -> dict | None:
-    """``reaped_usage.usage_of_events`` as of this revision."""
     tokens: dict = {}
     amounts: list[float] = []
     for body in bodies:
@@ -97,5 +96,4 @@ def upgrade() -> None:
             bind.execute(runs.update().values(usage=usage).where(runs.c.id == run_id, runs.c.usage.is_(None)))
 
 
-def downgrade() -> None:
-    """Nothing to undo: a usage written here is data the hub of 0182 reads as it reads any other."""
+def downgrade() -> None: ...

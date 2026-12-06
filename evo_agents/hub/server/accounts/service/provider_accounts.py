@@ -71,8 +71,6 @@ from evo_agents.hub.server.credentials.repository.share_views import shares_of
 from evo_agents.hub.server.credentials.service.secrets import own_workers, sealer_of, unique_names, writable_projects
 from evo_agents.hub.server.security import Principal
 
-# Reading
-
 
 async def _accounts(conn: AsyncConnection, owner_id: int, name: str | None = None) -> list[ProviderAccount]:
     rows = await repository.owned(conn, owner_id, name)
@@ -81,7 +79,6 @@ async def _accounts(conn: AsyncConnection, owner_id: int, name: str | None = Non
 
 
 async def _own(conn: AsyncConnection, owner_id: int, name: str, *, lock: bool = False):
-    """The row of the caller's live account ``name`` (``provider_rows``) with its sealed key; 404 when there is none."""
     row = await repository.own(conn, owner_id, name, lock=lock)
     if row is None:
         raise NotFound(NO_ACCOUNT.format(name=name))
@@ -89,13 +86,11 @@ async def _own(conn: AsyncConnection, owner_id: int, name: str, *, lock: bool = 
 
 
 async def list_accounts(request: Request, user: Principal) -> list[ProviderAccount]:
-    """The caller's provider accounts, by name, without their keys."""
     async with request.app.state.engine.begin() as conn:
         return await _accounts(conn, user.user_id)
 
 
 async def read(request: Request, user: Principal, name: str) -> ProviderAccount:
-    """The caller's provider account ``name``, without its key; 404 when there is none."""
     async with request.app.state.engine.begin() as conn:
         found = await _accounts(conn, user.user_id, name)
     if not found:
@@ -103,11 +98,7 @@ async def read(request: Request, user: Principal, name: str) -> ProviderAccount:
     return found[0]
 
 
-# The key
-
-
 async def _key(conn: AsyncConnection, sealer, user: Principal, value: SecretStr | None, source: str | None) -> str:
-    """The key a write gives: ``value``, or the value of the caller's env secret ``source``; 422 for both or none."""
     if (value is None) == (source is None):
         raise Unprocessable(NO_KEY_GIVEN if value is None else "give value or from_secret, not both")
     if value is not None:
@@ -124,12 +115,7 @@ def _stored_key(sealer: Sealer, owner_id: int, row) -> str:
     return sealer.open(Sealed(row.sealed, row.nonce, row.key_id), secret_aad(owner_id, row.name, PROVIDER_KIND))
 
 
-# Writing
-
-
 async def _name_free(conn: AsyncConnection, owner_id: int, name: str) -> None:
-    """409 when a live secret of the caller holds ``name`` and is not a provider account; the count of live secrets
-    checked, with the caller's row locked so two writes cannot both pass it."""
     await repository.lock_owner(conn, owner_id)
     kind = await repository.kind_named(conn, owner_id, name)
     if kind is not None and kind != PROVIDER_KIND:
@@ -139,7 +125,6 @@ async def _name_free(conn: AsyncConnection, owner_id: int, name: str) -> None:
 
 
 async def put(request: Request, user: Principal, name: str, body: ProviderAccountWrite) -> ProviderAccountWritten:
-    """Create the caller's provider account ``name``, or replace it whole; the key is sealed and never shown again."""
     sealer = sealer_of(request)
     url, api_format = endpoint(body.provider, body.base_url, body.api_format)
     url = await checked_url(request, url)
@@ -175,7 +160,6 @@ async def put(request: Request, user: Principal, name: str, body: ProviderAccoun
 
 
 async def _changed_endpoint(request: Request, row, body: ProviderAccountChange) -> tuple[str, str]:
-    """(base URL, API format) after ``body``, the base URL checked again when it changed."""
     if body.base_url is None and body.api_format is None:
         return row.base_url, row.api_format
     url, api_format = endpoint(row.provider, body.base_url or row.base_url, body.api_format or row.api_format)
@@ -190,7 +174,6 @@ async def _changed_models(request: Request, row, body: ProviderAccountChange, ur
 
 
 async def change(request: Request, user: Principal, name: str, body: ProviderAccountChange) -> ProviderAccount:
-    """Change what ``body`` gives of the caller's account ``name``; the rest, the key included, stays."""
     named = sorted(body.model_fields_set)
     if not named:
         raise Unprocessable("give something to change: base_url, models, projects, workers, weight, a key ...")
@@ -218,7 +201,6 @@ async def change(request: Request, user: Principal, name: str, body: ProviderAcc
 
 
 async def _write_change(conn: AsyncConnection, user: Principal, row, body, made, key: str | None, sealer) -> None:
-    """The writes of a PATCH: the endpoint row, the key and end, the bindings and the settings."""
     url, api_format, models = made
     await repository.store_endpoint(
         conn,
@@ -244,8 +226,6 @@ async def _write_change(conn: AsyncConnection, user: Principal, row, body, made,
 
 
 async def delete(request: Request, user: Principal, name: str) -> str:
-    """Delete the caller's account ``name``: its key and bindings go, its leases and shares are revoked; its
-    provider."""
     async with request.app.state.engine.begin() as conn:
         row = await _own(conn, user.user_id, name, lock=True)
         await retire_secret(conn, row.id, user.user_id)
@@ -256,11 +236,7 @@ async def delete(request: Request, user: Principal, name: str) -> str:
     return row.provider
 
 
-# Test connection and Fetch models
-
-
 async def probe_new(request: Request, user: Principal, body: ProbeWrite) -> Probe:
-    """Call an endpoint not saved yet with the key of ``body``."""
     url, api_format = endpoint(body.provider, body.base_url, body.api_format)
     sealer = sealer_of(request) if body.from_secret is not None else None
     async with request.app.state.engine.begin() as conn:
@@ -269,7 +245,6 @@ async def probe_new(request: Request, user: Principal, body: ProbeWrite) -> Prob
 
 
 async def probe_stored(request: Request, user: Principal, name: str, body: StoredProbe) -> Probe:
-    """Call the endpoint of the caller's account ``name`` with its key."""
     sealer = sealer_of(request)
     async with request.app.state.engine.begin() as conn:
         row = await _own(conn, user.user_id, name)
@@ -279,7 +254,6 @@ async def probe_stored(request: Request, user: Principal, name: str, body: Store
 
 
 async def quota(request: Request, user: Principal, name: str) -> ProviderQuota:
-    """Read the quota the caller's Z.ai account ``name`` has left and keep it as the account's last usage."""
     sealer_of(request)  # 503 without EVO_HUB_SECRETS_KEY
     async with request.app.state.engine.begin() as conn:
         row = await _own(conn, user.user_id, name)

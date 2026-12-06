@@ -36,8 +36,6 @@ SESSION_OPTIONS = (
 
 
 class Findings(ProjectResource):
-    """What a session records for the Curator: POST /v1/projects/{p}/curator/findings and .../curator/proposals."""
-
     collection = "curator"
 
     def finding(self, body: dict) -> dict:
@@ -48,7 +46,6 @@ class Findings(ProjectResource):
 
 
 def session_run(hub: Hub, project: str, session: str | None, run: int | None) -> int:
-    """The local run of this machine's session of ``project`` the command runs in, or ``run`` when given."""
     if run is not None:
         return run
     from evo_agents.hub.local import sync as local_sync
@@ -67,7 +64,6 @@ def session_run(hub: Hub, project: str, session: str | None, run: int | None) ->
 
 
 def _input(read):
-    """``read()`` from ``agent_input``, its WorkerStateError as the HubError this command prints."""
     from evo_agents.worker.home import WorkerStateError
 
     try:
@@ -77,7 +73,6 @@ def _input(read):
 
 
 def _attest(project: str, evidence: list[dict]) -> None:
-    """Check each piece of code evidence against this machine's checkout of its repo, when it has one."""
     if not any(item["kind"] == "code" for item in evidence):
         return
     from evo_agents.kg.eval.core import project_checkouts
@@ -92,7 +87,6 @@ def _attest(project: str, evidence: list[dict]) -> None:
 
 
 def finding_body(args: argparse.Namespace) -> dict:
-    """The body of ``curator finding``, its run aside: the options, the body file and the evidence."""
     from evo_agents.worker.agent_input import evidence_items, read_text
 
     body: dict = {"lens": args.lens, "severity": args.severity, "title": " ".join(args.title.split())}
@@ -105,7 +99,6 @@ def finding_body(args: argparse.Namespace) -> dict:
 
 
 def proposal_paths(args: argparse.Namespace) -> list[dict]:
-    """The ``--path REPO:PATH`` of ``curator propose``; HubError for one that is not."""
     paths = []
     for text in args.path or []:
         found = split_target(text)
@@ -116,7 +109,6 @@ def proposal_paths(args: argparse.Namespace) -> list[dict]:
 
 
 def proposal_body(args: argparse.Namespace) -> dict:
-    """The body of ``curator propose``, its run aside; HubError when it rests on no finding and no evidence."""
     from evo_agents.worker.agent_input import evidence_items, plan_file, probe_file, promotion_file, read_text
 
     paths = proposal_paths(args)
@@ -145,7 +137,6 @@ def proposal_body(args: argparse.Namespace) -> dict:
 
 
 def recorded(ctx: HubContext, body: dict) -> dict:
-    """``body`` with its evidence checked here and the run of this session it is recorded in."""
     _attest(ctx.project, body["evidence"])
     return {**body, "run_id": session_run(ctx.hub, ctx.project, ctx.args.session, ctx.args.run)}
 
@@ -184,7 +175,6 @@ class Finding(HubCommand):
 
 
 def proposal_lines(answer: dict) -> list[str]:
-    """What ``curator propose`` says of the proposal the hub recorded, or dropped."""
     if answer.get("state") == "dropped":
         return [
             f"Proposal #{answer.get('id')} was dropped: it repeats proposal #{answer.get('duplicate_of')}, which was "

@@ -45,14 +45,12 @@ USE_CASE = "use_case"  # srs_items.kind of a use case
 
 
 async def srs_enabled(conn: AsyncConnection, project_id: int) -> bool:
-    """Whether the project enables the plugin srs, whose use cases a claim links."""
     return await enabled_in(conn, SRS, project_id) is not None
 
 
 async def _use_cases(
     conn: AsyncConnection, access: ProjectAccess, sink: str | None, codes: list[str]
 ) -> tuple[dict[str, str], dict[str, str]]:
-    """For each of ``codes``: the code the SRS names its use case by, or why it names none."""
     if not codes:
         return {}, {}
     if not await srs_enabled(conn, access.project_id):
@@ -74,7 +72,6 @@ async def _use_cases(
 
 
 async def _signal_keys(conn: AsyncConnection, access: ProjectAccess, keys: list[str]) -> dict[str, str]:
-    """For each of ``keys`` the project's registry lacks or archived, why a claim cannot link it."""
     if not keys:
         return {}
     rows = await link_rows.signal_keys(conn, access.project_id, keys)
@@ -91,7 +88,6 @@ async def _signal_keys(conn: AsyncConnection, access: ProjectAccess, keys: list[
 
 
 async def _problems(conn: AsyncConnection, access: ProjectAccess, codes: list[str]) -> dict[str, str]:
-    """For each of ``codes`` the project lacks or dropped, why a claim cannot link it."""
     if not codes:
         return {}
     numbers = {code: problem_model.number_of(code) for code in codes}
@@ -106,7 +102,6 @@ async def _problems(conn: AsyncConnection, access: ProjectAccess, codes: list[st
 
 
 async def _opportunities(conn: AsyncConnection, access: ProjectAccess, codes: list[str]) -> dict[str, str]:
-    """For each of ``codes`` the project lacks or dropped, why a claim cannot link it."""
     if not codes:
         return {}
     numbers = {code: opportunity_model.number_of(code) for code in codes}
@@ -125,7 +120,6 @@ async def _opportunities(conn: AsyncConnection, access: ProjectAccess, codes: li
 async def _check(
     conn: AsyncConnection, access: ProjectAccess, sink: str | None, before: Content | None, after: Content
 ) -> tuple[Content, dict[str, str]]:
-    """``after`` with each use case named as the claim or the SRS names it, and why each link it adds is none."""
     held_cases = {code_key(code): code for code in (before.use_cases if before else ())}
     held_keys = set(before.signal_keys if before else ())
     added_cases = [code for code in after.use_cases if code_key(code) not in held_cases]
@@ -151,8 +145,6 @@ async def _check(
 async def resolved(
     conn: AsyncConnection, access: ProjectAccess, sink: str | None, before: Content | None, after: Content
 ) -> Content:
-    """``after``, the content a write gives a claim that held ``before`` (None for a new one), with each link it adds
-    checked and each use case named as the SRS names it; 422 naming the first link the project does not hold."""
     content, refused = await _check(conn, access, sink, before, after)
     if refused:
         raise CanvasError(422, next(iter(refused.values())))
@@ -162,8 +154,6 @@ async def resolved(
 async def kept(
     conn: AsyncConnection, access: ProjectAccess, sink: str | None, before: Content | None, after: Content
 ) -> tuple[Content, list[str]]:
-    """``after`` without the links it adds that the project does not hold, each use case named as the SRS names it,
-    and why each link was left out: what an import of a canvas from elsewhere keeps."""
     content, refused = await _check(conn, access, sink, before, after)
     return content, [f"link {link} left out: {why}" for link, why in refused.items()]
 

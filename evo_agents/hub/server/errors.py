@@ -47,7 +47,6 @@ class ErrorBody(BaseModel):
 
 
 def refusals(*statuses: int) -> dict:
-    """The ``responses`` of a route that answers ``statuses`` with an ``ErrorBody``."""
     return {status: {"model": ErrorBody} for status in statuses}
 
 
@@ -71,7 +70,6 @@ async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
 
 
 async def domain_error(request: Request, exc: Exception) -> JSONResponse:
-    """A refusal of a domain (``evo_agents.hub.server.base.errors``): its status and its message."""
     assert isinstance(exc, DomainError)
     return error_response(request, exc.status_code, exc.message)
 

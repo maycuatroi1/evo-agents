@@ -48,7 +48,6 @@ async def store(
     link: str | None,
     report: bool,
 ) -> int:
-    """Store one notification, read already when it only ``report``s; its id."""
     stored = tables.notifications
     inserted = await conn.execute(
         insert(stored)
@@ -77,9 +76,6 @@ async def add_deliveries(
     channels: tuple[tuple[int, str], ...],
     wait: timedelta | None = None,
 ) -> None:
-    """A delivery of notification ``notification_id`` on the web (no channel), pending, and one on each of
-    ``channels``, a channel's id with the state its delivery starts in: pending, due now or ``wait`` from now, or
-    digest, kept for the channel's digest."""
     later = func.now() + wait if wait is not None else func.now()
     rows = [
         {"notification_id": notification_id, "channel_id": None, "state": "pending", "next_at": func.now()},
@@ -97,7 +93,6 @@ async def add_deliveries(
 
 
 async def due(conn: AsyncConnection, batch: int) -> list[int]:
-    """The first ``batch`` pending deliveries whose ``next_at`` has passed, the longest due first."""
     deliveries = tables.notification_deliveries
     query = (
         select(deliveries.c.id)
@@ -109,10 +104,6 @@ async def due(conn: AsyncConnection, batch: int) -> list[int]:
 
 
 def _lock_due(delivery_id: int):
-    """Delivery ``delivery_id`` while it is pending and due, locked, with its channel or its device and its
-    notification as Outgoing names the columns, whether the member holds a grant on its project now (``granted``),
-    whether the web session its channel is bound to lives (``session_live``) and whether the token that added its
-    device does (``device_live``); no row when another pass holds it."""
     deliveries, channels, devices = tables.notification_deliveries, tables.notification_channels, tables.push_devices
     stored, users, projects = tables.notifications, tables.users, tables.projects
     grants, tokens, decisions = tables.grants, tables.tokens, tables.decisions
@@ -134,7 +125,7 @@ def _lock_due(delivery_id: int):
             tokens.c.revoked_at.is_(None),
             tokens.c.expires_at > func.now(),
         ),
-        and_(channels.c.token_id.is_(None), channels.c.linked_by.is_not(None)),  # a hub admin linked it (0268)
+        and_(channels.c.token_id.is_(None), channels.c.linked_by.is_not(None)),  # a hub admin linked it
     )
     return (
         select(
@@ -187,7 +178,6 @@ def _lock_due(delivery_id: int):
 
 
 async def lock_due(conn: AsyncConnection, delivery_id: int):
-    """The row of ``_lock_due``, or None."""
     return (await conn.execute(_lock_due(delivery_id))).one_or_none()
 
 
@@ -199,8 +189,6 @@ async def delivered(
     withheld: str | None = None,
     settled: bool = True,
 ) -> None:
-    """Delivery ``delivery_id`` delivered as ``external_id``, sent without the notification's content for
-    ``withheld``; ``settled`` unless its message may need an edit later (a decision still open)."""
     deliveries = tables.notification_deliveries
     await conn.execute(
         update(deliveries)
@@ -217,14 +205,12 @@ async def delivered(
 
 
 def _next_at(wait: timedelta, windowed: bool):
-    """``wait`` from now, no later than the end of the delivery's window when it has one (DECISION_WINDOW)."""
     deliveries = tables.notification_deliveries
     later = func.now() + wait
     return func.least(later, deliveries.c.created_at + DECISION_WINDOW) if windowed else later
 
 
 async def later(conn: AsyncConnection, delivery_id: int, wait: timedelta, error: str, windowed: bool = False) -> None:
-    """Try delivery ``delivery_id`` again ``wait`` from now, as its service asked, without counting a failed try."""
     deliveries = tables.notification_deliveries
     await conn.execute(
         update(deliveries)
@@ -234,13 +220,11 @@ async def later(conn: AsyncConnection, delivery_id: int, wait: timedelta, error:
 
 
 async def held(conn: AsyncConnection, delivery_id: int, until: datetime) -> None:
-    """Delivery ``delivery_id`` held until ``until`` by its member's quiet hours, without counting a try."""
     deliveries = tables.notification_deliveries
     await conn.execute(update(deliveries).values(next_at=until).where(deliveries.c.id == delivery_id))
 
 
 async def turn_off(conn: AsyncConnection, channel_id: int, reason: str) -> None:
-    """Channel ``channel_id`` off, with ``reason`` and the time in its config, as the member's settings show it."""
     channels = tables.notification_channels
     said = {"disabled_reason": reason[:MAX_ERROR_CHARS]}
     await conn.execute(
@@ -256,7 +240,6 @@ async def turn_off(conn: AsyncConnection, channel_id: int, reason: str) -> None:
 
 
 async def retry(conn: AsyncConnection, delivery_id: int, wait: timedelta, error: str, windowed: bool = False) -> None:
-    """A failed try of delivery ``delivery_id``, tried again ``wait`` from now."""
     deliveries = tables.notification_deliveries
     await conn.execute(
         update(deliveries)
@@ -266,7 +249,6 @@ async def retry(conn: AsyncConnection, delivery_id: int, wait: timedelta, error:
 
 
 async def failed(conn: AsyncConnection, delivery_id: int, error: str) -> None:
-    """Delivery ``delivery_id`` failed with ``error``."""
     deliveries = tables.notification_deliveries
     await conn.execute(
         update(deliveries)
@@ -276,15 +258,12 @@ async def failed(conn: AsyncConnection, delivery_id: int, error: str) -> None:
 
 
 async def pending_attempts(conn: AsyncConnection, delivery_id: int) -> int | None:
-    """The failed tries of delivery ``delivery_id`` while it is pending, else None."""
     deliveries = tables.notification_deliveries
     query = select(deliveries.c.attempts).where(deliveries.c.id == delivery_id, deliveries.c.state == "pending")
     return (await conn.execute(query)).scalar_one_or_none()
 
 
 async def queue_edits(conn: AsyncConnection, batch: int) -> int:
-    """The edits of ``notifications.service.deliveries.queue_edits`` stored, and the first deliveries marked settled;
-    how many got an edit."""
     deliveries, stored, decisions = tables.notification_deliveries, tables.notifications, tables.decisions
     found = (
         select(deliveries.c.id, deliveries.c.notification_id, deliveries.c.channel_id)

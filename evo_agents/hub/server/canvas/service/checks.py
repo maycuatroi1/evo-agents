@@ -64,9 +64,6 @@ CLOSED = ("invalidated", "retired")  # what not met past the deadline leaves alo
 
 @dataclass(frozen=True)
 class Hub:
-    """The hub checking a project at ``now``: its access as the hub (every level of the project, writing as the hub)
-    and the hub's public URL, which the links of its evidence start with."""
-
     access: ProjectAccess
     now: datetime
     public_url: str | None = None
@@ -80,12 +77,10 @@ class Hub:
         return self.now.astimezone(UTC).date()
 
     def since(self, card: dict) -> datetime:
-        """Where the window of ``card`` starts: ``window_days`` before now."""
         return self.now - timedelta(days=card.get("window_days") or DEFAULT_WINDOW_DAYS)
 
 
 async def hub_context(conn: AsyncConnection, project_id: int, config=None) -> Hub:
-    """The hub checking project ``project_id`` now, by the clock of Postgres."""
     rules = await signals.project_rules(conn, project_id)
     access = ProjectAccess(project_id, rules, "admin", rules.levels[-1] if rules.levels else None)
     return Hub(access, await signal_rows.now(conn), getattr(config, "public_url", None))
@@ -93,9 +88,6 @@ async def hub_context(conn: AsyncConnection, project_id: int, config=None) -> Hu
 
 @dataclass(frozen=True)
 class Measure:
-    """What a check summed up for one claim: the value and the samples, the ids of the first and last signal or item,
-    whether any was synthetic or pushed by the agent of a run, and their labels."""
-
     check: str  # number or feedback
     metric: str
     value: float | None
@@ -107,14 +99,12 @@ class Measure:
     labels: tuple
 
     def result(self, card: dict) -> str:
-        """met, not_met, or insufficient while the window holds fewer than ``min_samples``."""
         if self.value is None or self.samples < (card.get("min_samples") or 1):
             return "insufficient"
         return "met" if COMPARE[card["comparator"]](self.value, card["threshold"]) else "not_met"
 
 
 async def signal_key(conn: AsyncConnection, project_id: int, name: str) -> tuple[int, str] | None:
-    """(id, kind) of key ``name`` of the project's registry, archived or not; None when it has none."""
     return await signal_rows.signal_key(conn, project_id, name)
 
 
@@ -139,7 +129,6 @@ async def _measure_feedback(conn: AsyncConnection, hub: Hub, claim_id: int, key_
 
 
 async def measure(conn: AsyncConnection, hub: Hub, claim: ClaimRow) -> Measure | None:
-    """What the check of ``claim``'s test card sums up; None when it has nothing to check (see the module)."""
     card = claim.test_card or {}
     metric = card.get("metric")
     if not metric or claim.status in STOPPED or claim.archived_at is not None:
@@ -154,9 +143,6 @@ async def measure(conn: AsyncConnection, hub: Hub, claim: ClaimRow) -> Measure |
     if any(card.get(name) is None for name in NUMBER_NEEDS):
         return None
     return await _measure_number(conn, hub, key[0], card)
-
-
-# Evidence
 
 
 def _figure(value: float) -> str:
@@ -198,32 +184,24 @@ def _basis(card: dict, found: Measure, result: str) -> dict:
 
 
 def link(hub: Hub, key: str, tenant: str | None = None) -> str:
-    """The page of key ``key``'s signals on the hub's web, from its public URL when the hub has one."""
     query = urlencode({"key": key, **({"tenant": tenant} if tenant else {})})
     return f"{hub.public_url or ''}/p/{quote(hub.access.name, safe='')}/signals?{query}"
 
 
 def joined(hub: Hub, *labels) -> dict:
-    """The label of what sums up things labelled ``labels``: their join, a label that cannot be read as the
-    project's highest."""
     rules = hub.access.rules
     return rules.describe(join_all(rules.stored(label) or rules.top() for label in labels))
 
 
 async def last_result(conn: AsyncConnection, claim_id: int):
-    """The newest piece of evidence a check wrote of the claim, withdrawn or not: id, direction, synthetic,
-    rests_on_run, created_at, withdrawn_at; None when there is none."""
     return await signal_rows.last_result(conn, claim_id, CHECK)
 
 
 async def _stale_proposals(conn: AsyncConnection, claim_id: int) -> None:
-    """The hub's open proposals of the claim go stale: a newer result of its check replaces what they rest on."""
     await signal_rows.stale_hub_proposals(conn, claim_id)
 
 
 async def record(conn: AsyncConnection, hub: Hub, claim: ClaimRow, found: Measure, result: str) -> int | None:
-    """The piece of evidence the result ``result`` (met or not_met) of ``found`` writes of ``claim``; None when the
-    claim got one today or its last one said the same."""
     direction = "supports" if result == "met" else "contradicts"
     last = await last_result(conn, claim.id)
     if last is not None:
@@ -249,15 +227,11 @@ async def record(conn: AsyncConnection, hub: Hub, claim: ClaimRow, found: Measur
     return evidence_id
 
 
-# Proposals
-
-
 def _past(deadline, today: date) -> bool:
     return bool(deadline) and date.fromisoformat(str(deadline)) < today
 
 
 def _target(hub: Hub, claim: ClaimRow, last) -> str | None:
-    """The status the latest result ``last`` of ``claim`` proposes, or None."""
     if last is None or last.withdrawn_at is not None:
         return None
     if last.direction == "supports" and claim.status in OPEN_TO_VALIDATE:
@@ -278,8 +252,6 @@ def _reason(claim: ClaimRow, target: str, evidence_id: int) -> str:
 
 
 async def propose(conn: AsyncConnection, hub: Hub, canvas: CanvasRow, claim: ClaimRow) -> int | None:
-    """The proposal the latest result of ``claim``'s check makes, once per piece of evidence; None when it makes
-    none or the rules refuse it."""
     last = await last_result(conn, claim.id)
     target = _target(hub, claim, last)
     if target is None:
@@ -304,11 +276,7 @@ async def propose(conn: AsyncConnection, hub: Hub, canvas: CanvasRow, claim: Cla
     return proposal_id
 
 
-# A claim, a canvas
-
-
 async def check_claim(conn: AsyncConnection, hub: Hub, canvas: CanvasRow, claim: ClaimRow) -> Counter:
-    """Check ``claim``'s test card: the evidence and the proposal it makes; what it did, counted."""
     done = Counter()
     found = await measure(conn, hub, claim)
     if found is None:
@@ -330,7 +298,6 @@ async def check_claim(conn: AsyncConnection, hub: Hub, canvas: CanvasRow, claim:
 
 
 async def check_canvas(conn: AsyncConnection, hub: Hub, canvas: CanvasRow) -> Counter:
-    """Check every claim of ``canvas`` not archived; what it did, counted."""
     done = Counter()
     for claim in await store.claims(conn, canvas.id):
         done += await check_claim(conn, hub, canvas, claim)

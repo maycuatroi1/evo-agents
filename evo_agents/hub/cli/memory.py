@@ -86,12 +86,9 @@ ONE_PROJECT = Arg("--project", help="only the memories of this hub project")
 
 
 class Memories(HubRoutes):
-    """GET /v1/memories and /v1/memories/search, and POST /v1/memories/{id}/restore (Gateway)."""
-
     base = "memories"
 
     def items(self, tail: str, what: str) -> list:
-        """The memories the hub answers ``GET <path><tail>`` with; HubError when it answered something else."""
         found = self.call("GET", tail)
         items = found.get("items") if isinstance(found, dict) else None
         if not isinstance(items, list) or not all(well_formed(item) for item in items):
@@ -99,13 +96,10 @@ class Memories(HubRoutes):
         return items
 
     def search(self, query: str, *, project: str | None = None, limit: int = 10, sink: str = AGENT_SINK) -> list:
-        """The memories one sees whose name or text matches ``query``, best first."""
         params = {"q": query, "limit": limit, "sink": sink, **({"project": project} if project else {})}
         return self.items("/search?" + urlencode(params), "a search")
 
     def listed(self, *, project: str | None = None, agent: str | None = None, limit: int = 100) -> list:
-        """The memories one sees, oldest change first: those of agent profile ``agent`` when named, else of no
-        agent."""
         params = {"limit": limit, **({"project": project} if project else {}), **({"agent": agent} if agent else {})}
         return self.items("?" + urlencode(params), "a listing")
 
@@ -114,8 +108,6 @@ class Memories(HubRoutes):
 
 
 def session_audience(payload: dict | None = None) -> list[str]:
-    """The audience of the label of the Claude Code session ``payload`` (a hook's) or the environment names, which a
-    push sends with each file; HubError when the label cannot be read, so nothing leaves without it."""
     from evo_agents.kg.sessions import current_session_id
     from evo_agents.kg.sessions import session_audience as recorded
 
@@ -143,7 +135,6 @@ def report_view(report: Report) -> Views:
 
 
 def trouble_lines(report: Report) -> list[str]:
-    """The conflicts and errors of ``report``, which stderr gets whatever else is printed."""
     lines = []
     for conflict in report.conflicts:
         kept = "deleted there" if conflict["deleted_on_hub"] else f"at revision {conflict['hub_revision']}"
@@ -153,7 +144,6 @@ def trouble_lines(report: Report) -> list[str]:
 
 
 def sync_arguments(parser: argparse.ArgumentParser, all_help: str, prune_help: str) -> None:
-    """The arguments of push and pull, which differ by the help of ``--all`` and ``--prune``, up to ``--json``."""
     parser.add_argument(
         "dir",
         metavar="DIR",
@@ -167,7 +157,6 @@ def sync_arguments(parser: argparse.ArgumentParser, all_help: str, prune_help: s
 
 
 def synced(ctx: HubContext, command: str) -> Result:
-    """What ``push`` or ``pull`` (``command``) did, its conflicts and errors written to stderr with --json too."""
     args = ctx.args
     if args.all and args.dir:
         raise HubError("pass a directory or --all, not both")

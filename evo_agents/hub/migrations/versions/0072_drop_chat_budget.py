@@ -21,8 +21,8 @@ down_revision = "0071"
 branch_labels = None
 depends_on = None
 
-DEFAULT_BUDGET_USD = 5  # 0032
-MAX_BUDGET_USD = 1000  # 0032
+DEFAULT_BUDGET_USD = 5
+MAX_BUDGET_USD = 1000
 
 col = sa.column
 

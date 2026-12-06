@@ -41,13 +41,10 @@ ON_BASE = ("ahead", "identical")  # GitHub's compare of merge_commit...base: the
 
 
 def on_base(status: str | None) -> bool:
-    """Whether GitHub's compare of the merge commit with the base (``pulls.compare_status``) says the base holds it."""
     return status in ON_BASE
 
 
 def problems(judged: str, merged_head: str | None, merge_sha: str | None, status: str | None) -> list[str]:
-    """What is wrong with a merge of a pull request the hub judged at ``judged``: the head GitHub merged
-    (``merged_head``), the merge commit (``merge_sha``) and how the base stands to it (``status``)."""
     found = []
     if merged_head != judged:
         found.append(f"it merged at head {(merged_head or 'unknown')[:12]}, not at the head judged, {judged[:12]}")
@@ -61,7 +58,6 @@ def problems(judged: str, merged_head: str | None, merge_sha: str | None, status
 
 
 def merged_record(row, pull: dict, status: str | None, now: datetime) -> dict:
-    """The ``verdict.merged`` entry of check ``row`` for a merged ``pull``."""
     merge_sha = pull.get("merge_commit_sha") if isinstance(pull.get("merge_commit_sha"), str) else None
     head = (pull.get("head") or {}).get("sha")
     found = problems(row.head_sha, head if isinstance(head, str) else None, merge_sha, status)
@@ -78,8 +74,6 @@ def merged_record(row, pull: dict, status: str | None, now: datetime) -> dict:
 
 
 async def _read(app: GitHubApp, target, row) -> tuple[dict, str | None] | None:
-    """(the pull request of ``row``, how the base stands to its merge commit) once it is merged; None while it is
-    not, or when GitHub cannot tell now."""
 
     async def look(token: str):
         pull = await pulls.pull(app, token, target.owner, target.name, row.number)
@@ -108,7 +102,6 @@ async def _read(app: GitHubApp, target, row) -> tuple[dict, str | None] | None:
 
 
 async def _tell(conn: AsyncConnection, project, row, record: dict) -> None:
-    """Open the notice of the project's owner about a merge with problems."""
     what = f"pull request #{row.number} of {row.repo}"
     lines = [f"- {line}" for line in record["problems"]]
     await NOTIFIER.notify(
@@ -124,10 +117,6 @@ async def _tell(conn: AsyncConnection, project, row, record: dict) -> None:
 
 
 async def settle(engine: AsyncEngine, app: GitHubApp | None, public_url: str | None = None) -> dict:
-    """Comment on the pull request of each check that settled (``comments.post``, its links to the hub at
-    ``public_url``), then read the merge of each passed check not read yet; how many were commented on
-    (``commented``, ``comment_refused``), recorded (``merged``) and how many of them open a notice (``notified``).
-    Nothing without the workers' App."""
     if app is None:
         return {}
     commented = await comments.post(engine, app, public_url)

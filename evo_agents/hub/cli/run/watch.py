@@ -55,16 +55,11 @@ QUESTION_CHARS = 100
 
 
 def passing(exc: HubError) -> bool:
-    """Whether a look that failed with ``exc`` is skipped: ``client.transient``, and any 5xx too. A look only reads, so
-    looking again cannot do anything twice, and while the hub is redeployed the proxy in front of it answers a plain
-    500 for a minute or two (2026-11-26), not only 502."""
     return transient(exc) or (exc.status is not None and exc.status >= 500)
 
 
 @dataclass(frozen=True)
 class Look:
-    """What one look found: each run's state, the open decisions that need someone, each plan's step statuses."""
-
     runs: dict[int, str]
     decisions: dict[int, dict]
     plans: dict[str, dict[str, str]]
@@ -76,7 +71,6 @@ def _clip(text: str, limit: int) -> str:
 
 
 def _plan_option(text: str) -> tuple[str, tuple[str, ...]]:
-    """``PLAN`` or ``PLAN:STEP,STEP`` as the plan's id and the steps named."""
     plan, colon, steps = text.partition(":")
     named = tuple(step.strip() for step in steps.split(",") if step.strip())
     if colon and not named:
@@ -85,7 +79,6 @@ def _plan_option(text: str) -> tuple[str, tuple[str, ...]]:
 
 
 def watched_plans(given: list[str]) -> dict[str, tuple[str, ...]]:
-    """The ``--plan`` options as each plan watched with the steps named, a plan given twice once."""
     plans: dict[str, tuple[str, ...]] = {}
     for text in given:
         plan, steps = _plan_option(text)
@@ -94,7 +87,6 @@ def watched_plans(given: list[str]) -> dict[str, tuple[str, ...]]:
 
 
 def look(hub, project: str, runs: tuple[int, ...], plans: tuple[str, ...], decisions: bool) -> Look:
-    """One look at the hub; HubError as ``Hub.call`` raises it."""
     states = {run: Runs(hub, project).get(run)["state"] for run in runs}
     opened: dict[int, dict] = {}
     if decisions:
@@ -114,7 +106,6 @@ def look(hub, project: str, runs: tuple[int, ...], plans: tuple[str, ...], decis
 def changes(
     first: Look, now: Look, named: dict[str, tuple[str, ...]], wanted: frozenset[str] = frozenset()
 ) -> list[str]:
-    """What changed from ``first`` to ``now`` that wakes the watch, one line each; empty when nothing did."""
     lines = []
     for run, state in now.runs.items():
         before = first.runs[run]
@@ -144,7 +135,6 @@ def _closed(steps: dict[str, str]) -> bool:
 
 
 def summary(seen: Look, named: dict[str, tuple[str, ...]], decisions: bool = True) -> str:
-    """A look in one line: each run's state, the open decisions, each plan's closed steps and the named ones."""
     parts = [f"run #{run} {state}" for run, state in seen.runs.items()]
     if decisions:
         ids = ", ".join(f"#{decision_id}" for decision_id in sorted(seen.decisions))
@@ -159,8 +149,6 @@ def summary(seen: Look, named: dict[str, tuple[str, ...]], decisions: bool = Tru
 
 @dataclass
 class Clock:
-    """The time the watch reads and sleeps on, replaced in tests."""
-
     monotonic: Callable[[], float] = time.monotonic
     sleep: Callable[[float], None] = time.sleep
     wall: Callable[[], datetime] = lambda: datetime.now(UTC)
@@ -184,7 +172,6 @@ def watch(
     out: Callable[[str], None] = lambda line: print(line, flush=True),
     warn: Callable[[str], None] = lambda line: print(line, file=sys.stderr, flush=True),
 ) -> int:
-    """Look at the hub every ``every`` seconds until something changed (0) or ``minutes`` passed (EXIT_NO_CHANGE)."""
     clock = clock or Clock()
     started, deadline = clock.monotonic(), clock.monotonic() + minutes * 60
     until = clock.wall() + timedelta(minutes=minutes)
@@ -251,8 +238,6 @@ DESCRIPTION = (
 
 
 class RunWatch(HubCommand):
-    """Writes each line as ``watch`` says it, as the looks go: the session waiting on it reads them when it exits."""
-
     name = "watch"
     help = (
         "wait until a run's state, an open decision of the project or a plan's step changes, then say what "

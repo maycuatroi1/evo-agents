@@ -142,7 +142,6 @@ def _ingest_keys() -> None:
 
 
 def _who_pushed():
-    """An ingest key, or a member (the agent of a run pushing for one is a member too, with its run)."""
     by_key = sa.and_(col("via") == "ingest", col("ingest_key_id").is_not(None), col("user_id").is_(None))
     by_member = sa.and_(col("via").in_(("member", "run")), col("ingest_key_id").is_(None), col("user_id").is_not(None))
     return sa.and_(

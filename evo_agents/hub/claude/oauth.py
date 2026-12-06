@@ -53,22 +53,19 @@ SETUP_TOKEN_SECONDS = 365 * 24 * 60 * 60  # what `claude setup-token` asks for
 
 
 class OAuthError(Exception):
-    """The sign-in failed; ``str`` says why, never with a code or a token."""
+    pass
 
 
 class RefreshRejected(OAuthError):
-    """The token endpoint refused the refresh token (revoked, expired or already used): only a new sign-in helps. Any
-    other failure of a refresh (the endpoint down, a timeout) is a plain OAuthError and may pass."""
+    pass
 
 
 class ListenError(OAuthError):
-    """This machine cannot listen for the browser's answer: the member pastes it instead."""
+    pass
 
 
 @dataclass(frozen=True)
 class Tokens:
-    """What the token endpoint gave. ``repr`` shows no token."""
-
     access_token: str = field(repr=False)
     refresh_token: str = field(repr=False)
     expires_at: datetime
@@ -85,7 +82,6 @@ class Pkce:
 
 
 def new_pkce() -> Pkce:
-    """A verifier, its S256 challenge and a state, drawn at random."""
     verifier = base64.urlsafe_b64encode(secrets.token_bytes(32)).rstrip(b"=").decode()
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     return Pkce(verifier, challenge, secrets.token_urlsafe(24))
@@ -109,9 +105,6 @@ def authorize_url(pkce: Pkce) -> str:
 
 
 def parse_code(text: str, state: str, restart: str = RESTART) -> str:
-    """The authorization code in what the member pasted: the callback URL, ``code#state`` as the page of claude.ai shows
-    it, or the bare code. OAuthError for nothing, or for a state that is not this sign-in's (``restart`` says what to
-    do then)."""
     text = text.strip()
     if not text:
         raise OAuthError("no code: paste the code, or the address the browser went to after you approved")
@@ -139,8 +132,6 @@ class _CallbackServer(HTTPServer):
 
 
 def wait_for_callback(state: str, timeout: float = WAIT_S, port: int = CALLBACK_PORT) -> str:
-    """Listen on localhost for claude.ai's redirect and give its code; OAuthError when the port is taken, the answer
-    is another sign-in's or refused, or ``timeout`` seconds pass. Needs a browser on this machine."""
     found: dict[str, str] = {}
 
     class Handler(BaseHTTPRequestHandler):
@@ -207,8 +198,6 @@ def _post(url: str, payload: dict, what: str = "code") -> dict:
 
 
 def tokens_from(answer: dict, now: datetime) -> Tokens:
-    """``Tokens`` from the token endpoint's answer; OAuthError when it lacks an access token, a refresh token or a
-    lifetime."""
     access, refresh, lifetime = answer.get("access_token"), answer.get("refresh_token"), answer.get("expires_in")
     if not isinstance(access, str) or not access or not isinstance(refresh, str) or not refresh:
         raise OAuthError("the token endpoint gave no access token and refresh token")
@@ -227,7 +216,6 @@ def tokens_from(answer: dict, now: datetime) -> Tokens:
 
 
 def exchange(code: str, pkce: Pkce, now: datetime | None = None) -> Tokens:
-    """The tokens ``code`` buys at the token endpoint."""
     url = os.environ.get("EVO_CLAUDE_OAUTH_TOKEN_URL") or TOKEN_URL
     answer = _post(
         url,
@@ -244,9 +232,6 @@ def exchange(code: str, pkce: Pkce, now: datetime | None = None) -> Tokens:
 
 
 def refresh(refresh_token: str, now: datetime | None = None) -> Tokens:
-    """The tokens ``refresh_token`` buys at the token endpoint: a new access token, its end and, as Anthropic rotates
-    it at every use, a new refresh token (the old one is spent; when the answer names none it stays). RefreshRejected
-    when the endpoint refuses the refresh token."""
     url = os.environ.get("EVO_CLAUDE_OAUTH_TOKEN_URL") or TOKEN_URL
     answer = _post(
         url,
@@ -260,16 +245,12 @@ def refresh(refresh_token: str, now: datetime | None = None) -> Tokens:
 
 @dataclass(frozen=True)
 class SetupToken:
-    """The token of `claude setup-token` the web sign-in bought, when it ends, and whose it is. ``repr`` shows no
-    token."""
-
     token: str = field(repr=False)
     expires_at: datetime
     email: str | None = None
 
 
 def setup_token_url(pkce: Pkce) -> str:
-    """The page of claude.ai a member approves the hub's web sign-in on; it then shows the code to paste."""
     base = os.environ.get("EVO_CLAUDE_OAUTH_AUTHORIZE_URL") or WEB_AUTHORIZE_URL
     query = urllib.parse.urlencode(
         {
@@ -287,8 +268,6 @@ def setup_token_url(pkce: Pkce) -> str:
 
 
 def exchange_setup_token(code: str, pkce: Pkce, now: datetime | None = None) -> SetupToken:
-    """The token of a year ``code`` buys, as `claude setup-token` asks for it; OAuthError when the endpoint refuses
-    the code or gives no token. An endpoint that names no lifetime is taken at the year asked for."""
     url = os.environ.get("EVO_CLAUDE_OAUTH_TOKEN_URL") or WEB_TOKEN_URL
     answer = _post(
         url,
@@ -315,6 +294,5 @@ def exchange_setup_token(code: str, pkce: Pkce, now: datetime | None = None) -> 
 
 
 def pkce_of(verifier: str, state: str) -> Pkce:
-    """The PKCE of a sign-in kept as its verifier and state."""
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     return Pkce(verifier, challenge, state)

@@ -98,13 +98,10 @@ PAGE_KEYS = ("chat", "messages", "more")
 
 
 class Chats(HubRoutes):
-    """GET and POST /v1/chats and the routes of one chat below it (Gateway)."""
-
     base = "chats"
 
     @staticmethod
     def of_chat(chat: int) -> str:
-        """The path of one chat, which the uploads of a message's files go under."""
         return route(Chats.base, chat)
 
     def list(self) -> Any:
@@ -137,9 +134,6 @@ class Chats(HubRoutes):
 
     def unbridge(self, chat: int, bridge: int) -> Any:
         return self.call("DELETE", f"/{chat}/bridges/{bridge}")
-
-
-# What a person reads
 
 
 def author_text(author: dict) -> str:
@@ -193,9 +187,6 @@ def chat_lines(chat: dict) -> list[str]:
 
 
 CHAT_ID = Arg("chat", metavar="CHAT", type=int, help="the chat's id")
-
-
-# Commands
 
 
 class ChatList(HubCommand):
@@ -259,8 +250,6 @@ class ChatShow(HubCommand):
 
 
 def message_text(args: argparse.Namespace) -> str:
-    """The message to send: TEXT, or the file ``--file`` names (stdin for ``-``); ValueError when it is missing, given
-    twice or too long."""
     if args.file is None:
         if args.text is None and not args.attach:
             raise ValueError("give the message as an argument, or --file PATH (- for stdin), or attach a file")
@@ -347,7 +336,6 @@ class ChatLabel(HubCommand):
 
 
 def _bridge_state(bridge: dict) -> str:
-    """What a bridge's line says of its state and its bound on the turns of bots, when either is not the default."""
     parts = ["paused"] if bridge.get("state") == "paused" else []
     turns = bridge.get("bot_turns")
     if turns is not None:
@@ -356,7 +344,6 @@ def _bridge_state(bridge: dict) -> str:
 
 
 def _bot_turns(value: str | None) -> int | None:
-    """``--bot-turns``: a count from 1 to 1000, or ``off`` (0) for no bound; UsageError for anything else."""
     if value is None or value == "off":
         return None if value is None else 0
     if not value.isdigit() or int(value) > 1000:

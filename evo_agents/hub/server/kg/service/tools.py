@@ -46,8 +46,6 @@ def read_sink(access: ProjectAccess, sink: str) -> str:
 
 
 async def readable_graphs(engine: AsyncEngine, user: Principal, project: str):
-    """(the member's access, the project's kept graphs ``GRAPHS_TRIED`` at most, the member's audience as the database
-    gives it now: empty without a graph), in a transaction of its own. 403 without a grant on the project."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         member(access)
@@ -57,8 +55,6 @@ async def readable_graphs(engine: AsyncEngine, user: Principal, project: str):
 
 
 async def named_graph(reads: held_reads.Reads, project_id: int, arguments) -> dict[str, frozenset[str]] | None:
-    """The named graph a kg tool call's ``graph`` names, to its sources: ``{}`` for none or ``default``, None for a
-    name the project has no graph of (``evo_agents.hub.kg.store.named_graphs``). The session checks the argument's type."""
     graph = arguments.get("graph") if isinstance(arguments, dict) else None
     if not isinstance(graph, str) or graph.strip() in ("", DEFAULT_GRAPH):
         return {}
@@ -67,8 +63,6 @@ async def named_graph(reads: held_reads.Reads, project_id: int, arguments) -> di
 
 
 def takes_graph(tool: str) -> bool:
-    """Whether kg tool ``tool`` takes a ``graph`` argument: kg_status and kg_more take none, so the default graph of a
-    run's system is not put in their arguments."""
     return "graph" in SIGNATURES.get(tool, (set(), set()))[0]
 
 
@@ -78,8 +72,6 @@ def _names_graph(arguments) -> bool:
 
 
 async def snapshot_view(state, project_id: int, graphs: list[BuiltGraph], ceiling: Label | None):
-    """(the project's snapshot as ``ceiling``'s audience reads it, the build of ``graphs`` it was made of), for
-    ``kg_graph.reading``; None when the app keeps none, or none of a build of ``graphs``."""
     snapshots = getattr(state, "kg_snapshots", None)
     held = None if snapshots is None else await snapshots.ready(project_id, graphs[0].build_id)
     if held is None and snapshots is not None and snapshots.loading(project_id) is not None:
@@ -94,9 +86,6 @@ async def snapshot_view(state, project_id: int, graphs: list[BuiltGraph], ceilin
 
 
 async def on_branch(state, project_id: int, arguments) -> tuple[dict, Held | str | None]:
-    """(``arguments`` without ``branch``, the snapshot of the draft branch it names or an error to answer with):
-    None for no branch or ``main`` (``evo_agents.hub.kg.store.branches``). Called with no connection held, as the
-    snapshot of a branch can take minutes to make."""
     if not isinstance(arguments, dict) or "branch" not in arguments:
         return arguments, None
     arguments = dict(arguments)
@@ -125,12 +114,6 @@ async def tool_result(
     narrow: Callable[[Label | None], Label | None] | None = None,
     whole: bool = False,
 ) -> dict:
-    """One kg_* tool of ``evo-agents kg serve`` for ``user``, answered from the project's latest successful build
-    through ``sink``, holding ``user``'s audience as the database says now, or ``audience`` when given, exploring the
-    ranking when ``explore`` (``evo_agents.kg.rank.explore``): the MCP tool result, an error included. ``state`` is the app's. Raises HTTPException: 404 for a project the caller cannot see,
-    403 without a grant on it, 503 when no graph can be fetched, 502 for an artifact whose bytes are not the build's.
-    A read across projects (``agent_reads``) passes ``narrow``, which lowers the ceiling to what the run's project
-    lets in (``cross_labels``), and ``whole`` for the data alone, uncut and not reranked (``kg_graph.WholeSession``)."""
     with phase("db"):
         async with held_reads.Reads(state.engine) as reads:  # a transaction only for what the process does not hold
             with phase("db_access"):
@@ -196,8 +179,6 @@ async def tool_result(
 
 
 def _refusal(project: str, arguments: dict, why: str | None, named: dict | None, branch) -> dict | None:
-    """The error result ``tool_result`` answers with before reading the graph: no graph to read (``why``), a graph
-    name the project lacks (``named`` None) or a branch it cannot read (``branch`` a message); None to go on."""
     if why is not None:
         return {"content": [{"type": "text", "text": f"error: {why}"}], "isError": True}
     if named is None:
@@ -212,8 +193,6 @@ def _refusal(project: str, arguments: dict, why: str | None, named: dict | None,
 
 
 async def _reranked_and_noted(state, user: Principal, access, arguments: dict, result: dict, found) -> dict:
-    """``result`` reranked by the plugins' rankers ``found`` (None for none), with what it reveals noted on the
-    audience of ``user``'s run before it goes back, so a memory the agent writes after reading it carries it."""
     if found is not None:
         with phase("rerank"):
             result = await rankers.rerank_kg(state, access, arguments["query"], result, found)  # plugins' rankers
@@ -230,8 +209,6 @@ _TRACING: set[asyncio.Task] = set()  # the trace writes under way, held so that 
 
 
 def _trace_later(engine: AsyncEngine, run_id: int, tool: str, graph: str | None, result: dict) -> None:
-    """The span of a kg tool call of run ``run_id`` (``system_traces.record_kg``), written after the result goes
-    back: a trace is read later, so the caller does not wait on its write. A write that fails is logged."""
 
     async def write() -> None:
         try:
@@ -246,8 +223,6 @@ def _trace_later(engine: AsyncEngine, run_id: int, tool: str, graph: str | None,
 
 
 async def _graphs_or_why(engine: AsyncEngine, user: Principal, project: str):
-    """(the access, the kept graphs, the audience, None) of ``readable_graphs``, or (None, [], frozenset(), why) when
-    the member holds no grant on the project."""
     async with UnitOfWork(engine) as conn:
         try:
             access = await project_access(conn, user, project)
@@ -262,11 +237,6 @@ async def _graphs_or_why(engine: AsyncEngine, user: Principal, project: str):
 async def unknown_refs(
     state, user: Principal, project: str, sink: str | None, ids: list[str], paths: list[str]
 ) -> UnknownRefs:
-    """Which of node ``ids`` and ``paths`` (``repo:path``, or a path alone) the project's latest successful build
-    lacks, as ``user`` reads it through ``sink`` (the project's hub sink when None) with ``tool_result``'s rule, and the
-    author emails of the newest commits of the files they name (``kg_graph.HubSession.unknown``). Never raises for the
-    graph: when it cannot look them up (no grant, no graph yet, none readable now) every one counts as lacking, and
-    ``why`` says so."""
     if not ids and not paths:
         return UnknownRefs((), ())
     every = (tuple(ids), tuple(paths))
@@ -286,9 +256,6 @@ async def unknown_refs(
 
 
 async def visible_nodes(state, access: ProjectAccess, user: Principal, project: str, sink: str, ids: list[str]):
-    """Of node ``ids``, those the project's latest successful build holds as ``user`` reads it through ``sink``
-    (``unknown_refs``' rule): each to (its stored id, its kind). HTTPException 409 when the graph cannot be read at all
-    (none yet, none readable now, nothing of it visible through ``sink``), 502 for an artifact that does not match."""
     async with UnitOfWork(state.engine) as conn:
         graphs = await built_graphs(conn, access.project_id, GRAPHS_TRIED)
         audience = await reader_audience(conn, user) if graphs else frozenset()
@@ -306,10 +273,6 @@ async def visible_nodes(state, access: ProjectAccess, user: Principal, project: 
 async def delivery_evidence(
     state, user: Principal, project: str, codes: list[str]
 ) -> tuple[dict[str, list] | None, str | None]:
-    """(what the project's latest readable graph shows of the delivery of each use case code of ``codes``, why not):
-    ``ReadScope.mentioning`` as ``user`` reads it through the project's hub sink (``evo_agents.hub.kg.serve.graph.HubSession.mentions``),
-    for the baseline of a goal. Never raises for the graph: with no grant, no graph yet, none readable now or a graph
-    of an older schema, the evidence is None and the reason says so."""
     if not codes:
         return {}, None
     access, graphs, audience, why = await _graphs_or_why(state.engine, user, project)

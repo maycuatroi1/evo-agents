@@ -55,13 +55,7 @@ from evo_agents.kg.entities import core as entities
 log = logging.getLogger(__name__)
 
 
-# Measuring
-
-
 async def starter_view(engine: AsyncEngine, row, graphs_tried: int, owner_reads: OwnerReads, latest_set) -> tuple:
-    """(the latest ``graphs_tried`` graphs of ``row``'s project, its owner's access, the agents' sink, the project's
-    latest eval set, the owner's audience, None), or (graphs, None, None, None, None, why the graph cannot be read so),
-    in one transaction; ``owner_reads`` is kg_health's, ``latest_set`` kg_eval_sets'."""
     async with UnitOfWork(engine) as conn:
         graphs = await built_graphs(conn, row.project_id, graphs_tried)
         access, sink, why = await owner_reads(conn, row, graphs, agent=True)
@@ -72,11 +66,7 @@ async def starter_view(engine: AsyncEngine, row, graphs_tried: int, owner_reads:
     return graphs, access, sink, found_set, audience, None
 
 
-# The review run
-
-
 async def _last_optimize(conn: AsyncConnection, project_id: int) -> dict | None:
-    """What the newest ended KG optimize run measured before and after, for the Curator to decide keep or revert."""
     row = await repo.last_optimize(conn, project_id)
     if row is None or not isinstance(row.body, dict):
         return None
@@ -90,7 +80,6 @@ async def _last_optimize(conn: AsyncConnection, project_id: int) -> dict | None:
 
 
 def _coverage_text(coverage) -> dict:
-    """The build's coverage for a prompt: counts; the text of any error or warning, which can name an item, is withheld."""
     found = coverage if isinstance(coverage, dict) else {}
     return {
         "errors": [WITHHELD] * int(len(found.get("errors") or [])),
@@ -102,9 +91,6 @@ def _coverage_text(coverage) -> dict:
 async def queue_repoless(
     conn: AsyncConnection, project_id: int, project: str, who: int, title: str, notes: list, *, repos: bool = True
 ):
-    """Queue a review run of ``project`` titled ``title``, dispatched by user ``who``, on its KG pool
-    (``night_duty.kg_duty``) under the charter's review cost cap, with no repo but those the node holds (none with
-    ``repos`` False): (its id, its caps), or None with why in ``notes``."""
     from evo_agents.hub.server.collect import review_place
     from evo_agents.hub.server.curator.service.night_duty import kg_duty, pool_empty
     from evo_agents.hub.server.runs.service.dispatch import insert_run
@@ -160,8 +146,6 @@ async def queue_repoless(
 async def queue_agent(
     conn: AsyncConnection, ctx, body: dict, measures: dict | None, lens: str = "kg_init"
 ) -> int | None:
-    """Queue the review run of ``ctx`` through ``lens`` (kg_init, or kg_questions for the run that writes its starter
-    questions first); its id, or None with why in ``body["notes"]``."""
     from evo_agents.hub.server.runs.service.state import notify_queued, write_event
 
     who = await asker_of(conn, ctx)
@@ -191,12 +175,7 @@ async def queue_agent(
     return run_id
 
 
-# The job
-
-
 async def _measures(engine: AsyncEngine, ctx, body: dict, now: datetime, job: SimpleNamespace) -> tuple[bool, dict]:
-    """(whether the run still waits for the run that writes its starter questions, which the project may need first
-    (``kg_questions.phase``), its body), the body with ``measures`` filled once it does not wait."""
     async with UnitOfWork(engine) as conn:
         asker = await asker_of(conn, ctx)
     row = SimpleNamespace(
@@ -230,8 +209,6 @@ async def _measures(engine: AsyncEngine, ctx, body: dict, now: datetime, job: Si
 
 
 async def _queued(engine: AsyncEngine, ctx, now: datetime, job: SimpleNamespace) -> str:
-    """A run not yet given to an agent: wait for the run that writes its starter questions when the project needs one
-    (``kg_questions.phase``), measure, write the prompt, queue the review run."""
     async with UnitOfWork(engine) as conn:
         latest = await repo.latest_build(conn, ctx.project_id)
     if latest is None:
@@ -306,8 +283,6 @@ async def advance(
     now: datetime | None = None,
     count: Count | None = None,
 ) -> dict:
-    """Move each kg_init run in flight one phase on, each on its own; how many did what. ``measure`` is the starter
-    measure, ``phase`` the questions run's (``kg_questions.phase``), ``count`` what it reads of the graph."""
     job = SimpleNamespace(measure=measure, phase=phase, blobs=blobs, data_dir=data_dir, count=count)
     async with UnitOfWork(engine) as conn:
         moment = now or await repo.now(conn)
@@ -337,11 +312,7 @@ async def _fail(engine: AsyncEngine, ctx, error: str) -> None:
         await _end(conn, ctx, body, "failed", error)
 
 
-# The decision
-
-
 async def _strategy_values(chosen: dict) -> tuple[dict, dict | None, str]:
-    """(settings to set, what stays pending, a name for the reason) of the strategy part of a decision."""
     if "use" in chosen:
         builtin = kg_strategy.builtins().get(chosen["use"])
         if builtin is None:
@@ -370,8 +341,6 @@ def _reasons(decision: dict, *about: str) -> tuple[str, dict]:
 
 
 async def apply_decision(conn: AsyncConnection, access, user: Principal, row, decision: dict) -> dict:
-    """Apply a validated ``decision`` to the project on the hub: the strategy's and the settings' values in one change of
-    the settings' history, a rebuild queued when one is needed; what each part did, by part."""
     applied: dict = {}
     values: dict = {}
     chosen = decision.get("strategy")
@@ -423,8 +392,6 @@ async def apply_decision(conn: AsyncConnection, access, user: Principal, row, de
 
 
 async def record_decision(engine: AsyncEngine, user: Principal, project: str, run_id: int, data) -> dict:
-    """Validate and apply ``data``, the decision of run ``run_id``, in one transaction; the run's row as a dict of what
-    was applied."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         if not holds(access.role, "writer"):
@@ -457,9 +424,6 @@ async def record_decision(engine: AsyncEngine, user: Principal, project: str, ru
     return {"run": run_id, "applied": applied}
 
 
-# Starting and listing
-
-
 def shown(row, project: str) -> InitRun:
     body = row.body if isinstance(row.body, dict) else {}
     return InitRun(
@@ -483,7 +447,6 @@ def shown(row, project: str) -> InitRun:
 
 
 async def _begin(conn: AsyncConnection, user: Principal, access, why_all: bool):
-    """Queue a manual run for ``access``'s project; (the run, started), HTTPException 409 without a build or a config."""
     found = await kg_init_db.STORE.active_of(conn, access.project_id)
     if found is not None:
         return found, False
@@ -514,7 +477,6 @@ async def _begin(conn: AsyncConnection, user: Principal, access, why_all: bool):
 
 
 async def start(engine: AsyncEngine, user: Principal, project: str) -> tuple[InitRun, bool]:
-    """Start a kg_init run of ``project`` for ``user`` (a writer): (the run, True), or (the run in flight, False)."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         if not holds(access.role, "writer"):
@@ -524,8 +486,6 @@ async def start(engine: AsyncEngine, user: Principal, project: str) -> tuple[Ini
 
 
 async def start_all(engine: AsyncEngine, user: Principal) -> InitAll:
-    """Queue a run for every project with a knowledge config that has none in flight (an admin's), in one
-    transaction."""
     out = InitAll(started=[], skipped={})
     async with UnitOfWork(engine) as conn:
         for name in await repo.project_names(conn):

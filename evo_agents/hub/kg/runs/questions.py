@@ -54,8 +54,6 @@ ENDED = (NOT_NEEDED, SKIPPED, DONE, FAILED, TIMED_OUT)
 
 
 def needs_questions(name: str | None, count: int, by_hub: bool) -> str | None:
-    """Why the project needs a questions run, from its newest eval set (``name``, ``count`` questions, ``by_hub`` when
-    the hub wrote it); None when its set will do."""
     from evo_agents.hub.kg.runs.eval_starter import SET_NAME as COMMITS
 
     if name is None:
@@ -71,8 +69,6 @@ def target(documents: int) -> int:
 
 @dataclass
 class Readable:
-    """What the run's sink reads of a graph: the documents within its clearance by class, and those above it."""
-
     documents: int = 0
     above: int = 0
     classes: dict[str, int] = field(default_factory=dict)
@@ -96,8 +92,6 @@ def _class(props: Mapping) -> str:
 
 
 def _nodes(store, ceiling: tuple[int, int] | None, node_id: str | None = None):
-    """The nodes of the latest ready build of ``store`` (DOC_KINDS, or the one ``node_id`` names), each with whether a
-    reader up to ``ceiling`` (level, location) and the store's audience sees it."""
     from evo_agents.kg.labelled import labelled_nodes
 
     for node in labelled_nodes(store, DOC_KINDS, node_id):
@@ -107,8 +101,6 @@ def _nodes(store, ceiling: tuple[int, int] | None, node_id: str | None = None):
 
 
 def readable(store, ceiling: tuple[int, int] | None) -> Readable:
-    """The documents of the graph in ``store`` a reader up to ``ceiling`` sees, by class, and how many it does not.
-    Assets and commits are left out: no question is written about them. Blocking."""
     found = Readable()
     classes: Counter[str] = Counter()
     for node in _nodes(store, ceiling):
@@ -124,7 +116,6 @@ def readable(store, ceiling: tuple[int, int] | None) -> Readable:
 
 
 def prompt(*, project: str, init_id: int, sink: str, found: Readable, why: str) -> str:
-    """The text the questions run starts with: counts and classes, never the name or the text of an item."""
     wanted = target(found.documents)
     classes = ", ".join(f"{name} ({n} documents)" for name, n in sorted(found.classes.items()))
     return "\n".join(
@@ -181,7 +172,6 @@ def _node(store, ceiling, node_id: str, by_id: dict[str, _Node]) -> _Node | None
 
 
 def _question_problem(n: int, entry, by_path, by_id, store, ceiling) -> tuple[str | None, set[str]]:
-    """(what is wrong with question ``n``, None when nothing; the classes its answers are of)."""
     if not isinstance(entry, Mapping):
         return f"question {n} is not an object", set()
     text = entry.get("question")
@@ -207,9 +197,6 @@ def _question_problem(n: int, entry, by_path, by_id, store, ceiling) -> tuple[st
 
 
 def check(store, ceiling: tuple[int, int] | None, questions: list, found: Readable) -> Checked:
-    """The questions as a set keeps them, when every answer is a file or a node of the graph in ``store`` a reader up to
-    ``ceiling`` sees, there are ``target(found.documents)`` at least and they cover every class of ``found``; else the
-    problems. A refusal never names an item. Blocking."""
     out = Checked()
     by_path, by_id = _index(store, ceiling)
     covered: Counter[str] = Counter()

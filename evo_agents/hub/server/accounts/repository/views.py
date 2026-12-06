@@ -13,16 +13,12 @@ from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.accounts.models.views import DAY, MAX_SWITCHES, TAKEN_BY, WEEK
 from evo_agents.hub.tables import core as tables
 
-# The figures of a member's accounts
-
 
 def month_start():
-    """When the month began, UTC."""
     return func.timezone("UTC", func.date_trunc("month", func.timezone("UTC", func.now())))
 
 
 def usage_cost(usage):
-    """A run's cost from its usage, as ``curator.run_cost`` reads it: total_cost_usd, else cost, else 0."""
     total, other = usage["total_cost_usd"], usage["cost"]
     return case(
         (func.jsonb_typeof(total) == "number", func.greatest(cast(total, Numeric), 0)),
@@ -32,15 +28,12 @@ def usage_cost(usage):
 
 
 def owned(owner, secret_ids: list[int] | None):
-    """The ids of the live env secrets and provider accounts ``owner`` (a condition on secrets: a member's, or agent
-    profiles') says."""
     s = tables.secrets
     found = select(s.c.id).where(owner, s.c.kind.in_(("env", PROVIDER_KIND)), s.c.deleted_at.is_(None))
     return found if secret_ids is None else found.where(s.c.id.in_(secret_ids))
 
 
 def taken(owned):
-    """Per account, the runs that took it in the last 7 days and what they cost, in the last 24 hours too."""
     cl, r = tables.credential_leases, tables.runs
     took = (
         select(cl.c.secret_id, cl.c.run_id, func.min(cl.c.issued_at).label("at"))
@@ -65,7 +58,6 @@ def taken(owned):
 
 
 def by_principal(owned, principal_id: int | None):
-    """Per account and principal, the runs that took it in the last 24 hours, 7 days and this month, and their cost."""
     cl, r, users = tables.credential_leases, tables.runs, tables.users
     principal = func.coalesce(cl.c.principal_id, r.c.dispatched_by)
     took = (
@@ -99,8 +91,6 @@ def by_principal(owned, principal_id: int | None):
 
 
 def held(owned, principal_id: int | None):
-    """The runs a worker holds now with each account: those that took it (run_accounts), and those whose key of the
-    model gateway reaches it (a gateway lease of the account not revoked)."""
     ra, cl, r, projects = tables.run_accounts, tables.credential_leases, tables.runs, tables.projects
 
     def holding(table, *more):
@@ -117,7 +107,6 @@ def held(owned, principal_id: int | None):
 
 
 async def last_usages(conn: AsyncConnection, owned) -> list:
-    """The last usage of each account ``owned`` says that has one: secret id, usage and when it was reported."""
     a = tables.accounts
     usage = select(a.c.secret_id, a.c.last_usage, a.c.last_usage_at).where(
         a.c.secret_id.in_(owned), a.c.last_usage_at.is_not(None)
@@ -126,15 +115,10 @@ async def last_usages(conn: AsyncConnection, owned) -> list:
 
 
 async def rows(conn: AsyncConnection, statement) -> list:
-    """The rows of one of the statements above."""
     return list(await conn.execute(statement))
 
 
-# The accounts of a run
-
-
 async def run_owner(conn: AsyncConnection, run_id: int) -> tuple[int, str]:
-    """(id, login) of the member who dispatched run ``run_id``."""
     r, users = tables.runs, tables.users
     owner = select(r.c.dispatched_by, users.c.login).join_from(r, users, users.c.id == r.c.dispatched_by)
     owner_id, login = (await conn.execute(owner.where(r.c.id == run_id))).one()
@@ -142,19 +126,16 @@ async def run_owner(conn: AsyncConnection, run_id: int) -> tuple[int, str]:
 
 
 async def secret_names(conn: AsyncConnection, owner_id: int) -> dict[int, str]:
-    """The names of all of ``owner_id``'s secrets, deleted ones too, so a run's past accounts are told by name."""
     s = tables.secrets
     return {row.id: row.name for row in await conn.execute(select(s.c.id, s.c.name).where(s.c.owner_id == owner_id))}
 
 
 async def run_accounts(conn: AsyncConnection, run_id: int) -> list:
-    """The run_accounts rows of run ``run_id``, by variable."""
     ra = tables.run_accounts
     return list((await conn.execute(select(ra).where(ra.c.run_id == run_id).order_by(ra.c.env_var))).all())
 
 
 async def usage_limits(conn: AsyncConnection, run_id: int) -> list:
-    """The ``system`` events of run ``run_id`` that tell an account event, the latest MAX_SWITCHES, oldest first."""
     e = tables.run_events
     statement = (
         select(e.c.at, e.c.body)

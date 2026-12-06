@@ -40,7 +40,6 @@ class Change:
 
 
 async def read(conn: AsyncConnection, project_id: int) -> kg_settings.Tuning:
-    """The project's tuning: the defaults, its kg_semantic row, its kg_settings row."""
     row = await conn.execute(
         select(tables.kg_settings.c.overrides).where(tables.kg_settings.c.project_id == project_id)
     )
@@ -117,8 +116,6 @@ async def change(
     reason: str | None = None,
     figures: dict | None = None,
 ) -> tuple[kg_settings.Tuning, kg_settings.Tuning, int]:
-    """Set ``updates`` (keys of ``kg.settings``) on top of what the project has: (before, after, the change's id).
-    Raises ``kg_settings.SettingsError`` for an unknown key or a value out of range, before anything is written."""
     before = await read(conn, project_id)
     after = kg_settings.of(updates, before)
     made = await _store(
@@ -139,8 +136,6 @@ async def change(
 async def undo(
     conn: AsyncConnection, project_id: int, *, user_id: int | None, run_id: int | None = None, reason: str | None = None
 ) -> tuple[kg_settings.Tuning, kg_settings.Tuning, int]:
-    """Put back what the newest change that is not undone replaced, as a change of its own that names it; raises
-    NothingToUndo when there is none."""
     found = await changes(conn, project_id, limit=1000)
     undone = {c.undoes for c in found if c.undoes is not None}
     target = next((c for c in found if c.kind == "set" and c.id not in undone), None)

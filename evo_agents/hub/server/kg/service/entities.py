@@ -16,7 +16,6 @@ from evo_agents.hub.server.project_registry.service import project_archive
 
 
 async def latest_requests(engine: AsyncEngine, project_id: int):
-    """``relay.latest_requests`` in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await relay.latest_requests(conn, project_id)
 
@@ -32,8 +31,6 @@ async def keep_answers(
     path: Path,
     size: int,
 ) -> bool:
-    """Hold the answers uploaded as blob ``sha`` (``path``, ``size`` bytes) as the project's and queue a build; whether
-    one was queued. Raises BlobStoreUnavailable."""
     async with UnitOfWork(engine) as conn:
         await relay.hold(conn, store, access.project_id, sha, path, size, relay.ANSWERS_KIND, user.user_id)
         await project_archive.refuse_archived(conn, access.project_id, "its graph is not built again")

@@ -32,9 +32,6 @@ Name = Annotated[str, Field(min_length=1, max_length=digest.MAX_NAME)]
 
 
 class BoundedRoute(APIRoute):
-    """Reads at most MAX_REQUEST bytes of a request before FastAPI parses it: a larger one is a 413, whether it says
-    its length or not."""
-
     def get_route_handler(self):
         handler = super().get_route_handler()
 
@@ -52,9 +49,6 @@ class BoundedRoute(APIRoute):
             return await handler(request)
 
         return bounded
-
-
-# The shapes
 
 
 class ModelCount(BaseModel):

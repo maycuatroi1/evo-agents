@@ -53,7 +53,7 @@ WATCHES = ("mine", "all")  # evo_agents.hub.tables.areas.push.WATCHES
 STATES_0010 = ("pending", "delivered", "failed")
 STATES = (*STATES_0010, "digest")
 CHANNEL = "^[a-z][a-z0-9_-]{0,31}$"  # evo_agents.plugins.manifest.CHANNEL_KIND
-KIND = "^[a-z][a-z0-9_]{0,63}$"  # a kind of notification, as a key of notification_preferences.tiers (0157)
+KIND = "^[a-z][a-z0-9_]{0,63}$"  # a kind of notification, as a key of notification_preferences.tiers
 # a key that is no kind of channel, or a value that is not an object
 NOT_A_CHANNEL = f'$.keyvalue() ? (!(@.key like_regex "{CHANNEL}") || @.value.type() != "object")'
 IS_A_TIER = " || ".join(f'@.value == "{tier}"' for tier in TIERS)
@@ -69,8 +69,6 @@ def _jsonpath(text: str):
 
 
 def _channel_tiers():
-    """channel_tiers is an object of objects of tiers. jsonb_path_exists of keyvalue() fails on a value that is not an
-    object: each CASE reads the next path only once the one before held."""
     tiers = col("channel_tiers")
     return sa.case(
         (

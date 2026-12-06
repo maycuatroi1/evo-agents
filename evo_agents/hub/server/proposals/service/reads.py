@@ -53,7 +53,6 @@ def _summary(project: str, row) -> ProposalSummary:
 async def list_findings(
     engine: AsyncEngine, user: Principal, project: str, run_id, lens, limit: int, offset: int, sink: str | None
 ) -> FindingList:
-    """The findings of the project's review runs the caller may read, newest first."""
     async with engine.begin() as conn:
         access = await project_access(conn, user, project)
         require_reader(access)
@@ -85,8 +84,6 @@ async def list_proposals(
     offset: int,
     sink: str | None,
 ) -> ProposalList:
-    """The proposals of the project's review runs the caller may read, newest first; ``asked`` is (states, tiers,
-    lens, run_id) the caller filters by."""
     state, tier, lens, run_id = asked
     async with engine.begin() as conn:
         access = await project_access(conn, user, project)
@@ -121,8 +118,6 @@ async def list_proposals(
 async def readable_proposal(
     conn, access: ProjectAccess, proposal_id: int, sink: str | None, user: Principal, *, lock: bool = False
 ):
-    """Proposal ``proposal_id`` of the project, its row locked with ``lock``, when its label reaches ``user`` through
-    ``sink`` (else the project's hub sink), its audience included; 404 otherwise."""
     row = await store.project_proposal(conn, access.project_id, proposal_id, lock=lock)
     through = plan_service.read_sink(access, sink)
     if row is None or through is None or not await label_reaches(Reader(conn, user), access, row.label, through):
@@ -131,8 +126,6 @@ async def readable_proposal(
 
 
 async def _change_of(conn, access: ProjectAccess, proposal_id: int, sink: str | None) -> Change | None:
-    """The change accepting proposal ``proposal_id`` made, when the caller may read its plan through ``sink`` (as GET
-    .../curator/changes shows it); None without one."""
     found = await store.change_of_proposal(conn, access.project_id, proposal_id)
     if found is None or (found.plan_id is not None and found.plan_id not in await visible_plans(conn, access, sink)):
         return None
@@ -162,10 +155,6 @@ async def answer_proposal_as(
     via: str | None = None,
     agent: tuple[str, int] | None = None,
 ) -> Proposal:
-    """Accept, reject or defer proposal ``proposal_id`` of ``project`` as ``user``, an admin of it, in the caller's
-    transaction, and read its notifications. The answer route, the Telegram channel (``via="telegram"``, which the
-    audit row names) and the project's agent for ``user`` (``agent``: its handle and chat run, ``curator_threads``)
-    answer through it; it raises the HTTPException the route answers with."""
     if agent is not None:
         via = f"@{agent[0]} in chat run {agent[1]}"
     access = await project_access(conn, user, project)
@@ -222,6 +211,5 @@ async def answer_proposal_as(
 async def answer_proposal(
     engine: AsyncEngine, user: Principal, project: str, proposal_id: int, body: ProposalAnswer
 ) -> Proposal:
-    """Accept, reject or defer a proposal in a transaction of its own (``answer_proposal_as``)."""
     async with engine.begin() as conn:
         return await answer_proposal_as(conn, user, project, proposal_id, body)

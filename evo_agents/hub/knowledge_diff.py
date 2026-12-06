@@ -34,9 +34,6 @@ _ABSENT = object()
 
 @dataclass(frozen=True)
 class KnowledgeDiff:
-    """What a change does to knowledge.yaml: the sources whose SOURCE_KEYS it edits (in the file's order), each edit as
-    ``source <id>: <key>``, and what else it changes, one line each (none for a change of sources alone)."""
-
     sources: tuple[str, ...] = ()
     edits: tuple[str, ...] = ()
     others: tuple[str, ...] = ()
@@ -64,7 +61,6 @@ def _line(text: str) -> str:
 
 
 def _read(text: str | None, side: str) -> tuple[dict | None, str | None]:
-    """(the file as a mapping, None) or (None, why it is not one) of ``text``, the file at ``side``."""
     if text is None:
         return None, f"knowledge.yaml is not there {side}"
     try:
@@ -77,7 +73,6 @@ def _read(text: str | None, side: str) -> tuple[dict | None, str | None]:
 
 
 def _top_level(before: dict, after: dict) -> list[str]:
-    """What changed besides ``sources``: a key, or the keys of a mapping such as ``policy`` (its ``sinks``)."""
     found = []
     for key in sorted(set(before) | set(after)):
         if key == "sources":
@@ -94,7 +89,6 @@ def _top_level(before: dict, after: dict) -> list[str]:
 
 
 def _sources(data: dict, side: str) -> tuple[dict[str, dict], list[str], list[str]]:
-    """(each source by id, the ids in order, what is wrong with the list) of ``data`` at ``side``."""
     listed = data.get("sources")
     if not isinstance(listed, list):
         return {}, [], [f"knowledge.yaml has no list of sources {side}"]
@@ -113,7 +107,6 @@ def _sources(data: dict, side: str) -> tuple[dict[str, dict], list[str], list[st
 
 
 def _source(sid: str, old: dict, new: dict) -> tuple[list[str], list[str]]:
-    """(the edits of SOURCE_KEYS, the other changes) of source ``sid`` from ``old`` to ``new``."""
     connector = old.get("connector")
     changed = sorted(key for key in set(old) | set(new) if old.get(key, _ABSENT) != new.get(key, _ABSENT))
     if not changed:
@@ -128,8 +121,6 @@ def _source(sid: str, old: dict, new: dict) -> tuple[list[str], list[str]]:
 
 
 def classify(before: str | None, after: str | None) -> KnowledgeDiff:
-    """What the change from ``before`` to ``after`` (the file's text at the merge base and at the head; None where it
-    is not there) does to knowledge.yaml; see the module's docstring."""
     old, why_old = _read(before, "before the change")
     new, why_new = _read(after, "after the change")
     if old is None or new is None:
@@ -158,10 +149,8 @@ def classify(before: str | None, after: str | None) -> KnowledgeDiff:
 
 
 def trial_name(source: str) -> str:
-    """The name the trial sync of ``source`` carries among a Judge's verify results."""
     return f"evo-agents kg sync --source {source} (a trial sync of the branch's knowledge.yaml on the worker)"
 
 
 def judge_checks(sources: list[str] | tuple[str, ...]) -> list[str]:
-    """The checks a Judge runs for a change of knowledge.yaml that edits ``sources``, in their order."""
     return [JUDGE_VALIDATE, *(trial_name(source) for source in sources)]

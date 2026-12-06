@@ -36,8 +36,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 
-KINDS = ("branding", "features")  # hub_settings.kind (0037)
-# builder_proposals.kind (0043, 0079, 0091, 0134, 0143, 0160, 0222)
+KINDS = ("branding", "features")  # hub_settings.kind
+# builder_proposals.kind
 PROPOSAL_KINDS = (
     "branding",
     "features",
@@ -52,11 +52,10 @@ PROPOSAL_KINDS = (
     "plugin_listing",
     "system",
 )
-PROPOSAL_STATES = ("pending", "applied", "rejected", "failed", "rolled_back")  # builder_proposals.state (0043)
+PROPOSAL_STATES = ("pending", "applied", "rejected", "failed", "rolled_back")  # builder_proposals.state
 
 
 def settings_table(metadata: MetaData) -> Table:
-    """hub_settings, added to ``metadata``."""
     return Table(
         "hub_settings",
         metadata,
@@ -82,7 +81,6 @@ def _proposal_key(column: str, table: str, *, ondelete: str) -> ForeignKeyConstr
 
 
 def proposals_table(metadata: MetaData) -> Table:
-    """builder_proposals, added to ``metadata``."""
     return Table(
         "builder_proposals",
         metadata,
@@ -105,8 +103,8 @@ def proposals_table(metadata: MetaData) -> Table:
         Column("applied_version", Integer),
         Column("rollback_version", Integer),
         Column("error", Text),
-        Column("opened_run_id", BigInteger),  # the chat run approving a proposal of an action opened (0160)
-        Column("outcome", Text),  # what approving a proposal of an action did (0160)
+        Column("opened_run_id", BigInteger),  # the chat run approving a proposal of an action opened
+        Column("outcome", Text),  # what approving a proposal of an action did
         _proposal_key("project_id", "projects", ondelete="RESTRICT"),
         _proposal_key("run_id", "runs", ondelete="SET NULL"),
         _proposal_key("opened_run_id", "runs", ondelete="SET NULL"),
@@ -122,7 +120,6 @@ def proposals_table(metadata: MetaData) -> Table:
 
 
 def policies_table(metadata: MetaData) -> Table:
-    """autonomy_policies, added to ``metadata``."""
     return Table(
         "autonomy_policies",
         metadata,
@@ -143,5 +140,4 @@ def policies_table(metadata: MetaData) -> Table:
 
 
 def settings_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
-    """hub_settings, builder_proposals and autonomy_policies, added to ``metadata``."""
     return settings_table(metadata), proposals_table(metadata), policies_table(metadata)

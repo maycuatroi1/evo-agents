@@ -67,7 +67,6 @@ MENTION = re.compile(r"(?<!\w)@(?=[A-Za-z0-9])")
 
 
 def parse_version(text: str | None) -> tuple[int, int, int] | None:
-    """(0, 25, 0) of ``0.25.0``; None for a text that is not X.Y.Z."""
     found = VERSION.fullmatch(text or "")
     return None if found is None else (int(found.group(1)), int(found.group(2)), int(found.group(3)))
 
@@ -77,47 +76,37 @@ def version_text(version: tuple[int, int, int]) -> str:
 
 
 def bumped(version: tuple[int, int, int], bump: str) -> tuple[int, int, int]:
-    """The next ``bump`` (minor or patch) of ``version``; a release never bumps the major."""
     major, minor, patch = version
     return (major, minor + 1, 0) if bump == "minor" else (major, minor, patch + 1)
 
 
 def branch_of(version: str) -> str:
-    """The branch a release run of ``version`` pushes: release/<version>."""
     return f"{BRANCH_PREFIX}{version}"
 
 
 def is_release_branch(branch: str) -> bool:
-    """Whether ``branch`` is the branch of a release run: release/ then a version X.Y.Z."""
     return branch.startswith(BRANCH_PREFIX) and parse_version(branch[len(BRANCH_PREFIX) :]) is not None
 
 
 def file_version(text: str | None) -> str | None:
-    """The version VERSION_FILE's text sets (its ``__version__ = "..."`` line), or None."""
     found = VERSION_LINE.search(text or "")
     return None if found is None else found.group(1)
 
 
 def one_line(text: object, limit: int = MAX_LINE_CHARS) -> str:
-    """``text`` as one line of at most ``limit`` characters, control characters made spaces."""
     return " ".join(CONTROL.sub(" ", str(text or "")).split())[:limit]
 
 
 def inert(text: str) -> str:
-    """``text`` with nothing GitHub acts on once it is in a pull request or a commit: each keyword that would close
-    what the reference after it names is left out, and so is the @ of each mention."""
     return MENTION.sub("", CLOSING.sub("", text))
 
 
 def new_migrations(base: dict[str, str], head: dict[str, str]) -> list[str]:
-    """The migrations the tree ``head`` ({path: blob}) adds under MIGRATIONS_DIR that ``base`` lacks, by name."""
     names = (path[len(MIGRATIONS_DIR) :] for path in head if path.startswith(MIGRATIONS_DIR) and path not in base)
     return sorted(name for name in names if name.endswith(".py") and "/" not in name)
 
 
 def commit_of(item: dict) -> dict | None:
-    """{sha, title, body} of one commit GitHub lists, the first line its title, the first line after it its body;
-    None for an item without a commit's name."""
     sha = item.get("sha")
     commit = item.get("commit") if isinstance(item.get("commit"), dict) else {}
     if not isinstance(sha, str) or not sha:
@@ -129,9 +118,6 @@ def commit_of(item: dict) -> dict | None:
 
 
 def pulls_of(commits: list[dict]) -> list[dict]:
-    """The pull requests the ``commits`` (``commit_of``) of a range name, each {number, branch, title} once: a merge
-    commit's ``Merge pull request #N from owner/branch`` (its body the pull request's title), or a squashed one's
-    ``... (#N)`` (no branch)."""
     found: dict[int, dict] = {}
     for commit in commits:
         merged = MERGE_PULL.match(commit["title"])
@@ -148,9 +134,6 @@ def pulls_of(commits: list[dict]) -> list[dict]:
 
 
 def span_of(commits: list[dict], total: int | None, migrations: list[str], problem: str | None = None) -> dict:
-    """The range of a cycle as the hub keeps it: its commits ({sha, title}, oldest first, at most
-    MAX_SPAN_COMMITS), how many GitHub counts, the pull requests they name, the migrations it adds, and what kept the
-    hub from listing the commits (None when nothing did)."""
     kept = commits[:MAX_SPAN_COMMITS]
     return {
         "commits": [{"sha": item["sha"], "title": item["title"]} for item in kept],
@@ -162,7 +145,6 @@ def span_of(commits: list[dict], total: int | None, migrations: list[str], probl
 
 
 def bump_of(span: dict | None) -> tuple[str, str]:
-    """(minor or patch, why) by the rule, of what ``span`` holds."""
     span = span or {}
     migrations = [name for name in span.get("migrations") or [] if isinstance(name, str)]
     if migrations:
@@ -183,9 +165,6 @@ def bump_of(span: dict | None) -> tuple[str, str]:
 def land_problem(
     version: str, main_version: str | None, head_version: str | None, *, branch: str, tag: str, tag_exists: bool
 ) -> str | None:
-    """Why the hub refuses to land the release ``version`` pushed on ``branch``, whose VERSION_FILE names
-    ``head_version``, while the default branch's names ``main_version`` and the tag ``tag`` exists or not; None when
-    it lands it."""
     found = parse_version(version)
     if found is None:
         return f"{version!r} is not a version X.Y.Z"
@@ -212,7 +191,6 @@ def land_problem(
 
 
 def _range_lines(span: dict | None, base_tag: str | None, base_commit: str | None, target: str) -> list[str]:
-    """What the prompt says of the range: its size, its migrations, its pull requests and its commits."""
     span = span or {}
     since = f"the newest release tag {base_tag} at {short(base_commit)}" if base_tag else "the first commit"
     commits = [item for item in span.get("commits") or [] if isinstance(item, dict)]
@@ -240,7 +218,6 @@ def _range_lines(span: dict | None, base_tag: str | None, base_commit: str | Non
 
 
 def _closing(prefix: str, summary: str) -> list[str]:
-    """The steps every release prompt ends with: commit, never push or tag, and the result file."""
     return [
         "4. Commit all of it on the run's branch, the first line of each commit saying what it does (the bump: "
         "`Release <version>: ...`). The repo is public: no commit message names a customer or a person outside the "
@@ -254,8 +231,6 @@ def _closing(prefix: str, summary: str) -> list[str]:
 
 
 def check_lines(check: str | None, base_tag: str | None) -> list[str]:
-    """What a release prompt says of the schedule's release check ``check``, run with BASE_TAG_VARIABLE naming
-    ``base_tag``, the base tag of the release; none for a schedule without one."""
     if not check:
         return []
     base = shlex.quote(base_tag) if base_tag else "''"
@@ -297,8 +272,6 @@ def cut_prompt(
     span: dict | None,
     check: str | None = None,
 ) -> str:
-    """The prompt of the cut run of cycle ``cycle_id``: the range, the rule of the version, the bump, the three faults,
-    the schedule's release check ``check`` when it has one, the commit and the result file."""
     base = parse_version(base_tag[len(tag_prefix) :]) if base_tag and base_tag.startswith(tag_prefix) else None
     bump, why = bump_of(span)
     suggested = version_text(bumped(base, bump)) if base else None
@@ -349,9 +322,6 @@ def fix_prompt(
     base_tag: str | None = None,
     check: str | None = None,
 ) -> str:
-    """The prompt of a fix run of cycle ``cycle_id``: the red tag stays, and the next patch fixes it forward;
-    ``failures`` is what the hub read of its CI, ``check`` the schedule's release check, run against ``base_tag``,
-    the cycle's base tag."""
     red = parse_version(red_tag[len(tag_prefix) :]) if red_tag.startswith(tag_prefix) else None
     following = version_text(bumped(red, "patch")) if red else "the next patch"
     lines = [
@@ -398,9 +368,6 @@ def branch_fix_prompt(
     base_tag: str | None = None,
     check: str | None = None,
 ) -> str:
-    """The prompt of a fix run of cycle ``cycle_id`` that fixes ``branch``, the release branch run ``fixes`` pushed,
-    whose CI before the tag failed: no tag exists yet, so the version stays and the fix goes on top of that branch;
-    ``failures`` is what the hub read of that CI, ``check`` the schedule's release check, run against ``base_tag``."""
     lines = [
         f"You are the release agent of project {project}, run #{run_id}: the CI of {branch}, the branch release run "
         f"#{fixes} pushed for version {version} of {repo}, failed before the hub tagged it. Cycle #{cycle_id} of its "

@@ -41,9 +41,6 @@ def _oldest_first(found: list[tuple[tuple, DocVersion]]) -> list[DocVersion]:
     return [version for _, version in sorted(found, key=lambda pair: pair[0])]
 
 
-# A chat
-
-
 def _chat_author(row, profiles) -> ChatAuthor:
     if row.author_profile_id is not None and row.author_profile_id in profiles:
         return agent_author(profiles[row.author_profile_id])
@@ -62,7 +59,6 @@ def _in_chat(row, profiles) -> dict:
 
 
 async def chat_versions(conn: AsyncConnection, user_id: int, chat_id: int, key: str) -> list[DocVersion]:
-    """The versions of document ``key`` in chat ``chat_id`` that person ``user_id`` reads, oldest first."""
     attached, carried = await STORE.chat_rows(conn, chat_id)
     attached = [row for row in attached if doc_key(row.name) == key]
     carried = [row for row in carried if doc_key(row.name) == key]
@@ -89,7 +85,6 @@ async def chat_versions(conn: AsyncConnection, user_id: int, chat_id: int, key: 
 
 
 async def in_chat(engine: AsyncEngine, user: Principal, chat_id: int, name: str) -> DocVersions:
-    """The versions of the document ``name`` in chat ``chat_id``, to ``user``, a member of it."""
     key = doc_key(name)
     async with UnitOfWork(engine) as conn:
         await chat_access(conn, user, chat_id)
@@ -97,12 +92,7 @@ async def in_chat(engine: AsyncEngine, user: Principal, chat_id: int, name: str)
     return DocVersions(key=key, versions=versions)
 
 
-# A run
-
-
 async def run_versions(conn: AsyncConnection, project: str, run_id: int, key: str) -> list[DocVersion]:
-    """The versions of document ``key`` in run ``run_id`` of ``project``, oldest first: the files of the messages its
-    inbox took and the outputs of the run."""
     attached, written = await STORE.run_rows(conn, run_id)
     found: list[tuple[tuple, DocVersion]] = []
     seen: set[int] = set()
@@ -126,8 +116,6 @@ async def run_versions(conn: AsyncConnection, project: str, run_id: int, key: st
 async def in_run(
     engine: AsyncEngine, user: Principal, project: str, run_id: int, name: str, sink: str | None
 ) -> DocVersions:
-    """The versions of the document ``name`` in run ``run_id`` of ``project``, to ``user``, a reader of the run through
-    ``sink``."""
     key = doc_key(name)
     async with UnitOfWork(engine) as conn:
         await readable_run(conn, user, project, run_id, sink)

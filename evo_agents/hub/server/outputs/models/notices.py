@@ -235,7 +235,6 @@ class NotificationSettingsIn(BaseModel):
         return self
 
     def preferences(self) -> dict:
-        """The columns of notification_preferences this body sets (``push_tiers.set_preferences``)."""
         values: dict = {}
         if self.hide_details is not None:
             values["hide_details"] = self.hide_details
@@ -260,7 +259,6 @@ class NotificationSettingsIn(BaseModel):
         return values
 
     def shown(self) -> str:
-        """What the audit row says of this body."""
         chosen = [f"{setting.kind}={'on' if setting.on else 'off'}" for setting in self.notices]
         if self.hide_details is not None:
             chosen.append(f"hide_details={'on' if self.hide_details else 'off'}")

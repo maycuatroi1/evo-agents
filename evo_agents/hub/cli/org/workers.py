@@ -26,11 +26,10 @@ WORKER_SHARE_KEYS = ("id", "worker", "owner", "shared", "units", "doctor_at", "d
 
 
 class Unknown(Exception):
-    """A worker name the caller's list does not hold, or holds twice."""
+    pass
 
 
 def find_worker(rows: list[dict], name: str) -> dict:
-    """The row of ``name`` (a worker's name, or OWNER/NAME) among the workers the caller may share."""
     owner, _, bare = name.rpartition("/")
     found = [row for row in rows if row["worker"] == bare and owner in ("", row["owner"])]
     if not found:
@@ -74,15 +73,12 @@ WORKER_UNIT = (
 
 
 def changed(ctx: HubContext, change: Callable[[OrgChart, int, str], dict]) -> dict:
-    """The row of the worker the command line names after ``change`` gave it the unit or took it back; Unknown when
-    the caller's list does not hold that worker once."""
     chart = OrgChart(ctx.hub)
     found = find_worker(chart.workers(), ctx.args.worker)
     return change(chart, found["id"], ctx.args.unit)
 
 
 def unknown(exc: Exception) -> int | None:
-    """The exit status of a worker name that names no worker (its error printed); None for any other failure."""
     if not isinstance(exc, Unknown):
         return None
     print(f"error: {exc}", file=sys.stderr)

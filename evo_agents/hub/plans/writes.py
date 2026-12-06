@@ -47,13 +47,7 @@ def checked_plan_id(text: str) -> str:
     return text
 
 
-# Operations, each against one ``Hub`` (anything with its ``call`` and ``url``)
-
-
 def write_plan(hub, method: str, path: str, request: dict, project: str):
-    """A plan patch that names the local run of this session, when it has one (``local.sync.run_for``), so the hub
-    records the revision as the run's and sets the run's plan and step. A run the hub does not know (404) is left
-    out and the write is made as it would be without one: a session never loses a plan write to its own bookkeeping."""
     from evo_agents.hub.local import sync as local_sync
 
     run = local_sync.run_for(hub.url, project)
@@ -68,7 +62,6 @@ def write_plan(hub, method: str, path: str, request: dict, project: str):
 
 
 def put_file(hub, path: Path, project: str | None = None, if_revision: int | None = None) -> dict:
-    """Push the plan in ``path`` and rewrite ``path`` as the hub's copy; the hub's answer."""
     found = read_plan(path)
     plan_id = checked_plan_id(str(found.plan_id))
     if project is None:
@@ -99,8 +92,6 @@ def _identity(item: dict) -> dict:
 
 
 def check_retry(base: dict, latest: dict, plan_id: str, section: str, index, step, updates: dict) -> None:
-    """Raise when retrying on ``latest`` would undo what changed since ``base``: the item moved, or another write
-    set one of the keys of ``updates`` to something else."""
     where = f"step {step}" if step is not None else f"{section}[{index}]"
     before = _item(base["body"], section, index, step)
     after = _item(latest["body"], section, index, step)
@@ -134,7 +125,6 @@ def patch_item(
     if_revision: int | None = None,
     attempts: int = ATTEMPTS,
 ) -> dict:
-    """Set ``updates`` on one item; with ``if_revision``, against that revision only, else on the latest one."""
     path = plans_path(project, plan_id)
     request = {"section": section, "updates": updates}
     request.update({"step": step} if step is not None else {"index": index})
@@ -155,18 +145,14 @@ def patch_item(
 
 
 def complete_plan(hub, project: str, plan_id: str, if_revision: int | None = None, attempts: int = ATTEMPTS) -> dict:
-    """Move the plan to completed. The hub checks that every step is done in the revision it completes, so a
-    conflict is retried on the latest revision unless ``if_revision`` pins one."""
     return _post_revisioned(hub, project, plan_id, "complete", {}, if_revision, attempts)
 
 
 def conflicts(attempts: int) -> RetryPolicy:
-    """Up to ``attempts`` writes, the next one at once while the hub refuses the last with a revision conflict."""
     return RetryPolicy(tries=attempts, retry_on=lambda exc: isinstance(exc, HubError) and exc.code == REVISION_CONFLICT)
 
 
 def _post_revisioned(hub, project: str, plan_id: str, action: str, request: dict, if_revision, attempts: int) -> dict:
-    """POST ``action`` at ``if_revision``, or at the latest revision, read again after each conflict."""
     path = plans_path(project, plan_id)
 
     def post() -> dict:
@@ -185,7 +171,6 @@ def abandon_plan(
     if_revision: int | None = None,
     attempts: int = ATTEMPTS,
 ) -> dict:
-    """Move the plan to completed as abandoned (superseded with ``superseded_by``), steps untouched."""
     request = {"reason": reason}
     if superseded_by:
         request["superseded_by"] = superseded_by
@@ -193,7 +178,6 @@ def abandon_plan(
 
 
 def reopen_plan(hub, project: str, plan_id: str, if_revision: int | None = None, attempts: int = ATTEMPTS) -> dict:
-    """Put an abandoned plan back in active."""
     return _post_revisioned(hub, project, plan_id, "reopen", {}, if_revision, attempts)
 
 
@@ -212,7 +196,6 @@ class ImportResult:
 
 
 def import_plans(hub, root: Path | str | None, project: str | None = None) -> ImportResult:
-    """Push every plans/<area>/*.yaml of the harness that the hub does not hold yet."""
     root = harness_root(root)
     project = harness_project(root, project)
     result = ImportResult(root, project)

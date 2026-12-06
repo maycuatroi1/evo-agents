@@ -77,8 +77,6 @@ MAX_REASON_CHARS = 2000  # merge_breakers.reason (merge_gate.MAX_REASON_CHARS)
 
 @dataclass(frozen=True)
 class Facts:
-    """What the hub knows of a repo when it asks whether its breaker trips."""
-
     red_minutes: float | None = None  # how long the target branch has been red; None while it is not
     in_a_row: int = 0  # merges found the culprit one after the other, since the last reset (``in_a_row``)
     window: tuple[int, int] = (0, 0)  # (merges, culprits) of the last RATE_DAYS
@@ -90,17 +88,12 @@ class Facts:
 
 
 def target_state(status: str | None) -> str | None:
-    """``red`` or ``green`` for the newest pipeline of a target branch whose status is ``status``; None while it says
-    neither (it runs, it was cancelled or skipped, or there is none), the branch then keeping the state it had."""
     if status == RED:
         return "red"
     return "green" if status in GREEN else None
 
 
 def in_a_row(merges: Iterable[tuple[str, bool, str | None]]) -> int:
-    """How many of ``merges`` (state, whether its UAT check passed or a later one cleared it, its PROD result), in merge
-    order, were found the culprit one after the other at the end, no merge between them passing all its checks; a
-    merge still followed, or ended without every check passed, neither counts nor breaks the run."""
     found = []
     for state, uat_passed, prod in merges:
         if state in CULPRIT_STATES:
@@ -113,8 +106,6 @@ def in_a_row(merges: Iterable[tuple[str, bool, str | None]]) -> int:
 def rate_problem(
     window: tuple[int, int], baseline: tuple[int, int] | None, *, factor: float, most: float, min_merges: int
 ) -> str | None:
-    """Why the revert rate of ``window`` (merges, culprits) trips the breaker, against ``baseline`` (the same of the
-    repo's first RATE_DAYS in auto, None before they are over); None when it does not."""
     merges, culprits = window
     if merges == 0:
         return None
@@ -132,8 +123,6 @@ def rate_problem(
 
 
 def causes(facts: Facts, breaker: Mapping) -> list[tuple[str, str]]:
-    """(cause, why) of each thing that trips the breaker of a repo whose facts are ``facts``, under the policy's
-    ``breaker`` keys, in the order of CAUSES; empty when nothing does."""
     found: list[tuple[str, str]] = []
     red = breaker["target_red_minutes"]
     if facts.red_minutes is not None and facts.red_minutes > red:
@@ -161,9 +150,6 @@ def causes(facts: Facts, breaker: Mapping) -> list[tuple[str, str]]:
 
 
 def failure_of(kind: str, result: str | None, iid: int | None, why: str | None, *, revert: bool) -> tuple[str, str]:
-    """(cause, why) of a line of a merge request's ledger that trips the breaker: a check that failed or has no result
-    (``kind`` uat_check, prod_deploy or prod_check, ``result`` failed or none), a rollback, a revert GitLab would not
-    make (revert_opened), or a revert's merge request blocked (``revert``)."""
     named = f"!{iid}" if iid is not None else "a merge request"
     said = f": {why}" if why else ""
     if revert:
@@ -178,7 +164,6 @@ def failure_of(kind: str, result: str | None, iid: int | None, why: str | None, 
 
 
 def reason_of(found: list[tuple[str, str]]) -> str:
-    """The reason a breaker tripped, from ``found`` (``causes``), on one line of at most MAX_REASON_CHARS."""
     seen: list[str] = []
     for _, why in found:
         line = " ".join(why.split())

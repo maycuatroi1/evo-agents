@@ -40,8 +40,6 @@ ACK_HINT = "To share it anyway, acknowledge the warning: terms_ack true in the A
 
 
 def credential_class(kind: str, env_var: str | None) -> str:
-    """The class of a secret of ``kind`` setting ``env_var``: subscription for a personal Claude account, whatever
-    its sign-in (token or OAuth); api_key for an API key of a model provider, a provider account's among them; git for kind git; env for the rest."""
     if kind == "git":
         return GIT
     if kind == PROVIDER_KIND:  # the API key of a provider account
@@ -55,11 +53,8 @@ def credential_class(kind: str, env_var: str | None) -> str:
 
 
 def needs_terms_ack(credential: str) -> bool:
-    """Whether sharing a credential of class ``credential`` needs its owner to acknowledge TERMS_WARNING."""
     return credential == SUBSCRIPTION
 
 
 def terms_refusal() -> str:
-    """The message of the 409 that refuses to share a subscription token without the acknowledgement: the warning
-    word for word, then how to acknowledge it."""
     return f"{TERMS_WARNING} {ACK_HINT}"

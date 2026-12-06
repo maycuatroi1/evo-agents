@@ -34,9 +34,6 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/v1/kg", tags=["kg"], responses={401: {"model": ErrorBody}})
 
 
-# The route
-
-
 @router.post(
     "/{project}/init/{run_id}/questions",
     response_model=QuestionsOut,

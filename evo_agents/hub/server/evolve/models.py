@@ -38,15 +38,11 @@ Id = Annotated[int, Field(ge=1, le=MAX_ID)]
 
 
 def key_digest(key: str) -> str:
-    """What the hub keeps of an evolve run's own key: its SHA-256."""
     return hashlib.sha256(key.encode()).hexdigest()
 
 
 def reason_text(text: str | None) -> str | None:
     return None if text is None else text[:REASON_CHARS]
-
-
-# The owner
 
 
 class EvolveStart(StrictModel):
@@ -133,9 +129,6 @@ class EvolveView(BaseModel):
 class EvolveList(BaseModel):
     project: str
     evolutions: list[EvolveView]
-
-
-# The worker
 
 
 class TaskInput(BaseModel):

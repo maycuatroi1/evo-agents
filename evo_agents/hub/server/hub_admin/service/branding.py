@@ -63,14 +63,12 @@ def check(sets: dict, after: dict) -> list[str]:
 
 
 async def show(engine: AsyncEngine) -> Branding:
-    """The hub's branding, for the web to apply."""
     async with UnitOfWork(engine) as conn:
         held = await current(conn, HUB)
     return view({}, 0) if held is None else view(held.plain, held.version)
 
 
 async def held_image(engine: AsyncEngine, asset: str) -> dict:
-    """The image ``asset`` of the branding (sha256, type, size); 404 when it is not set."""
     async with UnitOfWork(engine) as conn:
         held = await current(conn, HUB)
     image = (held.plain if held is not None else {}).get(asset)
@@ -80,13 +78,10 @@ async def held_image(engine: AsyncEngine, asset: str) -> dict:
 
 
 def cached_image(sha256: str) -> bytes | None:
-    """The bytes of image ``sha256`` if this process keeps them."""
     return IMAGES.get(sha256)
 
 
 async def fetch_image(store: BlobStore, asset: str, sha256: str) -> bytes:
-    """The bytes of image ``sha256`` from the blob store, kept in this process from now on; 503 when the store does
-    not answer, 404 when it does not hold them."""
     try:
         data = await asyncio.to_thread(fetch_bytes, store, sha256, MAX_IMAGE_BYTES)
     except BlobStoreUnavailable:
@@ -119,7 +114,6 @@ async def versions(engine: AsyncEngine) -> list[SettingsLayer]:
 
 
 async def write(engine: AsyncEngine, user, body: SettingsWrite) -> SettingsLayer:
-    """Write the next version of the branding; refused when a colour leaves a pair under its contrast."""
     values = branding.normalized(body.values)
     async with UnitOfWork(engine) as conn:
         return await apply(conn, user, HUB, values, body.unset, body.if_version, check)
@@ -142,7 +136,6 @@ def image(asset: str, body: BrandingImage) -> tuple[bytes, str, str]:
 
 
 async def hold(conn: AsyncConnection, store: BlobStore, user_id: int, sha256: str, data: bytes) -> None:
-    """Record that the hub holds blob ``sha256``, put back first if a deletion was pending for it."""
     await blob_gc.lock_shared(conn)
     if await blob_gc.revive(conn, [sha256]):
         await asyncio.to_thread(put_bytes, store, sha256, data, replace=True)
@@ -152,8 +145,6 @@ async def hold(conn: AsyncConnection, store: BlobStore, user_id: int, sha256: st
 async def put_image(
     engine: AsyncEngine, store: BlobStore, user, asset: str, body: BrandingImage, data: bytes, sha256: str, kind: str
 ) -> SettingsLayer:
-    """Store image ``data`` and write the next version of the branding with it as ``asset``; 503 when the blob store
-    does not answer."""
     try:
         await asyncio.to_thread(put_bytes, store, sha256, data)
         async with UnitOfWork(engine) as conn:

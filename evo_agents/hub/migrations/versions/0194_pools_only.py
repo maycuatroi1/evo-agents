@@ -69,7 +69,6 @@ CHARTER_KEYS = ("worker", "pool")
 
 
 def _default_pools(bind) -> dict[int, tuple[int, int]]:
-    """project id -> (pool id, the member who owns it): the pool of the project's default agent."""
     query = (
         sa.select(profiles.c.project_id, pools.c.id, pools.c.owner_id)
         .select_from(pools.join(profiles, profiles.c.id == pools.c.agent_id))
@@ -79,7 +78,6 @@ def _default_pools(bind) -> dict[int, tuple[int, int]]:
 
 
 def _named(bind) -> set[tuple[int, int]]:
-    """(worker id, project id) of each worker a charter, a schedule, a policy's loop or judge, or an agent type names."""
     named: set[tuple[int, int]] = set()
     for table in (charters, schedules):
         query = sa.select(table.c.worker_id, table.c.project_id).where(table.c.worker_id.is_not(None))
@@ -146,7 +144,6 @@ def _strip(bind) -> None:
 
 
 def _point_back(bind, table) -> None:
-    """The first live node of the default agent's pool, or the pool when it has no node, for each row of ``table``."""
     for project_id, (pool_id, _) in _default_pools(bind).items():
         node = bind.execute(
             sa.select(sa.func.min(workers.c.id)).where(workers.c.pool_id == pool_id, workers.c.revoked_at.is_(None))

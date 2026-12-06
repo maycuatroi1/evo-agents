@@ -29,13 +29,11 @@ from evo_agents.hub.server.releases.models.github import HEADERS, TAGS, ReadFail
 
 
 def ls_refs(prefixes: list[str]) -> bytes:
-    """The body of one ls-refs: the refs under ``prefixes``, each with the commit an annotated tag peels to."""
     lines = [pkt_line(f"ref-prefix {prefix}\n") for prefix in prefixes]
     return pkt_line("command=ls-refs\n") + DELIM + pkt_line("peel\n") + b"".join(lines) + FLUSH
 
 
 def parse_refs(body: bytes) -> dict[str, str]:
-    """{ref: commit} of an answer to ``ls_refs``: what an annotated tag peels to, else what the ref names."""
     found = {}
     for line in pkt_lines(body):
         oid, _, rest = line.partition(" ")
@@ -48,7 +46,6 @@ def parse_refs(body: bytes) -> dict[str, str]:
 
 
 async def read_refs(app: GitHubApp, token: str, owner: str, repo: str, prefixes: list[str]) -> dict[str, str]:
-    """{ref: commit} of the refs of owner/repo under ``prefixes``."""
     doing = f"listing the refs of {owner}/{repo}"
     secret = base64.b64encode(f"x-access-token:{token}".encode()).decode()
     url = f"{app.config.github_url}/{owner}/{repo}.git/git-upload-pack"
@@ -106,8 +103,6 @@ async def _read(app: GitHubApp, token: str, owner: str, repo: str, schedule) -> 
 async def _span(
     app: GitHubApp, token: str, where: tuple[str, str], base: str, head: str, migrations: list[str]
 ) -> dict:
-    """The range of a release from commit ``base`` to ``head`` (``release_runs.span_of``); without its commits, saying
-    why, when GitHub does not list them."""
     try:
         listed, total = await pulls.compare_commits(
             app, token, *where, base, head, page=release_runs.SPAN_PAGE, pages=release_runs.MAX_SPAN_PAGES
@@ -119,8 +114,6 @@ async def _span(
 
 
 async def read_release(app: GitHubApp, owner: str, repo: str, schedule) -> Reading:
-    """What the check of ``schedule`` (its tag_pattern, target_ref and paths) reads of owner/repo; ``ReadFailed`` says
-    why it could not."""
     try:
         return await pulls.with_token(app, owner, repo, "tree", lambda token: _read(app, token, owner, repo, schedule))
     except (GitHubRefused, GitHubUnavailable) as exc:

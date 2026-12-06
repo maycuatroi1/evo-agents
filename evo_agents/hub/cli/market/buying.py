@@ -20,7 +20,6 @@ CHECKED_WORDS = (
 
 
 def bought_lines(bought: dict) -> list[str]:
-    """What the terminal prints of an order: what was ordered and how to pay it."""
     purchase = bought["purchase"]
     lines = []
     if bought["trusted_publisher"]:
@@ -35,7 +34,6 @@ def bought_lines(bought: dict) -> list[str]:
 
 
 def checked_view(found: dict) -> Views:
-    """What ``licenses --check`` prints: what moved on stdout, the errors on stderr."""
     lines = [f"Asked about {found['checked']} open orders."]
     lines += [f"  {word}: {', '.join(found[key])}" for word, key in CHECKED_WORDS if found[key]]
     return Views(Text(*lines), Stderr(Text(*(f"  error: {error}" for error in found["errors"]))))

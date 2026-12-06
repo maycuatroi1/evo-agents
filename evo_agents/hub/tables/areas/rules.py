@@ -40,7 +40,6 @@ from evo_agents.hub.tables.columns import fkey, id_column, stamp
 
 
 def rule_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
-    """(rules, rule_revisions, rule_recurrences), added to ``metadata``."""
     rules = Table(
         "rules",
         metadata,
@@ -109,7 +108,6 @@ OUTCOMES = ("loaded", "cut")  # evo_agents.hub.rules.LOAD_OUTCOMES
 
 
 def loads_table(metadata: MetaData) -> Table:
-    """rule_loads, added to ``metadata`` (0296)."""
     name = "rule_loads"
     loads = Table(
         name,

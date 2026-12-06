@@ -24,12 +24,10 @@ from evo_agents.hub.tables import core as tables
 
 
 def oauth_aad(secret_id: int) -> bytes:
-    """The associated data of an account's sealed tokens: they open only as the tokens of this secret's account."""
     return f"account-oauth:{secret_id}".encode()
 
 
 def seal_tokens(sealer: Sealer, secret_id: int, access_token: str, oauth: OAuthTokens) -> Sealed:
-    """The whole set as one sealed JSON object."""
     document = {
         "access_token": access_token,
         "refresh_token": oauth.refresh_token.get_secret_value(),
@@ -42,12 +40,10 @@ def seal_tokens(sealer: Sealer, secret_id: int, access_token: str, oauth: OAuthT
 
 
 def open_tokens(sealer: Sealer, secret_id: int, sealed: Sealed) -> dict:
-    """The set ``sealed`` holds; ``Unsealable`` when it does not open for this account."""
     return json.loads(sealer.open(sealed, oauth_aad(secret_id)))
 
 
 async def store_tokens(conn: AsyncConnection, secret_id: int, sealed: Sealed) -> None:
-    """The account's row, made when there is none, holding ``sealed`` in place of the set it held."""
     a = tables.accounts
     values = {"oauth_sealed": sealed.ciphertext, "oauth_nonce": sealed.nonce, "oauth_key_id": sealed.key_id}
     statement = pg_insert(a).values(secret_id=secret_id, **values)
@@ -57,7 +53,6 @@ async def store_tokens(conn: AsyncConnection, secret_id: int, sealed: Sealed) ->
 
 
 async def drop_tokens(conn: AsyncConnection, secret_id: int) -> None:
-    """The account's sealed set gone: the secret was deleted, or written again as a token of another kind."""
     a = tables.accounts
     await conn.execute(
         update(a).values(oauth_sealed=None, oauth_nonce=None, oauth_key_id=None).where(a.c.secret_id == secret_id)

@@ -32,11 +32,7 @@ BACKENDS = ("auto", "hub")
 PROBE_TIMEOUT = 5.0  # seconds the SessionStart hook waits for the hub before it says nothing
 
 
-# Pushing
-
-
 def local_projects(project: str | None, everything: bool) -> list[tuple[str, Project | Exception]]:
-    """(name, project or the error it failed to load with) for ``--project`` or ``--all``."""
     from evo_agents.kg.project import ProjectError, load_project_at, resolve_project
     from evo_agents.kg.sync import indexed_projects
 
@@ -55,8 +51,6 @@ def local_projects(project: str | None, everything: bool) -> list[tuple[str, Pro
 def push(
     hub: Hub, project: str | None, everything: bool, progress: Callable[[str], None] | None = None
 ) -> list[PushReport]:
-    """The push reports of ``--project`` or ``--all``; ``progress`` receives a line per run and per batch of blobs.
-    Raises ProjectError when the one project does not load."""
     projects = local_projects(project, everything)
     if everything:
         return push_all(hub, projects, progress)
@@ -64,18 +58,10 @@ def push(
 
 
 def push_json(reports: list[PushReport]) -> dict:
-    """What ``hub kg push --json`` prints."""
     return {"ok": all(r.ok for r in reports), "projects": [r.to_json() for r in reports]}
 
 
-# The hub backend of kg serve and kg query
-
-
 class RemoteSession:
-    """``Session.call`` answered by the hub: a tools/call to its /mcp for ``project`` through ``sink``
-    (``evo_agents.hub.mcp.proxy.McpClient``) that asks for the structured result too, as a local Session gives it. A
-    hub that cannot be reached or refuses the call gives a tool error naming the hub."""
-
     def __init__(self, hub: Hub, project: str | None, sink: str, run: int | None = None, timeout: float | None = None):
         self.hub = hub
         self.project = project
@@ -99,8 +85,6 @@ class RemoteSession:
 
 
 def open_session(backend: str, project: str | None, sink: str, timeout: float | None = None):
-    """What answers kg_* for ``kg serve``, ``kg query`` and ``kg status``: a RemoteSession, or a Session that answers
-    every tool with why the hub cannot be asked (see the module). ``backend`` is ``hub`` or ``auto``, the same."""
     from evo_agents.hub.mcp.proxy import run_credentials, session_credentials
     from evo_agents.kg.project import ProjectError, resolve_project
     from evo_agents.kg.serve.core import Session
@@ -121,12 +105,7 @@ def open_session(backend: str, project: str | None, sink: str, timeout: float | 
     return RemoteSession(Hub(credentials.url, credentials.token), name, sink, timeout=timeout)
 
 
-# What the hub holds of a project
-
-
 def hub_name(project: str | None) -> str:
-    """The hub's name of ``project`` (a name, a harness path, or None for the project of the cwd); a bare name no harness
-    here knows is taken as the hub's. Raises ProjectError."""
     from evo_agents.kg.project import ProjectError, resolve_project
 
     try:
@@ -138,9 +117,6 @@ def hub_name(project: str | None) -> str:
 
 
 def hub_status(project: str | None, sink: str | None = None, timeout: float | None = None) -> tuple[str, dict]:
-    """(text, status) of kg_status of ``project``'s graph as the hub answers it to ``sink`` (the agent session's by
-    default), for ``kg status`` and the SessionStart hook. Raises ProjectError, and HubError when the hub refuses or
-    does not answer within ``timeout``."""
     from evo_agents.hub import client  # looked up when asked, so a test's hub is the one used
 
     name = hub_name(project)

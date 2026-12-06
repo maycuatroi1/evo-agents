@@ -91,7 +91,6 @@ DROP TYPE procrastinate_job_to_defer_v1, procrastinate_job_event_type, procrasti
 
 
 def _psycopg():
-    """The psycopg connection under Alembic's, inside the migration's transaction."""
     return op.get_bind().connection.driver_connection
 
 

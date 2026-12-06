@@ -52,8 +52,6 @@ HELD = ("behind", "identical")  # how GitHub compares a commit the base branch h
 
 @dataclass(frozen=True)
 class Reach:
-    """A repo of a done deliver whose release branch the Loop looks for its change in."""
-
     deliver_id: int
     plan_id: str | None
     repo: str
@@ -66,7 +64,6 @@ class Reach:
 
 
 async def wanted(conn: AsyncConnection, project_id: int) -> list[Reach]:
-    """The repos to look up for the done delivers ``delivering`` use cases of project ``project_id`` wait on."""
     delivers = {
         target.id: target
         for _, _, target in await srs_ledger.held(conn, project_id)
@@ -177,7 +174,6 @@ async def read_all(
     sealer: Sealer | None,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> list[tuple[Reach, dict]]:
-    """What the forges say of each of ``found``; a repo no forge answers for is left out."""
     read: list[tuple[Reach, dict]] = []
     for reach in found:
         where = {"item_id": reach.deliver_id, "repo": reach.repo, "release_branch": reach.release}
@@ -205,7 +201,6 @@ async def read_all(
 
 
 async def write(conn: AsyncConnection, read: Sequence[tuple[Reach, dict]]) -> int:
-    """Put what was read in the delivers' ``detail["release"]``; how many repos."""
     i = tables.loop_items
     for reach, got in read:
         query = select(i.c.detail).where(i.c.id == reach.deliver_id).with_for_update()
@@ -224,8 +219,6 @@ async def settle(
     sealer: Sealer | None = None,
     gitlab_transport: httpx.AsyncBaseTransport | None = None,
 ) -> int:
-    """Read on their forges whether the changes of project ``project_id``'s done delivers reached their release
-    branches (see the module); how many repos were read."""
     if app is None and sealer is None:
         return 0
     async with engine.connect() as conn:

@@ -19,8 +19,6 @@ async def runtime_of(conn: AsyncConnection, run_id: int) -> str:
 
 
 async def tool_events(conn: AsyncConnection, run_id: int) -> list:
-    """The tool events of run ``run_id`` in seq order: ``at``, ``kind``, ``call_id``, ``title``, ``tool_kind``,
-    ``status`` and ``skill``."""
     e = tables.run_events
     body = e.c.body
     query = (
@@ -40,7 +38,6 @@ async def tool_events(conn: AsyncConnection, run_id: int) -> list:
 
 
 async def replace(conn: AsyncConnection, run_id: int, rows: list[dict]) -> None:
-    """Put ``rows`` in place of the rows of run_tool_stats of run ``run_id``."""
     s = tables.run_tool_stats
     await conn.execute(delete(s).where(s.c.run_id == run_id))
     if rows:
@@ -53,7 +50,6 @@ async def run_row(conn: AsyncConnection, run_id: int):
 
 
 async def run_stats(conn: AsyncConnection, run_id: int) -> list:
-    """The rows of run_tool_stats of run ``run_id``, the most called first."""
     s = tables.run_tool_stats
     query = (
         select(s.c.tool_name, s.c.calls, s.c.errors, s.c.duration_ms, s.c.skills)
@@ -70,8 +66,6 @@ async def utc_today(conn: AsyncConnection) -> date:
 def ended_runs(
     project_id: int, plans, since: datetime, until: datetime, plan_id: str | None, runtime: str | None
 ) -> list:
-    """The conditions on runs of the project of ``plans`` that ended from ``since`` to before ``until``, of
-    ``plan_id`` and ``runtime`` when given."""
     r = tables.runs
     ended = [
         r.c.project_id == project_id,
@@ -93,7 +87,6 @@ async def count_runs(conn: AsyncConnection, ended: list) -> int:
 
 
 async def per_tool(conn: AsyncConnection, ended: list) -> list:
-    """The sums of the figures of the runs ``ended`` picks per tool and runtime, the most called first."""
     r, s = tables.runs, tables.run_tool_stats
     calls = func.sum(s.c.calls)
     query = (
@@ -114,7 +107,6 @@ async def per_tool(conn: AsyncConnection, ended: list) -> list:
 
 
 async def skill_loads(conn: AsyncConnection, ended: list) -> list:
-    """The ``skills`` of the rows of the runs ``ended`` picks that loaded a skill."""
     r, s = tables.runs, tables.run_tool_stats
     loads = select(s.c.skills).join_from(s, r, r.c.id == s.c.run_id).where(*ended, s.c.skills.is_not(None))
     return list((await conn.execute(loads)).all())

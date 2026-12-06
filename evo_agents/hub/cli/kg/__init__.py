@@ -71,12 +71,10 @@ HUB_PROJECT = "project name on the hub"
 
 
 def stderr_line(line: str) -> None:
-    """A line of progress: stderr, as it comes, since stdout keeps the summary, or the JSON of --json."""
     print(line, file=sys.stderr, flush=True)
 
 
 def confirmed(ctx: HubContext, about: list[str], question: str) -> bool:
-    """Whether the person at the terminal answers yes to ``question``, after the lines of ``about``."""
     for line in about:
         print(line, file=ctx.out)
     return input(question).strip().lower() in ("y", "yes")
@@ -89,11 +87,7 @@ def _bytes(size: int) -> str:
     return f"{size} B"
 
 
-# Pushing
-
-
 def report_lines(reports: list[PushReport]) -> list[str]:
-    """Each project's summary line and its errors."""
     return [line for report in reports for line in (report.summary_line(), *(f"  error: {e}" for e in report.errors))]
 
 
@@ -120,11 +114,7 @@ class KgPush(HubCommand):
         return Result(push_json(reports), Text(*report_lines(reports)), 0 if all(r.ok for r in reports) else 1)
 
 
-# Builds
-
-
 def _artifact_note(build: dict) -> str:
-    """What became of a succeeded build's artifact, when it is not simply its own."""
     if build.get("artifact_pruned_at"):
         return ", artifact pruned"
     if build.get("artifact_reused_from"):
@@ -133,7 +123,6 @@ def _artifact_note(build: dict) -> str:
 
 
 def _counts(build: dict) -> str:
-    """A succeeded build's totals; the hub shows none of a graph that holds chats, whose kg_status counts instead."""
     if build.get("nodes") is None or build.get("edges") is None:
         return "counts in kg_status"
     return f"{build['nodes']} nodes, {build['edges']} edges"
@@ -201,9 +190,6 @@ class KgBuild(HubCommand):
             parts.append(Stderr(Text(f"error: {build['error']}")))
         status = 1 if build["status"] == "failed" else 0
         return Result({"queued": queued["queued"], "build": build}, Views(*parts), status)
-
-
-# Health
 
 
 def _count(value) -> str:
@@ -282,11 +268,7 @@ class KgHealth(HubCommand):
         return Views(*parts)
 
 
-# Cleaning up
-
-
 def forget_json(project: str, found: list[dict]) -> dict:
-    """What ``hub kg forget-source --json`` prints."""
     return {"project": project, "sources": found}
 
 
@@ -386,11 +368,7 @@ class KgPrune(HubCommand):
         return Result(report, Views(*parts))
 
 
-# Old copies of secrets
-
-
 def scrub_json(purge: bool, reports: list[dict]) -> dict:
-    """What ``hub kg scrub --json`` prints."""
     return {"purge": purge, "projects": reports}
 
 
@@ -403,7 +381,6 @@ def _secrets(secrets: dict) -> str:
 
 
 def scrub_lines(report: dict) -> list[str]:
-    """What one project's scrub found, its first SCRUB_SHOWN objects listed."""
     found = report["found"]
     states = {state: sum(1 for f in found if f["state"] == state) for state in ("old", "live")}
     lines = [
@@ -428,7 +405,6 @@ def scrub_lines(report: dict) -> list[str]:
 
 
 def purged_view(report: dict) -> View:
-    """What the purge of one project deleted and kept."""
     purged = report["purged"]
     reasons: dict[str, int] = {}
     for kept in purged["kept"]:

@@ -11,13 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub.credentials.core import PROVIDER_KIND
 from evo_agents.hub.tables import core as tables
 
-# Accounts
-
 
 def bound_names(target, key):
-    """The names of the rows of ``target`` (projects or workers) the secret's bindings name by ``key``, each once and
-    sorted, as an array; correlated to the secret of the enclosing query (``secrets.bound_names``, which reaches the
-    service of this package through ``admin``)."""
     b = tables.secret_bindings
     names = (
         select(target.c.name)
@@ -64,18 +59,14 @@ def _accounts(owner_id: int, name: str | None = None):
 
 
 async def accounts(conn: AsyncConnection, owner_id: int) -> list:
-    """The live env secrets and provider accounts of ``owner_id``, by variable and name; never a value."""
     return list((await conn.execute(_accounts(owner_id))).all())
 
 
 async def account(conn: AsyncConnection, owner_id: int, name: str):
-    """``owner_id``'s account ``name``; None when there is none."""
     return (await conn.execute(_accounts(owner_id, name))).one_or_none()
 
 
 async def covering_shares(conn: AsyncConnection, secret_id: int, shares) -> set[int]:
-    """The ids of the shares ``shares`` keeps (live, with a grantee, the service's clauses of ``share_leases``) for
-    every run that lend secret ``secret_id``."""
     cs = tables.credential_shares
     covering = select(cs.c.id).where(
         cs.c.secret_id == secret_id,
@@ -86,16 +77,12 @@ async def covering_shares(conn: AsyncConnection, secret_id: int, shares) -> set[
 
 
 async def took_one(conn: AsyncConnection, secret_id: int, principal_id: int) -> bool:
-    """Whether a run made for ``principal_id`` got a lease of secret ``secret_id``."""
     cl = tables.credential_leases
     took = select(cl.c.id).where(cl.c.secret_id == secret_id, cl.c.principal_id == principal_id).limit(1)
     return (await conn.execute(took)).first() is not None
 
 
 async def lent(conn: AsyncConnection, principal_id: int, shares) -> list:
-    """(id, owner_id, login, share_id, project) of each env account other members lend ``principal_id`` through a
-    share for every run that ``shares`` keeps (live, with them as grantee), for each project of that share its owner
-    binds it to, by project."""
     s, u, cs, csp, b, p = (
         tables.secrets,
         tables.users,
@@ -124,8 +111,6 @@ async def lent(conn: AsyncConnection, principal_id: int, shares) -> list:
 
 
 async def write_account(conn: AsyncConnection, secret_id: int, values: dict, paused: bool | None) -> None:
-    """The accounts row of secret ``secret_id``, made when missing, with ``values``; ``paused`` true pauses it (when it
-    was paused, then), false resumes it, None leaves it."""
     a = tables.accounts
 
     def pausing(kept):
@@ -137,7 +122,6 @@ async def write_account(conn: AsyncConnection, secret_id: int, values: dict, pau
 
 
 async def rename(conn: AsyncConnection, owner_id: int, secret_id: int, name: str) -> bool:
-    """Name secret ``secret_id`` of ``owner_id`` ``name``; False when another live secret of theirs has that name."""
     s = tables.secrets
     taken = select(s.c.id).where(
         s.c.owner_id == owner_id, s.c.name == name, s.c.deleted_at.is_(None), s.c.id != secret_id
@@ -146,9 +130,6 @@ async def rename(conn: AsyncConnection, owner_id: int, secret_id: int, name: str
         return False
     await conn.execute(update(s).values(name=name, updated_at=func.now()).where(s.c.id == secret_id))
     return True
-
-
-# Policies
 
 
 def _policies(owner_id: int):
@@ -171,17 +152,14 @@ def _policies(owner_id: int):
 
 
 async def policies(conn: AsyncConnection, owner_id: int) -> list:
-    """The policies of ``owner_id``, by project name."""
     return list(await conn.execute(_policies(owner_id)))
 
 
 async def policy(conn: AsyncConnection, owner_id: int, project: str):
-    """``owner_id``'s policy for the project named ``project``; None when they set none."""
     return (await conn.execute(_policies(owner_id).where(tables.projects.c.name == project))).one_or_none()
 
 
 async def put_policy(conn: AsyncConnection, owner_id: int, project_id: int, values: dict) -> None:
-    """``owner_id``'s policy for ``project_id`` set whole to ``values``."""
     p = tables.account_policies
     made = insert(p).values(owner_id=owner_id, project_id=project_id, **values)
     set_ = {**values, "updated_at": func.now()}
@@ -189,7 +167,6 @@ async def put_policy(conn: AsyncConnection, owner_id: int, project_id: int, valu
 
 
 async def drop_policy(conn: AsyncConnection, owner_id: int, project_id: int) -> bool:
-    """``owner_id``'s policy for ``project_id`` gone; False when they set none."""
     p = tables.account_policies
     dropped = await conn.execute(
         delete(p).where(p.c.owner_id == owner_id, p.c.project_id == project_id).returning(p.c.owner_id)

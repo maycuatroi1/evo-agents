@@ -43,7 +43,6 @@ WHY = {
 
 
 def link(key: str) -> str:
-    """The web page of machine ``key``."""
     return f"/workers/machines/{quote(key, safe='')}"
 
 
@@ -53,7 +52,6 @@ def _least(group: list[Worker], part: str, figure: str) -> float | None:
 
 
 def details(key: str, group: list[Worker], state: str) -> dict:
-    """What a notice of a stop of machine ``key`` (its workers ``group``) in ``state`` carries: ids and figures."""
     beats = [w.last_heartbeat_at for w in group if w.last_heartbeat_at is not None]
     found = {
         "machine": key,
@@ -91,8 +89,6 @@ async def _notify(conn, owner_id: int, found: dict) -> None:
 
 
 async def sweep(engine: AsyncEngine, now: datetime | None = None) -> dict:
-    """One pass of hub.machine_notices at ``now`` (the database's clock by default): end the stops that ended, open
-    those that began and tell their owners; how many of each."""
     async with UnitOfWork(engine) as conn:
         groups: dict[tuple[str, str], list[Worker]] = {}
         for worker in await workers(conn, *worker_store.live(False)):

@@ -31,7 +31,6 @@ from evo_agents.kg import settings as kg_settings
 
 
 async def may_change(conn: AsyncConnection, user, access, what: str = "the KG settings") -> None:
-    """The writer role, and for a run's token a run of this project; ``what`` names what is changed."""
     require_reader(access)
     if not holds(access.role, "writer"):
         raise HTTPException(403, f"changing {what} of project {access.name} needs the writer role on it")
@@ -80,7 +79,6 @@ async def _audit(conn: AsyncConnection, user, access, project: str, made: int, k
 
 
 async def read_settings(engine: AsyncEngine, user, project: str) -> SettingsOut:
-    """What the project is tuned with and the newest changes, for a reader."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         require_reader(access)
@@ -88,7 +86,6 @@ async def read_settings(engine: AsyncEngine, user, project: str) -> SettingsOut:
 
 
 async def set_settings(engine: AsyncEngine, user, project: str, body: SetBody) -> SettingsOut:
-    """Set ``body.values`` on top of what the project has, with who, why and the figures cited; 422 for a bad key."""
     if body.figures is not None and len(repr(body.figures)) > MAX_FIGURES_CHARS:
         raise HTTPException(422, f"figures are over {MAX_FIGURES_CHARS} characters")
     async with UnitOfWork(engine) as conn:
@@ -111,7 +108,6 @@ async def set_settings(engine: AsyncEngine, user, project: str, body: SetBody) -
 
 
 async def undo_settings(engine: AsyncEngine, user, project: str, reason: str | None) -> SettingsOut:
-    """Put back what the newest change that is not undone replaced; 404 when there is none."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         await may_change(conn, user, access)
@@ -126,9 +122,6 @@ async def undo_settings(engine: AsyncEngine, user, project: str, reason: str | N
 
 
 class Measuring(NamedTuple):
-    """What a measure asks the graph with: the caller's access, the project's kept graphs, its question set and the
-    caller's audience (both only with a graph), the project's settings and the candidate's query keys on top."""
-
     access: ProjectAccess
     graphs: list
     found_set: tuple | None
@@ -139,7 +132,6 @@ class Measuring(NamedTuple):
 
 
 async def measuring(engine: AsyncEngine, user, project: str, values: dict) -> Measuring:
-    """Read what a measure of ``values`` needs, for a member; 422 for a bad key. Nothing is stored."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         member(access)

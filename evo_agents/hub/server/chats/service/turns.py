@@ -24,7 +24,6 @@ ERROR_CHARS = 160  # of the first line of a failed run's error
 
 
 def _error(text: str | None) -> str | None:
-    """The first line of ``text``, in at most ERROR_CHARS characters; None for none."""
     line = (text or "").strip().split("\n")[0].strip()
     if not line:
         return None
@@ -50,8 +49,6 @@ def _turn(row) -> ChatTurn:
 
 
 async def turns_of(conn: AsyncConnection, user: Principal, chat_id: int, rows) -> dict[int, ChatTurn]:
-    """The turn each message of ``rows`` (``message_select``, of chat ``chat_id``) carries as ``user`` may read it,
-    by message id (see the module's docstring)."""
     written = sorted({row.run_id for row in rows if row.run_id is not None})
     last = await store.last_messages(conn, chat_id, written)
     carriers = {row.id: row.run_id for row in rows if row.run_id is not None and last.get(row.run_id) == row.id}

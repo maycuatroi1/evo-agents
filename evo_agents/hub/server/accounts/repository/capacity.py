@@ -9,7 +9,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def stored_usage(conn: AsyncConnection, secret_ids: list[int]) -> dict[int, tuple[dict | None, object]]:
-    """(``last_usage``, ``last_usage_at``) of each account of ``secret_ids`` that has an accounts row, by secret id."""
     a = tables.accounts
     rows = await conn.execute(
         select(a.c.secret_id, a.c.last_usage, a.c.last_usage_at).where(a.c.secret_id.in_(secret_ids))

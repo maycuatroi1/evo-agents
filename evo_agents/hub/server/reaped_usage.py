@@ -37,7 +37,6 @@ def _number(value) -> bool:
 
 
 def _amount(cost) -> float | None:
-    """The amount in USD of an event's ``cost``, ``{"amount", "currency": "USD"}``; None for any other."""
     if not isinstance(cost, Mapping) or cost.get("currency") != "USD":
         return None
     amount = cost.get("amount")
@@ -45,11 +44,6 @@ def _amount(cost) -> float | None:
 
 
 def usage_of_events(runtime: str | None, bodies: Iterable) -> dict | None:
-    """The usage the ``usage_update`` events of a run of ``runtime`` add up to (their bodies, oldest first), as its
-    worker reports it at the end: Codex's tokens are the thread's total of the last event, in snake_case; any other
-    runtime's are summed over the events. The cost is opencode's of each step added up, under ``cost``; else the
-    session's running total, under ``total_cost_usd`` for Claude Code and ``cost`` for an ACP agent: the last amount,
-    plus each amount it fell back from, a new session counting from 0. None when the events say nothing."""
     tokens: dict = {}
     amounts: list[float] = []
     for body in bodies:
@@ -74,8 +68,6 @@ def usage_of_events(runtime: str | None, bodies: Iterable) -> dict | None:
 
 
 async def keep_usage(conn: AsyncConnection, run_id: int) -> bool:
-    """Give run ``run_id`` the usage its ``usage_update`` events add up to (``usage_of_events``) while its usage is
-    null, in the caller's transaction; whether it wrote one."""
     r, e = tables.runs, tables.run_events
     runtime = (await conn.execute(select(r.c.runtime).where(r.c.id == run_id, r.c.usage.is_(None)))).scalar()
     if runtime is None:  # a usage of its worker's, or no such run
@@ -89,10 +81,6 @@ async def keep_usage(conn: AsyncConnection, run_id: int) -> bool:
 
 
 def less_lost(runtime: str | None, usage: Mapping | None, lost: Mapping | None) -> dict | None:
-    """The usage a run of ``runtime`` that went on in the session of a lost run reported (``usage``, the session's
-    running total of the cost), less the cost of the lost run (``lost``): what its own turns cost. None when there is
-    nothing to take off: a runtime whose cost is not the session's total (opencode, Codex), no cost on either side, or
-    a total below the lost run's, which a new session would have."""
     if runtime in (OPENCODE, CODEX) or not isinstance(usage, Mapping) or not isinstance(lost, Mapping):
         return None
     key = "total_cost_usd" if runtime == CLAUDE_CODE else "cost"
@@ -103,9 +91,6 @@ def less_lost(runtime: str | None, usage: Mapping | None, lost: Mapping | None) 
 
 
 async def count_lost_once(conn: AsyncConnection, run_id: int) -> bool:
-    """Take the lost run's cost off the usage run ``run_id``'s worker reported when the run is the next attempt of a
-    lost run that went on in its session (its parent, lost, with the same session; ``less_lost``), in the caller's
-    transaction; whether it wrote one."""
     r, lost = tables.runs, tables.runs.alias("lost_attempt")
     query = (
         select(r.c.runtime, r.c.usage, lost.c.usage.label("lost_usage"))

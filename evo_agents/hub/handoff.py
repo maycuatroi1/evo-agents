@@ -94,8 +94,6 @@ class _Part:
 
 
 def routing_line(handoff: dict | None) -> str:
-    """The line the CLI and the MCP tool add after the handoff of a step: its difficulty and the model the project's
-    Token strategy recommends for it (plan token-and-quota-economy); empty without a difficulty."""
     if not handoff or not handoff.get("difficulty"):
         return ""
     model = handoff.get("recommended_model") or "the runtime's own"
@@ -103,7 +101,6 @@ def routing_line(handoff: dict | None) -> str:
 
 
 def estimate_tokens(text: str) -> int:
-    """The tokens ``text`` takes as the handoff counts them: its UTF-8 bytes / BYTES_PER_TOKEN, rounded up."""
     return Budget.tokens_of(text)
 
 
@@ -112,9 +109,6 @@ def check_budget(budget_tokens: int) -> None:
         raise ValueError(
             f"a handoff's budget is {MIN_BUDGET_TOKENS} to {MAX_BUDGET_TOKENS} tokens, not {budget_tokens}"
         )
-
-
-# Reading a step
 
 
 def _text(value) -> str:
@@ -126,7 +120,6 @@ def _text(value) -> str:
 
 
 def _one_line(value, limit: int, missing: str) -> str:
-    """``value`` as one line of at most ``limit`` UTF-8 bytes, a longer one ending with "..."."""
     text = " ".join("".join(ch if ch.isprintable() else " " for ch in _text(value)[: 4 * limit]).split())
     if not text:
         return missing
@@ -137,8 +130,6 @@ def _one_line(value, limit: int, missing: str) -> str:
 
 
 def clip(text: str, limit: int, where: str) -> tuple[str, bool]:
-    """``text`` in at most ``limit`` UTF-8 bytes, and whether it was cut: its start, cut on a character boundary,
-    and CUT_MARK naming how much was left out and ``where`` to read it whole."""
     data = text.encode()
     if len(data) <= limit:
         return text, False
@@ -148,18 +139,14 @@ def clip(text: str, limit: int, where: str) -> tuple[str, bool]:
 
 
 def decisions_of(evidence: str) -> list[str]:
-    """The lines of ``evidence`` that start with "Decision:", verbatim but for the blanks around them."""
     return [line.strip() for line in evidence.splitlines() if line.lstrip().startswith(DECISION)]
 
 
 def rest_of(evidence: str) -> str:
-    """``evidence`` without its Decision lines."""
     return "\n".join(line for line in evidence.splitlines() if not line.lstrip().startswith(DECISION)).strip()
 
 
 def commits_of(evidence: str) -> list[str]:
-    """The commit hashes ``evidence`` names, in order, each once: 7 to 40 hex digits holding a digit and a letter, or
-    any after an @ (repo@sha)."""
     found: list[str] = []
     for match in COMMIT.finditer(evidence):
         sha = match.group()
@@ -174,13 +161,8 @@ def _status(step) -> str:
     return "pending" if status is None else _one_line(status, KEY_BYTES, "pending")
 
 
-# The parts
-
-
 @dataclass
 class _Builder:
-    """The parts of a handoff, in the order of the text within each section."""
-
     plan: dict
     budget_bytes: int
     parts: list[_Part] = field(default_factory=list)
@@ -199,7 +181,6 @@ class _Builder:
         return text
 
     def step_parts(self, section: str, key: str, step, *, status: bool, evidence_bytes: int) -> None:
-        """A step's entry (title, status when ``status``, commits), its Decision lines and the rest of its evidence."""
         title = _one_line(step.get("title"), TITLE_BYTES, "untitled")
         evidence = _text(step.get("evidence"))
         lines = [f"### Step {key}: {title}" + (f" ({_status(step)})" if status else "")]
@@ -269,9 +250,6 @@ def _steps(plan: dict) -> list:
     return steps if isinstance(steps, list) else []
 
 
-# Fitting them in the budget
-
-
 def _headings(plan: dict, key: str | None, open_count: int) -> dict[str, str]:
     return {
         "deps": f"## The steps step {key} depends on",
@@ -293,7 +271,6 @@ def _render(header: str, headings: dict[str, str], parts: list[_Part], kept: set
 
 
 def _listed(label: str, keys: list[str]) -> str:
-    """``label`` and as many of ``keys`` as NOTE_GROUP_BYTES holds, then how many more there are."""
     shown: list[str] = []
     for key in keys:
         if shown and len(", ".join([*shown, key]).encode()) > NOTE_GROUP_BYTES:
@@ -304,7 +281,6 @@ def _listed(label: str, keys: list[str]) -> str:
 
 
 def _note(parts: list[_Part], kept: set, budget_tokens: int, plan_id: str, project: str) -> str | None:
-    """What was left out of ``parts``, by kind, and where to read it whole; None when nothing was."""
     left = [part for part in parts if part.id not in kept]
     if not left:
         return None
@@ -331,8 +307,6 @@ def _note(parts: list[_Part], kept: set, budget_tokens: int, plan_id: str, proje
 
 
 def _fit(header: str, headings: dict, parts: list[_Part], budget: int, note_of) -> tuple[set, str | None]:
-    """The ids of the parts kept and the note: every part when the whole text fits in ``budget`` bytes, else as many
-    as fit in the order of RANK, each whole, with room for the note. A part goes only with the entry it belongs to."""
     if len(_render(header, headings, parts, {part.id for part in parts}, None).encode()) <= budget:
         return {part.id for part in parts}, None
     chosen: list[_Part] = []  # in the order of RANK, so the last one is the first to go
@@ -368,10 +342,6 @@ def _fit(header: str, headings: dict, parts: list[_Part], budget: int, note_of) 
 def build_handoff(
     plan: dict, *, project: str, revision: int, step=None, budget_tokens: int = DEFAULT_BUDGET_TOKENS
 ) -> Handoff:
-    """The handoff of ``plan`` (a plan body as the hub holds it) at ``revision`` of project ``project``, in at most
-    ``budget_tokens`` tokens; with ``step``, for that step, the evidence of the steps it depends on first. Raises
-    PlanProblem when ``step`` names no step of the plan, and ValueError for a budget outside MIN_BUDGET_TOKENS to
-    MAX_BUDGET_TOKENS."""
     check_budget(budget_tokens)
     plan_id, project = _one_line(plan.get("id"), 100, "without an id"), _one_line(project, 100, "?")
     budget = Budget(budget_tokens).bytes

@@ -51,12 +51,7 @@ from evo_agents.hub.server.security import Principal
 log = logging.getLogger(__name__)
 
 
-# Queueing a judge run
-
-
 async def queue_judge(conn: AsyncConnection, project, row, *, second: bool) -> str | None:
-    """Queue the judge run of merge request ``row`` of ``project`` (``merge_gate.Project``), its second Judge when
-    ``second``; None once queued, else why it waits."""
     run_id, model, chosen = await judging.queue_judge_run(
         conn,
         project,
@@ -91,13 +86,7 @@ async def queue_judge(conn: AsyncConnection, project, row, *, second: bool) -> s
     return None
 
 
-# The claim and the prompt
-
-
 async def merge_claim(conn: AsyncConnection, view) -> dict | None:
-    """What the claim of judge run ``view`` tells its worker when it judges a merge request of the queue, as a judge
-    run of the Curator is told of its change (``changes.run_curator``), with a new key of its own; None for any other
-    run."""
     if view.kind != "judge" or view.plan_id:
         return None
     row = await repository.judged_entry(conn, view.id, lock=True)
@@ -131,7 +120,6 @@ async def _plan_and_task(conn: AsyncConnection, row) -> tuple[dict | None, str |
 
 
 async def merge_prompt(conn: AsyncConnection, view) -> str | None:
-    """The prompt of judge run ``view`` when it judges a merge request of the queue; None for any other run."""
     if view.kind != "judge" or view.plan_id:
         return None
     row = await repository.judged_entry(conn, view.id)
@@ -161,13 +149,7 @@ async def merge_prompt(conn: AsyncConnection, view) -> str | None:
     )
 
 
-# The judge run's side
-
-
 async def _held(conn: AsyncConnection, user: Principal, run_id: int, key: str | None):
-    """(run row, queue row) of the judge run ``run_id`` of the queue the worker of ``user`` holds, whose merge request
-    waits for its verdict, asked with the run's key; 404 for any other run, 409 for a merge request that waits for no
-    verdict of it, 403 without the key."""
     run = await judging.held_judge(conn, user, run_id)
     row = await repository.judged_entry(conn, run_id, lock=True)
     if row is None or row.state != "judging":
@@ -177,8 +159,6 @@ async def _held(conn: AsyncConnection, user: Principal, run_id: int, key: str | 
 
 
 async def inputs(engine: AsyncEngine, user: Principal, run_id: int, judge_key: str | None) -> MergeJudgeInputs:
-    """What the judge run ``run_id`` of the queue or of a merge check, which the worker of ``user`` holds, reads,
-    with the run's own key ``judge_key``."""
     async with engine.begin() as conn:
         if await check_rows.judged_check(conn, run_id) is not None:  # a pull request on github.com
             return await check.inputs(conn, user, run_id, judge_key)
@@ -211,8 +191,6 @@ async def inputs(engine: AsyncEngine, user: Principal, run_id: int, judge_key: s
 async def verdict(
     engine: AsyncEngine, user: Principal, run_id: int, body: MergeVerdictIn, judge_key: str | None
 ) -> MergeVerdict:
-    """Take the verdict of the judge run ``run_id`` of the queue or of a merge check, which the worker of ``user``
-    holds, with the run's own key ``judge_key``: the gates it closes."""
     if body.dimensions is not None and len(body.dimensions) > MAX_DIMENSIONS:
         raise HTTPException(422, f"a verdict names at most {MAX_DIMENSIONS} dimensions")
     if body.prior is not None and len(body.prior) > findings.MAX_LEDGER:
@@ -258,9 +236,6 @@ async def verdict(
 async def _close_gates(
     conn: AsyncConnection, row, found: judging.Judged, entry: dict, *, passed_signs: bool = False
 ) -> None:
-    """The ledger of the gates a verdict closes, and where the merge request goes. The worker's reading of the diff
-    holds it at gate 3 again unless an admin's pass covers the head judged and the Judge weighed the signs
-    (``passed_signs``, ``found.signs_weighed``)."""
     sha, run_id = row.head_sha, entry["run_id"]
     if found.signs and not found.signs_weighed:
         kinds = ", ".join(sorted({item["kind"] for item in found.signs}))

@@ -121,8 +121,6 @@ class BaselineFix(BaseModel):
 
 
 class Fixed(NamedTuple):
-    """What a fix wrote: the ledger rows, and the builds it cancelled."""
-
     written: int
     cancelled: list[int]
 
@@ -134,8 +132,6 @@ def _named(ref: str):
 
 
 async def goal_of(conn: AsyncConnection, project_id: int, ref: str):
-    """(id, code) of the project's goal ``ref`` and its SRS scope; 404 for no such goal, 409 for a goal that aims at no
-    SRS document."""
     g = tables.goals
     row = (await conn.execute(select(g.c.id, g.c.number).where(g.c.project_id == project_id, _named(ref)))).first()
     if row is None:
@@ -147,8 +143,6 @@ async def goal_of(conn: AsyncConnection, project_id: int, ref: str):
 
 
 async def confirmed(conn: AsyncConnection, goal_id: int) -> bool:
-    """Whether the baseline of goal ``goal_id`` is confirmed for the SRS document it aims at now. Step 5's gate: the
-    Loop makes no build for a goal for which this is False; a goal with no SRS document is never confirmed."""
     aimed = await backlog.scope(conn, goal_id)
     if aimed is None:
         return False
@@ -158,8 +152,6 @@ async def confirmed(conn: AsyncConnection, goal_id: int) -> bool:
 
 
 async def waiting(conn: AsyncConnection, project_id: int) -> list:
-    """The active goals of the project that aim at an SRS document whose baseline is not confirmed for it, oldest first:
-    rows of ``number``, ``slug`` (the document's), ``since`` (when the goal was made)."""
     g, r, d, b = tables.goals, tables.goal_revisions, tables.srs.documents, tables.srs_baselines
     query = (
         select(g.c.number, d.c.slug, g.c.created_at.label("since"))
@@ -173,20 +165,17 @@ async def waiting(conn: AsyncConnection, project_id: int) -> list:
 
 
 async def refs(conn: AsyncConnection, goal_id: int) -> list[str]:
-    """The codes of the approved use cases in the scope of goal ``goal_id``, which the graph is asked about."""
     project_id, document_id, heading = await backlog.scope(conn, goal_id)
     return [case.ref for case in under(await backlog.use_cases(conn, project_id, document_id), heading)]
 
 
 async def _confirmed_at(conn: AsyncConnection, goal_id: int, document_id: int) -> datetime | None:
-    """When the goal's baseline was confirmed for the document: the baseline's date; None while it is not."""
     b = tables.srs_baselines
     query = select(b.c.confirmed_at).where(b.c.goal_id == goal_id, b.c.document_id == document_id)
     return await conn.scalar(query)
 
 
 async def _approved_at(conn: AsyncConnection, document_id: int) -> dict[str, datetime]:
-    """When ``srs.use_case.approved`` last told of each use case of the document, by ``ref_key``."""
     e = tables.hub_events
     query = (
         select(e.c.payload, e.c.created_at)
@@ -226,7 +215,6 @@ def _item(
 async def _states(
     conn: AsyncConnection, goal_id: int, evidence: Mapping[str, list[Evidence]] | None
 ) -> tuple[list[UseCase], dict[str, Proposal], dict[str, delivery.Delivery], tuple[int, int, str | None]]:
-    """(the use cases of the scope, the proposal for each by ref_key, the ledger, the scope)."""
     aimed = await backlog.scope(conn, goal_id)
     project_id, document_id, heading = aimed
     cases = under(await backlog.use_cases(conn, project_id, document_id), heading)
@@ -251,7 +239,6 @@ async def view(
     evidence: Mapping[str, list[Evidence]] | None,
     why: str | None = None,
 ) -> SrsBaseline:
-    """The baseline of goal ``goal_id`` (``code``, G-<n>) as it stands, from ``evidence`` (see the module)."""
     cases, proposals, ledger, (_, document_id, heading) = await _states(conn, goal_id, evidence)
     items = []
     for case in cases:
@@ -295,7 +282,6 @@ def _admin(user, access) -> None:
 
 
 async def _live(conn: AsyncConnection, item_ids: list[int]) -> dict[int, str]:
-    """Of work items ``item_ids``, the kind of each one not finished (not done, not cancelled), by id."""
     if not item_ids:
         return {}
     i = tables.loop_items
@@ -312,8 +298,6 @@ async def fix(
     body: BaselineFix,
     evidence: Mapping[str, list[Evidence]] | None,
 ) -> Fixed:
-    """An admin sets use cases of the baseline (see the module); the ledger rows it wrote and the builds it cancelled.
-    422 for a code that is no use case of the goal's scope, 403 for anyone but an admin."""
     _admin(user, access)
     if (
         body.cancel_builds
@@ -369,8 +353,6 @@ async def confirm(
     code: str,
     evidence: Mapping[str, list[Evidence]] | None,
 ) -> dict[str, int]:
-    """An admin confirms the baseline of goal ``goal_id``, once (409 the second time): each use case of the scope with
-    no ledger row gets one of source ``kg`` in its proposed state, with the evidence; the count of each state."""
     _admin(user, access)
     cases, proposals, ledger, (project_id, document_id, _) = await _states(conn, goal_id, evidence)
     if await confirmed(conn, goal_id):

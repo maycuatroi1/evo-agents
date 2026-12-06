@@ -63,17 +63,12 @@ async def _record(conn, user, access: ProjectAccess, action: str, held: system_s
     await Auditor.of(conn, user, access).record(action, f"{access.name} system={held.slug} revision={held.revision}")
 
 
-# The default system
-
-
 async def default_shown(conn: AsyncConnection, user: Principal, project: str) -> DefaultSystem:
-    """The project's default system, its ops and limits; ``slug`` null when it has none."""
     access = await reader(conn, user, project)
     return _default_out(access, await system_store.default_of(conn, access.project_id))
 
 
 async def set_default(engine: AsyncEngine, user: Principal, project: str, slug: str) -> DefaultSystem:
-    """Make system ``slug`` the project's default system, and no other."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         admin_only(access, "setting the default of")
@@ -85,17 +80,12 @@ async def set_default(engine: AsyncEngine, user: Principal, project: str, slug: 
         return _default_out(access, await system_store.default_of(conn, access.project_id))
 
 
-# The ops of a system
-
-
 async def ops_shown(conn: AsyncConnection, user: Principal, project: str, slug: str) -> SystemOps:
-    """The ops of a system: its spec's ops, its ops budget, its pause, and the batches of its queue by state."""
     access = await reader(conn, user, project)
     return await _ops_out(conn, access, await held_system(conn, access, slug))
 
 
 async def pause(engine: AsyncEngine, user: Principal, project: str, slug: str, reason: str | None) -> SystemOps:
-    """Pause the ops of a system for ``reason``, or resume them when it is None."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         admin_only(access, "pausing or resuming the ops of")
@@ -110,7 +100,6 @@ async def pause(engine: AsyncEngine, user: Principal, project: str, slug: str, r
 async def batches(
     conn: AsyncConnection, user: Principal, project: str, slug: str, state: str | None, limit: int
 ) -> list[OpsBatch]:
-    """The batches of the project's queue, the newest first; none for a system that is not the default."""
     access = await reader(conn, user, project)
     held = await held_system(conn, access, slug)
     if not held.is_default:

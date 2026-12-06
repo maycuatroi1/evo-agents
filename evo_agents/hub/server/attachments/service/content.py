@@ -38,7 +38,6 @@ async def of_run(
     if_none_match: str | None,
     sink: str | None,
 ) -> Response:
-    """The bytes of a file of a message to run ``run_id``, for its readers."""
     async with UnitOfWork(request.app.state.engine) as conn:
         await readable_run(conn, user, project, run_id, sink)
         row = _found(await repository.run_file(conn, attachment_id, run_id, user.user_id), attachment_id)
@@ -54,7 +53,6 @@ async def of_chat(
     range_: str | None,
     if_none_match: str | None,
 ) -> Response:
-    """The bytes of a file a message of chat ``chat_id`` carries, for a member who reads that message."""
     async with UnitOfWork(request.app.state.engine) as conn:
         await chat_access(conn, user, chat_id)
         labels = await repository.held_labels(conn, chat_id, attachment_id)
@@ -69,7 +67,6 @@ async def of_chat(
 
 
 async def _readable_by_run(conn: AsyncConnection, user: Principal, run_id: int, attachment_id: int) -> bool:
-    """Whether the agent of run ``run_id`` may read the chat message that holds attachment ``attachment_id``."""
     rows = await repository.holding_message(conn, attachment_id, message_select)
     if not rows:
         return False
@@ -83,8 +80,6 @@ async def _readable_by_run(conn: AsyncConnection, user: Principal, run_id: int, 
 async def of_worker(
     request: Request, user: Principal, run_id: int, attachment_id: int, range_: str | None, if_none_match: str | None
 ) -> Response:
-    """The bytes of a file for the agent of a run the worker claimed: a file of a message its inbox took, or of a chat
-    message the agent may read."""
     async with UnitOfWork(request.app.state.engine) as conn:
         await claimed_run(conn, user, run_id)
         if not await repository.in_inbox(conn, run_id, attachment_id) and not await _readable_by_run(

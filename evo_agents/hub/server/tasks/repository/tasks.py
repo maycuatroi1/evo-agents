@@ -66,19 +66,16 @@ def _filtered(query, filters: Filters):
 
 
 async def all_tasks(conn: AsyncConnection, project_id: int) -> list[TaskRow]:
-    """Every task of the project, by number."""
     t = tables.tasks.items
     return [TaskRow(**row._mapping) for row in await conn.execute(_tasks_query(project_id).order_by(t.c.number))]
 
 
 async def tasks(conn: AsyncConnection, project_id: int, filters: Filters) -> list[TaskRow]:
-    """Every task of the project that ``filters`` keeps, by number, whatever its label."""
     query = _filtered(_tasks_query(project_id), filters).order_by(tables.tasks.items.c.number)
     return [TaskRow(**row._mapping) for row in await conn.execute(query)]
 
 
 async def task(conn: AsyncConnection, project_id: int, number: int, *, lock: bool = False) -> TaskRow | None:
-    """Task ``number`` of the project, or None. ``lock`` takes its row lock first, for a write."""
     t = tables.tasks.items
     if lock:
         held = select(t.c.id).where(t.c.project_id == project_id, t.c.number == number).with_for_update()
@@ -88,8 +85,6 @@ async def task(conn: AsyncConnection, project_id: int, number: int, *, lock: boo
 
 
 async def task_label(conn: AsyncConnection, project_id: int, number: int, *, lock: bool = False):
-    """(id, parent_id, label, external_key) of task ``number`` of the project, its row locked with ``lock``; None
-    when there is none."""
     t = tables.tasks.items
     query = select(t.c.id, t.c.parent_id, t.c.label, t.c.external_key).where(
         t.c.project_id == project_id, t.c.number == number
@@ -98,13 +93,11 @@ async def task_label(conn: AsyncConnection, project_id: int, number: int, *, loc
 
 
 async def parent_of(conn: AsyncConnection, task_id: int):
-    """(id, parent_id) of task ``task_id``, or None."""
     t = tables.tasks.items
     return (await conn.execute(select(t.c.id, t.c.parent_id).where(t.c.id == task_id))).first()
 
 
 async def children(conn: AsyncConnection, parent_id: int) -> list:
-    """(number, title) of every child of task ``parent_id``."""
     t = tables.tasks.items
     return list(await conn.execute(select(t.c.number, t.c.title).where(t.c.parent_id == parent_id)))
 
@@ -116,7 +109,6 @@ async def task_id(conn: AsyncConnection, project_id: int, number: int) -> int:
 
 
 async def imported_before(conn: AsyncConnection, project_id: int, keys: list[str]) -> dict[str, int]:
-    """external key -> the number of the task of the project that holds it, for each of ``keys`` one holds."""
     if not keys:
         return {}
     t = tables.tasks.items
@@ -136,7 +128,6 @@ async def insert_task(conn: AsyncConnection, values: dict) -> int:
 
 
 async def update_task(conn: AsyncConnection, task_id: int, columns: dict) -> None:
-    """Set ``columns`` of task ``task_id``, and the time it changed."""
     t = tables.tasks.items
     await conn.execute(update(t).where(t.c.id == task_id).values(**columns, updated_at=func.now()))
 
@@ -148,7 +139,6 @@ async def set_parent(conn: AsyncConnection, project_id: int, number: int, parent
 
 
 async def linked_to_step(conn: AsyncConnection, project_id: int, plan_id: str, step: str) -> list:
-    """(id, number, status) of every task of the project that links step ``step`` of plan ``plan_id``, by number."""
     t, k = tables.tasks.items, tables.tasks.links
     query = (
         select(t.c.id, t.c.number, t.c.status)
@@ -160,11 +150,7 @@ async def linked_to_step(conn: AsyncConnection, project_id: int, plan_id: str, s
     return list(await conn.execute(query))
 
 
-# People
-
-
 async def people(conn: AsyncConnection, task_ids: list[int]) -> dict[int, People]:
-    """task id -> who stands in each of its slots, each slot by login."""
     p, u = tables.tasks.people, tables.users
     query = (
         select(p.c.task_id, p.c.role, u.c.login)
@@ -180,7 +166,6 @@ async def people(conn: AsyncConnection, task_ids: list[int]) -> dict[int, People
 
 
 async def replace_people(conn: AsyncConnection, task_id: int, role: str, user_ids: list[int]) -> None:
-    """The people of slot ``role`` of task ``task_id`` are ``user_ids`` now."""
     p = tables.tasks.people
     await conn.execute(delete(p).where(p.c.task_id == task_id, p.c.role == role))
     if user_ids:
@@ -188,7 +173,6 @@ async def replace_people(conn: AsyncConnection, task_id: int, role: str, user_id
 
 
 async def project_members(conn: AsyncConnection, project_id: int) -> list[MemberRow]:
-    """Everyone who holds a grant on the project, by login."""
     u, g = tables.users, tables.grants
     query = (
         select(u.c.login, g.c.role)
@@ -200,7 +184,6 @@ async def project_members(conn: AsyncConnection, project_id: int) -> list[Member
 
 
 async def members(conn: AsyncConnection, project_id: int, logins: set[str]) -> dict[str, int]:
-    """login -> user id of each of ``logins`` who holds a grant on the project."""
     u, g = tables.users, tables.grants
     query = (
         select(u.c.login, u.c.id)
@@ -211,8 +194,6 @@ async def members(conn: AsyncConnection, project_id: int, logins: set[str]) -> d
 
 
 async def grant_levels(conn: AsyncConnection, project_id: int, user_ids: list[int]) -> dict[int, str]:
-    """user id -> the max level of the grant each of ``user_ids`` holds on the project; one without a grant is left
-    out."""
     g = tables.grants
     query = select(g.c.user_id, g.c.max_level).where(g.c.project_id == project_id, g.c.user_id.in_(user_ids or [0]))
     return {row.user_id: row.max_level for row in await conn.execute(query)}

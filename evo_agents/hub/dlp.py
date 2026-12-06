@@ -32,11 +32,11 @@ import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
 
-MODES = ("off", "redact", "block")  # dlp_policies.mode (0264)
-KINDS = ("cif", "national_id", "account_number", "financial_figure", "contract_keyword")  # dlp_policies.kinds (0264)
-SURFACES = ("gateway_proxy", "hub_runtime")  # dlp_counts.surface (0264)
-ACTIONS = ("redacted", "blocked")  # dlp_counts.action (0264)
-MAX_KEYWORDS = 50  # dlp_policies.keywords (0264)
+MODES = ("off", "redact", "block")  # dlp_policies.mode
+KINDS = ("cif", "national_id", "account_number", "financial_figure", "contract_keyword")  # dlp_policies.kinds
+SURFACES = ("gateway_proxy", "hub_runtime")  # dlp_counts.surface
+ACTIONS = ("redacted", "blocked")  # dlp_counts.action
+MAX_KEYWORDS = 50  # dlp_policies.keywords
 MAX_KEYWORD_CHARS = 100
 MAX_INSPECT_BYTES = 256 * 1024  # the text POST /v1/projects/{p}/dlp/inspect reads
 
@@ -73,8 +73,6 @@ PATTERNS: dict[str, re.Pattern] = {
 
 
 def fold(text: str) -> str:
-    """``text`` with its accents taken off (and đ as d), so a rule matches Vietnamese written either way; one
-    character for each of ``text``'s, so a match's span is the same in both."""
     out = []
     for char in text:
         if char in "đĐ":
@@ -98,8 +96,6 @@ class Policy:
 
 @dataclass
 class Scan:
-    """What a policy made of a text: the text to send, the matches of each kind, and whether it is blocked."""
-
     text: str
     counts: Counter = field(default_factory=Counter)
     blocked: bool = False
@@ -134,7 +130,6 @@ def _spans(policy: Policy, folded: str) -> list[tuple[int, int, str]]:
 
 
 def apply(policy: Policy, text: str) -> Scan:
-    """What ``policy`` makes of ``text`` (see the module)."""
     if not policy.on or not text:
         return Scan(text)
     spans = _spans(policy, fold(text))
@@ -167,7 +162,6 @@ KEPT_KEYS = frozenset({"model", "role", "type", "id", "tool_call_id", "name"})  
 
 
 def apply_json(policy: Policy, body):
-    """(``body`` as ``policy`` makes it, the ``Scan`` of every string in it but its routing keys)."""
     scan = Scan("")
     if not policy.on:
         return body, scan
@@ -175,7 +169,6 @@ def apply_json(policy: Policy, body):
 
 
 def apply_bytes(policy: Policy, content: bytes) -> tuple[bytes, Scan]:
-    """(the JSON body ``content`` as ``policy`` makes it, its ``Scan``); a body that is no JSON is read as text."""
     if not policy.on or not content:
         return content, Scan("")
     try:

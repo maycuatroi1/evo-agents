@@ -81,9 +81,6 @@ def _conflict(request: Request, exc: service.RevisionConflict) -> JSONResponse:
     return JSONResponse(body.model_dump(mode="json", exclude_none=True), status_code=409)
 
 
-# Reading
-
-
 @router.get("/{project}/cron-jobs", response_model=list[CronJobOut], responses=REFUSALS)
 async def list_cron_jobs(request: Request, project: ProjectName, user: CurrentUser) -> list[CronJobOut]:
     """The cron jobs of the project, by name, with their next fire, last fire and cost in 24 hours."""
@@ -109,9 +106,6 @@ async def cron_job_fires(
     """The fires of a cron job, the latest due first."""
     async with request.app.state.engine.connect() as conn:
         return await service.fires(conn, user, project, name, limit)
-
-
-# Changing
 
 
 @router.put("/{project}/cron-jobs/{name}", response_model=CronJobWritten, responses=WRITE_REFUSALS)
@@ -151,9 +145,6 @@ async def delete_cron_job(request: Request, project: ProjectName, name: Name, us
     """Delete a cron job with its fires; its runs stay."""
     await service.delete(request.app.state.engine, user, project, name)
     return CronJobDeleted(project=project, deleted=name)
-
-
-# From a chat thread
 
 
 @worker_router.post(

@@ -123,8 +123,6 @@ def join_tokens_table(metadata: MetaData) -> Table:
 
 
 def pool_tables(metadata: MetaData, workers: Table) -> tuple[Table, Table, Table]:
-    """(worker_pools, worker_pool_projects, worker_join_tokens), added to ``metadata``, and the pool_id of
-    ``workers``."""
     pools = pools_table(metadata)
     workers.append_column(Column("pool_id", BigInteger))
     workers.append_constraint(
@@ -135,8 +133,6 @@ def pool_tables(metadata: MetaData, workers: Table) -> tuple[Table, Table, Table
 
 
 def placement_columns(workers: Table, runs: Table) -> None:
-    """The taints of ``workers`` and the selector and tolerations of ``runs`` (0149): the labels a run asks of the
-    worker that claims it and the taints it tolerates."""
     workers.append_column(_texts("taints"))
     runs.append_column(_texts("selector"))
     runs.append_column(_texts("tolerations"))

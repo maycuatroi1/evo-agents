@@ -35,9 +35,6 @@ def new_key() -> str:
     return secrets.token_hex(KEY_BYTES)
 
 
-# Matching new content to what the document holds
-
-
 def _path(doc: Document, index: int) -> tuple:
     item = doc.items[index]
     return (item.kind, *(doc.items[at].title for at in reversed(doc.ancestors(index))), item.title)
@@ -48,8 +45,6 @@ def _by_code(base: Document) -> dict[str, Item]:
 
 
 def match_keys(doc: Document, base: Document | None) -> None:
-    """Give each item of ``doc`` the key of the item of ``base`` it continues, in place; a screen matched by its title
-    takes that screen's code."""
     if base is None:
         return
     coded, used = _by_code(base), set()
@@ -75,7 +70,6 @@ def match_keys(doc: Document, base: Document | None) -> None:
 
 
 async def give_screen_codes(conn: AsyncConnection, project_id: int, doc: Document) -> None:
-    """Give each screen of ``doc`` without a code the next ``SCR-<n>`` of the project, in place."""
     if not any(item.kind == "screen" and not item.code for item in doc.items):
         return
     held = await versions.code_keys_like(conn, project_id, SCREEN_PREFIX.lower())
@@ -86,9 +80,6 @@ async def give_screen_codes(conn: AsyncConnection, project_id: int, doc: Documen
         if item.kind == "screen" and not item.code:
             last += 1
             item.code = f"{SCREEN_PREFIX}{last}"
-
-
-# The checks the tables tell
 
 
 def _taken(code: str, held: HeldCode, writer: Writer) -> str:
@@ -118,7 +109,6 @@ def _code_problems(doc: Document, base: Snapshot | None, held: dict[str, HeldCod
 
 
 def dropped(doc: Document, base: Snapshot | None) -> list[Item]:
-    """The items of ``base`` that ``doc`` no longer has."""
     if base is None:
         return []
     kept = {item.key for item in doc.items if item.key}
@@ -126,7 +116,6 @@ def dropped(doc: Document, base: Snapshot | None) -> list[Item]:
 
 
 async def store_problems(conn: AsyncConnection, writer: Writer, doc: Document, base: Snapshot | None) -> list[Problem]:
-    """What the tables tell refuses saving ``doc`` as the next version of ``base``."""
     keys = sorted({code_key(code) for item in doc.items for code in item.codes()})
     found = _code_problems(doc, base, await held_codes(conn, writer.project_id, keys), writer)
     if not writer.admin:
@@ -146,8 +135,6 @@ def _unheld(code: str, held: HeldCode | None, writer: Writer, where: str) -> str
 
 
 async def unheld_problems(conn: AsyncConnection, writer: Writer, where: str, codes: list[str]) -> list[Problem]:
-    """One error per code of ``codes``, none of which an item of the latest version (``where``, such as "version 3
-    of orders") holds, saying why: a code of another document, one dropped before, or one nobody holds."""
     held = await held_codes(conn, writer.project_id, sorted({code_key(code) for code in codes}))
     return [
         Problem(ERROR, "code_unknown", _unheld(code, held.get(code_key(code)), writer, where), code=code)
@@ -155,11 +142,7 @@ async def unheld_problems(conn: AsyncConnection, writer: Writer, where: str, cod
     ]
 
 
-# Writing
-
-
 def content_sha256(doc: Document) -> str:
-    """The SHA-256 of a version's content in canonical JSON: its preamble and each item as it stands."""
     keyed = [
         {
             "key": item.key,
@@ -187,10 +170,6 @@ async def write_version(
     summary: str = "",
     made_on: int | None = None,
 ) -> int:
-    """Write ``doc`` as the version after ``base`` (the document's latest; None for its first), under the document's
-    row lock the caller holds, for a save made on version ``made_on`` (``base``'s when None) and merged into the
-    latest; the new version's number. SrsError 422 with the problems that refuse it (codes that do not match
-    ``template``, codes twice, and what the tables tell), 409 when it changes nothing."""
 
     async def values_of(latest: Snapshot | None) -> versions.NewVersion:
         found = checks.code_problems(doc, template) + await store_problems(conn, writer, doc, latest)

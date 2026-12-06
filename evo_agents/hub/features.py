@@ -40,7 +40,6 @@ _PROJECT = r"(?P<project>[a-z0-9][a-z0-9-]{0,99})"  # base.models.PROJECT_NAME, 
 
 
 def _owned(*heads: str) -> re.Pattern:
-    """The paths at and below ``/v1/<head>/...``, whole; each head a regex (the routes' constant parts, ``_PROJECT``)."""
     return re.compile(re.escape(V1) + "".join(f"/{head}" for head in heads) + "(?:/.*)?")
 
 
@@ -104,8 +103,6 @@ IDS = tuple(BY_ID)
 
 
 def route_owner(path: str) -> tuple[Feature, str | None] | None:
-    """The feature that owns API path ``path`` and the project the path names (None for a route of the whole hub);
-    None when no feature owns it."""
     for feature in FEATURES:
         for route in feature.routes:
             found = route.fullmatch(path)
@@ -115,21 +112,16 @@ def route_owner(path: str) -> tuple[Feature, str | None] | None:
 
 
 def tool_owner(name: str) -> Feature | None:
-    """The feature that owns tool ``name`` of the hub's /mcp; None when none does."""
     return next((feature for feature in FEATURES if feature.owns_tool(name)), None)
 
 
 def enabled(feature: Feature, instance: Mapping, project: Mapping | None = None) -> bool:
-    """Whether ``feature`` is on, given the values the hub's own layer sets and those of a project's layer (None
-    outside a project): the project's when it sets the feature, else the hub's, else its default."""
     if project is not None and feature.per_project() and feature.id in project:
         return bool(project[feature.id])
     return bool(instance.get(feature.id, feature.default))
 
 
 def problems(values: Mapping, layer: str) -> list[str]:
-    """What is wrong with ``values`` as the fields one layer sets: a feature core does not declare, a value that is no
-    boolean, a feature set for the whole hub only in a project's layer."""
     found = []
     for name, value in values.items():
         feature = BY_ID.get(name)

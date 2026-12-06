@@ -17,15 +17,11 @@ from evo_agents.hub.server.orgs.repository import chart as org_store
 
 
 class Stopped(HTTPException):
-    """403: a stop of autonomy holds the run's principal."""
-
     def __init__(self, detail: str) -> None:
         super().__init__(403, detail)
 
 
 async def held_by(conn: AsyncConnection, principal_id: int | None):
-    """The oldest stop that holds the principal ``principal_id`` (None: a run without one, which a stop of all alone
-    holds); None when no stop does."""
     stops = await store.live_stops(conn)
     if not stops:
         return None
@@ -44,7 +40,6 @@ async def held_by(conn: AsyncConnection, principal_id: int | None):
 
 
 def refusal(stop) -> str:
-    """The 403's sentence for a run that ``stop`` holds."""
     named = scope_name(stop.scope, stop.login, stop.slug)
     why = f" ({stop.reason})" if stop.reason else ""
     lift = f"--login {stop.login}" if stop.scope == LOGIN else f"--unit {stop.slug}" if stop.scope == UNIT else "--all"
@@ -56,12 +51,10 @@ def refusal(stop) -> str:
 
 
 async def hold(conn: AsyncConnection, principal_id: int | None) -> None:
-    """Stopped when a stop holds the principal ``principal_id``."""
     stop = await held_by(conn, principal_id)
     if stop is not None:
         raise Stopped(refusal(stop))
 
 
 async def hold_run(conn: AsyncConnection, run_id: int) -> None:
-    """Stopped when a stop holds the principal of run ``run_id``, whose session a new run goes on in."""
     await hold(conn, await store.principal_of(conn, run_id))

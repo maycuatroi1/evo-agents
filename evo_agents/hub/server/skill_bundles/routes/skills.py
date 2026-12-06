@@ -80,7 +80,6 @@ _writable = service.writable  # the place a caller publishes into, as tests/hub/
 
 
 def audiences(request: Request, user: Principal) -> tuple[str, ...]:
-    """The audiences of the global skills ``user`` reads (``service.audiences``), under the hub's configuration."""
     return service.audiences(request.app.state.config, user)
 
 
@@ -114,9 +113,6 @@ async def project_skill(request: Request, project: ProjectName, name: SkillName,
     return await _history(request, user, project, name)
 
 
-# Publishing
-
-
 async def _publish(request: Request, user: Principal, project: str | None, name: str, body: PublishRequest):
     state = request.app.state
     return await service.publish(state.engine, state.blobs, state.config, user, project, name, body)
@@ -141,9 +137,6 @@ async def set_audience(request: Request, name: SkillName, body: AudienceChange, 
     """Who reads a global skill: every signed-in member, or hub admins alone (a hub admin only). A change adds one
     audit row; the audience it has already changes nothing."""
     return await service.set_audience(request.app.state.engine, user, name, body.audience)
-
-
-# Downloading
 
 
 async def _bundle(request: Request, user: Principal, project: str | None, name: str, version: int | None):

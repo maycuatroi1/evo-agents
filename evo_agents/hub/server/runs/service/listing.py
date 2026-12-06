@@ -36,13 +36,10 @@ RUN_NUMBER = re.compile(r"#?([0-9]{1,18})")
 
 
 def _like(text: str) -> str:
-    """``text`` as an ILIKE pattern that matches it anywhere, its own wildcards taken literally."""
     return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
 
 def _searched(number: bool):
-    """Whether a run matches the text of GET .../runs: the ILIKE :pattern in one of its fields, or, when ``number``, its
-    id is the run :number."""
     r, u, w = tables.runs, tables.users, tables.workers
     pattern = bindparam("pattern")
     searched = (
@@ -76,13 +73,6 @@ def _list_conditions(
     text: bool,
     number: bool,
 ) -> list:
-    """The filters of GET .../runs but the state's, which the counts by state leave out: the runs of project
-    :project_id and of the plans in :plans, and its author runs of a new plan and chat, task and browser runs on no plan when
-    :unplanned (the Curator's runs on no plan too when :kind asks for their kind: its pages list them otherwise), and
-    the local runs of :viewer, then each filter given,
-    by its bind parameter (one not given leaves every run): :plan_id, :step, :worker_id, :login, :kind, :account (the
-    Claude account of a local run, by email), :session (the branch of a chat session, the runs of that session), and
-    the text (``_searched``)."""
     r, u = tables.runs, tables.users
     listed = r.c.kind.in_(("author", "chat", "task", "browser"))
     if kind:
@@ -113,8 +103,6 @@ def _list_conditions(
 
 @functools.cache
 def _list_statements(states: bool, **shape: bool):
-    """The page and the counts by state of GET .../runs for the filters ``shape`` names, built once per shape: a
-    page takes :limit and :offset, and :states when ``states``."""
     r, u, w = tables.runs, tables.users, tables.workers
     conditions = _list_conditions(**shape)
     page = run_select().where(*conditions)
@@ -134,8 +122,6 @@ def _list_statements(states: bool, **shape: bool):
 
 @functools.cache
 def _grouped_statements(states: bool, *, text: bool, number: bool, **shape: bool):
-    """``_list_statements`` of ``group=session``: the latest run of each chat session that matches the filters, and
-    every other run that does, the search matched by any run of a session; the page and the counts by state of them."""
     r, u, w = tables.runs, tables.users, tables.workers
     entry = func.coalesce(chat_session(r), r.c.id)  # a chat session, or a run of its own
     columns = [r.c.id, r.c.state, func.row_number().over(partition_by=entry, order_by=r.c.id.desc()).label("nth")]
@@ -179,7 +165,6 @@ def plan_progress(plan: dict) -> PlanProgress | None:
 
 
 async def _with_progress(conn, project_id: int, page: list[Run]) -> list[Run]:
-    """``page`` with the progress of the plan of each plan run in it."""
     progress: dict[str, PlanProgress | None] = {}
     for run in page:
         if run.kind == "plan" and run.plan_id and run.plan_id not in progress:
@@ -211,8 +196,6 @@ async def run_list(
     session_run_id: int | None = None,
     group: str | None = None,
 ) -> RunList:
-    """The project's runs, newest first, of the plans the caller may read, with how many are in each state; with
-    ``group`` "session", each chat session once (see the module's docstring)."""
     filters = {
         "plan_id": plan_id,
         "step": step,
@@ -258,7 +241,6 @@ async def run_list(
 
 
 async def shown_run(engine, user: Principal, project: str, run_id: int, sink: str | None) -> Run:
-    """Run ``run_id`` of ``project``, when the caller may read it (``readable_run``)."""
     async with engine.begin() as conn:
         await readable_run(conn, user, project, run_id, sink)
         return await run_view(conn, run_id)

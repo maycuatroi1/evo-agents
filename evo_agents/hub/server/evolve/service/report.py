@@ -31,7 +31,6 @@ HOLDOUT = replay.SPLITS[1]
 
 
 async def _attach(conn: AsyncConnection, row, run_id: int, body: ReportIn) -> tuple[int | None, str]:
-    """(the change the git evolution's branch goes on as, what happened) or (None, why it waits)."""
     if not body.branch or not body.head_sha:
         return None, "the run pushed no branch: nothing goes on"
     pushed = f"branch {body.branch} at {body.head_sha[:12]}"
@@ -53,7 +52,6 @@ async def _attach(conn: AsyncConnection, row, run_id: int, body: ReportIn) -> tu
 
 
 async def _holdout_refs(conn: AsyncConnection, project_id: int, holdout: dict) -> None:
-    """422 unless each ref of ``holdout`` is a replay task of the project's holdout split."""
     ids = [int(ref.split(":", 1)[1]) for ref in holdout if ref.startswith("replay:")]
     known = {f"replay:{task_id}" for task_id in await tasks.split_ids(conn, project_id, HOLDOUT, ids)}
     unknown = sorted(set(holdout) - known)
@@ -62,7 +60,6 @@ async def _holdout_refs(conn: AsyncConnection, project_id: int, holdout: dict) -
 
 
 async def _pin(conn: AsyncConnection, user: Principal, row, best: dict, body: ReportIn) -> str:
-    """Pin the agent_config evolution's best candidate when it holds on the holdout split; what happened, or why not."""
     holdout = {ref: pair.model_dump() for ref, pair in (body.holdout or {}).items()}
     await _holdout_refs(conn, row.project_id, holdout)
     held_up, why = system_curation.holdout_verdict(holdout)
@@ -79,7 +76,6 @@ async def _pin(conn: AsyncConnection, user: Principal, row, best: dict, body: Re
 
 
 async def ended(conn: AsyncConnection, user: Principal, row, run_id: int, body: ReportIn) -> str:
-    """End evolution ``row`` (locked, running) as its run reports; a line for the run's events."""
     if body.state == "failed":
         why = body.reason or "its run gave no reason"
         await set_row(conn, row.id, state="failed", evolve_key=None, reason=reason_text(why))

@@ -29,12 +29,10 @@ from sqlalchemy import BigInteger, Column, DateTime, ForeignKeyConstraint, Index
 
 SHARED = ("project", "reference")
 OWNED = ("user", "feedback")
-UPKEEP = ("read_at", "archived_at", "stale_at")  # 0102
+UPKEEP = ("read_at", "archived_at", "stale_at")
 
 
 def memory_agent_tables(memories: Table, memory_revisions: Table) -> None:
-    """Add the namespace, the keys that take it in and the provenance columns to ``memories`` and
-    ``memory_revisions``."""
     memories.append_column(Column("profile_id", BigInteger))
     for stamp in UPKEEP:
         memories.append_column(Column(stamp, DateTime(timezone=True)))

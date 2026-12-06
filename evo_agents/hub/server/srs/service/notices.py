@@ -72,12 +72,10 @@ def _details(doc: DocumentRow, held: VersionRow, event: str, **more) -> dict:
 
 
 async def _told(conn: AsyncConnection, user_id: int, held: VersionRow) -> bool:
-    """Whether member ``user_id`` was told already that the current round of ``held`` waits for them."""
     return await people.noticed(conn, user_id, REVIEW, {"version_id": str(held.id), "round": str(held.round)})
 
 
 async def _named(conn: AsyncConnection, logins: tuple[str, ...]) -> set[int]:
-    """The ids of the members ``logins`` names (logins are case-insensitive), those with an account."""
     return await people.named(conn, logins)
 
 
@@ -89,8 +87,6 @@ async def reviewers(
     settings: Settings,
     cases: list[CaseState] | None = None,
 ) -> list[int]:
-    """The members to tell that ``held`` of ``doc`` waits for them (see the module), by id: of its use cases ``cases``
-    when given, those who may review one of them."""
     rules = await signals.project_rules(conn, project_id)
     grants = await people.grants(conn, project_id)
     seen = {}  # the writers who read the document, by id, with their role
@@ -129,8 +125,6 @@ async def _without_owners(
     cases: list[CaseState] | None,
     seen: dict[int, str],
 ) -> list[int]:
-    """Of the writers ``seen``, those to tell of ``cases`` (the version when None), none of a group the config's
-    ``owners`` names: the members ``reviewers`` names who may review one of them, else every writer who may."""
     if settings.self_approval:
         barred = set()
     elif cases:  # barred from every one of them
@@ -153,9 +147,6 @@ async def _shares(
     waiting: list[CaseState],
     ids: list[int],
 ) -> dict[int, list[CaseState]]:
-    """With owners named for some of ``waiting``, the use cases each member ``ids`` is told of: those of the groups
-    they own, those of no group when they are among the reviewers of those, and, for an admin told because no owner
-    may, the owned ones. Empty when no use case waiting has owners: everyone is told of them all."""
     owned = [case for case in waiting if case.owners]
     if not owned:
         return {}
@@ -170,7 +161,6 @@ async def _shares(
 
 
 async def _people(conn: AsyncConnection, project_id: int, ids: set[int]) -> dict[int, tuple[str, bool]]:
-    """The login of each member ``ids`` names, and whether they are an admin of project ``project_id``."""
     found = await people.logins_and_roles(conn, project_id, ids)
     return {row.id: (row.login, holds(row.role, "admin")) for row in found}
 
@@ -201,8 +191,6 @@ def _body(project: str, doc: DocumentRow, held: VersionRow, cases: list[CaseStat
 async def tell_reviewers(
     conn: AsyncConnection, project_id: int, doc: DocumentRow, held: VersionRow, *, settled: bool = False
 ) -> list[int]:
-    """Tell the reviewers that version ``held`` of ``doc`` waits for them, when it is in review and nothing holds its
-    approval now; the ids of the members told this time. ``settled`` says the last finding to decide was just settled."""
     if held.state != IN_REVIEW or doc.archived_at is not None:
         return []
     rules = await signals.project_rules(conn, project_id)
@@ -258,8 +246,6 @@ async def tell_reviewers(
 
 
 async def _told_case(conn: AsyncConnection, user_id: int, doc: DocumentRow, case: CaseState) -> bool:
-    """Whether member ``user_id`` was told already that the current round of the revision of ``case`` waits for
-    them."""
     details = {"document_id": str(doc.id), "case_key": case.key, "rev": str(case.rev), "case_round": str(case.round)}
     return await people.noticed(conn, user_id, REVIEW, details)
 
@@ -267,8 +253,6 @@ async def _told_case(conn: AsyncConnection, user_id: int, doc: DocumentRow, case
 async def tell_case_reviewers(
     conn: AsyncConnection, project_id: int, doc: DocumentRow, held: VersionRow, key: str
 ) -> list[int]:
-    """Tell the reviewers of use case ``key`` that its revision in version ``held`` of ``doc``, sent to review on its
-    own, waits for them, when nothing holds its approval now; the ids of the members told this time."""
     if doc.archived_at is not None:
         return []
     rules = await signals.project_rules(conn, project_id)
@@ -328,8 +312,6 @@ async def tell_case_author(
     reviewer: tuple[int, str],
     case: CaseState,
 ) -> bool:
-    """Tell the author of the revision of ``case`` that ``reviewer`` approved it into the baseline; whether a notice
-    went, never to the reviewer themselves."""
     return await _tell_case(conn, project_id, doc, held, reviewer, case, APPROVED, "")
 
 
@@ -342,7 +324,6 @@ async def tell_case_changes(
     case: CaseState,
     note: str,
 ) -> bool:
-    """Tell the author of the revision of ``case`` that ``reviewer`` asked for changes on it, with ``note``."""
     return await _tell_case(conn, project_id, doc, held, reviewer, case, CHANGES, note)
 
 
@@ -382,8 +363,6 @@ async def _tell_case(
 
 
 async def findings_settled(conn: AsyncConnection, project_id: int, doc: DocumentRow) -> list[int]:
-    """After a finding of ``doc`` was settled or waived: tell the reviewers of each version of it in review that nothing
-    holds any more; the ids of the members told."""
     told = []
     for held in await store.versions(conn, doc.id):
         if held.state == IN_REVIEW:
@@ -403,8 +382,6 @@ async def tell_author(
     case_key: str | None = None,
     note: str = "",
 ) -> bool:
-    """Tell the author of ``held`` that ``reviewer`` (id, login) asked for changes on it, or on ``use_case``
-    (``CHANGES``), or that it is approved (``APPROVED``); whether a notice went, never to the reviewer themselves."""
     reviewer_id, login = reviewer
     if held.author_id == reviewer_id:
         return False

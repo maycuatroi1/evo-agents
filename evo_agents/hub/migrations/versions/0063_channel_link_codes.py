@@ -47,7 +47,6 @@ def _checks(table: str) -> list[tuple[str, sa.ColumnElement]]:
 
 
 def _drop_keys(table: str) -> None:
-    """Drop the checks, keys and index of ``table``, named after it."""
     for name, _ in _checks(table):
         op.drop_constraint(name, table, type_="check")
     op.drop_constraint(f"{table}_token_id_fkey", table, type_="foreignkey")
@@ -58,7 +57,6 @@ def _drop_keys(table: str) -> None:
 
 
 def _make_keys(table: str) -> None:
-    """Make the checks, keys and index of 0015 and 0016 on ``table``, named after it."""
     for name, condition in _checks(table):
         op.create_check_constraint(name, table, condition)
     op.create_primary_key(f"{table}_pkey", table, ["id"])

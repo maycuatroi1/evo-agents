@@ -31,7 +31,6 @@ KINDS = ("join", "register")
 
 
 def invite_tables(metadata: MetaData) -> Table:
-    """invites (0110), added to ``metadata``."""
     return Table(
         "invites",
         metadata,

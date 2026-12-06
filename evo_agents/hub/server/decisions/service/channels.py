@@ -35,7 +35,6 @@ STATES = {"delivered": "sent", "carried": "sent", "pending": "pending", "failed"
 
 
 def contributed_kinds() -> list[str]:
-    """The kinds of channel the core plugins of this hub contribute, in their order."""
     return list(dict.fromkeys(item["name"] for _, item in core_registry().contributions("channels")))
 
 
@@ -76,7 +75,6 @@ def _not_sent(kind: str, asked: str, channel) -> ChannelDelivery:
 
 
 async def fill(conn: AsyncConnection, decisions: list[Decision]) -> None:
-    """Give each of ``decisions`` its ``channel_deliveries``."""
     if not decisions:
         return
     told = {row.decision_id: row for row in await repository.told(conn, [decision.id for decision in decisions])}

@@ -10,8 +10,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def people_seen(conn: AsyncConnection, user_id: int) -> list:
-    """Everyone who holds a grant on a project ``user_id`` holds one on, and everyone in a chat they are in, them left
-    out, by login ignoring case, at most ``MAX_CANDIDATES``: rows (id, login, github_id)."""
     u, g, m = tables.users, tables.grants, tables.chat_members
     mine = select(g.c.project_id).where(g.c.user_id == user_id)
     sharing = select(g.c.user_id).where(g.c.project_id.in_(mine))

@@ -40,9 +40,6 @@ class KgDecisionList(BaseModel):
 
 
 class GraphScope(ProjectScope):
-    """A caller's role on a project's knowledge graph: a reader needs a grant on the project, a writer the writer
-    role too; the agent of a run proposes with its owner's role (``kg_propose``)."""
-
     def refusal(self, user: Principal, access: ProjectAccess) -> str | None:
         if access.role is None:
             return f"reading the knowledge graph of project {access.name} needs a grant on it"
@@ -104,7 +101,6 @@ async def _found(request: Request, user, project: str, rows) -> tuple[dict, Grap
 
 
 async def listing(request: Request, user, project: str, state: str | None = None) -> KgDecisionList:
-    """The decisions ``user`` can see, newest first, of ``state`` when given."""
     async with UnitOfWork(request.app.state.engine) as conn:
         access = await READERS.check(conn, user, project)
         rows, history, rev = await _rows(conn, access.project_id)
@@ -129,7 +125,6 @@ async def listing(request: Request, user, project: str, state: str | None = None
 
 
 async def _locked_rev(conn: AsyncConnection, project_id: int, project: str, base_rev: int) -> int:
-    """Lock the project's decisions for this transaction; their revision, which must be ``base_rev`` (else 409)."""
     rev = await repository.locked_rev(conn, project_id)
     if rev != base_rev:
         raise _stale(project, rev)
@@ -151,8 +146,6 @@ async def _event(
     run_id: int | None = None,
     build: bool = True,
 ) -> None:
-    """Write step ``action`` of decision ``row`` and its audit row; queue a build when the active decisions changed,
-    unless ``build`` is false."""
     await repository.insert_event(
         conn,
         access.project_id,
@@ -173,8 +166,6 @@ async def _event(
 
 
 async def _visible_subject(request: Request, user, project: str, body: NewKgDecision) -> GraphRef:
-    """The latest build of the project's graph, once every node and edge ``body`` names is visible to ``user`` in it;
-    404 otherwise, and without a build."""
     found, ref = await _found(request, user, project, [body])
     if ref is None:
         raise no_graph(project)
@@ -187,7 +178,6 @@ async def _visible_subject(request: Request, user, project: str, body: NewKgDeci
 
 
 async def create(request: Request, user, project: str, body: NewKgDecision, *, propose: bool) -> KgDecision:
-    """A writer's decision, active at once, or an agent's proposal (``propose``)."""
     access = await _access(request, user, project, WRITERS)
     ref = await _visible_subject(request, user, project, body)
     async with UnitOfWork(request.app.state.engine) as conn:
@@ -222,10 +212,6 @@ async def apply_fixes(
     build_id: int | None,
     dry_run: bool,
 ) -> tuple[list[tuple[Fix, KgDecision | None]], list[Fix], int]:
-    """Take the first ``cap`` of ``fixes`` that no proposed or active decision already says, in one transaction under
-    the decisions' lock, each active at once with a step that names ``origin`` and ``run_id``, and queue one build.
-    Their subjects are the caller's to check. (taken, each with its decision, None on a dry run; skipped, as said
-    already or a link the ontology lacks; the revision after)."""
     taken: list[tuple[Fix, KgDecision | None]] = []
     skipped: list[Fix] = []
     async with UnitOfWork(request.app.state.engine) as conn:
@@ -263,7 +249,6 @@ async def apply_fixes(
 
 
 async def take_step(request: Request, user, project: str, number: int, step: str, body: KgDecisionStep) -> KgDecision:
-    """Accept or reject a proposal, or undo an active decision, with a reason."""
     access = await _access(request, user, project, WRITERS)
     seen = await listing(request, user, project)
     decision = next((x for x in seen.decisions if x.number == number), None)
@@ -284,7 +269,6 @@ async def take_step(request: Request, user, project: str, number: int, step: str
 
 
 async def mcp_answer(request: Request, project: str, user, arguments: dict, *, sink: str) -> tuple[str, dict]:
-    """kg_propose: the agent's proposal, for a writer to accept or reject; an HTTPException for a refusal."""
     del sink  # the proposal names ids the agent gave and shows no graph data
     try:
         body = NewKgDecision(

@@ -67,13 +67,11 @@ MAX_MENTIONS_READ = 500  # edges into the node of one use case read at most
 
 
 class GraphUnavailable(Exception):
-    """No graph of the project can be read: none of its builds is held as a snapshot of the hub's tables yet."""
+    pass
 
 
 @dataclass(frozen=True)
 class BuiltGraph:
-    """A successful build, as kg_builds records it."""
-
     build_id: int
     sha256: str | None  # the graph file an older build uploaded; None since the hub keeps the graph in its tables
     size: int | None
@@ -86,15 +84,10 @@ class BuiltGraph:
 
 @dataclass(frozen=True)
 class HubProject:
-    """What a Session needs to know of its project when the project lives on the hub."""
-
     name: str
 
 
 class HubSession(Session):
-    """The tools of ``kg serve`` over a graph the hub built, kg_status answered by the hub (``HubStatus``). ``ceiling``
-    is the highest label the caller may read (None: nothing)."""
-
     def __init__(
         self,
         project: str,
@@ -126,17 +119,14 @@ class HubSession(Session):
         return self.graph_store
 
     def whole(self) -> bool:
-        """Whether the session's audience holds every audience of its build."""
         return audience_below(self.graph_store.top_audience(), self.audience)
 
     def recorded(self, summary: dict) -> dict:
-        """The graph file's ``summary`` with the vectors the hub recorded of the build, which the file lacks."""
         if not summary.get("ready") or not isinstance(self.graph.vectors, dict):
             return summary
         return {**summary, "coverage": {**(summary.get("coverage") or {}), "vectors": self.graph.vectors}}
 
     def within(self, summary: dict) -> dict:
-        """The build's ``summary`` as the session's audience may read it (see the module)."""
         if not summary.get("ready") or self.whole():
             return summary
         self.graph_store.reader = self.audience
@@ -156,7 +146,6 @@ class HubSession(Session):
         return {**kept, **counts, "coverage": coverage, "stats": stats}
 
     def counted(self, graph: BuiltGraph) -> BuiltGraph:
-        """``graph`` with the nodes and edges the session's audience holds, when it does not hold every audience."""
         b = self.graph_store.latest_ready()
         if b is None or self.whole():
             return graph
@@ -165,9 +154,6 @@ class HubSession(Session):
         return replace(graph, nodes=seen["nodes"], edges=seen["edges"])
 
     def cleared(self, summary: dict) -> dict:
-        """``summary`` as the sink's clearance reads it, the session's label raised by what it shows: a source
-        knowledge.yaml labels above the clearance shows its id alone; a build whose highest label is above it shows
-        its counts, not its coverage or stats, which name items."""
         if not summary.get("ready"):
             return summary
         assert self.clearance is not None, ANSWERS_NOTHING
@@ -190,8 +176,6 @@ class HubSession(Session):
         return {**summary, "coverage": {**coverage, "sources": sources}}
 
     def node_kinds(self, ids: list[str]) -> dict[str, tuple[str, str]]:
-        """Of node ``ids``, those a node visible to the session has: each to (its stored id, its kind). A hidden node
-        is left out as a missing one is (``lookup``). ToolError as ``unknown``."""
         if self.error:
             raise ToolError(self.error)
         store = self.store()
@@ -203,9 +187,6 @@ class HubSession(Session):
         return found
 
     def unknown(self, ids: list[str], paths: list[str]) -> tuple[list[str], list[str], list[str]]:
-        """(of node ``ids`` and ``paths``, those no node visible to the session has; the author emails of the newest
-        commits of the files and documents they name), as the module says; ToolError when nothing of the project is
-        visible to the session, or the graph holds no ready build."""
         if self.error:
             raise ToolError(self.error)
         store = self.store()
@@ -235,10 +216,6 @@ class HubSession(Session):
         return lacking, missing, self._authors(store, sorted(named))
 
     def mentions(self, codes: list[str]) -> dict[str, list[Evidence]]:
-        """For each use case code of ``codes`` (the node ``usecase:<code>``), what the graph shows of its delivery as
-        the session reads it: a ``mentions`` edge from a plan whose steps are all done, a step done, a commit, a merged
-        pull request or a source file (a comment of the code). ToolError when nothing of the project is visible or the
-        graph holds no ready build."""
         if self.error:
             raise ToolError(self.error)
         store = self.store()
@@ -259,8 +236,6 @@ class HubSession(Session):
         return found
 
     def _authors(self, store: SnapshotView, file_ids: list[str]) -> list[str]:
-        """The author emails of the LATEST_COMMITS newest commits visible to the session that changed each of
-        ``file_ids``, each address once, in the order found."""
         found: list[str] = []
         for file_id in file_ids:
             edges: list[dict] = []
@@ -286,8 +261,6 @@ class HubSession(Session):
 
 
 def _evidence(node: dict) -> Evidence | None:
-    """The evidence of delivery a node that mentions a use case is, or None when it is none (a plan with steps left, a
-    step not done, a pull request not merged, a document)."""
     props, kind = node["props"], node["kind"]
     if kind == "Plan" and props.get("steps") and props.get("done") == props.get("steps"):
         found = PLAN_COMPLETED
@@ -305,9 +278,6 @@ def _evidence(node: dict) -> Evidence | None:
 
 
 class HubStatus(Tool):
-    """kg_status of a graph the hub built: the sink's clearance, the build the call read and whether it is the
-    newest, its totals and the coverage of each source as the reader may see it (``HubSession.cleared``)."""
-
     name = "kg_status"
 
     session: HubSession
@@ -373,10 +343,6 @@ class HubStatus(Tool):
 
 
 def _snapshot_report(build_id: int) -> dict | None:
-    """What the api's coordinator did of the snapshot of the project whose build ``build_id`` it holds
-    (``kg_snapshots.SnapshotCoordinator.report``: its last loads, the path and reason of each, when each was first
-    served, its notices and the api's memory), for kg_status's structured content, which a model never reads; None
-    outside the api or when no snapshot of that build is held."""
     from evo_agents.hub.kg.serve import snapshots as kg_snapshots
 
     coordinator = kg_snapshots.SnapshotCoordinator.api
@@ -388,8 +354,6 @@ HubSession.tools = Session.tools.with_(HubStatus)
 
 
 class Handles:
-    """The kg_more handles of every user and project, shared by the calls of this process."""
-
     def __init__(self, ttl: float = HANDLE_TTL, limit: int = MAX_HANDLES):
         self.ttl = ttl
         self.limit = limit
@@ -426,9 +390,6 @@ class Handles:
 
 
 class WholeSession(HubSession):
-    """A HubSession whose answer is the tool's data whole, never cut for kg_more, and no text: what a read across
-    projects counts before it reads again within the clearance it may show (``server.agents.service.reads``)."""
-
     def _envelope(self, text: str, data: dict, held: frozenset[str] | None = None) -> dict:
         return {"structuredContent": data}
 
@@ -438,8 +399,6 @@ Snapshotted = tuple[SnapshotView, BuiltGraph]  # a reader's view of a snapshot, 
 
 @contextmanager
 def reading(project: str, snapshot: Snapshotted | None) -> Iterator[Snapshotted]:
-    """(the graph to read, the build it is): ``snapshot``, a view of the snapshot of one of the project's graphs made
-    of the hub's tables (``evo_agents.hub.kg.serve.snapshots``). Raises GraphUnavailable when there is none."""
     if snapshot is None:
         raise GraphUnavailable(f"no graph of project {project} is held on this hub yet; try again shortly")
     yield snapshot
@@ -447,10 +406,6 @@ def reading(project: str, snapshot: Snapshotted | None) -> Iterator[Snapshotted]
 
 @dataclass(frozen=True)
 class UnknownRefs:
-    """Of the node ids and paths looked up in a project's graph, those it lacks; ``why`` when they could not be looked
-    up at all (no graph, none readable now, nothing of the project visible), and then each counts as lacking.
-    ``authors``: the author emails of the newest commits of the files and documents found (``HubSession.unknown``)."""
-
     ids: tuple[str, ...]
     paths: tuple[str, ...]
     why: str | None = None
@@ -459,11 +414,6 @@ class UnknownRefs:
 
 @dataclass(frozen=True)
 class ReadScope:
-    """A read of the newest graph of ``project`` that can be read: through ``sink`` under ``ceiling``, with the
-    project's ``policy``, ``graphs`` its builds newest first, from ``snapshot``, a view of the snapshot of the hub's
-    tables (``reading``). Each read is blocking: run it in a thread (``evo_agents.hub.kg.serve.pool``). Each raises
-    GraphUnavailable when there is no snapshot to read."""
-
     project: str
     policy: Policy
     ceiling: Label | None
@@ -472,7 +422,6 @@ class ReadScope:
     snapshot: Snapshotted | None = None
 
     def session(self, opened: SnapshotView, graph: BuiltGraph, kind: type[HubSession] | None = None) -> HubSession:
-        """A ``HubSession`` (or ``kind``) over ``opened``, the snapshot of build ``graph``."""
         return (kind or HubSession)(self.project, self.policy, self.ceiling, self.sink, opened, graph, self.graphs[0])
 
     def answer(
@@ -486,10 +435,6 @@ class ReadScope:
         whole: bool = False,
         named_graphs: dict[str, frozenset[str]] | None = None,
     ) -> dict:
-        """One kg_* call; ``explore``: a kg_search of an agent's, which may explore the ranking
-        (``evo_agents.kg.rank.explore``). ``tuning`` is what the project's search is tuned by (its kg_settings); ``whole``:
-        the data alone, uncut (``WholeSession``); ``named_graphs``: the named graph the call's ``graph`` names, to its
-        sources, as the database holds it (``evo_agents.kg.graph.scope``)."""
         with reading(self.project, self.snapshot) as (opened, graph):
             if tuning is not None:
                 opened.tuning = tuning
@@ -499,20 +444,14 @@ class ReadScope:
             return handles.call(session, owner, tool, arguments)
 
     def mentioning(self, codes: list[str]) -> dict[str, list[Evidence]]:
-        """What the graph shows of the delivery of each use case code of ``codes`` (``HubSession.mentions``). Raises
-        ToolError when nothing of the project is visible."""
         with reading(self.project, self.snapshot) as (opened, graph):
             return self.session(opened, graph).mentions(codes)
 
     def node_kinds(self, ids: list[str]) -> dict[str, tuple[str, str]]:
-        """``HubSession.node_kinds`` of ``ids``: what an entity map may cite (``evo_agents.kg.entities.map.check``).
-        Raises ToolError."""
         with reading(self.project, self.snapshot) as (opened, graph):
             return self.session(opened, graph).node_kinds(ids)
 
     def unknown(self, ids: list[str], paths: list[str]) -> UnknownRefs:
-        """Which of ``ids`` and ``paths`` the graph lacks, with the authors of the newest commits of the files they
-        name."""
         with reading(self.project, self.snapshot) as (opened, graph):
             try:
                 lacking, missing, authors = self.session(opened, graph).unknown(ids, paths)
@@ -521,9 +460,6 @@ class ReadScope:
         return UnknownRefs(tuple(lacking), tuple(missing), None, tuple(authors))
 
     def read_labelled(self, read):
-        """``read(graph_store, clearance)`` on the graph, its reader the audience of ``ceiling`` and ``clearance`` its
-        (level, location), None when ``ceiling`` is: for a caller that filters the rows itself
-        (``evo_agents.hub.kg.runs.entity_map``); ``policy`` and ``sink`` are not read."""
         with reading(self.project, self.snapshot) as (opened, _):
             if self.ceiling is not None:
                 opened.reader = self.ceiling.audience

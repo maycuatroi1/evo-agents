@@ -39,7 +39,6 @@ log = logging.getLogger(__name__)
 
 
 def writer(user: Principal) -> None:
-    """403 for the agent of a run, which never changes whom a worker is shared with."""
     if user.acts_for_run is not None:
         raise HTTPException(403, "the agent of a run never changes whom a worker is shared with")
 
@@ -49,8 +48,6 @@ async def one(conn: AsyncConnection, worker_id: int) -> WorkerShares:
 
 
 async def locked_worker(conn: AsyncConnection, user: Principal, worker_id: int):
-    """The worker's (owner_id, owner login, name, shared, its newest doctor report), locked: one of the caller's, or any
-    for a hub admin; 404 otherwise, 409 when it is revoked."""
     row = await store.locked_worker(conn, worker_id)
     if row is None or (row.owner_id != user.user_id and not user.admin):
         raise NotFound(NO_WORKER.format(id=worker_id))
@@ -66,14 +63,12 @@ async def record(conn: AsyncConnection, user: Principal, action: str, worker_id:
 
 
 async def listed(engine: AsyncEngine, user: Principal) -> list[WorkerShares]:
-    """The caller's live workers, every live worker for a hub admin, with whom each is shared."""
     async with UnitOfWork(engine) as conn:
         found = await store.rows(conn, None if user.admin else user.user_id)
         return [WorkerShares(**row._mapping) for row in found]
 
 
 async def share(engine: AsyncEngine, user: Principal, worker_id: int, slug: str) -> WorkerShares:
-    """Narrow the worker to the live unit ``slug``, sharing it when it was not; 409 when its doctor report says no."""
     async with UnitOfWork(engine) as conn:
         row = await locked_worker(conn, user, worker_id)
         unit_id = await live_unit(conn, slug)
@@ -92,8 +87,6 @@ async def share(engine: AsyncEngine, user: Principal, worker_id: int, slug: str)
 
 
 async def unshare(engine: AsyncEngine, user: Principal, worker_id: int, slug: str) -> WorkerShares:
-    """Take unit ``slug`` back from the worker; with its last unit, sharing ends too. 404 when it is not narrowed to
-    it."""
     async with UnitOfWork(engine) as conn:
         row = await locked_worker(conn, user, worker_id)
         if not await store.drop_unit(conn, worker_id, slug):

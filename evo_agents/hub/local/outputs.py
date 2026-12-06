@@ -94,27 +94,19 @@ def directory() -> Path:
     return hub_dir() / DIRECTORY
 
 
-# What a payload holds
-
-
 @dataclass(frozen=True)
 class Image:
-    """One image block of a tool's result, decoded."""
-
     data: bytes
     media_type: str
     name: str
     sha256: str
 
     def reference(self) -> dict:
-        """What the tool's event holds in its place: the link a worker's run writes too (``outputs.output_link``)."""
         return outputs.output_link(self.sha256, self.name, self.media_type, len(self.data))
 
 
 @dataclass(frozen=True)
 class Sent:
-    """A file the session sent on purpose, by its path."""
-
     path: str
     name: str
     media_type: str
@@ -123,9 +115,6 @@ class Sent:
 
 @dataclass
 class Found:
-    """What one PostToolUse payload holds for the hub: its images, the files it sent, and its input and result
-    without the images, for the event."""
-
     images: list[Image] = field(default_factory=list)
     files: list[Sent] = field(default_factory=list)
     tool_input: object = None
@@ -136,7 +125,6 @@ class Found:
 
 
 def _image_block(value: dict) -> tuple[str, str] | None:
-    """(base64, media type) of an image block in one of IMAGE_SHAPES; None for anything else."""
     if value.get("type") != "image":
         return None
     source, file = value.get("source"), value.get("file")
@@ -150,8 +138,6 @@ def _image_block(value: dict) -> tuple[str, str] | None:
 
 
 def split_images(value, found: list | None = None, depth: int = 0):
-    """``value`` with each image block in it replaced by an empty text block, and the (base64, media type) of the
-    first MAX_IMAGES of them appended to ``found``. What lies deeper than MAX_DEPTH becomes None."""
     found = [] if found is None else found
     if depth > MAX_DEPTH:
         return None
@@ -168,7 +154,6 @@ def split_images(value, found: list | None = None, depth: int = 0):
 
 
 def safe_name(name: str, fallback: str) -> str:
-    """``name`` as an output's name: its last part, its unsafe characters as ``_``, at most NAME_CHARS."""
     base = PurePosixPath(name.replace("\\", "/")).name.strip()
     try:
         return outputs.check_name(base)
@@ -191,8 +176,6 @@ def _image_name(payload: dict, media_type: str, index: int, many: bool) -> str:
 
 
 def decode(blocks: list[tuple[str, str]], payload: dict) -> list[Image]:
-    """The images of ``blocks`` that decode to an image of a type the web shows (no SVG, which is text), at most
-    MAX_FILE_BYTES each, once per SHA-256."""
     images, seen = [], set()
     for index, (data, given) in enumerate(blocks):
         try:
@@ -211,7 +194,6 @@ def decode(blocks: list[tuple[str, str]], payload: dict) -> list[Image]:
 
 
 def caption_of(*parts) -> str | None:
-    """A caption of the parts that are text, one per line, without control characters, cut to MAX_CAPTION_CHARS."""
     text = "\n".join(p.strip() for p in parts if isinstance(p, str) and p.strip())
     text = _CONTROL.sub(" ", text).strip()[: outputs.MAX_CAPTION_CHARS].strip()
     return text or None
@@ -242,8 +224,6 @@ def _paths(files) -> list[str]:
 
 
 def sent_files(payload: dict) -> list[Sent]:
-    """The files of a SendUserFile call: its input's ``files`` (a list, or one path), else the paths of its result's
-    ``attachments``, with the input's ``caption``."""
     data, response = _mapping(payload.get("tool_input")), _mapping(payload.get("tool_response"))
     attachments = response.get("attachments") if isinstance(response.get("attachments"), list) else []
     attached = {a["path"]: a for a in attachments if isinstance(a, dict) and isinstance(a.get("path"), str)}
@@ -256,8 +236,6 @@ def sent_files(payload: dict) -> list[Sent]:
 
 
 def artifact_files(payload: dict) -> list[Sent]:
-    """The page an Artifact call published, with its title, its claude.ai link and the input's description as the
-    caption; none for any other action, an asset upload or a result with no claude.ai link."""
     data, response = _mapping(payload.get("tool_input")), payload.get("tool_response")
     if data.get("action", "publish") != "publish" or data.get("asset") or not isinstance(data.get("file_path"), str):
         return []
@@ -275,8 +253,6 @@ def artifact_files(payload: dict) -> list[Sent]:
 
 
 def found_in(payload: dict) -> Found:
-    """What the PostToolUse ``payload`` holds for the hub (see the module). Never raises: a payload it cannot read
-    gives no output, and an event without the tool's input and result."""
     try:
         blocks: list = []
         response = split_images(payload.get("tool_response"), blocks)
@@ -298,8 +274,6 @@ def _string_field(name: str, text: str, last: bool) -> str | None:
 
 
 def _skeleton(head: str, tail: str, total: int) -> dict:
-    """What a payload too long to parse still says: the fields of _FIELDS, found in its start (the tool call's id in
-    its end), and a result that names its size."""
     payload: dict = {}
     for name in _FIELDS:
         last = name == "tool_use_id"
@@ -312,8 +286,6 @@ def _skeleton(head: str, tail: str, total: int) -> dict:
 
 
 def read_payload(stream=None, limit: int = TOOL_PAYLOAD) -> dict:
-    """The PostToolUse payload on stdin, parsed whole up to ``limit`` characters; of a longer one, its ``_skeleton``.
-    {} when there is none or it cannot be read."""
     stream = sys.stdin if stream is None else stream
     try:
         if stream is None or stream.isatty():
@@ -331,9 +303,6 @@ def read_payload(stream=None, limit: int = TOOL_PAYLOAD) -> dict:
     return _skeleton(head, tail, total)
 
 
-# The queue of a session
-
-
 def _fresh(url: str) -> dict:
     return {
         "version": VERSION,
@@ -348,9 +317,6 @@ def _fresh(url: str) -> dict:
 
 
 class Queue:
-    """``<session id>/queue.json``: the outputs of one session that wait for the hub, the bytes the hook took, and
-    the SHA-256s the hub recorded with their output's id. Edited under ``queue.lock``."""
-
     def __init__(self, session_id: str, base: Path | None = None):
         self.dir = (base or directory()) / session_id
         self.path = self.dir / QUEUE
@@ -367,8 +333,6 @@ class Queue:
 
     @contextlib.contextmanager
     def edit(self, url: str, wait: float = QUEUE_WAIT) -> Iterator[dict]:
-        """The queue's data, written back when the block ends without an exception; a queue of another hub starts
-        afresh. TimeoutError when another process holds it ``wait`` seconds."""
         with FileLock(self.lock, mode=FILE_MODE).held(wait, 0.02) as got:
             if not got:
                 raise TimeoutError("the queue of outputs is locked")
@@ -377,13 +341,11 @@ class Queue:
             write_atomic(self.path, json.dumps(data, ensure_ascii=False).encode(), FILE_MODE)
 
     def unstage(self, data: dict, sha256: str | None) -> None:
-        """Delete the bytes of ``sha256`` unless an item of ``data`` still needs them."""
         if sha256 and all(item.get("sha256") != sha256 for item in data["items"]):
             self.staged(sha256).unlink(missing_ok=True)
 
 
 def _tool_call(value: str | None) -> str | None:
-    """The tool call an output came from, when it is one line an output may name."""
     try:
         return outputs.check_line(value[: outputs.MAX_TOOL_CALL_CHARS], outputs.MAX_TOOL_CALL_CHARS, "a tool call")
     except (TypeError, ValueError):
@@ -415,9 +377,6 @@ def _redacted(text: str | None, token: str) -> str | None:
 
 
 def add(data: dict, queue: Queue, found: Found, token: str, tool_call: str | None) -> list[str]:
-    """Put what ``found`` holds in ``data``, the bytes of its images beside it; the keys of the items added. Images
-    are left out when the run holds them already, or the sender found the project's switch off less than SWITCH_TTL
-    seconds ago (after that the next image is queued, and the sender reads the switch again)."""
     keys, held = [], {item["sha256"] for item in data["items"]} | set(data["recorded"])
     off = data.get("tool_images") is False and 0 <= time.time() - float(data.get("switch_at") or 0) < SWITCH_TTL
     for image in found.images if not off else ():
@@ -443,8 +402,6 @@ def add(data: dict, queue: Queue, found: Found, token: str, tool_call: str | Non
 
 
 def take(session_id: str, url: str, found: Found, token: str, tool_call: str | None) -> list[str]:
-    """What the hook of a tool call does with ``found``: queue it for the session (see the module); the keys of what
-    it queued. Never raises: what cannot be written is lost, and the session goes on."""
     if not found.images and not found.files:
         return []
     queue = Queue(session_id)
@@ -456,7 +413,6 @@ def take(session_id: str, url: str, found: Found, token: str, tool_call: str | N
 
 
 def new_turn(session_id: str, url: str) -> None:
-    """The person wrote: the files the session sends from now on are this turn's, for its questions."""
     queue = Queue(session_id)
     if queue.read(url) is None:
         return
@@ -465,17 +421,12 @@ def new_turn(session_id: str, url: str) -> None:
 
 
 def waiting(session_id: str, url: str) -> bool:
-    """Whether outputs of the session wait for the hub; reads the file only."""
     data = Queue(session_id).read(url)
     return bool(data and data.get("items"))
 
 
-# The sender in the background
-
-
 @contextlib.contextmanager
 def send_lock(base: Path | None = None, wait: float = 0.0) -> Iterator[bool]:
-    """Hold this machine's sender lock; False when another sender held it ``wait`` seconds."""
     with FileLock((base or directory()) / SEND_LOCK, mode=FILE_MODE).held(wait, POLL) as held:
         yield held
 
@@ -486,7 +437,6 @@ def sender_running() -> bool:
 
 
 def spawn_sender(wait: int = SEND_WAIT) -> None:
-    """Start ``evo-agents hub send --queued`` in the background, detached from the hook and from its output."""
     command = [sys.executable, "-m", "evo_agents", "hub", "send", "--queued", "--wait", str(wait)]
     options: dict = {
         "stdin": subprocess.DEVNULL,
@@ -503,8 +453,6 @@ def spawn_sender(wait: int = SEND_WAIT) -> None:
 
 
 def kick(url: str, now: float, *, urgent: bool = False, wait: int = SEND_WAIT) -> bool:
-    """Start the sender unless one runs, or the hub did not answer a hook of this machine in the last COOLDOWN
-    seconds (``urgent``: a question waits for it, whatever the cooldown); whether one was started. Never raises."""
     try:
         if not urgent and hooks.HookState(hub_dir()).down_since(url, now, COOLDOWN) is not None:
             return False
@@ -517,9 +465,6 @@ def kick(url: str, now: float, *, urgent: bool = False, wait: int = SEND_WAIT) -
 
 
 def for_question(session_id: str, url: str, deadline: float) -> list[int]:
-    """The outputs of source sent of the session since the person's last message, for a question of its dialog: the
-    ids the hub recorded, after waiting up to ASK_WAIT seconds, never past ``deadline`` (``time.monotonic``) less
-    ASK_RESERVE, for the sender to record those that still wait. At most MAX_ATTACHED."""
     queue = Queue(session_id)
     data = queue.read(url)
     if data is None:
@@ -537,5 +482,4 @@ def for_question(session_id: str, url: str, deadline: float) -> list[int]:
 
 
 def _of_turn(entry: dict, data: dict) -> bool:
-    """Whether an item or a record of the queue ``data`` is a file sent on purpose in the current turn."""
     return entry.get("source") == outputs.SENT and entry.get("turn") == data["turn"]

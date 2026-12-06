@@ -31,12 +31,6 @@ async def queue_command_run(
     title: str | None = None,
     **columns,
 ) -> int:
-    """Queue a command run of ``command`` for ``owner_id`` in project ``project_id``, in a worktree of ``repo`` at its
-    default branch, or in an empty directory when None; its id. ValueError when the command or the timeout is not
-    one a command run takes (``command_runs.command_problem``, ``timeout_problem``). ``via`` is its dispatched_via:
-    ``machine`` by default, which a worker of ``dispatch_from = web`` never takes (``schedule`` names a schedule of the
-    Curator, runs_schedule_check); ``columns`` are more columns of runs for the caller to set, such as the cron job
-    the run fires for."""
     problem = command_runs.command_problem(command) or command_runs.timeout_problem(timeout_min)
     if problem is not None:
         raise ValueError(problem)
@@ -61,11 +55,6 @@ async def queue_command_run(
 
 
 async def command_workers(conn: AsyncConnection, project_id: int, owner_id: int, via: str = "machine") -> list[str]:
-    """The names of the workers that could take a command run of ``owner_id`` in project ``project_id`` dispatched
-    through ``via``: the nodes of the pool of the project's default agent, whose run it is (``agent_placement``), that
-    serve the project (``worker_fit.workers_of``) and whose daemon says it runs command runs (``worker_fit.takes_kind``),
-    a worker set to take runs dispatched from the web alone only when ``via`` is ``web``. None when that agent has no
-    pool: the claim gives its runs to no worker."""
     home = await agent_placement.default_home(conn, project_id)
     if home is None:
         return []

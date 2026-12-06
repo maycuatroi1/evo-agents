@@ -67,9 +67,9 @@ HANDLE = re.compile(HANDLE_PATTERN[1:-1])
 MAX_NAME_CHARS = 80
 MAX_DESCRIPTION_CHARS = 1000
 MAX_INSTRUCTIONS_CHARS = 8000
-MAX_STARTERS = 4  # the starters of a profile: questions the chat home offers before a first message (since 0215)
+MAX_STARTERS = 4  # the starters of a profile: questions the chat home offers before a first message
 MAX_STARTER_CHARS = 120
-RUNS_ON = ("worker", "hub")  # where a profile's runs run (since 0217); the check agent_profiles_runs_on_check holds it
+RUNS_ON = ("worker", "hub")  # where a profile's runs run; the check agent_profiles_runs_on_check holds it
 DEFAULT_RUNS_ON = "worker"
 MAX_ALLOW = 200  # items in one allowlist
 MAX_PACKS = 16  # agent packs one profile attaches; the check agent_profiles_packs_check of schema 0041 holds it too
@@ -102,12 +102,10 @@ _LINE = re.compile(r"[^\x00-\x1f\x7f]+")
 
 
 def all_access() -> dict:
-    """The permissions of a default profile, and of a profile no axis of which was set: every axis ``all``."""
     return {axis: {"mode": ALL} for axis in AXES}
 
 
 def default_color(handle: str) -> str:
-    """The colour of a profile created without one: a colour of PALETTE picked by its handle."""
     return PALETTE[hashlib.sha256(handle.encode()).digest()[0] % len(PALETTE)]
 
 
@@ -128,7 +126,6 @@ def _worker_problem(item: str) -> str | None:
 
 
 def item_problem(axis: str, item: str) -> str | None:
-    """Why ``item`` cannot be in the allowlist of ``axis``, as normalized (``normalized``); None when it can."""
     if axis == "credential":
         return None if _SECRET.fullmatch(item) else f"{item!r} is not a secret's name (or {GITHUB_APP})"
     if axis == "tool":
@@ -154,14 +151,11 @@ def item_problem(axis: str, item: str) -> str | None:
 
 
 def normalized(axis: str, item: str) -> str:
-    """``item`` as an allowlist of ``axis`` keeps it: worker names and labels lowered, as the hub compares them."""
     item = item.strip()
     return item.lower() if axis == "worker" else item
 
 
 def problems(permissions: dict) -> list[str]:
-    """Every reason ``permissions`` (``{axis: {"mode", "allow"}}``, each axis present) is not a profile's; empty when
-    it is one."""
     found = [f"{axis!r} is no axis: {', '.join(AXES)}" for axis in permissions if axis not in AXES]
     for axis in AXES:
         given = permissions.get(axis)
@@ -178,25 +172,19 @@ def problems(permissions: dict) -> list[str]:
 
 
 def rule(permissions: dict | None, axis: str) -> dict:
-    """The rule of ``axis`` in ``permissions``: ``{"mode": "all"}`` for an axis they do not name (a profile version
-    written before the axis existed) or for a run without a profile."""
     found = (permissions or {}).get(axis)
     return found if isinstance(found, dict) else {"mode": ALL}
 
 
 def limited(permissions: dict | None, axis: str) -> bool:
-    """Whether ``axis`` of ``permissions`` is an allowlist; never for a run without a profile."""
     return rule(permissions, axis).get("mode") == ALLOWLIST
 
 
 def allowed(permissions: dict | None, axis: str) -> list[str] | None:
-    """The allowlist of ``axis``; None when the axis allows all (or there is no profile)."""
     return list(rule(permissions, axis).get("allow", [])) if limited(permissions, axis) else None
 
 
 def allows(permissions: dict | None, axis: str, item: str) -> bool:
-    """Whether ``axis`` of ``permissions`` lets ``item`` through: always for an axis of mode all; for an allowlist,
-    when it names ``item`` (ignoring case for skills and workers)."""
     allow = allowed(permissions, axis)
     if allow is None:
         return True
@@ -206,15 +194,11 @@ def allows(permissions: dict | None, axis: str, item: str) -> bool:
 
 
 def worker_names(name: str, labels, pool: str | None = None) -> list[str]:
-    """What the worker axis may name a worker by: its name, label:<label> for each of its own labels, and
-    pool:<name> for a node of a pool; lowered, as the hub compares them."""
     names = [name.lower(), *(LABEL_PREFIX + label.lower() for label in labels or ())]
     return names + [POOL_PREFIX + pool.lower()] if pool else names
 
 
 def allows_worker(permissions: dict | None, name: str, labels, pool: str | None = None) -> bool:
-    """Whether the worker axis lets a worker named ``name`` with ``labels``, a node of ``pool`` or of none, take a
-    run."""
     allow = allowed(permissions, "worker")
     if allow is None:
         return True
@@ -222,24 +206,18 @@ def allows_worker(permissions: dict | None, name: str, labels, pool: str | None 
 
 
 def needs_worker(permissions: dict | None, instructions: str | None) -> bool:
-    """Whether a run of the profile needs a worker whose adapter applies profiles (``runs.AGENT_PROFILES``): its
-    profile limits tool, skill or model, or has instructions."""
     return any(limited(permissions, axis) for axis in ("tool", "skill", "model")) or bool(instructions)
 
 
 def restricted_axes(permissions: dict | None) -> list[str]:
-    """The axes of ``permissions`` that are allowlists, in AXES order."""
     return [axis for axis in AXES if limited(permissions, axis)]
 
 
 def pack_plugins(packs: list | None) -> list[str]:
-    """The plugins whose agent packs ``packs`` (a profile's, each ``{"plugin", "name", "version"}``) attach, sorted."""
     return sorted({pack["plugin"] for pack in packs or ()})
 
 
 def packs_unfit(packs: list | None, *, worker_id: int, agent_version: str | None, features, plugins) -> str | None:
-    """What keeps a worker (as its last heartbeat reported it, and its owner set it) from ever claiming a run whose
-    profile attaches ``packs``; None when nothing does, and always for a profile that attaches none."""
     if not packs:
         return None
     if AGENT_PACKS not in set(features or ()):

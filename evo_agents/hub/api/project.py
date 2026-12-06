@@ -37,8 +37,6 @@ class ProjectPlugins(ProjectResource):
 
 
 class ProjectPluginRoutes(ProjectResource):
-    """The routes of plugin ``plugin`` (a name known only when the CLI runs) in ``project``."""
-
     def __init__(self, hub: Any, plugin: str, project: str):
         super().__init__(hub, project)
         self.plugin = plugin

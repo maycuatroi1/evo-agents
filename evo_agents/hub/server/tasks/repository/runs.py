@@ -17,7 +17,6 @@ async def user_id(conn: AsyncConnection, login: str) -> int | None:
 
 
 async def run(conn: AsyncConnection, run_id: int):
-    """(kind, branch) of run ``run_id``, or None."""
     r = tables.runs
     return (await conn.execute(select(r.c.kind, r.c.branch).where(r.c.id == run_id))).first()
 
@@ -28,8 +27,6 @@ async def run_kind(conn: AsyncConnection, run_id: int) -> str:
 
 
 async def approver_of(conn: AsyncConnection, split_run_id: int) -> int | None:
-    """Who approved the SRS version whose frame tasks run ``split_run_id`` splits, else who released the use case
-    whose ``tasks`` keeps that run; None when neither does."""
     a, e = tables.srs.approval_tasks, tables.srs.use_case_releases
     approver = await conn.scalar(select(a.c.approved_by).where(a.c.split_run_id == split_run_id))
     if approver is None:

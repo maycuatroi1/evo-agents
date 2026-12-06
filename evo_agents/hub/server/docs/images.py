@@ -38,7 +38,6 @@ KINDS = "PNG, JPEG, WebP or GIF"
 
 
 def media_type(head: bytes) -> str | None:
-    """The media type of an image by its first bytes, PNG, JPEG, WebP or GIF; None for anything else."""
     if head.startswith(b"\x89PNG\r\n\x1a\n"):
         return "image/png"
     if head.startswith(b"\xff\xd8\xff"):
@@ -55,8 +54,6 @@ def too_large(size: int) -> str:
 
 
 async def _receive(request: Request, path: Path) -> tuple[str, int, bytes]:
-    """Stream the request's body into ``path``, hashing it: (sha256, size, its first SNIFFED bytes); 413 past
-    MAX_IMAGE_BYTES."""
     declared = request.headers.get("content-length")
     if declared is not None and declared.isdigit() and int(declared) > MAX_IMAGE_BYTES:
         raise HTTPException(413, too_large(int(declared)))
@@ -74,9 +71,6 @@ async def _receive(request: Request, path: Path) -> tuple[str, int, bytes]:
 
 
 async def upload(request: Request, user_id: int, check) -> tuple[dict, bool]:
-    """Receive an image, put it in the blob store and record it for the project; ``check(conn)`` is the caller's
-    test of who may upload, run before the bytes are read and again in the transaction that records them, and
-    returns the project's id. (sha256, media_type, size) and whether the project held it already."""
     store = blob_store(request)
     engine = request.app.state.engine
     async with UnitOfWork(engine) as conn:
@@ -110,7 +104,6 @@ def _matches(if_none_match: str | None, etag: str) -> bool:
 
 
 async def serve(request: Request, sha256: str, kind: str, if_none_match: str | None) -> Response:
-    """The answer of the image ``sha256`` (see the module), for a caller who may read a document that shows it."""
     headers = {
         "Content-Security-Policy": "default-src 'none'; sandbox",
         "X-Content-Type-Options": "nosniff",

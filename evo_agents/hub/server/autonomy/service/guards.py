@@ -34,7 +34,6 @@ ASK_HINT = (
 
 
 async def held(request: Request, user: Principal, klass: str) -> None:
-    """403 when ``klass`` keeps the run of ``user`` from this write; nothing for a caller that is no run's agent."""
     run_id = user.acts_for_run
     if run_id is None or request.method in READS:
         return

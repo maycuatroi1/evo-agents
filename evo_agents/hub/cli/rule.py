@@ -63,8 +63,6 @@ IF_REVISION = Arg("--if-revision", type=int, metavar="N", help="refuse unless th
 
 
 class Rules(HubRoutes):
-    """/v1/rules and the routes below it (Gateway)."""
-
     base = "rules"
 
     def list(self, **query: Any) -> list[dict]:
@@ -87,7 +85,6 @@ class Rules(HubRoutes):
 
 
 def project_or_none(args: argparse.Namespace) -> str | None:
-    """``--project``, else the project of the harness around the current directory, else None."""
     try:
         return project_of(args)
     except HubError:
@@ -95,13 +92,11 @@ def project_or_none(args: argparse.Namespace) -> str | None:
 
 
 def where(rule: dict) -> str:
-    """How a rule's scope reads, with its project or its person."""
     scope = rules.scope_text(rule)
     return f"{scope} of {rule['owner']}" if rule["scope"] == rules.PERSONAL else f"{scope} of {rule['project']}"
 
 
 def label_of(text: str | None) -> dict | None:
-    """The label ``--label`` gives as JSON; UsageError when it is no object."""
     if text is None:
         return None
     try:
@@ -117,9 +112,6 @@ def said(verb: str, written: dict) -> str:
     if not written["changed"]:
         return f"Rule {written['code']} is this already, at revision {written['revision']}: nothing written."
     return f"{verb} rule {written['code']} ({where(written)}, {written['status']}): revision {written['revision']}."
-
-
-# Reading
 
 
 class RuleList(HubCommand):
@@ -199,9 +191,6 @@ class RuleShow(HubCommand):
         if loads:
             views += [Text("Runs:"), Table(("RUN", "PROJECT", "REVISION", "OUTCOME", "WHEN (UTC)"), loads)]
         return Result(item, Views(*views))
-
-
-# Writing
 
 
 class RuleSet(HubCommand):
@@ -312,7 +301,6 @@ class RulePropose(HubCommand):
 
 
 def proposal_said(proposed: dict) -> str:
-    """What a proposal became, in a line."""
     rule = proposed["rule"]
     if proposed["recurrence"]:
         return f"It says rule {rule['code']} again: recurrence {proposed['number']} of it."
@@ -320,8 +308,6 @@ def proposal_said(proposed: dict) -> str:
 
 
 class RuleChange(HubCommand):
-    """``accept CODE`` and ``retire CODE``: the rule's next revision, of another status."""
-
     verb: str
     done: str
     arguments = (CODE, NOTE, IF_REVISION)

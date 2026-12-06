@@ -111,11 +111,7 @@ DIFFERENCES = (*WRITES, UNMANAGED)
 DONE = {INSTALL: "installed", UPDATE: "updated", RESTORE: "restored", ADOPT: "adopted", REMOVE: "removed"}
 
 
-# Scopes and paths
-
-
 def parse_scope(text: str, *, any_project: bool = False) -> tuple[str, str | None]:
-    """``global`` or ``project:NAME`` (and ``project`` alone with ``any_project``) as (scope, project)."""
     if text == "global":
         return "global", None
     if any_project and text == "project":
@@ -132,7 +128,6 @@ def skill_path(project: str | None, name: str) -> str:
 
 
 def runtime_dir(runtime: str, home: Path, env: Mapping[str, str]) -> Path:
-    """The directory of ``runtime`` here: its variable when set (CLAUDE_CONFIG_DIR, CODEX_HOME), else ~/.<runtime>."""
     variable = RUNTIME_VARIABLES.get(runtime)
     if variable and env.get(variable):
         return Path(env[variable]).expanduser()
@@ -149,9 +144,6 @@ def parse_runtimes(text: str | None) -> tuple[str, ...]:
     return tuple(runtime for runtime in RUNTIMES if runtime in names)
 
 
-# Transfers to and from the blob store
-
-
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -164,7 +156,6 @@ USER_AGENT = f"evo-agents/{__version__}"
 
 
 def _origin(url: str) -> str:
-    """Where a presigned URL goes, without the path and query that make it a credential."""
     parts = urllib.parse.urlsplit(url)
     return f"{parts.scheme}://{parts.hostname}"
 
@@ -192,7 +183,6 @@ def _open(request: urllib.request.Request, doing: str):
 
 
 def put_bundle(url: str, data: bytes) -> None:
-    """PUT ``data`` to a presigned upload URL."""
     headers = {"Content-Type": "application/octet-stream", "User-Agent": USER_AGENT}
     request = urllib.request.Request(_transfer_url(url), data=data, method="PUT", headers=headers)
     with _open(request, "the upload") as response:
@@ -202,7 +192,6 @@ def put_bundle(url: str, data: bytes) -> None:
 
 
 def get_bundle(url: str, size: int) -> bytes:
-    """The bytes at a presigned download URL, reading at most ``size`` + 1 of them."""
     request = urllib.request.Request(_transfer_url(url), method="GET", headers={"User-Agent": USER_AGENT})
     chunks, read = [], 0
     try:
@@ -218,11 +207,7 @@ def get_bundle(url: str, size: int) -> bytes:
     return b"".join(chunks)
 
 
-# Publishing
-
-
 def _preflight(hub: Hub, project: str | None) -> None:
-    """HubError when the hub would refuse the version, before any byte is sent."""
     if project is None:
         me = hub.call("GET", paths.WHOAMI)
         if not isinstance(me, dict) or not me.get("admin"):
@@ -248,9 +233,6 @@ def publish(
     source_commit: str | None = None,
     audience: str | None = None,
 ) -> dict:
-    """Publish skill directory ``directory`` as a global skill, or one of ``project``; the hub's answer, with what
-    was packed under ``bundle``. ``audience`` sets a global skill's (AUDIENCES); without it a new skill is everyone's
-    and one that exists keeps its own."""
     _check_audience(audience, project)
     if (source_repo is None) != (source_commit is None):
         raise HubError("--source-repo and --source-commit go together")
@@ -271,8 +253,6 @@ def publish_bundle(
     source_commit: str | None = None,
     audience: str | None = None,
 ) -> dict:
-    """Publish ``bundle``, packed or read whole, as ``publish`` does once it has packed its directory; ``hub project
-    copy`` hands it a bundle it downloaded from another hub."""
     _preflight(hub, project)
     holder = {} if project is None else {"project": project}
     item = {"sha256": bundle.sha256, "size": bundle.size, "kind": KIND}
@@ -305,7 +285,6 @@ def _check_audience(audience: str | None, project: str | None) -> None:
 
 
 def set_audience(hub: Hub, name: str, audience: str) -> dict:
-    """Make global skill ``name`` everyone's or hub admins' alone (a hub admin only); the hub's answer."""
     _check_audience(audience, None)
     problem = name_problem(name)
     if problem:
@@ -323,13 +302,8 @@ def list_skills(hub: Hub, scope: str | None = None, project: str | None = None) 
     return found
 
 
-# Sync
-
-
 @dataclass(frozen=True)
 class Wanted:
-    """The latest version of a skill, as the hub lists it."""
-
     scope: str
     project: str | None
     name: str
@@ -360,8 +334,6 @@ class Wanted:
 
 @dataclass(frozen=True)
 class Target:
-    """A skills directory sync writes into, and the place whose skills go there."""
-
     runtime: str
     directory: Path
     scope: str
@@ -431,7 +403,6 @@ class Report:
 
 
 def read_marker(directory: Path) -> dict | None:
-    """The marker of a skill directory written by sync; None when there is none or it cannot be read."""
     nofollow = getattr(os, "O_NOFOLLOW", 0)
     if not nofollow and os.path.islink(directory / MARKER):
         return None
@@ -452,8 +423,6 @@ def read_marker(directory: Path) -> dict | None:
 
 
 def gitignore_text(existing: str | None, names: list[str]) -> str | None:
-    """``existing`` with the managed block listing ``names``, the rest as it was; None when there is nothing to
-    write (no names and no block to remove)."""
     text = existing or ""
     start = text.find(MANAGED_BEGIN)
     end = text.find(MANAGED_END, start) if start >= 0 else -1
@@ -480,7 +449,6 @@ def _owns_cluster(cluster: Mapping, project: Mapping, hub_url: str) -> bool:
 
 @contextlib.contextmanager
 def sync_lock(directory: Path, timeout: float = LOCK_TIMEOUT):
-    """Hold the skills sync lock of this machine; HubError after ``timeout`` seconds of waiting."""
     with FileLock(directory / LOCK_FILE, dir_mode=DIR_MODE).held(timeout, 0.2) as got:
         if not got:
             raise HubError(
@@ -495,8 +463,6 @@ def _now() -> datetime:
 
 
 class SkillSync:
-    """One ``hub skills sync`` run against ``hub``."""
-
     def __init__(
         self,
         hub: Hub,
@@ -519,8 +485,6 @@ class SkillSync:
         self._bundles: dict[str, Contents] = {}
         self._backup: Path | None = None
         self._started = _now()
-
-    # Entry point
 
     def run(self) -> Report:
         projects = self.hub.call("GET", paths.PROJECTS)
@@ -551,14 +515,11 @@ class SkillSync:
             self.report.backup = str(self._backup)
         return self.report
 
-    # Where skills go
-
     def _targets(self, projects: list, wanted: list[Wanted]) -> list[Target]:
         targets: list[Target] = []
         seen: dict[str, Path] = {}
 
         def add(target: Target) -> None:
-            """``target``, unless a directory added before is the same one (a link between runtimes)."""
             real = os.path.realpath(target.directory)
             if real in seen:
                 self.report.notes.append(f"{target.directory} is {seen[real]}, synced once")
@@ -588,7 +549,6 @@ class SkillSync:
         return targets
 
     def _harness_root(self, project: Mapping, clusters: list[dict]) -> Path | None:
-        """Where the harness of ``project`` is on this machine; None when it is not here."""
         if not isinstance(project.get("harness"), dict) or not isinstance(project.get("name"), str):
             return None
         held = next((c for c in clusters if _owns_cluster(c, project, self.hub.url)), None)
@@ -597,8 +557,6 @@ class SkillSync:
             candidates.append(Path(held["root"]).expanduser())
         candidates.append(Path(cluster_of(project, self.hub.url, None)["root"]))
         return next((root for root in candidates if (root / MANIFEST).is_file()), None)
-
-    # What to do
 
     def _plan(self, target: Target, wanted: list[Wanted]) -> list[Action]:
         here = [w for w in wanted if w.scope == target.scope and w.project == target.project]
@@ -655,8 +613,6 @@ class SkillSync:
             )
         return Action(target, wanted.name, CURRENT, wanted, f"version {wanted.version}")
 
-    # Downloads, all checked before anything is written
-
     def _fetch(self, actions: list[Action]) -> None:
         for action in actions:
             wanted = action.wanted
@@ -687,8 +643,6 @@ class SkillSync:
                     "the sync stopped and nothing was written"
                 ) from None
 
-    # Writing
-
     def _backup_root(self) -> Path:
         if self._backup is None:
             base = hub_dir() / BACKUPS
@@ -706,14 +660,12 @@ class SkillSync:
         return self._backup
 
     def _save(self, action: Action) -> None:
-        """Copy the directory ``action`` replaces or removes into the backups, links kept as links."""
         source = action.target.directory / action.name
         copy = self._backup_root() / action.target.place / action.target.runtime / action.name
         copy.parent.mkdir(mode=DIR_MODE, parents=True, exist_ok=True)
         shutil.copytree(source, copy, symlinks=True)
 
     def _clean(self, directory: Path) -> None:
-        """Remove what an interrupted sync left: its own hidden temporary directories."""
         for entry in os.scandir(directory):
             if TEMP_ENTRY.fullmatch(entry.name) and entry.is_dir(follow_symlinks=False) and not entry.is_symlink():
                 shutil.rmtree(entry.path, ignore_errors=True)
@@ -732,7 +684,6 @@ class SkillSync:
         return (json.dumps(data, indent=2, sort_keys=True) + "\n").encode()
 
     def _apply(self, action: Action) -> Action | None:
-        """Carry out ``action``; the action as done, or None when it failed (the error is reported)."""
         if action.action not in WRITES:
             return action
         directory = action.target.directory
@@ -766,8 +717,6 @@ class SkillSync:
         return action
 
     def _swap(self, final: Path, staging: Path) -> None:
-        """Put ``staging`` where ``final`` is: ``final`` is renamed aside first, and back when the second rename
-        fails, then deleted (a copy that mattered is in the backups already)."""
         aside = final.parent / f"{TEMP_PREFIX}old-{final.name}-{secrets.token_hex(4)}"
         os.rename(final, aside)
         try:
@@ -778,7 +727,6 @@ class SkillSync:
         shutil.rmtree(aside, ignore_errors=True)
 
     def _gitignore(self, target: Target, actions: list[Action], *, write: bool) -> str:
-        """Bring the managed block of a project's skills directory in line with the skills synced there."""
         if target.scope != "project":
             return "none"
         synced = [a.name for a in actions if a.action in (INSTALL, UPDATE, RESTORE, ADOPT, CURRENT)]
@@ -817,5 +765,4 @@ class SkillSync:
 
 
 def sync(hub: Hub, **options) -> Report:
-    """Run ``hub skills sync`` with ``options`` (see SkillSync)."""
     return SkillSync(hub, **options).run()

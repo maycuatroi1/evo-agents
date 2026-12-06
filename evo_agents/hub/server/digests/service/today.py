@@ -41,8 +41,6 @@ log = logging.getLogger(__name__)
 
 
 async def _local_now(conn: AsyncConnection, zone: str | None, now: datetime, config, zones: dict) -> datetime:
-    """The local time at ``now`` in ``zone`` (the hub's web time zone when None), known zones remembered in
-    ``zones`` for the pass."""
     name = zone or getattr(config, "web_time_zone", None) or DEFAULT_WEB_TIME_ZONE
     if name not in zones:
         known = name
@@ -54,8 +52,6 @@ async def _local_now(conn: AsyncConnection, zone: str | None, now: datetime, con
 
 
 async def _push(conn: AsyncConnection, user_id: int, found: Today) -> int:
-    """The summary push of ``found`` to member ``user_id``: its notification, read already, and a delivery on each of
-    their devices that reaches them; its id."""
     details = {"items": len(found.items), "needs_you": found.needs_you_count, "caught_up": found.caught_up}
     notification_id = await repository.pushed(conn, user_id, found.summary, details)
     await bus.soon(jobs.DELIVER_NOTIFICATIONS, conn)
@@ -63,7 +59,6 @@ async def _push(conn: AsyncConnection, user_id: int, found: Today) -> int:
 
 
 async def _digest(conn: AsyncConnection, row, now: datetime, config, zones: dict) -> str:
-    """The summary push of member ``row`` at ``now``, in the caller's transaction; a word for the job's summary."""
     local_now = await _local_now(conn, row.time_zone, now, config, zones)
     if not curator.brief_due(local_now, row.digest_at):
         return "not_due"
@@ -84,8 +79,6 @@ async def _digest(conn: AsyncConnection, row, now: datetime, config, zones: dict
 
 
 async def send(engine: AsyncEngine, *, config=None, now: datetime | None = None) -> dict:
-    """One pass of ``hub.today_digest`` at ``now`` (the database's now when None), each member in a transaction of
-    its own; how many members ended in each outcome."""
     async with engine.begin() as conn:
         if now is None:
             now = await repository.now(conn)

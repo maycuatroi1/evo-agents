@@ -35,8 +35,6 @@ def _manual(config: Settings, row) -> BlockerRow:
 
 
 async def open_for(conn: AsyncConnection, config: Settings, task_ids: list[int]) -> dict[int, list[BlockerRow]]:
-    """task id -> its open blockers, those set by hand first (the oldest first), then the open decisions of its runs
-    (the oldest first)."""
     found: dict[int, list[BlockerRow]] = {task_id: [] for task_id in task_ids}
     if not task_ids:
         return found
@@ -57,13 +55,9 @@ async def one(conn: AsyncConnection, config: Settings, task_id: int, blocker_id:
 
 
 async def _one(conn: AsyncConnection, config: Settings, task_id: int, blocker_id: int) -> BlockerRow:
-    """Blocker ``blocker_id`` of task ``task_id``, which the caller wrote in this transaction."""
     found = await one(conn, config, task_id, blocker_id)
     assert found is not None
     return found
-
-
-# Writing
 
 
 def _shown(blocker: BlockerRow) -> str:
@@ -71,8 +65,6 @@ def _shown(blocker: BlockerRow) -> str:
 
 
 async def _waiting_columns(conn: AsyncConnection, writer: Writer, row: TaskRow, given: Waiting) -> dict:
-    """The columns of the waiting side that ``given`` names, each of the other two cleared; 422 when it names none, or
-    a member without a grant, a task the member does not see, another project's or the task itself."""
     if given.given() != 1:
         raise TasksError(422, "a blocker waits on one of a member, a task of the project, or a text: give exactly one")
     access = writer.access
@@ -103,7 +95,6 @@ def _reason(text: str) -> str:
 
 
 async def put(conn: AsyncConnection, writer: Writer, row: TaskRow, reason: str, waiting: Waiting) -> BlockerRow:
-    """Set a blocker on task ``row``, whose row lock the caller holds; the blocker as it is now."""
     values = {
         "task_id": row.id,
         "reason": _reason(reason),
@@ -127,8 +118,6 @@ async def change(
     waiting: Waiting | None = None,
     clear: bool = False,
 ) -> BlockerRow:
-    """Edit blocker ``blocker_id`` of task ``row`` (its reason, who it waits on) or clear it; 404 for a blocker the
-    task does not have, 409 for one already cleared. The blocker as it is now."""
     before = await one(conn, writer.settings, row.id, blocker_id)
     if before is None:
         raise TasksError(404, f"task {writer.settings.ref(row.number)} has no blocker {blocker_id}")

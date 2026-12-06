@@ -87,15 +87,11 @@ log = logging.getLogger(__name__)
 
 
 async def thread_of(conn: AsyncConnection, run_id: int) -> Thread | None:
-    """The thread run ``run_id`` opened, or None."""
     row = await store.triage_row(conn, run_id)
     return None if row is None else thread_at(row.chat_id, row.root_message_id)
 
 
 async def on_failed(conn: AsyncConnection, found: RunStep) -> Thread | None:
-    """The thread failed run ``found`` has, opened now unless it is not due or cannot be opened; None then, and the
-    caller sends the notice a failure always had. A run whose remote no worker reached opens none: the hub's outage of
-    the remote (``runs.service.remote_outages``) told the owner once, and its probes find when it is back."""
     if found.kind not in KINDS or found.project_id is None:
         return None
     if found.failure_cause == remote_failures.REMOTE_UNAVAILABLE:
@@ -115,9 +111,6 @@ async def on_failed(conn: AsyncConnection, found: RunStep) -> Thread | None:
 
 
 async def orchestrated(conn: AsyncConnection, found: RunStep, *, stale: bool) -> Thread | None:
-    """The thread the Orchestrator of the agent of run ``found`` gets of it in its system's ops chat, in place of the
-    project's triage chat (``orchestrator.on_run``); None for a run with a thread already, or of an agent no
-    Orchestrator orchestrates."""
     from evo_agents.hub.server.orchestrator.service import threads as orchestrator  # it opens its chat here
 
     if await thread_of(conn, found.run_id) is not None:
@@ -127,7 +120,6 @@ async def orchestrated(conn: AsyncConnection, found: RunStep, *, stale: bool) ->
 
 
 async def due(conn: AsyncConnection, project_id: int) -> bool:
-    """Whether the hub's chats and the project's triage are on."""
     instance, _ = await hub_settings.feature_values(conn)
     if not features.enabled(features.BY_ID["chats"], instance):
         return False
@@ -137,9 +129,6 @@ async def due(conn: AsyncConnection, project_id: int) -> bool:
 async def project_thread(
     conn: AsyncConnection, project_id: int, project: str, owner_id: int, body: str
 ) -> Thread | None:
-    """A thread of the hub's in the project's triage chat whose first message is ``body``, the member ``owner_id``
-    put in the chat, no agent mentioned; None while the project's triage, or the hub's chats, are off. The caller
-    holds a savepoint: a chat that cannot take the owner raises."""
     if not await due(conn, project_id):
         return None
     owner = await person(conn, owner_id)
@@ -156,10 +145,6 @@ async def project_thread(
 async def asking_thread(
     conn: AsyncConnection, project_id: int, project: str, owner_id: int, body: str
 ) -> tuple[Thread, int | None] | None:
-    """``project_thread`` with the project's default agent mentioned, as the thread of a failed run has it: (the
-    thread, the chat run it starts for the owner at hop 1, None when that is refused, which the thread says); None
-    while the project's triage, or the hub's chats, are off. The Loop's triage of a work item whose run opened no
-    thread of its own (``loop.stall``). The caller holds a savepoint."""
     if not await due(conn, project_id):
         return None
     owner = await person(conn, owner_id)
@@ -176,11 +161,6 @@ async def asking_thread(
 async def asking_reply(
     conn: AsyncConnection, project_id: int, project: str, owner_id: int, thread: Thread, body: str
 ) -> tuple[Thread, int | None] | None:
-    """A message of the hub in ``thread`` of the project's triage chat that mentions the project's default agent, as
-    the first message of ``asking_thread`` does: (the thread, the chat run it reaches for the owner, a new one or the
-    session's, which the message goes on in; None when that is refused, which the thread says); None while the
-    project's triage, or the hub's chats, are off, or when ``thread`` is not in the project's triage chat. The caller
-    holds a savepoint."""
     if not await due(conn, project_id):
         return None
     owner = await person(conn, owner_id)
@@ -199,8 +179,6 @@ async def asking_reply(
 
 
 async def tell_thread(conn: AsyncConnection, run_id: int, body: str) -> tuple[Thread, int | None] | None:
-    """A message of the hub in the thread failed run ``run_id`` opened: (the thread, the chat run of its agent); None
-    when the run opened none. The caller holds a savepoint."""
     thread = await thread_of(conn, run_id)
     if thread is None:
         return None
@@ -221,10 +199,6 @@ async def ask_agent(
     root_id: int | None = None,
     on_worker: int | None = None,
 ) -> int | None:
-    """Hand message ``message_id``, the first of the thread or one in the thread of ``root_id``, to ``profile`` for the
-    owner (hop 1), with the credential failed run ``found`` was dispatched with (a machine's without one), on worker
-    ``on_worker`` when it can take it; the chat run it made, if any. A refusal (the writer role, a worker) is said in
-    the thread."""
     kept, _, _ = await resolve_mentions(conn, chat, owner, [profile.handle])
     via = MACHINE if found is None else await store.dispatched_via(conn, found.run_id, MACHINE)
     root = message_id if root_id is None else root_id
@@ -240,12 +214,6 @@ async def ask_agent(
 
 
 async def open_thread(conn: AsyncConnection, found: RunStep, *, stale: bool = False) -> Thread | None:
-    """Open the thread of failed run ``found``, or of held run ``found`` that is ``stale`` (``open_stale``), the caller
-    holding its row locked and a savepoint to undo this; the thread it already has, or None when the run is not due
-    one. A run that ends a chain of automatic reruns that is full (``triage_rules.RERUN_CAP``) gets the thread and the
-    facts, and no agent: the owner decides. So does one the hub stopped on accounts of which none is ready
-    (``triage.service.facts.no_account``). A stale run, and one the reaper failed on its last attempt (cause ``lease_lost``), also get the
-    diagnosis: the last event, the worker, the lease and the attempt (``triage.service.facts.diagnosis``)."""
     existing = await thread_of(conn, found.run_id)
     if existing is not None or not await due(conn, found.project_id):  # pyright: ignore[reportArgumentType]
         return existing
@@ -299,7 +267,6 @@ async def open_thread(conn: AsyncConnection, found: RunStep, *, stale: bool = Fa
 
 
 async def on_stale(conn: AsyncConnection, found: RunStep) -> Thread | None:
-    """The thread stale run ``found`` has, opened now unless it cannot be; in a savepoint, as ``on_failed``."""
     if found.kind not in KINDS or found.project_id is None:
         return None
     led = await orchestrated(conn, found, stale=True)
@@ -317,9 +284,6 @@ async def on_stale(conn: AsyncConnection, found: RunStep) -> Thread | None:
 
 
 async def open_stale(engine: AsyncEngine, batch: int = STALE_BATCH) -> int:
-    """One pass, of the reaper (``runs.service.reaper.recover_runs``): a thread for each stale run
-    (``triage.repository.threads.stale_runs``), each in a transaction of its own that locks the run and checks again;
-    a run has one thread, so it is opened once. How many were opened."""
     async with engine.connect() as conn:
         found = await store.stale_ids(conn, batch)
     opened = 0

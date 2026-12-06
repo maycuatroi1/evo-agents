@@ -38,7 +38,6 @@ WINDOW = timedelta(hours=1)
 
 
 def loop_link(project: str) -> str:
-    """The web page of a project's Loop, as its notices link to it."""
     return f"/p/{project}/loop"
 
 
@@ -49,7 +48,6 @@ async def _admins(conn: AsyncConnection, project_id: int) -> list[int]:
 
 
 async def made_lately(conn: AsyncConnection, project_id: int, view: View, resumed_at) -> int:
-    """The work items of the project made in the last hour, since ``resumed_at`` when that is later."""
     since = view.now - WINDOW
     if resumed_at is not None and resumed_at > since:
         since = resumed_at
@@ -85,8 +83,6 @@ async def _tell(conn: AsyncConnection, project_id: int, project: str, made: int,
 
 
 async def check(conn: AsyncConnection, project_id: int, view: View) -> bool:
-    """Trip the breaker of the project's Loop when it made too many work items (see the module), in the tick's
-    transaction, which holds its loop_states row; whether it tripped now."""
     s, p = tables.loop_states, tables.projects
     row = (await conn.execute(select(s.c.breaker, s.c.resumed_at).where(s.c.project_id == project_id))).first()
     if row is None or row.breaker != ARMED:
@@ -107,7 +103,6 @@ async def check(conn: AsyncConnection, project_id: int, view: View) -> bool:
 
 
 async def resume(conn: AsyncConnection, user, access) -> None:
-    """An admin of the project resets the breaker of its Loop; 403 for anyone else, 409 when it has not tripped."""
     if user.acts_for_run is not None or not holds(access.role, "admin"):
         raise HTTPException(403, f"resetting the breaker of the Loop needs the admin role on project {access.name}")
     s, n = tables.loop_states, tables.notifications
@@ -132,8 +127,6 @@ async def resume(conn: AsyncConnection, user, access) -> None:
 
 
 async def status(conn: AsyncConnection, project_id: int) -> dict:
-    """The project's Loop as GET .../loop shows it: on or off, its breaker, cursor and last tick, and its work items
-    by state."""
     s, u, i = tables.loop_states, tables.users, tables.loop_items
     query = (
         select(s, u.c.login.label("resumed_login"))

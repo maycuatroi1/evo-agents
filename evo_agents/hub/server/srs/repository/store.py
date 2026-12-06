@@ -36,8 +36,6 @@ SINK_HEADER = "X-Evo-Sink"  # evo_agents.hub.server.plans.SINK_HEADER
 
 @dataclass(frozen=True)
 class DocumentRow:
-    """A document with its latest version's number and state."""
-
     id: int
     slug: str
     title: str
@@ -65,9 +63,6 @@ class ReviewRow:
 
 @dataclass(frozen=True)
 class VersionRow:
-    """A version of a document, with the reviews of every round it went through and @ba's review of its current round
-    (srs_versions.review_run_id) with that run's state, when one was handed."""
-
     id: int
     number: int
     parent_number: int | None
@@ -89,8 +84,6 @@ class VersionRow:
 
 @dataclass
 class Snapshot:
-    """A version loaded whole: its row, its content, and the id of each item by key."""
-
     version: VersionRow
     doc: Document
     ids: dict[str, int]
@@ -98,12 +91,6 @@ class Snapshot:
 
 @dataclass(frozen=True)
 class Settings:
-    """The plugin's effective config in a project: the template, the members of each role, the approval policy,
-    whether the author of a version may approve it (``self_approval``, off unless an admin turns it on), the members
-    told when a version waits for its reviewers (``reviewers``, every writer who may review it when empty), the owners
-    of each group of use case codes (``owners``: ``ORD`` of ``UC ORD-3`` to logins, who alone review those use cases with
-    the project's admins), and whether an approval waits for @ba (``wait_for_ba``, on unless an admin turns it off)."""
-
     template: Template
     roles: dict = field(default_factory=dict)
     policy: dict = field(default_factory=dict)
@@ -114,14 +101,12 @@ class Settings:
 
 
 def sink_of(access: ProjectAccess, sink: str | None) -> str | None:
-    """The sink a read goes through: the one named, else the project's hub sink."""
     if sink:
         return sink
     return access.rules.hub_sink.sink if access.rules.hub_sink else None
 
 
 def reader(access: ProjectAccess) -> None:
-    """Reading needs a grant on the project (a hub admin without one gets this far only)."""
     if access.role is None:
         raise SrsError(403, f"reading the documents of project {access.name} needs a grant on it")
 
@@ -159,16 +144,12 @@ def _documents_query(project_id: int):
 
 
 async def approved_documents(conn: AsyncConnection, project_id: int) -> list[DocumentRow]:
-    """Every document of the project that has an approved version and is not archived, by slug, whoever reads: the
-    knowledge graph reads them all and labels each by its row (``kg``)."""
     d = tables.srs.documents
     query = _documents_query(project_id).where(d.c.approved_version.is_not(None), d.c.archived_at.is_(None))
     return [DocumentRow(**row._mapping) for row in await conn.execute(query.order_by(d.c.slug))]
 
 
 async def kg_documents(conn: AsyncConnection, project_id: int) -> list[DocumentRow]:
-    """Every document of the project that has a version and is not archived, by slug, whoever reads: the knowledge
-    graph reads them all, those with no approved version too, for the use cases they hold."""
     d = tables.srs.documents
     query = _documents_query(project_id).where(d.c.archived_at.is_(None))
     found = [DocumentRow(**row._mapping) for row in await conn.execute(query.order_by(d.c.slug))]
@@ -176,28 +157,23 @@ async def kg_documents(conn: AsyncConnection, project_id: int) -> list[DocumentR
 
 
 async def document_by_id(conn: AsyncConnection, project_id: int, document_id: int) -> DocumentRow | None:
-    """Document ``document_id`` of project ``project_id`` whoever reads, archived or not, or None: for the hub's own
-    work on it, such as the tasks of an approval (``auto_tasks``), whose caller checked who may do it."""
     d = tables.srs.documents
     row = (await conn.execute(_documents_query(project_id).where(d.c.id == document_id))).first()
     return None if row is None else DocumentRow(**row._mapping)
 
 
 async def project_of_document(conn: AsyncConnection, document_id: int) -> int | None:
-    """The project document ``document_id`` is of, or None."""
     d = tables.srs.documents
     return await conn.scalar(select(d.c.project_id).where(d.c.id == document_id))
 
 
 async def slug_taken(conn: AsyncConnection, project_id: int, slug: str) -> bool:
-    """Whether project ``project_id`` has a document ``slug``, archived or not."""
     d = tables.srs.documents
     taken = await conn.execute(select(d.c.id).where(d.c.project_id == project_id, d.c.slug == slug))
     return taken.first() is not None
 
 
 async def create_document(conn: AsyncConnection, values: dict) -> int:
-    """Write a new document with ``values``; its id."""
     d = tables.srs.documents
     return (await conn.execute(insert(d).values(values).returning(d.c.id))).scalar_one()
 
@@ -205,7 +181,6 @@ async def create_document(conn: AsyncConnection, values: dict) -> int:
 async def documents(
     conn: AsyncConnection, access: ProjectAccess, sink: str | None, *, with_archived: bool = False
 ) -> list[DocumentRow]:
-    """The documents of the project the member sees, by slug; the archived ones too with ``with_archived``."""
     reader(access)
     through = sink_of(access, sink)
     d = tables.srs.documents
@@ -217,7 +192,6 @@ async def documents(
 
 
 def writable(access: ProjectAccess, doc: DocumentRow) -> DocumentRow:
-    """``doc`` when it takes writes; 409 when it is archived."""
     if doc.archived_at is not None:
         raise SrsError(
             409,
@@ -236,9 +210,6 @@ async def document(
     lock: bool = False,
     even_archived: bool = False,
 ) -> DocumentRow:
-    """Document ``slug`` as the member sees it; 404 when there is none or they cannot see it. ``lock`` takes its row
-    lock first, for a write, and refuses an archived document (``writable``) unless ``even_archived``, which archiving
-    and unarchiving pass."""
     reader(access)
     d = tables.srs.documents
     if lock:
@@ -304,14 +275,12 @@ async def _reviews(conn: AsyncConnection, version_ids: list[int]) -> dict[int, l
 
 
 async def versions(conn: AsyncConnection, document_id: int) -> list[VersionRow]:
-    """Every version of a document, the newest first, with its reviews."""
     rows = list(await conn.execute(_versions_query(document_id).order_by(tables.srs.versions.c.number.desc())))
     reviews = await _reviews(conn, [row.id for row in rows])
     return [VersionRow(**row._mapping, reviews=reviews.get(row.id, [])) for row in rows]
 
 
 async def version(conn: AsyncConnection, doc: DocumentRow, number: int | None = None, *, lock: bool = False):
-    """Version ``number`` of ``doc`` (its latest when None) with its reviews; 404 when it has none such."""
     v = tables.srs.versions
     wanted = number if number is not None else doc.latest_version
     if wanted is None:
@@ -327,26 +296,22 @@ async def version(conn: AsyncConnection, doc: DocumentRow, number: int | None = 
 
 
 async def numbers_before(conn: AsyncConnection, document_id: int, number: int) -> list[int]:
-    """The numbers of the versions of document ``document_id`` before ``number``, newest first."""
     v = tables.srs.versions
     query = select(v.c.number).where(v.c.document_id == document_id, v.c.number < number)
     return sorted((await conn.execute(query)).scalars(), reverse=True)
 
 
 async def decided_at(conn: AsyncConnection, document_id: int, number: int) -> datetime | None:
-    """When version ``number`` of document ``document_id`` was decided, or None."""
     v = tables.srs.versions
     return await conn.scalar(select(v.c.decided_at).where(v.c.document_id == document_id, v.c.number == number))
 
 
 async def version_author(conn: AsyncConnection, document_id: int, number: int | None) -> int | None:
-    """The author of version ``number`` of document ``document_id``, or None."""
     v = tables.srs.versions
     return await conn.scalar(select(v.c.author_id).where(v.c.document_id == document_id, v.c.number == number))
 
 
 async def set_review_run(conn: AsyncConnection, version_id: int, run_id: int) -> None:
-    """Make run ``run_id`` the review of the current round of version ``version_id``."""
     v = tables.srs.versions
     await conn.execute(update(v).where(v.c.id == version_id).values(review_run_id=run_id))
 
@@ -359,7 +324,6 @@ async def text(conn: AsyncConnection, sha256: str | None) -> str:
 
 
 async def item_id(conn: AsyncConnection, access: ProjectAccess, doc: DocumentRow, ref: str) -> int:
-    """The id of the item of ``doc`` whose key, code or alias is ``ref``; 422 when it has none."""
     s = tables.srs
     i, c = s.items, s.codes
     by_key = select(i.c.id).where(i.c.document_id == doc.id, i.c.key == ref)
@@ -412,7 +376,6 @@ async def _aliases(conn: AsyncConnection, item_ids: list[int]) -> dict[int, list
 
 
 def _in_order(aliases: list[str], named: str | None) -> list[str]:
-    """``aliases`` in the order the item's ID row names them, those it does not name after them."""
     text = code_key(named or "")
 
     def place(alias: str) -> tuple[int, str]:
@@ -433,7 +396,6 @@ async def _refs(conn: AsyncConnection, version_id: int, keys: dict[int, str]) ->
 
 
 async def snapshot(conn: AsyncConnection, row: VersionRow) -> Snapshot:
-    """Version ``row`` loaded whole."""
     rows = list(await conn.execute(_items_query(row.id)))
     index = {item.id: at for at, item in enumerate(rows)}
     keys = {item.id: item.key for item in rows}
@@ -459,49 +421,39 @@ async def snapshot(conn: AsyncConnection, row: VersionRow) -> Snapshot:
 
 
 def document_path(project: str, slug: str) -> str:
-    """A document on the hub's web (web/src/app/(app)/p/[project]/x/srs/documents/[slug])."""
     return f"/p/{quote(project, safe='')}/x/srs/documents/{quote(slug, safe='')}"
 
 
 def compare_path(project: str, slug: str, low: int, high: int) -> str:
-    """The comparison of two versions of a document on the hub's web."""
     return f"{document_path(project, slug)}/compare?from={low}&to={high}"
 
 
 def review_path(project: str, slug: str, number: int) -> str:
-    """The review page of version ``number`` of a document on the hub's web."""
     return f"{document_path(project, slug)}/versions/{number}"
 
 
 def case_path(project: str, slug: str, number: int, key: str) -> str:
-    """The review of one use case (by its key) of version ``number`` of a document on the hub's web."""
     return f"{review_path(project, slug, number)}/cases/{quote(key, safe='')}"
 
 
 def web_url(path: str) -> str:
-    """``path`` of the hub's web as a whole URL when the hub knows its public URL (EVO_HUB_PUBLIC_URL), for text read
-    outside the web (a notice on Telegram); the path alone otherwise."""
     base = os.environ.get("EVO_HUB_PUBLIC_URL", "").strip().rstrip("/")
     return f"{base}{path}" if base else path
 
 
 def queue_path(project: str) -> str:
-    """The use cases waiting for review in a project, on the hub's web (``GET .../reviews``)."""
     return f"/p/{quote(project, safe='')}/x/srs/reviews"
 
 
 def item_path(project: str, slug: str, ref: str) -> str:
-    """An item's page on the hub's web, by its code or key."""
     return f"{document_path(project, slug)}/items/{quote(ref, safe='')}"
 
 
 async def settings(conn: AsyncConnection, access: ProjectAccess) -> Settings:
-    """The plugin's effective config in the project; 409 when its code patterns do not compile."""
     return await project_settings(conn, access.project_id, access.name)
 
 
 async def project_settings(conn: AsyncConnection, project_id: int, project: str) -> Settings:
-    """``settings`` of project ``project_id`` named ``project``, for a caller that is no member: the kg source."""
     row = await enabled_in(conn, PLUGIN, project_id)
     if row is None:
         raise SrsError(404, f"plugin {PLUGIN} is not enabled in project {project}: an admin of the project enables it")

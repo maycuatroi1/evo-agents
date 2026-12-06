@@ -20,7 +20,5 @@ SLACK = timedelta(seconds=60)
 
 @dataclass(frozen=True)
 class Resolved:
-    """A call to the records API: what it reaches, and the role it writes with."""
-
     reach: Reach
     role: str | None

@@ -17,7 +17,6 @@ from evo_agents.hub.cli.kg.resources import KG_PROJECT, SINK, GraphUnread, KgToo
 
 
 def read_profile(hub, project: str, sink: str | None = None) -> tuple[int | None, dict | None, str | None]:
-    """(build id, profile, why not) of ``project``'s newest graph, as ``sink`` (the agent session's by default) reads it."""
     found, why = KgTools(hub, project).status(sink)
     if why is not None:
         return None, None, why
@@ -35,7 +34,6 @@ def read_profile(hub, project: str, sink: str | None = None) -> tuple[int | None
 
 
 def profile_json(project: str, build_id: int | None, profile: dict) -> dict:
-    """What ``--json`` prints."""
     return {"project": project, "build_id": build_id, "profile": profile}
 
 

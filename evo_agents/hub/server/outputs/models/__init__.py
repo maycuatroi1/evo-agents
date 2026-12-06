@@ -27,8 +27,6 @@ from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.plans import models as plan_models
 from evo_agents.hub.server.runs.models import MAX_ID
 
-# The parameters and answers of the routes
-
 OutputId = Annotated[int, Path(ge=1, le=MAX_ID)]
 DecisionId = Annotated[int, Path(ge=1, le=MAX_ID)]
 Sink = Annotated[str | None, Header(alias=plan_models.SINK_HEADER)]
@@ -45,9 +43,6 @@ CONTENT: dict[int | str, dict[str, Any]] = {
 LINK_REFUSALS: dict[int | str, dict[str, Any]] = {code: {"model": ErrorBody} for code in (403, 404, 503)}
 READ_REFUSALS: dict[int | str, dict[str, Any]] = {code: {"model": ErrorBody} for code in (403, 404)}
 SEND_REFUSALS: dict[int | str, dict[str, Any]] = {code: {"model": ErrorBody} for code in (403, 404, 409, 413, 422, 503)}
-
-
-# An output as it reads
 
 
 class RunOutput(BaseModel):
@@ -89,7 +84,6 @@ def chat_url(chat_id: int, output_id: int) -> str:
 
 
 def view(row, url: str) -> RunOutput:
-    """The ``RunOutput`` of ``row`` (``repository.views.columns``), its bytes at ``url``."""
     fields = {name: getattr(row, name) for name in RunOutput.model_fields if name not in ("url", "viewer")}
     return RunOutput(**fields, viewer=outputs.viewer(row.media_type), url=url)
 
@@ -100,9 +94,6 @@ class OutputLink(BaseModel):
     name: str = Field(description="the output's own name, which a download keeps")
     url: str = Field(description="a presigned GET of the bytes, working until expires_at")
     expires_at: datetime
-
-
-# What a machine sends
 
 
 class OutputUploadItem(BaseModel):
@@ -161,17 +152,11 @@ class RecordedOutputs(BaseModel):
 
 @dataclass(frozen=True)
 class Target:
-    """The run outputs are recorded on, its row locked, as the worker that claimed it or the member whose local run it
-    is reaches it."""
-
     run_id: int
     project: str
     project_id: int
     kind: str
     state: str
-
-
-# What readers list, and the settings
 
 
 class RunOutputs(BaseModel):
@@ -201,7 +186,6 @@ class OutputSettingsIn(StrictModel):
 
 
 def settings(project: str, on: bool) -> OutputSettings:
-    """The settings of ``project``, its switch of tool images ``on``, and the limits."""
     return OutputSettings(
         project=project,
         tool_images=on,

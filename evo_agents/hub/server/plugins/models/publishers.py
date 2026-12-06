@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from evo_agents.plugins.signing import PUBLISHER_ID
 
-MAX_NOTE_CHARS = 500  # plugin_publishers.note (0154)
+MAX_NOTE_CHARS = 500  # plugin_publishers.note
 SIGNER = r"^(sigstore|ed25519):\S{1,600}$"
 LOCKED = (
     "this hub's operator locked its publishers (EVO_HUB_PLUGIN_PUBLISHERS_LOCKED): the hub trusts only those "

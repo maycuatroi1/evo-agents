@@ -28,9 +28,6 @@ from evo_agents.hub.server.security import Principal
 
 
 class Granted(ProjectScope):
-    """A caller with access to the project, as ``project_access`` gives it (404 without), no role asked: the list
-    shows each caller the decisions of the runs it reads, none to a hub admin without a grant."""
-
     def refusal(self, user: Principal, access: ProjectAccess) -> str | None:
         return None
 
@@ -71,7 +68,6 @@ def _decision(row) -> Decision:
 
 
 async def decision_view(conn: AsyncConnection, decision_id: int, plans: Collection[str] | None = None) -> Decision:
-    """Decision ``decision_id`` as every view shows it; ``plans`` are those its reader reads (``waiting_on.fill``)."""
     (view,) = await with_outputs(conn, [_decision(await repository.one(conn, decision_id))], plans)
     return view
 
@@ -79,8 +75,6 @@ async def decision_view(conn: AsyncConnection, decision_id: int, plans: Collecti
 async def with_outputs(
     conn: AsyncConnection, decisions: list[Decision], plans: Collection[str] | None = None
 ) -> list[Decision]:
-    """``decisions``, each with the outputs it carries, where its message stands on each channel
-    (``channels``), and a wait with what it waits for (``waiting_on.fill``, with the plans the reader reads)."""
     await waiting_on.fill(conn, decisions, plans)
     await channels.fill(conn, decisions)
     by_project: dict[str, list[int]] = {}
@@ -101,9 +95,6 @@ def _no_decision(project: str, decision_id: int) -> NotFound:
 async def visible(
     conn: AsyncConnection, user: Principal, access: ProjectAccess, decision_id: int, sink: str | None
 ) -> None:
-    """404, as for none, unless decision ``decision_id`` of the project is there and its run readable to ``user``:
-    its plan visible, or for an author run that has put no plan, the project's runs on no plan
-    (``views.readable_run``)."""
     found = await repository.run_of(conn, access.project_id, decision_id)
     if found is None or (found.kind == "local" and found.dispatched_by != user.user_id):  # a local run is its owner's
         raise _no_decision(access.name, decision_id)
@@ -118,15 +109,12 @@ async def visible(
 async def readable_decision(
     conn: AsyncConnection, user: Principal, project: str, decision_id: int, sink: str | None
 ) -> ProjectAccess:
-    """The caller's access to ``project`` when it may read decision ``decision_id`` of it: a grant on the project (404
-    without, 403 for a hub admin without one, ``READERS``) and the decision's run readable to it (``visible``)."""
     access = await READERS.check(conn, user, project)
     await visible(conn, user, access, decision_id, sink)
     return access
 
 
 async def shown(scope: Scope, decision_id: int, sink: str | None) -> Decision:
-    """Decision ``decision_id`` of the scope's project, once the caller may read it."""
     await visible(scope.conn, scope.user, scope.access, decision_id, sink)
     return await decision_view(scope.conn, decision_id, await visible_plans(scope.conn, scope.access, sink))
 
@@ -142,8 +130,6 @@ async def page(
     offset: int,
     sink: str | None,
 ) -> DecisionList:
-    """The project's decisions, newest first, of the runs ``user`` may read: of any of ``states`` (any when empty),
-    of run ``run_id`` and plan ``plan_id`` when given, ``limit`` of them after the first ``offset``."""
     plans = await visible_plans(conn, access, sink)
     unplanned = sees_unplanned(access, sink)
     states = list(dict.fromkeys(states))
@@ -166,7 +152,6 @@ async def listing(
     offset: int = 0,
     sink: str | None = None,
 ) -> DecisionList:
-    """``page`` in a transaction of its own, for a caller outside the routes (the MCP tool ``decision_list``)."""
     async with UnitOfWork(engine) as conn:
         access = await GRANTED.check(conn, user, project)
         return await page(conn, user, access, states, run_id, plan_id, limit, offset, sink)

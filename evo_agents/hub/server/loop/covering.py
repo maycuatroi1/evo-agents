@@ -33,8 +33,6 @@ ACTIVE, COMPLETED = "active", "completed"  # plans.AREAS a covering plan may be 
 
 
 async def covering(conn: AsyncConnection, project_id: int, build_ids: Iterable[int]) -> dict[int, Cover]:
-    """The plan that covers each of builds ``build_ids`` of project ``project_id`` (see the module), by build id; a
-    build that holds no use case in the ledger, or that no plan or more than one plan covers, is left out."""
     wanted = sorted(set(build_ids))
     if not wanted:
         return {}

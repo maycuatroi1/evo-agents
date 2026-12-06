@@ -75,22 +75,17 @@ log = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class Installation:
-    """The App installed on one GitHub account, for some or all of its repos."""
-
     id: int
     account: str  # the login it is installed on
     permissions: tuple[tuple[str, str], ...] = field(default=(), compare=False)  # what the App holds there, by name
 
     def holds(self, permissions: dict[str, str]) -> bool:
-        """Whether the App holds each of ``permissions`` at that level here; ``write`` holds ``read`` too."""
         held = dict(self.permissions)
         return all(held.get(name) in (level, "write", "admin") for name, level in permissions.items())
 
 
 @dataclass(frozen=True)
 class InstallationToken:
-    """A token of one installation for some of its repos; ``repr`` leaves the token out."""
-
     installation: Installation
     repositories: tuple[str, ...]  # the repos it opens, by name, all of ``installation.account``
     permissions: dict[str, str]  # what GitHub granted, GITHUB_PERMISSIONS
@@ -99,22 +94,17 @@ class InstallationToken:
 
     @property
     def name(self) -> str:
-        """The name of a lease of this token, as ``evo_agents.hub.credentials.core.Lease`` gives it."""
         return f"github-app:{self.installation.account}"
 
 
 @dataclass(frozen=True)
 class AppTokens:
-    """What ``GitHubApp.tokens`` answers: the tokens made, and why each repo left without one has none."""
-
     tokens: list[InstallationToken]
     missing: dict[str, str]  # "owner/repo" -> reason
 
 
 @dataclass(frozen=True)
 class Pusher:
-    """The GitHub account a token is made for: the hub user who dispatched the run, by login and GitHub id."""
-
     login: str
     github_id: int | None = None  # None for a user who never signed in: the login alone is checked
 
@@ -136,7 +126,6 @@ def _b64_json(value: dict) -> str:
 
 
 def _timestamp(value) -> datetime | None:
-    """A time GitHub wrote in ISO 8601 (``2026-10-07T10:00:00Z``), or None when it is not one with a time zone."""
     if not isinstance(value, str):
         return None
     try:
@@ -147,8 +136,6 @@ def _timestamp(value) -> datetime | None:
 
 
 def _private_key(pem: str, name: str = GITHUB_APP_VARIABLES[1]) -> rsa.RSAPrivateKey:
-    """The App's RSA key from its PEM; ``ConfigError`` naming the variable ``name``, never the key, when it does not
-    open."""
     try:
         key = serialization.load_pem_private_key(pem.encode(), password=None)
     except (ValueError, TypeError, UnsupportedAlgorithm):  # TypeError: a key that wants a password
@@ -159,12 +146,6 @@ def _private_key(pem: str, name: str = GITHUB_APP_VARIABLES[1]) -> rsa.RSAPrivat
 
 
 class GitHubApp(GitHubClient):
-    """The hub's GitHub App, signing as EVO_HUB_GITHUB_APP_ID with EVO_HUB_GITHUB_APP_PRIVATE_KEY; with ``curator``,
-    the Curator's own App, evo-agents-curator, as EVO_HUB_CURATOR_APP_ID with EVO_HUB_CURATOR_APP_PRIVATE_KEY.
-
-    ``clock`` (monotonic seconds) times the installation cache and ``now`` (epoch seconds) dates the JWT; tests move
-    them."""
-
     def __init__(
         self,
         config: HubConfig,
@@ -191,14 +172,12 @@ class GitHubApp(GitHubClient):
 
     @property
     def app_id(self) -> int | None:
-        """The App's numeric ID, None when it was configured by its client ID."""
         return self._issuer if isinstance(self._issuer, int) else None
 
     @classmethod
     def from_config(
         cls, config: HubConfig, transport: httpx.AsyncBaseTransport | None = None, *, curator: bool = False
     ) -> GitHubApp | None:
-        """The hub's App (the Curator's with ``curator``), or None when its two variables are not set."""
         missing = config.curator_app_missing() if curator else config.github_app_missing()
         return None if missing else cls(config, transport, curator=curator)
 
@@ -206,7 +185,6 @@ class GitHubApp(GitHubClient):
         return f"GitHubApp(issuer={self._issuer!r}{', curator' if self.curator else ''})"
 
     def app_jwt(self) -> str:
-        """A JWT of the App for GitHub's /app routes: RS256, from 60 seconds ago to 9 minutes from now."""
         now = int(self._now())
         claims = {"iat": now - JWT_BACKDATE_SECONDS, "exp": now + JWT_LIFETIME_SECONDS, "iss": self._issuer}
         signing_input = f"{_b64_json(JWT_HEADER)}.{_b64_json(claims)}"
@@ -230,9 +208,6 @@ class GitHubApp(GitHubClient):
                 del self._installations[key]
 
     async def installation(self, owner: str, repo: str) -> Installation | None:
-        """The App's installation that covers owner/repo, or None when the App is not installed on it.
-
-        An installation found is kept ``INSTALLATION_CACHE_SECONDS`` for this owner/repo; a 404 is not kept."""
         key = (owner.lower(), repo.lower())
         cached = self._installations.get(key)
         if cached is not None and cached[0] > self._clock():
@@ -260,11 +235,6 @@ class GitHubApp(GitHubClient):
     async def create_token(
         self, installation: Installation, repos: Iterable[str], permissions: dict[str, str] | None = None
     ) -> InstallationToken:
-        """A token of ``installation`` for ``repos`` (names of its account's repos) alone, with ``permissions``
-        (GITHUB_PERMISSIONS by default; ``GITHUB_READ_PERMISSIONS`` for a review run).
-
-        GitHub refusing it raises ``GitHubRefused``, and the installations kept for its repos are dropped, so the next
-        ask finds them again."""
         names = tuple(sorted(dict.fromkeys(repos)))
         if not names:
             raise ValueError("a token is asked for at least one repo")
@@ -304,8 +274,6 @@ class GitHubApp(GitHubClient):
         )
 
     async def revoke(self, token: str) -> bool:
-        """Revoke an installation token with itself (DELETE /installation/token). True when GitHub revoked it, False
-        when GitHub no longer takes it: it expired or was revoked before."""
         doing = "revoking a token of the GitHub App"
         headers = {**API_HEADERS, "Authorization": f"Bearer {token}"}
         url = f"{self.config.github_api_url}/installation/token"
@@ -317,11 +285,6 @@ class GitHubApp(GitHubClient):
         raise GitHubUnavailable(f"GitHub answered {response.status_code} while {doing}")
 
     async def push_refusal(self, token: str, owner: str, repo: str, pusher: Pusher) -> str | None:
-        """Why ``pusher`` may not push to owner/repo, or None when GitHub says it may: its permission there (GET
-        /repos/{owner}/{repo}/collaborators/{login}/permission, asked with installation ``token``, which must open the
-        repo) is write, maintain or admin, and GitHub's account of that login has the pusher's GitHub id.
-
-        An answer that allows is kept PERMISSION_CACHE_SECONDS; GitHub failing raises ``GitHubUnavailable``."""
         key = (pusher.login.lower(), pusher.github_id, owner.lower(), repo.lower())
         until = self._pushers.get(key)
         if until is not None and until > self._clock():
@@ -361,10 +324,6 @@ class GitHubApp(GitHubClient):
         workflows: bool = True,
         pull_requests: bool = True,
     ) -> InstallationToken | None:
-        """A token of ``installation`` for those of ``members`` (owner, repo) ``pusher`` may push to, or None when it
-        may push to none; the reason of each other one goes into ``missing``. The token made for all of them answers
-        the question for the repos not kept yet, and is revoked and made again without the ones refused.
-        ``GitHubRefused`` and ``GitHubUnavailable`` go to the caller, with any token made here revoked."""
         permissions = self.run_permissions(installation, permissions, workflows=workflows, pull_requests=pull_requests)
         token = await self.create_token(installation, [repo for _, repo in members], permissions)
         allowed = []
@@ -393,13 +352,6 @@ class GitHubApp(GitHubClient):
         workflows: bool = True,
         pull_requests: bool = True,
     ) -> dict[str, str]:
-        """``permissions`` (GITHUB_PERMISSIONS by default), with ``GITHUB_PULL_REQUEST_PERMISSIONS`` too for a token
-        that writes contents, of the workers' App, on an installation that holds them, unless ``pull_requests`` is False,
-        and ``GITHUB_WORKFLOW_PERMISSIONS`` the same way unless ``workflows`` is False, and each of
-        ``GITHUB_CI_READ_PERMISSIONS`` the installation holds, for any token: GitHub refuses a token naming a permission
-        the installation lacks, a pull request opened with a token without ``pull_requests``, a push that edits
-        .github/workflows with a token without ``workflows``, and a read of a pull request's checks, workflow runs or
-        statuses with a token without them."""
         permissions = dict(permissions or GITHUB_PERMISSIONS)
         writes = permissions.get("contents") == "write" and not self.curator
         if writes and pull_requests and installation.holds(GITHUB_PULL_REQUEST_PERMISSIONS):
@@ -412,7 +364,6 @@ class GitHubApp(GitHubClient):
         return permissions
 
     async def _revoke_quietly(self, token: InstallationToken) -> None:
-        """Revoke a token made for a repo its pusher may not push to; GitHub failing leaves it to expire unused."""
         try:
             await self.revoke(token.token)
         except GitHubUnavailable as exc:
@@ -427,13 +378,6 @@ class GitHubApp(GitHubClient):
         workflows: bool = True,
         pull_requests: bool = True,
     ) -> AppTokens:
-        """A token for each installation that covers some of ``repos`` ((owner, repo) on github.com), naming those
-        repos alone, and only those ``pusher`` may push to (``push_refusal``), with ``permissions`` (GITHUB_PERMISSIONS
-        by default), and GITHUB_PULL_REQUEST_PERMISSIONS and GITHUB_WORKFLOW_PERMISSIONS as ``run_permissions`` says; the reason each repo left without one
-        has none.
-
-        It never raises for GitHub: a refusal is the reason of the repos it concerns, and GitHub failing or not
-        answering is the reason of that repo and of every one not asked yet, which are not asked."""
         wanted: dict[tuple[str, str], tuple[str, str]] = {}
         for owner, repo in repos:
             wanted.setdefault((owner.lower(), repo.lower()), (owner, repo))

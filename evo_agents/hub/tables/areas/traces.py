@@ -54,7 +54,6 @@ def _in(column: str, values: tuple[str, ...]) -> str:
 
 
 def trace_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
-    """(system_traces, system_spans, agent_ask_briefs), added to ``metadata``."""
     name = "system_traces"
     traces = Table(
         name,
@@ -90,14 +89,14 @@ def trace_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         ForeignKeyConstraint(
             ["card_message_id"], ["chat_messages.id"], ondelete="SET NULL", name=f"{name}_card_message_id_fkey"
         ),
-        ForeignKeyConstraint(["handled_by"], ["users.id"], ondelete="SET NULL", name=f"{name}_handled_by_fkey"),  # 0270
-        CheckConstraint(_in("outcome", OUTCOMES), name=f"{name}_outcome_check"),  # 0270
+        ForeignKeyConstraint(["handled_by"], ["users.id"], ondelete="SET NULL", name=f"{name}_handled_by_fkey"),
+        CheckConstraint(_in("outcome", OUTCOMES), name=f"{name}_outcome_check"),
         PrimaryKeyConstraint("id", name=f"{name}_pkey"),
     )
     Index(f"{name}_system_idx", traces.c.project_id, traces.c.system_slug, traces.c.id.desc())
     Index(f"{name}_chat_idx", traces.c.chat_id, traces.c.id.desc())
     for index, column in (("card_message_idx", traces.c.card_message_id), ("work_chat_idx", traces.c.work_chat_id)):
-        Index(f"{name}_{index}", column, postgresql_where=column.is_not(None))  # 0235
+        Index(f"{name}_{index}", column, postgresql_where=column.is_not(None))
     Index(  # 0237: the traces of a plan, which hold its runs while active
         f"{name}_plan_idx", traces.c.project_id, traces.c.plan_id, postgresql_where=traces.c.plan_id.is_not(None)
     )
@@ -157,6 +156,6 @@ def trace_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         ForeignKeyConstraint(["asked_by_run_id"], ["runs.id"], ondelete="SET NULL", name=f"{bname}_asked_by_fkey"),
         PrimaryKeyConstraint("run_id", name=f"{bname}_pkey"),
         CheckConstraint("jsonb_typeof(brief) = 'object'", name=f"{bname}_brief_check"),
-        CheckConstraint(_in("outcome", OUTCOMES), name=f"{bname}_outcome_check"),  # 0273
+        CheckConstraint(_in("outcome", OUTCOMES), name=f"{bname}_outcome_check"),
     )
     return traces, spans, briefs

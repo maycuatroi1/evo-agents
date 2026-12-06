@@ -34,8 +34,6 @@ log = logging.getLogger(__name__)
 
 
 def _named(project_id):
-    """Whether a part of a transcript of ``project_id`` (a value or the blob's column) names the blob of the row
-    being deleted."""
     t, p, b = tables.session_transcripts, tables.transcript_parts, tables.blobs
     return (
         select(p.c.transcript_id)
@@ -54,9 +52,6 @@ class Dropped:
 
 
 async def drop(conn: AsyncConnection, where) -> Dropped:
-    """Delete the content of the transcripts ``where`` selects that the hub still holds, keeping their rows marked
-    deleted, and the project's blobs of their parts that no other part of the project names, recorded for deletion
-    when nothing else refers to them (``blob_gc.forget``). Holding the blob lock exclusively."""
     t, p, b = tables.session_transcripts, tables.transcript_parts, tables.blobs
     doomed = (await conn.execute(select(t.c.id, t.c.project_id).where(where, t.c.deleted_at.is_(None)))).all()
     if not doomed:
@@ -93,7 +88,6 @@ async def drop(conn: AsyncConnection, where) -> Dropped:
 
 
 async def delete_objects(engine: AsyncEngine, store: BlobStore | None) -> None:
-    """Delete the objects recorded for deletion now; a later pass (hub.prune_kg_artifacts, hourly) does it otherwise."""
     if store is None:
         return
     try:
@@ -103,8 +97,6 @@ async def delete_objects(engine: AsyncEngine, store: BlobStore | None) -> None:
 
 
 async def prune_transcripts(engine: AsyncEngine, store: BlobStore | None, days: int) -> dict:
-    """Delete the content of the transcripts that got no part for ``days`` days, and the blobs of kind transcript a
-    project has held for longer than STALE_AFTER that no part of it names (a part that was never recorded)."""
     t, b = tables.session_transcripts, tables.blobs
     async with engine.begin() as conn:
         await blob_gc.lock_exclusive(conn)

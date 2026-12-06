@@ -421,8 +421,6 @@ def agent_member(profile: Profile, added_by: str | None, added_at: datetime) -> 
 
 
 def message_author(row, profiles: dict[int, Profile]) -> ChatAuthor:
-    """The author of message ``row`` (``chats.repository.views.message_select``), its agent's profile among
-    ``profiles``."""
     if row.author_profile_id is not None:
         return agent_author(profiles[row.author_profile_id])
     if row.author_login is not None:

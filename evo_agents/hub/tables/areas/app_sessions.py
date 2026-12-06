@@ -31,7 +31,6 @@ from evo_agents.hub.tables.columns import stamp
 
 
 def app_session_tables(metadata: MetaData) -> tuple[Table, Table]:
-    """(auth_apps, app_identities), added to ``metadata``."""
     apps = Table(
         "auth_apps",
         metadata,

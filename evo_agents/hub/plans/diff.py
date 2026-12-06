@@ -46,13 +46,10 @@ class TextDiff:
 
 
 def _start(first: int, count: int) -> int:
-    """Where a hunk starts in one text, as unified diff writes it: the line before it when it holds none there."""
     return first + 1 if count else first
 
 
 def diff_lines(old: list[str], new: list[str], context: int = DEFAULT_CONTEXT) -> TextDiff:
-    """The hunks that turn ``old`` into ``new`` (lists of lines without line breaks), with ``context`` unchanged
-    lines around each change; hunks closer than twice that are merged, as ``diff -u`` does."""
     if not 0 <= context <= MAX_CONTEXT:
         raise ValueError(f"context must be between 0 and {MAX_CONTEXT}")
     matcher = difflib.SequenceMatcher(None, old, new, autojunk=False)
@@ -77,5 +74,4 @@ def diff_lines(old: list[str], new: list[str], context: int = DEFAULT_CONTEXT) -
 
 
 def plan_diff(old: dict, new: dict, context: int = DEFAULT_CONTEXT) -> TextDiff:
-    """The line diff between two plan bodies, each written as its git copy."""
     return diff_lines(plan_text(old).splitlines(), plan_text(new).splitlines(), context)

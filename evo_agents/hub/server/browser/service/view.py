@@ -46,14 +46,11 @@ log = logging.getLogger(__name__)
 
 
 class End:
-    """One websocket of a run's channel, whose sends take turns."""
-
     def __init__(self, websocket: WebSocket):
         self.websocket = websocket
         self.lock = asyncio.Lock()
 
     async def send(self, data: bytes) -> bool:
-        """Send a frame; False when this end is gone."""
         async with self.lock:
             try:
                 await self.websocket.send_bytes(data)
@@ -67,8 +64,6 @@ class End:
 
 
 class Viewer(End):
-    """The dispatcher's websocket on the run's browser."""
-
     def __init__(self, websocket: WebSocket, user: Principal, *, project_id: int, target: str, login: bool):
         super().__init__(websocket)
         self.user = user
@@ -90,8 +85,6 @@ class Viewer(End):
 
 
 class Channel:
-    """One run's browser: its worker's end, once connected, and its viewer, while someone watches."""
-
     def __init__(self, run_id: int):
         self.run_id = run_id
         self.worker: End | None = None
@@ -110,8 +103,6 @@ class Channel:
 
 
 class BrowserViews:
-    """The browser channels of this api process, one per run."""
-
     def __init__(self):
         self._channels: dict[int, Channel] = {}
 
@@ -136,7 +127,6 @@ class BrowserViews:
 
 
 async def _record(viewer: Viewer, action: str, target: str) -> None:
-    """An audit row in the viewer's name, in a transaction of its own; the log keeps one the database lost."""
     try:
         async with viewer.websocket.app.state.engine.begin() as conn:
             await Auditor(conn, viewer.project_id, viewer.user).record(action, target)
@@ -145,7 +135,6 @@ async def _record(viewer: Viewer, action: str, target: str) -> None:
 
 
 async def _control(channel: Channel) -> None:
-    """Audit the viewer getting the browser to drive, or giving it back, when the mode the worker says changed."""
     viewer = channel.viewer
     if viewer is None or viewer.ended.is_set():
         return
@@ -158,8 +147,6 @@ async def _control(channel: Channel) -> None:
 
 
 async def end_view(views: BrowserViews, channel: Channel, viewer: Viewer, reason: str, how: str, *, code=1000) -> None:
-    """End a view once: tell the worker nobody watches, audit it and close the viewer's socket. A later call waits
-    until the first is done."""
     if viewer.ended.is_set():
         await viewer.closed.wait()
         return
@@ -186,11 +173,7 @@ async def end_view(views: BrowserViews, channel: Channel, viewer: Viewer, reason
     )
 
 
-# The viewer's end
-
-
 async def _hello(websocket: WebSocket) -> dict | None:
-    """The viewer's first message as a dict, or None when it left first."""
     try:
         message = await asyncio.wait_for(websocket.receive(), models.HELLO_SECONDS)
     except TimeoutError:
@@ -210,7 +193,6 @@ async def _hello(websocket: WebSocket) -> dict | None:
 
 
 async def _check_view(conn: AsyncConnection, websocket: WebSocket, user: Principal, project: str, run_id: int):
-    """The viewer of run ``run_id``, audited, when ``user`` may watch its browser; Refusal otherwise."""
     if not await repository.fresh(conn, user.token_id, SESSION_MAX_AGE):
         hours = int(SESSION_MAX_AGE.total_seconds() // 3600)
         raise Refusal(codes.CLOSE_FORBIDDEN, f"the web session is older than {hours} hours: sign in again")
@@ -232,7 +214,6 @@ async def _check_view(conn: AsyncConnection, websocket: WebSocket, user: Princip
 
 
 async def _open_viewer(websocket: WebSocket, project: str, run_id: int) -> Viewer | None:
-    """Check the viewer's request; Refusal when it may not watch, None when it left before its hello."""
     app = websocket.app
     config = app.state.config
     if config.web_login_missing():
@@ -260,8 +241,6 @@ async def _open_viewer(websocket: WebSocket, project: str, run_id: int) -> Viewe
 
 
 async def _join(views: BrowserViews, channel: Channel, viewer: Viewer) -> None:
-    """Make ``viewer`` the channel's, ending the one before; tell it whether the worker is there, and the worker that
-    someone watches."""
     before, channel.viewer = channel.viewer, viewer
     if before is not None:
         await end_view(
@@ -277,7 +256,6 @@ async def _join(views: BrowserViews, channel: Channel, viewer: Viewer) -> None:
 
 
 async def _from_viewer(views: BrowserViews, channel: Channel, viewer: Viewer) -> None:
-    """Relay the viewer's events and acks to the worker until the view ends."""
     websocket = viewer.websocket
     while not viewer.ended.is_set():
         try:
@@ -316,7 +294,6 @@ async def _from_viewer(views: BrowserViews, channel: Channel, viewer: Viewer) ->
 
 
 async def _watch(views: BrowserViews, channel: Channel, viewer: Viewer) -> None:
-    """End the view once it was idle for IDLE_SECONDS, or open for MAX_SECONDS."""
     loop = asyncio.get_running_loop()
     while not viewer.ended.is_set():
         now = loop.time()
@@ -337,7 +314,6 @@ async def _watch(views: BrowserViews, channel: Channel, viewer: Viewer) -> None:
 
 
 async def serve_viewer(websocket: WebSocket, project: str, run_id: int) -> None:
-    """Check the viewer's end of run ``run_id``'s browser, then relay it until the view ends."""
     await websocket.accept()
     try:
         viewer = await _open_viewer(websocket, project, run_id)
@@ -359,11 +335,7 @@ async def serve_viewer(websocket: WebSocket, project: str, run_id: int) -> None:
         await end_view(views, channel, viewer, "the viewer left", "viewer")
 
 
-# The worker's end
-
-
 async def _check_worker(websocket: WebSocket, run_id: int) -> int:
-    """The id of the worker whose request this is, when it holds run ``run_id`` and the run has a browser."""
     given = websocket.headers.get(PROTOCOL_HEADER)
     if given is None or given.strip() != PROTOCOL_VERSION:
         raise Refusal(
@@ -391,7 +363,6 @@ async def _check_worker(websocket: WebSocket, run_id: int) -> int:
 
 
 async def _attach(views: BrowserViews, channel: Channel, end: End, worker_id: int) -> None:
-    """Make ``end`` the channel's worker's end, closing the one before; tell a viewer it is there."""
     before = channel.worker
     channel.worker, channel.worker_id, channel.state, channel.mode = end, worker_id, None, frames.AGENT
     if before is not None:
@@ -402,7 +373,6 @@ async def _attach(views: BrowserViews, channel: Channel, end: End, worker_id: in
 
 
 async def _from_worker(views: BrowserViews, channel: Channel, end: End) -> int:
-    """Relay the worker's screen frames and states to the viewer until this end leaves; the code it closed with."""
     while channel.worker is end:
         try:
             message = await end.websocket.receive()
@@ -437,7 +407,6 @@ async def _from_worker(views: BrowserViews, channel: Channel, end: End) -> int:
 
 
 async def _detach(views: BrowserViews, channel: Channel, end: End, code: int) -> None:
-    """The worker's end left: a viewer waits for the next, unless the worker closed the browser (CLOSE_NORMAL)."""
     if channel.worker is end:
         channel.worker, channel.state, channel.mode = None, None, frames.AGENT
         viewer = channel.viewer
@@ -449,7 +418,6 @@ async def _detach(views: BrowserViews, channel: Channel, end: End, code: int) ->
 
 
 async def serve_worker(websocket: WebSocket, run_id: int) -> None:
-    """Check the worker's end of run ``run_id``'s browser, then relay it until it leaves."""
     await websocket.accept()
     try:
         worker_id = await _check_worker(websocket, run_id)

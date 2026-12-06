@@ -78,9 +78,6 @@ MISSED = "the hub was not firing jobs at this minute, and a later one is due or 
 
 @dataclass
 class Outcome:
-    """What a fire came to: ``started`` with its run, or ``busy``, ``missed`` or ``refused`` with why; ``pause`` the
-    reason the job pauses for, when it does."""
-
     outcome: str
     reason: str | None = None
     run_id: int | None = None
@@ -88,12 +85,10 @@ class Outcome:
 
 
 def _owner(job: cron_store.Job) -> Principal:
-    """The job's owner as the principal its runs are dispatched as: a machine credential of no token."""
     return Principal(job.owner_id, job.owner, False, None, MACHINE, "")  # type: ignore[arg-type]
 
 
 async def cron_pass(engine: AsyncEngine, *, now: datetime | None = None) -> dict:
-    """Fire the cron jobs due (the module's docstring); the count of each outcome, and of jobs paused."""
     now = (now or datetime.now(UTC)).astimezone(UTC)
     async with engine.connect() as conn:
         ids = await cron_store.live_ids(conn)
@@ -145,8 +140,6 @@ async def _job_pass(conn: AsyncConnection, job_id: int, now: datetime) -> list[s
 
 
 async def _due(conn: AsyncConnection, job: cron_store.Job, now: datetime) -> int:
-    """Record the minutes ``job`` was due at since its last fire of the schedule: the latest within CATCH_UP to fire,
-    the others missed; how many it recorded missed."""
     minute = now.replace(second=0, microsecond=0)
     last = await cron_store.last_scheduled(conn, job.id)
     since = max(at for at in (last, job.created_at, job.resumed_at, minute - LOOK_BACK) if at is not None)
@@ -164,7 +157,6 @@ async def _due(conn: AsyncConnection, job: cron_store.Job, now: datetime) -> int
 
 
 async def _owner_refusal(conn: AsyncConnection, job: cron_store.Job) -> str | None:
-    """Why the job's owner may no longer have it fire: not a writer of its project, or their seat ended."""
     role = await project_role(conn, job.owner_id, job.project_id)
     if not holds(role, "writer"):
         return f"its owner {job.owner} is no longer a writer of project {job.project}"
@@ -259,8 +251,6 @@ START = {"agent": _agent, "plan": _plan, "command": _command}
 
 
 async def _breaker(conn: AsyncConnection, job: cron_store.Job) -> str | None:
-    """Why ``job`` pauses: its latest BREAKER_FAILURES runs ended since its creation or resume failed, each of a cause
-    of the job's; None otherwise."""
     ended = [
         row
         for row in await store.ended_runs(conn, job.id, job.resumed_at or job.created_at)
@@ -276,7 +266,6 @@ async def _breaker(conn: AsyncConnection, job: cron_store.Job) -> str | None:
 
 
 async def _pause(conn: AsyncConnection, job: cron_store.Job, reason: str) -> None:
-    """Pause ``job`` as the hub, for ``reason``, and tell its owner."""
     await cron_store.pause(conn, job.id, None, reason)
     await NOTIFIER.notify(
         conn,

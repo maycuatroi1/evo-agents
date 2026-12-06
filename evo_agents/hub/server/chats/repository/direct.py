@@ -12,15 +12,12 @@ from evo_agents.hub.tables import core as tables
 
 
 async def found(conn: AsyncConnection, user_id: int, profile_id: int) -> int | None:
-    """The id of person ``user_id``'s direct chat with agent ``profile_id``, or None."""
     c = tables.chats
     query = select(c.c.id).where(c.c.direct_user_id == user_id, c.c.direct_profile_id == profile_id)
     return (await conn.execute(query)).scalar_one_or_none()
 
 
 async def insert_direct(conn: AsyncConnection, user_id: int, profile: Profile) -> int | None:
-    """Insert the direct chat of person ``user_id`` and agent ``profile``; its id, or None when another request made it
-    first."""
     c = tables.chats
     values = {"title": profile.name[: chats.MAX_TITLE_CHARS], "created_by": user_id, "kind": chats.DIRECT}
     statement = (
@@ -33,7 +30,6 @@ async def insert_direct(conn: AsyncConnection, user_id: int, profile: Profile) -
 
 
 async def direct_agent(conn: AsyncConnection, chat_id: int):
-    """The agent of direct or settle chat ``chat_id``: its row (id, handle)."""
     c, ap = tables.chats, tables.agent_profiles
     query = select(ap.c.id, ap.c.handle).join_from(c, ap, ap.c.id == c.c.direct_profile_id)
     return (await conn.execute(query.where(c.c.id == chat_id))).one()

@@ -84,22 +84,22 @@ def _chats(metadata: MetaData) -> tuple[Table, Table]:
         Column("created_by", BigInteger, nullable=False),
         stamp("created_at"),
         Column("event_seq", BigInteger, nullable=False, server_default="0"),
-        Column("kind", Text, nullable=False, server_default="group"),  # 0050
-        Column("direct_user_id", BigInteger),  # 0050
-        Column("direct_profile_id", BigInteger),  # 0050
-        Column("image_sha256", Text),  # 0051
-        Column("image_size", BigInteger),  # 0051
+        Column("kind", Text, nullable=False, server_default="group"),
+        Column("direct_user_id", BigInteger),
+        Column("direct_profile_id", BigInteger),
+        Column("image_sha256", Text),
+        Column("image_size", BigInteger),
         Column("label_override", JSONB),  # 0164: the level a project admin set, and the projects it lowers
         Column("opened_from_message_id", BigInteger),  # 0232: the direct chat's thread a group was opened from
         fkey("chats", "created_by", "users.id", ondelete="RESTRICT"),
         fkey("chats", "direct_user_id", "users.id", ondelete="RESTRICT"),
         fkey("chats", "direct_profile_id", "agent_profiles.id", ondelete="RESTRICT"),
-        fkey("chats", "opened_from_message_id", "chat_messages.id", ondelete="SET NULL", use_alter=True),  # 0232
+        fkey("chats", "opened_from_message_id", "chat_messages.id", ondelete="SET NULL", use_alter=True),
         PrimaryKeyConstraint("id", name="chats_pkey"),
         UniqueConstraint("direct_user_id", "direct_profile_id", name="chats_direct_key"),
     )
-    Index("chats_image_sha256_idx", chats.c.image_sha256, postgresql_where=chats.c.image_sha256.is_not(None))  # 0051
-    Index(  # 0232
+    Index("chats_image_sha256_idx", chats.c.image_sha256, postgresql_where=chats.c.image_sha256.is_not(None))
+    Index(
         "chats_opened_from_key",
         chats.c.opened_from_message_id,
         unique=True,
@@ -155,10 +155,10 @@ def _messages(metadata: MetaData) -> tuple[Table, Table]:
         fkey("chat_messages", "author_user_id", "users.id", ondelete="RESTRICT"),
         fkey("chat_messages", "author_profile_id", "agent_profiles.id", ondelete="RESTRICT"),
         fkey("chat_messages", "run_id", "runs.id", ondelete="SET NULL"),
-        fkey("chat_messages", "from_output_id", "run_outputs.id", ondelete="SET NULL", use_alter=True),  # 0213
-        fkey("chat_messages", "copied_from_id", "chat_messages.id", ondelete="SET NULL"),  # 0234
-        fkey("chat_messages", "repeats_id", "chat_messages.id", ondelete="SET NULL"),  # 0270
-        fkey("chat_messages", "turn_run_id", "runs.id", ondelete="SET NULL"),  # 0276
+        fkey("chat_messages", "from_output_id", "run_outputs.id", ondelete="SET NULL", use_alter=True),
+        fkey("chat_messages", "copied_from_id", "chat_messages.id", ondelete="SET NULL"),
+        fkey("chat_messages", "repeats_id", "chat_messages.id", ondelete="SET NULL"),
+        fkey("chat_messages", "turn_run_id", "runs.id", ondelete="SET NULL"),
         PrimaryKeyConstraint("id", name="chat_messages_pkey"),
         UniqueConstraint("chat_id", "seq", name="chat_messages_seq_key"),
     )
@@ -232,12 +232,10 @@ def _reactions(metadata: MetaData) -> tuple[Table, Table]:
 
 
 def _chat_runs(runs: Table) -> None:
-    """The columns of a chat run (0032) added to ``runs``: its chat, the message that started it and its hop; and the
-    audience the agent of any run was shown (0049)."""
     runs.append_column(Column("chat_id", BigInteger))
     runs.append_column(Column("chat_message_id", BigInteger))
     runs.append_column(Column("hop", SmallInteger))
-    runs.append_column(Column("seen_audience", ARRAY(Text), nullable=False, server_default="{}"))  # 0049
+    runs.append_column(Column("seen_audience", ARRAY(Text), nullable=False, server_default="{}"))
     runs.append_constraint(fkey("runs", "chat_id", "chats.id", ondelete="RESTRICT"))
     # chat_messages.run_id points back at runs: this key is made apart from the tables, so that they sort
     runs.append_constraint(fkey("runs", "chat_message_id", "chat_messages.id", ondelete="RESTRICT", use_alter=True))
@@ -245,16 +243,12 @@ def _chat_runs(runs: Table) -> None:
 
 
 def chat_tables(metadata: MetaData, runs: Table) -> tuple[Table, Table, Table, Table, Table, Table]:
-    """(chats, chat_members, chat_messages, chat_mentions, chat_reactions, chat_events), added to ``metadata``; the
-    columns of a chat run added to ``runs``."""
     found = (*_chats(metadata), *_messages(metadata), *_reactions(metadata))
     _chat_runs(runs)
     return found
 
 
 def share_table(metadata: MetaData) -> Table:
-    """chat_label_shares of revision 0229, added to ``metadata``: one row per chat, project and person it was shared
-    with."""
     return Table(
         "chat_label_shares",
         metadata,
@@ -272,7 +266,6 @@ def share_table(metadata: MetaData) -> Table:
 
 
 def bridge_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
-    """(chat_bridges, chat_bridge_codes, chat_bridge_messages) of revision 0165, added to ``metadata``."""
     bridges = Table(
         "chat_bridges",
         metadata,
@@ -288,7 +281,7 @@ def bridge_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         Column("unlinked_at", DateTime(timezone=True)),
         Column("unlinked_by", BigInteger),
         Column("unlinked_via", Text),  # web, cli, bot or admin
-        Column("paused_at", DateTime(timezone=True)),  # 0287
+        Column("paused_at", DateTime(timezone=True)),
         Column("paused_by", BigInteger),
         fkey("chat_bridges", "chat_id", "chats.id", ondelete="CASCADE"),
         fkey("chat_bridges", "linked_by", "users.id", ondelete="SET NULL"),

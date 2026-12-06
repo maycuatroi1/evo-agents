@@ -36,8 +36,6 @@ _JOINER = re.compile(r"[-/._]")
 
 @dataclass(frozen=True)
 class Words:
-    """A question read for comparing: the things it names and its other words."""
-
     names: frozenset[str]
     words: frozenset[str]
 
@@ -47,7 +45,6 @@ def _stem(word: str) -> str:
 
 
 def read(question: str) -> Words:
-    """``question`` read as ``Words``."""
     names: set[str] = set()
     words: set[str] = set()
     for word in _WORD.findall(question.casefold()):
@@ -64,7 +61,6 @@ def overlap(a: frozenset[str], b: frozenset[str]) -> float:
 
 
 def same_question(first: str, second: str) -> bool:
-    """Whether questions ``first`` and ``second`` ask the same thing, as the module says."""
     a, b = read(first), read(second)
     near = overlap(a.words, b.words)
     if a.names and b.names:

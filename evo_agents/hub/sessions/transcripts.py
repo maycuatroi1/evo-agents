@@ -93,13 +93,11 @@ CHUNK = 1 * MiB
 
 
 class Unreadable(Exception):
-    """A transcript this machine cannot read; ``str`` says why, never what it holds."""
+    pass
 
 
 @dataclass(frozen=True)
 class Found:
-    """One transcript file on this machine."""
-
     path: Path
     session_id: str
     file: str  # MAIN or subagents/...
@@ -120,9 +118,6 @@ class Found:
 
 @dataclass
 class Part:
-    """Lines ``first_line`` to ``first_line + lines - 1`` of a transcript, bytes ``start`` to ``end`` of its file,
-    redacted and gzipped into ``path``."""
-
     found: Found
     start: int
     end: int
@@ -137,7 +132,6 @@ class Part:
     cwd: str | None
 
     def wire(self, machine: str) -> dict:
-        """The part as POST .../transcripts/parts takes it."""
         return {
             "session_id": self.found.session_id,
             "file": self.found.file,
@@ -157,13 +151,10 @@ class Part:
 
 
 def chain(previous: str | None, sha256: str) -> str:
-    """The hash of a transcript after a part of hash ``sha256``: SHA-256 of the one before it (empty for none) and the
-    part's, both as hex."""
     return hashlib.sha256(((previous or "") + sha256).encode()).hexdigest()
 
 
 def enabled(env: Mapping[str, str] | None = None) -> bool:
-    """False when EVO_HUB_TRANSCRIPTS turns the upload off, and for the agent of a worker run."""
     env = os.environ if env is None else env
     if env.get(RUN_VARIABLE, "").strip():
         return False
@@ -174,11 +165,7 @@ def directory() -> Path:
     return hub_dir() / DIRECTORY
 
 
-# Finding transcripts
-
-
 def claude_roots(extra=(), env: Mapping[str, str] | None = None, home: Path | None = None) -> list[Path]:
-    """The Claude Code projects directories of this machine (see the module), those that exist, each once."""
     home = Path.home() if home is None else home
     found = [claude_projects(env)]
     with contextlib.suppress(OSError):
@@ -207,7 +194,6 @@ def _stat(path: Path):
 
 
 def _jsonl(directory: Path, depth: int = MAX_DEPTH) -> Iterator[Path]:
-    """The .jsonl files under ``directory``, ``depth`` levels down at most, symlinks left alone."""
     try:
         entries = sorted(os.scandir(directory), key=lambda entry: entry.name)
     except OSError:
@@ -231,7 +217,6 @@ def claude_session(path: Path, session_id: str, file: str, slug_name: str, since
 
 
 def claude_subagents(session_dir: Path, session_id: str, slug_name: str, since: float | None) -> Iterator[Found]:
-    """The subagents' transcripts of a Claude Code session, from its directory ``<slug>/<session id>``."""
     base = session_dir / "subagents"
     for path in _jsonl(base):
         file = "subagents/" + path.relative_to(base).as_posix()
@@ -241,7 +226,6 @@ def claude_subagents(session_dir: Path, session_id: str, slug_name: str, since: 
 
 
 def find_claude(root: Path, since: float | None = None) -> Iterator[Found]:
-    """The transcripts under one Claude Code projects directory changed at or after ``since`` (any when None)."""
     try:
         slugs = [entry for entry in os.scandir(root) if entry.is_dir(follow_symlinks=False)]
     except OSError:
@@ -264,7 +248,6 @@ def find_claude(root: Path, since: float | None = None) -> Iterator[Found]:
 
 
 def codex_meta(path: Path) -> tuple[str, str, str | None] | None:
-    """(session id, thread id, directory) of a Codex rollout, from its first line; None when it is not one."""
     with open_source(path) as stream:
         first = stream.readline(META_BYTES)
     try:
@@ -298,7 +281,6 @@ def codex_session(path: Path, since: float | None = None) -> Found | None:
 
 
 def find_codex(root: Path, since: float | None = None) -> Iterator[Found]:
-    """The rollouts under one Codex sessions directory changed at or after ``since``, a .jsonl before its .zst."""
     paths = sorted(path for path in root.rglob("rollout-*.jsonl*") if path.name.endswith((".jsonl", ".jsonl.zst")))
     for path in paths:
         found = codex_session(path, since)
@@ -307,8 +289,6 @@ def find_codex(root: Path, since: float | None = None) -> Iterator[Found]:
 
 
 def given(path: Path) -> list[Found]:
-    """The transcripts of the session whose transcript a hook named: a Codex rollout, or a Claude Code transcript with
-    its subagents'."""
     stat = _stat(path)
     if stat is None or not path.name.endswith((".jsonl", ".jsonl.zst")):
         return []
@@ -332,8 +312,6 @@ def given(path: Path) -> list[Found]:
 
 
 def find_all(since: float | None = None, extra_roots=()) -> list[Found]:
-    """Every transcript of this machine changed at or after ``since``, each (session, file) once: a Claude Code root
-    before another, a .jsonl before the .zst of the same thread."""
     found: dict[str, Found] = {}
     for root in claude_roots(extra_roots):
         for item in find_claude(root, since):
@@ -344,9 +322,6 @@ def find_all(since: float | None = None, extra_roots=()) -> list[Found]:
             if held is None or (held.compressed and not item.compressed):
                 found[item.key] = item
     return sorted(found.values(), key=lambda item: (item.mtime, item.key))
-
-
-# Reading
 
 
 def _zstd_module():
@@ -360,8 +335,6 @@ def _zstd_module():
 
 @contextlib.contextmanager
 def open_source(path: Path):
-    """The bytes of a transcript as a binary stream from its start: the file, or a .zst decompressed. Unreadable when
-    no zstd decoder is there."""
     if not path.name.endswith(".zst"):
         with open(path, "rb") as handle:
             yield handle
@@ -389,7 +362,6 @@ def open_source(path: Path):
 
 
 def _skip(stream, offset: int) -> int:
-    """Move ``stream`` ``offset`` bytes on; the bytes it moved."""
     with contextlib.suppress(OSError, ValueError, io.UnsupportedOperation):
         if stream.seekable():
             stream.seek(offset)
@@ -404,8 +376,6 @@ def _skip(stream, offset: int) -> int:
 
 
 def source_size(found: Found) -> int:
-    """The bytes of a transcript the hub can hold: those of its whole lines, up to its last line break, of the file or
-    of a .zst decompressed. A line still being written (or left so by a crash) does not count until it ends."""
     if not found.compressed:
         with open(found.path, "rb") as handle:
             end = handle.seek(0, os.SEEK_END)
@@ -428,8 +398,6 @@ def source_size(found: Found) -> int:
 
 
 def _line(stream) -> tuple[bytes | None, int, bool]:
-    """The next line of ``stream``: (its bytes, None for one over MAX_LINE_BYTES; its length; whether it ended with a
-    line break)."""
     raw = stream.readline(MAX_LINE_BYTES + 1)
     if raw.endswith(b"\n") or not raw:
         return raw, len(raw), bool(raw)
@@ -459,7 +427,6 @@ def _cwd_of(data) -> str | None:
 
 
 def clean_line(raw: bytes, values: list[str]) -> tuple[bytes, object]:
-    """One line of a transcript redacted (see the module), with its JSON value (None when it is not JSON)."""
     try:
         text, lossless = raw.decode("utf-8"), True
     except UnicodeDecodeError:
@@ -480,9 +447,6 @@ def clean_line(raw: bytes, values: list[str]) -> tuple[bytes, object]:
 def read_part(
     found: Found, start: int, first_line: int, values: list[str], into: Path | None = None, limit: int = PART_BYTES
 ) -> Part | None:
-    """The part of ``found`` from byte ``start`` (line ``first_line``): whole lines up to ``limit`` bytes, the first
-    whole however long, redacted and gzipped into a file under ``into`` (kept in memory with none). None when no whole
-    line follows ``start``. Raises OSError and Unreadable."""
     out = io.BytesIO()
     consumed, lines, first, last, cwd = 0, 0, None, None, None
     with open_source(found.path) as stream:
@@ -530,9 +494,6 @@ def read_part(
     )
 
 
-# What this machine keeps
-
-
 def _file(path: Path) -> JsonFile:
     return JsonFile(path, mode=FILE_MODE, dir_mode=0o700, newline=True, indent=1, sort_keys=True)
 
@@ -547,10 +508,6 @@ def _write_json(path: Path, data: dict) -> None:
 
 
 class State:
-    """``state.json``: per hub URL, per transcript (``<session>/<file>``) the file and how far into it the hub holds
-    it (``offset``, ``line``, the next line's number), with the file's size and mtime then; the Claude Code projects
-    directories hooks named; and when a sync last ran. Advisory: a file that cannot be read counts as empty."""
-
     def __init__(self, base: Path, hub_url: str):
         self.path = base / STATE_FILE
         self.hub_url = hub_url
@@ -584,7 +541,6 @@ class State:
         return entry if isinstance(entry, dict) else {}
 
     def unchanged(self, found: Found) -> bool:
-        """Whether the hub held the whole file the last time this machine looked, and the file is as it was then."""
         entry = self.get(found)
         return bool(entry.get("complete")) and (entry.get("size"), entry.get("mtime")) == (found.size, found.mtime)
 
@@ -597,9 +553,6 @@ class State:
 
 
 class Queue:
-    """``queue.json``: the sessions the Stop and SessionEnd hooks named, with their transcript, until a sync took them.
-    A hook adds under ``queue.lock``, waiting QUEUE_WAIT seconds at most; a sync drops what it handled."""
-
     def __init__(self, base: Path):
         self.base = base
         self.path = base / QUEUE_FILE
@@ -624,7 +577,6 @@ class Queue:
             _write_json(self.path, {"version": STATE_VERSION, "sessions": dict(newest)})
 
     def drop(self, taken: Mapping[str, dict]) -> None:
-        """Drop the entries of ``taken`` that no hook named again since they were taken."""
         with self._locked(wait=10.0):
             sessions = self.entries()
             for key, entry in taken.items():
@@ -634,7 +586,6 @@ class Queue:
 
 
 def log_line(base: Path, text: str) -> None:
-    """Append one line to ``sync.log``, which keeps its newer half once past MAX_LOG_BYTES."""
     with contextlib.suppress(OSError):
         base.mkdir(mode=0o700, parents=True, exist_ok=True)
         path = base / LOG_FILE
@@ -646,12 +597,8 @@ def log_line(base: Path, text: str) -> None:
             write_atomic(path, kept[kept.find(b"\n") + 1 :], FILE_MODE)
 
 
-# The hooks' side
-
-
 @contextlib.contextmanager
 def sync_lock(base: Path, wait: float = 0.0):
-    """Hold this machine's sync lock; yields False when another sync held it for ``wait`` seconds."""
     with FileLock(base / LOCK_FILE, mode=FILE_MODE).held(wait, 0.2) as held:
         yield held
 
@@ -662,8 +609,6 @@ def sync_running(base: Path) -> bool:
 
 
 def spawn_sync(base: Path, wait: int = SETTLE) -> bool:
-    """Start ``evo-agents hub sessions sync`` in the background, detached from the hook and from its output, unless a
-    sync of this machine runs already (it takes the queue again before it ends); whether one was started."""
     if sync_running(base):
         return False
     command = [sys.executable, "-m", "evo_agents", "hub", "sessions", "sync", "--wait", str(wait)]
@@ -691,9 +636,6 @@ def _signed_in() -> bool:
 
 
 def on_turn(payload: dict, *, ended: bool = False, now: float | None = None) -> None:
-    """What Stop (and, with ``ended``, SessionEnd) does for the session's transcript: queue it and start a sync in the
-    background. Sends nothing itself and takes a few milliseconds; nothing when not signed in, turned off, in a worker
-    run, or without a session id and an absolute transcript path."""
     session_id, transcript = payload.get("session_id"), payload.get("transcript_path")
     if not isinstance(session_id, str) or not SESSION_ID.fullmatch(session_id):
         return
@@ -707,8 +649,6 @@ def on_turn(payload: dict, *, ended: bool = False, now: float | None = None) -> 
 
 
 def on_session_start(now: float | None = None) -> None:
-    """SessionStart's share: a sync in the background when sessions wait in the queue, or the last sync of this
-    machine was SWEEP_EVERY ago or more. A machine that never synced waits for its first Stop, and writes nothing."""
     if not enabled():
         return
     try:

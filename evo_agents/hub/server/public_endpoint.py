@@ -31,11 +31,10 @@ Resolver = Callable[[str, int], Awaitable[list[str]]]
 
 
 class EndpointRefused(ValueError):
-    """A base URL the hub does not store or call; the message says why, without the URL's path."""
+    pass
 
 
 def base_url(text: str) -> str:
-    """``text`` as https://host[:port][/path], host in lower case, no trailing slash; EndpointRefused otherwise."""
     text = text.strip()
     if len(text) > MAX_BASE_URL_CHARS:
         raise EndpointRefused(f"base_url is at most {MAX_BASE_URL_CHARS} characters")
@@ -65,7 +64,6 @@ def base_url(text: str) -> str:
 
 
 def host_refusal(host: str) -> str | None:
-    """Why the hub does not call ``host`` by its name or literal address, or None; its addresses are checked apart."""
     try:
         return address_refusal(ipaddress.ip_address(host), host)
     except ValueError:
@@ -81,7 +79,6 @@ def host_refusal(host: str) -> str | None:
 
 
 def address_refusal(address: ipaddress.IPv4Address | ipaddress.IPv6Address, host: str) -> str | None:
-    """Why the hub does not call ``address`` (an address of ``host``), or None for a public one."""
     if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
         address = address.ipv4_mapped
     if address.is_global and not address.is_multicast and address not in CGNAT:
@@ -100,14 +97,11 @@ def address_refusal(address: ipaddress.IPv4Address | ipaddress.IPv6Address, host
 
 
 async def system_resolver(host: str, port: int) -> list[str]:
-    """The addresses of ``host``, as the hub's resolver answers now."""
     infos = await asyncio.get_running_loop().getaddrinfo(host, port, type=socket.SOCK_STREAM)
     return list(dict.fromkeys(str(info[4][0]) for info in infos))
 
 
 async def public_addresses(url: str, resolver: Resolver | None = None) -> list[str]:
-    """The addresses of the host of ``url`` (a ``base_url``), every one public; EndpointRefused when the host does not
-    resolve or one of its addresses is not public."""
     parts = urlsplit(url)
     host = (parts.hostname or "").lower()
     try:

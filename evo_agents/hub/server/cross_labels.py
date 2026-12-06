@@ -24,8 +24,6 @@ from evo_agents.schema.policy import TOP_AUDIENCE, Label
 
 
 def _cleared(source: list[str], target: list[str], cap: int) -> int:
-    """The highest index of ``source`` up to which every name is on ``target`` at or below index ``cap``; -1 when
-    the lowest is not."""
     top = -1
     for name in source:
         if name not in target or target.index(name) > cap:
@@ -36,8 +34,6 @@ def _cleared(source: list[str], target: list[str], cap: int) -> int:
 
 @dataclass(frozen=True)
 class Gate:
-    """What the hub sink of ``target``, the run's project, lets in of ``source``, the project read."""
-
     target: ProjectRules
     source: ProjectRules
     ceiling: Label | None  # on the source's ladder; None when nothing passes
@@ -48,14 +44,12 @@ class Gate:
         return self.target.hub_sink.sink if self.target.hub_sink is not None else "-"
 
     def _cap(self) -> str:
-        """What the target's hub sink clears, by names."""
         clearance = self.target.hub_sink
         assert clearance is not None
         level = self.target.levels[clearance.level]
         return f"{level}/{self.target.locations[clearance.location]}"
 
     def why(self, label) -> str | None:
-        """Why an item of the source labelled ``label`` (by names, as stored) does not pass; None when it does."""
         if self.ceiling is None:
             return self.closed
         found = self.source.stored(label)
@@ -78,7 +72,6 @@ class Gate:
 
 
 def gate(target: ProjectRules, source: ProjectRules) -> Gate:
-    """The check of what ``target``'s hub sink lets in of ``source`` (see the module)."""
     clearance = target.hub_sink
     if clearance is None or target.ceiling(target.levels[-1], clearance.sink) is None:
         why = f"project {target.name} declares no usable hub sink, so nothing of another project may enter its runs"
@@ -97,7 +90,6 @@ def gate(target: ProjectRules, source: ProjectRules) -> Gate:
 
 
 def withheld(reasons: Iterable[str]) -> str:
-    """One line on the items left out and why, as the agent is told: empty when none was."""
     counted = Counter(reasons)
     total = sum(counted.values())
     if not total:

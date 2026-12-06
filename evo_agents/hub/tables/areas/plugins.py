@@ -86,14 +86,11 @@ from evo_agents.hub.tables.areas.srs import SrsTables, srs_tables
 from evo_agents.hub.tables.areas.tasks import TasksTables, tasks_tables
 from evo_agents.hub.tables.columns import fkey, stamp
 
-BACKEND_STATES = ("placing", "starting", "running", "backoff")  # plugin_backends.state (0036)
-ISOLATIONS = ("uid", "process")  # plugin_backends.isolation (0036), as evo_agents.plugins.environment names them
+BACKEND_STATES = ("placing", "starting", "running", "backoff")  # plugin_backends.state
+ISOLATIONS = ("uid", "process")  # plugin_backends.isolation, as evo_agents.plugins.environment names them
 
 
 def plugin_tables(metadata: MetaData, runs: Table) -> tuple[Table, Table, Table, Table, Table]:
-    """(plugins, plugin_versions, project_plugins, plugin_configs, run_plugins), added to ``metadata``; the column of
-    a run's own layer and its environment added to ``runs``, and the plugins a worker takes the runtimes and
-    environments of to ``workers``."""
     plugins = Table(
         "plugins",
         metadata,
@@ -106,8 +103,8 @@ def plugin_tables(metadata: MetaData, runs: Table) -> tuple[Table, Table, Table,
         Column("disabled_reason", Text),
         Column("disabled_at", DateTime(timezone=True)),
         stamp("created_at"),
-        Column("builtin", Boolean, nullable=False, server_default=false()),  # a feature of the hub (0147)
-        Column("project_id", BigInteger),  # the one project it is installed for, null for the hub's (0170)
+        Column("builtin", Boolean, nullable=False, server_default=false()),  # a feature of the hub
+        Column("project_id", BigInteger),  # the one project it is installed for, null for the hub's
         ForeignKeyConstraint(["installed_by"], ["users.id"], ondelete="RESTRICT", name="plugins_installed_by_fkey"),
         ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="RESTRICT", name="plugins_project_id_fkey"),
         ForeignKeyConstraint(
@@ -134,7 +131,7 @@ def plugin_tables(metadata: MetaData, runs: Table) -> tuple[Table, Table, Table,
         Column("signature", JSONB, nullable=False),
         Column("signature_kind", Text, nullable=False),
         Column("signed_by", Text, nullable=False),
-        Column("published_by", BigInteger),  # NULL for a core plugin of the hub's image (0038)
+        Column("published_by", BigInteger),  # NULL for a core plugin of the hub's image
         stamp("published_at"),
         ForeignKeyConstraint(["plugin_id"], ["plugins.id"], ondelete="CASCADE", name="plugin_versions_plugin_id_fkey"),
         ForeignKeyConstraint(
@@ -194,9 +191,9 @@ def _project_tables(metadata: MetaData, runs: Table) -> tuple[Table, Table, Tabl
         ),
     )
     runs.append_column(Column("plugin_config", JSONB))
-    # the plugins whose runtimes and environments a worker takes, as its owner set them (0039)
+    # the plugins whose runtimes and environments a worker takes, as its owner set them
     metadata.tables["workers"].append_column(Column("plugins", ARRAY(Text), nullable=False, server_default="{}"))
-    runs.append_column(Column("environment", Text))  # the environment of a plugin the claim picked; NULL: host (0040)
+    runs.append_column(Column("environment", Text))  # the environment of a plugin the claim picked; NULL: host
     run_plugins = Table(
         "run_plugins",
         metadata,
@@ -218,7 +215,6 @@ def _project_tables(metadata: MetaData, runs: Table) -> tuple[Table, Table, Tabl
 
 
 def cron_table(metadata: MetaData) -> Table:
-    """plugin_cron, added to ``metadata``: at most one row, id 1."""
     return Table(
         "plugin_cron",
         metadata,
@@ -229,8 +225,6 @@ def cron_table(metadata: MetaData) -> Table:
 
 
 def retired_table(metadata: MetaData) -> Table:
-    """retired_project_plugins (0147): the rows of project_plugins of canvas, srs and tasks as they were when those
-    became features of the hub, kept so that going back below 0147 puts them back as they were."""
     return Table(
         "retired_project_plugins",
         metadata,
@@ -252,7 +246,6 @@ def retired_table(metadata: MetaData) -> Table:
 
 
 def backend_tables(metadata: MetaData, runs: Table) -> tuple[Table, Table, Table, Table]:
-    """(plugin_tokens, plugin_backends, plugin_deliveries, project_agent_types), added to ``metadata``."""
     plugin_tokens = Table(
         "plugin_tokens",
         metadata,
@@ -297,12 +290,12 @@ def _deliveries(metadata: MetaData) -> Table:
         Column("payload", JSONB, nullable=False),
         Column("state", Text, nullable=False, server_default="pending"),
         Column("attempts", SmallInteger, nullable=False, server_default="0"),
-        Column("put_off", SmallInteger, nullable=False, server_default="0"),  # tries the plugin put off (0230)
+        Column("put_off", SmallInteger, nullable=False, server_default="0"),  # tries the plugin put off
         stamp("next_at"),
         Column("last_error", Text),
         stamp("created_at"),
         Column("delivered_at", DateTime(timezone=True)),
-        Column("published_at", DateTime(timezone=True)),  # when the event bus last carried it (0231)
+        Column("published_at", DateTime(timezone=True)),  # when the event bus last carried it
         fkey("plugin_deliveries", "plugin_id", "plugins.id", "CASCADE"),
         fkey("plugin_deliveries", "project_id", "projects.id", "CASCADE"),
         PrimaryKeyConstraint("id", name="plugin_deliveries_pkey"),
@@ -329,7 +322,7 @@ def _agent_types(metadata: MetaData, runs: Table) -> Table:
         Column("profile_id", BigInteger, nullable=False),
         Column("run_as", BigInteger, nullable=False),
         Column("daily_usd", Double, nullable=False),
-        Column("min_run_usd", Double),  # the least cap of one run, NULL for the hub's default (0260)
+        Column("min_run_usd", Double),  # the least cap of one run, NULL for the hub's default
         Column("enabled_by", BigInteger, nullable=False),
         stamp("enabled_at"),
         Column("disabled_at", DateTime(timezone=True)),
@@ -342,8 +335,8 @@ def _agent_types(metadata: MetaData, runs: Table) -> Table:
         UniqueConstraint("project_id", "plugin_id", "name", name="project_agent_types_name_key"),
         Index("project_agent_types_plugin_idx", "plugin_id", "project_id"),
     )
-    runs.append_column(Column("agent_type_id", BigInteger))  # the agent type of a task run (0042)
-    runs.append_column(Column("pulls", JSONB))  # the draft pull requests of a task run's branch (0042)
+    runs.append_column(Column("agent_type_id", BigInteger))  # the agent type of a task run
+    runs.append_column(Column("pulls", JSONB))  # the draft pull requests of a task run's branch
     runs.append_constraint(fkey("runs", "agent_type_id", "project_agent_types.id", "RESTRICT"))
     typed = runs.c.agent_type_id.is_not(None)
     Index("runs_agent_type_idx", runs.c.agent_type_id, runs.c.queued_at, postgresql_where=typed)
@@ -351,7 +344,6 @@ def _agent_types(metadata: MetaData, runs: Table) -> Table:
 
 
 def question_table(metadata: MetaData) -> Table:
-    """agent_questions (0100): the questions of core plugins to their agent types."""
     return Table(
         "agent_questions",
         metadata,
@@ -379,7 +371,4 @@ def question_table(metadata: MetaData) -> Table:
 
 
 def core_plugin_tables(metadata: MetaData) -> tuple[SrsTables, TasksTables, CanvasTables, Table]:
-    """The tables of the core plugins srs, tasks and canvas, and agent_questions, the questions core plugins ask their
-    agent types (``question_table``), added to ``metadata`` (tasks links to srs_items and runs; canvas names runs and
-    chat_messages)."""
     return srs_tables(metadata), tasks_tables(metadata), canvas_tables(metadata), question_table(metadata)

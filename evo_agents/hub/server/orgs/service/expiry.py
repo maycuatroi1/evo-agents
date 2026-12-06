@@ -33,7 +33,6 @@ BY_WRITE = "org-seat-end"  # those of a write of the chart that ended a person's
 
 
 async def _leased_runs(conn: AsyncConnection, user_ids: list[int]) -> list[int]:
-    """The runs dispatched by ``user_ids``, on any project, that still hold a lease not given back."""
     if not user_ids:
         return []
     cl, r = tables.credential_leases, tables.runs
@@ -50,8 +49,6 @@ async def _leased_runs(conn: AsyncConnection, user_ids: list[int]) -> list[int]:
 async def take_back(
     conn: AsyncConnection, chart: org.Chart, *, actor_id: int | None, token_id: int | None, by: str
 ) -> list[int]:
-    """Give back, in the caller's transaction, every lease still out of the runs dispatched by the people whose primary
-    seat ended in ``chart``; the runs, whose GitHub tokens ``revoke_taken`` revokes once the transaction commits."""
     run_ids = await _leased_runs(conn, org.out_of_office(chart, await today(conn)))
     for run_id in run_ids:
         await lease_ending.end_leases(conn, run_id=run_id, actor_id=actor_id, token_id=token_id, by=by)
@@ -59,12 +56,10 @@ async def take_back(
 
 
 async def take_back_now(conn: AsyncConnection, *, actor_id: int | None, token_id: int | None, by: str) -> list[int]:
-    """``take_back`` on the chart as the caller's transaction holds it now."""
     return await take_back(conn, await load(conn), actor_id=actor_id, token_id=token_id, by=by)
 
 
 async def revoke_taken(engine: AsyncEngine, sealer, app, run_ids: list[int]) -> None:
-    """Revoke at GitHub the tokens of the leases ``take_back`` gave back; GitHub failing leaves them to the reaper."""
     for run_id in run_ids:
         await lease_ending.revoke_tokens(engine, sealer, app, run_id=run_id)
 
@@ -84,8 +79,6 @@ async def _end(conn: AsyncConnection, chart: org.Chart, seat: org.Seat, day) -> 
 
 
 async def expire_seats(engine: AsyncEngine, sealer=None, app=None) -> dict:
-    """End every live seat past its end date or that of a cohort holding it, and take back the leases of the people
-    whose primary seat ended; how many seats ended and how many runs gave leases back."""
     async with engine.begin() as conn:
         await lock(conn)
         chart, day = await load(conn), await today(conn)

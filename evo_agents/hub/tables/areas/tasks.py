@@ -71,8 +71,6 @@ MAX_COMMENT_CHARS = 20_000
 
 @dataclass(frozen=True)
 class TasksTables:
-    """The tables of the core plugin tasks, by what each holds."""
-
     sprints: Table
     items: Table
     people: Table
@@ -267,8 +265,6 @@ def _blockers(metadata: MetaData) -> Table:
 
 
 def tasks_tables(metadata: MetaData) -> TasksTables:
-    """The tables of the core plugin tasks, added to ``metadata`` (which holds projects, users, runs and the tables of
-    the plugin srs already)."""
     return TasksTables(
         sprints=_sprints(metadata),
         items=_items(metadata),

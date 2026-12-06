@@ -13,7 +13,6 @@ from evo_agents.hub.tables import core as tables
 
 
 def layer_clause(place: Place):
-    """The rows of the layer at ``place``."""
     c = tables.plugin_configs.c
     return and_(
         c.plugin_id == place.plugin_id,
@@ -41,17 +40,14 @@ def versions_query(place: Place):
 
 
 async def current(conn: AsyncConnection, place: Place):
-    """The current version of the layer at ``place`` (version, values, secrets, ...); None when never written."""
     return (await conn.execute(versions_query(place).limit(1))).first()
 
 
 async def versions(conn: AsyncConnection, place: Place) -> list:
-    """Every version of the layer, the newest first."""
     return list(await conn.execute(versions_query(place)))
 
 
 async def version_of(conn: AsyncConnection, place: Place, version: int):
-    """Version ``version`` of the layer, or None."""
     query = versions_query(place).where(tables.plugin_configs.c.version == version)
     return (await conn.execute(query)).first()
 
@@ -74,8 +70,6 @@ async def insert_version(
 
 
 async def stack_rows(conn: AsyncConnection, plugin_ids: list[int], project_id: int, profile_id: int | None) -> list:
-    """The current version of each stored layer of ``plugin_ids`` that a run of the project under agent profile
-    ``profile_id`` gets."""
     c = tables.plugin_configs.c
     scope = or_(
         c.layer == "instance",
@@ -92,8 +86,6 @@ async def stack_rows(conn: AsyncConnection, plugin_ids: list[int], project_id: i
 
 
 async def secret_rows(conn: AsyncConnection, plugin_id: int, project_id: int | None) -> list:
-    """The current version of the instance layer of plugin ``plugin_id``, and of the project's layer when
-    ``project_id`` is given: their secrets."""
     c = tables.plugin_configs.c
     scope = c.layer == "instance"
     if project_id:
@@ -113,7 +105,6 @@ async def run_layer_of(conn: AsyncConnection, run_id: int) -> dict | None:
 
 
 async def run_row(conn: AsyncConnection, run_id: int):
-    """The project, agent profile and own layer of run ``run_id``."""
     r = tables.runs
     return (await conn.execute(select(r.c.project_id, r.c.profile_id, r.c.plugin_config).where(r.c.id == run_id))).one()
 

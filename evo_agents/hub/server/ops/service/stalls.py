@@ -41,8 +41,6 @@ MAX_PLANS = 100  # plans one pass writes plan.stalled for, or tells plan_idle of
 
 
 async def check(conn: AsyncConnection, project_id: int) -> dict[str, int]:
-    """Write ``plan.stalled`` for each stalled plan of the project and ``run.queued_long`` for each chat run queued
-    too long, in the caller's transaction, when its default system turns ops on; how many of each."""
     found = {"stalled": 0, "queued_long": 0}
     config = await ops_queue.ops_config(conn, project_id)
     if not config.enabled:
@@ -59,7 +57,6 @@ async def check(conn: AsyncConnection, project_id: int) -> dict[str, int]:
 
 
 def _trace_runs(project_id: int, plan_id: str):
-    """The ids of the runs of the traces of plan ``plan_id``."""
     t, s = tables.system_traces, tables.system_spans
     return (
         select(s.c.run_id)
@@ -69,8 +66,6 @@ def _trace_runs(project_id: int, plan_id: str):
 
 
 def _candidates(project_id: int, cutoff):
-    """The query of the project's active plans that a system ran, none of whose runs is active, and that neither a
-    revision nor a trace moved since ``cutoff``: plan_id, revision, body."""
     p, t, s, r, c = tables.plans, tables.system_traces, tables.system_spans, tables.runs, tables.curator_changes
     traced = and_(t.c.project_id == project_id, t.c.plan_id == p.c.plan_id)
     active = r.c.state.in_(runs.ACTIVE_STATES)
@@ -93,9 +88,6 @@ def _candidates(project_id: int, cutoff):
 
 
 def idle_candidates(project_id: int, cutoff):
-    """The query of the project's active plans that no plan run, step run or trace ever took, that the Curator did not
-    make, and with no revision since ``cutoff``: plan_id, revision, body, updated_by. Whether one has a ready step is
-    the caller's to read (``ready_steps``)."""
     p, t, r, c = tables.plans, tables.system_traces, tables.runs, tables.curator_changes
     return select(p.c.plan_id, p.c.revision, p.c.body, p.c.updated_by).where(
         p.c.project_id == project_id,
@@ -108,12 +100,10 @@ def idle_candidates(project_id: int, cutoff):
 
 
 def ready_steps(body) -> list[str]:
-    """The keys of the ready steps of a plan's ``body`` (``runs.steps_to_go``)."""
     return runs.steps_to_go(body if isinstance(body, dict) else {})
 
 
 async def _newest_run(conn: AsyncConnection, project_id: int, plan_id: str) -> int | None:
-    """The newest run of plan ``plan_id``: a plan run or step run of it, or a run of one of its traces."""
     r = tables.runs
     own = and_(r.c.project_id == project_id, r.c.plan_id == plan_id, r.c.kind.in_(OWN_KINDS))
     query = select(func.max(r.c.id)).where(or_(own, r.c.id.in_(_trace_runs(project_id, plan_id))))
@@ -121,8 +111,6 @@ async def _newest_run(conn: AsyncConnection, project_id: int, plan_id: str) -> i
 
 
 async def _stalled(conn: AsyncConnection, project_id: int, candidates) -> int:
-    """Write ``plan.stalled`` for each plan of query ``candidates`` with a ready step, once a revision and newest run,
-    at most MAX_PLANS of them; how many."""
     e = tables.hub_events
     written = 0
     for row in (await conn.execute(candidates.order_by(tables.plans.c.plan_id))).all():

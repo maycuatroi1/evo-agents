@@ -52,8 +52,6 @@ log = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class Result:
-    """A row of srs_acceptance_results, with the number of its version and the login of its recorder."""
-
     id: int
     item_id: int
     criterion: str
@@ -71,8 +69,6 @@ class Result:
 
 @dataclass(frozen=True)
 class Checked:
-    """A criterion of a use case in a version, its state and its result (None when unchecked)."""
-
     criterion: Criterion
     state: str
     result: Result | None
@@ -80,8 +76,6 @@ class Checked:
 
 @dataclass(frozen=True)
 class UseCaseCriteria:
-    """The criteria of a use case in a version, each checked, and its results that are history, newest first."""
-
     key: str
     code: str | None
     title: str
@@ -91,8 +85,6 @@ class UseCaseCriteria:
 
 
 def judge(found: Sequence[Criterion], results: Sequence[Result]) -> tuple[list[Checked], list[Result]]:
-    """Each of the criteria ``found`` with the newest of ``results`` (oldest first) of its words, and the results
-    that are no criterion's now, newest first."""
     newest = {result.digest: result for result in results}
     checked, current = [], set()
     for criterion in found:
@@ -108,8 +100,6 @@ def judge(found: Sequence[Criterion], results: Sequence[Result]) -> tuple[list[C
 async def use_cases(
     conn: AsyncConnection, snap: Snapshot, indexes: Sequence[int] | None = None
 ) -> list[UseCaseCriteria]:
-    """The criteria of the use cases of version ``snap`` (those at ``indexes`` of its items, else every one), in
-    document order, each with its results."""
     items = snap.doc.items
     chosen = [at for at in (indexes if indexes is not None else range(len(items))) if items[at].kind == USE_CASE]
     ids = {items[at].key: snap.ids[items[at].key] for at in chosen if items[at].key in snap.ids}
@@ -124,9 +114,6 @@ async def use_cases(
         checked, history = judge(criteria(item.fields), by_item.get(ids[item.key], []))
         found.append(UseCaseCriteria(item.key, item.code, item.title, ids[item.key], checked, history))
     return found
-
-
-# The API's models
 
 
 def result_model(result: Result) -> SrsAcceptanceResult:
@@ -155,11 +142,7 @@ def acceptance_model(slug: str, number: int, case: UseCaseCriteria) -> SrsUseCas
     )
 
 
-# Reading
-
-
 async def _use_case(snap: Snapshot, slug: str, ref: str) -> int:
-    """The index of the use case ``ref`` names in version ``snap``; 404 for no item, 422 for an item no use case."""
     where = f"version {snap.version.number} of {slug}"
     at = snap.doc.item_index(ref, where)
     item = snap.doc.items[at]
@@ -177,7 +160,6 @@ async def list_acceptance(
     version: int | None,
     sink: str | None,
 ) -> list[SrsUseCaseAcceptance]:
-    """The criteria of every use case of a version of ``slug`` (the latest unless asked), or of use case ``ref``."""
     access = await project_access(conn, user, project)
     doc = await store.document(conn, access, slug, sink)
     snap = await store.snapshot(conn, await store.version(conn, doc, version))
@@ -192,11 +174,7 @@ async def show_acceptance(
     return (await list_acceptance(conn, user, project, slug, ref, version, sink))[0]
 
 
-# Writing
-
-
 async def _evidence(conn: AsyncConnection, access: ProjectAccess, user_id: int, given: Sequence[SrsEvidenceIn]):
-    """The pieces of evidence ``given`` as a result keeps them; 422 naming the first that is none."""
     if not given:
         raise SrsError(422, "a result of a criterion needs at least one piece of evidence: a URL, a file or an output")
     kept = []
@@ -225,8 +203,6 @@ async def _evidence(conn: AsyncConnection, access: ProjectAccess, user_id: int, 
 
 @dataclass(frozen=True)
 class Entry:
-    """What a new result says: its outcome, evidence (as kept), environment and note."""
-
     outcome: str
     evidence: list
     environment: str | None = None
@@ -243,9 +219,6 @@ async def keep(
     user_id: int,
     run_id: int | None,
 ) -> int:
-    """Keep ``entry`` as the result of criterion ``criterion_id`` of the use case at ``at`` of version ``snap``, as
-    member ``user_id`` (and the agent of run ``run_id``); the new row's id. 404 when the use case has no such
-    criterion in that version, 422 for a passed or failed result without evidence."""
     item = snap.doc.items[at]
     found = criteria(item.fields)
     criterion = next((one for one in found if one.id == criterion_id), None)
@@ -281,8 +254,6 @@ async def _write(
     sink: str | None,
     entry,
 ) -> SrsUseCaseAcceptance:
-    """Keep what ``entry(access)`` makes for criterion ``target`` (slug, use case, criterion) of ``version`` (the
-    latest unless asked), as a writer; the use case's criteria after."""
     slug, ref, criterion_id = target
     access = await project_access(conn, user, project)
     reviews.writer(access, "recording a result of an acceptance criterion")
@@ -342,13 +313,7 @@ async def waive(
     return await _write(conn, user, project, target, body.version, sink, entry)
 
 
-# The proofs of a step (plan delivered-means-verified, criterion a4)
-
-
 async def _located(conn: AsyncConnection, project_id: int, use_case: str, held: dict):
-    """(document, version, index) of use case ``use_case`` (``UC ORD-1``) in the approved version of a document of
-    the project, else its latest, the first document by slug that has it; None when none does. ``held`` keeps the
-    versions read, by document."""
     for doc in await store.kg_documents(conn, project_id):
         if doc.id not in held:
             number = doc.approved_version or doc.latest_version
@@ -364,7 +329,6 @@ async def _located(conn: AsyncConnection, project_id: int, use_case: str, held: 
 
 
 async def _proof_evidence(conn: AsyncConnection, project_id: int, run_id: int, proof) -> list:
-    """The evidence a proof of kind output or url is, as a result keeps it; empty for an output the run never sent."""
     if proof.get("kind") == "url":
         return [{"kind": "url", "ref": proof["locator"]}]
     output_id = proof.get("output_id")
@@ -379,9 +343,6 @@ async def _proof_evidence(conn: AsyncConnection, project_id: int, run_id: int, p
 async def record_proofs(
     conn: AsyncConnection, project_id: int, run_id: int, recorder_id: int, found: Sequence[tuple], note: str
 ) -> list[str]:
-    """Record as passed each criterion of a use case of ``found`` (``proofs.use_case_results``: use case, criterion,
-    proof), its proof's output or URL as the evidence and its environment, as member ``recorder_id`` and the agent of
-    run ``run_id``; what was not recorded and why, one line each."""
     held: dict = {}
     left = []
     for use_case, criterion_id, proof in found:
@@ -404,7 +365,6 @@ async def record_proofs(
 async def record_step_proofs(
     engine: AsyncEngine, project_id: int, run_id: int, recorder_id: int, found: Sequence[Sequence], note: str
 ) -> dict:
-    """The job ``jobs.SRS_PROOFS``: ``record_proofs`` in a transaction of its own; what was not recorded is logged."""
     async with UnitOfWork(engine) as conn:
         left = await record_proofs(conn, project_id, run_id, recorder_id, [tuple(item) for item in found], note)
     for line in left:

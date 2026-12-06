@@ -27,9 +27,6 @@ MAX_DEPTH = 50  # of a chain of parents
 
 
 class TasksError(Exception):
-    """Why the hub refuses a request about tasks, with the HTTP status a route answers and any detail (the problems
-    of an import); nothing was written."""
-
     def __init__(self, status: int, message: str, detail: list | None = None):
         super().__init__(message)
         self.status = status
@@ -46,8 +43,6 @@ class Status:
 
 @dataclass(frozen=True)
 class Settings:
-    """The plugin's effective config in a project."""
-
     prefix: str
     statuses: tuple[Status, ...]
     types: tuple[str, ...]
@@ -64,12 +59,10 @@ class Settings:
         return self.group(key) in FINISHED
 
     def ref(self, number: int) -> str:
-        """A task's number as shown: T-42."""
         return f"{self.prefix}-{number}"
 
 
 def number_of(ref: str) -> int:
-    """The number a task is named by: ``T-42`` (any prefix, the project's or one it had) or ``42``; 404 otherwise."""
     found = REF.fullmatch(ref.strip())
     if found is None:
         raise TasksError(404, f"{ref!r} names no task: give its number, as T-42 or 42")
@@ -77,7 +70,6 @@ def number_of(ref: str) -> int:
 
 
 def sink_of(access: ProjectAccess, sink: str | None) -> str | None:
-    """The sink a read goes through: the one named, else the project's hub sink."""
     if sink:
         return sink
     return access.rules.hub_sink.sink if access.rules.hub_sink else None
@@ -90,8 +82,6 @@ def visible(access: ProjectAccess, label, sink: str | None) -> bool:
 
 @dataclass(frozen=True)
 class Writer:
-    """Who writes, where, and through which sink they read what they link to."""
-
     access: ProjectAccess
     user_id: int
     settings: Settings
@@ -100,9 +90,6 @@ class Writer:
 
 @dataclass(frozen=True)
 class Filters:
-    """What a list of tasks keeps: a status, a sprint by name (or the tasks of none), the tasks a member stands in a
-    slot of, the tasks an assignee has, the tasks that are blocked."""
-
     status: str | None = None
     sprint: str | None = None
     backlog: bool = False
@@ -114,8 +101,6 @@ class Filters:
 
 @dataclass
 class LinksIn:
-    """Links to add, as a member names their targets."""
-
     use_cases: list[str] = field(default_factory=list)  # codes of SRS items
     steps: list[str] = field(default_factory=list)  # plan#step
     runs: list[int] = field(default_factory=list)
@@ -127,8 +112,6 @@ class LinksIn:
 
 @dataclass
 class TaskInput:
-    """A new task. ``type`` and ``status`` take the config's first when left out."""
-
     title: str
     description_md: str = ""
     outcome_md: str = ""
@@ -148,9 +131,6 @@ class TaskInput:
 
 @dataclass
 class TaskChanges:
-    """A change of a task: the fields ``values`` sets (``due_on``, ``sprint`` and ``parent`` None to clear), the
-    assignees when given (the whole list), each role given (its whole list), links to add and link ids to drop."""
-
     values: dict = field(default_factory=dict)
     assignees: list[str] | None = None
     roles: dict[str, list[str]] = field(default_factory=dict)

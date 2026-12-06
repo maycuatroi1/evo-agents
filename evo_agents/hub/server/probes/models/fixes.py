@@ -15,8 +15,6 @@ RESOLVED = "probe_report"  # how the hub found the probe evidence it adds
 
 @dataclass
 class Assignment:
-    """What a review run is asked to do of one change (``fix``) or one probe (``replace``)."""
-
     kind: str  # fix | replace
     change_id: int
     title: str  # the title of the change's proposal
@@ -27,7 +25,6 @@ class Assignment:
     stale: list[str] = field(default_factory=list)  # replace: why it was stale, each week and model, the older first
 
     def prompt(self) -> dict:
-        """The assignment as ``review.build_review_prompt`` reads it."""
         shown = sorted({(item["probe_id"], item["runtime"], item.get("model") or "") for item in self.results})
         return {
             "kind": self.kind,

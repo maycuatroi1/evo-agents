@@ -76,7 +76,6 @@ class AgentPermissions(StrictModel):
         return self
 
     def stored(self) -> dict:
-        """The permissions as the hub stores them: ``{"mode": "all"}``, or the mode with its allow list."""
         return {
             axis: {"mode": rule.mode, "allow": rule.allow} if rule.mode == profiles.ALLOWLIST else {"mode": rule.mode}
             for axis, rule in ((axis, getattr(self, axis)) for axis in profiles.AXES)

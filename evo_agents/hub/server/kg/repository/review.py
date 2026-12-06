@@ -13,7 +13,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def dismissals(conn: AsyncConnection, project_id: int) -> list:
-    """The project's dismissals: fingerprint, reason, login, dismissed_by_plugin, dismissed_at, build_id."""
     d, u = tables.kg_review_dismissals, tables.users
     rows = await conn.execute(
         select(d.c.fingerprint, d.c.reason, u.c.login, d.c.dismissed_by_plugin, d.c.dismissed_at, d.c.build_id)
@@ -33,7 +32,6 @@ async def save_dismissal(
     user_id: int,
     build_id: int | None,
 ) -> datetime:
-    """Dismiss the item ``fingerprint`` as ``user_id``, replacing a dismissal it had; when it was dismissed."""
     d = tables.kg_review_dismissals
     saved = pg_insert(d).values(
         project_id=project_id,
@@ -62,7 +60,6 @@ async def save_dismissal(
 
 
 async def locked_dismissal(conn: AsyncConnection, project_id: int, fingerprint: str):
-    """The dismissal of item ``fingerprint``, locked: login, dismissed_by_plugin; None while the item is open."""
     d, u = tables.kg_review_dismissals, tables.users
     return (
         await conn.execute(
@@ -80,6 +77,5 @@ async def delete_dismissal(conn: AsyncConnection, project_id: int, fingerprint: 
 
 
 async def run_project(conn: AsyncConnection, run_id: int) -> int | None:
-    """The project of run ``run_id``; None for no such run."""
     r = tables.runs
     return await conn.scalar(select(r.c.project_id).where(r.c.id == run_id))

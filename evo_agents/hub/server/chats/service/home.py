@@ -23,7 +23,6 @@ from evo_agents.hub.server.security import Principal
 
 
 async def chat_agents(engine: AsyncEngine, user: Principal) -> list[ChatHomeAgent]:
-    """The agents ``user`` may chat with, as the module's docstring says, in its order."""
     async with UnitOfWork(engine) as conn:
         candidates = await store.candidates(conn, user.user_id)
         working = await agent_tasking.takes_work(conn, [profile.id for profile in candidates])

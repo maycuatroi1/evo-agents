@@ -43,9 +43,6 @@ from evo_agents.hub.tables import core as tables
 
 @dataclass
 class Verdict:
-    """One worker for a queued run: what keeps it from the run until someone acts (``blocking``, with the key of each
-    in ``blocked_by``), and what it waits for (``waiting``)."""
-
     row: object
     claimer: claim_rules.Claimer
     blocking: list[str] = field(default_factory=list)
@@ -59,9 +56,6 @@ class Verdict:
 
 @dataclass(frozen=True)
 class QueueFit:
-    """Who can take a queued run: the run's row, a ``Verdict`` for each worker read, the run's agent pool when its agent
-    is in pool mode, and why no worker can (None when one can)."""
-
     run: Row
     verdicts: list[Verdict]
     home: Home | None
@@ -96,9 +90,6 @@ async def _run(conn: AsyncConnection, run_id: int):
 
 
 def _workers(run, home: Home | None):
-    """The workers that could take ``run``, not revoked: the nodes of the agent's pool ``home`` when its agent is in pool
-    mode (and of the shared KG pool for a run of its kinds), else the owner's and those shared in its project; and the
-    one it is pinned to. The owner's first."""
     w, wp, r, u = tables.workers, tables.worker_projects, tables.runs, tables.users
     serves = exists().where(wp.c.worker_id == w.c.id, wp.c.project_id == run.project_id)
     held = select(func.count()).where(r.c.worker_id == w.c.id, r.c.state.in_(runs.HELD_STATES)).scalar_subquery()
@@ -129,7 +120,6 @@ def _workers(run, home: Home | None):
 
 
 async def _failed(conn: AsyncConnection, run_id: int, conditions: list[claim_rules.Condition]) -> list[str]:
-    """The keys of ``conditions`` that run ``run_id`` does not meet, read on ``conn`` with no lock."""
     if not conditions:
         return []
     r = tables.runs
@@ -146,12 +136,10 @@ def _ago(at: datetime | None) -> str:
 
 
 def _owners_command(row, run, command: str) -> str:
-    """``command`` to run, as the run's owner when the worker is theirs, else as the worker's owner."""
     return f"`{command}`" if row.owner_id == run.dispatched_by else f"its owner {row.owner} runs `{command}`"
 
 
 def _stop_reasons(key: str, row, run, claimer: claim_rules.Claimer) -> tuple[str, bool]:
-    """(why, whether it waits) for the stop ``key`` of ``Claimer.stops``."""
     version = _version(row)
     if key == "unready":
         return f"is not ready: {claimer.node.unready}", False
@@ -190,7 +178,6 @@ def _stop_reasons(key: str, row, run, claimer: claim_rules.Claimer) -> tuple[str
 
 
 async def _dispatcher_reasons(conn: AsyncConnection, row, run) -> list[tuple[str, bool]]:
-    """Why the worker takes none of the runs of the run's owner: the parts of ``_dispatcher_clause`` the run fails."""
     if not row.shared:
         return [(f"takes only the runs of its owner {row.owner}, and is shared with nobody", False)]
     parts = claim_rules.dispatcher_parts(row.id, row.owner_id, row.shared)
@@ -364,7 +351,6 @@ _REASONS = {
 
 
 def _condition_reason(key: str, row, run, profile, home) -> tuple[str, bool]:
-    """(why, whether it waits) for the condition ``key`` of ``Claimer.conditions`` the run fails on worker ``row``."""
     if key in _FIXED_REASONS:
         return _FIXED_REASONS[key]
     if key in _DAEMON_REASONS:
@@ -379,7 +365,6 @@ def _condition_reason(key: str, row, run, profile, home) -> tuple[str, bool]:
 
 
 async def _verdict(conn: AsyncConnection, run, row, profile, home) -> Verdict:
-    """What keeps worker ``row`` from the queued ``run`` now, as its claim counts it."""
     claimer = await claim_rules.read_claimer(conn, row, worker_placement.Placement.of(row))
     verdict = Verdict(row=row, claimer=claimer)
 
@@ -418,20 +403,15 @@ async def _verdict(conn: AsyncConnection, run, row, profile, home) -> Verdict:
 
 
 def _distance(verdict: Verdict) -> tuple:
-    """How far a worker is from taking the run: serving its project, online, the fewest reasons it cannot, then the
-    most free slots and the smallest id; the nearest names the command a diagnosis gives."""
     row = verdict.row
     return (not row.serves, not row.online, len(verdict.blocking), verdict.claimer.holding - row.slots, row.id)
 
 
 def nearest(verdicts: list[Verdict]) -> Verdict:
-    """The worker of ``verdicts`` nearest to taking the run (``_distance``)."""
     return min(verdicts, key=_distance)
 
 
 def _diagnosis(run, verdicts: list[Verdict], home, networks: dict[str, list[str]] | None = None) -> str | None:
-    """Why no worker can take ``run``, with the command that fixes it; None when one can. A run that asks networks
-    no ready node of its pool reaches says that first, with the nodes that reach each (``run_networks.reaching``)."""
     if any(verdict.fit for verdict in verdicts):
         return None
     unreached = {name: nodes for name, nodes in (networks or {}).items() if not nodes}
@@ -467,7 +447,6 @@ async def _profile(conn: AsyncConnection, run):
 
 
 async def queue_fit(conn: AsyncConnection, run_id: int) -> QueueFit:
-    """Who can take the queued run ``run_id`` now, read on ``conn`` (the dispatch's own transaction, too)."""
     run = await _run(conn, run_id)
     home = await agent_placement.home_of(conn, run.profile_id)
     profile = await _profile(conn, run)
@@ -478,7 +457,6 @@ async def queue_fit(conn: AsyncConnection, run_id: int) -> QueueFit:
 
 
 async def warning(conn: AsyncConnection, run_id: int) -> str | None:
-    """What a dispatch says of the run ``run_id`` it just queued: why no worker can take it, None when one can."""
     found = await queue_fit(conn, run_id)
     if found.diagnosis is None:
         return None
@@ -486,7 +464,6 @@ async def warning(conn: AsyncConnection, run_id: int) -> str | None:
 
 
 async def _pools(conn: AsyncConnection, project_id: int, home, verdicts: list[Verdict]) -> list[PoolCandidate]:
-    """The pools of the agents of the project, each with its nodes, whether the run goes there and why."""
     wp, ap, w = tables.worker_pools, tables.agent_profiles, tables.workers
     nodes = select(func.count()).where(w.c.pool_id == wp.c.id, w.c.revoked_at.is_(None)).scalar_subquery()
     query = (
@@ -559,9 +536,6 @@ def _candidate(verdict: Verdict, run, rank: int | None) -> WorkerCandidate:
 
 
 async def queued_candidates(conn: AsyncConnection, run_id: int, project: str, kind: str) -> RerunCandidates:
-    """The answer of GET .../rerun-candidates for the queued run ``run_id``: each worker that could take it, the fit
-    ones first (those that wait for nothing first, then by free slots), the agent pools of the project and the
-    diagnosis."""
     found = await queue_fit(conn, run_id)
     run = found.run
     fit = sorted(

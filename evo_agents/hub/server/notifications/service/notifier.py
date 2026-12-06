@@ -29,26 +29,19 @@ from evo_agents.hub.server.push.service import tiers
 
 
 class Notifier:
-    """Stores notifications in the outbox, and writes their titles, bodies and links."""
-
     def run_link(self, project: str, run_id: int) -> str:
-        """The web page of a run, as a notification links to it."""
         return f"/p/{project}/runs/{run_id}"
 
     def decision_link(self, decision_id: int) -> str:
-        """Where the web shows a decision and its answer form."""
         return f"/inbox?decision={decision_id}"
 
     def one_line(self, text: str, limit: int = TITLE_CHARS) -> str:
-        """``text`` as one line of at most ``limit`` characters: control characters and runs of blanks become one
-        space, and a longer line ends with "..."."""
         line = " ".join("".join(ch if ch.isprintable() else " " for ch in text).split())
         if len(line) <= limit:
             return line
         return line[: limit - 3].rstrip() + "..."
 
     def body(self, text: str | None) -> str | None:
-        """A notification's body as it is stored: None for none or blanks, else cut to MAX_NOTICE_BODY_BYTES."""
         if text is None or not text.strip():
             return None
         return runs.clip(text, runs.MAX_NOTICE_BODY_BYTES)
@@ -69,11 +62,6 @@ class Notifier:
         link: str | None = None,
         proposal_id: int | None = None,
     ) -> int:
-        """Store a notification for member ``user_id`` with its delivery on the web and on each chat channel of theirs
-        its tiers send it to (the module), in the caller's transaction; its id. ``title`` is made one line of at most
-        TITLE_CHARS, ``body`` cut to MAX_NOTICE_BODY_BYTES. A notice that only reports (``runs.report_only``) is stored
-        read, goes to a push device only when the member chose the interrupt tier for its kind, and Today's summary
-        counts it."""
         if kind not in runs.NOTIFICATION_KINDS:
             raise ValueError(f"{kind!r} is not a kind of notification")
         report = runs.report_only(kind, notice_kind, details)

@@ -51,7 +51,6 @@ SAID = {
 
 
 def no_verdict_cause(failure_cause: str | None) -> str:
-    """The cause of a check whose judge runs all ended without a verdict, the last one with ``failure_cause``."""
     return JUDGE_SETUP if failure_cause in SETUP_CAUSES else NO_VERDICT
 
 
@@ -60,27 +59,18 @@ def _failed_code(code) -> bool:
 
 
 def base_failed(item: Mapping) -> bool:
-    """Whether the check of result ``item`` failed, and failed on the base branch alone too."""
     return item.get("exit_code") != 0 and _failed_code(item.get("base_exit_code"))
 
 
 def unchanged(item: Mapping) -> bool:
-    """Whether the verify of result ``item`` fails on the merge result, on the base branch alone and on the pull
-    request's head alone (``head_exit_code``): the pull request changes nothing it reads. Such a verify reads what lies
-    outside the worktree (another repo, GitHub, the hub) with a login only the plan run had, and passed when its step
-    was done; a merge check skips it instead of failing the pull request or holding the check for the hub's triage,
-    where no round can fix it (pull request #35 of a harness held three rounds on four such verifies of steps done in
-    other repos). A verify of new work the merge breaks passes on the head alone and still fails the check."""
     return base_failed(item) and _failed_code(item.get("head_exit_code"))
 
 
 def without_unchanged(items: Iterable[Mapping]) -> list[dict]:
-    """``items`` with each verify the pull request does not change (``unchanged``) taken as passed."""
     return [{**item, "exit_code": 0} if unchanged(item) else dict(item) for item in items]
 
 
 def without_base(items: Iterable[Mapping]) -> list[dict]:
-    """``items`` with each check that fails on the base branch alone too taken as passed."""
     return [{**item, "exit_code": 0} if base_failed(item) else dict(item) for item in items]
 
 
@@ -95,9 +85,6 @@ def verdict_causes(
     judge_ok: bool,
     judge_ok_with_security: bool,
 ) -> list[str]:
-    """The hub's own causes of a failed verdict; none when it passed or when the pull request fails it too.
-    ``checks_ok_without_base``: the checks pass with each one that fails on the base too taken as passed;
-    ``judge_ok_with_security``: the Judge's round passes with a security pass that gave no result taken as passed."""
     if passed or unweighed_signs or not head_matches:
         return []
     causes = []
@@ -116,5 +103,4 @@ def verdict_causes(
 
 
 def said(causes: Iterable[str]) -> str:
-    """The causes in words, for a reason or a thread."""
     return "; ".join(SAID.get(cause, cause) for cause in causes)

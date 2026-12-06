@@ -86,7 +86,6 @@ def _replace(table: str, name: str, rule) -> None:
 
 
 def _checks(kinds, no_plan, asked, any_repos, typed, delivery_kinds) -> None:
-    """The checks that name the kinds of runs and of deliveries."""
     kind = col("kind")
     _replace("runs", "runs_kind_check", kind.in_(kinds))
     _replace("runs", "runs_kind_plan_check", sa.or_(kind.in_(ANY_PLAN), kind.in_(no_plan) == col("plan_id").is_(None)))

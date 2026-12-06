@@ -62,23 +62,17 @@ class Committed(BaseModel):
 
 @dataclass(frozen=True)
 class Holder:
-    """What holds a blob: a project, or the hub itself (``project_id`` None) for the bundles of global skills."""
-
     project_id: int | None
     name: str  # the project's, or GLOBAL
 
 
 @dataclass(frozen=True)
 class OverLimit:
-    """The 413 of an upload request with an item over the size limit of its kind: its message and detail."""
-
     message: str
     detail: list[dict]
 
 
 class Mismatch(Exception):
-    """Uploads whose bytes are not what was declared; their objects and rows are gone already."""
-
     def __init__(self, problems: list[dict]):
         super().__init__(f"{len(problems)} upload(s) do not match what was declared")
         self.problems = problems

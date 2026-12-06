@@ -51,8 +51,6 @@ LOST = ("lease_lost", "worker_stopped")  # review.RUN_FAILURE_CAUSES of a run th
 
 
 async def _fix_start(conn: AsyncConnection, found) -> str | None:
-    """The commit a fix run of ``found`` starts at: its red tag's commit as the cycle follows it, else the merge
-    commit the hub tagged it on, else the cycle's base commit when the red tag is the cycle's base tag."""
     followed = await tags_repo.tag_of(conn, found.cycle_id, found.red_tag)
     if followed is not None:
         return followed.commit
@@ -63,7 +61,6 @@ async def _fix_start(conn: AsyncConnection, found) -> str | None:
 
 
 async def release_claim(conn: AsyncConnection, run_id: int) -> ReleaseSpec | None:
-    """The ``release`` of the claim of release run ``run_id``; None for a run with no row of release_runs."""
     found = await runs_repo.release_run(conn, run_id)
     if found is None:
         return None
@@ -83,8 +80,6 @@ async def release_claim(conn: AsyncConnection, run_id: int) -> ReleaseSpec | Non
 
 
 async def release_prompt(conn: AsyncConnection, view: Run) -> str:
-    """The prompt of release run ``view`` at its claim (``release_runs.cut_prompt``, ``release_runs.fix_prompt``, or
-    ``release_runs.branch_fix_prompt`` for a fix of a branch whose CI failed before its tag)."""
     found = await runs_repo.release_run(conn, view.id)
     if found is None:
         return f"Release run #{view.id} belongs to no cycle of the release: end the run without changing anything.\n"
@@ -130,11 +125,7 @@ async def release_prompt(conn: AsyncConnection, view: Run) -> str:
     return runs.clip(prompt, runs.MAX_PROMPT_BYTES)
 
 
-# The branch the worker pushed
-
-
 async def held_release(conn: AsyncConnection, user, run_id: int):
-    """The row of release run ``run_id`` that this worker holds, locked; 404 otherwise."""
     worker_id = (await worker_of(conn, user))[0]
     row = await runs_repo.locked_run(conn, run_id)
     if row is None or row.worker_id != worker_id or row.state not in runs.HELD_STATES:
@@ -148,7 +139,6 @@ async def held_release(conn: AsyncConnection, user, run_id: int):
 
 
 async def push(engine: AsyncEngine, user, run_id: int, body: ReleasePushed) -> ReleaseBranch:
-    """Keep the branch ``body`` the worker of release run ``run_id`` pushed (see the module)."""
     async with engine.begin() as conn:
         found = await held_release(conn, user, run_id)
         if body.repo != found.repo:
@@ -185,13 +175,7 @@ async def push(engine: AsyncEngine, user, run_id: int, body: ReleasePushed) -> R
     )
 
 
-# What a run's end does to its cycle
-
-
 async def _failed(conn: AsyncConnection, found, run_id: int, reason: str) -> None:
-    """Release run ``found`` (``runs_repo.release_run``) failed: retried when it lost its worker or its lease (queued
-    again) or when origin refused its push of release/<version> (``service.settle`` frees the branch and queues it
-    again), while its open cycle has a retry of that kind left; else its cycle stopped (run_failed)."""
     why = f"release run #{run_id} failed: {reason}"
     stored, error = await runs_repo.failure_of(conn, run_id)
     cause = review.run_cause(stored, error or reason, "failed")
@@ -217,7 +201,6 @@ async def _failed(conn: AsyncConnection, found, run_id: int, reason: str) -> Non
 
 
 async def release_run_moved(conn: AsyncConnection, run_id: int, new: str, *, reason: str) -> None:
-    """What release run ``run_id``'s move to ``new`` means for its cycle (see the module)."""
     if new not in ("done", "failed", "cancelled"):
         return
     found = await runs_repo.release_run(conn, run_id)

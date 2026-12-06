@@ -80,8 +80,6 @@ log = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class Frame:
-    """What an answer acts on: the chat run, its thread, the proposal, its project and the owner it answers for."""
-
     agent: AgentRun
     chat_run_id: int
     chat_id: int
@@ -91,17 +89,12 @@ class Frame:
     owner: Principal
 
 
-# The thread
-
-
 async def answer_by(conn: AsyncConnection, project_id: int) -> str:
-    """Who answers the proposals of the project, as its newest charter says: ``owner`` without one or the key."""
     body = await store.newest_charter_body(conn, project_id) or {}
     return "agent" if body.get("answer_by") == "agent" else "owner"
 
 
 async def thread_of(conn: AsyncConnection, proposal_id: int) -> Thread | None:
-    """The thread the hub opened for proposal ``proposal_id``, or None."""
     row = await store.thread_row(conn, proposal_id)
     if row is None:
         return None
@@ -117,8 +110,6 @@ def _more(items: list, shown: list[str]) -> str:
 
 
 def _facts(row, planned: tuple[int, ...], owner: str, *, again: bool) -> list[str]:
-    """The lines of the thread's message about proposal ``row``: what it is, what it rests on, what accepting it makes,
-    its links and how to answer it."""
     title = _line(row.title)
     head = "is open again after its defer" if again else "waits for an answer"
     lines = [f"Curator proposal #{row.id} of {row.project} {head}: {title}"]
@@ -167,9 +158,6 @@ def _facts(row, planned: tuple[int, ...], owner: str, *, again: bool) -> list[st
 
 
 async def _post(conn: AsyncConnection, row, existing: Thread | None, body: str, *, ask: bool):
-    """(the thread, the chat run its mention reached) once the hub wrote ``body`` in the proposal's thread, a new one
-    when it has none or its thread is no longer in the project's triage chat; the agent mentioned with ``ask``. None
-    while the project's triage, or the hub's chats, are off."""
     args = (conn, row.project_id, row.project, row.owner_id)
     if not ask:
         if existing is not None:
@@ -182,7 +170,6 @@ async def _post(conn: AsyncConnection, row, existing: Thread | None, body: str, 
 
 
 async def _keep(conn: AsyncConnection, proposal_id: int, thread: Thread, agent_run: int | None) -> None:
-    """Keep ``thread`` as the proposal's, with the chat run its latest mention made."""
     await store.keep_thread(conn, proposal_id, thread.chat_id, thread.root_id, agent_run)
 
 
@@ -212,9 +199,6 @@ async def _ask(conn: AsyncConnection, proposal_id: int, *, again: bool) -> Threa
 
 
 async def on_open(conn: AsyncConnection, proposal_id: int, *, again: bool = False) -> Thread | None:
-    """The thread of proposal ``proposal_id``, just recorded open or open ``again`` after a defer, with the project's
-    agent asked to answer it, when the charter has the agent answer; None otherwise or when it cannot be opened, in a
-    savepoint: nothing inside it undoes the proposal."""
     try:
         async with conn.begin_nested():
             return await _ask(conn, proposal_id, again=again)
@@ -226,7 +210,6 @@ async def on_open(conn: AsyncConnection, proposal_id: int, *, again: bool = Fals
 
 
 def _left_lines(change, row, *, ask: bool, role: str | None) -> list[str]:
-    """The lines of the thread's message about ``change``, which the hub left open for its owner."""
     head = change.head_sha[:12] if change.head_sha else "(none)"
     lines = [
         f"Change #{change.id} of Curator proposal #{row.id} of {row.project} (tier {change.tier}) is left open for its "
@@ -275,10 +258,6 @@ async def _left(conn: AsyncConnection, change_id: int) -> Thread | None:
 
 
 async def on_left_open(conn: AsyncConnection, change_id: int) -> Thread | None:
-    """The thread of the proposal of change ``change_id``, which the hub just left open for its owner with a pull
-    request, told so with the reason and the pull request, and the agent asked to merge it when its Judge passed it;
-    None when the charter has its admins answer or nothing is written, in a savepoint: nothing inside it undoes the
-    change's move."""
     try:
         async with conn.begin_nested():
             return await _left(conn, change_id)
@@ -287,11 +266,7 @@ async def on_left_open(conn: AsyncConnection, change_id: int) -> Thread | None:
         return None
 
 
-# The answer
-
-
 async def _frame(conn: AsyncConnection, user: Principal, run_id: int, proposal_id: int | None) -> Frame:
-    """The frame of chat run ``run_id`` in a proposal's thread; with ``proposal_id``, 403 for another proposal."""
     agent = await chat_agents.agent_run(conn, user, run_id)
     found = await chat_run(conn, run_id) if agent.kind == "chat" else None
     if found is None:
@@ -319,7 +294,6 @@ async def _frame(conn: AsyncConnection, user: Principal, run_id: int, proposal_i
 
 
 async def _said(conn: AsyncConnection, frame: Frame, text: str) -> int:
-    """The line of the thread, in the agent's name; it opens with ``Decision:``."""
     chat = await agent_access(conn, frame.chat_id, frame.agent.profile, frame.owner.user_id)
     if chat is None:
         raise Conflict(f"@{frame.agent.profile.handle} is not in chat {frame.chat_id} any more")
@@ -330,7 +304,6 @@ async def _said(conn: AsyncConnection, frame: Frame, text: str) -> int:
 
 
 def decision_line(proposal: Proposal, body: CuratorAnswerIn, owner: str) -> str:
-    """The ``Decision:`` line of an answer: what the agent answered, for whom and why, and what it made."""
     line = f"Decision: {review.ANSWERED[body.action]} proposal #{proposal.id} (tier {proposal.tier}) for {owner}: "
     line += _line(body.note)
     if proposal.deferred_until is not None:
@@ -345,8 +318,6 @@ def decision_line(proposal: Proposal, body: CuratorAnswerIn, owner: str) -> str:
 
 
 async def answer(engine: AsyncEngine, user: Principal, run_id: int, body: CuratorAnswerIn) -> tuple[Proposal, int, int]:
-    """Answer the proposal of chat run ``run_id``'s thread for its dispatcher: the proposal as answered, the
-    Decision: line posted, and the proposal's id."""
     async with UnitOfWork(engine) as conn:
         frame = await _frame(conn, user, run_id, body.proposal_id)
         said = ProposalAnswer(action=body.action, note=body.note, defer_days=body.defer_days)
@@ -357,11 +328,7 @@ async def answer(engine: AsyncEngine, user: Principal, run_id: int, body: Curato
         return proposal, message_id, frame.proposal_id
 
 
-# The merge
-
-
 def _not_left(change) -> str | None:
-    """Why the agent may not merge ``change``, from the hub's own record of it; None when it may try."""
     if change.state != "open":
         return f"it is {change.state}: the agent merges only a change the hub left open for its owner"
     forge = forge_named(change.forge)
@@ -395,7 +362,6 @@ async def _left_change(conn: AsyncConnection, frame: Frame, change_id: int):
 
 
 def merge_line(change: Change, owner: str) -> str:
-    """The ``Decision:`` line of a merge: what the agent merged, for whom, at which head and as which commit."""
     return (
         f"Decision: merged pull request #{change.pr_number} of {change.repo} (change #{change.id}, proposal "
         f"#{change.proposal_id}, tier {change.tier}) for {owner} at {change.head_sha}, as {change.merge_sha}."
@@ -405,8 +371,6 @@ def merge_line(change: Change, owner: str) -> str:
 async def _merge_now(
     engine, app, frame: Frame, change, read: changes.MergeRead
 ) -> tuple[str | None, int, Change | None]:
-    """Merge ``change`` once the gates let it, under a lock on it: (why not, or None; the Decision: line; the change).
-    A refusal commits what the gate K5 wrote (its ask, its audit row and its ledger line)."""
     async with engine.begin() as conn:
         locked = await change_with_origin(conn, frame.agent.project_id, change.id, lock=True)
         moved = locked is None or _not_left(locked) is not None or locked.head_sha != change.head_sha
@@ -431,9 +395,6 @@ async def _merge_now(
 
 
 async def merge(state, user: Principal, run_id: int, change_id: int) -> tuple[Change, int]:
-    """Merge the pull request of change ``change_id`` of the thread's proposal for chat run ``run_id``'s dispatcher,
-    with ``state`` the app's (its engine and its Apps): the change as merged and the Decision: line posted; 409 with
-    the reason for anything the merge does not allow, 503 while GitHub does not answer."""
     async with state.engine.begin() as conn:
         frame = await _frame(conn, user, run_id, None)
         change = await _left_change(conn, frame, change_id)

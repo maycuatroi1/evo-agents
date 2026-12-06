@@ -65,9 +65,6 @@ def _day(value: str | None, flag: str) -> str | None:
         raise UsageError(f"{flag} takes a day as YYYY-MM-DD, not {value!r}") from None
 
 
-# Reading
-
-
 def _seat_ended(seat: dict, today: str) -> bool:
     return seat["ended_at"] is not None or (seat["ends_on"] is not None and seat["ends_on"] < today)
 
@@ -108,8 +105,6 @@ def _unit_line(unit: dict) -> str:
 
 
 def tree_lines(chart: dict, every: bool = False, today: str | None = None) -> list[str]:
-    """The chart as indented lines: each unit below its parent, its seats below it; archived units and ended seats
-    only with ``every``."""
     today = today or date.today().isoformat()
     below: dict[str | None, list[dict]] = {}
     for unit in chart["units"]:
@@ -133,7 +128,6 @@ def tree_lines(chart: dict, every: bool = False, today: str | None = None) -> li
 
 
 def holder_line(chart: dict) -> str:
-    """The last line of ``org show``: who the caller is and the level they act at."""
     viewer = chart["viewer"]
     role = "a hub admin" if viewer["admin"] else ("lead of " + ", ".join(viewer["leads"]) if viewer["leads"] else "")
     return (
@@ -153,11 +147,7 @@ class OrgShow(HubCommand):
         return Result(chart, Text("\n".join(tree_lines(chart, ctx.args.all)), holder_line(chart)))
 
 
-# Units
-
-
 def unit_body(args) -> dict:
-    """The body of POST /v1/org/units for the command line ``args``."""
     body = {"slug": args.slug, "parent": args.parent, "kind": args.kind}
     for key, value in (("name", args.name), ("ends_on", _day(args.ends_on, "--ends-on"))):
         if value is not None:
@@ -170,7 +160,6 @@ def unit_body(args) -> dict:
 
 
 def unit_changes(args) -> dict:
-    """The body of PATCH /v1/org/units/{slug}: what the command line changes; UsageError when it changes nothing."""
     body: dict = {}
     if args.name is not None:
         body["name"] = args.name
@@ -241,9 +230,6 @@ class UnitArchive(HubCommand):
         return Result(unit, Text(f"Archived unit {unit['slug']}."))
 
 
-# Seats
-
-
 def _person_or_agent(args) -> dict:
     if args.agent is not None:
         if args.login is not None:
@@ -259,8 +245,6 @@ def _person_or_agent(args) -> dict:
 
 
 def find_seat(chart: dict, args) -> dict:
-    """The seat the command line names: ``--seat``, or the live seat of a login or an agent profile, in ``--unit``
-    when given, else the primary one."""
     if args.seat is not None:
         if args.login is not None or args.agent is not None:
             raise UsageError("name the seat by --seat or by its holder, not both")
@@ -290,7 +274,6 @@ def find_seat(chart: dict, args) -> dict:
 
 
 def seat_body(args) -> dict:
-    """The body of POST /v1/org/seats for the command line ``args``."""
     body = {**_person_or_agent(args), "unit": args.unit, "role": args.role}
     dates = (("starts_on", _day(args.starts_on, "--starts-on")), ("ends_on", _day(args.ends_on, "--ends-on")))
     for key, value in (("reports_to", args.reports_to), ("sponsor", args.sponsor), *dates):
@@ -302,7 +285,6 @@ def seat_body(args) -> dict:
 
 
 def seat_changes(args) -> dict:
-    """The body of PATCH /v1/org/seats/{id}: what the command line changes; UsageError when it changes nothing."""
     body: dict = {}
     for key, value in (("role", args.role), ("sponsor", args.sponsor)):
         if value is not None:
@@ -328,7 +310,6 @@ def seat_changes(args) -> dict:
 
 
 def holder_args(required_unit: bool) -> tuple[Arg, ...]:
-    """The options that name the holder of a seat."""
     help_unit = "the unit of the seat" if required_unit else "the unit of the live seat meant (default: the primary)"
     return (
         Arg("login", nargs="?", metavar="LOGIN", help="the person holding the seat"),
@@ -339,7 +320,6 @@ def holder_args(required_unit: bool) -> tuple[Arg, ...]:
 
 
 def seat_field_args(editing: bool) -> tuple[Arg, ...]:
-    """The options that set the fields of a seat; ``editing`` adds those that clear one."""
     fields = (
         Arg("--role", choices=ROLES, required=not editing, help="the role of the seat"),
         Arg("--reports-to", metavar="LOGIN", help="the person the seat reports to (an intern needs one)"),

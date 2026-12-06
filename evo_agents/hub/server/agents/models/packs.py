@@ -48,7 +48,6 @@ class PinnedPack(BaseModel):
 
 
 def pinned_view(packs: list | None) -> list[PinnedPack]:
-    """The packs of a profile (as it stores them) as its view shows them."""
     return [PinnedPack(pack=pack_name(item["plugin"], item["name"]), **item) for item in packs or ()]
 
 

@@ -28,15 +28,12 @@ BUILD = "build"  # model.BUILD
 
 
 async def written_plan(conn: AsyncConnection, run_id: int) -> str | None:
-    """The plan author run ``run_id``, or a run it goes on from, put on the hub; None before its first put."""
     pr = tables.plan_revisions
     chain = await earlier_runs(conn, run_id)
     return await conn.scalar(select(pr.c.plan_id).where(pr.c.run_id.in_(chain)).order_by(pr.c.revision).limit(1))
 
 
 async def turn_ended(conn: AsyncConnection, run_id: int) -> bool:
-    """For author run ``run_id``, which has just moved to waiting: whether the hub ends it now (see the module), in
-    the caller's transaction. False for a run that is not the Loop's, or whose turn asks a question."""
     found = await item_of_run(conn, run_id)
     if found is None or found.kind != BUILD:
         return False

@@ -10,7 +10,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def run_people(conn: AsyncConnection, run_id: int):
-    """(principal_id, project_id, login, handle) of the run: its principal and agent profile; None without the run."""
     r, u, ap = tables.runs, tables.users, tables.agent_profiles
     query = (
         select(r.c.principal_id, r.c.project_id, u.c.login, ap.c.handle)
@@ -21,7 +20,6 @@ async def run_people(conn: AsyncConnection, run_id: int):
 
 
 async def decided_before(conn: AsyncConnection, text: str) -> bool:
-    """Whether the audit holds an ``autonomy.decided`` row of target ``text``."""
     a = tables.audit
     seen = exists().where(a.c.action == audit.AUTONOMY_DECIDED, a.c.target == text)
     return (await conn.execute(select(seen))).scalar_one()

@@ -33,7 +33,6 @@ BOUNDS = (("workers", "slots", 1), ("workers", "free_slots", 0), ("worker_pairin
 
 
 def _bound(high: int) -> None:
-    """Replace the CHECK of each bounded column with one from its low to ``high``, under the name 0009 gave it."""
     for table, column, low in BOUNDS:
         name = f"{table}_{column}_check"
         op.drop_constraint(name, table, type_="check")

@@ -171,7 +171,6 @@ def _people() -> None:
 
 
 def _only(kind: str, *present: str):
-    """A link of ``kind`` sets the columns ``present`` and leaves the other target columns NULL."""
     targets = ("srs_item_id", "plan_id", "step_id", "run_id", "url")
     held = [col(name).is_not(None) if name in present else col(name).is_(None) for name in targets]
     return sa.and_(col("kind") == kind, *held)

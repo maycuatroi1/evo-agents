@@ -28,7 +28,6 @@ from evo_agents.hub.server.security import Principal
 
 
 async def _projects(conn: AsyncConnection, user: Principal, handles: list[str]) -> list:
-    """The projects of the agents ``handles`` names whose project ``user`` holds a grant on."""
     found = [profile for handle in dict.fromkeys(handles) if (profile := await by_handle(conn, handle)) is not None]
     if not found:
         return []
@@ -37,7 +36,6 @@ async def _projects(conn: AsyncConnection, user: Principal, handles: list[str]) 
 
 
 async def candidates(engine: AsyncEngine, user: Principal, handles: list[str]) -> list[ChatCandidate]:
-    """The people ``user`` may pick for a chat with the agents ``handles``, as the module says, by login."""
     async with UnitOfWork(engine) as conn:
         rows = await store.people_seen(conn, user.user_id)
         projects = await _projects(conn, user, handles)

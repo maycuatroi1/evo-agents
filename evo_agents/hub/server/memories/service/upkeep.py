@@ -56,16 +56,11 @@ CITATION = re.compile(r"\bcode:[A-Za-z0-9][A-Za-z0-9._-]*:[^\s`'\"<>()\[\]{}|,;]
 TRAILING = ".:"  # punctuation a sentence leaves after a citation
 
 
-# The index
-
-
 def _size(lines: list[str]) -> int:
     return len("\n".join(lines).encode()) + 1
 
 
 async def memory_index(conn: AsyncConnection, run_id: int, room: int = INDEX_BYTES) -> str:
-    """The index of the memories of run ``run_id``'s agent profile, within ``room`` and INDEX_BYTES bytes; empty for a
-    run under its project's default profile or none, and for a profile with no memory its agent could open."""
     run = await repository.index_run(conn, run_id)
     if run is None:
         return ""
@@ -98,17 +93,11 @@ async def memory_index(conn: AsyncConnection, run_id: int, room: int = INDEX_BYT
 
 
 async def with_index(conn: AsyncConnection, run_id: int, prompt: str) -> str:
-    """``prompt``, the prompt of run ``run_id``, with the index of its agent's memories at its end when it has one,
-    within MAX_PROMPT_BYTES whole; ``prompt`` as it is otherwise."""
     index = await memory_index(conn, run_id, MAX_PROMPT_BYTES - len(prompt.rstrip("\n").encode()) - 2)
     return prompt.rstrip("\n") + "\n\n" + index if index else prompt
 
 
-# The upkeep
-
-
 def citations(body: str) -> set[str]:
-    """The paths ``body`` cites as ``code:REPO:PATH[:LINE]``, each as ``REPO:PATH``."""
     found = set()
     for match in CITATION.finditer(body or ""):
         try:
@@ -120,7 +109,6 @@ def citations(body: str) -> set[str]:
 
 
 async def _mark_stale(engine: AsyncEngine, reader: GraphReader, now: datetime) -> dict:
-    """The stale marks of the agents' memories, by the graph of each project as each memory's owner reads it."""
     async with UnitOfWork(engine) as conn:
         rows = await repository.citing(conn)
     groups: dict[tuple[int, int], list] = {}
@@ -149,8 +137,6 @@ async def _mark_stale(engine: AsyncEngine, reader: GraphReader, now: datetime) -
 
 
 async def upkeep(engine: AsyncEngine, blobs, data_dir: Path | None, *, now: datetime | None = None) -> dict:
-    """The daily upkeep of the agents' memories: those nobody opened for EXPIRE_AFTER archived, and the stale marks of
-    those that cite code set by the projects' graphs (``blobs`` and the cache under ``data_dir``)."""
     now = now or datetime.now(UTC)
     async with UnitOfWork(engine) as conn:
         archived = await repository.archive(conn, now, now - EXPIRE_AFTER)
@@ -159,13 +145,7 @@ async def upkeep(engine: AsyncEngine, blobs, data_dir: Path | None, *, now: date
     return counts
 
 
-# Restoring an archived memory
-
-
 async def restore(engine: AsyncEngine, user: Principal, memory_id: int, sink: str) -> Memory:
-    """Bring back an agent's memory the daily upkeep archived: into the index and the searches of its agent's runs
-    again, as if just opened, with the audit row ``memory.restore``. A writer of its project who reads it, never the
-    agent of a run; a memory not archived is left as it is."""
     async with UnitOfWork(engine) as conn:
         row, access = await core.readable(conn, user, memory_id, sink, lock=True)
         held = row.memory

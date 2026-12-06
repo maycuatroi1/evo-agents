@@ -72,8 +72,6 @@ def _refused(where: str, why: str) -> Unprocessable:
 
 
 def _readable(access: ProjectAccess, label, held: frozenset[str]) -> bool:
-    """What a review run's prompt may list: a label the owner reads through the agent's sink, whose audience, if it
-    names one, is within ``held``, the owner's."""
     return access.visible(label, AGENT_SINK) and audience_below(label_audience(label), held)
 
 
@@ -82,18 +80,12 @@ def _with_audience(item: dict, label) -> dict:
     return {**item, "audience": sorted(named)} if named else item
 
 
-# What the Reviewer reads
-
-
 def _clipped(body: str) -> str:
     data = body.encode()
     return body if len(data) <= BODY_BYTES else data[:BODY_BYTES].decode(errors="ignore") + "\n[...]"
 
 
 async def for_prompt(conn: AsyncConnection, run_id: int, project_id: int, owner_id: int) -> dict | None:
-    """The agents' memories new or changed since the last review and the shared memories, as review run ``run_id``
-    of project ``project_id``, owned by ``owner_id``, may read them (``review.memory_lines``); None when the owner no
-    longer reads the project."""
     access = await owner_access(conn, owner_id, project_id)
     if access is None:
         return None
@@ -125,14 +117,9 @@ async def for_prompt(conn: AsyncConnection, run_id: int, project_id: int, owner_
     return {"since": since.isoformat() if since else None, "agents": agent_items, "shared": shared}
 
 
-# Evidence, and the check of a promotion when the run records it
-
-
 async def evidence(
     conn: AsyncConnection, project_id: int, project: str, access: ProjectAccess, held: frozenset[str], item, where: str
 ):
-    """Evidence ``item`` of kind memory as the hub found it, for a review run whose owner holds audience ``held``; 422
-    when the run could not have read it."""
     row = await repository.load(conn, item.memory_id)
     shared = row is not None and row.profile_id is None and row.memory.type in SHARED_TYPES
     if (
@@ -152,8 +139,6 @@ async def evidence(
 
 
 def _label(access: ProjectAccess, labels: list) -> dict:
-    """The join of ``labels``, as the write rule of the project stores it, holding the union of their audiences, which
-    that rule does not read; 422 when one cannot be read or the join does not pass the project's hub sink."""
     found = [access.rules.stored(label) for label in labels]
     if None in found:
         raise Unprocessable(f"{WHERE}: a label it joins cannot be read; nothing was written")
@@ -164,7 +149,6 @@ def _label(access: ProjectAccess, labels: list) -> dict:
 
 
 async def cited_audience(conn: AsyncConnection, evidence_found: list) -> frozenset[str]:
-    """The union of the audiences of the memories evidence ``evidence_found`` names, as they are labelled now."""
     audience = frozenset()
     for memory_id in dict.fromkeys(item["memory_id"] for item in evidence_found if item.get("kind") == "memory"):
         row = await repository.load(conn, memory_id)
@@ -174,7 +158,6 @@ async def cited_audience(conn: AsyncConnection, evidence_found: list) -> frozens
 
 
 def _changed(memory_id: int, row: Row | None, revision: int) -> str | None:
-    """Why agent's memory ``row`` is no longer the one the promotion names; None when it is."""
     if row is None or row.memory.deleted:
         return f"memory {memory_id} was deleted"
     if row.memory.revision != revision:
@@ -185,7 +168,6 @@ def _changed(memory_id: int, row: Row | None, revision: int) -> str | None:
 
 
 async def _sources(conn: AsyncConnection, sources: list[dict], *, lock: bool) -> tuple[list[Row], str | None]:
-    """The rows of the agents' memories ``sources`` names, and why the first of them changed (None)."""
     rows = []
     for source in sources:
         row = await repository.load(conn, source["memory_id"], lock=lock)
@@ -199,8 +181,6 @@ async def _sources(conn: AsyncConnection, sources: list[dict], *, lock: bool) ->
 async def _target(
     conn: AsyncConnection, project_id: int, target: dict, user: Principal, *, lock: bool
 ) -> tuple[Row | None, str | None]:
-    """The row the promotion writes over (the shared memory it merges into, or the tombstone at its new key; None
-    for none), and why it cannot be written now (None when it can)."""
     if "memory_id" in target:
         row = await repository.load(conn, target["memory_id"], lock=lock)
         shared = row is not None and row.project_id == project_id and row.profile_id is None
@@ -227,9 +207,6 @@ async def _target(
 async def checked(
     conn: AsyncConnection, run, access: ProjectAccess, promotion: PromotionIn | None, evidence_found: list, label: dict
 ) -> tuple[dict | None, dict]:
-    """The promotion as proposals.promotion keeps it and the label of its proposal, for review run ``run`` whose
-    owner has ``access``; 422 naming what is wrong. (None, ``label``), the proposal's, without one. The proposal's
-    label holds the audiences of the memories its evidence names (``cited_audience``)."""
     cited = await cited_audience(conn, evidence_found)
     label = with_audience(label, audience_join(label_audience(label), cited)) if cited else label
     if promotion is None:
@@ -262,13 +239,9 @@ async def checked(
     return stored, _label(access, [label, taken])
 
 
-# Accepting it
-
-
 async def _write(
     conn: AsyncConnection, user: Principal, project_id: int, held: Row | None, target: dict, body: str, label: dict
 ) -> int:
-    """Write the shared memory: over ``held`` (its next revision), else a new one; its id."""
     if held is None:
         values = {
             "scope": "project",
@@ -288,9 +261,6 @@ async def _write(
 
 
 async def promote(conn: AsyncConnection, access: ProjectAccess, user: Principal, proposal_id: int, promotion: dict):
-    """Write the promotion of proposal ``proposal_id``, accepted by ``user`` with ``access``, in the caller's
-    transaction: the shared memory, its revision naming the proposal, the sources marked promoted, the ledger line;
-    409 when a source or the target changed since the proposal was recorded."""
     target = promotion["target"]
     if "memory_id" in target:
         place = await repository.load(conn, target["memory_id"])
@@ -332,9 +302,6 @@ async def promote(conn: AsyncConnection, access: ProjectAccess, user: Principal,
 
 
 async def recorded(conn: AsyncConnection, run, access, proposal_id: int, tier: int, state: str, promotion) -> bool:
-    """Accept ``promotion`` (None for none) of proposal ``proposal_id``, just recorded by review run ``run`` in
-    ``state``, when it is tier 0, open, and the charter's auto_merge names tier 0, in the name of the run's owner
-    (proposals.answered_by) with the note AUTO_NOTE; whether it did."""
     if promotion is None or tier != 0 or state != "open" or 0 not in await repository.auto_merge(conn, run.project_id):
         return False
     values = {

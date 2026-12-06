@@ -21,17 +21,10 @@ Query = Mapping[str, Any] | list[tuple[str, Any]] | tuple[()]
 
 
 def answer(ctx: HubContext, found: Any, view: Callable[[Any], View]) -> Result:
-    """``found`` as it is with ``--json``, else as ``view`` shows it; the view is not built for ``--json``, so an
-    answer it cannot read still prints."""
     return Result(found) if ctx.args.json else Result(found, view(found))
 
 
 class PluginRoutes(FeatureResource):
-    """The routes of one feature of a project, ``/v1/x/<feature>/<project>/<part>...`` (Gateway).
-
-    ``problems`` is the feature's own reading of a refusal: the lines, one per problem the hub listed, written to
-    stderr before the HubError goes up to the command."""
-
     @classmethod
     def of(cls, ctx: HubContext) -> Self:
         return cls(ctx.hub, ctx.args.project)  # --project is required: the harness is never read
@@ -46,12 +39,10 @@ class PluginRoutes(FeatureResource):
             raise
 
     def object(self, method: str, *parts: Any, body: dict | None = None, query: Query = ()) -> dict:
-        """``call`` of a route that answers a JSON object; HubError when it did not."""
         found = self.call(method, *parts, body=body, query=query)
         if not isinstance(found, dict):
             raise HubError(f"the hub answered {method} {self.path(*parts, query=query)} with no JSON object")
         return found
 
     def problems(self, detail: Any) -> list[str]:
-        """The lines of the problems the ``detail`` of a refusal lists; none unless the feature reads them."""
         return []

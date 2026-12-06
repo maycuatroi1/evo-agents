@@ -41,12 +41,10 @@ class Registration:
     body: dict
 
     def rules(self) -> ProjectRules:
-        """The read and write rules the hub will apply to the project, as registered by this body."""
         body = self.body
         return ProjectRules(self.project, body["levels"], body["locations"], body["sinks"], body["default_label"])
 
     def push_warning(self) -> str | None:
-        """Why the hub will refuse memories and plans pushed without a label of their own, if it will."""
         try:
             self.rules().check_push(None, "writer")
         except Refused as exc:
@@ -59,7 +57,6 @@ def _real(path: Path) -> Path:
 
 
 def portable(path: Path) -> str:
-    """``path`` as ``~/...`` when it is under the home directory, so it means the same on another machine."""
     real, home = _real(path), _real(Path.home())
     if real == home:
         return "~"
@@ -69,7 +66,6 @@ def portable(path: Path) -> str:
 
 
 def relative(path: Path, workspace: Path) -> str:
-    """``path`` relative to ``workspace`` when it is inside it, else as ``portable`` writes it."""
     real, base = _real(path), _real(workspace)
     if real != base and real.is_relative_to(base):
         return real.relative_to(base).as_posix()
@@ -77,7 +73,6 @@ def relative(path: Path, workspace: Path) -> str:
 
 
 def place(text: str, workspace: Path) -> Path:
-    """A path the hub holds (``~/...``, absolute, or relative to the workspace) on this machine."""
     path = Path(text).expanduser()
     return Path(os.path.normpath(path if path.is_absolute() else workspace / path))
 
@@ -87,8 +82,6 @@ def _text(value) -> str | None:
 
 
 def _harness_repo(root: Path, workspace: Path, repos: list[dict]) -> dict | None:
-    """The harness as a repo of the project (see the module's docstring); None when a repo of ``repos`` is it already,
-    by its name or its path, or its git remote names no origin."""
     name = root.name
     here = _real(root)
     for repo in repos:
@@ -105,8 +98,6 @@ def _harness_repo(root: Path, workspace: Path, repos: list[dict]) -> dict | None
 
 
 def registration(start: str | Path | None = None) -> Registration:
-    """The registration of the harness at or above ``start`` (default: the current directory). Raises HubError
-    naming what to fix when the harness cannot be registered."""
     where = Path(start or Path.cwd()).expanduser()
     root = find_manifest(where)
     if root is None:

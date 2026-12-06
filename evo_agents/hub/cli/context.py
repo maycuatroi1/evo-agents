@@ -20,8 +20,6 @@ ANSWER_KEYS = ("project", "enabled", "since", "until", "weeks")
 
 
 class ContextAnswers(ProjectResource):
-    """The confirmed answers loaded in a project's runs, by week: GET /v1/projects/{p}/context-answers (Gateway)."""
-
     collection = "context-answers"
 
     def weeks(self, weeks: int | None) -> dict:

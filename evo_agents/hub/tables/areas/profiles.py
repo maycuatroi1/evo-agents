@@ -42,8 +42,6 @@ from evo_agents.hub.tables.columns import stamp
 
 
 def _profile_of(table: Table) -> None:
-    """Give ``table`` (runs or credential_leases) the profile and version it was made under, NULL for one made before
-    0030, with a foreign key to the version."""
     table.append_column(Column("profile_id", BigInteger))
     table.append_column(Column("profile_version", Integer))
     table.append_constraint(
@@ -57,8 +55,6 @@ def _profile_of(table: Table) -> None:
 
 
 def profile_tables(metadata: MetaData, runs: Table, credential_leases: Table) -> tuple[Table, Table]:
-    """(agent_profiles, agent_profile_versions), added to ``metadata``; the profile columns added to ``runs`` and
-    ``credential_leases``."""
     agent_profiles = Table(
         "agent_profiles",
         metadata,
@@ -72,7 +68,7 @@ def profile_tables(metadata: MetaData, runs: Table, credential_leases: Table) ->
         Column("avatar_sha256", Text),
         Column("is_default", Boolean, nullable=False, server_default=false()),
         Column("permissions", JSONB, nullable=False),
-        Column("packs", JSONB, nullable=False, server_default="[]"),  # since 0041
+        Column("packs", JSONB, nullable=False, server_default="[]"),
         Column("starters", JSONB, nullable=False, server_default="[]"),  # since 0215: questions the chat home offers
         Column("runs_on", Text, nullable=False, server_default="worker"),  # since 0217: worker or hub
         Column("account_pool_id", BigInteger),  # since 0191: its account pool (account_pools), NULL for none

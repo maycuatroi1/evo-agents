@@ -24,7 +24,6 @@ from evo_agents.hub.mirror import check_summary, current_copy, mirror_path, plan
 
 
 def plan_url(hub, project: str, plan_id: str) -> str:
-    """The plan's page on the hub's web."""
     return f"{hub.url.rstrip('/')}/p/{quote(project, safe='')}/plans/{quote(plan_id, safe='')}"
 
 
@@ -39,9 +38,6 @@ def _fetched(hub, project: str, plan_id: str) -> dict:
 
 
 def read_plans(hub, root: Path, project: str, held: dict) -> dict:
-    """``{"plans": [...]}``: each plan of ``project`` the caller sees, with the text of its copy at the hub's
-    revision. ``held`` is what the connector's cursor keeps of each plan, the revision and label among it. HubError
-    when the hub cannot be read."""
     listed = hub.call("GET", plans_path(project))
     if not isinstance(listed, list):
         raise HubError(f"the hub at {hub.url} did not answer with a list of plans")
@@ -74,9 +70,6 @@ def read_plans(hub, root: Path, project: str, held: dict) -> dict:
 
 
 def reader(hub=None) -> Callable:
-    """What ``kg sync`` passes as ``ConnectorContext.plans``: ``read(harness, project, held)`` gives None when this
-    machine is not signed in to a hub, ``{"error": ...}`` when the hub could not be read, else ``read_plans``. The
-    hub client is made on the first call, from the credentials of ``hub login``, unless ``hub`` is given."""
     made: dict = {"hub": hub}
 
     def read(harness, project: str, held: dict | None) -> dict | None:

@@ -131,7 +131,6 @@ async def _repos(conn: AsyncConnection, project_id: int) -> list[str]:
 
 
 async def _spool(conn: AsyncConnection, access: ProjectAccess, since: datetime, until: datetime) -> dict | None:
-    """The sums of the digests' SPOOL_KEYS of the span the reader may read, with how many said them; None for none."""
     through = access.rules.hub_sink.sink if access.rules.hub_sink else None
     if through is None:
         return None
@@ -162,8 +161,6 @@ async def figures(
     until: datetime,
     sessions: list[Session],
 ) -> tuple[dict, dict]:
-    """(the night's ``runtime``, its ``harness``) over [since, until): ``ended`` are the conditions of the runs the
-    figures count (``collect``), ``sessions`` the sessions they count."""
     items = [_session_item(session) for session in sessions]
     runs = await _runs(conn, ended)
     merged = await _merged(conn, access.project_id, plans, since, until)

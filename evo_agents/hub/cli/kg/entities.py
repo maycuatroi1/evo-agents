@@ -28,25 +28,20 @@ NO_CLAUDE = "claude is not installed here: run this inside a run of the project'
 
 
 class KgEntities(KgResource):
-    """The entity requests of a project's latest build: GET /v1/kg/{p}/entities/requests, POST .../entities/answers."""
-
     collection = "entities"
 
     def requests(self) -> list[dict]:
         return (self.call("GET", "requests") or {}).get("requests") or []
 
     def answers(self, answers: dict[str, dict]) -> int:
-        """Post ``answers``; how many the hub kept."""
         return int((self.call("POST", "answers", body={"answers": answers}) or {}).get("kept") or 0)
 
 
 def done_json(project: str, requests: int = 0) -> dict:
-    """What ``--json`` prints, before any answer."""
     return {"project": project, "requests": requests, "answered": 0, "kept": 0, "failed": 0, "stopped": None}
 
 
 def answer_all(hub, project: str, limit: int | None = None, answer=claude_code.answer) -> dict:
-    """Answer the latest requests of ``project`` and post the answers: the counts and why it stopped, if it did."""
     entities = KgEntities(hub, project)
     requests = entities.requests()
     done = done_json(project, len(requests))
@@ -77,7 +72,7 @@ def answer_all(hub, project: str, limit: int | None = None, answer=claude_code.a
 
 
 class NoClaude(Exception):
-    """Claude Code is not on this machine: ``error: ...`` on stderr and exit status 1."""
+    pass
 
 
 class KgEntitiesCommand(HubCommand):

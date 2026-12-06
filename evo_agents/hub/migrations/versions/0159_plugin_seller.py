@@ -88,7 +88,6 @@ def _licence_columns() -> list[sa.Column]:
 
 
 def _licence_check() -> sa.ColumnElement:
-    """A licence is there whole or not at all, ends after it starts, and reads as its fields say."""
     held = col("license_id").is_not(None)
     return sa.and_(
         *(col(name).is_(None) != held for name in ("valid_from", "valid_until", "key_id", "token")),

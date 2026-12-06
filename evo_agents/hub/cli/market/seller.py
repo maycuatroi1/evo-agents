@@ -22,16 +22,14 @@ LISTING_OUTPUT = returns_object(*LISTING_KEYS, schema="Listing")
 
 
 def seller_key_json(file: str, key: str, public: str) -> dict:
-    """What ``market seller-key --json`` prints: never the seed."""
     return {"file": file, "key_id": key, "public_key": public}
 
 
 class KeyExists(Exception):
-    """The file of a new seller key is there already."""
+    pass
 
 
 def write_seller_key(file: str) -> dict:
-    """Write a new Ed25519 seed to ``file``, readable by its owner only, and give what the market's index lists."""
     import base64
     import os
 
@@ -69,9 +67,6 @@ def listing_row(item: dict) -> tuple:
 
 
 def bundle_body(file: str, signature_file: str) -> dict:
-    """The body of an upload: the bundle in base64 and its signature as an envelope. A signature file is an envelope
-    or the Sigstore bundle CI writes, wrapped into one as ``hub plugin publish`` does, since the seller's hub takes
-    envelopes alone."""
     import base64
     from pathlib import Path
 
@@ -88,8 +83,6 @@ def bundle_body(file: str, signature_file: str) -> dict:
 
 
 class SellerKey(Command[Context]):
-    """Needs no hub: the key is written on this machine."""
-
     name = "seller-key"
     help = "write a new seller key to a file (0600); prints only its public key and id"
     arguments = (Arg("file", metavar="FILE", help="where to write it; never overwritten"),)

@@ -44,9 +44,6 @@ router = APIRouter(
 )
 
 
-# The default system
-
-
 @router.get("/{project}/default-system", response_model=DefaultSystem, responses=REFUSALS)
 async def show_default(request: Request, project: ProjectName, user: CurrentUser) -> DefaultSystem:
     """The project's default system, its ops and limits; ``slug`` null when it has none."""
@@ -58,9 +55,6 @@ async def show_default(request: Request, project: ProjectName, user: CurrentUser
 async def set_default(request: Request, project: ProjectName, body: DefaultPut, user: CurrentUser) -> DefaultSystem:
     """Make system ``slug`` the project's default system, and no other."""
     return await service.set_default(request.app.state.engine, user, project, body.slug)
-
-
-# The ops of a system
 
 
 @router.get("/{project}/systems/{slug}/ops", response_model=SystemOps, responses=REFUSALS)

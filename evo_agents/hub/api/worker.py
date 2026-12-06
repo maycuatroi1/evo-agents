@@ -18,8 +18,6 @@ class WorkerRoutes(Resource):
 
 
 class WorkerRun(Resource):
-    """The routes of run ``run_id``."""
-
     base = "worker/runs"
 
     def __init__(self, hub: Any, run_id: int):

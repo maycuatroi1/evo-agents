@@ -16,15 +16,12 @@ from evo_agents.hub.tables import core as tables
 
 
 def open_manual(task_ids: list[int] | None = None) -> Select:
-    """(task_id) of every blocker set by hand and not cleared, of ``task_ids`` when given."""
     b = tables.tasks.blockers
     query = select(b.c.task_id).where(b.c.cleared_at.is_(None))
     return query if task_ids is None else query.where(b.c.task_id.in_(task_ids))
 
 
 def open_decisions(task_ids: list[int] | None = None) -> Select:
-    """(task_id, decision_id, run_id, asked_at, dispatched_by, question) of every open decision of a run of a task,
-    one row for each task and decision."""
     d, r, k = tables.decisions, tables.runs, tables.tasks.links
     by_run = and_(k.c.kind == "run", k.c.run_id == r.c.id)
     by_step = and_(k.c.kind == "plan_step", k.c.plan_id == r.c.plan_id, k.c.step_id == r.c.step_key)
@@ -45,7 +42,6 @@ def open_decisions(task_ids: list[int] | None = None) -> Select:
 
 
 def blocked():
-    """A condition on tasks_items.id: the task has an open blocker of either kind."""
     t = tables.tasks.items
     return or_(t.c.id.in_(open_manual()), t.c.id.in_(select(open_decisions().subquery().c.task_id)))
 
@@ -82,19 +78,16 @@ def _manual_query():
 
 
 async def manual_rows(conn: AsyncConnection, task_ids: list[int]) -> list:
-    """The blockers set by hand on ``task_ids`` and not cleared, the oldest first."""
     b = tables.tasks.blockers
     return list(await conn.execute(_manual_query().where(b.c.task_id.in_(task_ids), b.c.cleared_at.is_(None))))
 
 
 async def manual_row(conn: AsyncConnection, task_id: int, blocker_id: int):
-    """Blocker ``blocker_id`` of task ``task_id``, cleared or not; None when the task has no such blocker."""
     b = tables.tasks.blockers
     return (await conn.execute(_manual_query().where(b.c.task_id == task_id, b.c.id == blocker_id))).first()
 
 
 async def decision_rows(conn: AsyncConnection, task_ids: list[int]) -> list:
-    """The open decisions of the runs of ``task_ids``, the oldest first, each with the login of its run's owner."""
     u = tables.users
     decisions = open_decisions(task_ids).subquery()
     asked = (
@@ -113,7 +106,6 @@ async def insert_blocker(conn: AsyncConnection, values: dict) -> int:
 async def update_blocker(
     conn: AsyncConnection, blocker_id: int, values: dict, *, cleared_by: int | None = None
 ) -> None:
-    """Set ``values`` of blocker ``blocker_id``; with ``cleared_by``, that member cleared it now."""
     b = tables.tasks.blockers
     if cleared_by is not None:
         values = {**values, "cleared_at": func.now(), "cleared_by": cleared_by}

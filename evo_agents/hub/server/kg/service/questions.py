@@ -32,13 +32,7 @@ log = logging.getLogger(__name__)
 OwnerReads = Callable[..., Awaitable[tuple]]  # kg.service.health.owner_reads
 
 
-# Reading the graph as the agents' sink does
-
-
 async def owner_view(engine: AsyncEngine, row, graphs_tried: int, owner_reads: OwnerReads) -> tuple:
-    """(the latest ``graphs_tried`` graphs of ``row``'s project, its owner's access, the agents' sink, the owner's
-    audience, None), or (graphs, None, None, None, why the graph cannot be read so), in a transaction of its own;
-    ``owner_reads`` is kg_health's."""
     async with UnitOfWork(engine) as conn:
         graphs = await built_graphs(conn, row.project_id, graphs_tried)
         access, sink, why = await owner_reads(conn, row, graphs, agent=True)
@@ -46,9 +40,6 @@ async def owner_view(engine: AsyncEngine, row, graphs_tried: int, owner_reads: O
             return graphs, None, None, None, why
         audience = await agent_audience(conn, row.owner_id, None, None)
     return graphs, access, sink, audience, None
-
-
-# The phase of the kg_init run
 
 
 async def _needed(conn: AsyncConnection, project_id: int) -> str | None:
@@ -65,7 +56,6 @@ def _skipped(body: dict, asked: dict, why: str) -> tuple[bool, dict]:
 
 
 async def _first(engine: AsyncEngine, ctx, body: dict, reader, now: datetime, blobs, data_dir, count: Count):
-    """Whether the project needs a questions run and what its sink reads: body["questions"] as asked, or ended."""
     async with UnitOfWork(engine) as conn:
         why = await _needed(conn, ctx.project_id)
     if why is None:
@@ -150,9 +140,6 @@ async def phase(
     count: Count,
     queue: Queue,
 ) -> tuple[bool, dict]:
-    """(whether kg_init run ``ctx`` waits for its questions run, its body). ``reader`` is the row its graph is read as
-    (project_id, project, owner_id, owner), None without one; ``count`` counts what the agents' sink reads of the
-    graph (``kg_questions.count_readable``); ``queue`` queues a review run (``kg_init._queue_agent``)."""
     asked = body.get("questions") or {}
     if asked.get("state") in model.ENDED:
         return False, body
@@ -169,12 +156,8 @@ async def phase(
 
 
 def shown(body: dict) -> dict | None:
-    """body["questions"] as ``hub kg init --status`` shows it: without the prompt."""
     asked = body.get("questions") if isinstance(body, dict) else None
     return {k: v for k, v in asked.items() if k != "prompt"} if isinstance(asked, dict) else None
-
-
-# Keeping the questions sent
 
 
 async def _init_row(conn: AsyncConnection, user: Principal, access, run_id: int):
@@ -192,8 +175,6 @@ async def _init_row(conn: AsyncConnection, user: Principal, access, run_id: int)
 
 
 async def waiting_run(engine: AsyncEngine, user: Principal, project: str, run_id: int) -> tuple:
-    """(the access of ``user`` to the project, its kg_init run ``run_id``) when the user is a writer and the run waits
-    for the starter questions of its questions run, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         if not holds(access.role, "writer"):
@@ -206,8 +187,6 @@ async def waiting_run(engine: AsyncEngine, user: Principal, project: str, run_id
 async def keep(
     engine: AsyncEngine, user: Principal, access, run_id: int, entries: list[dict], classes: dict
 ) -> QuestionsOut:
-    """Keep the checked ``entries`` as the next version of the project's eval set, while kg_init run ``run_id`` still
-    waits for them, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         row = await _init_row(conn, user, access, run_id)
         await sets.lock_project(conn, access.project_id)

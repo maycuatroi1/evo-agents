@@ -150,7 +150,7 @@ KIND_ONLY = {  # what a judge, replay, history, probe or evolve run may call is 
 
 
 class Refusal(Exception):
-    """A tool call the hub refuses; ``str`` is the message of the tool error."""
+    pass
 
 
 @dataclass(frozen=True)
@@ -163,17 +163,10 @@ class Caller:
 
     @property
     def owner(self) -> tuple:
-        """Whose kg_more handles a result keeps: those of this user in this session's project."""
         return self.user.user_id, self.project
 
 
-# The server
-
-
 class _Answered(Session):
-    """A result the hub computed, through the envelope of ``kg serve`` as the tool ``name`` (``Answered``): over
-    CAP_CHARS it is cut, and the rest is kept for kg_more."""
-
     def __init__(self, sink: str, name: str, text: str, data: dict):
         super().__init__(None, sink)
         self.answered = text, data
@@ -181,7 +174,6 @@ class _Answered(Session):
 
 
 def _problems(exc: ValidationError) -> str:
-    """Where and why a model refused the values, without the values."""
     found = []
     for error in exc.errors()[:SHOWN_PROBLEMS]:
         message = str(error.get("msg", "")).removeprefix("Value error, ")
@@ -191,8 +183,6 @@ def _problems(exc: ValidationError) -> str:
 
 
 class HubMcp(MCPServer):
-    """The hub's MCP server: ``mcp_tools.TOOLS``, answered for the caller ``McpGate`` let through."""
-
     def __init__(self, hub: FastAPI):
         root = logging.getLogger()
         handlers, level = list(root.handlers), root.level
@@ -242,8 +232,6 @@ class HubMcp(MCPServer):
         return list(self._tools)
 
     async def _handle_list_tools(self, ctx, params) -> ListToolsResult:
-        """The hub's tools, then the plugins' tools the caller may see in the session's project (``plugin_tools``),
-        each one the caller may call (``mcp_tools.offered``): the SDK's handler, pinned with the SDK, knows no caller."""
         request = getattr(ctx, "request", None)
         state = request.scope.get("state", {}) if isinstance(request, Request) else {}
         user, session = state.get("principal"), state.get(SESSION)
@@ -334,8 +322,6 @@ class HubMcp(MCPServer):
             )
             return call_timing.attach(result, timed)
 
-    # Projects
-
     @staticmethod
     def _project(caller: Caller, arguments: dict) -> str:
         project = arguments.get("project") or caller.project
@@ -344,7 +330,6 @@ class HubMcp(MCPServer):
         return project
 
     async def _readable(self, caller: Caller, project: str) -> ProjectAccess:
-        """The caller's access to ``project`` when anything of it is visible through the session's sink."""
         async with self.hub.state.engine.begin() as conn:
             access = await project_access(conn, caller.user, project)
         if access.role is None:
@@ -355,8 +340,6 @@ class HubMcp(MCPServer):
                 "its knowledge.yaml (or clears a level its ladder lacks)"
             )
         return access
-
-    # Memories
 
     async def _memory_search(self, caller: Caller, arguments: dict) -> tuple[str, dict]:
         scope = arguments.get("scope")
@@ -437,8 +420,6 @@ class HubMcp(MCPServer):
         data = {"memory": outcome.model_dump(mode="json", exclude={"body"}), "summary": f"memory {outcome.id} {verb}"}
         return text, {**data, **({"project": outcome.project} if outcome.project else {})}
 
-    # Plans
-
     async def _plan_list(self, caller: Caller, arguments: dict) -> tuple[str, dict]:
         project = self._project(caller, arguments)
         await self._readable(caller, project)
@@ -474,7 +455,6 @@ class HubMcp(MCPServer):
         return text, {**meta, "step": step, "summary": f"step {arguments['step']} of plan {plan['plan_id']}"}
 
     async def _plan_handoff(self, caller: Caller, arguments: dict) -> tuple[str, dict]:
-        """The text of GET .../plans/{plan_id}/handoff, as `evo-agents hub plan handoff` prints it."""
         project = self._project(caller, arguments)
         await self._readable(caller, project)
         step = str(arguments["step"]) if "step" in arguments else None
@@ -550,8 +530,6 @@ class HubMcp(MCPServer):
         return "\n".join(lines), data
 
     async def _plan_complete(self, caller: Caller, arguments: dict) -> tuple[str, dict]:
-        """POST .../plans/{plan_id}/complete, as `evo-agents hub plan complete` does: never with mark_steps_done, so a
-        step left undone is refused rather than marked done without evidence."""
         project = self._project(caller, arguments)
         plan_id = arguments["plan_id"]
         payload = plans.PlanComplete(if_revision=arguments.get("if_revision"))
@@ -572,10 +550,6 @@ class HubMcp(MCPServer):
         }
         return text, data
 
-    # The member's answer to a question of a local session
-
-    # Problems
-
     async def _problem_list(self, caller: Caller, arguments: dict) -> tuple[str, dict]:
         project = self._project(caller, arguments)
         access = await self._readable(caller, project)
@@ -595,8 +569,6 @@ class HubMcp(MCPServer):
         data = shown.model_dump(mode="json")
         lines = problem_lines(project, data)
         return "\n".join(lines), {"project": project, "problem": data, "summary": f"problem {shown.code}"}
-
-    # Rules
 
     async def _rule_list(self, caller: Caller, arguments: dict) -> tuple[str, dict]:
         project = arguments.get("project") or caller.project
@@ -640,7 +612,6 @@ class HubMcp(MCPServer):
         return text, {"project": project, "problem": arguments["code"], "evidence": lines, "summary": summary}
 
     def _opportunity_tool(self, name: str):
-        """The handler of an opportunity tool (``evo_agents.hub.server.opportunities.mcp``)."""
 
         async def handle(caller: Caller, arguments: dict) -> tuple[str, dict]:
             access = await self._readable(caller, self._project(caller, arguments))
@@ -668,9 +639,6 @@ class HubMcp(MCPServer):
         return "\n".join(intake_lines(data)), {"project": project, "intake": data, "summary": f"intake {found.code}"}
 
     async def _ask_member(self, caller: Caller, arguments: dict) -> tuple[str, dict]:
-        """Ask the member who runs this local session a question as a decision (Inbox, Telegram, web, the run's page,
-        ``hub decision answer``), and hold up to ASK_WAIT_SECONDS for the first answer; the answer that comes later
-        reaches the session at the member's next message."""
         project = self._project(caller, arguments)
         run_id = caller.local_run
         if run_id is None:
@@ -733,8 +701,6 @@ class HubMcp(MCPServer):
         words = f" In their words: {found.answer_text}" if found.answer_text else ""
         return f"The member answered decision {decision_id} ({found.question}): {said}.{words}", data
 
-    # Skills and projects
-
     async def _skill_list(self, caller: Caller, arguments: dict) -> tuple[str, dict]:
         state = caller.request.app.state
         found = await skill_service.list_skills(
@@ -771,8 +737,6 @@ class HubMcp(MCPServer):
         data = {"projects": listed, "session_project": caller.project, "summary": f"{len(listed)} projects"}
         return "\n".join(lines) or "you hold no grant on a project of this hub", data
 
-    # Runs
-
     async def _run_tool_stats(self, caller: Caller, arguments: dict) -> tuple[str, dict]:
         project = self._project(caller, arguments)
         await self._readable(caller, project)
@@ -803,8 +767,6 @@ class HubMcp(MCPServer):
         data = {**stats.model_dump(mode="json", by_alias=True), "summary": f"{len(stats.tools)} tools"}
         return "\n".join([f"{head}:", *lines] if lines else [f"{head}; no tool call recorded"]), data
 
-    # What the Curator's review run reads
-
     async def _curator_figures(self, caller: Caller, arguments: dict) -> tuple[str, dict]:
         project = self._project(caller, arguments)
         await self._readable(caller, project)
@@ -822,7 +784,6 @@ class HubMcp(MCPServer):
         return text, data
 
     async def _delegated(self, answer, caller: Caller, arguments: dict) -> tuple[str, dict]:
-        """A tool another module answers: ``answer(request, project, user, arguments, sink=...)``."""
         project = self._project(caller, arguments)
         await self._readable(caller, project)
         return await answer(caller.request, project, caller.user, arguments, sink=caller.sink)
@@ -932,7 +893,6 @@ def _skill_line(item) -> str:
 
 
 def mount(app: FastAPI, config: HubConfig) -> HubMcp:
-    """Mount /mcp on ``app`` behind McpGate; the server, whose session manager the lifespan must run."""
     server = HubMcp(app)
     security = transport_security(config)
     endpoint = server.streamable_http_app(

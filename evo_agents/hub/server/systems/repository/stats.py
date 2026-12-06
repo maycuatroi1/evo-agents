@@ -24,7 +24,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def tree_usage(conn: AsyncConnection, trace_ids: list[int]) -> dict[int, tuple[int, float, int | None]]:
-    """{trace: (runs, USD, deepest hop)}, the tree and cost of ``system_traces.usage`` for each trace."""
     s, r, rs = tables.system_spans, tables.runs, tables.run_spend
     seeds = select(s.c.trace_id, s.c.run_id.label("id")).where(
         s.c.trace_id.in_(trace_ids), s.c.name == system_context.INVOKE, s.c.run_id.is_not(None)
@@ -75,7 +74,6 @@ async def _threads(conn: AsyncConnection, trace_ids: list[int]) -> dict[int, dic
 async def _crossings(
     conn: AsyncConnection, trace_ids: list[int]
 ) -> dict[int, list[tuple[str | None, str | None, bool, bool]]]:
-    """{trace: [(from, to, off design as stored, refused)]} of the attempts to cross an edge."""
     s = tables.system_spans
     handed = (s.c.name == system_context.INVOKE) & s.c.from_node.is_not(None) & ~s.c.attributes.has_key(RESUME)
     refused = (
@@ -97,8 +95,6 @@ async def _crossings(
 
 
 async def numbers(conn: AsyncConnection, traces: list[tuple[int, int | None, int]]) -> dict[int, dict]:
-    """{trace: ``system_context.trace_row``} of ``traces``, each (id, system id, revision): the limits are those of
-    the revision the trace ran under, the defaults once its system is deleted."""
     trace_ids = [trace_id for trace_id, _, _ in traces]
     if not trace_ids:
         return {}

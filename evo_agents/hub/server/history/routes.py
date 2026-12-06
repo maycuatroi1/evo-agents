@@ -59,9 +59,6 @@ Day = Annotated[date | None, Query(description="a UTC day, YYYY-MM-DD")]
 FileKey = Annotated[str, Query(pattern=review.TRANSCRIPT_FILE, max_length=local.MAX_FILE_KEY)]
 
 
-# The night's history run
-
-
 @worker_router.post("/runs/{run_id}/history/next", response_model=HistoryBatch, responses=REFUSALS)
 async def next_batch(
     request: Request, run_id: RunId, body: HistoryNext, user: CurrentUser, history_key: HistoryKey = None
@@ -94,9 +91,6 @@ async def list_clusters(
 ) -> FacetClusterList:
     """The clusters of the project's facets of MIN_CLUSTER_SESSIONS sessions or more, as the hub last counted them."""
     return await runs.clusters(scope.conn, readers.cleared(scope.access, project, sink), limit)
-
-
-# Reading the whole history
 
 
 @search_router.get("/{project}/curator/history/sessions", response_model=HistorySessions, responses=SEARCH_REFUSALS)

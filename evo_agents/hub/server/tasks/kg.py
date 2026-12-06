@@ -20,7 +20,6 @@ from evo_agents.hub.server.tasks.service.backlog import read
 
 
 async def kg_source(params: dict, context: CoreContext) -> dict:
-    """The contribution ``backlog``: ``params`` names the source and the project (``evo_agents.hub.kg.sources.plugins``)."""
     if context.engine is None or context.project_id is None:
         return {"items": [], "identifiers": []}
     async with UnitOfWork(context.engine) as conn:

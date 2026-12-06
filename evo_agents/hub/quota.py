@@ -61,7 +61,6 @@ def _number(value) -> float | None:
 
 
 def _zai_window(limit: dict) -> str | None:
-    """The window a limit of Z.ai is, by its unit's number or a name; None for another."""
     unit = limit.get("unit")
     if isinstance(unit, int) and not isinstance(unit, bool):
         return ZAI_UNITS.get(unit)
@@ -91,7 +90,6 @@ def _zai_share(limit: dict) -> float | None:
 
 
 def zai_windows(body) -> dict[str, dict]:
-    """The windows an answer of Z.ai's quota API holds, by name (``five_hour``, ``seven_day``)."""
     data = body.get("data") if isinstance(body, dict) else None
     limits = data.get("limits") if isinstance(data, dict) else None
     windows: dict[str, dict] = {}
@@ -109,7 +107,6 @@ def zai_windows(body) -> dict[str, dict]:
 
 
 def usage_of(windows: dict[str, dict]) -> dict:
-    """The usage ``windows`` make, as the module says: rejected when one is used up, the one that resets last."""
     usage: dict = {"status": "allowed", "windows": windows}
     shares = [w["utilization"] for w in windows.values()]
     if shares:
@@ -124,13 +121,11 @@ def usage_of(windows: dict[str, dict]) -> dict:
 
 
 def zai_usage(body) -> dict | None:
-    """The usage an answer of Z.ai's quota API says, or None when it lists no window."""
     windows = zai_windows(body)
     return usage_of(windows) if windows else None
 
 
 def _amount(value) -> float | None:
-    """A number, or a numeric string (Kimi sends its counts as strings)."""
     if isinstance(value, str):
         try:
             return float(value)
@@ -140,7 +135,6 @@ def _amount(value) -> float | None:
 
 
 def _instant(value) -> str | None:
-    """An ISO 8601 time as UTC, ``Z`` or an offset; None for anything else."""
     if not isinstance(value, str) or not value.strip():
         return None
     try:
@@ -183,7 +177,6 @@ def _kimi_span(window) -> str | None:
 
 
 def kimi_windows(body) -> dict[str, dict]:
-    """The windows an answer of Kimi Code's usages API holds, by name (``five_hour``, ``seven_day``, ``monthly``)."""
     if not isinstance(body, dict):
         return {}
     usages = body.get("usages")
@@ -204,17 +197,12 @@ def kimi_windows(body) -> dict[str, dict]:
 
 
 def kimi_usage(body) -> dict | None:
-    """The usage an answer of Kimi Code's usages API says, or None when it gives no window."""
     windows = kimi_windows(body)
     return usage_of(windows) if windows else None
 
 
 @dataclass(frozen=True)
 class QuotaApi:
-    """How the hub reads the quota of a provider's account: its name in messages, the path on the origin of the
-    account's base URL, the header the key goes in (``Authorization`` as a Bearer token, or ``x-api-key``) and the
-    reader of the answer."""
-
     label: str
     path: str
     key_header: str
@@ -228,7 +216,6 @@ QUOTA_APIS = {
 
 
 def week_bounds(anchor: datetime | None, now: datetime) -> tuple[datetime, datetime]:
-    """(start, end) of the week of a budget ``now`` is in, its weeks starting every 7 days from ``anchor``."""
     anchor = anchor or MONDAY
     weeks = (now - anchor) // WEEK
     start = anchor + weeks * WEEK
@@ -236,13 +223,11 @@ def week_bounds(anchor: datetime | None, now: datetime) -> tuple[datetime, datet
 
 
 def budget_window(cost_usd: float, budget_usd: float, end: datetime) -> dict:
-    """The ``seven_day`` window of a weekly budget: the cost over the budget, resetting when the week ends."""
     share = min(max(cost_usd / budget_usd, 0.0), 1.0) if budget_usd > 0 else 1.0
     return {"utilization": round(share, 6), "resets_at": end.astimezone(UTC).isoformat()}
 
 
 def with_budget(usage, window: dict) -> dict:
-    """``usage`` (an account's last, or None) with ``window`` as its ``seven_day``, as the module says."""
     kept = dict(usage) if isinstance(usage, dict) else {"status": "allowed"}
     given = kept.get("windows")
     windows: dict[str, dict] = dict(given) if isinstance(given, dict) else {}

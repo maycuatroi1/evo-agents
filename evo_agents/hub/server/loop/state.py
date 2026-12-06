@@ -25,8 +25,6 @@ log = logging.getLogger(__name__)
 
 
 async def enabled(conn: AsyncConnection, project_id: int, *, lock: bool = False) -> bool:
-    """Whether project ``project_id``'s Loop is on; with ``lock``, its row of loop_states held until the transaction
-    ends."""
     s = tables.loop_states
     query = select(s.c.enabled).where(s.c.project_id == project_id)
     return bool(await conn.scalar(query.with_for_update() if lock else query))
@@ -35,8 +33,6 @@ async def enabled(conn: AsyncConnection, project_id: int, *, lock: bool = False)
 async def cancel(
     conn: AsyncConnection, project_id: int, reason: str, item_ids: list[int] | None = None, **detail
 ) -> list[int]:
-    """Cancel the work items ``item_ids`` of the project not finished (every one with None), with ``reason`` and
-    ``detail`` in their ledger; the ids of those it cancelled."""
     i, e = tables.loop_items, tables.loop_item_events
     values = {"state": CANCELLED, "reason": reason, "updated_at": func.now(), "finished_at": func.now()}
     query = update(i).where(i.c.project_id == project_id, i.c.state.not_in(FINISHED)).values(values)
@@ -50,12 +46,10 @@ async def cancel(
 
 
 async def cancel_open(conn: AsyncConnection, project_id: int, reason: str, **detail) -> int:
-    """Cancel every work item of the project not finished, with ``reason``; how many."""
     return len(await cancel(conn, project_id, reason, **detail))
 
 
 async def policy_written(conn: AsyncConnection, project_id: int, on: bool) -> None:
-    """Put the project's Loop on or off as the policy revision just written sets it (see the module)."""
     if await enabled(conn, project_id, lock=True) == on:
         return
     s, h = tables.loop_states, tables.hub_events

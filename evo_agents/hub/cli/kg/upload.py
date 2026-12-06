@@ -88,7 +88,6 @@ def _current(found: dict) -> dict | None:
 
 
 def progress_line(found: dict) -> str:
-    """The line printed for ``found``, the flow as the hub answers it."""
     current = _current(found)
     detail = f": {current['detail']}" if current and current.get("detail") else ""
     if found["state"] == "running":
@@ -108,8 +107,6 @@ def follow(
     poll: float | None = None,
     sleep: Callable[[float], Any] | None = None,
 ) -> dict:
-    """Read the flow after upload ``upload_id`` until it ends, calling ``say`` with each line that changed; its end.
-    A read the hub did not answer (``client.transient``: a redeploy, a proxy's 502) is read again, not an end."""
     return kg_routes.follow(
         lambda: uploads.pipeline(upload_id),
         progress_line,
@@ -130,8 +127,6 @@ def _stderr(line: str) -> None:
 
 
 class KgUpload(HubCommand):
-    """Streams: the upload's line and the flow's lines are printed as they come."""
-
     name = "upload"
     help = "send an archive (.zip, .tar, .tar.gz, .tgz) as a source of the graph"
     arguments = (Arg("file", help="the archive"),)

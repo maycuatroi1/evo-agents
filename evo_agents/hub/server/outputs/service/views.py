@@ -23,14 +23,11 @@ from evo_agents.hub.server.outputs.repository import views as repository
 async def of_run(
     conn: AsyncConnection, project: str, run_id: int, sources: list[str] | None = None, after: int = 0
 ) -> list[RunOutput]:
-    """The outputs of run ``run_id`` of ``project`` after id ``after``, of ``sources`` (every source when empty or
-    None), oldest first, each with the run's URL of its bytes."""
     rows = await repository.of_run(conn, run_id, sources, after)
     return [view(row, run_url(project, run_id, row.id)) for row in rows]
 
 
 async def by_decision(conn: AsyncConnection, project: str, decision_ids: list[int]) -> dict[int, list[RunOutput]]:
-    """The outputs each of ``decision_ids`` carries, oldest first, each with that decision's URL of its bytes."""
     if not decision_ids:
         return {}
     found: dict[int, list[RunOutput]] = defaultdict(list)
@@ -40,8 +37,6 @@ async def by_decision(conn: AsyncConnection, project: str, decision_ids: list[in
 
 
 async def by_message(conn: AsyncConnection, chat_id: int, message_ids: list[int]) -> dict[int, list[RunOutput]]:
-    """The outputs each of ``message_ids`` of chat ``chat_id`` carries, oldest first, each with the chat's URL of its
-    bytes."""
     if not message_ids:
         return {}
     found: dict[int, list[RunOutput]] = defaultdict(list)
@@ -56,9 +51,6 @@ def _named(details) -> list[int]:
 
 
 async def by_notification(conn: AsyncConnection, notifications: list) -> dict[int, list[RunOutput]]:
-    """The outputs each of ``notifications`` (with ``id``, ``kind``, ``notice_kind``, ``project``, ``run_id``,
-    ``decision_id`` and ``details``, as ``notifications.Notification`` has them) carries, by its id: a decision's,
-    with the decision's URLs, and those a notice of a run's files names that are still there, with the run's."""
     asked: dict[str, list] = defaultdict(list)  # the notifications of decisions, by project
     noticed = []
     for item in notifications:

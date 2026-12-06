@@ -57,7 +57,6 @@ MIN_WHY_CHARS = 40  # of why a merge request is held at a gate, in its title
 
 
 async def _waiting(conn: AsyncConnection, project_id: int) -> list:
-    """The project's work items waiting for a person, with the code of their goal."""
     i, g = tables.loop_items, tables.goals
     query = (
         select(i.c.id, i.c.kind, i.c.reason, i.c.detail, i.c.plan_id, i.c.run_id, i.c.use_case, i.c.updated_at)
@@ -74,12 +73,7 @@ def _refs(work, **more) -> dict:
     return {**found, "goal": goals.code(work.goal)} if work is not None and work.goal is not None else found
 
 
-# Exceptions: decisions and questions of runs
-
-
 def _decisions():
-    """The open decisions of runs, each with the person it is asked of (``asked``: decisions.asked_of, or its run's
-    owner for one asked before schema 0115)."""
     d, r = tables.decisions, tables.runs
     asked = func.coalesce(d.c.asked_of, r.c.dispatched_by).label("asked")
     return (
@@ -112,7 +106,6 @@ async def _loop_decisions(conn: AsyncConnection, reading: Reading, crowd: People
 
 
 async def _asking(conn: AsyncConnection, reading: Reading, crowd: People, waiting: Sequence) -> list[BoardItem]:
-    """The decisions open on the runs work items wait on, and an author run asking in its chat with none open."""
     asked = {work.id: work.detail.get("asked_in") or work.run_id for work in waiting if work.reason in ASKING}
     asked = {item_id: run_id for item_id, run_id in asked.items() if isinstance(run_id, int)}
     if not asked:
@@ -150,11 +143,7 @@ async def _asking(conn: AsyncConnection, reading: Reading, crowd: People, waitin
     return found
 
 
-# Exceptions: merges
-
-
 async def _merges(conn: AsyncConnection, reading: Reading, crowd: People, waiting: Sequence) -> list[BoardItem]:
-    """The merge requests of a deliver held for a person, and its repos to merge by hand."""
     q = tables.merge_queue
     held = {
         merge_id: work
@@ -186,8 +175,6 @@ async def _merges(conn: AsyncConnection, reading: Reading, crowd: People, waitin
 
 
 def _held_title(row, plan: str | None) -> str:
-    """The title of a merge request held for a person. One blocked at a gate names the gate, why in the room left, and
-    how it goes on: an admin passes a hold for a person (``merge_gate.pass_refusal``), a new push moves any other."""
     what = f"Merge request !{row.iid or '?'} of {row.repo} {row.state}"
     gate = merge_gate.held_at(row.reason) if row.state == "blocked" else None
     if gate is None:
@@ -223,11 +210,7 @@ async def _samples(conn: AsyncConnection, reading: Reading, crowd: People) -> li
     ]
 
 
-# SRS in the chain
-
-
 async def _documents(conn: AsyncConnection, project_id: int, slugs: set[str]) -> tuple[dict, dict]:
-    """(slug -> its document's row, (document id, number) -> its version's row)."""
     d, v = tables.srs.documents, tables.srs.versions
     query = select(d.c.id, d.c.slug, d.c.label, d.c.approved_version).where(
         d.c.project_id == project_id, d.c.slug.in_(sorted(slugs))
@@ -239,7 +222,6 @@ async def _documents(conn: AsyncConnection, project_id: int, slugs: set[str]) ->
 
 
 async def _chat_members(conn: AsyncConnection, version_ids: list[int]) -> dict[int, tuple[int, list[int]]]:
-    """Version -> (its settle chat, the ids of the people in it)."""
     sc, m = tables.srs.settle_chats, tables.chat_members
     query = (
         select(sc.c.version_id, sc.c.chat_id, m.c.user_id)
@@ -253,8 +235,6 @@ async def _chat_members(conn: AsyncConnection, version_ids: list[int]) -> dict[i
 
 
 def _reviewers(crowd: People, versions: dict, document, number: int, anyone: bool) -> list[str]:
-    """The writers who may approve version ``number`` of ``document``: none of its authors since the one approved last,
-    unless ``anyone`` (self_approval)."""
     since = document.approved_version or 0
     authors = (
         []
@@ -265,7 +245,6 @@ def _reviewers(crowd: People, versions: dict, document, number: int, anyone: boo
 
 
 async def srs_items(conn: AsyncConnection, reading: Reading, crowd: People, waiting: Sequence) -> list[BoardItem]:
-    """The SRS group: a version under review, or its settle chat, each a use_case of the Loop waits on."""
     wanted = [work for work in waiting if work.reason in ("srs_review", "srs_finding")]
     wanted = [work for work in wanted if isinstance(work.detail.get("srs"), dict)]
     if not wanted:
@@ -322,7 +301,6 @@ async def srs_items(conn: AsyncConnection, reading: Reading, crowd: People, wait
 
 
 async def chain_items(conn: AsyncConnection, reading: Reading, crowd: People) -> list[BoardItem]:
-    """The exceptions and the SRS of the project's Loop."""
     waiting = await _waiting(conn, reading.project_id)
     return [
         *await _loop_decisions(conn, reading, crowd, waiting),

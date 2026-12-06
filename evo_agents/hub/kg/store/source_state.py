@@ -92,14 +92,12 @@ class SourceState(BaseModel):
 
 
 def _stamp(at: dt.datetime) -> str:
-    """``at`` as ``evo_agents.kg.ids.utc_now`` writes a time."""
     return at.astimezone(dt.UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
 
 async def source_state(
     conn: AsyncConnection, project_id: int, source: str, scope: str | None = None, *, items: bool = True
 ) -> SourceState:
-    """The state of ``source`` of project ``project_id`` (see the module); without ``items``, its items left out."""
     ingests = tables.kg_ingests
     run_id = cast(ingests.c.run_id, Text).label("run_id")
     of_source = (ingests.c.project_id == project_id, ingests.c.source == source)
@@ -167,8 +165,6 @@ async def source_state(
 
 
 async def _items(conn: AsyncConnection, project_id: int, source: str, scope: str | None) -> list:
-    """The id, rev and rev_time of the live items of ``source`` in the latest build of main, those that start with
-    ``scope`` when given, in id order: MAX_ITEMS of them and one more, which says the list is cut."""
     corpus = tables.kg_corpus_items
     item_id = corpus.c.body["id"].astext
     query = select(item_id, corpus.c.body["rev"].astext, corpus.c.body["rev_time"].astext).where(
@@ -180,7 +176,6 @@ async def _items(conn: AsyncConnection, project_id: int, source: str, scope: str
 
 
 async def _held(conn: AsyncConnection, of_source: tuple) -> list[Removal]:
-    """The removals held back in each scope by the newest ok run that listed it completely."""
     ingests = tables.kg_ingests
     scope = func.jsonb_array_elements_text(ingests.c.listed).table_valued("value").lateral("scope")
     rows = await conn.execute(
@@ -196,7 +191,6 @@ async def _held(conn: AsyncConnection, of_source: tuple) -> list[Removal]:
 
 
 def _facts_of(logs: Path, run_ids: list[str]) -> dict[str, dict]:
-    """The kg_ingests columns of each run of ``run_ids`` whose log is under ``logs`` and reads."""
     found = {}
     for run_id in run_ids:
         path = logs / f"{run_id}.jsonl.gz"
@@ -213,9 +207,6 @@ UNREAD_LOG = RunFacts().columns()  # status failed and nothing else: what a run 
 
 
 async def fill_run_facts(engine: AsyncEngine, logs: Path, project_id: int) -> int:
-    """Fill in the facts of the runs of project ``project_id`` pushed before migration 0252 (``kg_ingests.status``
-    null) from their logs under ``logs``, the build's cache, which has just fetched them, and mark failed those whose
-    log is not there or does not read; how many runs it read (``evo_agents.hub.kg.build.build.run_build``)."""
     ingests = tables.kg_ingests
     async with engine.connect() as conn:
         rows = await conn.execute(

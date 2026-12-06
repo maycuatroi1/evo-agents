@@ -71,8 +71,6 @@ log = logging.getLogger(__name__)
 
 
 async def owner_is_admin(conn: AsyncConnection, owner_id: int, owner: str, project: str) -> bool:
-    """Whether ``owner`` (user ``owner_id``), who owns a release schedule, holds the admin role on ``project``, as a
-    request of theirs would find."""
     member = Principal(user_id=owner_id, login=owner, admin=False, token_id=0, kind=MACHINE, token_hash="")
     try:
         access = await project_access(conn, member, project)
@@ -87,13 +85,11 @@ async def save_run(engine: AsyncEngine, run_id: int, **values) -> None:
 
 
 async def run_event(conn, run_id: int, body: dict) -> None:
-    """Write ``body`` in the log of run ``run_id``, its row locked as write_event wants."""
     await runs_repo.lock_run(conn, run_id)
     await write_event(conn, run_id, body)
 
 
 async def default_branch(app: GitHubApp, token: str, where: tuple[str, str]) -> str:
-    """The default branch of the repo, as GitHub names it."""
     owner, name = where
     found = await pulls.repository(app, token, owner, name)
     default = found.get("default_branch")
@@ -103,7 +99,6 @@ async def default_branch(app: GitHubApp, token: str, where: tuple[str, str]) -> 
 
 
 async def _main_version(app: GitHubApp, token: str, where: tuple[str, str], default: str) -> str | None:
-    """The version VERSION_FILE names at the tip of the default branch ``default``."""
     owner, name = where
     tip = await pulls.branch_head(app, token, owner, name, default)
     text = await pulls.file_text(app, token, owner, name, release_runs.VERSION_FILE, tip["sha"])
@@ -111,9 +106,6 @@ async def _main_version(app: GitHubApp, token: str, where: tuple[str, str], defa
 
 
 def pull_problem(found: dict, row: Landing, default: str) -> str | None:
-    """Why the pull request ``found`` is not the one of ``row`` the hub merges or tags: its head is another branch
-    than the run's, or another commit than the one the run pushed, or its base is not the default branch ``default``;
-    None when it is."""
     head = found.get("head") if isinstance(found.get("head"), dict) else {}
     base = found.get("base") if isinstance(found.get("base"), dict) else {}
     number = found.get("number")
@@ -131,7 +123,6 @@ def pull_problem(found: dict, row: Landing, default: str) -> str | None:
 
 
 async def _tag_commit(app: GitHubApp, token: str, where: tuple[str, str], tag: str) -> str | None:
-    """The commit the tag ``tag`` of the repo names (peeled), or None when there is no such tag."""
     try:
         refs = await read_refs(app, token, *where, [TAGS + tag])
     except ReadFailed as exc:
@@ -140,7 +131,6 @@ async def _tag_commit(app: GitHubApp, token: str, where: tuple[str, str], tag: s
 
 
 def _pull_text(row: Landing, tag: str) -> str:
-    """The body of the pull request of ``row``: what it releases and what the hub does with it, naming no member."""
     since = f" since {row.base_tag}" if row.base_tag else ""
     lines = [
         f"Release {row.version}, cut by release run #{row.run_id} of cycle #{row.cycle_id} from {row.target_ref} at "
@@ -157,8 +147,6 @@ def _pull_text(row: Landing, tag: str) -> str:
 
 
 async def _no_signs(app: GitHubApp, token: str, where: tuple[str, str], row: Landing, number: int) -> list[dict]:
-    """Hacking when the files of pull request ``number`` show a sign that stops a fix (``release_ci.stopping``);
-    else the signs it lands flagged with, if any."""
     files = diff_signs.from_github_files(await pulls.pull_files(app, token, *where, number))
     signs = release_ci.release_signs(files, row.repo)
     stops = release_ci.stopping(signs)
@@ -181,8 +169,6 @@ def _flag_text(row: Landing, number: int, signs: list[dict]) -> str:
 async def _flag(
     engine: AsyncEngine, app: GitHubApp, token: str, where: tuple[str, str], row: Landing, number: int, signs: list
 ) -> None:
-    """Tell what the hub lands ``row`` with: a comment on pull request ``number``, the run's log and a notice to the
-    cycle's owner."""
     text = _flag_text(row, number, signs)
     await pulls.comment_pull(app, token, *where, number, text)
     async with engine.begin() as conn:
@@ -195,8 +181,6 @@ async def _flag(
 
 
 async def _merged(engine: AsyncEngine, app: GitHubApp, token: str, where: tuple[str, str], row: Landing) -> str:
-    """The merge commit of the pull request of ``row``'s branch: merged now, once nothing refuses it, or found merged
-    by an earlier pass or by hand, when it is the run's (``pull_problem``) and shows no sign of test hacking."""
     owner, name = where
     default = await default_branch(app, token, where)
     number = row.pull_number
@@ -247,7 +231,6 @@ async def _merged(engine: AsyncEngine, app: GitHubApp, token: str, where: tuple[
 
 
 async def ensure_tag(app: GitHubApp, token: str, where: tuple[str, str], tag: str, merge: str) -> None:
-    """Tag ``merge`` as ``tag``, or find it tagged so already; Refusal for a tag on another commit."""
     on = await _tag_commit(app, token, where, tag)
     if on is None and await pulls.create_ref(app, token, *where, TAGS + tag, merge):
         return
@@ -267,7 +250,6 @@ async def _land(engine: AsyncEngine, app: GitHubApp, token: str, where: tuple[st
 async def _refuse(
     engine: AsyncEngine, row: Landing, reason: str, state: str = "refused", cause: str = "refused"
 ) -> str:
-    """Mark ``row`` ``state`` (refused, or failed) for ``reason`` and stop its cycle of ``cause``."""
     async with engine.begin() as conn:
         await runs_repo.save_release_run(conn, row.run_id, land_state=state, land_reason=releases.clip_reason(reason))
         await stop_cycle(
@@ -279,8 +261,6 @@ async def _refuse(
 
 
 async def _try_failed(engine: AsyncEngine, row: Landing, reason: str) -> str:
-    """Count a pass GitHub failed for ``row``: once LAND_TRIES did in a row, a retry of its open cycle starts the
-    tries again, and with none left the run is failed and the cycle stopped; else waiting."""
     async with engine.begin() as conn:
         tries = await runs_repo.count_try(conn, row.run_id, reason)
     log.warning("release landing tried again later", extra={"run_id": row.run_id, "tries": tries, "why": reason})
@@ -299,7 +279,6 @@ async def _try_failed(engine: AsyncEngine, row: Landing, reason: str) -> str:
 
 
 async def mark_tagged(engine: AsyncEngine, row: Landing, merge: str, *, by_hand: bool = False) -> str:
-    """Keep ``row`` tagged at ``merge``, follow the tag, audit it; ``by_hand`` when a person merged the pull request."""
     async with engine.begin() as conn:
         await runs_repo.mark_tagged(conn, row.run_id, merge, row.tag)
         await tags_repo.follow_tagged(conn, row.cycle_id, row.tag, merge, row.run_id)
@@ -323,7 +302,6 @@ async def mark_tagged(engine: AsyncEngine, row: Landing, merge: str, *, by_hand:
 
 
 async def land(engine: AsyncEngine, app: GitHubApp | None, row: Landing) -> str:
-    """Land release run ``row`` (see the module): tagged, refused, failed, or waiting for the next pass."""
     async with engine.connect() as conn:
         admin = await owner_is_admin(conn, row.owner_id, row.owner, row.project)
     if not admin:
@@ -363,8 +341,6 @@ async def land(engine: AsyncEngine, app: GitHubApp | None, row: Landing) -> str:
 
 
 async def _autonomy(engine: AsyncEngine, row: Landing) -> str | None:
-    """K6 of the principal of release run ``row`` (``autonomy_gates``): None to land it; waiting while the principal
-    is asked, the reason kept; refused on a deny or a refusal, its cycle stopped."""
     what = f"merge {row.branch} into {row.target_ref} and tag {row.tag} of {row.repo}"
     async with engine.begin() as conn:
         said = await autonomy_gates.check(conn, row.run_id, "K6", key=f"release {row.tag}", what=what, repo=row.repo)
@@ -376,8 +352,6 @@ async def _autonomy(engine: AsyncEngine, row: Landing) -> str | None:
 
 
 async def land_releases(engine: AsyncEngine, app: GitHubApp | None) -> dict:
-    """One pass of landing: each release run waiting to land gets ``land``, one failing leaving the others their
-    turn; how many ended each way."""
     async with engine.connect() as conn:
         rows = [Landing(**row._mapping) for row in await runs_repo.waiting(conn)]
     outcomes: Counter = Counter()

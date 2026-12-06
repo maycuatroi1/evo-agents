@@ -57,7 +57,6 @@ NO_REPLY_HINT = (
 
 
 def next_fires(expr: str, tz: str, count: int = NEXT_FIRES) -> list[datetime]:
-    """The next ``count`` fires of ``expr`` in ``tz``, in UTC; none when the hub cannot read it any more."""
     found: list[datetime] = []
     try:
         after = None
@@ -89,7 +88,6 @@ def _offer_text(name: str, expr: str, tz: str, project: str, prompt: str) -> str
 
 
 async def _make(conn: AsyncConnection, access: ProjectAccess, user: Principal, name: str, body: CronJobPut) -> int:
-    """Make job ``name`` of ``body``, owned by ``user``, audited ``cron.create``; its id. 409 when the name is taken."""
     if await cron_store.one(conn, access.project_id, name, lock=True) is not None:
         raise Conflict(f"project {access.name} has a cron job {name} already: choose another name")
     fields = await jobs.checked(conn, access, user, body)
@@ -100,11 +98,7 @@ async def _make(conn: AsyncConnection, access: ProjectAccess, user: Principal, n
     return job.id
 
 
-# The agent's request
-
-
 async def create(conn: AsyncConnection, run: AgentRun, body: CronCreateIn) -> CronCreated:
-    """Make or offer the job ``body`` asks for in the thread of chat run ``run`` (the module's docstring)."""
     found = await chat_run(conn, run.run_id) if run.kind == "chat" else None
     if found is None:
         raise Unprocessable(f"run {run.run_id} is a {run.kind} run: a cron job is set up from a chat run's thread")
@@ -170,17 +164,11 @@ async def create(conn: AsyncConnection, run: AgentRun, body: CronCreateIn) -> Cr
 
 
 async def create_for_run(engine: AsyncEngine, user: Principal, run_id: int, body: CronCreateIn) -> CronCreated:
-    """``create`` for run ``run_id``, which the worker of ``user`` holds, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await create(conn, await agent_run(conn, user, run_id), body)
 
 
-# A writer's answer to an offer
-
-
 async def _decided(conn: AsyncConnection, user: Principal, chat_id: int, offer_id: int):
-    """(access, offer) of an open offer of chat ``chat_id``, locked, that ``user``, a member of the chat and a writer
-    of its project, may answer; 404 or 403 otherwise, 409 when it is not open any more."""
     await chat_access(conn, user, chat_id)
     offer = await store.offer(conn, offer_id, lock=True)
     if offer is None or offer.chat_id != chat_id:
@@ -211,7 +199,6 @@ async def _card(conn: AsyncConnection, user: Principal, offer) -> CronCard:
 
 
 async def accept(engine: AsyncEngine, user: Principal, chat_id: int, offer_id: int) -> CronCard:
-    """Create the job of the open offer exactly as it was shown, owned by ``user``; the card after it."""
     async with UnitOfWork(engine) as conn:
         access, offer = await _decided(conn, user, chat_id, offer_id)
         handle = await store.profile_handle(conn, offer.profile_id)
@@ -227,8 +214,6 @@ async def accept(engine: AsyncEngine, user: Principal, chat_id: int, offer_id: i
 async def dismiss(
     engine: AsyncEngine, user: Principal, chat_id: int, offer_id: int, body: CronOfferDismiss
 ) -> CronCard:
-    """Close the open offer: dismissed, or, with ``body.job``, created as that job, which ``user`` made from it
-    through the job dialog; the card after it."""
     async with UnitOfWork(engine) as conn:
         access, offer = await _decided(conn, user, chat_id, offer_id)
         values: dict = {"state": "dismissed", "decided_by": user.user_id, "decided_at": datetime.now(UTC)}
@@ -248,11 +233,7 @@ async def dismiss(
         return await _card(conn, user, await store.offer(conn, offer_id))
 
 
-# The cards in the thread
-
-
 async def cards(conn: AsyncConnection, reader_id: int, message_ids: list[int]) -> dict[int, CronCard]:
-    """message id -> the card of the cron job an agent made or offered there, as person ``reader_id`` sees it."""
     rows = await store.offer_cards(conn, message_ids)
     roles: dict[str, str | None] = {}
     now = datetime.now(UTC)
@@ -289,17 +270,11 @@ async def cards(conn: AsyncConnection, reader_id: int, message_ids: list[int]) -
     return out
 
 
-# The quiet end of a fire's run
-
-
 def is_quiet(text: str) -> bool:
-    """The final answer ends with NO_REPLY."""
     return text.rstrip().rstrip(".").endswith(NO_REPLY)
 
 
 async def quiet_reply(conn: AsyncConnection, run_id: int, text: str) -> bool:
-    """True when ``text`` is the final answer of a run a cron job's fire started and ends with NO_REPLY: its fire is
-    marked quiet, and the caller posts nothing."""
     if not is_quiet(text) or not await store.cron_run(conn, run_id):
         return False
     await store.quiet_fire(conn, run_id)

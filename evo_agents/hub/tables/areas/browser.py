@@ -35,7 +35,6 @@ from evo_agents.hub.tables.columns import fkey, stamp, when
 
 
 def _version(prefix: str) -> list[Column]:
-    """The columns of one saved version: the blob and its sealed data key."""
     return [
         Column(f"{prefix}sha256", Text),  # the sealed blob, kind browser-profile
         Column(f"{prefix}size", BigInteger),  # its bytes
@@ -46,7 +45,6 @@ def _version(prefix: str) -> list[Column]:
 
 
 def browser_tables(metadata: MetaData) -> Table:
-    """browser_identities, added to ``metadata``."""
     identities = Table(
         "browser_identities",
         metadata,
@@ -54,14 +52,14 @@ def browser_tables(metadata: MetaData) -> Table:
         Column("project_id", BigInteger, nullable=False),
         Column("owner_kind", Text, nullable=False),  # member, project or agent
         Column("owner_id", BigInteger),  # the member; null for the project's and an agent's
-        Column("profile_id", BigInteger),  # the agent profile that owns an agent's identity (0122)
+        Column("profile_id", BigInteger),  # the agent profile that owns an agent's identity
         Column(
             "profile_default", Boolean, nullable=False, server_default="false"
         ),  # the one its profile hands its runs
         Column("name", Text, nullable=False),
         Column("domains", ARRAY(Text), nullable=False),
         Column("worker_id", BigInteger, nullable=False),
-        Column("login_url", Text),  # the page a login session opens; null: the home page of the first domain (0120)
+        Column("login_url", Text),  # the page a login session opens; null: the home page of the first domain
         Column("status", Text, nullable=False, server_default="active"),
         Column("version", Integer, nullable=False, server_default="0"),
         Column("held_by_run", BigInteger),
@@ -102,14 +100,14 @@ def browser_tables(metadata: MetaData) -> Table:
         unique=True,
         postgresql_where=(identities.c.owner_kind == "project") & live,
     )
-    Index(  # an agent's identity: unique by name among its profile's live ones (0122)
+    Index(  # an agent's identity: unique by name among its profile's live ones
         "browser_identities_profile_name_key",
         identities.c.profile_id,
         identities.c.name,
         unique=True,
         postgresql_where=(identities.c.owner_kind == "agent") & live,
     )
-    Index(  # the identity a profile hands its runs: at most one live one per profile (0122)
+    Index(  # the identity a profile hands its runs: at most one live one per profile
         "browser_identities_profile_default_key",
         identities.c.profile_id,
         unique=True,

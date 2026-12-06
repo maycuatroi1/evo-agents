@@ -43,7 +43,6 @@ MILESTONES = ("due_14", "due_3", "past")
 
 
 def milestone(until: date, today: date) -> str | None:
-    """The milestone a window ending on ``until`` has reached on ``today``, None while more than FAR days are left."""
     left = (until - today).days
     if left < 0:
         return "past"
@@ -87,7 +86,6 @@ async def _open_windows(conn: AsyncConnection, project_id: int | None = None):
 
 
 async def _remind_one(conn: AsyncConnection, opportunity_id: int, project: str, today: date) -> str | None:
-    """One opportunity, in a transaction of its own that holds its row; the milestone it sent, if any."""
     o, r, n = tables.opportunities, tables.opportunity_revisions, tables.notifications
     await conn.scalar(select(o.c.id).where(o.c.id == opportunity_id).with_for_update())
     row = (
@@ -128,8 +126,6 @@ async def _remind_one(conn: AsyncConnection, opportunity_id: int, project: str, 
 
 
 async def remind(engine: AsyncEngine, *, today: date | None = None) -> dict:
-    """One pass of ``hub.opportunity_deadlines`` on ``today`` (the UTC date of the database when None): how many
-    notices went out for each milestone, and the opportunities that failed."""
     async with engine.begin() as conn:
         day = today or await conn.scalar(select(today_utc()))
         found = [row for row in await _open_windows(conn) if milestone(row.window_until, day) is not None]

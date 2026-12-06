@@ -50,17 +50,12 @@ from evo_agents.hub.tables.areas.canvas import (
 
 
 def person(access: ProjectAccess, user_id: int, sink: str | None = None) -> Writer:
-    """A member writing for themselves, on the web, the command line or the API."""
     return Writer(access, Author("person", user_id), sink)
-
-
-# Canvases
 
 
 async def create_canvas(
     conn: AsyncConnection, writer: Writer, slug: str, name: str, description: str = "", label: dict | None = None
 ) -> None:
-    """A new canvas of the project, under ``label`` (an admin's to give) or the project's default."""
     access = writer.access
     if await store.slug_taken(conn, access.project_id, slug):
         raise CanvasError(409, f"project {access.name} has a canvas {slug} already")
@@ -76,7 +71,6 @@ async def create_canvas(
 
 
 async def set_archived(conn: AsyncConnection, access: ProjectAccess, user_id: int, canvas: CanvasRow, archived: bool):
-    """Archive ``canvas`` or unarchive it; 409 when it is so already."""
     if (canvas.archived_at is not None) == archived:
         raise CanvasError(409, f"canvas {canvas.slug} of project {access.name} is {'' if archived else 'not '}archived")
     await store.set_archived(conn, canvas.id, user_id, archived)
@@ -84,9 +78,6 @@ async def set_archived(conn: AsyncConnection, access: ProjectAccess, user_id: in
 
 async def touch(conn: AsyncConnection, canvas: CanvasRow) -> None:
     await store.touch(conn, canvas.id)
-
-
-# Revs
 
 
 def _kind(before: Content, after: Content, kind: str) -> str:
@@ -106,9 +97,6 @@ async def write_rev(
     undo_of: int | None = None,
     baseline_id: int | None = None,
 ) -> int:
-    """Move claim ``row`` to ``after`` as its next rev, while it is still at ``row.rev``; the new rev. The open
-    proposals of the claim go stale: they were made at a rev it no longer is at. ``baseline_id`` names the baseline
-    whose decision writes it (kind ``baseline``)."""
     change = _kind(row.content(), after, kind)
     rev = row.rev + 1
     values = NextRev(after, change, reason, writer.author, undo_of=undo_of, baseline_id=baseline_id)
@@ -127,7 +115,6 @@ async def write_rev(
 
 
 async def room(conn: AsyncConnection, canvas: CanvasRow, adding: int) -> None:
-    """Refuse ``adding`` claims more than a canvas holds."""
     if not adding:
         return
     held = await claims.claim_count(conn, canvas.id)
@@ -136,8 +123,6 @@ async def room(conn: AsyncConnection, canvas: CanvasRow, adding: int) -> None:
 
 
 async def new_content(conn: AsyncConnection, canvas: CanvasRow, values: dict, *, archived_ok: bool = False) -> Content:
-    """The content of a new claim of ``canvas``: ``values`` checked, at the end of its cell unless it names a
-    position; archived only for an import (``archived_ok``)."""
     if "cell" not in values or "text" not in values:
         raise CanvasError(422, "a new claim takes a cell and a text")
     if values.get("archived") and not archived_ok:
@@ -158,7 +143,6 @@ async def insert_claim(
     *,
     number: int | None = None,
 ) -> tuple[int, int]:
-    """Keep a new claim of ``canvas`` at rev 1, numbered ``number`` or the project's next; (its id, its number)."""
     number = number or await claims.next_number(conn, writer.access.project_id)
     values = NextRev(content, kind, reason, writer.author)
     claim_id = await ClaimStore(writer.access.project_id, canvas.id).create(conn, canvas, number, content, values)
@@ -169,11 +153,7 @@ async def insert_claim(
     return claim_id, number
 
 
-# Edits and undos
-
-
 def unique_numbers(refs: list[str]) -> list[int]:
-    """The numbers ``refs`` name, in their order; 422 when one is named twice."""
     numbers = [number_of(ref) for ref in refs]
     repeated = sorted({number for number in numbers if numbers.count(number) > 1})
     if repeated:
@@ -182,7 +162,6 @@ def unique_numbers(refs: list[str]) -> list[int]:
 
 
 async def locked(conn: AsyncConnection, writer: Writer, canvas: CanvasRow, numbers: list[int]) -> dict[int, ClaimRow]:
-    """The claims ``numbers`` of ``canvas``, each row locked, in the order of their numbers; 404 for one it lacks."""
     held = {}
     for number in sorted(numbers):
         held[number] = await reads.claim(conn, writer.access, canvas, number, lock=True)
@@ -192,8 +171,6 @@ async def locked(conn: AsyncConnection, writer: Writer, canvas: CanvasRow, numbe
 async def check_revs(
     conn: AsyncConnection, writer: Writer, canvas: CanvasRow, held: dict[int, ClaimRow], asked: dict[int, int | None]
 ) -> None:
-    """422 for the first claim of ``asked`` that names no rev; 409 with every claim of ``held`` whose rev is not the
-    one ``asked`` names (``ClaimStore.check_all``)."""
     named: dict[int, int] = {}
     for number, base_rev in asked.items():
         if base_rev is None:
@@ -203,7 +180,6 @@ async def check_revs(
 
 
 async def facts(conn: AsyncConnection, claim_ids: list[int]) -> dict[int, list[rules.Evidence]]:
-    """The evidence of each claim, as the rules read it."""
     return {
         claim_id: [row.facts() for row in rows] for claim_id, rows in (await store.evidence(conn, claim_ids)).items()
     }
@@ -218,8 +194,6 @@ def _check_reason(reason: str) -> str:
 async def edit(
     conn: AsyncConnection, writer: Writer, canvas: CanvasRow, changes: list[Change], reason: str = "", *, kind="edit"
 ) -> list[Outcome]:
-    """Apply ``changes`` to ``canvas`` in one go: every claim named at the rev it was read at, else a 409 and nothing
-    written; a new claim for each change that names none. A change that leaves a claim as it is writes no rev."""
     reads.writable(writer.access, canvas)
     _check_reason(reason)
     if not changes or len(changes) > MAX_CHANGES:
@@ -264,8 +238,6 @@ async def _create(
 
 
 async def undone(conn: AsyncConnection, row: ClaimRow, since: int | None = None) -> Content:
-    """The content taking back the revs of ``row`` from ``since`` (its current when None) gives: the rev before
-    them, or, from its first, the claim as it is now archived."""
     since = row.rev if since is None else since
     if since == 1:
         if row.archived_at is not None:
@@ -280,8 +252,6 @@ async def undone(conn: AsyncConnection, row: ClaimRow, since: int | None = None)
 async def undo(
     conn: AsyncConnection, writer: Writer, canvas: CanvasRow, targets: list[tuple[str, int]], reason: str = ""
 ) -> list[Outcome]:
-    """Take back rev ``rev`` of each claim of ``targets`` (claim, rev) in one go, each the claim's current rev, else
-    a 409 and nothing written: a new rev with the content of the rev before it, ``undo_of`` naming the rev."""
     reads.writable(writer.access, canvas)
     _check_reason(reason)
     if not targets or len(targets) > MAX_CHANGES:
@@ -301,9 +271,6 @@ async def undo(
     return outcomes
 
 
-# Evidence
-
-
 def _check_evidence(writer: Writer, given: EvidenceInput) -> None:
     hub = writer.author.actor == "hub"
     kinds = EVIDENCE_KINDS if hub else ADDED_KINDS
@@ -320,7 +287,6 @@ def _check_evidence(writer: Writer, given: EvidenceInput) -> None:
 
 
 async def add_evidence(conn: AsyncConnection, writer: Writer, claim: ClaimRow, given: EvidenceInput) -> int:
-    """Keep a piece of evidence of ``claim`` under the claim's label; its id. The claim's rev stays."""
     _check_evidence(writer, given)
     held = await evidence_rows.count(conn, claim.id)
     if held >= MAX_EVIDENCE:
@@ -350,7 +316,6 @@ async def _evidence_row(conn: AsyncConnection, claim: ClaimRow, evidence_id: int
 
 
 async def withdraw_evidence(conn: AsyncConnection, writer: Writer, claim: ClaimRow, evidence_id: int, reason: str):
-    """Mark evidence ``evidence_id`` of ``claim`` withdrawn, why and by whom; it stays, and counts no more."""
     row = await _evidence_row(conn, claim, evidence_id)
     if row.withdrawn_at is not None:
         raise CanvasError(409, f"evidence {evidence_id} of {claim.code} was withdrawn already")
@@ -360,7 +325,6 @@ async def withdraw_evidence(conn: AsyncConnection, writer: Writer, claim: ClaimR
 
 
 async def confirm_evidence(conn: AsyncConnection, writer: Writer, claim: ClaimRow, evidence_id: int) -> None:
-    """A writer vouches for evidence ``evidence_id`` an agent added to ``claim``, so it may validate the claim."""
     if writer.author.actor != "person":
         raise CanvasError(403, "only a person confirms evidence an agent added")
     row = await _evidence_row(conn, claim, evidence_id)

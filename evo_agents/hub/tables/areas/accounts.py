@@ -55,7 +55,6 @@ from evo_agents.hub.tables.columns import stamp, when
 
 
 def email_table(metadata: MetaData) -> Table:
-    """user_emails, added to ``metadata``."""
     user_emails = Table(
         "user_emails",
         metadata,
@@ -72,8 +71,6 @@ def email_table(metadata: MetaData) -> Table:
 
 
 def account_tables(metadata: MetaData) -> tuple[Table, Table, Table, Table, Table]:
-    """(accounts, account_policies, run_accounts, user_emails, provider_accounts), added to ``metadata`` (0027, 0066,
-    0068, 0151)."""
     accounts = Table(
         "accounts",
         metadata,
@@ -146,8 +143,6 @@ def account_tables(metadata: MetaData) -> tuple[Table, Table, Table, Table, Tabl
 
 
 def share_tables(metadata: MetaData, credential_leases: Table) -> tuple[Table, Table]:
-    """(credential_shares, credential_share_projects), added to ``metadata`` (0105); the principal and share columns
-    added to ``credential_leases`` (0106)."""
 
     def key(table: str, column: str, target: str, ondelete: str) -> ForeignKeyConstraint:
         return ForeignKeyConstraint([column], [f"{target}.id"], ondelete=ondelete, name=f"{table}_{column}_fkey")
@@ -170,7 +165,7 @@ def share_tables(metadata: MetaData, credential_leases: Table) -> tuple[Table, T
         stamp("created_at"),
         when("revoked_at"),
         Column("revoked_by", BigInteger),
-        Column("run_id", BigInteger),  # the one run it lends to, and those that resume it (0247); null for every run
+        Column("run_id", BigInteger),  # the one run it lends to, and those that resume it; null for every run
         key("credential_shares", "secret_id", "secrets", "CASCADE"),
         key("credential_shares", "grantee_user_id", "users", "CASCADE"),
         key("credential_shares", "grantee_unit_id", "org_units", "RESTRICT"),

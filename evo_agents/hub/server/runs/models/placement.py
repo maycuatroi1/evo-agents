@@ -20,12 +20,10 @@ PoolName = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$")]
 
 
 def normalized(values) -> list[str]:
-    """Labels or taints lowercased, each once, in their order."""
     return list(dict.fromkeys(value.lower() for value in values or ()))
 
 
 def selector_of(pool: str | None, labels) -> list[str]:
-    """The labels a run asks: pool=<pool> when it names a pool, then ``labels``."""
     asked = [f"{POOL_KEY}={pool}"] if pool else []
     return normalized([*asked, *(labels or ())])
 

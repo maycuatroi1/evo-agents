@@ -43,9 +43,6 @@ KEY_REVOKED = "an admin of project {project} revoked the ingest key {key} and ma
 NOT_A_KIND = "{kind!r} is not a notice kind plugin {plugin} contributes ({kinds})"
 
 
-# Events
-
-
 async def emit_event(conn: AsyncConnection, plugin: Plugin, project: str, name: str, payload: dict) -> int:
     """Record the plugin's event ``name`` (kind ``plugin.<its id, - as _>.<name>``) on ``project``'s stream, which
     loop rules read, and queue a tick of its Loop when that is on; the event's id."""
@@ -85,9 +82,6 @@ async def report_stuck(
     return await ops_events.work_stuck(
         conn, project_id=project_id, plugin_id=plugin.id, ref=ref, state=state, since=since, link=link
     )
-
-
-# Signals
 
 
 async def plugin_pusher(conn: AsyncConnection, plugin: Plugin, project: str, project_id: int) -> signals.Pusher:
@@ -140,9 +134,6 @@ async def push_signal(
     return SignalPushed(done.accepted == 1, done.duplicates == 1, refused)
 
 
-# Invites
-
-
 def _url(config: HubConfig | None, token: str) -> str | None:
     return f"{config.public_url}{PAGE}{token}" if config is not None and config.public_url else None
 
@@ -189,17 +180,11 @@ async def create_invite(
     return Invite(made.id, token, _url(config, token), made.expires_at)
 
 
-# The knowledge graph
-
-
 async def queue_kg_build(conn: AsyncConnection, plugin: Plugin, project: str) -> None:
     """Queue a build of ``project``'s knowledge graph in the caller's transaction, joining one that waits, when the
     project has a knowledge config: what a plugin calls once the data its kg source gives changed."""
     project_id = await enabled_project(conn, plugin, project)
     await queue_if_configured(JobQueue.in_transaction(), conn, project_id, project)
-
-
-# Notices
 
 
 async def notify(

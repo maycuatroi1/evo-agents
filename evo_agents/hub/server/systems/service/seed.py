@@ -38,8 +38,6 @@ def _handles(project: str):
 
 
 async def _profile(conn: AsyncConnection, project_id: int, project: str, owner_id: int) -> str | None:
-    """Create the Orchestrator's profile at version 1, with its pool; its handle, or None when every handle tried is
-    taken."""
     for handle in _handles(project):
         if await rows.project_named(conn, handle):
             continue
@@ -67,7 +65,6 @@ async def _profile(conn: AsyncConnection, project_id: int, project: str, owner_i
 
 
 def spec_of(handle: str) -> dict:
-    """The spec of the system the hub gives a project, its orchestrator on profile ``handle`` at version 1."""
     given = {
         "schema": system_spec.SCHEMA,
         "name": NAME,
@@ -91,8 +88,6 @@ def spec_of(handle: str) -> dict:
 
 
 async def seed(conn: AsyncConnection, project_id: int) -> str | None:
-    """Give project ``project_id`` its ``orchestrator`` system as its default when it was never seeded and has no
-    system, and mark it seeded; the slug of the system made, or None."""
     project = await rows.project_to_seed(conn, project_id)
     if project is None or project.systems_seeded_at is not None:
         return None
@@ -113,7 +108,6 @@ async def seed(conn: AsyncConnection, project_id: int) -> str | None:
 
 
 async def seed_pass(engine: AsyncEngine) -> int:
-    """Seed each project not seeded yet (``seed``), one transaction a project; how many systems it made."""
     async with engine.connect() as conn:
         ids = await rows.unseeded(conn)
     made = 0

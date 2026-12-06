@@ -65,7 +65,6 @@ JOBS: tuple[Job, ...] = (
 
 
 def register(app: App, listed: tuple[Job, ...] = JOBS) -> None:
-    """Add each job of ``listed`` to ``app``."""
     names = [job.name for job in listed]
     assert len(names) == len(set(names)), "two jobs of the hub's worker share a name"
     for job in listed:

@@ -17,7 +17,6 @@ SOCKET_ERRORS = (WebSocketDisconnect, RuntimeError, OSError)  # a socket that we
 
 
 async def close(websocket: WebSocket, code: int, reason: str) -> None:
-    """Close ``websocket`` unless it is closed already."""
     if websocket.application_state == WebSocketState.DISCONNECTED:
         return
     try:
@@ -27,7 +26,6 @@ async def close(websocket: WebSocket, code: int, reason: str) -> None:
 
 
 def origin_of(url: str | None) -> str | None:
-    """``url`` as a browser writes its origin, scheme://host[:port] in lower case without a default port."""
     if not url:
         return None
     try:

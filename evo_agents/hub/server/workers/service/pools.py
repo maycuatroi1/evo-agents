@@ -52,12 +52,7 @@ from evo_agents.hub.server.workers.service.projects import serve, writable
 log = logging.getLogger(__name__)
 
 
-# Reading pools
-
-
 async def agent_pool_row(conn: AsyncConnection, user: Principal, name: str, *, lock: bool = False):
-    """The pool of the agent ``name`` names (``agent-<handle>``) when the caller administers the agent's project or
-    the hub; 403 for a member of the project who does not, 404 for anyone else, as for a name the hub never had."""
     row = await store.agent_pool_row(conn, name, lock=lock) if name.lower().startswith(POOL_PREFIX) else None
     if row is None:
         raise NotFound(no_pool(name))
@@ -72,8 +67,6 @@ async def agent_pool_row(conn: AsyncConnection, user: Principal, name: str, *, l
 
 
 async def pool_row(conn: AsyncConnection, user: Principal, name: str, *, lock: bool = False):
-    """The row of the caller's pool ``name``, in any case, or of the agent's pool it names when the caller
-    administers that agent; 404 for none."""
     row = await store.own_pool_row(conn, user.user_id, name, lock=lock)
     if row is None:
         return await agent_pool_row(conn, user, name, lock=lock)
@@ -123,12 +116,8 @@ async def one_pool(conn: AsyncConnection, user: Principal, name: str) -> Pool:
 
 
 async def read_pool(engine: AsyncEngine, user: Principal, name: str) -> Pool:
-    """``one_pool``, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await one_pool(conn, user, name)
-
-
-# Creating and changing pools
 
 
 def name_conflict(name: str) -> Conflict:
@@ -140,8 +129,6 @@ def target(pool_id: int, name: str) -> str:
 
 
 async def create(engine: AsyncEngine, user: Principal, body: PoolRequest) -> Pool:
-    """A new pool of ``user``, serving ``body.projects`` (the writer role on each); 422 for a name of an agent's pool,
-    409 for a name they have."""
     async with UnitOfWork(engine) as conn:
         if body.name.lower().startswith(POOL_PREFIX):
             raise Unprocessable(
@@ -168,9 +155,6 @@ def shown_value(value) -> str:
 async def serve_projects(
     conn: AsyncConnection, user: Principal, pool_id: int, owners: list[int], was: dict, projects: list[str]
 ) -> None:
-    """The pool and each of its live nodes that ``owners`` own serve exactly ``projects``: the writer role on each one
-    added, and none dropped that a node still needs (``projects.serve``, whose 409 changes nothing). A node another
-    member shares keeps the projects its owner set: 409 when it lacks one of ``projects``, before anything changes."""
     added_ids = await writable(conn, user, [name for name in projects if name not in was])
     live = await store.live_nodes(conn, pool_id)
     for node_id, node, owner_id in live:
@@ -192,9 +176,6 @@ async def serve_projects(
 
 
 async def update(engine: AsyncEngine, user: Principal, name: str, body: PoolUpdate) -> Pool:
-    """Change the settings ``body`` gives of the pool ``name``; its live nodes take them, but for the slots and projects
-    of a worker another member shares (``serve_projects``). Giving the values it has changes nothing and is not
-    audited."""
     async with UnitOfWork(engine) as conn:
         wanted = body.model_dump(exclude_none=True)
         if "projects" in wanted:  # a set: the order says nothing
@@ -224,8 +205,6 @@ async def update(engine: AsyncEngine, user: Principal, name: str, body: PoolUpda
 
 
 async def delete(engine: AsyncEngine, user: Principal, name: str) -> int:
-    """Delete the pool ``name`` of ``user`` once it has no live node, with its join tokens; its id. 409 for an agent's
-    pool or one with live nodes."""
     async with UnitOfWork(engine) as conn:
         row = await pool_row(conn, user, name, lock=True)
         if row.agent_id is not None:
@@ -241,23 +220,15 @@ async def delete(engine: AsyncEngine, user: Principal, name: str) -> int:
         return row.id
 
 
-# Adding and removing nodes
-
-
 def node_target(row, worker) -> str:
     return f"{target(row.id, row.name)} worker:{worker.id} name={worker.name}"
 
 
 def owners_of(row, user: Principal) -> list[int]:
-    """Whose workers are the pool's own nodes: its owner's, and the caller's too for the pool of an agent, whose nodes
-    are their token creator's workers."""
     return [row.owner_id] if row.agent_id is None else sorted({row.owner_id, user.user_id})
 
 
 async def node_row(conn: AsyncConnection, user: Principal, row, ref: str):
-    """The live worker ``ref`` (an id, or a name in any case) that may be a node of the pool ``row``: a worker of
-    ``owners_of`` the pool, or another member's worker shared with the pool's owner (``docs/workers.md``, Shared
-    workers); 404 for none, as for a worker the hub never had."""
     worker = await store.worker_to_add(conn, owners_of(row, user), ref, shared_to=row.owner_id)
     if worker is None or worker.revoked_at is not None:
         raise NotFound(f"no live worker {ref} of the pool's owner or shared with them: see `evo-agents worker list`")
@@ -265,11 +236,6 @@ async def node_row(conn: AsyncConnection, user: Principal, row, ref: str):
 
 
 async def add_node(engine: AsyncEngine, user: Principal, name: str, ref: str) -> Pool:
-    """Make the live worker ``ref`` a node of the pool ``name``: a worker of the pool's owner takes the pool's slots and
-    serves the pool's projects besides its own (the writer role on each one added), so it drops no project and no run
-    it holds is cut. A worker another member shares keeps its slots and projects, which its owner sets: 409 unless it
-    serves each project of the pool already. 409 for a worker of another pool; a worker of the pool already changes
-    nothing and is not audited."""
     async with UnitOfWork(engine) as conn:
         row = await pool_row(conn, user, name, lock=True)
         worker = await node_row(conn, user, row, ref)
@@ -299,8 +265,6 @@ async def add_node(engine: AsyncEngine, user: Principal, name: str, ref: str) ->
 
 
 async def remove_node(engine: AsyncEngine, user: Principal, name: str, ref: str) -> Pool:
-    """Take the worker ``ref`` out of the pool ``name``: it stays live, in no pool, with its slots, projects and the
-    runs it holds, which go on to their end. 404 for a worker that is no node of the pool."""
     async with UnitOfWork(engine) as conn:
         row = await pool_row(conn, user, name, lock=True)
         worker = await store.worker_to_add(conn, [row.owner_id, user.user_id], ref, pool_id=row.id)

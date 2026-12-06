@@ -29,7 +29,6 @@ from evo_agents.hub.tables.columns import fkey
 
 
 def attachment_tables(metadata: MetaData) -> tuple[Table, Table]:
-    """(attachments, run_inbox_attachments), added to ``metadata``."""
     files = Table(
         "attachments",
         metadata,

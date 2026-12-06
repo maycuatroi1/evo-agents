@@ -31,16 +31,13 @@ class System:
     updated_by: str | None
     created_at: datetime
     updated_at: datetime
-    is_default: bool = False  # the project's default system (0240)
-    ops_paused_at: datetime | None = None  # its ops hold their batches since then (0240)
+    is_default: bool = False  # the project's default system
+    ops_paused_at: datetime | None = None  # its ops hold their batches since then
     ops_paused_reason: str | None = None
 
 
 @dataclass(frozen=True)
 class Refs:
-    """What of the project a spec may name: its profiles by handle, the names of its named graphs, and the profiles
-    that are the entry agent of a system, by handle, with the slug of that system."""
-
     profiles: dict[str, system_spec.ProfileRef]
     ids: dict[str, int]  # the id of each profile, by handle
     graphs: set[str]
@@ -83,7 +80,6 @@ async def one(conn: AsyncConnection, project_id: int, slug: str, *, lock: bool =
 
 
 async def default_of(conn: AsyncConnection, project_id: int, *, lock: bool = False) -> System | None:
-    """The project's default system, or None when it has none."""
     s = tables.agent_systems
     query = _select().where(s.c.project_id == project_id, s.c.is_default)
     row = (await conn.execute(query.with_for_update(of=s) if lock else query)).one_or_none()
@@ -91,14 +87,12 @@ async def default_of(conn: AsyncConnection, project_id: int, *, lock: bool = Fal
 
 
 async def set_default(conn: AsyncConnection, project_id: int, system_id: int) -> None:
-    """Make system ``system_id`` the project's default, and no other; the caller locked the project's default."""
     s = tables.agent_systems
     await conn.execute(update(s).values(is_default=False).where(s.c.project_id == project_id, s.c.is_default))
     await conn.execute(update(s).values(is_default=True).where(s.c.id == system_id))
 
 
 async def set_paused(conn: AsyncConnection, system_id: int, reason: str | None) -> None:
-    """Pause the ops of system ``system_id`` for ``reason``, or resume them when it is None."""
     s = tables.agent_systems
     paused_at = None if reason is None else func.coalesce(s.c.ops_paused_at, func.now())
     await conn.execute(update(s).values(ops_paused_at=paused_at, ops_paused_reason=reason).where(s.c.id == system_id))
@@ -111,7 +105,6 @@ async def revision_spec(conn: AsyncConnection, system_id: int, revision: int) ->
 
 
 async def revisions(conn: AsyncConnection, system_id: int) -> list[dict]:
-    """Every revision of a system, the newest first: ``{revision, actor, created_at}``."""
     r, u = tables.agent_system_revisions, tables.users
     query = (
         select(r.c.revision, u.c.login.label("actor"), r.c.created_at)
@@ -152,7 +145,6 @@ async def write(
     user_id: int,
     held: System | None,
 ) -> int:
-    """Store ``spec`` as the next revision of system ``slug`` (revision 1 when ``held`` is None); the revision."""
     s, r = tables.agent_systems, tables.agent_system_revisions
     values = {"name": spec["name"], "spec": spec, "entry_profile_id": entry_profile_id, "updated_by": user_id}
     if held is None:
@@ -173,8 +165,6 @@ async def remove(conn: AsyncConnection, system_id: int) -> None:
 
 
 async def entry_pin(conn: AsyncConnection, profile_id: int) -> tuple[str, int] | None:
-    """The system whose entry agent is profile ``profile_id`` and the version of the profile it pins: (slug, version);
-    None when the profile is the entry agent of no system, or when that system pins no version of it."""
     s, ap = tables.agent_systems, tables.agent_profiles
     query = (
         select(s.c.slug, s.c.spec, ap.c.handle)

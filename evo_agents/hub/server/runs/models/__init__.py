@@ -91,8 +91,6 @@ from evo_agents.hub.server.runs.models.run_parts import (
 )
 from evo_agents.hub.server.runs.models.spec import Claim, ClaimRequest, CuratorSpec, RunSpec
 
-# Listing runs: its counts are a model made of the states a run may be shown in
-
 StateCounts = create_model(
     "StateCounts",
     __doc__="Runs in each state.",

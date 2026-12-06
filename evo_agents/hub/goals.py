@@ -71,18 +71,15 @@ METRIC_FIELDS = ("key", "aggregate", "window_days", "comparator", "target", "ten
 
 
 def code(number: int) -> str:
-    """The code of goal ``number``: G-<number>."""
     return f"G-{number}"
 
 
 def number_of(ref: str) -> int | None:
-    """The number ``ref`` names when it is a code (G-<number>); None for an alias."""
     found = CODE.fullmatch(ref)
     return int(found[1]) if found else None
 
 
 def changed(before: Mapping, after: Mapping) -> list[str]:
-    """The fields of FIELDS whose value differs between two revisions (each a mapping of FIELDS), in that order."""
     return [name for name in FIELDS if before.get(name) != after.get(name)]
 
 
@@ -91,8 +88,6 @@ def _figure(value: float) -> str:
 
 
 def metric_text(metric: Mapping | None) -> str:
-    """How a metric reads: ``search.zero_rate p50 over 30 days <= 0.05``, with ``for tenant lumen`` when it names one;
-    ``no metric`` without one."""
     if not metric:
         return "no metric"
     days = metric.get("window_days") or DEFAULT_WINDOW_DAYS
@@ -104,8 +99,6 @@ def metric_text(metric: Mapping | None) -> str:
 
 
 def curator_line(goal: Mapping) -> dict:
-    """A goal as the prompt of the Curator's review run lists it (``review.build_review_prompt``): its code, its
-    alias, and the statement with the metric, the deadline, the canvas and the problem it names."""
     ref = goal["code"] + (f" ({goal['alias']})" if goal.get("alias") else "")
     what = " ".join(str(goal["statement"]).split())
     if goal.get("metric"):

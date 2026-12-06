@@ -21,8 +21,6 @@ EVENT_CHARS = 300  # how much of the last event the diagnosis quotes
 
 @dataclass(frozen=True)
 class Thread:
-    """The thread of a failed run: its chat, its first message and where the web shows it."""
-
     chat_id: int
     root_id: int
     link: str
@@ -30,8 +28,6 @@ class Thread:
 
 @dataclass(frozen=True)
 class About:
-    """What the chat helpers read of what a thread is about, when it is no run: its project."""
-
     project_id: int
     project: str
     plan_id: str | None = None
@@ -39,17 +35,14 @@ class About:
 
 
 def thread_at(chat_id: int, root_id: int) -> Thread:
-    """The thread of message ``root_id`` of chat ``chat_id``."""
     return Thread(chat_id, root_id, chats.chat_link(chat_id, root_id))
 
 
 def line(text: str) -> str:
-    """``text`` on one line."""
     return " ".join(str(text).split())
 
 
 def when(at: datetime | None, now: datetime) -> str:
-    """``at`` in UTC and how many minutes before ``now``; ``never`` for None."""
     if at is None:
         return "never"
     minutes = max(0, int((now - at).total_seconds() // 60))
@@ -57,7 +50,6 @@ def when(at: datetime | None, now: datetime) -> str:
 
 
 def event_text(kind: str, body) -> str:
-    """What a run event of ``kind`` says, on one line, clipped to EVENT_CHARS."""
     body = body if isinstance(body, dict) else {}
     if kind == "state":
         text = f"{body.get('from')} -> {body.get('to')}" + (f": {body['reason']}" if body.get("reason") else "")
@@ -67,7 +59,6 @@ def event_text(kind: str, body) -> str:
 
 
 def install_lines(worker: str, tried: list[str]) -> list[str]:
-    """The lines that put the agent on ``worker`` to install the program a run lacks, the run tried on ``tried``."""
     return [
         f"No worker with the program is left: the run was tried on {', '.join(tried)}.",
         f"The agent of this thread runs on {worker}: install what the error names there, on the PATH its shell has, "

@@ -59,8 +59,6 @@ LOCK_PHRASES = (  # lower case; English and Vietnamese, the languages of the pro
 
 
 class Page(Protocol):
-    """What the script asks of a browser page."""
-
     url: str
     status: int  # the HTTP status of the last page the browser loaded, 0 when unknown
 
@@ -81,8 +79,6 @@ class Page(Protocol):
 
 @dataclass(frozen=True)
 class Profile:
-    """The page of a channel a post is made on. ``compose`` may hold ``{target}`` (a subreddit)."""
-
     channel: str
     origin: str
     compose: str
@@ -98,7 +94,6 @@ class Profile:
         return self.origin + self.compose.format(target=(target or "").strip("/"))
 
     def at(self, origin: str) -> Profile:
-        """The same profile on another origin: a test's local site."""
         return replace(self, origin=origin, done=self.done.replace(re.escape(self.origin), re.escape(origin)))
 
 
@@ -172,8 +167,6 @@ PROFILES: dict[str, Profile] = {  # [Unverified] against the live sites: the mem
 
 @dataclass(frozen=True)
 class Post:
-    """What the script posts, from the claim of the plugin."""
-
     channel: str
     body: str
     target: str | None = None
@@ -192,8 +185,6 @@ def _path(url: str) -> str:
 
 
 def detect(page: Page, profile: Profile) -> tuple[str, str] | None:
-    """What stops the script on the page it is on: ``(outcome, detail)``, or None when nothing does. The checks use the
-    page's address, its status, its text and its elements; no model reads the page."""
     for selector in CAPTCHA_SELECTORS:
         if page.has(selector):
             return "captcha", "the page asks for a captcha"
@@ -212,7 +203,6 @@ def detect(page: Page, profile: Profile) -> tuple[str, str] | None:
 
 
 def title_and_text(body: str, titled: bool) -> tuple[str | None, str]:
-    """A channel with a title field takes the first line as the title and the rest as the text."""
     if not titled:
         return None, body
     first, _, rest = body.strip().partition("\n")
@@ -227,8 +217,6 @@ def _shot(page: Page) -> bytes | None:
 
 
 def run_post(page: Page, profile: Profile, post: Post) -> Result:
-    """Post ``post`` on ``page``: the compose page, the title, the text, the button, the page of the post. Ends at once on
-    anything ``detect`` finds, with a screenshot, and never goes on."""
 
     def stopped(found: tuple[str, str]) -> Result:
         return Result(found[0], None, found[1], _shot(page))
@@ -255,8 +243,6 @@ def run_post(page: Page, profile: Profile, post: Post) -> Result:
 
 
 def trim_session(state: str | dict, domains: tuple[str, ...], limit: int = MAX_SESSION_CHARS) -> str:
-    """The login session (Playwright's storage state) as JSON of at most ``limit`` characters: first the cookies of the
-    channel's domains alone, then without the local storage; ValueError when it still does not fit."""
     found = json.loads(state) if isinstance(state, str) else dict(state)
     cookies = [c for c in found.get("cookies", []) if _in_domains(str(c.get("domain", "")), domains)]
     kept = {"cookies": cookies, "origins": found.get("origins", [])}

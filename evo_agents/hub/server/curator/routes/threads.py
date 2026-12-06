@@ -21,9 +21,6 @@ log = logging.getLogger(__name__)
 worker_router = APIRouter(prefix="/v1/worker", tags=["worker protocol"], responses={401: {"model": ErrorBody}})
 
 
-# The answers carry the proposal's and the change's views, whose modules reach the service: they stay out of the models.
-
-
 class CuratorAnswered(BaseModel):
     message_id: int = Field(description="the Decision: line the hub posted in the thread, in the agent's name")
     proposal: Proposal = Field(description="the proposal as answered, with the change accepting it made")

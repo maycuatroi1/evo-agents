@@ -111,7 +111,6 @@ router = APIRouter(tags=["plugins"], responses={401: {"model": ErrorBody}, **REF
 
 
 async def _answer(request: Request, work):
-    """``work(conn)`` in one transaction; a refusal as the hub's error body, nothing written."""
     try:
         async with UnitOfWork(request.app.state.engine) as conn:
             return await work(conn)
@@ -124,7 +123,6 @@ async def _answer(request: Request, work):
 
 
 async def _graph_changed(request: Request, conn: AsyncConnection, access: ProjectAccess) -> None:
-    """Queue a build of the project's knowledge graph, whose canvases and claims the plugin's source gives (``kg``)."""
     await queue_if_configured(request.app.state.jobs, conn, access.project_id, access.name)
 
 
@@ -135,7 +133,6 @@ async def _opened(conn: AsyncConnection, user, project: str) -> ProjectAccess:
 
 
 async def _writing(conn: AsyncConnection, user, project: str, slug: str, sink: str | None, what: str):
-    """The access, the canvas ``slug`` locked and open to writes, and the writer, for a writer of the project."""
     access = await _opened(conn, user, project)
     reads.writer(access, what)
     canvas = reads.writable(access, await reads.canvas(conn, access, slug, sink, lock=True))
@@ -179,9 +176,6 @@ def _label(access: ProjectAccess, label) -> dict | None:
     if not holds(access.role, "admin"):
         raise CanvasError(403, f"giving a canvas a label of its own in project {access.name} takes an admin")
     return label.model_dump(exclude_none=True)
-
-
-# Reading
 
 
 @router.get("/{project}/canvases", response_model=list[CanvasSummary])
@@ -292,9 +286,6 @@ async def export_canvas(request: Request, project: ProjectName, slug: Slug, user
         return await transfer.export(conn, access, await reads.canvas(conn, access, slug, sink), sink)
 
     return await _answer(request, work)
-
-
-# Writing
 
 
 @router.post("/{project}/canvases", response_model=CanvasDetail, status_code=201)
@@ -446,9 +437,6 @@ async def confirm_evidence(
     return await _evidence_change(request, project, slug, ref, evidence_id, user, sink, act)
 
 
-# Proposals and brainstorms
-
-
 @router.get("/{project}/canvases/{slug}/proposals", response_model=list[CanvasProposal])
 async def list_proposals(
     request: Request,
@@ -568,16 +556,12 @@ async def import_canvas(
     return await _answer(request, work)
 
 
-# Baselines
-
-
 def _no_run(user, what: str) -> None:
     if user.acts_for_run is not None:
         raise CanvasError(403, f"the agent of a run never {what}: a member of the project does")
 
 
 def _may_decide(access: ProjectAccess, user_id: int, row: BaselineRow, item: ItemRow, barred: list[int]) -> list[str]:
-    """What ``user_id`` may decide of ``item`` now: nothing once it is decided, nor while the member is ``barred``."""
     if row.status != "proposed" or not item.waiting or user_id in barred:
         return []
     return list(DECIDES[item.kind]) if holds(access.role, "writer") else []

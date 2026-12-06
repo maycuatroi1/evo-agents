@@ -48,11 +48,7 @@ WRITE_REFUSALS = {code: {"model": ErrorBody} for code in (403, 404, 409, 422, 50
 router = APIRouter(prefix="/v1/projects", tags=["plugins"], responses={401: {"model": ErrorBody}})
 
 
-# Enabling
-
-
 def _secret(request: Request) -> str | None:
-    """What signs the tickets of the plugins' pages (``service.pages``)."""
     return request.app.state.config.session_secret
 
 
@@ -82,9 +78,6 @@ async def enable_plugin(
 async def disable_plugin(request: Request, project: ProjectName, name: PluginName, user: CurrentUser) -> ProjectPlugin:
     """Disable the plugin for the project: its grants go, the versions of its config stay."""
     return await service.disable_in(request.app.state.engine, user, project, name, _secret(request))
-
-
-# Config
 
 
 @router.get("/{project}/plugins/{name}/config", response_model=PluginConfigLayer, responses=CONFIG_REFUSALS)  # pyright: ignore[reportArgumentType]
@@ -141,9 +134,6 @@ async def effective_config(
     """The config the plugin gets in the project for runs under ``agent`` (the default profile without one) that give
     no layer of their own: each field with its value (none for a secret), the layer that set it, and the digest."""
     return await service.effective_config(request.app.state.engine, user, project, name, agent)
-
-
-# Runs
 
 
 @router.get("/{project}/runs/{run_id}/plugins", response_model=list[RunPlugin], responses=READ_REFUSALS)  # pyright: ignore[reportArgumentType]

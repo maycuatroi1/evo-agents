@@ -55,7 +55,6 @@ BOUNDS = {
 
 
 def out_of_bounds(given: dict, bounds: dict = BOUNDS) -> str | None:
-    """Why a number of ``given`` is not one the hub takes; None when each is."""
     for key, value in given.items():
         if key in bounds and not bounds[key][0] <= value <= bounds[key][1]:
             low, high, flag = bounds[key]
@@ -64,7 +63,6 @@ def out_of_bounds(given: dict, bounds: dict = BOUNDS) -> str | None:
 
 
 def policy_lines(policy: dict) -> list[str]:
-    """What ``account policy`` prints of a policy."""
     failover = f"on, at most {policy['max_failovers']} time(s)" if policy["failover"] else "off"
     origin = f"set {when(policy['updated_at'])} UTC" if policy["updated_at"] else "the defaults"
     lines = [
@@ -80,7 +78,6 @@ def policy_lines(policy: dict) -> list[str]:
 
 
 def given_flags(args: argparse.Namespace) -> dict:
-    """The fields of the policy the flags of ``args`` set."""
     return {key: getattr(args, key) for key in POLICY_FLAGS if getattr(args, key) is not None}
 
 

@@ -69,8 +69,6 @@ GOAL = Arg("--goal", required=True, metavar="G-N", help="the goal's code (G-<num
 
 
 class Loop(ProjectResource):
-    """The Loop of a project: GET /v1/projects/{p}/loop and the routes below it (Gateway)."""
-
     collection = "loop"
 
     def status(self) -> Any:
@@ -87,8 +85,6 @@ class Loop(ProjectResource):
 
 
 class Baselines(ProjectResource):
-    """The baseline of a goal: GET /v1/projects/{p}/goals/{goal}/baseline and the routes below it (Gateway)."""
-
     collection = "goals"
 
     def get(self, goal: str) -> Any:
@@ -126,7 +122,6 @@ def status_lines(found: dict) -> list[str]:
 
 
 def wait_text(wait: dict) -> str:
-    """What a use case delivering waits on, as one phrase: a repo's release branch or criteria by id."""
     if wait.get("on") == "release_branch":
         pr = f" (PR {wait['pr']})" if wait.get("pr") else ""
         return f"release_branch {wait.get('branch') or '?'} of {wait.get('repo')}{pr}"
@@ -136,7 +131,6 @@ def wait_text(wait: dict) -> str:
 
 
 def fixes(pairs: list[str] | None, what: str) -> dict[str, str]:
-    """``NAME=STATE`` options as {name: state}; HubError for one that is not."""
     found = {}
     for pair in pairs or []:
         name, _, state = pair.rpartition("=")

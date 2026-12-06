@@ -43,7 +43,6 @@ def revenue_row(line: dict) -> tuple:
 
 
 def revenue_view(found: dict) -> Views:
-    """A month's revenue: its sums, then its publishers when it has any."""
     total = (
         f"Revenue of {found['month']}: {usd(found['gross_usd'])}, {usd(found['publisher_usd'])} to publishers, "
         f"{usd(found['platform_usd'])} to the platform"

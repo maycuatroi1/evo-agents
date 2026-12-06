@@ -45,12 +45,10 @@ PROBLEM_PATTERN = r"(?<![\w-])P-[1-9][0-9]{0,8}(?![\w-])"  # a problem's code in
 
 
 def problem_node_id(code: str) -> str:
-    """The id of a problem's node, the one the link stage gives a mention of its code: ``problem:P-3``."""
     return f"{PROBLEM.lower()}:{code}"
 
 
 def goal_node_id(code: str) -> str:
-    """The id of a goal's node: ``goal:G-1``."""
     return f"{GOAL.lower()}:{code}"
 
 
@@ -101,7 +99,6 @@ async def _problems(conn: AsyncConnection, project_id: int) -> list:
 
 
 async def _goals(conn: AsyncConnection, project_id: int) -> list:
-    """The goals of the project whose newest revision answers a problem, with that problem's number."""
     g, r, p = tables.goals, tables.goal_revisions, tables.problems
     query = (
         select(g.c.number, r.c.statement, r.c.status, r.c.close_reason, r.c.created_at, p.c.number.label("problem"))
@@ -114,7 +111,6 @@ async def _goals(conn: AsyncConnection, project_id: int) -> list:
 
 
 async def _evidence(conn: AsyncConnection, project_id: int) -> list:
-    """The lines of evidence of the project's problems, with their problem's number."""
     e, p = tables.problem_evidence, tables.problems
     query = (
         select(
@@ -209,8 +205,6 @@ def _goals_item(rows: list, label: dict, page: dict) -> dict:
 
 
 async def read(conn: AsyncConnection, project_id: int, project: str, base_url: str | None = None) -> dict:
-    """The answer of the source, as a plugin's source answers (``kg_sources.checked``): no item for a project without
-    a problem; each item links its page on the hub's web when the hub knows its public URL (``base_url``)."""
     found = await _problems(conn, project_id)
     if not found:
         return {"items": [], "identifiers": []}

@@ -62,7 +62,6 @@ _COMMAND = re.compile(r"^!`(?P<command>[^`]+)`\s*$", re.MULTILINE)
 
 
 def vendored() -> str:
-    """The text of the command, as the file holds it."""
     return TEXT_FILE.read_text(encoding="utf-8")
 
 
@@ -75,8 +74,6 @@ def digest(text: str) -> str:
 
 
 def _parts(text: str) -> tuple[str, str, str, str]:
-    """(the review, the output format, what follows it up to the filtering, the filtering) of the command's text,
-    without its front matter and its closing steps."""
     body = re.sub(r"\A---\n.*?\n---\n", "", text, count=1, flags=re.DOTALL).strip()
     review, _, rest = body.partition(OUTPUT_HEADING)
     output, _, rest = rest.partition(SEVERITY_HEADING)
@@ -86,8 +83,6 @@ def _parts(text: str) -> tuple[str, str, str, str]:
 
 
 def toward(text: str, base: str) -> str:
-    """``text`` with the diff starting at ``base`` where the command had it start at origin/HEAD, and each command the
-    slash command would have run for the agent put as one for the agent to run."""
     return _COMMAND.sub(lambda found: "$ " + found.group("command"), text).replace(DIFF_TARGET, base)
 
 
@@ -123,15 +118,11 @@ Reply with one JSON object and nothing after it, "confidence" the score from 1 t
 
 
 def find_prompt(base: str) -> str:
-    """The prompt of the turn that finds: the review of the command with the diff from ``base``, and how its reply
-    ends."""
     review, output, guide, _ = _parts(vendored())
     return toward(f"{review}\n\n{guide}\n", base).strip() + "\n" + FIND_TAIL.format(limit=MAX_CANDIDATES)
 
 
 def filter_prompt(base: str, finding: Mapping) -> str:
-    """The prompt of the turn that filters ``finding`` (a candidate as ``candidates`` gives it): the filtering
-    instructions of the command, the finding and the score asked."""
     _, _, _, filtering = _parts(vendored())
     shown = {key: finding[key] for key in ("file", "line", "severity", "category", "description", "exploit_scenario")}
     return (
@@ -143,12 +134,7 @@ def filter_prompt(base: str, finding: Mapping) -> str:
     )
 
 
-# Reading a reply
-
-
 def last_object(message: str | None) -> dict | None:
-    """The JSON object that ends ``message`` (a code fence around it is fine, nothing may follow it); None when it
-    ends otherwise."""
     text = re.sub(r"\s*`{3,}\s*$", "", (message or "").strip()[-MAX_MESSAGE:])
     if not text.endswith("}"):
         return None
@@ -168,9 +154,6 @@ def _clean(value, limit: int) -> str:
 
 
 def candidates(message: str | None) -> list[dict] | None:
-    """The findings of the reply that finds, each ``{"file", "line", "severity", "category", "description",
-    "exploit_scenario", "recommendation"}``, the most severe first; None when the reply ends with no object holding a
-    "findings" list. An item that is no object, or names no file or says nothing, is left out."""
     data = last_object(message)
     if data is None or not isinstance(data.get("findings"), list):
         return None
@@ -199,8 +182,6 @@ def candidates(message: str | None) -> list[dict] | None:
 
 
 def score(message: str | None) -> tuple[int | None, str]:
-    """(confidence from 1 to 10, reason) of the reply that filters; (None, "") when the reply ends with no such
-    object."""
     data = last_object(message)
     value = None if data is None else data.get("confidence")
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not 1 <= value <= 10:
@@ -208,11 +189,7 @@ def score(message: str | None) -> tuple[int | None, str]:
     return int(value), _clean(data.get("reason"), 300)
 
 
-# The result
-
-
 def finding_text(item: Mapping, confidence: int | None) -> str:
-    """The text of a finding of the ledger from a candidate and its score."""
     text = f"{item['category']} ({item['severity'].lower()}): {item['description']}"
     if item.get("exploit_scenario"):
         text += f" Exploit: {item['exploit_scenario']}"
@@ -223,12 +200,6 @@ def finding_text(item: Mapping, confidence: int | None) -> str:
 
 
 def result(found: list[dict] | None, scored: Iterable[tuple[dict, int | None]], *, over: int = 0) -> dict:
-    """The outcome of the pass: ``{"dimension": {"verdict", "reason"}, "findings": [...]}`` in the shapes the merge
-    queue's verdict has (``evo_agents.hub.findings.read_new``).
-
-    ``found`` is what the finding turn gave (None: nothing readable, which fails), ``scored`` each candidate it kept
-    for the filter with the confidence the filter gave (None: no readable score, which keeps the finding, the
-    conservative side), ``over`` the candidates past MAX_CANDIDATES that no filter saw."""
     if found is None:
         return failed("the security pass gave no findings object: the review cannot be trusted")
     kept, dropped = [], 0
@@ -268,7 +239,6 @@ def _where(item: Mapping) -> str:
 
 
 def failed(reason: str) -> dict:
-    """The result of a pass that could not run or finish: it fails, with ``reason``."""
     return {
         "dimension": {"verdict": "fail", "reason": reason},
         "findings": [{"dimension": DIMENSION, "path": None, "line": None, "text": reason}],

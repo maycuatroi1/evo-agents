@@ -14,8 +14,6 @@ from evo_agents.hub.cli.base import HubRoutes, call_object
 
 
 class OrgChart(HubRoutes):
-    """The org chart of the hub: GET /v1/org, its units, its seats and whom shared workers are shared with (Gateway)."""
-
     base = "org"
 
     def chart(self) -> dict:

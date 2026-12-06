@@ -17,8 +17,6 @@ SWEEP_BATCH = 100
 
 @dataclass
 class Prepared:
-    """What ``prepare`` found for a run on a gateway model, for ``record`` to write."""
-
     run_id: int
     prefix: str
     model: str
@@ -32,6 +30,5 @@ class Prepared:
     expires_at: datetime | None = None
 
     def audit_text(self) -> str:
-        """How the credential.lease audit row names the provider accounts the run's key reaches: by id."""
         ids = ",".join(str(account.secret_id) for account in sorted(self.accounts, key=lambda a: a.secret_id))
         return f" provider-accounts={ids}" if ids else ""

@@ -31,7 +31,6 @@ SOURCES = ("kg", "admin", "deliver")  # srs_backlog.SOURCES
 
 
 def delivery_table(metadata: MetaData) -> Table:
-    """srs_delivery, added to ``metadata``."""
     name = "srs_delivery"
     table = Table(
         name,
@@ -62,9 +61,6 @@ def delivery_table(metadata: MetaData) -> Table:
 
 
 def baseline_table(metadata: MetaData) -> Table:
-    """srs_baselines (0173), added to ``metadata``: the goals whose baseline an admin confirmed. One row per goal: the
-    document the baseline is of (a goal re-aimed at another document is unconfirmed again), who confirmed and when,
-    and the use cases of each state the ledger held then (``counts``)."""
     name = "srs_baselines"
     return Table(
         name,

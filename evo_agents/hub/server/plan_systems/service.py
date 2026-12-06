@@ -32,7 +32,6 @@ NOT_SENT = "nothing was sent"
 
 
 def pending_steps(body: dict) -> list[str]:
-    """A line for each pending step of plan ``body``, in plan order: its key, title and the steps it depends on."""
     lines = []
     for index, step in enumerate(runs.plan_steps(body)):
         if isinstance(step, dict) and runs.step_status(step) != "pending":
@@ -46,7 +45,6 @@ def pending_steps(body: dict) -> list[str]:
 
 
 def dispatch_text(plan_id: str, revision: int, link: str, slug: str, steps: list[str]) -> str:
-    """The caller's message to the entry agent: the plan, its pending steps (as many as fit) and how to run it."""
     shown, used = [], 0
     for line in steps:
         used += len(line.encode()) + 1
@@ -79,8 +77,6 @@ def dispatch_text(plan_id: str, revision: int, link: str, slug: str, steps: list
 
 
 async def _entry(conn: AsyncConnection, project_id: int, slug: str) -> tuple[system_store.System, str]:
-    """The system ``slug`` of the project and the handle of its entry agent: 422 for no such system, 409 for one
-    with no entry agent."""
     system = await system_store.one(conn, project_id, slug)
     if system is None:
         raise Unprocessable(f"the project has no system {slug}: see GET /v1/projects/{{p}}/systems; {NOT_SENT}")
@@ -91,7 +87,6 @@ async def _entry(conn: AsyncConnection, project_id: int, slug: str) -> tuple[sys
 
 
 async def _free(conn: AsyncConnection, access: ProjectAccess, plan_id: str) -> None:
-    """Take the plan's dispatch lock, then 409 while it has an active plan run, step run or trace."""
     await lock_plan(conn, access.project_id, plan_id)
     activity = await plan_activity(conn, access.project_id, plan_id)
     no_plan_run(activity, plan_id)
@@ -101,8 +96,6 @@ async def _free(conn: AsyncConnection, access: ProjectAccess, plan_id: str) -> N
 
 
 async def _woken(conn: AsyncConnection, message_id: int, entry: str, system: system_store.System) -> tuple[int, int]:
-    """(the run message ``message_id`` woke the entry agent ``entry`` of ``system`` with, the trace it opened); 409
-    with the hub's refusal when it took no run, or its run opened no trace of the system."""
     mention = await STORE.mention(conn, message_id, system.entry_profile_id)
     if mention is None or mention.run_id is None:
         why = "" if mention is None or not mention.refusal else f": {mention.refusal}"
@@ -116,7 +109,6 @@ async def _woken(conn: AsyncConnection, message_id: int, entry: str, system: sys
 async def dispatch_to_system(
     conn: AsyncConnection, user: Principal, project: str, plan_id: str, slug: str, public_url: str | None
 ) -> SystemDispatched:
-    """Hand plan ``plan_id`` to system ``slug`` in the caller's transaction, as the routes' docstring says."""
     access = await project_access(conn, user, project)
     check_dispatcher(access)
     await check_seat(conn, user, "running a plan in a system")
@@ -152,6 +144,5 @@ async def dispatch_to_system(
 async def dispatch(
     engine: AsyncEngine, user: Principal, project: str, plan_id: str, slug: str, public_url: str | None
 ) -> SystemDispatched:
-    """``dispatch_to_system`` in a transaction of its own, which a refusal rolls back."""
     async with UnitOfWork(engine) as conn:
         return await dispatch_to_system(conn, user, project, plan_id, slug, public_url)

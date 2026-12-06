@@ -31,7 +31,6 @@ BY = "autonomy-stop"  # how the audit rows of the leases a stop ends name it
 
 
 def stop_set(scope: str, login: str | None, unit: str | None) -> StopSet:
-    """The stop a preview's query names; 422 with pydantic's messages when it names it wrong."""
     try:
         return StopSet(scope=scope, login=login, unit=unit)  # pyright: ignore[reportCallIssue]
     except ValidationError as exc:
@@ -39,7 +38,6 @@ def stop_set(scope: str, login: str | None, unit: str | None) -> StopSet:
 
 
 async def subject(conn: AsyncConnection, body: StopSet, user: Principal):
-    """(user_id, unit) the stop names, once ``user`` may stop or lift it; 403, 404 or 422 otherwise."""
     if user.acts_for_run is not None:
         raise Forbidden("the agent of a run never stops autonomy nor lifts a stop")
     chart, day = await org_store.load(conn), await org_store.today(conn)
@@ -60,7 +58,6 @@ async def subject(conn: AsyncConnection, body: StopSet, user: Principal):
 
 
 def _covered(chart: org.Chart, day, user_id: int | None, unit: org.Unit | None) -> set[int] | None:
-    """The principals the stop covers; None for the whole hub."""
     if user_id is not None:
         return {user_id}
     if unit is None:
@@ -73,8 +70,6 @@ def _covered(chart: org.Chart, day, user_id: int | None, unit: org.Unit | None) 
 
 
 async def _sweep(conn: AsyncConnection, user: Principal, covered: set[int] | None, why: str) -> tuple[list, int]:
-    """Cancel the runs of ``covered`` that have not ended, as ``controls.cancel_run`` does, and end their leases; the
-    runs (id, principal) and how many leases ended."""
     rows = await store.open_runs(conn, covered)
     if not rows:
         return [], 0
@@ -99,7 +94,6 @@ async def _sweep(conn: AsyncConnection, user: Principal, covered: set[int] | Non
 
 
 async def _tell(conn: AsyncConnection, people: set[int], title: str, body: str) -> list[str]:
-    """Tell ``people`` (the notice ``autonomy``); their logins."""
     for user_id in sorted(people):
         await NOTIFIER.notify(
             conn,
@@ -134,7 +128,6 @@ async def _view(conn: AsyncConnection, stop_id: int, **extra) -> StopView:
 
 
 async def stop(conn: AsyncConnection, user: Principal, body: StopSet) -> StopView:
-    """Write the stop ``body`` names and sweep the runs it covers, as the module says."""
     await org_store.lock(conn)  # two stops, or a stop and a change of the chart, take turns
     user_id, unit, chart, day = await subject(conn, body, user)
     if await _live(conn, body.scope, user_id, unit) is not None:
@@ -155,7 +148,6 @@ async def stop(conn: AsyncConnection, user: Principal, body: StopSet) -> StopVie
 
 
 async def lift(conn: AsyncConnection, user: Principal, body: StopSet) -> StopView:
-    """Lift the stop that holds for the scope ``body`` names, as the module says."""
     await org_store.lock(conn)
     user_id, unit, chart, day = await subject(conn, body, user)
     stop_id = await _live(conn, body.scope, user_id, unit)
@@ -170,7 +162,6 @@ async def lift(conn: AsyncConnection, user: Principal, body: StopSet) -> StopVie
 
 
 async def revoke(state, run_ids: list[int]) -> None:
-    """Revoke at GitHub the tokens of the leases the stop ended, once it is written; ``state`` is the app's."""
     for run_id in run_ids:
         try:
             await lease_ending.revoke_tokens(state.engine, state.sealer, lease_ending.revoker(state), run_id=run_id)
@@ -179,7 +170,6 @@ async def revoke(state, run_ids: list[int]) -> None:
 
 
 async def preview(conn: AsyncConnection, user: Principal, body: StopSet) -> StopPreview:
-    """What the stop ``body`` names would cancel now, once ``user`` may write it."""
     user_id, unit, chart, day = await subject(conn, body, user)
     covered = _covered(chart, day, user_id, unit)
     return StopPreview(
@@ -190,22 +180,16 @@ async def preview(conn: AsyncConnection, user: Principal, body: StopSet) -> Stop
     )
 
 
-# The routes
-
-
 async def write_stop(engine: AsyncEngine, user: Principal, body: StopSet) -> StopView:
-    """``stop``, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await stop(conn, user, body)
 
 
 async def lift_stop(engine: AsyncEngine, user: Principal, body: StopSet) -> StopView:
-    """``lift``, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await lift(conn, user, body)
 
 
 async def read_preview(engine: AsyncEngine, user: Principal, body: StopSet) -> StopPreview:
-    """``preview``, on a connection of its own that writes nothing."""
     async with engine.connect() as conn:
         return await preview(conn, user, body)

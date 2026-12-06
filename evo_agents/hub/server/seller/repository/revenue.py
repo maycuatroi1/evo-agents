@@ -14,7 +14,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def gross_by_publisher(conn: AsyncConnection, start: datetime, end: datetime) -> Sequence[Any]:
-    """(publisher, orders, gross) of the orders paid from ``start`` to ``end``, by publisher."""
     o, m = tables.market_orders, tables.market_listings
     query = (
         select(m.c.publisher, func.count().label("orders"), func.sum(o.c.usd_total).label("gross"))
@@ -27,7 +26,6 @@ async def gross_by_publisher(conn: AsyncConnection, start: datetime, end: dateti
 
 
 async def payouts(conn: AsyncConnection, month: date) -> dict:
-    """publisher -> its payout of ``month``, with the login of who marked it."""
     p, users = tables.market_payouts, tables.users
     paid = (
         select(p, users.c.login).join_from(p, users, users.c.id == p.c.paid_by, isouter=True).where(p.c.month == month)
@@ -40,7 +38,6 @@ async def add_payout(conn: AsyncConnection, **values) -> None:
 
 
 async def paid_total(conn: AsyncConnection, start: datetime, end: datetime):
-    """The sum of the orders paid from ``start`` to ``end``, 0 for none."""
     o = tables.market_orders
     return await conn.scalar(
         select(func.coalesce(func.sum(o.c.usd_total), 0)).where(

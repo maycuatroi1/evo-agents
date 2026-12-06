@@ -29,7 +29,6 @@ col = sa.column
 
 
 def _planned_check(planless) -> None:
-    """The check of curator_changes as 0017 wrote it, a change where ``planless`` holds free of a plan."""
     op.drop_constraint(PLANNED_CHECK, "curator_changes", type_="check")
     op.create_check_constraint(
         PLANNED_CHECK,

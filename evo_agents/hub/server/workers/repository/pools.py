@@ -15,11 +15,8 @@ from evo_agents.hub.server.workers.repository.placement import all_labels, colum
 from evo_agents.hub.server.workers.repository.workers import shared_with
 from evo_agents.hub.tables import core as tables
 
-# Pools
-
 
 async def agent_pool_row(conn: AsyncConnection, name: str, *, lock: bool = False):
-    """The pool of the live agent ``name`` names, in any case, with the name of the agent's project; None for none."""
     p, ap, projects = tables.worker_pools, tables.agent_profiles, tables.projects
     statement = (
         select(p, projects.c.name.label("project"))
@@ -33,7 +30,6 @@ async def agent_pool_row(conn: AsyncConnection, name: str, *, lock: bool = False
 
 
 async def own_pool_row(conn: AsyncConnection, owner_id: int, name: str, *, lock: bool = False):
-    """The row of the pool ``name`` of ``owner_id`` that is no agent's, in any case; None for none."""
     p = tables.worker_pools
     statement = select(p).where(p.c.owner_id == owner_id, p.c.agent_id.is_(None), func.lower(p.c.name) == name.lower())
     if lock:
@@ -42,8 +38,6 @@ async def own_pool_row(conn: AsyncConnection, owner_id: int, name: str, *, lock:
 
 
 async def listed(conn: AsyncConnection, user_id: int, *, admin: bool) -> list:
-    """The pools of ``user_id`` and of the agents whose project they administer (every agent's for ``admin``), by
-    name."""
     p, ap, g = tables.worker_pools, tables.agent_profiles, tables.grants
     administered = (
         select(ap.c.id)
@@ -58,7 +52,6 @@ async def listed(conn: AsyncConnection, user_id: int, *, admin: bool) -> list:
 
 
 async def pool_projects(conn: AsyncConnection, pool_id: int) -> dict[str, int]:
-    """The projects of a pool, name -> id, by name."""
     pp, projects = tables.worker_pool_projects, tables.projects
     names = (
         select(projects.c.name, projects.c.id)
@@ -70,7 +63,6 @@ async def pool_projects(conn: AsyncConnection, pool_id: int) -> dict[str, int]:
 
 
 async def node_rows(conn: AsyncConnection, pool_id: int) -> list:
-    """The pool's nodes that are not revoked, newest first, with their placement columns and the database's now."""
     w = tables.workers
     statement = (
         select(
@@ -103,14 +95,12 @@ async def handle_of(conn: AsyncConnection, agent_id: int) -> str:
 
 
 async def name_taken(conn: AsyncConnection, owner_id: int, name: str) -> bool:
-    """Whether ``owner_id`` has a pool named ``name`` in any case."""
     p = tables.worker_pools
     taken = select(p.c.id).where(p.c.owner_id == owner_id, func.lower(p.c.name) == name.lower())
     return (await conn.execute(taken)).first() is not None
 
 
 async def insert_pool(conn: AsyncConnection, owner_id: int, values: dict[str, Any]) -> int | None:
-    """A new pool of ``owner_id``; its id, or None when another request took its name meanwhile."""
     p = tables.worker_pools
     try:
         return (await conn.execute(insert(p).values(owner_id=owner_id, **values).returning(p.c.id))).scalar_one()
@@ -131,7 +121,6 @@ async def drop_projects(conn: AsyncConnection, pool_id: int, project_ids: list[i
 
 
 async def live_nodes(conn: AsyncConnection, pool_id: int) -> list[tuple[int, str, int]]:
-    """(id, name, owner_id) of the pool's nodes that are not revoked, their rows locked as a worker's PATCH locks it."""
     w = tables.workers
     statement = (
         select(w.c.id, w.c.name, w.c.owner_id).where(w.c.pool_id == pool_id, w.c.revoked_at.is_(None)).order_by(w.c.id)
@@ -145,14 +134,12 @@ async def set_pool(conn: AsyncConnection, pool_id: int, columns: dict[str, Any])
 
 
 async def set_node_slots(conn: AsyncConnection, pool_id: int, slots: int, owner_ids: list[int]) -> None:
-    """The live nodes of the pool that ``owner_ids`` own take ``slots``; a worker another member shares keeps its own."""
     w = tables.workers
     live = (w.c.pool_id == pool_id) & w.c.revoked_at.is_(None) & w.c.owner_id.in_(owner_ids)
     await conn.execute(update(w).values(slots=slots).where(live))
 
 
 async def delete_pool(conn: AsyncConnection, pool_id: int) -> None:
-    """Delete the pool and its join tokens; its nodes stay, in no pool."""
     p, w = tables.worker_pools, tables.workers
     await conn.execute(update(w).values(pool_id=None).where(w.c.pool_id == pool_id))
     await conn.execute(delete(p).where(p.c.id == pool_id))
@@ -161,9 +148,6 @@ async def delete_pool(conn: AsyncConnection, pool_id: int) -> None:
 async def worker_to_add(
     conn: AsyncConnection, owner_ids: list[int], ref: str, *, shared_to: int | None = None, pool_id: int | None = None
 ):
-    """(id, name, owner_id, pool_id, revoked_at) of the worker of one of ``owner_ids``, or another member's worker
-    shared with ``shared_to`` (``workers.shared_with``), or a node of the pool ``pool_id``, whose id is ``ref`` (digits)
-    or the live one whose name is ``ref`` in any case, its row locked as a worker's PATCH locks it; None for none."""
     w = tables.workers
     found = w.c.owner_id.in_(owner_ids)
     if shared_to is not None:
@@ -179,7 +163,6 @@ async def worker_to_add(
 
 
 async def set_node_pool(conn: AsyncConnection, worker_id: int, pool_id: int | None, slots: int | None = None) -> None:
-    """Put the worker in the pool (with its slots), or in none for ``pool_id`` None; its leases stay as they are."""
     w = tables.workers
     values: dict[str, Any] = {"pool_id": pool_id}
     if slots is not None:
@@ -188,18 +171,13 @@ async def set_node_pool(conn: AsyncConnection, worker_id: int, pool_id: int | No
 
 
 async def node_names(conn: AsyncConnection, owner_id: int, base: str) -> set[str]:
-    """The names, lowercase, of the live workers of ``owner_id`` that start with ``base`` in any case."""
     w = tables.workers
     like = func.lower(w.c.name).startswith(base.lower(), autoescape=True)
     names = select(func.lower(w.c.name)).where(w.c.owner_id == owner_id, w.c.revoked_at.is_(None), like)
     return set((await conn.execute(names)).scalars())
 
 
-# Join tokens
-
-
 def tokens_of(pool_id: int):
-    """The join tokens of a pool, with the login of their creator and whether they expired."""
     t, users = tables.worker_join_tokens, tables.users
     shown = (
         t.c.id,
@@ -221,7 +199,6 @@ async def token_row(conn: AsyncConnection, pool_id: int, token_id: int):
 
 
 async def token_rows(conn: AsyncConnection, pool_id: int) -> list:
-    """The join tokens of the pool, newest first."""
     t = tables.worker_join_tokens
     return list(await conn.execute(tokens_of(pool_id).order_by(t.c.created_at.desc(), t.c.id.desc())))
 
@@ -241,7 +218,6 @@ async def insert_token(
 
 
 async def locked_token(conn: AsyncConnection, pool_id: int, token_id: int):
-    """(revoked_at,) of join token ``token_id`` of the pool, its row locked; None for none."""
     t = tables.worker_join_tokens
     locked = select(t.c.revoked_at).where(t.c.id == token_id, t.c.pool_id == pool_id).with_for_update()
     return (await conn.execute(locked)).one_or_none()
@@ -253,8 +229,6 @@ async def revoke_token(conn: AsyncConnection, token_id: int) -> None:
 
 
 async def take_token(conn: AsyncConnection, token_hash: str):
-    """(id, pool_id, name, owner_id, slots) of the live join token whose hash is ``token_hash``, its row and its
-    pool's locked, with the join counted against it; None for none, which changes nothing."""
     t, p = tables.worker_join_tokens, tables.worker_pools
     # a node of an agent's pool is the token creator's worker: an admin of the agent's project, while the member who
     # created the agent may hold no grant on it any more

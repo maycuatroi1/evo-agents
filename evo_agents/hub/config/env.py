@@ -17,13 +17,11 @@ class ConfigError(ValueError):
 
 
 def text(env: Mapping[str, str], name: str) -> str | None:
-    """The variable's value without the spaces around it; None when it is unset or blank."""
     value = env.get(name, "").strip()
     return value or None
 
 
 def number(env: Mapping[str, str], name: str, default, kind=int, minimum=None):
-    """The variable as ``kind`` (int by default), ``default`` when unset, at least ``minimum`` when one is given."""
     raw = text(env, name)
     if raw is None:
         return default
@@ -38,7 +36,6 @@ def number(env: Mapping[str, str], name: str, default, kind=int, minimum=None):
 
 
 def url(env: Mapping[str, str], name: str, default: str | None) -> str | None:
-    """An http(s) base URL without a trailing slash, query or fragment."""
     raw = text(env, name)
     if raw is None:
         return default
@@ -49,7 +46,6 @@ def url(env: Mapping[str, str], name: str, default: str | None) -> str | None:
 
 
 def secret(env: Mapping[str, str], name: str, minimum: int = 1) -> str | None:
-    """The variable as a secret the log never prints, at least ``minimum`` characters long."""
     value = text(env, name)
     register_secret(value)
     if value is not None and len(value) < minimum:

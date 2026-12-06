@@ -31,8 +31,6 @@ Url = Annotated[str, Field(min_length=9, max_length=webhook_events.MAX_URL_CHARS
 
 
 def _https(url: str) -> str:
-    """``url`` when it is https, with a host on the public internet (``public_endpoint.host_refusal``), no user or
-    password and no fragment; ValueError otherwise. Its addresses are checked before each try (``service.delivery``)."""
     try:
         parts = urlsplit(url)
         parts.port  # noqa: B018 (a port that is not a number raises here)

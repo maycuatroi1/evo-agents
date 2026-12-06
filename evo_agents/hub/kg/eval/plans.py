@@ -27,8 +27,6 @@ GIT_TIMEOUT = 30.0
 
 
 def changed_files(checkout: Path, sha: str) -> list[str] | None:
-    """The paths a commit changed against its first parent (all of them for a root commit); None when the checkout
-    does not have the commit."""
     git = Git(checkout, timeout=GIT_TIMEOUT)
     full = git.read("rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}")
     if full is None:
@@ -42,9 +40,6 @@ def changed_files(checkout: Path, sha: str) -> list[str] | None:
 
 
 class CheckoutFiles:
-    """The answers of a step from local checkouts: the files its commits changed in the checkout of its repo, at most
-    ``max_files`` of them. A step asks when its evidence names commits; a question is the dict the command writes."""
-
     def __init__(self, checkouts: dict[str, Path], max_files: int = DEFAULT_MAX_FILES) -> None:
         self.checkouts = checkouts
         self.max_files = max_files
@@ -86,8 +81,6 @@ def plan_questions(
     text: str = "title",
     max_files: int = DEFAULT_MAX_FILES,
 ) -> tuple[list[dict], list[str]]:
-    """The questions of every plan of ``project`` the hub shows (or only ``plans``), and why each step with commits
-    gave none. ``hub`` is anything with ``call(method, path)``, as ``evo_agents.hub.client.Hub``."""
     wanted = set(plans)
     asked = PlanQuestions(CheckoutFiles(checkouts, max_files), text)
     questions: list[dict] = []

@@ -34,7 +34,6 @@ ANSWERS = "answers"  # an opportunity to a problem of its own project it answers
 
 
 def opportunity_node_id(code: str) -> str:
-    """The id of an opportunity's node: ``opportunity:O-3``."""
     return f"{OPPORTUNITY.lower()}:{code}"
 
 
@@ -69,7 +68,6 @@ async def _opportunities(conn: AsyncConnection, project_id: int) -> list:
 
 
 async def _answers(conn: AsyncConnection, project_id: int) -> dict[int, list[int]]:
-    """The numbers of the problems of the same project each opportunity (by id) answers now, in order."""
     o, a, p = tables.opportunities, tables.opportunity_answers, tables.problems
     query = (
         select(o.c.id, p.c.number)
@@ -127,8 +125,6 @@ def _item(rows: list, answers: dict[int, list[int]], label: dict, page: dict) ->
 
 
 async def read(conn: AsyncConnection, project_id: int, project: str, base_url: str | None = None) -> dict:
-    """The answer of the source, as a plugin's source answers (``kg_sources.checked``): no item for a project without
-    an opportunity."""
     found = await _opportunities(conn, project_id)
     if not found:
         return {"items": [], "identifiers": []}

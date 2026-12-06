@@ -28,15 +28,12 @@ NOTICE = "canvas_baseline"  # evo_agents.hub.runs.core.NOTICE_KINDS
 
 
 def link(project: str, slug: str, number: int) -> str:
-    """The page of baseline ``number`` of canvas ``slug`` on the hub's web."""
     return f"/p/{quote(project, safe='')}/x/canvas/canvases/{quote(slug, safe='')}/baselines/{number}"
 
 
 async def tell_writers(
     conn: AsyncConnection, project_id: int, canvas: CanvasRow, row: BaselineRow, found: list[ItemRow]
 ) -> list[int]:
-    """Send the notice of baseline ``row`` to the writers who may read it and decide one of its waiting items
-    ``found``; the ids of the members told."""
     waiting = [item for item in found if item.waiting]
     if not waiting:
         return []

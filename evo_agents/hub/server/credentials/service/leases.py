@@ -143,9 +143,6 @@ from evo_agents.hub.server.security import Principal
 log = logging.getLogger(__name__)
 
 
-# Asking
-
-
 def _secret_lease(lease_id: int, secret: LeaseSecret, value: str) -> Lease:
     return Lease(
         lease_id,
@@ -161,8 +158,6 @@ def _secret_lease(lease_id: int, secret: LeaseSecret, value: str) -> Lease:
 
 
 def _token_lease(lease_id: int, owner: str, token: str, expires_at: datetime, repo: str | None = None) -> Lease:
-    """The lease of a GitHub token for the repos of ``owner`` on github.com, named github-app:<owner>; for its repo
-    ``repo`` alone, a token K7 lets read only (lease_autonomy)."""
     return Lease(
         lease_id,
         "git",
@@ -176,8 +171,6 @@ def _token_lease(lease_id: int, owner: str, token: str, expires_at: datetime, re
 
 
 async def _lease_secrets(conn: AsyncConnection, survey: Survey, worker_id: int, sealer: Sealer) -> list[Lease]:
-    """A lease of each secret ``survey`` chose, the one the run holds already when there is one; a secret that does not
-    open with the hub's key is left out, and the repos it was to answer for are missing."""
     held = await repository.held_secret_leases(conn, survey.run.id, worker_id)
     survey.env = await choose_accounts(  # pyright: ignore[reportAttributeAccessIssue]
         conn,
@@ -231,8 +224,6 @@ async def _lease_secrets(conn: AsyncConnection, survey: Survey, worker_id: int, 
 async def _lease_tokens(
     conn: AsyncConnection, survey: Survey, worker_id: int, sealer: Sealer, made: list[InstallationToken] | None
 ) -> list[Lease]:
-    """A lease of each token ``made``, sealed under its own id; with none made, the tokens the run holds already that
-    answer for its repos on github.com, the newest first."""
     needed = {
         normalize_origin(survey.origins[repo]): owner  # pyright: ignore[reportArgumentType]
         for repo, (owner, _) in survey.github.items()
@@ -285,8 +276,6 @@ def _covered(leases: list[Lease], origin: str) -> bool:
 
 
 async def _revoke_made(app: GitHubApp | None, made: list[InstallationToken] | None) -> None:
-    """Revoke the tokens an ask made and could not record, for a run it then found no longer held or for a failure of
-    the database; GitHub failing leaves them to expire."""
     for token in made or []:
         try:
             await app.revoke(token.token)  # pyright: ignore[reportOptionalMemberAccess]
@@ -297,8 +286,6 @@ async def _revoke_made(app: GitHubApp | None, made: list[InstallationToken] | No
 async def _ask_github(
     state, app: GitHubApp | None, survey: Survey, curator: bool
 ) -> tuple[list[InstallationToken] | None, dict[str, str]]:
-    """Ask the App for a token for each repo of the run on github.com: (the tokens it made, None without an App;
-    repo -> why the repo gets none, GitHub's reason or the App the hub lacks)."""
     if app is None:
         unset = ", ".join(state.config.curator_app_missing() if curator else state.config.github_app_missing())
         refusal = NO_CURATOR_APP if curator else NO_APP
@@ -325,8 +312,6 @@ async def _ask_github(
 async def _lease_all(
     conn: AsyncConnection, run_id: int, survey: Survey, worker_id: int, sealer: Sealer, made, gateway, reasons, root
 ):
-    """Record the leases of the run: its secrets, its GitHub tokens, its gateway token and its token of the hub;
-    returns them with the id of that token of the hub, None when the run does not run as its owner."""
     leases = await _lease_secrets(conn, survey, worker_id, sealer)
     leases += await _lease_tokens(conn, survey, worker_id, sealer, made)
     leases += await gateway_leases.record(conn, gateway, survey.run, worker_id, sealer)
@@ -336,7 +321,6 @@ async def _lease_all(
 
 
 def _credentials(run_id: int, worker_id: int, survey: Survey, leases: list[Lease]) -> Credentials:
-    """What the worker gets, logged without the values."""
     missing = [
         MissingOrigin(repo=repo, origin=survey.origins[repo], reason=survey.missing[repo])
         for repo in survey.origins
@@ -366,8 +350,6 @@ def _credentials(run_id: int, worker_id: int, survey: Survey, leases: list[Lease
 async def _note_uncovered(
     conn: AsyncConnection, run_id: int, survey: Survey, leases: list[Lease], reasons: dict[str, str]
 ) -> None:
-    """Record, on ``survey``, why each repo on github.com no token of ``leases`` covers (GitHub's reason, from
-    ``reasons``), then the shares the run was refused (``note_refusals``)."""
     for repo in survey.github:
         if not _covered(leases, survey.origins[repo]):  # pyright: ignore[reportArgumentType]
             survey.missing[repo] = reasons.get(repo) or (
@@ -387,10 +369,6 @@ def _ids(values) -> str:
 
 
 def _lease_target(run: LeaseRun, leases: list[Lease], leased: dict[int, LeaseSecret]) -> str:
-    """How a credential.lease audit row names an ask: the run, the secrets of its dispatcher by id, its own and those
-    lent to it (their names are their owner's, and the audit is read by hub admins), the accounts of its agent by id
-    with the agent's handle (`` agent-accounts=12@reviewer``, after the repos, only when there is one), the App's
-    accounts and the repos."""
     secrets = [leased[lease.id] for lease in leases if lease.provider == "secret"]
     own = _ids(secret.id for secret in secrets if secret.agent is None and secret.pool is None)
     agents = ",".join(
@@ -403,8 +381,6 @@ def _lease_target(run: LeaseRun, leases: list[Lease], leased: dict[int, LeaseSec
 
 
 async def lease(app, user: Principal, run_id: int, root: str) -> Credentials:
-    """The leases of run ``run_id`` for the worker of ``user`` (POST .../credentials, see the module); ``root`` is the
-    hub's URL. GitHub is asked between the two transactions it opens, never while the run's row is locked."""
     state = app.state
     sealer: Sealer | None = state.sealer
     engine = state.engine
@@ -460,8 +436,6 @@ async def lease(app, user: Principal, run_id: int, root: str) -> Credentials:
 
 
 async def give_back(app, user: Principal, run_id: int) -> GivenBack:
-    """Give back every lease the worker of ``user`` holds of run ``run_id`` (DELETE .../credentials, see the module);
-    404 for a run it never held."""
     state = app.state
     async with state.engine.begin() as conn:
         worker_id = (await worker_of(conn, user))[0]

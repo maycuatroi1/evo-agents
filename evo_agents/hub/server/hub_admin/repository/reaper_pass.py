@@ -27,8 +27,6 @@ _periodic = table("procrastinate_periodic_defers", column("task_name"))
 
 
 async def last_pass(engine: AsyncEngine, timeout: float) -> tuple[datetime | None, bool]:
-    """(when the newest pass of the reaper ended, None when none is found; whether the hub's worker ever queued the
-    reaper's job), within ``timeout`` seconds for the connection and the queries together."""
 
     async def query() -> tuple[datetime | None, bool]:
         newest = select(func.max(_jobs.c.id)).scalar_subquery()

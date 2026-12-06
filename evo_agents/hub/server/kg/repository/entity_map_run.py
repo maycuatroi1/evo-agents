@@ -25,7 +25,6 @@ async def set_run(conn: AsyncConnection, run_id: int, **values) -> None:
 
 
 def context():
-    """The runs with their project's name."""
     t, p = tables.kg_entity_map_runs, tables.projects
     return select(t, p.c.name.label("project")).join_from(t, p, p.c.id == t.c.project_id)
 
@@ -52,7 +51,6 @@ async def run_state(conn: AsyncConnection, run_id: int) -> str | None:
 
 
 async def maps_of(conn: AsyncConnection, entity_map_run_id: int) -> int:
-    """The maps the review run of the entity map run posted."""
     t = tables.kg_entity_map_runs
     return int(await conn.scalar(select(t.c.maps).where(t.c.id == entity_map_run_id)) or 0)
 

@@ -177,7 +177,6 @@ MAX_PATH_CHARS = 500  # of the path an audit row names
 
 
 def _pattern(path: str) -> str:
-    """The pattern of one path of a group: that path alone when it ends in ``$``, else it and everything under it."""
     return path[:-1] if path.endswith("$") else path + _UNDER
 
 
@@ -194,15 +193,11 @@ _REACH = frozenset(REACH_GROUPS)
 
 
 def reach_order(groups) -> tuple[str, ...]:
-    """``groups``, each of REACH_GROUPS, once each and in the order of REACH_GROUPS."""
     given = set(groups)
     return tuple(group for group in REACH_GROUPS if group in given)
 
 
 def refusal(method: str, path: str, reach: frozenset[str] = frozenset()) -> str | None:
-    """Why the token of a run may not make the request ``method`` ``path``, or None when it may. ``reach`` holds the
-    groups of REACH_GROUPS its owner lets their runs reach (``users.run_reach``); empty refuses them all, and a name
-    outside REACH_GROUPS opens nothing."""
     opened = reach & _REACH
     groups = _REFUSED + (_WRITES_REFUSED if method.upper() in WRITE_METHODS else ())
     for group, why, pattern in groups:
@@ -221,8 +216,6 @@ def refusal(method: str, path: str, reach: frozenset[str] = frozenset()) -> str 
 
 @contextmanager
 def acting(run_id: int, reach: frozenset[str]):
-    """While it holds, the request being answered carries the token of run ``run_id``, whose owner's run reach is
-    ``reach`` (``security.Authenticate``)."""
     run = ACTING_RUN.set(run_id)
     opened = ACTING_REACH.set(reach)
     try:
@@ -233,8 +226,6 @@ def acting(run_id: int, reach: frozenset[str]):
 
 
 def new_run_refusal() -> str | None:
-    """Why no run may start now: the request being answered carries a run's token (``ACTING_RUN``) whose owner's run
-    reach does not hold RUNS (``ACTING_REACH``); None otherwise."""
     if ACTING_RUN.get() is None:
         return None
     reach = ACTING_REACH.get()
@@ -246,9 +237,6 @@ def new_run_refusal() -> str | None:
 
 @contextmanager
 def release_dispatch():
-    """While it holds, the request being answered queues runs as though no run's token carried it: the release check
-    now (``releases.run_now``), which the middleware lets a run's token reach only when its owner opened RELEASES, and
-    whose cut is dispatched as the schedule's owner whoever asked."""
     acting = ACTING_RUN.set(None)
     try:
         yield
@@ -257,7 +245,6 @@ def release_dispatch():
 
 
 def refuse_new_run() -> None:
-    """403 when the request being answered carries a run's token: no run starts from it (``new_run_refusal``)."""
     why = new_run_refusal()
     if why is not None:
         log.warning("a run's token was refused a new run", extra={"run_id": ACTING_RUN.get()})
@@ -265,9 +252,6 @@ def refuse_new_run() -> None:
 
 
 async def record_write(engine: AsyncEngine, principal, method: str, path: str, status: int) -> None:
-    """The audit row run_access.write of a write ``principal``, a run's token, made: its run, ``method``, ``path`` and
-    the ``status`` it was answered with. A database that fails here leaves a log line, never an error of the request,
-    whose answer has gone."""
     from evo_agents.hub.server.runs.service.audits import run_target  # it reads the principal this module guards
 
     r, p = tables.runs, tables.projects

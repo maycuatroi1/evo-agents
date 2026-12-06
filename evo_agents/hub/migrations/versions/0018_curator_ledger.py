@@ -94,7 +94,6 @@ def _stamp(name: str) -> sa.Column:
 
 
 def _line(name: str, most: int):
-    """1 to ``most`` characters of ``name``, without a control character."""
     return sa.and_(sa.func.char_length(col(name)).between(1, most), ~col(name).op("~")(r"[\x01-\x1f\x7f]"))
 
 

@@ -48,8 +48,6 @@ NAMED = (
 
 
 class AgentTypes(ProjectResource):
-    """The agent types of a project's plugins: GET .../agent-types, PUT and DELETE .../agent-types/{plugin}/{name}."""
-
     collection = "agent-types"
 
     def list(self) -> Any:
@@ -73,7 +71,6 @@ def usd(value) -> str:
 
 
 def enable_body(args) -> dict:
-    """The body of PUT .../agent-types/{plugin}/{name} for the command line ``args``."""
     body = {"run_as": args.run_as.removeprefix("@"), "daily_usd": args.daily_usd}
     if args.min_run_usd is not None:
         body["min_run_usd"] = args.min_run_usd

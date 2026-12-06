@@ -28,7 +28,6 @@ log = logging.getLogger("evo_agents.hub.server.hub_admin.routes.dlp_policy")  # 
 
 
 async def policy_of(conn: AsyncConnection, project_id: int) -> dlp.Policy:
-    """The policy of project ``project_id``: off when its admin set none."""
     row = await repository.policy_rules(conn, project_id)
     if row is None:
         return dlp.Policy()
@@ -36,13 +35,10 @@ async def policy_of(conn: AsyncConnection, project_id: int) -> dlp.Policy:
 
 
 async def count(conn: AsyncConnection, project_id: int, surface: str, action: str, counts) -> None:
-    """Add ``counts`` (by rule kind) to dlp_counts of ``project_id``, ``surface`` and ``action``."""
     await repository.add_counts(conn, project_id, surface, action, counts)
 
 
 async def enforce(engine: AsyncEngine, project_id: int, surface: str, content: bytes, *, run_id: int) -> bytes:
-    """The JSON body ``content`` of a model call of run ``run_id`` as its project's policy sends it; ``Blocked`` when
-    the policy blocks it. What the policy found is counted on ``surface``."""
     async with UnitOfWork(engine) as conn:
         policy = await policy_of(conn, project_id)
         if not policy.on:
@@ -61,9 +57,6 @@ async def enforce(engine: AsyncEngine, project_id: int, surface: str, content: b
 async def enforce_json(
     engine: AsyncEngine, project_id: int, surface: str, body: dict, *, run_id: int, fresh: list[str] | None = None
 ) -> dict:
-    """``enforce`` on a body not encoded yet. With ``fresh``, the texts of ``body`` new to the provider (the message
-    that woke a hub turn and its inbox), their matches alone count and block: the rest of ``body``, the chat as the
-    store keeps it, which an earlier turn counted or was blocked on, goes redacted and counts nothing."""
     async with UnitOfWork(engine) as conn:
         policy = await policy_of(conn, project_id)
         if not policy.on:
@@ -117,7 +110,6 @@ async def view(conn: AsyncConnection, access: ProjectAccess) -> DlpPolicy:
 
 
 async def show(engine: AsyncEngine, user, project: str) -> DlpPolicy:
-    """The project's DLP policy, off when none was set, and the counts of what it redacted and blocked."""
     async with repository.reading(engine) as conn:
         access = await project_access(conn, user, project)
         reader(access)
@@ -125,7 +117,6 @@ async def show(engine: AsyncEngine, user, project: str) -> DlpPolicy:
 
 
 async def write(engine: AsyncEngine, user, project: str, body: DlpPolicyWrite) -> DlpPolicy:
-    """Set the project's DLP policy, for its admin, with its audit row."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         if not holds(access.role, "admin"):
@@ -153,7 +144,6 @@ async def write(engine: AsyncEngine, user, project: str, body: DlpPolicyWrite) -
 
 
 async def inspect(engine: AsyncEngine, user, project: str, text: str) -> DlpInspection:
-    """What the project's policy makes of ``text``; nothing is stored or counted."""
     async with repository.reading(engine) as conn:
         access = await project_access(conn, user, project)
         reader(access)

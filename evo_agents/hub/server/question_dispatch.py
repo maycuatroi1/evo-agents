@@ -58,11 +58,7 @@ def _where(level: str, location: str | None, below: bool) -> str:
 
 
 def label_of(name: str, default_label) -> dict:
-    """The label of an answer of an agent of project ``name``: the project's default label, naming it alone."""
     return {**(default_label if isinstance(default_label, dict) else {}), "projects": [name]}
-
-
-# Asking
 
 
 async def _asked(conn: AsyncConnection, plugin_id: int, project_id: int, ref: str):
@@ -74,8 +70,6 @@ async def _asked(conn: AsyncConnection, plugin_id: int, project_id: int, ref: st
 
 
 async def _fit_problem(conn: AsyncConnection, enabled, row) -> str | None:
-    """Why no node takes a question run now, or None: a node of the agent's pool takes the run, or it waits for one
-    (``agent_placement``); only an agent with no pool is refused."""
     if await agent_placement.home_of(conn, row.profile_id) is not None:
         return None
     return f"agent type {row.name} has no pool of its own in project {enabled.project}: an admin adds one"
@@ -87,7 +81,6 @@ async def _kept(conn: AsyncConnection, project: str, level: str, location: str |
 
 
 async def _queue(conn: AsyncConnection, enabled, row, question: str, left: float) -> int:
-    """Queue the question run of ``question`` for agent type ``row`` in each repo of the project, on no branch."""
     profile = await by_id(conn, row.profile_id)
     allow = profiles.allowed(profile.permissions, "model")
     names = await project_repos(conn, enabled.project_id)
@@ -135,9 +128,6 @@ async def ask(
     ref: str,
     cleared: tuple[str, str | None, bool],
 ) -> dict:
-    """Core plugin ``plugin`` asks its agent type ``name`` of ``project`` ``question`` for ``asker``, its key ``ref``,
-    the answer to go to a place cleared for ``cleared`` (level, location, below): {question_id, run_id, project,
-    agent_type, ref, made}, or HTTPException with the status of the first refusal (the module's docstring)."""
     problem = _input_problem(question, asker, ref)
     if problem is not None:
         raise HTTPException(422, problem)
@@ -171,7 +161,6 @@ async def ask(
 
 
 async def _made(conn: AsyncConnection, enabled, row, question: str, *, asker, ref, cleared, left: float) -> dict:
-    """Queue the run of a new question, keep the question and audit it."""
     run_id = await _queue(conn, enabled, row, question, left)
     level, location, below = cleared
     q = tables.agent_questions
@@ -211,12 +200,7 @@ def _asked_view(before, project: str, name: str, ref: str, *, made: bool) -> dic
     }
 
 
-# Reading
-
-
 def _question_select():
-    """A question with its run's state and failure cause, its type's name, and its project's name, ladder, default
-    label and hub sink's clearance (``notifications.repository.channels.project_rules``)."""
     q, r, t, pl = tables.agent_questions, tables.runs, tables.project_agent_types, tables.plugins
     rules = project_rules().subquery()
     return (
@@ -249,7 +233,6 @@ def _question_select():
 
 
 def _cleared_now(found) -> bool:
-    """Whether the project of question ``found`` is cleared now for the place its answer goes; fails closed."""
     cleared = found.cleared if isinstance(found.cleared, dict) else {}
     level = cleared.get("level")
     if not isinstance(level, str):
@@ -258,8 +241,6 @@ def _cleared_now(found) -> bool:
 
 
 def _answer(found) -> dict:
-    """What a plugin reads of question ``found`` now: its outcome, pending until its run ended, refused with no text
-    when its project is kept from the place the answer goes now."""
     state = found.outcome or ("pending" if found.run_state not in question_runs.RESULT_STATES else found.run_state)
     text = found.answer if state == "done" else None
     if state != "pending" and not _cleared_now(found):
@@ -278,8 +259,6 @@ def _answer(found) -> dict:
 
 
 async def answer_of(conn: AsyncConnection, plugin: str, question_id: int) -> dict:
-    """The answer of question ``question_id`` of core plugin ``plugin`` (``_answer``); 404, the same words, for a
-    question of another plugin and for none. The plugin need not be enabled any more: the question is its own."""
     q = tables.agent_questions
     found = (await conn.execute(_question_select().where(q.c.id == question_id))).one_or_none()
     if found is None or found.plugin != plugin:
@@ -287,11 +266,7 @@ async def answer_of(conn: AsyncConnection, plugin: str, question_id: int) -> dic
     return _answer(found)
 
 
-# At the claim, the report and the end
-
-
 async def question_prompt(conn: AsyncConnection, view) -> str:
-    """The prompt of question run ``view`` (``runs.service.views.run_view``) as its worker claims it."""
     q = tables.agent_questions
     found = (await conn.execute(_question_select().where(q.c.run_id == view.id))).one()
     r = tables.runs
@@ -314,8 +289,6 @@ async def question_prompt(conn: AsyncConnection, view) -> str:
 
 
 async def keep_answer(conn: AsyncConnection, run_id: int, answer: str) -> None:
-    """Keep ``answer``, of the report of done of question run ``run_id``, for the end of the run, which moves in the
-    same transaction."""
     q = tables.agent_questions
     text = question_runs.answer_text(answer)
     await conn.execute(
@@ -324,9 +297,6 @@ async def keep_answer(conn: AsyncConnection, run_id: int, answer: str) -> None:
 
 
 async def question_run_ended(conn: AsyncConnection, run_id: int, new: str) -> int:
-    """Store the outcome of question run ``run_id``, moved to ``new``, when ``new`` ends it (RESULT_STATES), and the
-    event agent.answer for the plugin of its agent type; how many deliveries. The project kept by now from the place
-    the answer goes, the outcome is refused and no text is kept."""
     if new not in question_runs.RESULT_STATES:
         return 0
     q = tables.agent_questions
@@ -356,8 +326,6 @@ async def question_run_ended(conn: AsyncConnection, run_id: int, new: str) -> in
 
 
 async def expire_queued(engine: AsyncEngine, batch: int, ended: Counter) -> int:
-    """Fail each question run still queued QUEUE_SECONDS after it was queued, by the reaper, with the cause no_worker;
-    how many."""
     r, u = tables.runs, tables.users
     late = func.now() - func.make_interval(0, 0, 0, 0, 0, 0, question_runs.QUEUE_SECONDS)
     query = (

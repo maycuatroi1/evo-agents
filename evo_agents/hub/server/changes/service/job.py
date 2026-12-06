@@ -129,9 +129,6 @@ NOTHING = "nothing"  # the outcome of a change whose branch changes no file: clo
 EMPTY = "curator.empty"  # the hub closed a change whose branch changes nothing: "<project>/<plan> change:<id> ..."
 
 
-# The job
-
-
 async def _due_changes(engine: AsyncEngine) -> list:
     async with engine.begin() as conn:
         return await store.due_changes(conn)
@@ -148,8 +145,6 @@ def _pr_body(project: str, change, proposal_title: str) -> str:
 
 
 def signs_of(diff, change, charter: dict, body: dict, cut: str | None) -> list[dict]:
-    """``diff_signs.hack_signs`` of a pull request's files, and first, so the cap on signs never drops it, the sign of a
-    list of files GitHub did not give whole (``cut``)."""
     signs = diff_signs.hack_signs(
         diff,
         repo=change.repo,
@@ -163,8 +158,6 @@ def signs_of(diff, change, charter: dict, body: dict, cut: str | None) -> list[d
 
 
 async def pull_inputs(engine: AsyncEngine, change) -> tuple[str, str, dict, str, dict]:
-    """(its proposal's title, the project, the charter, the trailers the Builder's run signs it with, the plan's body)
-    of a change whose pull request the hub opens."""
     from evo_agents.hub.server.merge.service import trailers
 
     async with engine.begin() as conn:
@@ -176,8 +169,6 @@ async def pull_inputs(engine: AsyncEngine, change) -> tuple[str, str, dict, str,
 
 
 async def _pull_opened(engine: AsyncEngine, change, project: str, made: dict, base: str, signs, facts, charter) -> str:
-    """Keep pull request ``made`` the hub opened for ``change``: the change waits for its Judge, or with ``signs`` fails
-    at once and puts its proposal at tier 3; its outcome, or "moved" for a change no longer waiting for it."""
     head, url = (made.get("head") or {}).get("sha"), made.get("html_url")
     async with engine.begin() as conn:
         locked = await change_of_plan(conn, change.project_id, change.plan_id, lock=True)
@@ -213,9 +204,6 @@ async def _pull_opened(engine: AsyncEngine, change, project: str, made: dict, ba
 
 
 def opener(engine: AsyncEngine, app: GitHubApp, target: Target, change, title: str, project: str, signed: str):
-    """What opens the pull request of ``change``'s branch on ``target`` with a token: {"pull": the pull request as
-    GitHub answers it, "base": the default branch, "ahead_by": the commits of its own}, the pull request None for a
-    branch that changes no file, with commits of its own or none."""
     from evo_agents.hub.server.merge.service import pulls
 
     async def opened(token: str) -> dict:
@@ -289,10 +277,6 @@ async def _open_pull(engine: AsyncEngine, app: GitHubApp, change, reader: change
 
 
 async def _changes_nothing(engine: AsyncEngine, change, project: str, base: str, commits: bool = True) -> str:
-    """Close ``change``, whose branch changes no file against ``base``: with ``commits``, commits of its own that change
-    nothing (a Builder that reverted its own work, say); without, no commit of its own at all (a change made on the
-    hub's data, or one already on ``base``), which GitHub would refuse a pull request for. No pull request and no Judge
-    for an empty diff. NOTHING, or MOVED for a change no longer waiting for its pull request."""
     why = (
         f"its branch changes nothing: GitHub finds no file {change.branch} changes against {base}, so the hub "
         "opened no pull request and queued no Judge"
@@ -324,8 +308,6 @@ async def _changes_nothing(engine: AsyncEngine, change, project: str, base: str,
 
 
 async def files_of(app: GitHubApp, token: str, target: Target, number: int, expected) -> tuple[list[dict], str | None]:
-    """(the files of pull request ``number`` as GitHub lists them, why that list is not the whole of them or None):
-    a list GitHub cuts short, or that holds fewer files than the pull request says it changes, is not read in part."""
     from evo_agents.hub.server.merge.service import pulls
 
     try:
@@ -338,17 +320,12 @@ async def files_of(app: GitHubApp, token: str, target: Target, number: int, expe
 
 
 async def _left_for_owner(conn: AsyncConnection, change_id: int) -> None:
-    """Tell the thread of the change's proposal, when it has the agent answer, that the hub left the change open for
-    its owner (``curator_threads.on_left_open``, in a savepoint of this transaction)."""
     from evo_agents.hub.server.curator.service.threads import on_left_open  # it reads changes through this module
 
     await on_left_open(conn, change_id)
 
 
 async def reopen(engine: AsyncEngine, change, why: str | None, kept: str | None = None) -> str:
-    """Leave a judged change open for a person, saying ``why``; with ``kept``, the outcome of a change left as it is for
-    a later pass (its night shift paused, its principal asked). MOVED, and nothing written, for a change that moved on
-    since the pass read it."""
     async with engine.begin() as conn:
         if not await unchanged(conn, change):
             return MOVED
@@ -361,7 +338,6 @@ async def reopen(engine: AsyncEngine, change, why: str | None, kept: str | None 
 
 
 async def check_run(app: GitHubApp, target: Target, sha: str, passed: bool, verdict: dict, external_id: str) -> int:
-    """Write the Judge's verdict as its check run on commit ``sha`` of ``target`` with the workers' App; its id."""
     from evo_agents.hub.server.merge.service import pulls
 
     conclusion, title, summary = judge.check_run_output(
@@ -400,8 +376,6 @@ async def _write_check(engine: AsyncEngine, app: GitHubApp, change) -> str:
 
 
 async def _ruleset_now(engine: AsyncEngine, curator_app: GitHubApp | None, change, target: Target):
-    """Check the repo's ruleset again now, with the Curator's App, and keep what it found; the ``RulesetCheck``, None
-    without the Curator's App."""
     from evo_agents.hub.server.merge.models.pulls import RulesetCheck
     from evo_agents.hub.server.merge.service.pulls import check_ruleset
 
@@ -419,8 +393,6 @@ async def _ruleset_now(engine: AsyncEngine, curator_app: GitHubApp | None, chang
 
 
 async def _read_merge(app: GitHubApp, target: Target, change, token: str) -> dict:
-    """What the hub reads of a judged change's pull request before it merges it: the pull request, its files and
-    whether GitHub cut them, the check runs and statuses of its head, its head commit's message, and the repo."""
     from evo_agents.hub.server.merge.service import pulls
 
     found = await pulls.pull(app, token, target.owner, target.name, change.pr_number)
@@ -453,8 +425,6 @@ async def _read_merge(app: GitHubApp, target: Target, change, token: str) -> dic
 
 
 async def _tier_again(engine: AsyncEngine, app: GitHubApp, change, target: Target, diff, pull: dict, charter, reader):
-    """The tier of a judged change from its pull request's files as GitHub lists them now (``service.tiers.retier``),
-    kept on the change when it rose."""
     facts = await change_tiers.pull_facts(engine, app, change, target, diff_signs.changed_paths(diff), pull, reader)
     async with engine.begin() as conn:
         tier = await change_tiers.retier(conn, change, facts, charter)
@@ -465,9 +435,6 @@ async def _tier_again(engine: AsyncEngine, app: GitHubApp, change, target: Targe
 
 @dataclass(frozen=True)
 class MergeRead:
-    """What the hub read of a judged change's pull request just before a merge: the facts ``judge.merge_decision``
-    reads, the pull request as GitHub has it now, and its files as a diff."""
-
     facts: judge.MergeFacts
     pull: dict
     diff: list
@@ -475,9 +442,6 @@ class MergeRead:
 
 @dataclass(frozen=True)
 class MergedBy:
-    """The agent of a proposal's thread that merged a change for its owner (``curator_threads``): its handle, its chat
-    run, and the owner it acted for."""
-
     agent: str
     chat_run_id: int
     user_id: int
@@ -497,9 +461,6 @@ async def merge_read(
     body: dict,
     reader: change_tiers.GraphReader | None = None,
 ) -> MergeRead:
-    """Read judged ``change``'s pull request again from GitHub, and its repo's ruleset with the Curator's App, and
-    gather the facts of its merge: the signs of its files now, its tier again from them with ``reader`` (the change's
-    own without one), and its CI as ``charter`` reads it. GitHubUnavailable and GitHubRefused go to the caller."""
     from evo_agents.hub.server.merge.service import pulls
 
     target = github_target(change.origin)
@@ -544,14 +505,11 @@ async def merge_read(
 
 
 def merge_act(change, read: MergeRead) -> dict:
-    """The act of merging ``change``'s pull request at the head the Judge passed, as the gate K5 names it."""
     scope = approval_heads.scope_of(diff_signs.changed_paths(read.diff), read.pull.get("body"))
     return autonomy_gates.pull_act(change.repo, change.pr_number, change.base_branch, change.head_sha, scope)
 
 
 async def merge_at_head(app: GitHubApp, change, tier: int) -> str:
-    """Merge ``change``'s pull request with the workers' App at the head the Judge passed; the merge commit.
-    GitHubRefused when GitHub refuses it (the head moved, a conflict)."""
     from evo_agents.hub.server.merge.service import pulls
 
     target = github_target(change.origin)
@@ -568,8 +526,6 @@ async def merge_at_head(app: GitHubApp, change, tier: int) -> str:
 async def record_merge(
     conn: AsyncConnection, change, merged: str, read: MergeRead, act: dict, by: MergedBy | None = None
 ) -> None:
-    """``change`` merged as commit ``merged``: its state, the ledger line, the owner's notice, the audit row and the
-    notice of K5 for the run the gate read (the Builder's, or the chat run of ``by``, the agent that merged it)."""
     tier, ci = read.facts.tier, read.facts.ci
     extra = {"before_sha": (read.pull.get("base") or {}).get("sha")}  # the default branch it merged into
     if by is not None:
@@ -680,8 +636,6 @@ async def _merge(
 
 
 async def _judged_elsewhere(engine: AsyncEngine, change) -> str:
-    """A judged change off GitHub: left open, or handed to the merge queue when its policy says so
-    (``merge_gate.curator_judged``); MOVED for a change that moved on since the pass read it."""
     outcome, why = await merge_gate.curator_judged(engine, change)
     async with engine.begin() as conn:
         if not await unchanged(conn, change):
@@ -698,7 +652,6 @@ async def _move_on(
     reader: change_tiers.GraphReader,
     outcomes: Counter,
 ) -> None:
-    """Move one due change on, counting its outcome in ``outcomes``."""
     forge = forge_named(change.forge)
     if forge is None or not forge.advanced_by_app:
         if change.state == "judged":
@@ -723,9 +676,6 @@ async def _move_on(
 async def advance(
     engine: AsyncEngine, github_app: GitHubApp | None, curator_app: GitHubApp | None, *, blobs=None, data_dir=None
 ) -> dict:
-    """One pass of the job ``curator.changes`` (see the module's docstring); how many changes ended in each outcome.
-    GitHub failing leaves a change as it is for the next pass. ``blobs`` and ``data_dir`` are where the knowledge
-    graphs the tier rules read come from (``service.tiers.GraphReader``)."""
     outcomes: Counter = Counter()
     reader = change_tiers.GraphReader.at(blobs, data_dir)
     for change in await _due_changes(engine):

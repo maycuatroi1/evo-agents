@@ -114,8 +114,6 @@ RUN_ARGS = (RUN_ID, PROJECT)
 
 @dataclass(frozen=True)
 class Deferred(View):
-    """A view made only when it is written: a queued run's text reads fields ``--json`` never needs."""
-
     make: Callable[[], View]
 
     def lines(self) -> list[str]:
@@ -126,7 +124,6 @@ class Deferred(View):
 
 
 def warning(run: dict, ctx: HubContext) -> View:
-    """On stderr, the warning the hub gave with a run it queued: no worker can take it now, and why."""
     if not run.get("warning"):
         return Views()
     where = ctx.with_project()
@@ -138,7 +135,6 @@ def follow_hint(run_id: int, ctx: HubContext) -> str:
 
 
 def author_on(run: dict) -> str:
-    """Where an author run goes: its pinned worker, or any its selector fits (an agent in pool mode: its pool)."""
     if run.get("pinned_worker_id"):
         return f"on worker #{run['pinned_worker_id']}"
     asked = run.get("selector") or []
@@ -146,20 +142,15 @@ def author_on(run: dict) -> str:
 
 
 def as_you(run: dict) -> str:
-    """What a queued run says of ``as_owner``: nothing for a run that does not run as its owner."""
     return "; it runs as you, secrets, tokens and workers aside" if run.get("as_owner") else ""
 
 
 def runtime_text(run: dict) -> str:
-    """The runtime a run asked for, with its model when it named one."""
     return run["requested_runtime"] + (f" (model {run['model']})" if run.get("model") else "")
 
 
 def pinned(run: dict) -> str:
     return f", on worker #{run['pinned_worker_id']} only" if run["pinned_worker_id"] else ""
-
-
-# Queueing
 
 
 class RunDispatch(HubCommand):
@@ -229,7 +220,6 @@ class RunPlan(HubCommand):
 
     @staticmethod
     def hand(ctx: HubContext) -> Result:
-        """``hub run plan PLAN --system SLUG``: hand the plan to the system's entry agent."""
         resource = SystemDispatch.of(ctx)
         handed = resource.hand(checked_plan_id(ctx.args.plan), ctx.args.system)
         return Result(handed, Deferred(lambda: RunPlan.handed(handed, resource.hub.url, ctx)))
@@ -278,9 +268,6 @@ class RunAuthor(HubCommand):
         return Views(Text(said), warning(run, ctx), Text(f"{follow_hint(run['id'], ctx)}."))
 
 
-# Reading
-
-
 class RunList(HubCommand):
     name = "list"
     help = "the runs of a project, newest first, with how many are in each state"
@@ -302,7 +289,6 @@ class RunList(HubCommand):
 
     @staticmethod
     def query(ctx: HubContext) -> list[tuple[str, object]]:
-        """The filters and the page asked for, in the order the hub gets them."""
         args = ctx.args
         pairs: list[tuple[str, object]] = [("state", state) for state in args.state or ()]
         if args.plan is not None:
@@ -369,8 +355,6 @@ class RunShow(HubCommand):
 
 
 class RunLogs(HubCommand):
-    """With ``--follow`` it writes each event as the stream brings it, and the end of the run once it ended."""
-
     name = "logs"
     help = "a run's events: what its agent said and did, and its moves; --follow prints them as they come"
     arguments = (
@@ -440,7 +424,6 @@ class RunChat(HubCommand):
 
 
 def lease_state(lease: dict, now: datetime) -> str:
-    """``revoked YYYY-MM-DD HH:MM`` (UTC), ``expired``, or ``out`` for a lease the run still holds."""
     if lease["revoked_at"]:
         return f"revoked {when(lease['revoked_at'])}"
     try:
@@ -495,9 +478,6 @@ class RunCredentials(HubCommand):
             f"{out} still out." if out else "none still out: each was given back, taken back or ended."
         )
         return Result(leases, Views(Table(self.columns, rows), Text(said)))
-
-
-# The owner's controls: POST .../runs/{id}/<name>, each answering the run
 
 
 def control(ctx: HubContext, action: str, body: dict | None = None) -> dict:

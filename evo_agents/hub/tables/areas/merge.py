@@ -85,14 +85,14 @@ def _queue(metadata: MetaData) -> Table:
         Column("after_sha", Text),
         stamp("created_at"),
         stamp("updated_at"),
-        Column("rebases", SmallInteger, nullable=False, server_default="0"),  # since its gates last passed (0082)
-        Column("reverts_id", BigInteger),  # a revert's: the merge request it undoes (0083)
-        Column("uat_result", Text),  # its own UAT check: passed, failed or none (0083)
-        when("uat_at"),  # its UAT check passed, or a later merge's cleared it (0083)
-        Column("prod_result", Text),  # its own PROD check (0083)
+        Column("rebases", SmallInteger, nullable=False, server_default="0"),  # since its gates last passed
+        Column("reverts_id", BigInteger),  # a revert's: the merge request it undoes
+        Column("uat_result", Text),  # its own UAT check: passed, failed or none
+        when("uat_at"),  # its UAT check passed, or a later merge's cleared it
+        Column("prod_result", Text),  # its own PROD check
         when("prod_at"),
-        when("waits_since"),  # the hub waits for the job or pipeline it watches since then (0083)
-        Column("follow", JSONB, nullable=False, server_default="{}"),  # what the hub follows on GitLab (0083)
+        when("waits_since"),  # the hub waits for the job or pipeline it watches since then
+        Column("follow", JSONB, nullable=False, server_default="{}"),  # what the hub follows on GitLab
         ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="CASCADE", name="merge_queue_project_id_fkey"),
         ForeignKeyConstraint(["run_id"], ["runs.id"], ondelete="SET NULL", name="merge_queue_run_id_fkey"),
         ForeignKeyConstraint(
@@ -117,7 +117,7 @@ def _queue(metadata: MetaData) -> Table:
         unique=True,
         postgresql_where=table.c.source == "plan",
     )
-    Index(  # one merge request of a target branch has the turn (0082)
+    Index(  # one merge request of a target branch has the turn
         "merge_queue_turn_key",
         table.c.project_id,
         table.c.repo,
@@ -200,7 +200,6 @@ def _breakers(metadata: MetaData) -> Table:
 
 
 def check_table(metadata: MetaData) -> Table:
-    """merge_checks (0187), added to ``metadata``."""
     return Table(
         "merge_checks",
         metadata,
@@ -244,5 +243,4 @@ def check_table(metadata: MetaData) -> Table:
 
 
 def merge_tables(metadata: MetaData) -> tuple[Table, Table, Table, Table]:
-    """merge_queue and merge_events (0081), merge_samples (0083) and merge_breakers (0084), added to ``metadata``."""
     return _queue(metadata), _events(metadata), _samples(metadata), _breakers(metadata)

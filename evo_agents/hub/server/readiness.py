@@ -35,9 +35,6 @@ class Ready(BaseModel):
 
 
 class Readiness:
-    """The readiness of one process (``app.state.readiness``): ``open`` once its lifespan opened, ``drain`` to turn it
-    away from traffic, ``close`` as the lifespan ends."""
-
     def __init__(self) -> None:
         self.state: State = "starting"
         self._coordinator = None  # the SnapshotCoordinator whose warm it waits on; None: no warm
@@ -45,8 +42,6 @@ class Readiness:
         self._signal = False
 
     def open(self, coordinator=None, warm: asyncio.Task | None = None, deadline: float = 240.0) -> None:
-        """Ready now without ``warm``; else once ``warm`` (``coordinator.warm()``) ends, or ``deadline`` seconds
-        passed, whichever comes first. Listens for DRAIN_SIGNAL where the loop can (the main thread)."""
         self._coordinator = coordinator
         self._listen()
         if warm is None:
@@ -69,7 +64,6 @@ class Readiness:
             log.info("ready", extra=self.body().model_dump())
 
     def drain(self) -> None:
-        """Answer 503 from now on, for good: the proxy stops routing new requests here."""
         if self.state != "draining":
             self.state = "draining"
             log.info("draining: /v1/health/ready answers 503")

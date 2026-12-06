@@ -125,7 +125,7 @@ MAX_PARTS = 10_000  # the most parts S3 takes in one multipart upload
 
 
 class BlobStoreUnavailable(RuntimeError):
-    """The blob store did not answer, or refused the hub's request, after the retries."""
+    pass
 
 
 @dataclass(frozen=True)
@@ -161,12 +161,10 @@ def archive_key(upload_id: str) -> str:
 
 
 def items_key(object_key: str) -> str:
-    """Where the items read from the archive at ``object_key`` are kept: gzipped JSON Lines next to it."""
     return object_key + ITEMS_SUFFIX
 
 
 def plugin_folder(plugin: str, project: str) -> str:
-    """The folder of core plugin ``plugin`` in project ``project``, ending with a slash."""
     for part in (plugin, project):
         if not PLUGIN_FILE_PART.fullmatch(part):
             raise ValueError(f"not a part of a plugin's folder: {part!r}")
@@ -174,7 +172,6 @@ def plugin_folder(plugin: str, project: str) -> str:
 
 
 def plugin_file_key(plugin: str, project: str, name: str) -> str:
-    """The key of file ``name`` in the folder of core plugin ``plugin`` in project ``project``."""
     if not PLUGIN_FILE_PART.fullmatch(name):
         raise ValueError(f"not the name of a plugin's file: {name!r}")
     return plugin_folder(plugin, project) + name
@@ -193,15 +190,12 @@ def _error_code(exc: Exception) -> str:
 
 
 def _missing(exc: ClientError) -> bool:
-    """A 404 about the object or multipart upload; a missing bucket is a configuration problem, not a missing object."""
     code = exc.response.get("Error", {}).get("Code")
     status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
     return code in ("NoSuchKey", "NoSuchUpload", "NotFound", "404") or (status == 404 and code != "NoSuchBucket")
 
 
 class _CutOff(Exception):
-    """The body of an object was cut off on the way (``error``): it is read again from the start."""
-
     def __init__(self, error: Exception):
         super().__init__(str(error))
         self.error = error
@@ -217,8 +211,6 @@ def _read_again(cut: BaseException, seconds: float) -> None:
 
 
 def _read(once: Callable[[], _T]) -> _T:
-    """``once()``, a streamed read of an object's body, read again while it is cut off (READ_RETRY);
-    BlobStoreUnavailable once the last try was cut off too."""
     try:
         return READ_RETRY.call(once, retrying=_read_again)
     except _CutOff as cut:
@@ -233,8 +225,6 @@ def _unavailable(operation: str, exc: Exception) -> BlobStoreUnavailable:
 
 
 class BlobStore:
-    """One bucket on an S3 API. Thread-safe: boto3 clients are."""
-
     def __init__(
         self,
         endpoint: str,
@@ -301,7 +291,6 @@ class BlobStore:
         return f"BlobStore(endpoint={self.endpoint!r}, bucket={self.bucket!r})"
 
     def close(self) -> None:
-        """Close the clients' connection pools."""
         self._s3.close()
         self._probe.close()
         if self._signer is not self._s3:
@@ -309,7 +298,6 @@ class BlobStore:
 
     @classmethod
     def from_config(cls, config: HubConfig) -> BlobStore | None:
-        """The store EVO_HUB_S3_* configure, or None when they are not set."""
         if config.blob_store_missing():
             return None
         settings = {name: getattr(config, name) for name in BLOB_STORE_FIELDS}
@@ -317,8 +305,6 @@ class BlobStore:
 
     @classmethod
     def from_settings(cls, settings: Mapping, *, concurrency: int = DEFAULT_CONCURRENCY) -> BlobStore | None:
-        """The store of ``settings``, the BLOB_STORE_FIELDS as ``config.load_blob_store`` reads them; None when they
-        name no store."""
         if not settings.get("s3_endpoint"):
             return None
         return cls(
@@ -334,7 +320,6 @@ class BlobStore:
         )
 
     def _call(self, operation: str, method: str, **params):
-        """One S3 call with botocore's retries; None when the object it names does not exist."""
         try:
             return getattr(self._s3, method)(Bucket=self.bucket, **params)
         except ClientError as exc:
@@ -346,18 +331,13 @@ class BlobStore:
         except BotoCoreError as exc:
             raise _unavailable(operation, exc) from None
 
-    # Health
-
     def check(self) -> None:
-        """HeadBucket, once, within HEALTH_TIMEOUT; BlobStoreUnavailable when the bucket does not answer."""
         try:
             self._probe.head_bucket(Bucket=self.bucket)
         except (ClientError, BotoCoreError) as exc:
             raise _unavailable("HeadBucket", exc) from None
 
     def ensure_bucket(self) -> bool:
-        """Create the bucket when it does not exist; True when this call created it. For ``hub storage check``, which
-        an operator runs on a new store: the hub itself never creates a bucket."""
         try:
             self._s3.head_bucket(Bucket=self.bucket)
             return False
@@ -376,26 +356,19 @@ class BlobStore:
         return True
 
     async def status(self) -> str:
-        """``ok`` or ``unavailable``, for /v1/health."""
         try:
             await asyncio.wait_for(asyncio.to_thread(self.check), HEALTH_TIMEOUT + 1)
         except (BlobStoreUnavailable, TimeoutError):
             return "unavailable"
         return "ok"
 
-    # Presigned URLs: computed locally, no call to the store
-
     def presign_put(self, upload_id: str, size: int) -> str:
-        """A PUT of exactly ``size`` bytes to the upload's key, working for UPLOAD_TTL."""
         params = {"Bucket": self.bucket, "Key": upload_key(upload_id), "ContentLength": size}
         return self._signer.generate_presigned_url(
             "put_object", Params=params, ExpiresIn=int(UPLOAD_TTL.total_seconds())
         )
 
     def presign_get(self, sha256: str, expires: timedelta = GET_TTL, *, filename: str | None = None) -> str:
-        """A GET of blob ``sha256``, working for ``expires`` (at most MAX_GET_TTL). The caller must have checked that
-        the requester may see what refers to the blob: the URL itself checks nothing. With ``filename`` (letters,
-        digits and ``._-`` only), the store answers as an attachment of that name, so a browser saves the file."""
         if not timedelta(seconds=1) <= expires <= MAX_GET_TTL:
             raise ValueError(f"a presigned GET works between 1 second and {MAX_GET_TTL}, not {expires}")
         params = {"Bucket": self.bucket, "Key": blob_key(sha256)}
@@ -405,10 +378,7 @@ class BlobStore:
             params["ResponseContentDisposition"] = f'attachment; filename="{filename}"'
         return self._signer.generate_presigned_url("get_object", Params=params, ExpiresIn=int(expires.total_seconds()))
 
-    # Objects
-
     def size(self, key: str) -> int | None:
-        """The size of the object at ``key``, None when there is none."""
         head = self._call("HeadObject", "head_object", Key=key)
         return None if head is None else int(head["ContentLength"])
 
@@ -416,9 +386,6 @@ class BlobStore:
         return self.size(blob_key(sha256)) is not None
 
     def hash(self, key: str, limit: int) -> tuple[str, int] | None:
-        """The SHA-256 and size of the object at ``key``, streamed in CHUNK pieces and reading at most ``limit`` + 1
-        bytes; None when there is none. An object the store says is larger than ``limit`` is not read at all: its size
-        comes back with an empty digest. A body cut off on the way is read again from the start."""
 
         def once() -> tuple[str, int] | None:
             response = self._call("GetObject", "get_object", Key=key)
@@ -446,11 +413,6 @@ class BlobStore:
         return _read(once)
 
     def fetch(self, key: str, sink: BinaryIO, limit: int) -> tuple[str, int] | None:
-        """Write the object at ``key`` into ``sink`` (a binary file open for writing, from its start), reading at most
-        ``limit`` + 1 bytes and writing at most ``limit``; its SHA-256 and size, None when there is none. A body cut off
-        on the way is written again from the start, ``sink`` emptied first. The caller compares both with what it
-        expects before trusting what ``sink`` holds: a size over ``limit`` means the object is larger. For a caller
-        that has checked the requester may see what refers to the object."""
 
         def once() -> tuple[str, int] | None:
             response = self._call("GetObject", "get_object", Key=key)
@@ -478,11 +440,6 @@ class BlobStore:
         return _read(once)
 
     def open_range(self, sha256: str, first: int | None = None, last: int | None = None):
-        """(an iterator of the bytes of blob ``sha256`` in CHUNK pieces, their count): bytes ``first`` to ``last``
-        (both included; ``last`` None: to the end) or the whole blob, as the store reads them; None when there is no
-        such blob. The iterator closes the store's answer once read, or once closed itself; a body cut off on the way
-        raises BlobStoreUnavailable from it, as the answer has started by then. For a caller that has checked the
-        requester may see what refers to the blob, and that the range lies inside it."""
         params = {"Key": blob_key(sha256)}
         if first is not None:
             params["Range"] = f"bytes={first}-{'' if last is None else last}"
@@ -502,8 +459,6 @@ class BlobStore:
         return chunks(), int(response["ContentLength"])
 
     def put_file(self, sha256: str, path: Path, *, replace: bool = False) -> bool:
-        """Store the file at ``path`` as blob ``sha256``, which the caller computed from these very bytes, unless the
-        blob is there already; with ``replace``, whether it is there or not. True when this call wrote it."""
         key = blob_key(sha256)
         if not replace and self.size(key) is not None:
             return False
@@ -515,8 +470,6 @@ class BlobStore:
         return True
 
     def put_object(self, key: str, path: Path) -> None:
-        """Store the file at ``path`` at ``key``, a key of the hub's own outside ``blobs/`` (the items an upload's
-        archive gave, ``items_key``), replacing what is there."""
         size = path.stat().st_size
         with open(path, "rb") as handle:
             self._call("PutObject", "put_object", Key=key, Body=handle, ContentLength=size)
@@ -524,13 +477,10 @@ class BlobStore:
             raise BlobStoreUnavailable(f"object {key} does not have its {size} bytes after it was written")
 
     def copy(self, source: str, target: str) -> bool:
-        """Copy ``source`` to ``target`` inside the bucket; False when ``source`` does not exist."""
         source_ref = {"Bucket": self.bucket, "Key": source}
         return self._call("CopyObject", "copy_object", Key=target, CopySource=source_ref) is not None
 
     def delete(self, keys: Iterable[str]) -> None:
-        """Delete ``keys``; a key that does not exist is not an error. On a store without DeleteObjects, one call per
-        key, ``concurrency`` at a time."""
         keys = sorted(set(keys))
         if not self.batch_delete:
             self._each(lambda key: self._call("DeleteObject", "delete_object", Key=key), keys)
@@ -544,7 +494,6 @@ class BlobStore:
                 raise _unavailable("DeleteObjects", RuntimeError(f"{len(errors)} keys not deleted: {', '.join(codes)}"))
 
     def list_keys(self, prefix: str) -> Iterator[tuple[str, int]]:
-        """(key, size) of every object under ``prefix``, in the store's order, a page of 1000 per call."""
         try:
             for page in self._s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=prefix):
                 for item in page.get("Contents", []):
@@ -553,19 +502,12 @@ class BlobStore:
             raise _unavailable("ListObjectsV2", exc) from None
 
     def blobs(self) -> Iterator[tuple[str, int]]:
-        """(sha256, size) of every blob in the bucket; an object under ``blobs/sha256/`` whose name is no SHA-256 is
-        left out."""
         for key, size in self.list_keys(BLOB_PREFIX):
             sha256 = key.removeprefix(BLOB_PREFIX)
             if SHA256.fullmatch(sha256):
                 yield sha256, size
 
-    # Uploads
-
     def _each(self, func: Callable, items: Sequence) -> list:
-        """``func`` over ``items``, in order, holding one of the store's ``concurrency`` slots for each, so the
-        commits of this process together never work on more uploads at once. The first exception is raised once the
-        items already started have finished; those not started yet are not."""
 
         def bounded(item):
             with self._slots:
@@ -584,8 +526,6 @@ class BlobStore:
                 raise
 
     def seal(self, upload: Upload) -> Verdict:
-        """Copy the upload to its sealed key and check the sealed copy against what was declared: two calls, the copy
-        and the read, which learns the size before reading anything."""
         staged, sealed = upload_key(upload.upload_id), sealed_key(upload.upload_id)
         if not self.copy(staged, sealed):
             return Verdict(upload, "nothing was uploaded")
@@ -603,10 +543,6 @@ class BlobStore:
         return self._each(self.seal, uploads)
 
     def publish(self, upload: Upload, held: bool = False) -> bool:
-        """Copy a sealed upload that passed ``seal`` to its blob key; True when this call wrote the blob. ``held``
-        says the hub records the blob already (a ``blobs`` row of any holder): the copy is then made only when the
-        object is missing. Otherwise it is made without asking first, since the key is the hash of verified bytes and
-        a copy over an object left by an earlier commit writes the same bytes again."""
         key = blob_key(upload.sha256)
         if held and self.size(key) is not None:
             return False
@@ -615,15 +551,12 @@ class BlobStore:
         return True
 
     def publish_all(self, uploads: Sequence[Upload], held: frozenset[str] = frozenset()) -> list[bool]:
-        """``publish`` each upload; ``held`` are the hashes the hub records already."""
         return self._each(lambda upload: self.publish(upload, upload.sha256 in held), uploads)
 
     def discard(self, upload_ids: Iterable[str]) -> None:
-        """Delete the uploaded and the sealed object of each upload."""
         self.delete(key for upload_id in upload_ids for key in (upload_key(upload_id), sealed_key(upload_id)))
 
     def remove_stale_uploads(self, cutoff: datetime) -> int:
-        """Delete every object under ``uploads/`` last written before ``cutoff``; how many there were."""
         stale = []
         try:
             for page in self._s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=UPLOAD_PREFIX):
@@ -633,17 +566,13 @@ class BlobStore:
         self.delete(stale)
         return len(stale)
 
-    # Multipart uploads: an archive of a graph source, sent in parts
-
     def create_multipart(self, key: str) -> str:
-        """Start a multipart upload to ``key``; its upload id in the store."""
         response = self._call("CreateMultipartUpload", "create_multipart_upload", Key=key)
         if response is None:
             raise BlobStoreUnavailable("the blob store did not start a multipart upload")
         return str(response["UploadId"])
 
     def presign_part(self, key: str, multipart_id: str, number: int, size: int) -> str:
-        """A PUT of exactly ``size`` bytes as part ``number`` of the multipart upload, working for UPLOAD_TTL."""
         params = {
             "Bucket": self.bucket,
             "Key": key,
@@ -656,8 +585,6 @@ class BlobStore:
         )
 
     def upload_part(self, key: str, multipart_id: str, number: int, body: BinaryIO, size: int) -> bool:
-        """Send ``size`` bytes of ``body`` as part ``number`` of the multipart upload, as the hub's web relays a part
-        a browser sent it; False when the multipart upload is gone."""
         response = self._call(
             "UploadPart",
             "upload_part",
@@ -670,7 +597,6 @@ class BlobStore:
         return response is not None
 
     def list_parts(self, key: str, multipart_id: str) -> dict[int, tuple[int, str]] | None:
-        """{part number: (size, ETag)} of the parts the store has; None when the multipart upload does not exist."""
         parts: dict[int, tuple[int, str]] = {}
         marker = 0
         while True:
@@ -686,7 +612,6 @@ class BlobStore:
             marker = int(response["NextPartNumberMarker"])
 
     def complete_multipart(self, key: str, multipart_id: str, parts: Mapping[int, str]) -> bool:
-        """Join the parts ({number: ETag}) into the object at ``key``; False when the multipart upload is gone."""
         listed = [{"PartNumber": number, "ETag": parts[number]} for number in sorted(parts)]
         response = self._call(
             "CompleteMultipartUpload",
@@ -698,11 +623,9 @@ class BlobStore:
         return response is not None
 
     def abort_multipart(self, key: str, multipart_id: str) -> None:
-        """Abort the multipart upload and drop its parts; one that is gone already is not an error."""
         self._call("AbortMultipartUpload", "abort_multipart_upload", Key=key, UploadId=multipart_id)
 
     def list_multipart(self, prefix: str = ARCHIVE_PREFIX) -> list[tuple[str, str, datetime]]:
-        """(key, multipart id, when it started) of every multipart upload in progress under ``prefix``."""
         found = []
         try:
             for page in self._s3.get_paginator("list_multipart_uploads").paginate(Bucket=self.bucket, Prefix=prefix):

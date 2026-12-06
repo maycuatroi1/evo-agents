@@ -30,8 +30,6 @@ GATHERED = "gathered"  # the key of the message's details that lists the notific
 
 
 def composed(notification: Outgoing, group: str, carried: list) -> Outgoing:
-    """``notification`` as the one message of itself and the notifications of ``carried`` (``repository.carried``),
-    all of ``group``."""
     said = [(notification.title, notification.notice_kind, notification.link)]
     said += [(row.title, row.notice_kind, row.link) for row in carried]
     lines = [f"- {line}" for line, _, _ in said[:TITLES]]
@@ -49,8 +47,6 @@ def composed(notification: Outgoing, group: str, carried: list) -> Outgoing:
 
 
 async def gathered(conn: AsyncConnection, delivery_id: int, row, notification: Outgoing) -> Outgoing:
-    """What delivery ``delivery_id`` (``row``, as ``outbox.lock_due`` locked it) sends of ``notification``: the one
-    message of its group (the module), or ``notification`` as it is."""
     group = group_of(row.details)
     if not row.has_channel or row.edit_of is not None or row.kind != "notice" or group is None:
         return notification

@@ -40,9 +40,6 @@ from evo_agents.hub.server.security import CurrentUser
 router = APIRouter(prefix="/v1/kg", tags=["kg"], responses={401: {"model": ErrorBody}})
 
 
-# The routes
-
-
 class EntityMapOutline(BaseModel):
     project: str
     sink: str = Field(description="the sink the graph was read through")

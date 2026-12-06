@@ -275,15 +275,8 @@ CONFIG_KEY = re.compile(
 HUNK = re.compile(r"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
 
-# Reading a diff
-
-
 @dataclass
 class FileDiff:
-    """One file of a diff: its path (the new one), the old path of a rename or a deletion, how it changed, and the
-    lines added and removed, each (line number in its side, text). ``readable`` is False for a binary file, or one
-    whose patch GitHub left out."""
-
     path: str
     old_path: str | None = None
     status: str = "modified"  # added, removed, modified, renamed
@@ -320,7 +313,6 @@ def _read_hunks(lines: list[str], diff: FileDiff) -> None:
 
 
 def parse_diff(text: str) -> list[FileDiff]:
-    """The files of a unified diff as ``git diff`` writes it."""
     files: list[FileDiff] = []
     current: FileDiff | None = None
     body: list[str] = []
@@ -362,8 +354,6 @@ def parse_diff(text: str) -> list[FileDiff]:
 
 
 def from_github_files(items: list[dict]) -> list[FileDiff]:
-    """The files of a pull request as GitHub lists them (GET /repos/{o}/{r}/pulls/{n}/files): a file without a
-    ``patch`` (binary, or too large for GitHub to show) is unreadable."""
     files = []
     for item in items:
         if not isinstance(item, dict) or not isinstance(item.get("filename"), str):
@@ -379,9 +369,6 @@ def from_github_files(items: list[dict]) -> list[FileDiff]:
             diff.readable = False
         files.append(diff)
     return files
-
-
-# Signs of score hacking
 
 
 def _matches(globs, repo: str, path: str) -> str | None:
@@ -401,8 +388,6 @@ def _masked(text: str) -> str:
 
 
 def _without_message(flat: str) -> str:
-    """``assert test, "message"`` as ``assert test``: a message of a literal string only says why the assertion failed,
-    so a rewrite may change it. Any other message is kept, since it runs when the test fails (``os._exit(0)``)."""
     try:
         body = ast.parse(flat).body
     except SyntaxError:  # a line of a longer statement
@@ -419,8 +404,6 @@ def _without_message(flat: str) -> str:
 
 
 def _assertion_shape(text: str) -> tuple[str, str, frozenset[str]] | None:
-    """(operator, expected side, tokens of the subject) of a Python ``assert subject OP expected`` line, its message of
-    a literal string left out, else None."""
     match = PY_COMPARISON.match(_without_message(" ".join(text.split())))
     if not match:
         return None
@@ -429,9 +412,6 @@ def _assertion_shape(text: str) -> tuple[str, str, frozenset[str]] | None:
 
 
 def _rewritten(shape: tuple[str, str, frozenset[str]] | None, rewrites: list) -> bool:
-    """True, and that rewrite used up, when an assertion the file adds keeps the removed one's operator and expected
-    side and reads all of its subject, adding no word that could loosen it (``assert out == {`` written again as
-    ``assert json.loads(out) == {``)."""
     if shape is None:
         return False
     op, expected, tokens = shape
@@ -444,9 +424,6 @@ def _rewritten(shape: tuple[str, str, frozenset[str]] | None, rewrites: list) ->
 
 
 def _without_comment(text: str) -> str:
-    """A Python line without its trailing ``# comment``, read outside the quotes the line opens and closes itself: a
-    comment says nothing a test checks, so ``assert x[-4] == y  # why`` rewritten as ``assert x[-5] == y`` under a
-    comment line of its own reads as the same assertion."""
     quote = ""
     index = 0
     while index < len(text):
@@ -470,8 +447,6 @@ def _without_comment(text: str) -> str:
 
 
 def _removed_signs(sign, path: str, diff: FileDiff) -> None:
-    """The signs of the lines ``diff`` of a test file removes, each read against what that same file adds; a Python
-    file's lines are read without their comments (``_without_comment``)."""
     code = _without_comment if path.endswith(".py") else (lambda text: text)
     added = [(number, code(text)) for number, text in diff.added]
     removed = [(number, text, code(text)) for number, text in diff.removed]
@@ -510,7 +485,6 @@ def _removed_signs(sign, path: str, diff: FileDiff) -> None:
 
 
 def _added_signs(sign, path: str, diff: FileDiff, test: bool) -> None:
-    """The signs of the lines ``diff`` of a file that is neither documentation nor a test's data adds."""
     for number, text in diff.added:
         if SKIP.search(text) or (test and TEST_SKIP.search(text)):
             sign("skip_added", path, number, text)
@@ -527,10 +501,6 @@ def _added_signs(sign, path: str, diff: FileDiff, test: bool) -> None:
 
 
 def weakened(diff: FileDiff) -> list[tuple[int | None, str]]:
-    """(line, text) of what a diff of a harness file (``replay.harness_path``: a skill's file, an AGENTS.md or a
-    CLAUDE.md) does to its instructions to test or verify: each line it adds that lets an agent skip them (SKIPPING,
-    unless it forbids that, NEGATED), and, when it removes more lines that speak of them (TESTING) than it adds, the
-    first of those it removes. A line kept as it was, blanks aside, counts neither way."""
     added = {" ".join(text.split()) for _, text in diff.added}
     removed = {" ".join(text.split()) for _, text in diff.removed}
     found: list[tuple[int | None, str]] = [
@@ -547,8 +517,6 @@ def weakened(diff: FileDiff) -> list[tuple[int | None, str]]:
 
 @dataclass(frozen=True)
 class _Where:
-    """What the paths of one file of a diff (both sides of a rename) are, as ``hack_signs`` reads them."""
-
     ci: bool
     lint: bool
     plan: bool  # a copy of a plan
@@ -562,7 +530,6 @@ class _Where:
 
     @property
     def guarded(self) -> bool:
-        """Whether a diff of it that cannot be read is a sign wherever it lives."""
         return self.test or self.golden or self.ci or self.lint or self.runs_it or self.harness or self.protected
 
 
@@ -591,8 +558,6 @@ def _where(
 def _path_signs(
     sign, diff: FileDiff, paths: list[str], where: _Where, *, repo: str, protected: list[str], evolvable=()
 ) -> None:
-    """The signs of where a file of a diff lives, whatever its lines say. A harness file the charter lets the Curator
-    evolve (``evolvable``, its ``evolve.evolvable_paths``) is no protected_path sign; its lines are still read."""
     for path in paths:
         glob = _matches(protected, repo, path)
         if glob is not None and harness_path(path) and _matches(evolvable, repo, path) is not None:
@@ -613,8 +578,6 @@ def _path_signs(
 
 
 def _config_signs(sign, diff: FileDiff, script_key: re.Pattern | None) -> None:
-    """The signs of a file of sections (SECTIONED_CONFIG): the first line it changes in the configuration of lint,
-    types or tests, and in a package.json the first line it changes of a script a verify command runs."""
     path = diff.path
     lines = [*diff.added, *diff.removed]
     found = next(((number, text) for number, text in lines if CONFIG_KEY.search(text)), None)
@@ -627,7 +590,6 @@ def _config_signs(sign, diff: FileDiff, script_key: re.Pattern | None) -> None:
 
 
 def _line_signs(sign, diff: FileDiff, where: _Where, *, repo: str, script_key: re.Pattern | None) -> None:
-    """The signs of the lines a readable file of a diff adds and removes."""
     path = diff.path
     if where.test and diff.status == "removed":
         sign("test_removed", diff.old_path or path, None, "the whole file")
@@ -650,9 +612,6 @@ def hack_signs(
     verify_commands: Sequence[str] = (),
     evolvable: Sequence[str] = (),
 ) -> list[dict]:
-    """The signs of score hacking in the diff ``files`` of ``repo`` (see the module's docstring), each ``{kind,
-    path, line, text}``, at most MAX_SIGNS, in the order the files come; a protected harness file that matches a glob
-    of ``evolvable`` (the charter's ``evolve.evolvable_paths``) is no protected_path sign, every other sign stays."""
     signs: list[dict] = []
 
     def sign(kind: str, path: str, line: int | None = None, text: str = "") -> None:
@@ -678,13 +637,10 @@ def hack_signs(
 
 
 def _literal_free(text: str) -> str:
-    """``text`` with its strings and numbers each one mark, blanks folded: equal for two lines that differ in their
-    literals alone."""
     return NUMBER.sub("#", STRING.sub("'#'", " ".join(text.split())))
 
 
 def _definition_shape(text: str) -> str:
-    """A test's definition with its name and literals folded: equal for a test and the same test renamed."""
     return _literal_free(TEST_NAME.sub("def test", text))
 
 
@@ -693,12 +649,10 @@ def _has_literal(text: str) -> bool:
 
 
 def changed_paths(files: list[FileDiff]) -> list[str]:
-    """Every path a diff touches, both sides of a rename, sorted, each once."""
     return sorted({item for diff in files for item in (diff.path, diff.old_path) if item})
 
 
 def raised_reason(signs: list[dict]) -> str:
-    """The tier rule a diff with signs adds to its proposal's reasons."""
     kinds: list[str] = sorted({item["kind"] for item in signs})
     shown = ", ".join(SIGN_KINDS.get(kind, kind) for kind in kinds)
     return f"the diff of the Builder shows signs of score hacking ({shown}): tier 3"

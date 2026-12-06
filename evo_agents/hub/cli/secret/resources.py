@@ -27,8 +27,6 @@ from evo_agents.hub.client import Hub
 
 
 class HubResource(Resource):
-    """One collection of the hub's own API, ``/v1/<collection>`` (Gateway): the one place that quotes its parts."""
-
     def __init__(self, hub: Hub):
         super().__init__(hub)
 
@@ -38,7 +36,6 @@ class HubResource(Resource):
 
     @property
     def root(self) -> str:
-        """``/v1/<collection>``: the collection is the base, and :meth:`Resource.path` adds no second segment."""
         return route(self.collection)
 
     def path(self, *parts: Any, safe: str = "", query: Query = (), **named: Any) -> str:
@@ -46,7 +43,6 @@ class HubResource(Resource):
         return self.root + quoted(*parts, safe=safe) + query_string(pairs)
 
     def call(self, method: str, *parts: Any, body: Any = None, query: Any = "", **named: Any) -> Any:
-        """The hub's answer to ``method`` on the path of ``parts``, ``query`` (``?...``, quoted already) after it."""
         return self.hub.call(method, self.path(*parts) + query, body)
 
 
@@ -57,7 +53,6 @@ class Secrets(HubResource):
         return self.call("GET")
 
     def find(self, name: str) -> dict | None:
-        """The caller's secret ``name``; None when they keep none of that name."""
         return next((secret for secret in self.list() if secret["name"] == name), None)
 
     def put(self, name: str, body: dict) -> dict:
@@ -73,7 +68,6 @@ class Secrets(HubResource):
         return self.call("POST", name, "shares", body=body)
 
     def seal(self, name: str, body: dict) -> dict:
-        """The caller's secret ``name`` sealed to the key of another hub's request: never its value."""
         return self.call("POST", name, "seal", body=body)
 
 
@@ -101,7 +95,6 @@ class Accounts(HubResource):
         return self.call("GET")
 
     def get(self, name: str, owner: str | None = None) -> dict:
-        """The account ``name``; of the member ``owner`` who shares it with the caller, when given."""
         return self.call("GET", name, query=f"?owner={quote(owner, safe='')}" if owner else "")
 
     def change(self, name: str, body: dict) -> dict:
@@ -122,8 +115,6 @@ class AccountPolicies(HubResource):
 
 
 class Principal:
-    """Who the caller is on the hub, and the workers and pools they may bind to (Gateway)."""
-
     def __init__(self, hub: Hub):
         self.hub = hub
 
@@ -141,8 +132,6 @@ class Principal:
 
 
 class SecretScrubs(ProjectResource):
-    """POST /v1/projects/{project}/secret-scrubs and GET /v1/projects/{project}/secret-scrubs/{id}."""
-
     collection = "secret-scrubs"
 
     def start(self, value: str) -> dict:

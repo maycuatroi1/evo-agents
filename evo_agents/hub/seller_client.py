@@ -33,17 +33,12 @@ MAX_ANSWER = 48 * 1024 * 1024  # a bundle of 32 MiB in base64, with its signatur
 
 
 class SellerUnavailable(Exception):
-    """The seller did not answer, or answered what the hub cannot use; the message is safe to show. ``status`` is the
-    seller's HTTP status when it answered one."""
-
     def __init__(self, message: str, status: int | None = None):
         super().__init__(message)
         self.status = status
 
 
 class SellerClient:
-    """The seller API of the hub at ``url``; ``transport`` stands in for the network in tests."""
-
     def __init__(self, url: str, transport: httpx.BaseTransport | None = None):
         self.url = url.rstrip("/")
         headers = {"User-Agent": f"evo-agents-hub/{__version__}", "Accept": "application/json"}
@@ -96,8 +91,6 @@ class SellerClient:
         return self._call("GET", f"/orders/{number}", f"reading order {number}", headers={ORDER_SECRET_HEADER: secret})
 
     def bundle(self, plugin: str, token: str, hub: str, version: str | None = None) -> tuple[dict, bytes]:
-        """The seller's answer for the bundle of ``plugin`` (its latest version, or ``version``) and its bytes,
-        checked against the SHA-256 and size the seller gives."""
         path = f"/bundles/{plugin}" + (f"/{version}" if version else "")
         headers = {"Authorization": f"{LICENSE_SCHEME} {token}", HUB_ID_HEADER: hub}
         found = self._call("GET", path, f"downloading {plugin}", headers=headers)

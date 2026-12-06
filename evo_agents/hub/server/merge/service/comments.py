@@ -120,7 +120,6 @@ def _judge(entry: Mapping, which: str, public_url: str | None, project: str) -> 
 
 
 def comment_body(row, project: str, public_url: str | None) -> str:
-    """The comment on the pull request of merge check ``row`` once it settled (the module's docstring)."""
     verdict = row.verdict if isinstance(row.verdict, Mapping) else {}
     state = "passed" if row.state == PASSED else "failed"
     lines = [MARK, f"## evo-agents merge check: {state}", ""]
@@ -157,8 +156,6 @@ def comment_body(row, project: str, public_url: str | None) -> str:
 
 
 async def post(engine: AsyncEngine, app: GitHubApp | None, public_url: str | None) -> dict:
-    """Comment on the pull request of each check settled since WINDOW_DAYS with no comment for its head; how many were
-    posted (``commented``) and refused (``comment_refused``). Nothing without the workers' App."""
     if app is None:
         return {}
     since = max(datetime.now(UTC) - timedelta(days=WINDOW_DAYS), FIRST)
@@ -189,14 +186,11 @@ async def post(engine: AsyncEngine, app: GitHubApp | None, public_url: str | Non
 
 
 def _due(row) -> bool:
-    """Whether settled check ``row`` has no comment, or refusal, recorded for its head yet."""
     told = (row.verdict or {}).get("commented") if isinstance(row.verdict, Mapping) else None
     return not (isinstance(told, Mapping) and told.get("head") == row.head_sha and told.get("state") == row.state)
 
 
 async def _write(app: GitHubApp, target, row, body: str) -> dict | None:
-    """The record of the comment written on the pull request of ``row``, or of GitHub's refusal; None when GitHub did
-    not answer, for the next pass."""
     where = {"check_id": row.id, "repo": row.repo, "pr": row.number}
     record = {"head": row.head_sha, "state": row.state, "at": datetime.now(UTC).isoformat()}
 

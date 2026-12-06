@@ -140,8 +140,6 @@ _EXTENSIONS = {  # what mimetypes does not know, or guesses wrong for an agent's
 
 
 def check_name(name: str) -> str:
-    """``name`` trimmed, when it is a file's name or a relative path of one (components joined by ``/``, none empty,
-    ``.`` or ``..``), at most MAX_NAME_CHARS with no control character and no backslash; ValueError otherwise."""
     name = name.strip()
     if not name:
         raise ValueError("an output needs a name")
@@ -155,7 +153,6 @@ def check_name(name: str) -> str:
 
 
 def check_media_type(media_type: str) -> str:
-    """``media_type`` in lower case when it is one ``type/subtype`` with no parameters; ValueError otherwise."""
     found = media_type.strip().lower()
     if not MEDIA_TYPE.fullmatch(found):
         raise ValueError(f"a media type is type/subtype with no parameters, not {media_type!r}")
@@ -163,7 +160,6 @@ def check_media_type(media_type: str) -> str:
 
 
 def check_line(value: str | None, limit: int, what: str) -> str | None:
-    """``value`` trimmed, one line of at most ``limit`` characters, None for None; ValueError for a blank one."""
     if value is None:
         return None
     value = value.strip()
@@ -173,7 +169,6 @@ def check_line(value: str | None, limit: int, what: str) -> str | None:
 
 
 def check_caption(value: str | None) -> str | None:
-    """A caption trimmed, 1 to MAX_CAPTION_CHARS characters, lines allowed; None for None."""
     if value is None:
         return None
     value = value.strip()
@@ -185,7 +180,6 @@ def check_caption(value: str | None) -> str | None:
 
 
 def guess_media_type(name: str) -> str:
-    """The media type of a file called ``name``, by its extension; application/octet-stream when it is unknown."""
     suffix = PurePosixPath(name.replace("\\", "/")).suffix.lower()
     if suffix in _EXTENSIONS:
         return _EXTENSIONS[suffix]
@@ -196,7 +190,6 @@ def guess_media_type(name: str) -> str:
 
 
 def viewer(media_type: str) -> str:
-    """Which of VIEWERS the web opens an output of ``media_type`` with; ``none`` offers a download only."""
     if media_type in IMAGE_TYPES:
         return "image"
     if media_type in VIDEO_TYPES:
@@ -213,13 +206,10 @@ def viewer(media_type: str) -> str:
 
 
 def is_text(media_type: str) -> bool:
-    """Whether a file of ``media_type`` is text a machine redacts before it sends it (text, code, data, HTML)."""
     return viewer(media_type) in ("text", "html") or media_type == SVG
 
 
 def served_type(media_type: str) -> str:
-    """The Content-Type the hub answers an output's bytes with: text of every kind as UTF-8 text/plain (no XML or
-    script document ever renders as one), HTML as UTF-8 text/html under HTML_POLICY, the others as they are."""
     shown = viewer(media_type)
     if shown == "text":
         return "text/plain; charset=utf-8"
@@ -229,7 +219,6 @@ def served_type(media_type: str) -> str:
 
 
 def interactive_problem(media_type: str, size: int) -> str | None:
-    """Why a file of ``media_type`` and ``size`` bytes cannot be an interactive answer; None when it can."""
     if viewer(media_type) != "html":
         return f"an interactive answer is an HTML file (.html), not {media_type}"
     if size > MAX_INTERACTIVE_BYTES:
@@ -238,15 +227,12 @@ def interactive_problem(media_type: str, size: int) -> str | None:
 
 
 def check_interactive(media_type: str, size: int) -> None:
-    """ValueError naming why a file of ``media_type`` and ``size`` bytes cannot be an interactive answer."""
     problem = interactive_problem(media_type, size)
     if problem is not None:
         raise ValueError(problem)
 
 
 def content_policy(media_type: str, *, interactive: bool = False) -> str:
-    """The Content-Security-Policy of an answer of an output's bytes of ``media_type``; ``interactive`` for an
-    interactive answer served in a chat that is not restricted (INTERACTIVE_POLICY), which only the chat's route asks."""
     shown = viewer(media_type)
     if shown == "html":
         return INTERACTIVE_POLICY if interactive else HTML_POLICY
@@ -256,13 +242,10 @@ def content_policy(media_type: str, *, interactive: bool = False) -> str:
 
 
 def inline(media_type: str) -> bool:
-    """Whether the hub answers an output of ``media_type`` inline, unless a download is asked: one the web views."""
     return viewer(media_type) != "none"
 
 
 def download_name(name: str) -> str:
-    """The last part of ``name`` as an ASCII file name of letters, digits and ``._-`` (``output`` when nothing is
-    left), which a Content-Disposition and a presigned GET may name."""
     base = name.rsplit("/", 1)[-1]
     safe = _UNSAFE.sub("_", base).strip("._") or "output"
     if len(safe) > DOWNLOAD_NAME_CHARS:
@@ -273,16 +256,12 @@ def download_name(name: str) -> str:
 
 
 def content_disposition(name: str, attachment: bool) -> str:
-    """A Content-Disposition naming the output: its ASCII name, and its own name in UTF-8 (RFC 6266, RFC 8187)."""
     how = "attachment" if attachment else "inline"
     base = name.rsplit("/", 1)[-1]
     return f"{how}; filename=\"{download_name(name)}\"; filename*=UTF-8''{quote(base, safe='')}"
 
 
 def parse_range(header: str | None, size: int) -> tuple[int, int] | None | bool:
-    """The byte range ``header`` (a Range header) asks of ``size`` bytes, as (first, last) both included; None for the
-    whole (no header, another unit, several ranges, or one that does not parse: RFC 9110 lets the server send it all);
-    False when the range cannot be satisfied (416)."""
     if header is None:
         return None
     unit, _, ranges = header.strip().partition("=")
@@ -305,26 +284,19 @@ def parse_range(header: str | None, size: int) -> tuple[int, int] | None | bool:
     return first, min(last, size - 1)
 
 
-# An event's link to an output
-
 LINK_SCHEME = "evo-output"  # an event names an output by its SHA-256, evo-output:sha256:<hex>
 _SUFFIXES = {"image/jpeg": ".jpg", "image/svg+xml": ".svg", "text/plain": ".txt"}
 
 
 def link_uri(sha256: str) -> str:
-    """The URI an event names the output of the file whose SHA-256 is ``sha256`` with."""
     return f"{LINK_SCHEME}:sha256:{sha256}"
 
 
 def output_link(sha256: str, name: str, media_type: str, size: int) -> dict:
-    """The block of ACP content (a ``resource_link``) that stands in an event for a file taken out of it, such as an
-    image of a tool's result: the event keeps this link, never the bytes, and the run's output of that SHA-256 (the
-    one of its tool call) holds the file."""
     return {"type": "resource_link", "uri": link_uri(sha256), "name": name, "mimeType": media_type, "size": size}
 
 
 def suffix(media_type: str) -> str:
-    """The extension of a file of ``media_type`` (``.png``), or none."""
     if media_type in _SUFFIXES:
         return _SUFFIXES[media_type]
     return mimetypes.guess_extension(media_type, strict=False) or ""

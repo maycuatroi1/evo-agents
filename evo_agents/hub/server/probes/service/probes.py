@@ -20,7 +20,6 @@ from evo_agents.hub.server.security import Principal, holds
 
 
 def verify_shown(access: ProjectAccess, user: Principal) -> bool:
-    """Whether ``user`` reads the verify of the project's probes: an admin of it, and not the agent of a run."""
     return holds(access.role, "admin") and user.acts_for_run is None
 
 
@@ -40,8 +39,6 @@ async def store(
     ref: str | None = None,
     arms: dict | None = None,
 ) -> int:
-    """Store ``probe`` (checked and masked already) for a proposal or a change of the project, or for the rule ``ref``
-    of plugin ``plugin_id`` with its ``arms`` (source plugin), in place of probe ``replaces`` if any; its id."""
     values = {
         "project_id": project_id,
         "proposal_id": proposal_id,
@@ -63,18 +60,15 @@ async def store(
 
 
 async def attach(conn: AsyncConnection, proposal_id: int, change_id: int) -> None:
-    """Give the probes of proposal ``proposal_id`` that have no change yet the change accepting it made."""
     await repository.attach(conn, proposal_id, change_id)
 
 
 async def of_proposal(conn: AsyncConnection, project: str, proposal_id: int, *, shown: bool) -> Probe | None:
-    """The newest active probe of proposal ``proposal_id``, as its reader sees it; None without one."""
     found = await repository.newest_active_of_proposal(conn, proposal_id)
     return None if found is None else view(project, found, shown=shown)
 
 
 async def readable(conn: AsyncConnection, access: ProjectAccess, user: Principal, row, sink: str | None) -> bool:
-    """Whether the label of probe ``row`` reaches ``user`` through ``sink`` (else the project's hub sink)."""
     through = plan_service.read_sink(access, sink)
     return await label_reaches(Reader(conn, user), access, row.label, through)  # pyright: ignore[reportArgumentType]
 
@@ -82,7 +76,6 @@ async def readable(conn: AsyncConnection, access: ProjectAccess, user: Principal
 async def held_row(
     conn: AsyncConnection, access: ProjectAccess, user: Principal, probe_id: int, sink: str | None, *, lock=False
 ):
-    """Probe ``probe_id`` of the project when its label reaches ``user``; 404 otherwise."""
     row = await repository.of_project(conn, access.project_id, probe_id, lock=lock)
     if row is None or not await readable(conn, access, user, row, sink):
         raise NotFound(f"project {access.name} has no probe {probe_id}")
@@ -90,7 +83,6 @@ async def held_row(
 
 
 async def shown(conn: AsyncConnection, access: ProjectAccess, user: Principal, probe_id: int) -> Probe:
-    """Probe ``probe_id`` as ``user`` reads it."""
     row = await repository.by_id(conn, probe_id)
     return view(access.name, row, shown=verify_shown(access, user))
 
@@ -106,8 +98,6 @@ async def listed(
     limit: int,
     sink: str | None,
 ) -> ProbeList:
-    """The project's probes ``user`` may read, newest first, at most ``limit``, and how many there are; 403 without a
-    grant on the project."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         need_reader(access)
@@ -118,8 +108,6 @@ async def listed(
 
 
 async def one(engine: AsyncEngine, user: Principal, project: str, probe_id: int, sink: str | None) -> Probe:
-    """Probe ``probe_id`` of the project as ``user`` reads it; 403 without a grant on the project, 404 when its label
-    does not reach them."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         need_reader(access)

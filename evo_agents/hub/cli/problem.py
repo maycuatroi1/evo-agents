@@ -102,14 +102,9 @@ class Problems(Ledger):
 
 
 class ProblemCommand:
-    """The noun and the gateway of every problem command (mixed in first)."""
-
     noun: ClassVar[str] = "problem"
     a_noun: ClassVar[str] = "a problem"
     ledger: ClassVar[type[Ledger]] = Problems
-
-
-# Reading
 
 
 class ProblemList(ProblemCommand, ListItems):
@@ -168,7 +163,6 @@ class ProblemShow(ProblemCommand, ShowItem):
 
     @staticmethod
     def links(item: dict) -> list[str]:
-        """The goals that answer the problem, the claims that link it and the plans that name it."""
         answering = item.get("goals") or []
         lines = ["Goals:" if answering else "Goals: none answers it yet"]
         lines += [
@@ -187,9 +181,6 @@ class ProblemShow(ProblemCommand, ShowItem):
             title = f": {one_line(plan['title'], SHOWN_STATEMENT_CHARS)}" if plan.get("title") else ""
             lines.append(f"  {plan['plan_id']} ({done}){title}")
         return lines
-
-
-# Writing
 
 
 class ProblemSet(ProblemCommand, SetItem):
@@ -220,7 +211,6 @@ class ProblemSet(ProblemCommand, SetItem):
             raise UsageError("--no-metric goes without the options of a metric")
 
     def body(self, args: argparse.Namespace, held: dict) -> dict:
-        """A field left out of the body is empty, or kept for its rank and owner."""
         body = {name: held.get(name) for name in WRITTEN_FIELDS} | {"metric": metric(args, held.get("metric"))}
         body |= {name: getattr(args, name) for name in GIVEN_FIELDS if getattr(args, name) is not None}
         missing = [f"--{name}" for name in problems.TEXTS if not body[name]]
@@ -245,9 +235,6 @@ class ProblemClose(ProblemCommand, CloseItem):
         PROJECT,
     )
     output = returns_object(*PROBLEM_KEYS, "changed", schema="ProjectProblemWritten")
-
-
-# Evidence
 
 
 class ProblemEvidenceList(ProblemCommand, ListEvidence):

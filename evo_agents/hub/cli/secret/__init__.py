@@ -51,7 +51,6 @@ from evo_agents.hub.credentials.core import FORGE_KIND, SECRET_ENVIRONMENTS, SEC
 
 
 def target(args) -> dict:
-    """The fields of the secret's kind from ``args``; Refused for a flag of the other kind or one missing."""
     environment = getattr(args, "environment", None)
     if args.kind == "env":
         if args.url_prefix is not None or args.username is not None:
@@ -85,8 +84,6 @@ def workers_text(secret: dict) -> str:
 
 
 def secret_body(args: argparse.Namespace) -> dict:
-    """The body of PUT /v1/secrets/{name} for ``secret set``, but its value; Refused for options that cannot make
-    one."""
     check_name(args.name)
     body = {"kind": args.kind, **target(args), "projects": args.project or []}
     if args.worker and args.pool:
@@ -104,7 +101,6 @@ def secret_body(args: argparse.Namespace) -> dict:
 
 
 def written_text(written: dict) -> str:
-    """What ``secret set`` prints of the secret the hub wrote."""
     verb = "Created" if written["created"] else "Replaced"
     ends = f"; it ends {when(written['expires_at'])} UTC" if written["expires_at"] else ""
     if written["projects"]:

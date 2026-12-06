@@ -28,13 +28,11 @@ SETTINGS = ("settings.json", "settings.local.json")  # under the project's .clau
 
 
 def config_dir(env: Mapping[str, str]) -> Path:
-    """Where Claude Code keeps its settings and plugins: CLAUDE_CONFIG_DIR, else ``~/.claude``."""
     value = env.get("CLAUDE_CONFIG_DIR")
     return Path(value).expanduser() if value else Path.home() / ".claude"
 
 
 def _installed_plugin(root: str | None, env: Mapping[str, str]) -> bool:
-    """Whether ``root`` is the directory of a plugin under Claude Code's ``plugins`` directory."""
     if not root:
         return False
     try:
@@ -44,12 +42,10 @@ def _installed_plugin(root: str | None, env: Mapping[str, str]) -> bool:
 
 
 def _object(path: Path) -> dict:
-    """The JSON object in ``path``; {} when it is missing, unreadable or no object."""
     return JsonFile(path).read_object()
 
 
 def enabled_plugins(env: Mapping[str, str], cwd: Path | None = None) -> dict:
-    """``enabledPlugins`` of the user's settings, overridden key by key by the project's, then by the local ones."""
     project = Path(env.get("CLAUDE_PROJECT_DIR") or cwd or Path.cwd())
     merged: dict = {}
     for path in (config_dir(env) / "settings.json", *(project / ".claude" / name for name in SETTINGS)):
@@ -60,8 +56,6 @@ def enabled_plugins(env: Mapping[str, str], cwd: Path | None = None) -> dict:
 
 
 def session_has(plugin: str, env: Mapping[str, str] | None = None, cwd: Path | None = None) -> bool:
-    """Whether the Claude Code session whose plugin started this process has ``plugin`` (its name, as in its
-    plugin.json) on and installed; False outside a plugin's server (see the module)."""
     env = os.environ if env is None else env
     if not _installed_plugin(env.get(PLUGIN_ROOT), env):
         return False
@@ -69,9 +63,6 @@ def session_has(plugin: str, env: Mapping[str, str] | None = None, cwd: Path | N
 
 
 def plugin_on(plugin: str, env: Mapping[str, str], cwd: Path | None = None) -> bool:
-    """Whether a Claude Code session started with ``env`` in ``cwd`` would have ``plugin`` on and installed, as its
-    settings and ``plugins/installed_plugins.json`` say (see the module); a worker asks it before it gives a run's
-    agent the hub's MCP server itself."""
     keys = [key for key, on in enabled_plugins(env, cwd).items() if on is True and key.startswith(f"{plugin}@")]
     if not keys:
         return False

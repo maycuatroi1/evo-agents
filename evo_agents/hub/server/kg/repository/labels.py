@@ -24,7 +24,6 @@ async def visible_labels(
     until: datetime | None = None,
     limit: int = MAX_READ,
 ) -> list[dict]:
-    """The searches of the project's sessions and runs in [since, until) that ``access`` reads through ``sink``."""
     t = tables.kg_query_labels
     query = select(t).where(t.c.project_id == access.project_id)
     if since is not None:

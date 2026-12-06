@@ -51,9 +51,6 @@ RUNS_LIMIT, MAX_RUNS = 10, 50  # the runs listed by default, and at most
 
 
 class KgEntityMap(KgResource):
-    """The entity map of a project: POST /v1/kg/{p}/entity-map, GET .../outline, .../changed and .../runs, POST
-    .../run. Every route but the post answers a JSON object; the command exits with a message when one did not."""
-
     collection = "entity-map"
 
     def ask(self, method: str, *parts: str, body: dict | None = None, **query) -> dict:
@@ -85,7 +82,6 @@ def run_line(run: dict) -> str:
 
 
 def map_file(path: str) -> dict:
-    """The entity map in the JSON file ``path``; the command exits with a message when it holds none."""
     try:
         found = json.loads(Path(path).read_text(encoding="utf-8"))
     except OSError as exc:

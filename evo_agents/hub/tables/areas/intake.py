@@ -28,7 +28,6 @@ from evo_agents.hub.tables.columns import fkey
 
 
 def intake_table(metadata: MetaData) -> Table:
-    """intakes (0138), added to ``metadata``."""
     name = "intakes"
     return Table(
         name,

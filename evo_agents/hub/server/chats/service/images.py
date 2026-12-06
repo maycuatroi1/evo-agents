@@ -46,7 +46,6 @@ from evo_agents.hub.server.security import Principal
 
 
 def group(chat: ChatAccess) -> ChatAccess:
-    """``chat``, a group chat; 409 for a direct chat."""
     if chat.kind == chats.DIRECT:
         raise HTTPException(
             409,
@@ -56,7 +55,6 @@ def group(chat: ChatAccess) -> ChatAccess:
 
 
 def image(body: AvatarUpload) -> tuple[bytes, str]:
-    """(the bytes of ``body``'s image, their SHA-256); 413 over the size, 422 for what is no image."""
     data = base64.b64decode(body.data, validate=True)
     if len(data) > AVATAR_MAX_BYTES:
         raise HTTPException(413, f"the image is {len(data)} bytes, over the {AVATAR_MAX_BYTES} a chat's image may have")
@@ -68,14 +66,11 @@ def image(body: AvatarUpload) -> tuple[bytes, str]:
 
 
 async def check_group(engine: AsyncEngine, user: Principal, chat_id: int) -> None:
-    """The refusals of setting the image of chat ``chat_id`` for ``user`` (``chat_access``, ``group``), in a
-    transaction of their own, before the image's bytes are stored."""
     async with UnitOfWork(engine) as conn:
         group(await chat_access(conn, user, chat_id))
 
 
 async def store_image(blobs, sha256: str, data: bytes) -> None:
-    """Put ``data``, of SHA-256 ``sha256``, in the blob store ``blobs``; 503 when it does not answer."""
     try:
         await asyncio.to_thread(put_bytes, blobs, sha256, data)
     except BlobStoreUnavailable:
@@ -83,9 +78,6 @@ async def store_image(blobs, sha256: str, data: bytes) -> None:
 
 
 async def _change(conn: AsyncConnection, blobs, chat: ChatAccess, user: Principal, image, data: bytes) -> bool:
-    """Make ``image`` ((SHA-256, size), or None) the chat's image, holding the blob lock exclusively: put its bytes
-    back when their deletion was pending, record the old blob for deletion when nothing else refers to it, and write
-    the event and the audit row. Whether it changed."""
     old = await store.image_of(conn, chat.chat_id)
     sha256, size = image if image is not None else (None, None)
     if old.image_sha256 == sha256:
@@ -104,8 +96,6 @@ async def _change(conn: AsyncConnection, blobs, chat: ChatAccess, user: Principa
 async def change_image(
     engine: AsyncEngine, blobs, chat_id: int, user: Principal, image, data: bytes = b""
 ) -> tuple[Chat, bool]:
-    """Make ``image`` ((SHA-256, size), or None) the image of chat ``chat_id`` for ``user``, its bytes ``data`` in the
-    blob store ``blobs`` (None to take it off): the chat as it reads now, and whether it changed."""
     async with UnitOfWork(engine) as conn:
         await blob_gc.lock_exclusive(conn)  # before the chat's row, so its messages never wait for the lock
         chat = group(await chat_access(conn, user, chat_id, lock=True))
@@ -114,7 +104,6 @@ async def change_image(
 
 
 def matches(if_none_match: str | None, etag: str) -> bool:
-    """Whether ``if_none_match`` names ``etag``."""
     if if_none_match is None:
         return False
     tags = [tag.strip().removeprefix("W/") for tag in if_none_match.split(",")]
@@ -122,7 +111,6 @@ def matches(if_none_match: str | None, etag: str) -> bool:
 
 
 async def image_sha256(engine: AsyncEngine, user: Principal, chat_id: int) -> str:
-    """The SHA-256 of the image of chat ``chat_id``, which ``user`` reads; 404 when it has none."""
     async with UnitOfWork(engine) as conn:
         await chat_access(conn, user, chat_id)
         sha256 = (await store.image_of(conn, chat_id)).image_sha256
@@ -132,8 +120,6 @@ async def image_sha256(engine: AsyncEngine, user: Principal, chat_id: int) -> st
 
 
 async def image_bytes(blobs, chat_id: int, sha256: str) -> tuple[bytes, str]:
-    """(the bytes of the image ``sha256`` of chat ``chat_id``, their media type); 503 when the blob store ``blobs``
-    does not answer, 404 when it lacks them."""
     try:
         data = await asyncio.to_thread(fetch_bytes, blobs, sha256, AVATAR_MAX_BYTES)
     except BlobStoreUnavailable:

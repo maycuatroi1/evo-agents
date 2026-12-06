@@ -19,8 +19,6 @@ from evo_agents.hub.server.chats.repository import route as store
 
 
 async def route_of(conn: AsyncConnection, profile_id: int) -> Route | None:
-    """The route of the chat runs of profile ``profile_id``: that of the agent type its project enabled it for, while
-    the type is on, its plugin enabled and on in the project, and the installed version declares RUN_AS; else None."""
     for row in await store.agent_types_of(conn, profile_id):
         if chat_runs_of(row.manifest, row.agent_type) == RUN_AS:
             return Route(row.agent_type, row.run_as, row.run_as_login)
@@ -28,10 +26,6 @@ async def route_of(conn: AsyncConnection, profile_id: int) -> Route | None:
 
 
 async def origin(conn: AsyncConnection, run_id: int) -> int | None:
-    """The person at the origin of the chain of chat run ``run_id``: the author of the message that started it, or,
-    for a message of an agent, the origin of that agent's run (its dispatcher, for a run of another kind); None when
-    the message is the hub's own, for the run's dispatcher to stand. Hops have no limit, so it walks back as far as
-    the chain goes, each run once."""
     current, seen = run_id, set()
     while current not in seen:
         seen.add(current)

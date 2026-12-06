@@ -35,8 +35,6 @@ def _messages(project_id: int, project: str):
 
 @dataclass(frozen=True)
 class Field:
-    """The columns of one table a scrub masks, and the rows of a project there (``scope(project_id, project)``)."""
-
     kind: str
     table: object
     texts: tuple[str, ...]
@@ -95,7 +93,6 @@ async def mask_rows(
     mask_text: Callable[[str], str],
     mask_json: Callable,
 ) -> int:
-    """Mask the value in the rows of ``field`` in the project; how many rows changed."""
     table = field.table
     keys = list(table.primary_key.columns)
     columns = list(table.columns) if field.rewrite else [table.c[name] for name in (*field.texts, *field.jsons)]
@@ -125,9 +122,6 @@ async def mask_rows(
             await conn.execute(update(table).where(where).values(**values))
         changed += 1
     return changed
-
-
-# secret_scrubs
 
 
 async def add(conn: AsyncConnection, project_id: int, requested_by: int, value_sha256: str, counts: dict) -> int:
@@ -166,26 +160,22 @@ def _columns():
 
 
 async def get(conn: AsyncConnection, project_id: int, scrub_id: int):
-    """The row of scrub ``scrub_id`` of the project; None when it has none of that id."""
     s = tables.secret_scrubs
     query = _columns().where(s.c.id == scrub_id, s.c.project_id == project_id)
     return (await conn.execute(query)).one_or_none()
 
 
 async def get_any(conn: AsyncConnection, scrub_id: int):
-    """The row of scrub ``scrub_id`` whatever its project; None when there is none."""
     return (await conn.execute(_columns().where(tables.secret_scrubs.c.id == scrub_id))).one_or_none()
 
 
 async def scanning(conn: AsyncConnection, scrub_id: int):
-    """The row of scrub ``scrub_id`` while its scan has not ended, locked; None otherwise."""
     s = tables.secret_scrubs
     query = _columns().where(s.c.id == scrub_id, s.c.state == "scanning").with_for_update(of=s)
     return (await conn.execute(query)).one_or_none()
 
 
 async def transcript_parts(conn: AsyncConnection, project_id: int) -> list:
-    """(session_id, transcript id, first_line, blob, size) of every part of the project's transcripts kept, in order."""
     t, p = tables.session_transcripts, tables.transcript_parts
     query = (
         select(t.c.session_id, t.c.id.label("transcript_id"), p.c.first_line, p.c.sha256.label("blob"), p.c.size)
@@ -199,7 +189,6 @@ async def transcript_parts(conn: AsyncConnection, project_id: int) -> list:
 async def end_scan(
     conn: AsyncConnection, scrub_id: int, now: datetime, *, sessions: list[str] | None, error: str | None
 ) -> None:
-    """End the scan of scrub ``scrub_id``: done with ``sessions``, or failed with ``error``; the sealed value goes."""
     s = tables.secret_scrubs
     values = {"state": "failed" if error else "done", "sessions": sessions, "error": error, "scanned_at": now}
     await conn.execute(update(s).where(s.c.id == scrub_id).values(sealed=None, nonce=None, key_id=None, **values))

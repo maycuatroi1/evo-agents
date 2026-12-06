@@ -37,15 +37,12 @@ REQUEST_KEYS = (  # a merge request of the queue (QueuedMergeRequest)
 
 
 class MergeQueue(ProjectResource):
-    """The merge queue of a project: GET /v1/projects/{p}/merge-queue and the routes below it (Gateway)."""
-
     collection = "merge-queue"
 
     def list(self, limit: int, repo: str | None = None) -> Any:
         return self.call("GET", limit=limit, repo=repo or None)
 
     def of_repo(self, repo: str) -> Any:
-        """As many merge requests of ``repo`` as the hub lists, to find one by its number."""
         return self.call("GET", repo=repo, limit=MAX_LIST)
 
     def resume(self, repo: str) -> Any:
@@ -71,7 +68,6 @@ def breaker_lines(project: str, breaker: dict) -> list[str]:
 
 
 def iid_of(text: str) -> int:
-    """The number of a merge request, written 12 or !12."""
     found = text[1:] if text.startswith("!") else text
     if not found.isdigit() or int(found) < 1:
         raise HubError(f"{text} names no merge request: write its number, as 12 or !12")

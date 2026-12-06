@@ -31,11 +31,6 @@ SENDING: ContextVar[Sending | None] = ContextVar("notification_sending", default
 
 
 class Channel:
-    """Sends notifications to the channels of one kind. A job's pass makes one instance of each class it needs, with
-    the hub's config (None in tests); ``prepare`` may read more of a notification in the delivery's transaction, and
-    ``send`` delivers it to one channel, whose ``config`` is the channel's own (empty for the web), answers the id the
-    service gave the message (or None), and raises when it could not, so the delivery is tried again later."""
-
     needs_session = False  # a channel of this class lives no longer than the web session that linked it
 
     def __init__(self, config=None):
@@ -49,8 +44,6 @@ class Channel:
 
 
 class WebChannel(Channel):
-    """The web reads notifications from the table: there is nothing to send."""
-
     async def send(self, notification: Outgoing, config: dict) -> str | None:
         return None
 
@@ -65,13 +58,11 @@ CHANNELS: dict[str, type[Channel] | str] = {
 
 
 def error_text(exc: BaseException) -> str:
-    """``exc`` as one line of at most MAX_ERROR_CHARS, its class first: a delivery's ``last_error``."""
     text = " ".join(f"{type(exc).__name__}: {exc}".split())
     return text[:MAX_ERROR_CHARS]
 
 
 def loaded_class(kind: str) -> tuple[type[Channel] | None, str]:
-    """(the class of channels of ``kind``, or None) and, for None, why: no class, or one that did not load."""
     if kind in CHANNELS:
         named = CHANNELS[kind]
         if not isinstance(named, str):
@@ -96,7 +87,4 @@ def loaded_class(kind: str) -> tuple[type[Channel] | None, str]:
 
 
 def channel_class(kind: str) -> type[Channel] | None:
-    """The class CHANNELS names for ``kind``, else the one a core plugin contributes to the channels under that name
-    (``evo_agents.hub.plugin.calls``), as the core plugin telegram does for kind telegram; None when there is none,
-    or when the plugin's class does not load (logged)."""
     return loaded_class(kind)[0]

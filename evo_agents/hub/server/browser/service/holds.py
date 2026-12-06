@@ -17,8 +17,6 @@ from evo_agents.hub.server.browser.repository import holds as repository
 
 
 async def follow(conn: AsyncConnection, run_id: int, new: str) -> None:
-    """Give run ``run_id`` its identities as it is claimed (``new`` is ``leased``), or take back those it holds as it
-    leaves the held states; any other move holds what it held."""
     if new not in runs.HELD_STATES:
         await repository.release(conn, run_id)
         return
@@ -27,8 +25,6 @@ async def follow(conn: AsyncConnection, run_id: int, new: str) -> None:
 
 
 async def take(conn: AsyncConnection, run_id: int) -> None:
-    """Give run ``run_id`` the identities it was dispatched with that are still free and live: at its claim, and when
-    the hub re-attaches it after its loss gave them back (``runs.service.reattach``)."""
     ids = await repository.dispatched_with(conn, run_id)
     if not ids:
         return

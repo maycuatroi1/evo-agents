@@ -27,8 +27,6 @@ DECISION = ("number", "kind", "state", "src", "rel", "dst", "history")
 
 
 class KgDecisions(KgResource):
-    """The decisions on a project's graph: GET and POST /v1/kg/{p}/decisions, POST .../decisions/{n}/{step}."""
-
     collection = "decisions"
 
     def list(self, state: str | None = None) -> dict:
@@ -42,7 +40,6 @@ class KgDecisions(KgResource):
 
 
 def what(d: dict) -> str:
-    """The node, edge or merge a decision is about."""
     if d["kind"] == "merge":
         return f"{d['src']} = {d['dst']}"
     if d["rel"] is not None:
@@ -51,7 +48,6 @@ def what(d: dict) -> str:
 
 
 def problem(args: argparse.Namespace) -> str | None:
-    """Why the options of ``decisions`` name no list and no write the hub takes; None when they do."""
     if args.action is None:
         return (
             "give an action before a target: decisions deprecate|merge|link ID, accept|reject|undo N"
@@ -73,8 +69,6 @@ def problem(args: argparse.Namespace) -> str | None:
 
 @dataclass(frozen=True)
 class DecisionWrite:
-    """A decision taken (deprecate, merge, link) or stepped (accept, reject, undo), against the revision read."""
-
     action: str
     target: str
     rel: str | None

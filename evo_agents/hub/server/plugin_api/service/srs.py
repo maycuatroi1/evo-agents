@@ -19,7 +19,6 @@ from evo_agents.hub.server.srs.repository import store
 
 
 async def approved_use_cases(engine: AsyncEngine, request: Request, project: str, slug: str) -> ApprovedUseCases:
-    """The use cases of the version of document ``slug`` approved last; ``SrsError`` 404 when it has none yet."""
     async with UnitOfWork(engine) as conn:
         plugin_id = await plugin_of_request(request, conn)
         enabled = await granted(conn, plugin_id, project, PERMISSION)

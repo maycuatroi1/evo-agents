@@ -23,9 +23,6 @@ from evo_agents.hub.server.security import CurrentUser
 router = APIRouter(prefix="/v1/projects", tags=["dlp"], responses={401: {"model": ErrorBody}})
 
 
-# The routes
-
-
 @router.get("/{project}/dlp-policy", responses={403: {"model": ErrorBody}, 404: {"model": ErrorBody}})
 async def show_policy(request: Request, project: ProjectName, user: CurrentUser) -> DlpPolicy:
     """The project's DLP policy, off when none was set, and the counts of what it redacted and blocked."""

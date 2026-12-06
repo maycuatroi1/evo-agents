@@ -72,16 +72,10 @@ async def _charter(conn: AsyncConnection, project_id: int) -> dict:
 
 
 async def outcome_days(conn: AsyncConnection, project_id: int) -> int:
-    """The days after a merge the hub counts the figures of the project's changes over: the charter's
-    ``outcome_days``."""
     return _days(await _charter(conn, project_id))
 
 
-# The outcome
-
-
 def _unmeasured():
-    """The merged changes of the Curator with no outcome yet, the oldest merge first, with their project's name."""
     c, lg, p = tables.curator_changes, tables.curator_ledger, tables.projects
     measured = exists().where(lg.c.change_id == c.c.id, lg.c.action == "outcome")
     return (
@@ -94,7 +88,6 @@ def _unmeasured():
 
 
 async def _owner(conn: AsyncConnection, project_id: int):
-    """(owner id, login) of the project's night shift, or None without one."""
     s, u = tables.schedules, tables.users
     query = (
         select(s.c.owner_id, u.c.login)
@@ -105,7 +98,6 @@ async def _owner(conn: AsyncConnection, project_id: int):
 
 
 async def _trigger(conn: AsyncConnection, proposal) -> dict:
-    """The figures that set ``proposal`` off: those of its first line, else counted now from its night's figures."""
     lg = tables.curator_ledger
     stored = (
         await conn.execute(
@@ -119,8 +111,6 @@ async def _trigger(conn: AsyncConnection, proposal) -> dict:
 
 
 async def _measure(conn: AsyncConnection, change_id: int, moment: datetime) -> str:
-    """Count the figures of merged change ``change_id`` again and record its outcome, in the caller's transaction; a
-    word for the job's summary."""
     from evo_agents.hub.server.collect import compute_figures  # it queues runs through modules that import this one
     from evo_agents.hub.server.curator.service.shift import owner_access
 
@@ -196,8 +186,6 @@ def _evidence(after: dict, found: dict) -> list[dict]:
 
 
 async def propose_revert(conn: AsyncConnection, change, proposal, found: dict, after: dict, charter, owner, project):
-    """Propose reverting the merge commit of ``change`` (of ``proposal``), whose figures got worse (``found``); the new
-    proposal's id. Its owner gets it in the Inbox."""
     from evo_agents.hub.server.curator.service.review_inbox import proposal_link
     from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 
@@ -285,8 +273,6 @@ async def propose_revert(conn: AsyncConnection, change, proposal, found: dict, a
 
 
 async def measure_outcomes(engine: AsyncEngine, *, now: datetime | None = None) -> dict:
-    """One pass of ``curator.outcomes``, each change in a transaction of its own, at ``now`` (the database's now when
-    None); how many changes ended in each outcome."""
     async with engine.begin() as conn:
         moment = now or (await conn.execute(select(func.now()))).scalar_one()
         due = (await conn.execute(_unmeasured())).all()
@@ -304,14 +290,7 @@ async def measure_outcomes(engine: AsyncEngine, *, now: datetime | None = None) 
     return dict(sorted(outcomes.items()))
 
 
-# The circuit breaker
-
-
 async def _night_jobs(conn: AsyncConnection, due, night: date, since: datetime) -> list[tuple]:
-    """The night's jobs of schedule ``due`` since ``since``, oldest first: (when, went wrong, what), what being
-    ``run:<id>`` or ``revert:<proposal id>``. A run that failed of an infra cause (``curator.INFRA_CAUSES``) is no job:
-    ``infra_breaker`` holds off the kinds of run of its dependency instead; nor is one whose agent never started
-    (``curator.UNSTARTED_CAUSES``)."""
     r, lg = tables.runs, tables.curator_ledger
     first, last = curator.night_bounds(due.body, night)  # the window's start to the next one, or the period
     ran = await conn.execute(
@@ -354,10 +333,6 @@ def _named(items: list[str]) -> str:
 
 
 async def check_circuit(conn: AsyncConnection, due, night: date, since: datetime) -> bool:
-    """Trip the circuit breaker of schedule ``due`` (a row of ``curator.repository.shift.due_schedules``, its row
-    locked) for ``night`` when the night's last jobs since ``since`` went wrong in a row as often as the charter allows
-    (see the module's docstring): pause the project's schedules, cancel what they queued, tell their owners. Whether it
-    tripped."""
     breaker = due.body.get("circuit_breaker") or {}
     most = breaker.get("max_failed_in_a_row")
     most = most if isinstance(most, int) and most >= 1 else CIRCUIT_DEFAULT

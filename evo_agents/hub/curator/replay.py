@@ -69,16 +69,12 @@ SHORT_SHA = re.compile(r"^[0-9a-f]{7,64}$")
 
 
 def split_of(plan_id: str, key: str, secret: str) -> str:
-    """``holdout`` for one task in HOLDOUT_EVERY, by the HMAC-SHA256 of ``<plan>#<step>`` under ``secret``, the hub's;
-    ``select`` for the others."""
     message = SPLIT_PURPOSE + b"\0" + f"{plan_id}#{key}".encode()
     digest = hmac.new(secret.encode(), message, hashlib.sha256).digest()
     return SPLITS[1] if int.from_bytes(digest[:8], "big") % HOLDOUT_EVERY == 0 else SPLITS[0]
 
 
 def harness_path(path: str) -> bool:
-    """Whether ``path`` (within its repo) is part of a harness: an AGENTS.md or CLAUDE.md file anywhere, or a file of
-    a skill, ``.../skills/<skill>/<file>``."""
     parts = PurePosixPath(path).parts
     if not parts or ".." in parts:
         return False
@@ -86,8 +82,6 @@ def harness_path(path: str) -> bool:
 
 
 def skill_dir(path: str) -> str | None:
-    """The directory of the skill ``path`` is a file of (``.../skills/<skill>``, the last ``skills`` directory with a
-    file under its skill), or None."""
     parts = PurePosixPath(path).parts
     for index in range(len(parts) - 3, -1, -1):
         if parts[index] == SKILLS_DIR:
@@ -96,12 +90,10 @@ def skill_dir(path: str) -> str | None:
 
 
 def harness_paths(paths: Iterable[str]) -> list[str]:
-    """The paths among ``paths`` that are part of a harness, each once, sorted."""
     return sorted({path for path in paths if isinstance(path, str) and harness_path(path)})
 
 
 def step_repo(body: dict, step: dict) -> str | None:
-    """The repo of ``step``: its own, else the plan's only one."""
     if isinstance(step.get("repo"), str) and step["repo"]:
         return step["repo"]
     repos = [entry.get("repo") for entry in body.get("repos") or [] if isinstance(entry, dict)]
@@ -114,9 +106,6 @@ def _one_line(value, limit: int) -> str | None:
 
 
 def task_of(plan_id: str, body: dict, index: int, run_commits: Iterable[str] = (), *, secret: str) -> dict | None:
-    """The task step ``index`` of the plan ``body`` gives (see the module's docstring), its commits those its evidence
-    names, else ``run_commits``, those the runs of the step reported, split under ``secret``; None when it gives
-    none."""
     steps = body.get("steps") if isinstance(body.get("steps"), list) else []
     step = steps[index] if 0 <= index < len(steps) else None
     if plan_id.startswith(CURATOR_PLAN_PREFIX) or not isinstance(step, dict) or step.get("status") != "done":
@@ -148,8 +137,6 @@ def task_of(plan_id: str, body: dict, index: int, run_commits: Iterable[str] = (
 
 
 def replay_prompt(project: str, task: dict, *, folder: str, harness_folder: str | None = None) -> str:
-    """The prompt of the agent of one arm of a replay: the rules, then the step's title, what and verify. ``folder``
-    holds the task's repo; ``harness_folder``, when the change is in another repo, the files of it the arm runs with."""
     lines = [
         f"You are an agent of a plan run of project {project} on the evo-agents hub, doing one step of its plan.",
         "",
@@ -169,9 +156,6 @@ def replay_prompt(project: str, task: dict, *, folder: str, harness_folder: str 
 
 
 def base_of(commits: list[tuple[str, list[str], int]]) -> str | None:
-    """The base commit of a task from ``commits``, each (sha, its parents, its committer time) as a checkout has them:
-    the first parent of the oldest, the one with the earliest committer time (the first named among equals); None when
-    there is none, or when the oldest has no parent."""
     if not commits:
         return None
     oldest = min(enumerate(commits), key=lambda item: (item[1][2], item[0]))[1]
@@ -183,9 +167,6 @@ def _number(value) -> float | None:
 
 
 def compare(results: Iterable[dict]) -> dict:
-    """What the arms of the replays of one change came to: for each arm, the replays that reported it, how many
-    passed, and the cost, turns, tool errors, largest context and agent time added up over them (null where none
-    reported one); and ``both``, the replays with both arms."""
     arms: dict[str, dict] = {}
     both = 0
     for row in results:
@@ -213,8 +194,6 @@ def compare(results: Iterable[dict]) -> dict:
 
 
 def harness_only(paths: Iterable[str]) -> str | None:
-    """What ``paths`` (within one repo) edit when they edit a harness alone: the files of one skill, AGENTS.md and
-    CLAUDE.md files, and nothing else, in words; None otherwise, or for no path."""
     paths = sorted(set(paths))
     if not paths or not all(harness_path(path) for path in paths):
         return None
@@ -228,7 +207,6 @@ def harness_only(paths: Iterable[str]) -> str | None:
 
 
 def _means(pairs: list[tuple[dict, dict]], key: str) -> tuple[float | None, float | None, float | None]:
-    """(arm a's mean, arm b's mean, b's saving: 1 - b / a) of ``key`` over the pairs where both arms name it."""
     values = [(_number(a.get(key)), _number(b.get(key))) for a, b in pairs]
     values = [(x, y) for x, y in values if x is not None and y is not None]
     if not values:
@@ -239,10 +217,6 @@ def _means(pairs: list[tuple[dict, dict]], key: str) -> tuple[float | None, floa
 
 
 def verdict(rows: Iterable[dict], head_sha: str | None) -> dict:
-    """Whether the replays ``rows`` of one change (each its ``split``, ``state``, ``result_a`` and ``result_b``) won
-    at ``head_sha``, the head of its pull request (see the module's docstring): {won, reason, tasks, head_sha, a, b,
-    saving, paths}, ``a`` and ``b`` each arm's tasks passed and mean cost and turns, ``paths`` the harness files arm b
-    ran with."""
     pairs = [
         (row["result_a"], row["result_b"])
         for row in rows

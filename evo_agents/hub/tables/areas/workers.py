@@ -63,7 +63,6 @@ REMOTE_OUTAGE_KINDS = ("tls", "dns", "route", "timeout", "refused", "other")  # 
 
 
 def workers_table(metadata: MetaData) -> Table:
-    """workers, added to ``metadata`` with its index of names."""
     workers = Table(
         "workers",
         metadata,
@@ -87,27 +86,27 @@ def workers_table(metadata: MetaData) -> Table:
         when("revoked_at"),
         Column("dispatch_from", Text, nullable=False, server_default="any"),
         Column("run_kinds", ARRAY(Text)),
-        Column("features", ARRAY(Text)),  # what its daemon says it does besides its kinds of run (0025)
-        when("steady_since"),  # the first heartbeat of the worker's current run of them, none late (0023)
-        Column("version_locked", Boolean, nullable=False, server_default=false()),  # 0048
-        Column("agent_commit", Text),  # 0048
-        Column("self_update", JSONB),  # 0048
-        when("self_update_since"),  # 0048
-        Column("kg_sync", JSONB),  # 0053
-        Column("shared", Boolean, nullable=False, server_default=false()),  # 0062
-        when("update_requested_at"),  # 0065
-        when("update_ended_at"),  # 0065
-        Column("update_outcome", Text),  # 0065
-        Column("update_reason", Text),  # 0065
-        Column("browser", JSONB),  # 0119
-        when("browser_install_requested_at"),  # 0146
-        when("browser_install_ended_at"),  # 0146
-        Column("browser_install_outcome", Text),  # 0146
-        Column("browser_install_reason", Text),  # 0146
-        when("doctor_at"),  # 0108
-        Column("doctor_high", SmallInteger),  # 0108
-        Column("doctor_medium", SmallInteger),  # 0108
-        Column("doctor_findings", JSONB),  # 0108
+        Column("features", ARRAY(Text)),  # what its daemon says it does besides its kinds of run
+        when("steady_since"),  # the first heartbeat of the worker's current run of them, none late
+        Column("version_locked", Boolean, nullable=False, server_default=false()),
+        Column("agent_commit", Text),
+        Column("self_update", JSONB),
+        when("self_update_since"),
+        Column("kg_sync", JSONB),
+        Column("shared", Boolean, nullable=False, server_default=false()),
+        when("update_requested_at"),
+        when("update_ended_at"),
+        Column("update_outcome", Text),
+        Column("update_reason", Text),
+        Column("browser", JSONB),
+        when("browser_install_requested_at"),
+        when("browser_install_ended_at"),
+        Column("browser_install_outcome", Text),
+        Column("browser_install_reason", Text),
+        when("doctor_at"),
+        Column("doctor_high", SmallInteger),
+        Column("doctor_medium", SmallInteger),
+        Column("doctor_findings", JSONB),
         Column("health", JSONB),  # 0239: its free disk and runtimes' logins, as its last heartbeat said; NULL: none
         Column("machine", Text),  # 0278: the key of its machine its daemon last sent (machines.KEY_PATTERN); NULL: none
         # 0290: what the hub took of its last heartbeat's probes of networks, one object a network; []: none
@@ -128,7 +127,6 @@ def workers_table(metadata: MetaData) -> Table:
 
 
 def nightly_table(metadata: MetaData) -> Table:
-    """hub_nightly, added to ``metadata``: at most one row, id 1."""
     return Table(
         "hub_nightly",
         metadata,
@@ -143,7 +141,6 @@ def nightly_table(metadata: MetaData) -> Table:
 
 
 def machine_samples_table(metadata: MetaData) -> Table:
-    """machine_samples (0278), added to ``metadata``: one row a machine, owner and minute (``evo_agents.hub.machine_samples``)."""
     samples = Table(
         "machine_samples",
         metadata,
@@ -166,7 +163,6 @@ def machine_samples_table(metadata: MetaData) -> Table:
 
 
 def worker_tables(metadata: MetaData) -> tuple[Table, Table, Table, Table]:
-    """workers, worker_projects, worker_pairings and hub_nightly, added to ``metadata``."""
     workers = workers_table(metadata)
     worker_projects = Table(
         "worker_projects",
@@ -212,8 +208,6 @@ def worker_tables(metadata: MetaData) -> tuple[Table, Table, Table, Table]:
 
 
 def machine_stops_table(metadata: MetaData) -> Table:
-    """machine_stops (0279), added to ``metadata``: one row a machine and owner while a stop of it goes on
-    (``evo_agents.hub.server.workers.service.machine_notices``)."""
     return Table(
         "machine_stops",
         metadata,
@@ -227,8 +221,6 @@ def machine_stops_table(metadata: MetaData) -> Table:
 
 
 def remote_outages_table(metadata: MetaData) -> Table:
-    """remote_outages (0281), added to ``metadata`` with its indexes: one row an outage of a Git remote, open while
-    ended_at is NULL, and one open outage a host at most (``remote_outages_open_key``)."""
     outages = Table(
         "remote_outages",
         metadata,
@@ -253,9 +245,6 @@ NETWORK_NAME_PATTERN = r"^[a-z0-9][a-z0-9._-]{0,39}$"  # evo_agents.hub.runs.cor
 
 
 def project_networks_table(metadata: MetaData) -> Table:
-    """project_networks (0290), added to ``metadata``: the networks of a project, each a name unique in the project,
-    its targets (a JSON array of host:port strings), whether every run of the project needs it (``is_default``), who
-    set it last and when, and when the admins were told no ready node reached it (``unreached_notified_at``)."""
     name = "project_networks"
     return Table(
         name,

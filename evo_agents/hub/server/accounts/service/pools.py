@@ -41,8 +41,6 @@ from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 
-# Reading
-
 
 def _admin(access: ProjectAccess, user: Principal, doing: str) -> None:
     if not user.admin and not holds(access.role, "admin"):
@@ -133,18 +131,13 @@ async def _record(conn: AsyncConnection, user: Principal, access: ProjectAccess,
     )
 
 
-# What the routes do
-
-
 async def list_pools(engine: AsyncEngine, user: Principal, project: str) -> list[AccountPool]:
-    """The account pools of the project, by name, each with its accounts and the agents that use it."""
     async with engine.connect() as conn:
         access = await _admitted(conn, user, project, "reading")
         return await _views(conn, access, await repository.pools(conn, access.project_id))
 
 
 async def create(engine: AsyncEngine, user: Principal, project: str, body: PoolWrite) -> tuple[AccountPool, int]:
-    """An empty account pool named ``name``, and its id; 409 when the project has one of that name."""
     async with UnitOfWork(engine) as conn:
         access = await _admitted(conn, user, project, "making")
         if await repository.name_taken(conn, access.project_id, body.name):
@@ -155,7 +148,6 @@ async def create(engine: AsyncEngine, user: Principal, project: str, body: PoolW
 
 
 async def read(engine: AsyncEngine, user: Principal, project: str, pool: str) -> AccountPool:
-    """Pool ``pool`` of the project."""
     async with engine.connect() as conn:
         access = await _admitted(conn, user, project, "reading")
         return await pool_view(conn, access, pool)
@@ -169,7 +161,6 @@ def _policy_target(pool_id: int, row) -> str:
 
 
 async def set_policy(engine: AsyncEngine, user: Principal, project: str, pool: str, body: PoolPolicy) -> AccountPool:
-    """The pool's strategy and thresholds of quota-pacing set; a field left out stays."""
     async with UnitOfWork(engine) as conn:
         access = await _admitted(conn, user, project, "changing")
         row = await _pool_row(conn, access, pool, lock=True)
@@ -181,7 +172,6 @@ async def set_policy(engine: AsyncEngine, user: Principal, project: str, pool: s
 
 
 async def delete(engine: AsyncEngine, user: Principal, project: str, pool: str) -> None:
-    """The pool and its list of accounts gone (the accounts stay); 409 while an agent uses it."""
     async with UnitOfWork(engine) as conn:
         access = await _admitted(conn, user, project, "deleting")
         row = await _pool_row(conn, access, pool, lock=True)
@@ -195,7 +185,6 @@ async def delete(engine: AsyncEngine, user: Principal, project: str, pool: str) 
 
 
 async def _secret_to_add(conn: AsyncConnection, user: Principal, access: ProjectAccess, body: AccountAdd):
-    """The secret ``body`` names: the caller's own, or an agent's of this project; 404 when there is none."""
     if body.agent is None:
         found = await repository.own_secret(conn, user.user_id, body.name)
         if found is None:
@@ -210,7 +199,6 @@ async def _secret_to_add(conn: AsyncConnection, user: Principal, access: Project
 
 
 async def add(engine: AsyncEngine, user: Principal, project: str, pool: str, body: AccountAdd) -> AccountPool:
-    """An account added to the pool; 409 when the pool holds an account of that name already."""
     async with UnitOfWork(engine) as conn:
         access = await _admitted(conn, user, project, "changing")
         row = await _pool_row(conn, access, pool, lock=True)
@@ -226,7 +214,6 @@ async def add(engine: AsyncEngine, user: Principal, project: str, pool: str, bod
 
 
 async def remove(engine: AsyncEngine, user: Principal, project: str, pool: str, secret_id: int) -> AccountPool:
-    """An account taken out of the pool; 404 when the pool does not hold it."""
     async with UnitOfWork(engine) as conn:
         access = await _admitted(conn, user, project, "changing")
         row = await _pool_row(conn, access, pool, lock=True)
@@ -239,8 +226,6 @@ async def remove(engine: AsyncEngine, user: Principal, project: str, pool: str, 
 async def attach(
     conn: AsyncConnection, user: Principal, access: ProjectAccess, profile_id: int, handle: str, name: str | None
 ) -> None:
-    """Make the account pool ``name`` of the project the pool of agent ``profile_id``, or none for ``None``; 404 for a
-    pool the project lacks. The caller has checked the role."""
     pool_id = None if name is None else (await _pool_row(conn, access, name)).id
     await repository.attach(conn, profile_id, pool_id)
     target = f"account-pool:{pool_id} agent:@{handle}" if pool_id is not None else f"account-pool:none agent:@{handle}"

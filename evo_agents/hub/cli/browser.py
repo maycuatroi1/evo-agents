@@ -50,8 +50,6 @@ IDENTITY_KEYS = (
 
 
 class Identities(ProjectResource):
-    """The browser identities of a project: /v1/projects/{p}/browser-identities and the routes below it (Gateway)."""
-
     collection = "browser-identities"
 
     @classmethod
@@ -66,7 +64,6 @@ class Identities(ProjectResource):
         return self.call("POST", body=body)
 
     def named(self, name: str, owner: str | None) -> dict:
-        """The identity ``name`` of ``owner`` (any, when None); UsageError when there is none, or more than one."""
         named = [i for i in self.list() if i["name"] == name]
         if owner is not None:
             named = [i for i in named if i["owner"] == owner]
@@ -195,7 +192,6 @@ class IdentityLogin(HubCommand):
 
 
 def switch(ctx: HubContext, action: str, done: str) -> Result:
-    """``disable`` or ``enable`` the identity the command names."""
     identities = Identities.of(ctx)
     identity = identities.named(ctx.args.name, ctx.args.owner)
     changed = identities.switch(identity["id"], action)

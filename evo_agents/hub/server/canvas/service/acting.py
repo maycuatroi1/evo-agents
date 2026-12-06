@@ -38,10 +38,6 @@ REVIEW = "review"  # the kind of the Curator's review run, which proposes claims
 
 @dataclass(frozen=True)
 class Acting:
-    """The person a tool acts for, their access to the project, the session's sink, and for the agent of a run: the
-    run, its kind, whether it is a run of @strategist, the access of the member whose worker runs it when another,
-    and the run's runtime, model and the chat message that started it."""
-
     access: ProjectAccess
     person: Principal
     sink: str | None
@@ -54,13 +50,11 @@ class Acting:
     chat_message_id: int | None = None
 
     def sees(self, label: dict) -> bool:
-        """Whether the person, and the member whose worker runs the agent when another, see what carries ``label``."""
         if not reads.visible(self.access, label, self.sink):
             return False
         return self.worker is None or reads.visible(self.worker, label, self.sink)
 
     def writer(self) -> Writer:
-        """The writer of what the tool writes: an agent for the person, with the run's provenance."""
         if self.run_id is None:
             return writes.person(self.access, self.person.user_id, self.sink)
         author = Author("agent", self.person.user_id, self.run_id, self.runtime, self.model, self.chat_message_id)
@@ -79,13 +73,10 @@ async def _access(conn: AsyncConnection, person: Principal, project: str) -> Pro
 
 
 async def member_access(conn: AsyncConnection, user_id: int, project: str, config=None) -> ProjectAccess:
-    """Member ``user_id``'s access to ``project``, as their own session has it (a type's run_as, whom the hub hands
-    a task run); 403 when they hold no grant on it now."""
     return await _access(conn, await _principal(conn, user_id, config), project)
 
 
 async def is_strategist(conn: AsyncConnection, context: CoreContext, profile_id: int | None) -> bool:
-    """Whether ``profile_id`` is the profile of the project's agent type strategist, enabled and on."""
     plugin = await enabled_in(conn, context.plugin, context.project_id)
     kind = await enabled_type(conn, context.project_id, plugin.id, STRATEGIST) if plugin is not None else None
     return (
@@ -97,7 +88,6 @@ async def is_strategist(conn: AsyncConnection, context: CoreContext, profile_id:
 
 
 async def acting(conn: AsyncConnection, params: dict, context: CoreContext) -> Acting:
-    """Who the tool of ``params`` acts for (see the module)."""
     if context.run_id is None:
         login = (params.get("caller") or {}).get("login") or ""
         user_id = await people.user_id_of(conn, login)
@@ -130,7 +120,6 @@ async def acting(conn: AsyncConnection, params: dict, context: CoreContext) -> A
 
 
 def strategist_run(who: Acting, tool: str, kinds: tuple[str, ...]) -> None:
-    """Refuse a caller other than the agent of a run of @strategist of one of ``kinds``."""
     if who.run_id is None or not who.strategist or who.run_kind not in kinds:
         runs = " or ".join(f"a {kind} run" for kind in kinds)
         raise CanvasError(
@@ -139,9 +128,6 @@ def strategist_run(who: Acting, tool: str, kinds: tuple[str, ...]) -> None:
 
 
 async def proposing_run(conn: AsyncConnection, who: Acting) -> None:
-    """Refuse a caller of canvas__propose other than the agent of a chat or task run of @strategist, or of the
-    Curator's review run on a night of the lens product (plan loop-engine, criterion a9), which proposes for the night
-    shift's owner and changes nothing else."""
     if who.run_id is not None and who.run_kind == REVIEW:
         if await looks_through(conn, who.run_id, who.access.project_id, PRODUCT):
             return
@@ -154,7 +140,6 @@ async def proposing_run(conn: AsyncConnection, who: Acting) -> None:
 
 
 async def canvas(conn: AsyncConnection, who: Acting, slug: str, *, lock: bool = False) -> CanvasRow:
-    """Canvas ``slug`` as ``who`` sees it; the 404 of one that does not exist when they cannot."""
     row = await reads.canvas(conn, who.access, slug, who.sink, lock=lock)
     if not who.sees(row.label):
         raise reads.missing(who.access, slug)

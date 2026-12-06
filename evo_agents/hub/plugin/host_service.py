@@ -71,8 +71,6 @@ def _authorized(header: str, token: str | None) -> bool:
 
 
 class PluginHostConfig:
-    """What the service runs with: the hub's URL, the shared secret and a data directory. No hub secret is here."""
-
     def __init__(
         self, hub_url: str, token: str | None, data_dir: Path, host: str, port: int, allow_shared_user: bool = False
     ):
@@ -85,8 +83,6 @@ class PluginHostConfig:
 
 
 def load_host_config(args) -> PluginHostConfig:
-    """Read the service's configuration; ValueError naming what is wrong. A missing secret is no error: the service
-    then runs no backend, so a hub without plugins can keep the service in its compose file."""
     hub_url = args.hub_url or os.environ.get("EVO_HUB_PUBLIC_URL", "").strip()
     token = os.environ.get(TOKEN_VARIABLE, "").strip() or None
     register_secret(token)
@@ -101,8 +97,6 @@ def load_host_config(args) -> PluginHostConfig:
 
 
 class Puller:
-    """Pulls plugins and tokens from the hub api and reports status back, over the shared secret."""
-
     def __init__(self, hub_url: str, token: str):
         self.hub_url, self.token_secret = hub_url, token
         self._client = None
@@ -127,7 +121,6 @@ class Puller:
         return response.content
 
     async def token(self, name: str) -> str:
-        """A fresh token for the backend of ``name``, which the host is about to start."""
         response = await (await self._http()).post(f"{HUB_ROUTES}/plugins/{name}/token")
         response.raise_for_status()
         return response.json()["token"]
@@ -151,9 +144,6 @@ async def _report(host: Host, puller: Puller) -> None:
 
 
 async def reconcile(host: Host, puller: Puller) -> None:
-    """Pull the installed isolated plugins, place or update each backend and start it in the background; stop those
-    no longer installed, in the background too (``Host.retire``), so no plugin's stop holds the loop that keeps the
-    others running; report the status afterwards."""
     try:
         plugins = await puller.plugins()
     except Exception as exc:  # the hub may be down; keep the backends as they are and try again later
@@ -178,8 +168,6 @@ async def reconcile(host: Host, puller: Puller) -> None:
 
 
 def _manifest_for(item: dict) -> dict:
-    """The manifest the host needs to run a backend: id, version, tier core/isolated, engines, plugin_api and the
-    backend, from what the hub sent."""
     plugin = item["init"]["plugin"]
     return {
         "id": plugin["id"],
@@ -211,9 +199,6 @@ async def _loop(host: Host, puller: Puller, stop: asyncio.Event) -> None:
 
 
 def create_host_app(host: Host, token: str | None, puller: Puller | None = None, lifespan=None):
-    """The FastAPI app of the plugin host: the api calls it with the shared secret. The types the routes and the
-    dependency use are at module level, so FastAPI resolves their annotations (one defined in this function would read
-    as a query param, since get_type_hints uses the module globals)."""
     from fastapi import Depends, FastAPI, HTTPException
 
     def caller(request: Request) -> None:
@@ -257,7 +242,6 @@ def create_host_app(host: Host, token: str | None, puller: Puller | None = None,
 
 
 def _announce(config: PluginHostConfig) -> None:
-    """Say at start how backends will run, loudly when they will not get users of their own."""
     dumpable = "not dumpable" if set_not_dumpable() else "dumpable (not Linux, or prctl failed)"
     mode = isolation()
     extra = {"hub": config.hub_url, "data_dir": str(config.data_dir), "isolation": mode, "host_process": dumpable}
@@ -271,7 +255,6 @@ def _announce(config: PluginHostConfig) -> None:
 
 
 def run_service(config: PluginHostConfig) -> int:
-    """Run the plugin host: the reconcile loop and the HTTP service, until stopped."""
     import uvicorn
 
     _announce(config)

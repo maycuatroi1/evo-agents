@@ -41,8 +41,6 @@ log = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class ForgeToken:
-    """An opened forge secret and the GitLab project of the origin it was opened for; ``repr`` leaves the value out."""
-
     secret_id: int
     name: str
     url_prefix: str
@@ -51,25 +49,20 @@ class ForgeToken:
     value: str = field(repr=False)
 
     def gitlab(self, transport: httpx.AsyncBaseTransport | None = None) -> GitLab:
-        """The GitLab client of the token's host, holding the token; use it in an ``async with`` block."""
         return GitLab(self.project.api_url, self.value, transport=transport)
 
 
 def _preference(row) -> tuple:
-    """The longest url_prefix first, then the secret written last, then the newest."""
     return (-len(normalize_origin(row.url_prefix)), -row.updated_at.timestamp(), -row.id)
 
 
 async def has_forge(conn: AsyncConnection, project_id: int, origin: str | None) -> bool:
-    """Whether a forge secret ``forge_token`` would consider covers ``origin`` of project ``project_id``; none is
-    opened, so a secret that would not open still counts."""
     if not origin or GITLAB.project(origin) is None:
         return False
     return any(matches(row.url_prefix, origin) for row in await usable_secrets(conn, project_id))
 
 
 async def forge_token(conn: AsyncConnection, sealer: Sealer | None, project_id: int, origin: str) -> ForgeToken | None:
-    """The forge secret of project ``project_id`` for ``origin``, opened; None when there is none the hub can use."""
     project = GITLAB.project(origin)
     if sealer is None or project is None:
         return None

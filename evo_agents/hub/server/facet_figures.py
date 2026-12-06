@@ -80,8 +80,6 @@ def _list(value) -> list:
 
 @dataclass
 class Cause:
-    """The failures of one environment cause: how many, and a few of the sessions, runs, evidence and texts."""
-
     count: int = 0
     sessions: list = field(default_factory=list)
     runs: list = field(default_factory=list)
@@ -99,8 +97,6 @@ class Cause:
 
 @dataclass
 class Session:
-    """One session of the figures: the lists of its facet (PARTS), and whose evidence they are."""
-
     source: str  # transcript, digest or local
     at: datetime
     key: str
@@ -120,9 +116,6 @@ class Session:
             where = listed[index] if index < len(listed) else None
         seq = where if isinstance(where, int) and not isinstance(where, bool) and where >= 1 else 1
         return f"run:{self.run}:{seq}"
-
-
-# The sessions of a span
 
 
 def _fields(body):
@@ -159,7 +152,6 @@ def _waiting_digests(project_id: int, since: datetime, until: datetime):
 
 
 def _counted_elsewhere(f):
-    """Whether the hub holds a facet or a digest of the session of local run facet ``f``."""
     other, d = tables.session_facets.alias("other"), tables.session_digests
     held = exists().where(
         other.c.kind == "session",
@@ -191,7 +183,6 @@ def _lists(row) -> dict:
 async def sessions_of(
     conn: AsyncConnection, access: ProjectAccess, since: datetime, until: datetime, owner_id: int | None
 ) -> list[Session]:
-    """The sessions of [since, until) as the module says, the latest first."""
     through = access.rules.hub_sink.sink if access.rules.hub_sink else None
     found: list[Session] = []
     if through is not None:
@@ -223,9 +214,6 @@ async def sessions_of(
 async def lists_of(
     conn: AsyncConnection, project_id: int, session_id: str, field: str | None = None
 ) -> tuple[str, dict] | None:
-    """Where the entries of session ``session_id`` that evidence names are: ("facet", its facet) when the hub made one,
-    else ("digest", its digest); None when the project holds neither. Evidence of a field of DIGEST_FIRST names the
-    digest's list, which the facet's list of that name does not mirror, so its digest comes first."""
     d, f = tables.session_digests, tables.session_facets
     pushed = select(d.c.body).where(d.c.project_id == project_id, d.c.session_id == session_id)
     if field in DIGEST_FIRST:
@@ -240,12 +228,7 @@ async def lists_of(
     return None if body is None else ("digest", body)
 
 
-# The figures of the sessions
-
-
 class _Counts:
-    """What the sessions add up to, one session at a time."""
-
     def __init__(self):
         self.tools: dict = defaultdict(Counter)
         self.programs: dict = defaultdict(Counter)
@@ -326,8 +309,6 @@ class _Counts:
 
 
 def session_figures(sessions: list[Session]) -> dict:
-    """tools, programs, environment (the sessions' part, by cause, as Cause), repeated_commands, corrections and
-    sessions, from ``sessions``."""
     counts = _Counts()
     for session in sessions:
         counts.add(session)
@@ -375,11 +356,7 @@ def session_figures(sessions: list[Session]) -> dict:
     }
 
 
-# The weekly series
-
-
 def week_of(moment: datetime) -> str:
-    """The Monday, in UTC, of the week of ``moment``."""
     day = moment.astimezone(UTC).date()
     return (day - timedelta(days=day.weekday())).isoformat()
 
@@ -449,8 +426,6 @@ async def weekly(
     owner_id: int | None,
     waiting: list[Session],
 ) -> list[dict]:
-    """The weekly series of every facet the reader may read before ``until``, and of the sessions of ``waiting`` whose
-    digest has no facet yet; the latest week first."""
     through = access.rules.hub_sink.sink if access.rules.hub_sink else None
     weeks: dict[str, _Week] = defaultdict(_Week)
     readable = set(plans)

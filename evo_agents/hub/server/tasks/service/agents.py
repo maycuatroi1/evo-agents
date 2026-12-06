@@ -33,17 +33,12 @@ from evo_agents.hub.tasks.runs import task_of
 
 @dataclass(frozen=True)
 class Made:
-    """A task an agent made: who for, where, its ref, and the text the tool answers."""
-
     project: str
     ref: str
     text: str
 
 
 async def _approver(conn: AsyncConnection, run_id: int) -> int | None:
-    """The member task run ``run_id`` acts for when it is the run of @ba that splits the frame tasks of an approved
-    SRS version or use case (or the next attempt of one): who approved that version, or that use case
-    (srs_use_case_releases.released_by, by the split run its ``tasks`` keeps); None for any other run."""
     found = await runs.run(conn, run_id)
     if found is None or found.kind != "task":
         return None
@@ -51,8 +46,6 @@ async def _approver(conn: AsyncConnection, run_id: int) -> int | None:
 
 
 async def person(conn: AsyncConnection, params: dict, context: CoreContext) -> tuple[Principal, bool]:
-    """(the member the tool acts for, whether the caller is the run that splits frame tasks) (see ``agent``);
-    TasksError (403) for the agent of a run of another kind."""
     splitting = False
     if context.run_id is None:
         login = (params.get("caller") or {}).get("login") or ""
@@ -104,8 +97,6 @@ def _folded(title: str) -> str:
 
 
 async def _parent(conn: AsyncConnection, writer: Writer, task: TaskInput, splitting: bool):
-    """The row of the task ``task.parent`` names, locked, after the checks of ``agent``; None for no parent, or for
-    one the member does not see, which ``writes.create`` refuses as it refuses any."""
     if task.parent is None:
         if splitting:
             raise TasksError(422, "the run that splits frame tasks makes child tasks: name the frame task in parent")
@@ -131,7 +122,6 @@ async def _parent(conn: AsyncConnection, writer: Writer, task: TaskInput, splitt
 
 
 async def create(conn: AsyncConnection, params: dict, context: CoreContext) -> Made:
-    """A new task for the member the agent works for, under ``parent`` when named (see ``agent``)."""
     member, splitting = await person(conn, params, context)
     access = await _access(conn, member, context.project or "")
     writer(access, "creating a task")

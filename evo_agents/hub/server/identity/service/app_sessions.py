@@ -38,7 +38,6 @@ _SIGNATURE = re.compile(r"sha256=([0-9a-f]{64})")
 
 
 def signature(secret: str, timestamp: str, body: bytes) -> str:
-    """The SIGNATURE_HEADER value of a request with ``body`` made at ``timestamp`` under the app's ``secret``."""
     return "sha256=" + hmac.new(secret.encode(), timestamp.encode() + b"." + body, hashlib.sha256).hexdigest()
 
 
@@ -55,7 +54,6 @@ def refused() -> HTTPException:
 
 
 async def member(conn: AsyncConnection, app_id: int, app: str, subject: str, handle: str) -> tuple[int, str]:
-    """The id and login of the member ``subject`` of app ``app_id`` is, made on their first sign-in."""
     await repository.lock_subject(conn, app_id, subject)
     found = await repository.member_of(conn, app_id, subject)
     if found is not None:
@@ -82,8 +80,6 @@ async def app_session(
     timestamp: str | None,
     given: str | None,
 ) -> SignedIn:
-    """Trade the identity an app's sign-in gives a person for a session of that member: 401 for an unknown or revoked
-    app or a signature that does not hold, the same for each."""
     async with UnitOfWork(engine) as conn:
         found = await repository.live_app(conn, body.app)
         if found is None:
@@ -114,13 +110,11 @@ async def app_session(
 
 
 async def list_apps(engine: AsyncEngine) -> list[AuthApp]:
-    """The apps registered, revoked ones too, without their secrets."""
     async with UnitOfWork(engine) as conn:
         return [AuthApp(**row._mapping) for row in await repository.apps(conn)]
 
 
 async def create_app(engine: AsyncEngine, sealer: Sealer, name: str, user: Principal) -> AuthAppCreated:
-    """Register app ``name`` with a new secret, which this answer alone holds; 409 for a name taken."""
     secret = SECRET_PREFIX + secrets.token_urlsafe(SECRET_BYTES)
     sealed = sealer.seal_stored(secret, auth_app_aad(name))
     async with UnitOfWork(engine) as conn:
@@ -136,7 +130,6 @@ async def create_app(engine: AsyncEngine, sealer: Sealer, name: str, user: Princ
 
 
 async def revoke_app(engine: AsyncEngine, name: str, user: Principal) -> None:
-    """Revoke app ``name`` and every session it opened; 404 without a live app of that name."""
     async with UnitOfWork(engine) as conn:
         if not await repository.revoke_app(conn, name):
             raise HTTPException(404, f"no live app is named {name}")

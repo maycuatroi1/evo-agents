@@ -67,8 +67,6 @@ NOTHING_TO_CHANGE = "nothing to change: give --base-url, --model, --project, --w
 
 
 class ProviderAccounts:
-    """A member's provider accounts: /v1/provider-accounts and the routes below it (Gateway)."""
-
     root = route("provider-accounts")
 
     def __init__(self, hub: Hub):
@@ -103,9 +101,6 @@ class ProviderAccounts:
 
 
 class AgentProviderAccounts(ProjectResource):
-    """The provider accounts of a project's agents: POST /v1/projects/{p}/agents/{handle}/provider-accounts/{name}/quota
-    (Gateway)."""
-
     collection = "agents"
 
     def quota(self, handle: str, name: str) -> dict | None:
@@ -113,7 +108,6 @@ class AgentProviderAccounts(ProjectResource):
 
 
 def read_key(name: str, stdin=None) -> str | None:
-    """The API key: stdin when it is not a terminal, its line break dropped; else asked for without echo."""
     stream = sys.stdin if stdin is None else stdin
     if stream is not None and stream.isatty():
         try:
@@ -127,7 +121,6 @@ def read_key(name: str, stdin=None) -> str | None:
 
 
 def key_of(name: str) -> str:
-    """The API key read; UsageError when none came."""
     key = read_key(name)
     if key is None:
         raise UsageError(NO_KEY)
@@ -142,7 +135,6 @@ def day_of(day: str) -> str | None:
 
 
 def write_body(args: argparse.Namespace) -> dict:
-    """The fields ``add`` and ``set`` share, from ``args``; UsageError when ``--expires`` is no day."""
     body: dict = {}
     for flag, key in (("base_url", "base_url"), ("format", "api_format"), ("models_from", "models_from")):
         if getattr(args, flag) is not None:
@@ -161,7 +153,6 @@ def write_body(args: argparse.Namespace) -> dict:
 
 
 def account_lines(found: dict) -> list[str]:
-    """What a person reads of a provider account."""
     models = ", ".join(found["models"][:SHOWN_MODELS]) + (" ..." if len(found["models"]) > SHOWN_MODELS else "")
     lines = [
         f"{found['name']}: {found['provider_name']} ({found['provider']}), {found['api_format']} at {found['base_url']}",
@@ -185,8 +176,6 @@ def window_line(name: str, window: dict) -> str:
 
 
 def provider_text(a: dict) -> str:
-    """Who an account of `hub account list` signs in to; for a provider account, its provider, host, API format and
-    count of models."""
     g = a.get("gateway")
     return (
         a["provider"] if not g else f"{g['provider']} ({g['base_url_host']}, {g['api_format']}, {g['models']} models)"
@@ -194,8 +183,6 @@ def provider_text(a: dict) -> str:
 
 
 def gateway_lines(a: dict) -> list[str]:
-    """The line `hub account show` prints of a provider account, none for another account: what it is, and what the
-    gateway last said of it."""
     if not (g := a.get("gateway")):
         return []
     return [
@@ -205,7 +192,6 @@ def gateway_lines(a: dict) -> list[str]:
 
 
 def print_gateway(a: dict) -> None:
-    """Print :func:`gateway_lines` of ``a``."""
     for line in gateway_lines(a):
         print(line)
 
@@ -214,7 +200,6 @@ NAME = Arg("name", metavar="NAME")
 
 
 def write_options(*, add: bool) -> tuple[Arg, ...]:
-    """The options ``add`` and ``set`` share; ``--project`` is required by ``add``."""
     return (
         Arg("name", metavar="NAME", help="unique among your secrets, such as openrouter-main"),
         Arg("--base-url", metavar="URL", help="the https root of its API; the catalog's when left out"),
@@ -347,7 +332,6 @@ class ProviderDelete(HubCommand):
 
 
 def probed(ctx: HubContext, listing: bool) -> Result:
-    """Ask the account's endpoint with its key: the models it lists when ``listing``, and whether it took the key."""
     name = ctx.args.name
     found = ProviderAccounts(ctx.hub).probe(name, {"model": ctx.args.model} if ctx.args.model else {})
     status = 0 if found["ok"] else EXIT_FAILED

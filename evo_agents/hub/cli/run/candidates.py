@@ -32,7 +32,6 @@ WORKER_HEADER = ("WORKER", "FIT", "RUNTIMES", "FREE", "WHY")
 
 
 def _worker(candidate: dict) -> str:
-    """A worker as `--worker` names it: its name, or owner/name for one another member shares."""
     return f"{candidate['owner']}/{candidate['worker']}" if candidate.get("shared") else candidate["worker"]
 
 
@@ -48,12 +47,10 @@ def _workers(found: dict) -> list[tuple]:
 
 
 def _section(heading: str, header: tuple[str, ...], rows: list[tuple], empty: str) -> View:
-    """A table under its heading, or the heading and ``empty``, indented, when it has no rows."""
     return Views(Text(heading), Table(header, rows, f"  {empty}"))
 
 
 def queued_view(found: dict) -> View:
-    """The answer of the hub for a queued run: why it waits, the workers and the agent pools."""
     lines = [f"Run #{found['run_id']} ({found['kind']}) is queued: who can take it now"]
     if found.get("diagnosis"):
         lines.append(f"No worker can take it: {found['diagnosis']}")
@@ -76,7 +73,6 @@ def queued_view(found: dict) -> View:
 
 
 def candidates_view(found: dict) -> View:
-    """The answer of the hub as three tables, each under its heading (and a fourth for other projects named)."""
     if found.get("state") == "queued":
         return queued_view(found)
     agents = [

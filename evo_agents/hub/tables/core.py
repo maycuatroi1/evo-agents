@@ -88,7 +88,7 @@ RUN_ACTIVE = ("queued", "leased", "running", "interactive", "verifying", "waitin
 RUN_HELD = ("leased", "running", "interactive", "verifying", "waiting")
 
 
-# Accounts and access (0001)
+# Accounts and access
 users = Table(
     "users",
     metadata,
@@ -140,10 +140,10 @@ projects = Table(
     Column("cluster", Text),
     Column("workspace", Text),
     Column("harness_path", Text),
-    Column("self_managed", Boolean, nullable=False, server_default=false()),  # 0170
-    Column("trusted_owners", ARRAY(Text), nullable=False, server_default="{}"),  # 0170
-    Column("archived_at", DateTime(timezone=True)),  # 0198
-    Column("archived_by", BigInteger),  # 0198
+    Column("self_managed", Boolean, nullable=False, server_default=false()),
+    Column("trusted_owners", ARRAY(Text), nullable=False, server_default="{}"),
+    Column("archived_at", DateTime(timezone=True)),
+    Column("archived_by", BigInteger),
     Column("systems_seeded_at", DateTime(timezone=True)),  # 0240: the hub gave it its first agent system
     ForeignKeyConstraint(["created_by"], ["users.id"], ondelete="RESTRICT", name="projects_created_by_fkey"),
     ForeignKeyConstraint(["archived_by"], ["users.id"], ondelete="RESTRICT", name="projects_archived_by_fkey"),
@@ -197,7 +197,6 @@ grants = Table(
     Index("grants_project_id_idx", "project_id"),
 )
 
-# Memories, plans and skills (0001, 0003, 0005)
 
 memories = Table(
     "memories",
@@ -256,7 +255,7 @@ memory_revisions = Table(
     ForeignKeyConstraint(["memory_id"], ["memories.id"], ondelete="CASCADE", name="memory_revisions_memory_id_fkey"),
     PrimaryKeyConstraint("memory_id", "revision", name="memory_revisions_pkey"),
 )
-tables_memory_agents.memory_agent_tables(memories, memory_revisions)  # namespaces, provenance (0101)
+tables_memory_agents.memory_agent_tables(memories, memory_revisions)  # namespaces, provenance
 
 plans = Table(
     "plans",
@@ -289,7 +288,7 @@ plan_revisions = Table(
     Column("summary", Text, nullable=False, server_default=""),
     Column("actor_id", BigInteger, nullable=False),
     stamp("created_at"),
-    Column("run_id", BigInteger),  # the author run that wrote the revision, NULL for any other write (0021)
+    Column("run_id", BigInteger),  # the author run that wrote the revision, NULL for any other write
     ForeignKeyConstraint(["actor_id"], ["users.id"], ondelete="RESTRICT", name="plan_revisions_actor_id_fkey"),
     ForeignKeyConstraint(  # runs name a revision of their plan too: created after both tables
         ["run_id"], ["runs.id"], ondelete="SET NULL", name="plan_revisions_run_id_fkey", use_alter=True
@@ -345,7 +344,6 @@ skill_versions = Table(
     PrimaryKeyConstraint("skill_id", "version", name="skill_versions_pkey"),
 )
 
-# The audit (0001, 0007); the knowledge graph's tables are in tables_kg
 
 audit = Table(
     "audit",
@@ -372,7 +370,6 @@ Index(
     postgresql_where=audit.c.project_id.is_not(None),
 )
 
-# Blobs (0004, 0008)
 
 blobs = Table(
     "blobs",
@@ -421,21 +418,20 @@ Index(
     postgresql_where=blob_deletions.c.deleted_at.is_(None),
 )
 
-# Workers and runs (0009, 0010, 0011, 0012, 0014, 0017)
 
 workers, worker_projects, worker_pairings, hub_nightly = tables_workers.worker_tables(metadata)  # 0009 to 0119
-machine_samples = tables_workers.machine_samples_table(metadata)  # 0278
-machine_stops = tables_workers.machine_stops_table(metadata)  # 0279
-remote_outages = tables_workers.remote_outages_table(metadata)  # 0281
-project_networks = tables_workers.project_networks_table(metadata)  # 0290
-worker_pools, worker_pool_projects, worker_join_tokens = tables_pools.pool_tables(metadata, workers)  # 0148
+machine_samples = tables_workers.machine_samples_table(metadata)
+machine_stops = tables_workers.machine_stops_table(metadata)
+remote_outages = tables_workers.remote_outages_table(metadata)
+project_networks = tables_workers.project_networks_table(metadata)
+worker_pools, worker_pool_projects, worker_join_tokens = tables_pools.pool_tables(metadata, workers)
 
 runs = Table(
     "runs",
     metadata,
     id_column(),
     Column("project_id", BigInteger, nullable=False),
-    Column("plan_id", Text),  # NULL for a review run, on no plan (0014), and an author run of a new one (0020)
+    Column("plan_id", Text),  # NULL for a review run, on no plan, and an author run of a new one
     Column("step_key", Text),
     Column("title", Text),
     Column("plan_revision", Integer),
@@ -466,8 +462,8 @@ runs = Table(
     Column("event_seq", Integer, nullable=False, server_default="0"),
     Column("events_acked", Integer, nullable=False, server_default="0"),
     when("cancel_requested_at"),
-    Column("cancel_reason", Text),  # why the run was cancelled (0280)
-    Column("cancelled_by", Text),  # who: a login, or reaper (0280)
+    Column("cancel_reason", Text),  # why the run was cancelled
+    Column("cancelled_by", Text),  # who: a login, or reaper
     when("takeover_requested_at"),
     when("handback_requested_at"),
     stamp("queued_at"),
@@ -477,8 +473,8 @@ runs = Table(
     Column("kind", Text, nullable=False, server_default="step"),
     Column("repos", JSONB),
     Column("model", Text),
-    Column("model_used", Text),  # the model its runtime ran it on, as its worker reported it (0185)
-    Column("routing", JSONB),  # what the routing by difficulty did: model_router.record (0185); NULL: it did not
+    Column("model_used", Text),  # the model its runtime ran it on, as its worker reported it
+    Column("routing", JSONB),  # what the routing by difficulty did: model_router.record; NULL: it did not
     Column("run_seconds", Integer, nullable=False, server_default="0"),
     when("counted_at"),
     when("waiting_since"),
@@ -488,31 +484,31 @@ runs = Table(
     Column("schedule_id", BigInteger),
     Column("schedule_night", Date),
     Column("budget", JSONB),
-    Column("request", Text),  # the member's request of an author run, NULL for any other kind (0020)
-    # the owner ended the chat of an author run a worker holds (0022), or ended a run by a decision's answer (0302)
+    Column("request", Text),  # the member's request of an author run, NULL for any other kind
+    # the owner ended the chat of an author run a worker holds, or ended a run by a decision's answer
     when("finish_requested_at"),
-    Column("failure_cause", Text),  # why the run failed, as its worker reported it (0024)
-    Column("session_per_step", Boolean, nullable=False, server_default=false()),  # a session for each step (0025)
-    Column("browser", Boolean, nullable=False, server_default=false()),  # its agent gets a Chromium of its own (0118)
-    # The browser identities its Chromium opens with, the first one's profile and the others' cookies (0119).
+    Column("failure_cause", Text),  # why the run failed, as its worker reported it
+    Column("session_per_step", Boolean, nullable=False, server_default=false()),  # a session for each step
+    Column("browser", Boolean, nullable=False, server_default=false()),  # its agent gets a Chromium of its own
+    # The browser identities its Chromium opens with, the first one's profile and the others' cookies.
     Column("browser_identities", ARRAY(BigInteger), nullable=False, server_default="{}"),
     # Its owner let it call the hub's API as them, secrets, tokens and workers aside (0166, server/run_access.py).
     Column("as_owner", Boolean, nullable=False, server_default=false()),
-    when("as_owner_since"),  # when it was let; NULL while it does not run as its owner (0168)
-    # A local run, a Claude Code session on a member's machine (0033); NULL for any other kind. Its session_id is the
+    when("as_owner_since"),  # when it was let; NULL while it does not run as its owner
+    # A local run, a Claude Code session on a member's machine; NULL for any other kind. Its session_id is the
     # Claude Code session id, and its worker_id stays NULL.
     Column("machine", Text),
     Column("cwd", Text),
     Column("claude_email", Text),  # the Claude account that ran the session; 'unknown' when it could not be read
     Column("claude_profile", Text),  # the claude-profiles profile, when it could be read
     when("last_activity_at"),
-    # The proof of each acceptance criterion its step names, as the worker of a run of one step reported it (0186).
+    # The proof of each acceptance criterion its step names, as the worker of a run of one step reported it.
     Column("proofs", JSONB(none_as_null=True)),
-    when("spend_at"),  # when run_spend last took in its usage reports; NULL: never yet (0210)
-    Column("spend_transcripts", Text),  # a local run's: the transcripts its run_spend was read from (0211)
-    Column("priority", Text, nullable=False, server_default="medium"),  # runs.PRIORITIES: the claim's order (0255)
-    when("last_event_at"),  # when its worker's last event happened, set by the UPDATE of add_events (0272)
-    # How a follow-up of a finished run goes on from it (resume_of_run_id): runs.FOLLOW_UPS, NULL for any other (0277).
+    when("spend_at"),  # when run_spend last took in its usage reports; NULL: never yet
+    Column("spend_transcripts", Text),  # a local run's: the transcripts its run_spend was read from
+    Column("priority", Text, nullable=False, server_default="medium"),  # runs.PRIORITIES: the claim's order
+    when("last_event_at"),  # when its worker's last event happened, set by the UPDATE of add_events
+    # How a follow-up of a finished run goes on from it (resume_of_run_id): runs.FOLLOW_UPS, NULL for any other.
     Column("follow_up", Text),
     ForeignKeyConstraint(["dispatched_by"], ["users.id"], ondelete="RESTRICT", name="runs_dispatched_by_fkey"),
     ForeignKeyConstraint(["parent_run_id"], ["runs.id"], ondelete="RESTRICT", name="runs_parent_run_id_fkey"),
@@ -555,25 +551,25 @@ Index(
     unique=True,
     postgresql_where=(runs.c.kind == "review") & runs.c.state.in_(RUN_ACTIVE),
 )
-Index(  # a project has one judge run active at a time (0017)
+Index(  # a project has one judge run active at a time
     "runs_active_judge_key",
     runs.c.project_id,
     unique=True,
     postgresql_where=(runs.c.kind == "judge") & runs.c.state.in_(RUN_ACTIVE),
 )
-Index(  # a session registers once per project, however often it says so again (0033)
+Index(  # a session registers once per project, however often it says so again
     "runs_local_session_key",
     runs.c.project_id,
     runs.c.session_id,
     unique=True,
     postgresql_where=runs.c.kind == "local",
 )
-Index(  # the reaper finds the local runs that went silent (0033)
+Index(  # the reaper finds the local runs that went silent
     "runs_local_silent_idx",
     runs.c.last_activity_at,
     postgresql_where=(runs.c.kind == "local") & (runs.c.state != "ended"),
 )
-tables_pools.placement_columns(workers, runs)  # 0149
+tables_pools.placement_columns(workers, runs)
 Index("runs_claim_idx", runs.c.project_id, runs.c.dispatched_by, runs.c.id, postgresql_where=runs.c.state == "queued")
 Index("runs_lease_idx", runs.c.lease_expires_at, postgresql_where=runs.c.state.in_(RUN_HELD))
 Index("runs_worker_idx", runs.c.worker_id, runs.c.id.desc(), postgresql_where=runs.c.worker_id.is_not(None))
@@ -596,8 +592,8 @@ run_events = Table(
     PrimaryKeyConstraint("run_id", "seq", name="run_events_pkey"),
 )
 
-decisions, run_inbox = tables_decisions.decision_tables(metadata)  # decisions and the inbox of runs (0010, 0014)
-decision_rules = tables_decisions.rule_table(metadata)  # the answer rules of a project (0293)
+decisions, run_inbox = tables_decisions.decision_tables(metadata)  # decisions and the inbox of runs
+decision_rules = tables_decisions.rule_table(metadata)  # the answer rules of a project
 # A chat run another agent's run asked for (0214, ``server.agents.service.asks``): that run, and the wait it parks on, which
 # the end of this run answers. decisions.run_id points at runs, so the second key is made apart from the tables.
 runs.append_column(Column("spawned_by_run_id", BigInteger))
@@ -610,19 +606,18 @@ runs.append_constraint(
         ["spawned_wait_id"], ["decisions.id"], ondelete="SET NULL", name="runs_spawned_wait_id_fkey", use_alter=True
     )
 )
-Index("runs_spawned_by_idx", runs.c.spawned_by_run_id, postgresql_where=runs.c.spawned_by_run_id.is_not(None))  # 0275
+Index("runs_spawned_by_idx", runs.c.spawned_by_run_id, postgresql_where=runs.c.spawned_by_run_id.is_not(None))
 notifications, notification_channels, notification_deliveries = tables_decisions.notification_tables(metadata)
-workflow_run_reads = tables_decisions.workflow_read_table(metadata)  # the hub's latest read of a waited run (0236)
-secrets, secret_bindings, credential_leases = tables_credentials.credential_tables(metadata)  # 0011
-secret_scrubs = tables_credentials.scrub_table(metadata)  # each scrub of a leaked value from a project (0285)
-secret_transfers = tables_credentials.secret_transfer_table(metadata)  # copies of a secret to this hub (0289)
-auth_apps, app_identities = tables_app_sessions.app_session_tables(metadata)  # apps that sign members in (0262)
-member_tasks, project_webhooks, webhook_deliveries = tables_workspace.member_task_tables(metadata)  # 0263
-dlp_policies, dlp_counts = tables_workspace.dlp_tables(metadata)  # a project's DLP policy and its counts (0264)
+workflow_run_reads = tables_decisions.workflow_read_table(metadata)  # the hub's latest read of a waited run
+secrets, secret_bindings, credential_leases = tables_credentials.credential_tables(metadata)
+secret_scrubs = tables_credentials.scrub_table(metadata)  # each scrub of a leaked value from a project
+secret_transfers = tables_credentials.secret_transfer_table(metadata)  # copies of a secret to this hub
+auth_apps, app_identities = tables_app_sessions.app_session_tables(metadata)  # apps that sign members in
+member_tasks, project_webhooks, webhook_deliveries = tables_workspace.member_task_tables(metadata)
+dlp_policies, dlp_counts = tables_workspace.dlp_tables(metadata)  # a project's DLP policy and its counts
 
-charters, schedules = tables_night.night_tables(metadata)  # the night shift (0012)
+charters, schedules = tables_night.night_tables(metadata)  # the night shift
 
-# The tool figures of runs (0013, and the skills of 0087); the session digests are in tables_sessions
 
 run_tool_stats = Table(
     "run_tool_stats",
@@ -637,7 +632,6 @@ run_tool_stats = Table(
     PrimaryKeyConstraint("run_id", "tool_name", name="run_tool_stats_pkey"),
 )
 
-# What each run spent, by agent session and model, from its usage reports (evo_agents.hub.runs.spend, 0210)
 
 run_spend = Table(
     "run_spend",
@@ -666,7 +660,6 @@ Index(  # the spend of the latest earlier run of a session (spend_store.bases)
     postgresql_where=run_spend.c.session != "",
 )
 
-# The review runs of the night shift: the night's figures, and what the Reviewer finds and proposes (0014)
 
 curator_figures = Table(
     "curator_figures",
@@ -702,7 +695,7 @@ findings = Table(
     Column("evidence", JSONB, nullable=False),
     Column("label", JSONB, nullable=False),
     stamp("created_at"),
-    Column("fix_of", BigInteger),  # the change a review run was asked to fix and wrote this finding for instead (0133)
+    Column("fix_of", BigInteger),  # the change a review run was asked to fix and wrote this finding for instead
     ForeignKeyConstraint(["fix_of"], ["curator_changes.id"], ondelete="SET NULL", name="findings_fix_of_fkey"),
     ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="CASCADE", name="findings_project_id_fkey"),
     ForeignKeyConstraint(["run_id"], ["runs.id"], ondelete="CASCADE", name="findings_run_id_fkey"),
@@ -739,10 +732,10 @@ proposals = Table(
     when("inbox_at"),
     Column("label", JSONB, nullable=False),
     stamp("created_at"),
-    Column("revert_of", BigInteger),  # the proposal whose merged change the hub proposes to revert (0018)
-    Column("promotion", JSONB),  # the agent memories a proposal of kind memory promotes (0103)
-    Column("fix_of", BigInteger),  # the merged change whose probe recurred two weeks in a row, that it fixes (0133)
-    Column("system_change", JSONB),  # kind agent_config: what it changes, in place of a draft plan (0220)
+    Column("revert_of", BigInteger),  # the proposal whose merged change the hub proposes to revert
+    Column("promotion", JSONB),  # the agent memories a proposal of kind memory promotes
+    Column("fix_of", BigInteger),  # the merged change whose probe recurred two weeks in a row, that it fixes
+    Column("system_change", JSONB),  # kind agent_config: what it changes, in place of a draft plan
     ForeignKeyConstraint(  # curator_changes names its proposal: a cycle, as plan_revisions_run_id_fkey
         ["fix_of"], ["curator_changes.id"], ondelete="SET NULL", name="proposals_fix_of_fkey", use_alter=True
     ),
@@ -763,7 +756,7 @@ Index(
     postgresql_where=proposals.c.state == "rejected",
 )
 Index("proposals_deferred_idx", proposals.c.deferred_until, postgresql_where=proposals.c.state == "deferred")
-Index(  # one open fix proposal per change (0133)
+Index(  # one open fix proposal per change
     "proposals_fix_open_key",
     proposals.c.fix_of,
     unique=True,
@@ -776,7 +769,7 @@ Index(
     postgresql_where=proposals.c.inbox_at.is_not(None),
 )
 
-curator_briefs = tables_curator.briefs_table(metadata)  # the Curator's morning briefs (0015)
+curator_briefs = tables_curator.briefs_table(metadata)  # the Curator's morning briefs
 
 channel_link_codes = Table(  # the one-time codes that link a member's channel: telegram_links until 0063
     "channel_link_codes",
@@ -787,8 +780,8 @@ channel_link_codes = Table(  # the one-time codes that link a member's channel: 
     stamp("created_at"),
     Column("expires_at", DateTime(timezone=True), nullable=False),
     when("used_at"),
-    Column("token_id", BigInteger),  # the web session that made the code (0016)
-    Column("kind", Text, nullable=False),  # the kind of members' channel it links (0063)
+    Column("token_id", BigInteger),  # the web session that made the code
+    Column("kind", Text, nullable=False),  # the kind of members' channel it links
     ForeignKeyConstraint(["token_id"], ["tokens.id"], ondelete="CASCADE", name="channel_link_codes_token_id_fkey"),
     ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE", name="channel_link_codes_user_id_fkey"),
     PrimaryKeyConstraint("id", name="channel_link_codes_pkey"),
@@ -797,62 +790,60 @@ channel_link_codes = Table(  # the one-time codes that link a member's channel: 
 )
 
 accounts, account_policies, run_accounts, user_emails, provider_accounts = tables_accounts.account_tables(metadata)
-agent_profiles, agent_profile_versions = tables_profiles.profile_tables(metadata, runs, credential_leases)  # 0030
-agent_systems, agent_system_revisions = tables_systems.system_tables(metadata)  # 0217
-account_pools, account_pool_members = tables_account_pools.account_pool_tables(metadata)  # 0191
-guard_terms, guard_targets = tables_guard.guard_tables(metadata)  # the private names and published repos (0192)
-chats, chat_members, chat_messages, chat_mentions, chat_reactions, chat_events = chat_tables(metadata, runs)  # 0031
-chat_bridges, chat_bridge_codes, chat_bridge_messages = bridge_tables(metadata)  # 0165
-chat_label_shares = share_table(metadata)  # who a writer shared a project's part of a chat's label with (0229)
-system_traces, system_spans, agent_ask_briefs = tables_traces.trace_tables(metadata)  # traces of systems (0218)
-orchestrator_threads = tables_orchestrator.orchestrator_tables(metadata)  # an Orchestrator's threads (0221)
+agent_profiles, agent_profile_versions = tables_profiles.profile_tables(metadata, runs, credential_leases)
+agent_systems, agent_system_revisions = tables_systems.system_tables(metadata)
+account_pools, account_pool_members = tables_account_pools.account_pool_tables(metadata)
+guard_terms, guard_targets = tables_guard.guard_tables(metadata)  # the private names and published repos
+chats, chat_members, chat_messages, chat_mentions, chat_reactions, chat_events = chat_tables(metadata, runs)
+chat_bridges, chat_bridge_codes, chat_bridge_messages = bridge_tables(metadata)
+chat_label_shares = share_table(metadata)  # who a writer shared a project's part of a chat's label with
+system_traces, system_spans, agent_ask_briefs = tables_traces.trace_tables(metadata)  # traces of systems
+orchestrator_threads = tables_orchestrator.orchestrator_tables(metadata)  # an Orchestrator's threads
 plugins, plugin_versions, project_plugins, plugin_configs, run_plugins = tables_plugins.plugin_tables(metadata, runs)
 plugin_tokens, plugin_backends, plugin_deliveries, project_agent_types = tables_plugins.backend_tables(metadata, runs)
 retired_project_plugins = tables_plugins.retired_table(metadata)  # canvas, srs and tasks before 0147
-plugin_cron = tables_plugins.cron_table(metadata)  # the last minute plugin jobs were queued for (0203)
-market_sources, plugin_publishers, market_install_requests = tables_market.market_tables(metadata)  # 0154
+plugin_cron = tables_plugins.cron_table(metadata)  # the last minute plugin jobs were queued for
+market_sources, plugin_publishers, market_install_requests = tables_market.market_tables(metadata)
 hub_identity, market_listings, market_bundles, market_orders, market_payouts, market_purchases = (
-    tables_seller.seller_tables(metadata)  # 0159
+    tables_seller.seller_tables(metadata)
 )
-hub_settings, builder_proposals, autonomy_policies = tables_settings.settings_tables(metadata)  # 0037, 0043, 0079
-triage_chats, run_triage = tables_triage.triage_tables(metadata, projects, runs)  # 0044
-proposal_threads = tables_triage.proposal_thread_table(metadata)  # a proposal the agent answers (0188)
-run_outputs, run_output_links = tables_outputs.output_tables(metadata, projects)  # the outputs of runs (0089)
-notification_mutes = tables_outputs.mute_table(metadata)  # the notices members turned off (0090)
-push_devices, notification_preferences = tables_push.push_tables(metadata)  # push devices, preferences (0156)
-today_marks = tables_push.today_table(metadata)  # what Today keeps of a member (0158)
-plan_run_choices = tables_push.plan_run_choice_table(metadata)  # a member's last Run plan choice in a project (0238)
-project_notification_defaults = tables_push.project_defaults_table(metadata)  # a project's chat channel tiers (0300)
-attachments, run_inbox_attachments = tables_attachments.attachment_tables(metadata)  # files of messages (0109)
-srs, tasks, canvas, agent_questions = tables_plugins.core_plugin_tables(metadata)  # 0046, 0047, 0073, 0100
-docs = tables_docs.docs_tables(metadata)  # the documents of a project, Markdown with images (0163)
-signal_keys, signals, signal_ingest_keys, hub_events = tables_signals.signal_tables(metadata)  # 0074, 0077
-goals, goal_revisions = tables_goals.goal_tables(metadata)  # the goals of a project (0091)
-problems, problem_revisions = tables_problems.problem_tables(metadata)  # the problems of a project (0134)
-problem_evidence = tables_problems.evidence_table(metadata)  # the lines of evidence of a problem (0137)
-rules, rule_revisions, rule_recurrences = tables_rules.rule_tables(metadata)  # the rules, kept as revisions (0294)
-rule_loads = tables_rules.loads_table(metadata)  # the rules each run loaded or cut (0296)
-intakes = tables_intake.intake_table(metadata)  # the intakes of a project (0138)
+hub_settings, builder_proposals, autonomy_policies = tables_settings.settings_tables(metadata)
+triage_chats, run_triage = tables_triage.triage_tables(metadata, projects, runs)
+proposal_threads = tables_triage.proposal_thread_table(metadata)  # a proposal the agent answers
+run_outputs, run_output_links = tables_outputs.output_tables(metadata, projects)  # the outputs of runs
+notification_mutes = tables_outputs.mute_table(metadata)  # the notices members turned off
+push_devices, notification_preferences = tables_push.push_tables(metadata)  # push devices, preferences
+today_marks = tables_push.today_table(metadata)  # what Today keeps of a member
+plan_run_choices = tables_push.plan_run_choice_table(metadata)  # a member's last Run plan choice in a project
+project_notification_defaults = tables_push.project_defaults_table(metadata)  # a project's chat channel tiers
+attachments, run_inbox_attachments = tables_attachments.attachment_tables(metadata)  # files of messages
+srs, tasks, canvas, agent_questions = tables_plugins.core_plugin_tables(metadata)
+docs = tables_docs.docs_tables(metadata)  # the documents of a project, Markdown with images
+signal_keys, signals, signal_ingest_keys, hub_events = tables_signals.signal_tables(metadata)
+goals, goal_revisions = tables_goals.goal_tables(metadata)  # the goals of a project
+problems, problem_revisions = tables_problems.problem_tables(metadata)  # the problems of a project
+problem_evidence = tables_problems.evidence_table(metadata)  # the lines of evidence of a problem
+rules, rule_revisions, rule_recurrences = tables_rules.rule_tables(metadata)  # the rules, kept as revisions
+rule_loads = tables_rules.loads_table(metadata)  # the rules each run loaded or cut
+intakes = tables_intake.intake_table(metadata)  # the intakes of a project
 opportunities, opportunity_revisions, opportunity_answers = tables_opportunities.opportunity_tables(
     metadata
-)  # the opportunities of a project (0143)
-opportunity_evidence = tables_opportunities.evidence_table(metadata)  # the lines of evidence of an opportunity (0143)
-loop_states, loop_items, loop_item_events = tables_loop.loop_tables(metadata)  # the Loop of a project (0093)
-srs_delivery = tables_delivery.delivery_table(metadata)  # what is delivered of an SRS document (0172)
-srs_baselines = tables_delivery.baseline_table(metadata)  # the goals whose baseline an admin confirmed (0173)
-context_answer_loads = tables_context.loads_table(metadata)  # the confirmed answers a run's prompt carried (0175)
+)  # the opportunities of a project
+opportunity_evidence = tables_opportunities.evidence_table(metadata)  # the lines of evidence of an opportunity
+loop_states, loop_items, loop_item_events = tables_loop.loop_tables(metadata)  # the Loop of a project
+srs_delivery = tables_delivery.delivery_table(metadata)  # what is delivered of an SRS document
+srs_baselines = tables_delivery.baseline_table(metadata)  # the goals whose baseline an admin confirmed
+context_answer_loads = tables_context.loads_table(metadata)  # the confirmed answers a run's prompt carried
 session_digests, session_transcripts, transcript_parts, session_facets = tables_sessions.session_tables(metadata)
-history_runs, facet_clusters = tables_sessions.history_tables(metadata, runs, RUN_ACTIVE)  # 0059
-history_lines, history_indexed = tables_sessions.search_tables(metadata)  # the words of the history (0060)
+history_runs, facet_clusters = tables_sessions.history_tables(metadata, runs, RUN_ACTIVE)
+history_lines, history_indexed = tables_sessions.search_tables(metadata)  # the words of the history
 curator_changes, curator_repo_checks, curator_ledger, replay_tasks, curator_replays = tables_curator.tables(
     metadata, runs, RUN_ACTIVE
-)  # the Curator's changes, ledger and replays (0017, 0018, 0019, 0056), and runs_active_replay_key
-curator_playbook, curator_playbook_deltas = tables_curator.playbook_tables(metadata)  # 0060
-curator_probes = tables_curator.probe_tables(metadata)  # the probes of proposals and changes (0130)
-curator_change_repos = tables_curator.change_repos_table(metadata)  # each repo of a change in several (0256)
-curator_evolve_runs, curator_evolve_candidates, curator_evolve_arm_cache = tables_curator.evolve_tables(
-    metadata
-)  # 0256
+)  # the Curator's changes, ledger and replays, and runs_active_replay_key
+curator_playbook, curator_playbook_deltas = tables_curator.playbook_tables(metadata)
+curator_probes = tables_curator.probe_tables(metadata)  # the probes of proposals and changes
+curator_change_repos = tables_curator.change_repos_table(metadata)  # each repo of a change in several
+curator_evolve_runs, curator_evolve_candidates, curator_evolve_arm_cache = tables_curator.evolve_tables(metadata)
 Index(  # 0257: one evolve run of a project active at a time, as runs_active_probe_key does
     "runs_active_evolve_key",
     runs.c.project_id,
@@ -861,33 +852,31 @@ Index(  # 0257: one evolve run of a project active at a time, as runs_active_pro
 )
 curator_probe_runs = tables_curator.probe_run_tables(metadata, runs, RUN_ACTIVE)  # 0131, and runs_active_probe_key
 merge_queue, merge_events, merge_samples, merge_breakers = tables_merge.merge_tables(metadata)  # 0081-0084
-merge_checks = tables_merge.check_table(metadata)  # a run's pull request on github.com judged (0187)
-plugin_notice_keys = tables_plugin_notices.plugin_notice_tables(metadata)  # 0097
-plugin_records, plugin_record_leases = tables_plugin_records.plugin_record_tables(metadata)  # 0169
-# the org chart (0099), shared workers (0107), autonomy levels (0112 to 0114) and their stops (0116)
+merge_checks = tables_merge.check_table(metadata)  # a run's pull request on github.com judged
+plugin_notice_keys = tables_plugin_notices.plugin_notice_tables(metadata)
+plugin_records, plugin_record_leases = tables_plugin_records.plugin_record_tables(metadata)
+# the org chart, shared workers, autonomy levels (0112 to 0114) and their stops
 org_units, org_seats, autonomy_ceilings, autonomy_prefs, autonomy_stops, worker_shares = tables_org.org_tables(
     metadata, runs, secrets
 )
-credential_shares, credential_share_projects = tables_accounts.share_tables(metadata, credential_leases)  # 0105
-invites = tables_invites.invite_tables(metadata)  # the invite links (0110)
-browser_identities = tables_browser.browser_tables(metadata)  # the browser identities of projects and members (0117)
+credential_shares, credential_share_projects = tables_accounts.share_tables(metadata, credential_leases)
+invites = tables_invites.invite_tables(metadata)  # the invite links
+browser_identities = tables_browser.browser_tables(metadata)  # the browser identities of projects and members
 kg_ingests, kg_configs, kg_pending_runs, kg_builds, kg_source_files, kg_health = tables_kg.kg_tables(metadata)
 kg_review_dismissals = tables_kg.review_dismissals(metadata)
-kg_decisions, kg_decision_events = tables_kg.decision_tables(metadata)  # 0142
-kg_query_labels = tables_kg.query_labels(metadata)  # each kg_search and what the agent opened after it (0178)
-kg_eval_sets = tables_kg.eval_sets(metadata)  # each version of a project's retrieval question set (0179)
-kg_semantic = tables_kg.semantic_settings(metadata)  # whether a project's graph is searched by meaning too (0181)
-kg_vector_cache = tables_kg.vector_cache(metadata)  # the vectors a project's builds embedded, by text (0254)
-kg_named_graphs = tables_kg.named_graphs(metadata)  # the named graphs of a project, sets of its sources (0216)
-kg_settings, kg_settings_changes = tables_kg.kg_settings_tables(
-    metadata
-)  # a project's KG settings and their changes (0196)
-kg_optimize_runs = tables_kg.optimize_runs(metadata)  # each run of the KG optimize loop (0182)
-kg_init_runs = tables_kg.init_runs(metadata)  # each kg_init run of the Curator (0197)
-kg_uploads = tables_kg.uploads(metadata)  # each archive sent with `hub kg upload` (0200)
-kg_answer_jobs, kg_answers = tables_kg.answer_tables(metadata)  # the files of `hub kg answer` (0207)
-kg_entity_map_runs = tables_kg.entity_map_runs(metadata)  # each run that maps the entities to the code (0210)
-_kg_graph = tables_kg.graph_tables(metadata)  # the graph a build writes, by branch (0248)
+kg_decisions, kg_decision_events = tables_kg.decision_tables(metadata)
+kg_query_labels = tables_kg.query_labels(metadata)  # each kg_search and what the agent opened after it
+kg_eval_sets = tables_kg.eval_sets(metadata)  # each version of a project's retrieval question set
+kg_semantic = tables_kg.semantic_settings(metadata)  # whether a project's graph is searched by meaning too
+kg_vector_cache = tables_kg.vector_cache(metadata)  # the vectors a project's builds embedded, by text
+kg_named_graphs = tables_kg.named_graphs(metadata)  # the named graphs of a project, sets of its sources
+kg_settings, kg_settings_changes = tables_kg.kg_settings_tables(metadata)  # a project's KG settings and their changes
+kg_optimize_runs = tables_kg.optimize_runs(metadata)  # each run of the KG optimize loop
+kg_init_runs = tables_kg.init_runs(metadata)  # each kg_init run of the Curator
+kg_uploads = tables_kg.uploads(metadata)  # each archive sent with `hub kg upload`
+kg_answer_jobs, kg_answers = tables_kg.answer_tables(metadata)  # the files of `hub kg answer`
+kg_entity_map_runs = tables_kg.entity_map_runs(metadata)  # each run that maps the entities to the code
+_kg_graph = tables_kg.graph_tables(metadata)  # the graph a build writes, by branch
 kg_corpus_items, kg_memo_entries = _kg_graph["kg_corpus_items"], _kg_graph["kg_memo_entries"]
 kg_nodes, kg_edges, kg_text_rows = _kg_graph["kg_nodes"], _kg_graph["kg_edges"], _kg_graph["kg_text_rows"]
 kg_embeddings, kg_graph_heads = _kg_graph["kg_embeddings"], _kg_graph["kg_graph_heads"]
@@ -897,6 +886,6 @@ kg_branches, kg_branch_ops = _kg_graph["kg_branches"], _kg_graph["kg_branch_ops"
 release_schedules, release_cycles, release_runs, release_tags, release_checks = tables_release.release_tables(
     metadata, runs, RUN_ACTIVE
 )
-ops_cursors, ops_batches, ops_items = tables_ops.ops_tables(metadata)  # the queue of operations events (0240)
-cron_jobs, cron_fires, cron_offers = tables_cron.cron_tables(metadata)  # cron jobs, fires (0243), chat offers (0274)
-tables_cron.cron_columns(runs)  # the cron job whose fire queued a run (0243)
+ops_cursors, ops_batches, ops_items = tables_ops.ops_tables(metadata)  # the queue of operations events
+cron_jobs, cron_fires, cron_offers = tables_cron.cron_tables(metadata)  # cron jobs, fires, chat offers
+tables_cron.cron_columns(runs)  # the cron job whose fire queued a run

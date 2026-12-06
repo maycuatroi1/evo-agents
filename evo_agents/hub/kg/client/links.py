@@ -35,7 +35,6 @@ def _hub(hub: Hub | None) -> Hub:
 
 
 def read_review(project: str, hub: Hub | None = None) -> list[dict]:
-    """The open items of the project's review queue the edge model reads (REVIEW_RULES)."""
     hub = _hub(hub)
     items: list[dict] = []
     for rule in REVIEW_RULES:
@@ -58,8 +57,6 @@ def _text(result: dict) -> str:
 
 
 def send(project: str, proposals: list[dict], *, dry_run: bool = False, hub: Hub | None = None, client=None) -> list:
-    """Send each proposal as a ``link`` proposal of the project; what came of each: the decision's number, or the
-    hub's refusal under ``error``. ``dry_run`` reads the revision and sends nothing."""
     hub = _hub(hub)
     rev = int(hub.call("GET", f"{_base(project)}/decisions")["rev"])
     out = []

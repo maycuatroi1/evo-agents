@@ -21,7 +21,6 @@ def unique(values: list[str]) -> list[str]:
 
 
 def red_networks(networks) -> list[dict]:
-    """The networks of ``workers.networks`` (``repository.networks.judged``) its latest probe found red."""
     return [
         {key: network.get(key) for key in ("project", "name", "error", "probed_at")}
         for network in networks or ()
@@ -52,7 +51,6 @@ def worker(row) -> Worker:
 
 
 async def with_quarantines(conn: AsyncConnection, found: list[Worker]) -> list[Worker]:
-    """``found``, each live worker with its quarantine (``repository.quarantine``)."""
     held = await quarantine.quarantines(conn, [w.id for w in found if w.revoked_at is None])
     return [
         w
@@ -63,7 +61,6 @@ async def with_quarantines(conn: AsyncConnection, found: list[Worker]) -> list[W
 
 
 async def workers(conn: AsyncConnection, *where) -> list[Worker]:
-    """The workers of ``where``, each with its quarantine."""
     return await with_quarantines(conn, [worker(row) for row in await store.rows(conn, *where)])
 
 
@@ -73,9 +70,6 @@ async def one_worker(conn: AsyncConnection, worker_id: int) -> Worker:
 
 
 async def seen_by(conn: AsyncConnection, user: Principal, found: list[Worker]) -> list[Worker]:
-    """``found`` as ``user`` sees them: a worker another member shares shows only the projects of it on which ``user``
-    holds a grant, and none of what its daemon did for the night shifts of projects (``kg_sync``); a hub admin and the
-    owner see a worker whole."""
     if user.admin or all(worker.owner == user.login for worker in found):
         return found
     mine = await store.granted_names(conn, user.user_id)

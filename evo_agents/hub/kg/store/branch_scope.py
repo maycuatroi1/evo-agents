@@ -43,15 +43,11 @@ from evo_agents.kg.snapshot.delta.core import Delta
 
 @dataclass(frozen=True)
 class Reach:
-    """Main's rows within a branch's reach, and its full-text and code rows as the table keeps them, by row key: what a
-    merge compares the branch's with (``GraphStore.write_changes``)."""
-
     rows: StoreRows
     text: dict[str, tuple]
 
 
 def named_ids(ops: list[dict]) -> list[str]:
-    """The node ids ``ops`` (with or without their ``before``) read or change, sorted."""
     found: set[str] = set()
     for op in ops:
         nodes, _ = branch_ops.touched({k: v for k, v in op.items() if k != "before"})
@@ -73,8 +69,6 @@ async def _head(conn: AsyncConnection, project_id: int):
 
 
 async def _rows(conn: AsyncConnection, project_id: int, name: str, column, values) -> dict[str, tuple]:
-    """The rows of table ``name`` of main whose ``column`` is one of ``values``, by key, as
-    ``GraphStore.table_rows`` reads them."""
     table = getattr(tables, name)
     columns = read_columns(name)
     wanted = sorted(set(values))
@@ -88,7 +82,6 @@ async def _rows(conn: AsyncConnection, project_id: int, name: str, column, value
 
 
 async def _acyclic(conn: AsyncConnection, project_id: int, named: list[str], rules: Rules) -> dict[str, tuple]:
-    """The edges of main's acyclic relations whose source is one of ``named`` or reachable from one along them."""
     rels = sorted(name for name, rule in rules.relations.items() if rule.acyclic)
     if not rels or not named:
         return {}
@@ -113,7 +106,6 @@ async def _acyclic(conn: AsyncConnection, project_id: int, named: list[str], rul
 async def _keyed(
     conn: AsyncConnection, project_id: int, nodes: dict[str, tuple], ops: list[dict], rules: Rules
 ) -> dict[str, tuple]:
-    """Every node of main of a kind with keys that one of ``nodes`` has or an operation's ``node.put`` gives."""
     keyed = {kind for kind, rule in rules.kinds.items() if rule.keys}
     kinds = {row[1] for row in nodes.values()} | {op.get("kind") for op in ops if op.get("op") == "node.put"}
     wanted = sorted(keyed & kinds)
@@ -123,8 +115,6 @@ async def _keyed(
 
 
 async def reach(conn: AsyncConnection, project_id: int, ops: list[dict], rules: Rules | None = None) -> Reach | None:
-    """Main's rows within the reach of ``ops`` (the module's list), the cycles and keys of ``rules`` included when
-    given; None before main's first build."""
     head = await _head(conn, project_id)
     if head is None:
         return None
@@ -146,7 +136,6 @@ async def reach(conn: AsyncConnection, project_id: int, ops: list[dict], rules: 
 
 
 async def totals(conn: AsyncConnection, project_id: int) -> tuple[int, int]:
-    """How many nodes and edges main's graph holds."""
     counts = []
     for table in (tables.kg_nodes, tables.kg_edges):
         query = select(func.count()).where(table.c.project_id == project_id, table.c.branch_id == MAIN)
@@ -159,9 +148,6 @@ def _changed(old: dict, new: dict) -> list[str]:
 
 
 def delta(main: StoreRows, rows: StoreRows, build: int | None) -> Delta:
-    """What a branch's rows ``rows`` change of main's ``main``, both within its reach (``reach``), as the delta main's
-    snapshot of that content hash takes to become the branch's (``Snapshot.apply_changes``), naming build ``build``:
-    a read of the branch with a kg tool then costs what it changes, not a snapshot of every row."""
     old_nodes, new_nodes = {r[0]: r for r in main.nodes}, {r[0]: r for r in rows.nodes}
     old_edges, new_edges = {r[0]: r for r in main.edges}, {r[0]: r for r in rows.edges}
     node_ids = _changed(old_nodes, new_nodes)

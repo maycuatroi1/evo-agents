@@ -35,8 +35,6 @@ async def claim_rev(
     before: str | None,
     after: str,
 ) -> None:
-    """Emit ``canvas.claim`` of rev ``rev`` of a claim, which ``author`` (``writing.Author``) wrote, moving its status
-    from ``before`` (None for a new claim) to ``after``."""
     slug = await people.canvas_slug(conn, canvas_id)
     login = None if author.user_id is None else await people.login_of(conn, author.user_id)
     payload = {
@@ -58,7 +56,6 @@ async def claim_rev(
 
 
 async def baseline_approved(conn: AsyncConnection, project_id: int, payload: dict) -> None:
-    """Emit ``canvas.baseline`` of a baseline just approved (``baselines.approve`` builds ``payload``)."""
     await plugin_events.emit(conn, BASELINE, project_id, {"v": hub_events.VERSION, **payload})
 
 

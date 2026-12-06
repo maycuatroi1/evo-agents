@@ -41,13 +41,7 @@ from evo_agents.hub.server.security import WEB, Principal
 log = logging.getLogger(__name__)
 
 
-# The run of the member's session
-
-
 async def owned_local_run(conn: AsyncConnection, user: Principal, project: str, run_id: int, *, write: bool = True):
-    """(access, row) of local run ``run_id`` of ``project`` that ``user`` owns, its row locked: state, event_seq,
-    events_acked, project_id, name (the project's), plan_id, plan_revision, step_key, dispatched_by and kind. 404 for
-    any other run, as for none; 403 without the writer role (``write``) or any grant."""
     access = await project_access(conn, user, project)
     plan_service.reader(access)
     if write:
@@ -59,8 +53,6 @@ async def owned_local_run(conn: AsyncConnection, user: Principal, project: str, 
 
 
 async def writing_run(conn: AsyncConnection, access: ProjectAccess, user: Principal, run_id: int) -> int:
-    """``run_id`` when it is a local run of the project that ``user`` owns, its row locked, for a plan write that names
-    it; 404 for any other run (``plans``)."""
     row = await repository.writing_row(conn, access.project_id, run_id)
     if row is None or row.dispatched_by != user.user_id:
         raise HTTPException(404, f"project {access.name} has no local run {run_id} of yours to record the write on")
@@ -68,8 +60,6 @@ async def writing_run(conn: AsyncConnection, access: ProjectAccess, user: Princi
 
 
 async def note_progress(conn: AsyncConnection, run_id: int, plan_id: str, revision: int, step: str | None) -> None:
-    """Record on local run ``run_id`` (locked by ``writing_run``) the plan, revision and step its session just wrote.
-    The step stays when the plan is the one the run has and the write names none."""
     held = await repository.held_plan(conn, run_id)
     key = step if step is not None else (held.step_key if held.plan_id == plan_id else None)
     values = {"plan_id": plan_id, "plan_revision": revision, "step_key": key, "last_activity_at": func.now()}
@@ -77,7 +67,6 @@ async def note_progress(conn: AsyncConnection, run_id: int, plan_id: str, revisi
 
 
 async def _end(conn: AsyncConnection, run_id: int, old: str, actor: str, reason: str, decisions: str) -> None:
-    """End local run ``run_id`` (in ``old``, its row locked): its open decisions become ``decisions``."""
     await repository.end_run(conn, run_id, decisions)
     await write_state(conn, run_id, old, "ended", actor, reason)
 
@@ -104,8 +93,6 @@ def _new_run(user: Principal, access: ProjectAccess, session_id: str, title: str
 async def _register(
     conn: AsyncConnection, user: Principal, access: ProjectAccess, session_id: str, body: LocalRegister
 ):
-    """(run id, created) of the local run of ``session_id``: made now, or the member's own one updated; 409 in an
-    archived project (``project_archive``), which takes no local run either."""
     await project_archive.refuse_archived(conn, access.project_id, "it takes no local run of a session")
     title = body.title or runs.clip(f"{body.machine}: {body.cwd}", MAX_TITLE_CHARS)
     fields = {
@@ -135,7 +122,6 @@ async def _register(
 async def register(
     engine: AsyncEngine, user: Principal, project: str, session_id: str, body: LocalRegister
 ) -> tuple[Run, bool]:
-    """(the run of session ``session_id``, whether it is new): made, or the caller's own updated and running again."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         plan_service.reader(access)
@@ -148,8 +134,6 @@ async def register(
 
 
 async def _plan_of(conn: AsyncConnection, access: ProjectAccess, plan_id: str, key: str | None):
-    """(revision, step key) of the plan the session works on, as the hub holds it; 422 for a plan the caller cannot
-    read here or a step it does not have."""
     if plan_id not in await visible_plans(conn, access, None):
         raise HTTPException(422, f"project {access.name} has no plan {plan_id} you can read on the hub")
     held = await current_plan(conn, access.project_id, plan_id)
@@ -165,7 +149,6 @@ async def _plan_of(conn: AsyncConnection, access: ProjectAccess, plan_id: str, k
 
 
 async def _move_state(conn: AsyncConnection, run_id: int, row, new: str, values: dict) -> None:
-    """Run ``run_id`` (``row``) takes ``values`` and goes to state ``new``, its log saying so."""
     if new == "ended":
         await repository.set_run(conn, run_id, values)
         await _end(conn, run_id, row.state, "session", "the session ended", "cancelled")
@@ -179,7 +162,6 @@ async def _move_state(conn: AsyncConnection, run_id: int, row, new: str, values:
 
 
 async def report_state(engine: AsyncEngine, user: Principal, project: str, run_id: int, body: LocalState) -> Run:
-    """The run after the session's report of its state, plan, step and title; 409 for a run that ended."""
     async with UnitOfWork(engine) as conn:
         access, row = await owned_local_run(conn, user, project, run_id)
         if row.state == "ended":
@@ -204,19 +186,13 @@ async def post_events(
     run_id: int,
     store: Callable[[AsyncConnection, object], Awaitable],
 ):
-    """What ``store`` (``run_events.store_events`` of the batch, given the connection and the run's locked row) says
-    after it stored the session's events."""
     async with UnitOfWork(engine) as conn:
         _, row = await owned_local_run(conn, user, project, run_id)
         await repository.touch(conn, run_id)
         return await store(conn, row)
 
 
-# Decisions
-
-
 async def ask(engine: AsyncEngine, user: Principal, project: str, run_id: int, body: LocalDecisionAsk) -> Decision:
-    """The decision asked of the member; the run waits while one is open. 409 for a run that ended."""
     async with UnitOfWork(engine) as conn:
         _, row = await owned_local_run(conn, user, project, run_id)
         if row.state == "ended":
@@ -242,8 +218,6 @@ async def _decision_state(conn: AsyncConnection, run_id: int, decision_id: int, 
 async def take_decision(
     engine: AsyncEngine, streams, user: Principal, project: str, run_id: int, decision_id: int, wait_s: int
 ) -> Decision:
-    """The decision as it is now, taken by the machine once it is answered; with ``wait_s`` it waits for the answer,
-    woken by ``streams`` (``streams.RunStreams``), holding no connection meanwhile."""
     streams.start()
     deadline = time.monotonic() + wait_s
     with streams.subscribe(run_id) as wakeup:
@@ -260,8 +234,6 @@ async def take_decision(
 
 
 async def _open_decision(conn: AsyncConnection, run_id: int, decision_id: int, project: str, body: AnswerIn):
-    """Decision ``decision_id`` of run ``run_id``, locked, open and with the option ``body`` names: 404, 409 or 422
-    otherwise."""
     found = await repository.locked_decision(conn, run_id, decision_id)
     if found is None:
         raise HTTPException(404, f"local run {run_id} of project {project} has no decision {decision_id}")
@@ -281,7 +253,6 @@ async def _open_decision(conn: AsyncConnection, run_id: int, decision_id: int, p
 async def answered_on_the_spot(
     engine: AsyncEngine, user: Principal, project: str, run_id: int, decision_id: int, body: AnswerIn
 ) -> Decision:
-    """The decision after the person answered it in the session itself: the first answer wins, a later one gets 409."""
     async with UnitOfWork(engine) as conn:
         access, row = await owned_local_run(conn, user, project, run_id)
         found = await _open_decision(conn, run_id, decision_id, project, body)
@@ -312,7 +283,6 @@ async def take_inbox(
     run_id: int,
     ack: int | None,
 ) -> list:
-    """The inbox rows of the run that still wait, once the ones up to ``ack`` are delivered."""
     async with UnitOfWork(engine) as conn:
         await owned_local_run(conn, user, project, run_id)
         await repository.touch(conn, run_id)
@@ -321,12 +291,7 @@ async def take_inbox(
         return await repository.rows_of(conn, undelivered(run_id))
 
 
-# The reaper
-
-
 async def end_silent(engine: AsyncEngine, batch: int = 500, silent_for: int = runs.LOCAL_SILENT_SECONDS) -> int:
-    """End the local runs that sent nothing for ``silent_for`` seconds, at most ``batch`` of them, each in a
-    transaction of its own that skips a run another holds; their open decisions expire. How many it ended."""
     async with UnitOfWork(engine) as conn:
         due = await repository.silent_runs(conn, silent_for, batch)
     ended = 0

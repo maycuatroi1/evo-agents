@@ -32,8 +32,6 @@ from evo_agents.hub.server.security import Principal
 
 
 async def _views(conn: AsyncConnection, profile_ids: list[int], name: str | None = None) -> dict[int, list]:
-    """The accounts of the profiles, as (profile id, AgentAccount fields) by profile id, in the order of
-    ``account_rows``."""
     if not profile_ids:
         return {}
     rows = await repository.accounts_of(conn, bound_names, profile_ids, name)
@@ -55,7 +53,6 @@ async def _profile_id(conn: AsyncConnection, user: Principal, project: str, hand
 
 
 async def list_accounts(engine: AsyncEngine, user: Principal, project: str, handle: str) -> list[AgentAccount]:
-    """The live accounts of agent ``handle``, by variable and name, with their figures."""
     async with UnitOfWork(engine) as conn:
         profile_id = await _profile_id(conn, user, project, handle)
         found = await _views(conn, [profile_id])
@@ -63,8 +60,6 @@ async def list_accounts(engine: AsyncEngine, user: Principal, project: str, hand
 
 
 async def show(engine: AsyncEngine, user: Principal, project: str, handle: str, name: str) -> AgentAccount:
-    """The account ``name`` of agent ``handle`` with its figures; 404 when the agent has no live account of that
-    name."""
     async with UnitOfWork(engine) as conn:
         profile_id = await _profile_id(conn, user, project, handle)
         found = await _views(conn, [profile_id], name)
@@ -76,8 +71,6 @@ async def show(engine: AsyncEngine, user: Principal, project: str, handle: str, 
 async def list_all(
     engine: AsyncEngine, user: Principal, project: str | None, handle: str | None
 ) -> list[ListedAgentAccount]:
-    """The live accounts of the agents of every project the caller holds a grant on and reaches, by project, handle,
-    variable and name."""
     async with UnitOfWork(engine) as conn:
         rows = [
             row

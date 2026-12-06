@@ -34,7 +34,6 @@ log = logging.getLogger(__name__)
 
 
 async def owner_access(conn: AsyncConnection, owner_id: int, login: str, project: str) -> ProjectAccess | None:
-    """The access of the schedule's owner to the project, as a request of theirs would get it; None without one."""
     member = Principal(user_id=owner_id, login=login, admin=False, token_id=0, kind=MACHINE, token_hash="")
     try:
         return await project_access(conn, member, project)
@@ -48,8 +47,6 @@ def _ready(body: dict) -> bool:
 
 
 async def _next_plan(conn: AsyncConnection, access: ProjectAccess, charter: dict, duty: Duty):
-    """(plan held, its repos) of the first plan of the charter's night_plans the owner may read, with a ready step,
-    no active run, and repos a worker on duty has; the plan's dispatch lock is taken. (None, why) when there is none."""
     runtime = charter["builder"]["runtime"]
     skipped = []
     for plan_id in charter["night_plans"]:
@@ -80,8 +77,6 @@ async def _next_plan(conn: AsyncConnection, access: ProjectAccess, charter: dict
 
 
 async def _queue(conn: AsyncConnection, due, night: date, duty: Duty, plan, budget: dict) -> int:
-    """Queue the plan run of ``plan`` (held, repos) for schedule ``due`` and ``night``, placed on ``duty``, with
-    ``budget``; its id. The insert's IntegrityError goes on to the caller, whose transaction stays usable."""
     held, repos = plan
     builder = due.body["builder"]
     values = {
@@ -135,9 +130,6 @@ async def writer_access(conn: AsyncConnection, due) -> ProjectAccess | None:
 
 
 async def _outside_window(conn: AsyncConnection, due, *, quiet: bool, any_hour: bool, beside: bool) -> str:
-    """Outside the window of ``due``, the night's queued runs cancelled: the word ``gate_of`` stops on, or "" when the
-    gate may still open (``beside``, or ``any_hour`` with the Curator's changes waiting). ``quiet`` is the charter's
-    quiet hours, which hold the changes too."""
     if quiet:
         why = f"the Curator of {due.project} keeps its quiet hours"
         cancelled = await cancel_queued(conn, [due.id], why, changes_too=False)
@@ -150,19 +142,6 @@ async def _outside_window(conn: AsyncConnection, due, *, quiet: bool, any_hour: 
 
 
 async def gate_of(conn: AsyncConnection, due, *, figures_first=False, any_hour=False, beside=False, on_demand=False):
-    """(word, gate) for schedule ``due`` now, in the caller's transaction, under the schedule's row lock it takes: a
-    ``collect.Gate`` when the night shift may queue a run now, else None and the word for the job's summary. Paused,
-    the schedule's queued runs are cancelled; outside its window, those of the night alone (``shift_hours``), and with
-    ``any_hour`` (the job hub.fire_schedules) the gate is for the Curator's changes, ``inside`` false; ``beside``
-    (``build_now``) opens it though another run of the schedule is in flight. With
-    ``figures_first`` (the job curator.collect), the night's figures are counted as soon as the window is open, before
-    a run of the schedule held now ends. With ``on_demand`` (a KG optimize run asked for, ``kg_optimize``) the window
-    is not asked and nothing is cancelled.
-
-    With the charter's pacing, the window is the hours outside ``pacing.quiet_hours``, the night is the period, and
-    quiet hours hold the Curator's changes too (``quiet``) but for ``beside``; besides the caps of a night, a run goes
-    only while the period's cost is on the even-spend line (``pace``, ``curator.on_pace``) and a node of the pool on
-    duty holds no member's run (``taken``), unless ``beside`` or ``on_demand``, which a member asked for."""
     from evo_agents.hub.server.collect import Gate, ensure_figures  # it queues runs through this module
     from evo_agents.hub.server.outcomes import check_circuit  # it pauses through this module
 
@@ -214,8 +193,6 @@ async def gate_of(conn: AsyncConnection, due, *, figures_first=False, any_hour=F
 
 
 async def project_gate(conn: AsyncConnection, project_id: int):
-    """(the project's night_shift schedule, the word, the gate) for a Builder a member asks for now: ``gate_of`` at
-    any hour and beside the schedule's other runs; (None, "none", None) for a project without one."""
     due = await store.due_of_project(conn, project_id)
     if due is None:
         return None, "none", None
@@ -224,9 +201,6 @@ async def project_gate(conn: AsyncConnection, project_id: int):
 
 
 async def _fire(conn: AsyncConnection, due, *, curator_app: bool) -> str:
-    """What schedule ``due`` does now, in the caller's transaction; a word for the job's summary. A dependency failing
-    of an infra cause holds off the kinds of run that use it alone (``infra_breaker``): ``infra`` when that left
-    nothing to queue."""
     from evo_agents.hub.server.changes.service.shift import (  # it queues runs through this module
         queue_builder,
         queue_judge,
@@ -285,8 +259,6 @@ async def _fire(conn: AsyncConnection, due, *, curator_app: bool) -> str:
 
 
 async def fire_schedules(engine: AsyncEngine, *, curator_app: bool, now: datetime | None = None) -> dict:
-    """One pass of ``hub.fire_schedules`` over each night_shift schedule, in a transaction of its own, at ``now`` (the
-    database's now when None), ``curator_app`` whether this hub has the Curator's App; how many ended each outcome."""
     async with engine.begin() as conn:
         due = await store.all_due(conn, now)
     outcomes: Counter = Counter()

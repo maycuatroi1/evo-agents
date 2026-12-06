@@ -83,18 +83,15 @@ PROPOSE_RULE = (
 
 
 def code(number: int) -> str:
-    """The code of rule ``number``: R-<number>."""
     return f"R-{number}"
 
 
 def number_of(ref: str) -> int | None:
-    """The number ``ref`` names when it is a code (R-<number>); None otherwise."""
     found = CODE.fullmatch(ref)
     return int(found[1]) if found else None
 
 
 def parse_scope(text: str) -> tuple[str, str | None, str | None]:
-    """(scope, repo, path) of ``personal``, ``project``, ``repo:NAME`` or ``repo:NAME:PATH``; ValueError otherwise."""
     if text in (PERSONAL, PROJECT):
         return text, None, None
     kind, _, rest = text.partition(":")
@@ -105,19 +102,16 @@ def parse_scope(text: str) -> tuple[str, str | None, str | None]:
 
 
 def scope_text(rule: Mapping) -> str:
-    """How a rule's scope reads: ``personal``, ``project`` or ``repo:lumen-api:src/billing``."""
     if rule.get("scope") != REPO:
         return str(rule.get("scope"))
     return f"repo:{rule.get('repo')}" + (f":{rule['path']}" if rule.get("path") else "")
 
 
 def changed(before: Mapping, after: Mapping) -> list[str]:
-    """The fields of FIELDS whose value differs between two revisions, in that order."""
     return [name for name in FIELDS if before.get(name) != after.get(name)]
 
 
 def ordered(found: list, key=lambda rule: rule) -> list:
-    """``found`` in the order of a block: personal, repo, project, each by recurrences (most first), then code."""
 
     def rank(item):
         rule = key(item)
@@ -131,15 +125,11 @@ def ordered(found: list, key=lambda rule: rule) -> list:
 
 
 def line(rule: Mapping) -> str:
-    """How rule ``rule`` (its ``number``, scope and content) reads in a block: one line."""
     said = " ".join(str(rule.get("content") or "").split())
     return f"- {code(rule['number'])} ({scope_text(rule)}): {said}"
 
 
 def block(intro: str, found: list, room: int = BLOCK_BYTES) -> tuple[str, list[int], list[int]]:
-    """The block of the rules ``found``, in that order, under ``intro``, within ``room`` and BLOCK_BYTES bytes; and the
-    indexes in ``found`` of the rules it holds and of those it cut. A rule whose line does not fit is cut and the next
-    ones are tried. Empty, with every rule cut, when not even one fits."""
     head = [BLOCK_TITLE, intro]
     budget, lines, taken, cut = min(room, BLOCK_BYTES), [], [], []
     for index, rule in enumerate(found):
@@ -155,13 +145,10 @@ def block(intro: str, found: list, room: int = BLOCK_BYTES) -> tuple[str, list[i
 
 
 def words_of(text: str) -> set[str]:
-    """The words of ``text`` folded (``corrections.fold``), punctuation dropped."""
     return set(re.findall(r"[a-z0-9]+", fold(text)))
 
 
 def closeness(left: str, right: str) -> float:
-    """How close two rules' words are, 0 to 1: the larger of the cosine of their sets of words and the likeness of
-    their folded texts."""
     a, b = words_of(left), words_of(right)
     if not a or not b:
         return 0.0
@@ -169,8 +156,6 @@ def closeness(left: str, right: str) -> float:
 
 
 def matching(content: str, active: Iterable[Mapping], named: int | None = None) -> Mapping | None:
-    """The rule of ``active`` a proposal saying ``content`` says again: the one numbered ``named`` when given and
-    there, else the closest at SAME_WORDS or more, else None."""
     held = list(active)
     if named is not None:
         return next((rule for rule in held if rule.get("id") == named), None)
@@ -183,6 +168,4 @@ def matching(content: str, active: Iterable[Mapping], named: int | None = None) 
 
 
 def repeat_rate(corrections: int, repeats: int) -> float | None:
-    """SIGNAL_KEY of a day: the percent of its ``corrections`` that were ``repeats`` of an active rule; None without
-    any correction."""
     return None if corrections <= 0 else round(100.0 * repeats / corrections, 2)

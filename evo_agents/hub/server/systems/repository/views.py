@@ -23,7 +23,6 @@ async def system_id(conn: AsyncConnection, project_id: int, slug: str) -> int | 
 
 
 async def has_trace(conn: AsyncConnection, project_id: int, slug: str) -> bool:
-    """Whether the project holds a trace of a system ``slug``, which may be deleted since."""
     t = tables.system_traces
     held = select(t.c.id).where(t.c.project_id == project_id, t.c.system_slug == slug).limit(1)
     return (await conn.execute(held)).first() is not None
@@ -39,8 +38,6 @@ async def traces(
     trace_id: int | None = None,
     moved_after: datetime | None = None,
 ) -> list:
-    """The traces of system ``slug`` of the project, the newest first, at most ``limit``: older than trace ``before``,
-    only ``trace_id``, or only those whose last_at passed ``moved_after``, when given."""
     t, u = tables.system_traces, tables.users
     query = (
         select(
@@ -69,7 +66,6 @@ async def traces(
 
 
 async def spans(conn: AsyncConnection, trace_ids: list[int]) -> dict[int, list]:
-    """The spans of each trace, in the order written, each with the name of its run's ``project``."""
     s, p = tables.system_spans, tables.projects
     query = (
         select(s, p.c.name.label("project"))
@@ -84,7 +80,6 @@ async def spans(conn: AsyncConnection, trace_ids: list[int]) -> dict[int, list]:
 
 
 async def window(conn: AsyncConnection, project_id: int, slug: str, since: datetime, limit: int) -> list:
-    """The traces of system ``slug`` that started at or after ``since``, the newest first, at most ``limit``."""
     t = tables.system_traces
     query = (
         select(t.c.id, t.c.system_id, t.c.system_revision, t.c.chat_id, t.c.work_chat_id, t.c.started_at, t.c.last_at)
@@ -96,7 +91,6 @@ async def window(conn: AsyncConnection, project_id: int, slug: str, since: datet
 
 
 async def running(conn: AsyncConnection, trace_ids: list[int]) -> set[int]:
-    """Those of ``trace_ids`` with a turn still running."""
     s = tables.system_spans
     query = select(s.c.trace_id).where(
         s.c.trace_id.in_(trace_ids), s.c.name == system_context.INVOKE, s.c.status == "running"
@@ -105,8 +99,6 @@ async def running(conn: AsyncConnection, trace_ids: list[int]) -> set[int]:
 
 
 async def moved(conn: AsyncConnection, project_id: int, slug: str, since: datetime, active, limit: int) -> list:
-    """The traces of system ``slug`` that moved at or after ``since`` or are in ``active`` (a query of trace ids), the
-    newest first, at most ``limit``."""
     t = tables.system_traces
     query = (
         select(t.c.id, t.c.chat_id, t.c.work_chat_id, t.c.started_at, t.c.last_at)

@@ -16,17 +16,15 @@ VERSION_COLUMNS = ("sha256", "size", "sealed_key", "key_nonce", "key_id")
 
 
 class ProfileTooLarge(ValueError):
-    """An archive over MAX_ARCHIVE_BYTES; nothing was stored."""
+    pass
 
 
 class ProfileConflict(Exception):
-    """A save that lost: the identity was deleted, saved by someone else meanwhile, or is no longer the run's."""
+    pass
 
 
 @dataclass(frozen=True)
 class SealedProfile:
-    """One version of a profile as the hub keeps it: the blob for the bucket and its data key, sealed."""
-
     sha256: str
     size: int
     blob: bytes

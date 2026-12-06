@@ -25,7 +25,6 @@ def _problem(level: str, check: str, message: str, item: Item) -> Problem:
 
 
 def code_problems(doc: Document, template: Template) -> list[Problem]:
-    """Codes that do not match their kind's pattern, and codes the document holds twice (aliases included)."""
     found: list[Problem] = []
     seen: dict[str, Item] = {}
     for item in doc.items:
@@ -80,7 +79,6 @@ def _filled(item: Item, field: str) -> bool:
 
 
 def _field_problems(item: Item, template: Template) -> list[Problem]:
-    """The fields the template requires (its actor always) that a use case leaves empty."""
     found: list[Problem] = []
     for field in template.required:
         if _filled(item, field):
@@ -94,8 +92,6 @@ def _field_problems(item: Item, template: Template) -> list[Problem]:
 
 
 def rule_problems(doc: Document, template: Template) -> list[Problem]:
-    """Business rules outside use cases or out of step with theirs, use cases without a field the template requires,
-    and broken links."""
     found: list[Problem] = []
     kinds = {item.key: item.kind for item in doc.items if item.key}
     for index, item in enumerate(doc.items):
@@ -108,12 +104,10 @@ def rule_problems(doc: Document, template: Template) -> list[Problem]:
 
 
 def problems(doc: Document, template: Template) -> list[Problem]:
-    """Everything wrong with ``doc`` that the document alone tells, what reading it noted first."""
     return [*doc.notes, *code_problems(doc, template), *rule_problems(doc, template)]
 
 
 def blocking(found: list[Problem]) -> list[Problem]:
-    """The errors among ``found``: a version with one is not submitted."""
     return [problem for problem in found if problem.level == ERROR]
 
 

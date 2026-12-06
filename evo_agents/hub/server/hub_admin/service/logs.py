@@ -23,7 +23,6 @@ UNITS = {"s": "seconds", "m": "minutes", "h": "hours", "d": "days"}
 
 
 def duration(since: str) -> timedelta:
-    """``72h`` as a timedelta; 422 past MAX_SINCE_DAYS."""
     window = timedelta(**{UNITS[since[-1]]: int(since[:-1])})
     if window > timedelta(days=MAX_SINCE_DAYS):
         raise HTTPException(422, f"since must be at most {MAX_SINCE_DAYS}d: the hub keeps no older log files")
@@ -31,7 +30,6 @@ def duration(since: str) -> timedelta:
 
 
 def matcher(grep: str | None):
-    """The masked text of a line that holds ``grep``, any case, or None; every line, masked, without ``grep``."""
     needle = (grep or "").casefold()
 
     def keep(text: str) -> str | None:
@@ -46,8 +44,6 @@ def matcher(grep: str | None):
 
 
 async def read(engine: AsyncEngine, user, service: str, since: str, grep: str | None, limit: int) -> LogLines:
-    """The newest ``limit`` lines of ``service`` within ``since`` that hold ``grep``, with the audit row of the read;
-    503 when the hub keeps no log files."""
     window = duration(since)
     root = log_files.directory()
     if root is None:

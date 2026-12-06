@@ -40,7 +40,6 @@ def _in(column: str, values: tuple[str, ...]) -> str:
 
 
 def orchestrator_tables(metadata: MetaData) -> Table:
-    """orchestrator_threads, added to ``metadata``."""
     name = "orchestrator_threads"
     threads = Table(
         name,

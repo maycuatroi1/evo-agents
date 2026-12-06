@@ -25,7 +25,6 @@ PATH = Path(__file__).with_name("model_catalog.json")
 
 @lru_cache(maxsize=1)
 def load() -> dict:
-    """The whole file: ``source``, ``groups`` and ``providers``."""
     return json.loads(PATH.read_text(encoding="utf-8"))
 
 
@@ -34,5 +33,4 @@ def providers() -> list[dict]:
 
 
 def find(provider_id: str) -> dict | None:
-    """The entry of the provider with this id, or None."""
     return next((entry for entry in providers() if entry["id"] == provider_id), None)

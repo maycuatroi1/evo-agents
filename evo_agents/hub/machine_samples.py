@@ -29,8 +29,6 @@ FIGURES = ("cpu_pct", "load1", "pressure_pct", "memory_used_pct", "stall_pct", "
 
 
 async def record(conn: AsyncConnection, machine: str, owner_id: int, worker_id: int, health: dict | None) -> None:
-    """Add a heartbeat of worker ``worker_id``, of member ``owner_id``, on machine ``machine`` (``machines.key``), with
-    the stored ``health`` it set, to the sample of the current minute."""
     s = tables.machine_samples
     figures = machines.sample_figures(health)
     minute = func.date_trunc("minute", func.now())
@@ -53,7 +51,6 @@ async def record(conn: AsyncConnection, machine: str, owner_id: int, worker_id: 
 
 
 async def prune(engine: AsyncEngine, days: int) -> dict:
-    """Delete the samples older than ``days`` days (EVO_HUB_WORKER_SAMPLE_DAYS), on machine_samples_minute_idx."""
     s = tables.machine_samples
     async with engine.begin() as conn:
         deleted = (await conn.execute(delete(s).where(s.c.minute < func.now() - timedelta(days=days)))).rowcount

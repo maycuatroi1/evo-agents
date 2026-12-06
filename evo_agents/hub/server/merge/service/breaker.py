@@ -43,19 +43,12 @@ log = logging.getLogger(__name__)
 
 
 async def tripped(engine: AsyncEngine, project_id: int, repo: str) -> bool:
-    """Whether the breaker of ``repo`` tripped."""
     async with engine.begin() as conn:
         found = await row_of(conn, project_id, repo)
     return found is not None and found.state == rules.TRIPPED
 
 
-# Watching
-
-
 async def watch(found, *, read_target: bool = True) -> None:
-    """Trip the breaker of the repo of ``found``, a pass over it (``gate_pass.RepoPass``), when the rules say so; pause
-    what got ready while it stays tripped. ``read_target`` False reads not the target branch on GitLab again, only
-    how long the hub has seen it red."""
     project, repo = found.project, found.repo
     async with found.engine.begin() as conn:
         await breakers.armed(conn, project.id, repo)
@@ -74,8 +67,6 @@ async def watch(found, *, read_target: bool = True) -> None:
 
 
 async def red_minutes(found, breaker) -> float | None:
-    """How long the target branch has been red, as the hub saw it; None while it is not. The newest pipeline of its
-    head failing turns it red, one passing green, and any other leaves it as it was."""
     try:
         head = await found.gl.branch_head(found.path, found.target)
         pipelines = await found.gl.pipelines(found.path, head, ref=found.target) if head else []
@@ -94,7 +85,6 @@ async def red_minutes(found, breaker) -> float | None:
 
 
 async def _minutes(engine: AsyncEngine, since) -> float | None:
-    """The minutes since ``since`` by the database's clock; None when it is None."""
     if since is None:
         return None
     async with engine.begin() as conn:
@@ -102,7 +92,6 @@ async def _minutes(engine: AsyncEngine, since) -> float | None:
 
 
 async def facts_of(conn: AsyncConnection, found, since, red: float | None) -> rules.Facts:
-    """What trips the breaker of the repo of ``found``, counted since its last reset ``since`` (None: never reset)."""
     project, repo = found.project, found.repo
     in_a_row = rules.in_a_row(await breakers.merge_results(conn, project.id, repo, since))
     days = timedelta(days=rules.RATE_DAYS)
@@ -125,8 +114,6 @@ async def facts_of(conn: AsyncConnection, found, since, red: float | None) -> ru
 
 
 async def failures(conn: AsyncConnection, project_id: int, repo: str, since) -> tuple[tuple[str, str], ...]:
-    """(cause, why) of each line of the repo's ledger since ``since`` that trips the breaker by itself: a check that
-    failed or has no result, a rollback, a revert GitLab would not make, a revert's merge request blocked."""
     found: list[tuple[str, str]] = []
     for row in await breakers.failure_lines(conn, project_id, repo, since):
         item = rules.failure_of(
@@ -137,12 +124,7 @@ async def failures(conn: AsyncConnection, project_id: int, repo: str, since) -> 
     return tuple(found)
 
 
-# Tripping
-
-
 async def pause(conn: AsyncConnection, project_id: int, repo: str, reason: str | None) -> list[int]:
-    """Each merge request of ``repo`` ready or in its turn, a revert aside, waits for an admin to reset the breaker
-    (``paused``), with a line of its ledger; their iids."""
     why = merge_gate.reason_line(f"the breaker of {repo} tripped: it waits for an admin to reset it ({reason})")
     paused = []
     for row in await breakers.pausable(conn, project_id, repo):
@@ -153,8 +135,6 @@ async def pause(conn: AsyncConnection, project_id: int, repo: str, reason: str |
 
 
 async def trip(found, causes: list[tuple[str, str]]) -> None:
-    """Trip the breaker of the repo of ``found`` for ``causes`` (``rules.causes``): its row, the merge requests it
-    pauses, a notice to each admin of the project, the audit."""
     project, repo = found.project, found.repo
     cause, reason = causes[0][0], rules.reason_of(causes)
     named = list(dict.fromkeys(item[0] for item in causes))
@@ -178,7 +158,6 @@ async def trip(found, causes: list[tuple[str, str]]) -> None:
 
 
 async def tell(conn: AsyncConnection, found, cause: str, named: list[str], reason: str, paused: list[int]) -> None:
-    """The notice merge_paused, in the Inbox of each admin of the project and on the channels they linked."""
     from evo_agents.hub.server.notifications.service.notifier import NOTIFIER  # it reaches the plugins' channels
 
     project, repo = found.project, found.repo
@@ -205,11 +184,7 @@ async def tell(conn: AsyncConnection, found, cause: str, named: list[str], reaso
         )
 
 
-# An admin's reset
-
-
 async def resume(conn: AsyncConnection, user, access, repo: str) -> list[int]:
-    """An admin of the project resets the breaker of ``repo``; the iids of the merge requests ready again."""
     admin_only(user, access)
     breaker = await row_of(conn, access.project_id, repo, lock=True)
     if breaker is None or breaker.state != rules.TRIPPED:

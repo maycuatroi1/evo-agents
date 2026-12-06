@@ -53,12 +53,7 @@ log = logging.getLogger(__name__)
 Count = Callable[..., Awaitable[dict]]  # the read of the graph: (engine, row, blobs, data_dir, before) -> dict
 
 
-# The job
-
-
 async def _queue_agent(conn: AsyncConnection, ctx, who: tuple[int, str], body: dict, since_map: bool) -> int | None:
-    """Queue the review run of ``ctx`` (lens kg_entity_map) as ``who`` and write its prompt, which tells the run's caps,
-    into ``body["prompt"]`` (``since_map``: a run posted a map before); its id, or None with why in ``body["notes"]``."""
     from evo_agents.hub.server.runs.service.state import notify_queued, write_event
 
     title = f"KG entity map of {ctx.project}"
@@ -98,7 +93,6 @@ class MapFailed(Exception):
 
 
 async def _queued(engine: AsyncEngine, ctx, blobs, data_dir, now: datetime, count: Count) -> str:
-    """A run not yet given to an agent: read what its sink reads, write the prompt, queue the review run."""
     async with UnitOfWork(engine) as conn:
         latest = await repo.latest_build(conn, ctx.project_id)
         who = await asker_of(conn, ctx)
@@ -158,8 +152,6 @@ async def _fail(engine: AsyncEngine, ctx, error: str) -> None:
 
 
 async def advance(engine: AsyncEngine, *, count: Count, blobs=None, data_dir=None, now: datetime | None = None) -> dict:
-    """Move each entity map run in flight one phase on, each on its own; how many did what. ``count`` reads the graph
-    (``kg_entity_map_run.count_readable``)."""
     async with UnitOfWork(engine) as conn:
         moment = now or await repo.now(conn)
         rows = await repo.active_contexts(conn)
@@ -181,12 +173,7 @@ async def advance(engine: AsyncEngine, *, count: Count, blobs=None, data_dir=Non
     return dict(sorted(outcomes.items()))
 
 
-# Starting and listing
-
-
 async def start(conn: AsyncConnection, user: Principal, project: str) -> tuple[EntityMapRun, bool]:
-    """Start an entity map run of ``project`` for ``user`` (a writer): (the run, True), or (the run in flight, False).
-    HTTPException 409 when the latest build is not of strategy entity-graph-agent."""
     access = await project_access(conn, user, project)
     writer(access, "asking for an entity map run of")
     found = await kg_entity_map_db.STORE.active_of(conn, access.project_id)
@@ -229,24 +216,16 @@ async def listing(conn: AsyncConnection, user: Principal, project: str, limit: i
 
 
 async def start_run(engine: AsyncEngine, user: Principal, project: str) -> tuple[EntityMapRun, bool]:
-    """``start`` in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await start(conn, user, project)
 
 
 async def list_runs(engine: AsyncEngine, user: Principal, project: str, limit: int = MAX_LISTED) -> EntityMapRuns:
-    """``listing`` in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await listing(conn, user, project, limit)
 
 
-# What the agent reads before it maps
-
-
 async def read_graph(state, user: Principal, project: str, read) -> dict:
-    """``read(store, clearance, before)`` on the project's latest graph as ``user`` reads it through the agents' sink
-    (a KG run's token reads through it whatever it asks), ``before`` the snapshot of the last run that posted a map;
-    ``state`` is the app's."""
     async with UnitOfWork(state.engine) as conn:
         access = await project_access(conn, user, project)
         member(access)

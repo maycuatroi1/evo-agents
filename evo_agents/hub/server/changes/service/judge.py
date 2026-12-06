@@ -34,10 +34,6 @@ log = logging.getLogger(__name__)
 
 
 async def held_judge(conn: AsyncConnection, user: Principal, run_id: int, key: str | None):
-    """(run row, change row) of the judge run ``run_id`` the worker of ``user`` holds, whose change waits for its
-    verdict, asked with the key the run's claim handed its daemon; 404 for any other run, 409 for a change that waits
-    for no verdict of it, 403 without the key. The change of a run judging one repo of a change in several is as that
-    repo has it (``change_repos.in_focus``)."""
     worker_id = (await worker_of(conn, user))[0]
     row = await store.locked_run(conn, run_id)
     if row is None or row.worker_id != worker_id or row.state not in runs.HELD_STATES:
@@ -58,9 +54,6 @@ async def held_judge(conn: AsyncConnection, user: Principal, run_id: int, key: s
 
 
 async def _judged_by(conn: AsyncConnection, user: Principal, run_id: int) -> Change | None:
-    """The change judge run ``run_id``, held by the worker of ``user``, already judged, for a verdict ``held_judge``
-    refuses with 409: the post that recorded it answered after the worker stopped waiting, and the worker's retry gets
-    that verdict again instead of a 409 that fails the run. None for any other run or change."""
     worker_id = (await worker_of(conn, user))[0]
     row = await store.run_row(conn, run_id)
     if row is None or row.worker_id != worker_id or row.state not in runs.HELD_STATES or row.kind != "judge":
@@ -74,8 +67,6 @@ async def _judged_by(conn: AsyncConnection, user: Principal, run_id: int) -> Cha
 
 
 async def _plan_verify(conn: AsyncConnection, row, change) -> list[str]:
-    """The verify commands of the plan revision judge run ``row`` judges: of the steps of the repo it judges alone, for
-    a change in several repos."""
     body = await store.revision_body(conn, row.project_id, row.plan_id, row.plan_revision)
     if getattr(change, "repo_row_id", None) is not None:
         body = change_repos.repo_body(body, change.repo)
@@ -83,7 +74,6 @@ async def _plan_verify(conn: AsyncConnection, row, change) -> list[str]:
 
 
 async def judge_inputs(engine: AsyncEngine, user: Principal, run_id: int, key: str | None) -> JudgeInputs:
-    """What the judge run ``run_id`` the worker of ``user`` holds reads, with the run's own key ``key``."""
     async with engine.begin() as conn:
         row, change = await held_judge(conn, user, run_id, key)
         charter = await charter_of(conn, row.project_id)
@@ -119,8 +109,6 @@ async def judge_inputs(engine: AsyncEngine, user: Principal, run_id: int, key: s
 
 
 async def _held_or_judged(conn: AsyncConnection, user: Principal, run_id: int, key: str | None):
-    """(run row, change row) as ``held_judge`` has them, or the change, a ``Change``, when its 409 is for a verdict
-    this judge run already gave: the worker sent it again."""
     try:
         return await held_judge(conn, user, run_id, key)
     except HTTPException as exc:
@@ -131,8 +119,6 @@ async def _held_or_judged(conn: AsyncConnection, user: Principal, run_id: int, k
 
 
 def _verdict_of(run_id: int, body: VerdictIn, change, expected: list[str], hidden_count: int) -> tuple:
-    """(passed, the verdict, its signs) of ``body`` for ``change``, as ``judge.final_verdict`` and the security pass
-    say."""
     signs = [sign.model_dump() for sign in body.signs]
     head = change.head_sha or body.head_sha  # GitLab: the tip the Judge read is the one judged
     verify = [item.model_dump(exclude_none=True) for item in body.verify]
@@ -181,8 +167,6 @@ def _verdict_of(run_id: int, body: VerdictIn, change, expected: list[str], hidde
 
 
 async def record_verdict(state, user: Principal, run_id: int, body: VerdictIn, key: str | None) -> Change:
-    """The verdict ``body`` of judge run ``run_id``, with the app's ``state``: the graph read for its tier is read
-    before the transaction that locks the run and its change."""
     facts = None
     if body.paths and not body.signs:
         async with state.engine.begin() as conn:

@@ -61,10 +61,6 @@ async def end_held(
     pinned_here: bool,
     reason: str,
 ) -> str:
-    """End a held run whose worker will not extend its lease again, as the reaper, in the caller's transaction:
-    cancelled when its cancel was asked for, failed when it is pinned to that worker (``pinned_here``) or on its last
-    attempt, and otherwise lost with the next attempt queued, which the worker that lost the run claims only once it
-    is steady (``evo_agents.hub.server.runs.service.views.steady``). Returns the state it ended in."""
     if cancel:
         await move_run(conn, run_id, state, "cancelled", "reaper", reason=reason)
         return "cancelled"
@@ -85,12 +81,6 @@ TWICE = "it lost the run before too, and the next attempt could go to no other m
 
 
 async def _stays(conn: AsyncConnection, run_id: int) -> str | None:
-    """Where the next attempt of held run ``run_id``, about to be lost, goes when it is pinned to the worker that holds
-    the run (a chat session's turn): None when it is not pinned there, ``move`` when another ready node of its agent's
-    pool can take it (its session goes along: ``chats.service.runs._pooled``), ``twice`` when it cannot and the worker
-    lost the attempt before too (no dispatch loses three attempts on one worker in a row), and ``wait`` otherwise: it
-    waits there, for the quarantine to end when the worker is in one (``workers.repository.quarantine``). An attempt
-    not pinned goes to any worker but this one once this one lost two in a row (``claim_rules``, lost_twice_here)."""
     r = tables.runs
     query = select(r.c.worker_id, r.c.pinned_worker_id, r.c.profile_id, r.c.parent_run_id).where(r.c.id == run_id)
     row = (await conn.execute(query)).one_or_none()
@@ -104,7 +94,6 @@ async def _stays(conn: AsyncConnection, run_id: int) -> str | None:
 
 
 async def _other_node(conn: AsyncConnection, profile_id: int | None, worker_id: int) -> bool:
-    """Whether worker ``worker_id`` is a node of the pool of agent ``profile_id`` with another node ready now."""
     if profile_id is None:
         return False
     from evo_agents.hub.server.agents.repository import placement as homes  # they read the run modules: imported
@@ -117,8 +106,6 @@ async def _other_node(conn: AsyncConnection, profile_id: int | None, worker_id: 
 
 
 async def _move_off(conn: AsyncConnection, next_id: int, stays: str | None) -> None:
-    """Unpin the next attempt ``next_id`` from the worker that lost the run before it when it is in quarantine or lost
-    the attempt before too, and another node of the pool can take it (``_stays``)."""
     if stays != "move":
         return
     r = tables.runs
@@ -129,11 +116,6 @@ async def _move_off(conn: AsyncConnection, next_id: int, stays: str | None) -> N
 
 
 async def release_runs(conn: AsyncConnection, worker_id: int, reason: str) -> int:
-    """What the reaper does to the runs of a worker that will never extend a lease again, in the caller's
-    transaction: each run it holds is cancelled when its cancel was asked for, fails when it is pinned to this worker
-    or on its last attempt, and is otherwise lost, with the next attempt queued for the same step. Queued runs pinned
-    to the worker fail, since no other worker may claim them, and runs parked on it are cancelled, since no other
-    worker has their session. Returns how many runs were moved."""
     r = tables.runs
     moved = 0
     held = (
@@ -182,10 +164,6 @@ async def release_runs(conn: AsyncConnection, worker_id: int, reason: str) -> in
 
 
 async def end_timed_out(engine: AsyncEngine, batch: int, ended: Counter) -> None:
-    """Fail every held run whose agent time is past its timeout, or cancel it when its cancel was asked for, each in a
-    transaction of its own; count them in ``ended``. The heartbeats of its worker keep none of them: they extend its
-    lease, never its timeout, and the next heartbeat's answer stops its agent and its verify. A run whose move raises is
-    logged and left for the next pass, so one such run never keeps the others, or the rest of the pass, from ending."""
     r = tables.runs
     late_held = (r.c.state.in_(runs.HELD_STATES), r.c.kind != "local", past_timeout())
     async with engine.begin() as conn:
@@ -198,7 +176,6 @@ async def end_timed_out(engine: AsyncEngine, batch: int, ended: Counter) -> None
 
 
 async def _end_late(engine: AsyncEngine, run_id: int, late_held: tuple, ended: Counter) -> None:
-    """End run ``run_id`` as ``end_timed_out`` says, when it is still held and past its timeout."""
     r = tables.runs
     async with engine.begin() as conn:
         lock = (
@@ -226,10 +203,6 @@ async def _end_late(engine: AsyncEngine, run_id: int, late_held: tuple, ended: C
 
 
 async def park_waiting(engine: AsyncEngine, batch: int, wait: timedelta, ended: Counter) -> None:
-    """Park every run that has waited ``wait`` for its owner's answer, or whose open decisions are all waits for a
-    time or an event of the hub none of which wakes within ``wait`` (nobody answers those, so it parks at once), or
-    whose node is full while a queued run waits for a slot of it (``_slot_wanted``: it gives its slot up at once), or
-    cancel it when its cancel was asked for, each in a transaction of its own; count them in ``ended``."""
     r, d = tables.runs, tables.decisions
     open_of_run = (d.c.run_id == r.c.id, d.c.state == "open")
     is_wait = d.c.category == runs.WAIT_DECISION_CATEGORY
@@ -270,9 +243,6 @@ async def park_waiting(engine: AsyncEngine, batch: int, wait: timedelta, ended: 
 
 
 def _slot_wanted():
-    """Whether a run of tables.runs, waiting, holds a slot a queued run waits for: a run is queued pinned to its node
-    (a chat run of a pool whose nodes were all busy, ``chats.service.runs._pool_worker``), and the node holds as many runs as it
-    has slots."""
     r, w = tables.runs, tables.workers
     queued, held = tables.runs.alias("queued"), tables.runs.alias("held")
     pinned = exists().where(queued.c.state == "queued", queued.c.pinned_worker_id == r.c.worker_id)
@@ -282,9 +252,6 @@ def _slot_wanted():
 
 
 async def expire_parked(engine: AsyncEngine, batch: int, parked_for: timedelta, ended: Counter) -> None:
-    """Cancel every run parked for ``parked_for``, its open decisions expired, each in a transaction of its own;
-    count them in ``ended``. A run with an open wait whose time has not come stays: the wait wakes it
-    (``run_waits``)."""
     r, d = tables.runs, tables.decisions
     waits = exists().where(
         d.c.run_id == r.c.id,
@@ -316,7 +283,6 @@ async def expire_parked(engine: AsyncEngine, batch: int, parked_for: timedelta, 
 
 
 def _hours(span: timedelta) -> str:
-    """``span`` in words: whole hours up to two days, then whole days, else seconds."""
     seconds = int(span.total_seconds())
     if seconds % 60 == 0 and seconds < 3600:
         return f"{seconds // 60} minute{'s' if seconds != 60 else ''}"
@@ -328,9 +294,6 @@ def _hours(span: timedelta) -> str:
 
 
 async def expire_seats(engine: AsyncEngine, sealer, github_app) -> dict:
-    """The job hub.expire_seats (``orgs.service.expiry.expire_seats``): the org seats past their end date ended, and the leases
-    of the people whose primary seat ended taken back, and the leads of an intern's unit told of a decision of the
-    intern's runs open 24 hours (``principals.escalate``). The hub's worker reaches it through this module."""
     from evo_agents.hub.server import principals
     from evo_agents.hub.server.orgs.service import expiry as org_expiry
 
@@ -338,20 +301,12 @@ async def expire_seats(engine: AsyncEngine, sealer, github_app) -> dict:
 
 
 async def reap_pool_nodes(engine: AsyncEngine, sealer, github_app) -> dict:
-    """The job hub.reap_pool_nodes (``worker_reaper.reap_pool_nodes``): each pool node offline longer than its pool's
-    ``reap_after_days`` revoked, as its owner's revoke would. The hub's worker reaches it through this module."""
     from evo_agents.hub.server.workers.service import reaper as worker_reaper
 
     return await worker_reaper.reap_pool_nodes(engine, sealer, github_app)
 
 
 async def open_threads(engine: AsyncEngine, github_app: GitHubApp | None) -> None:
-    """The part of the reaper's pass that opens threads: the triage thread of a run that says nothing while its worker
-    heartbeats (``triage.service.threads.open_stale``), the thread of a trace of an agent system that wrote no span for its idle limit
-    (``orchestrator.open_idle``), the close of a failed or stale thread whose agent's later run in the trace ended done
-    (``orchestrator.close_recovered``), and the draft pull requests of run branches whose work went in elsewhere or that an
-    ended trace left (``draft_pulls.settle_pass``, with ``github_app``), the Orchestrator asked of those it cannot
-    settle."""
     from evo_agents.hub.server.triage.service import threads as triage  # it reads runs through this module
 
     await triage.open_stale(engine)
@@ -364,8 +319,6 @@ async def open_threads(engine: AsyncEngine, github_app: GitHubApp | None) -> Non
 
 
 async def end_lease_expired(engine: AsyncEngine, batch: int, ended: Counter) -> Sequence[int]:
-    """End every held run whose lease ran out as ``end_held`` says, each in a transaction of its own; count them in
-    ``ended``. Returns the runs found lapsed, a run a heartbeat extended since or another pass took included."""
     r, w = tables.runs, tables.workers
     lapsed = (r.c.state.in_(runs.HELD_STATES), r.c.kind != "local", r.c.lease_expires_at < func.now())
     async with engine.begin() as conn:
@@ -413,30 +366,6 @@ async def recover_runs(
     sealer: Sealer | None = None,
     github_app: GitHubApp | None = None,
 ) -> dict:
-    """One pass of the reaper: every held run past its timeout ends as ``end_timed_out`` says, then every held run
-    whose lease ran out ends as ``end_held`` says, the waits whose time or event came wake their runs
-    (``run_waits.wake_waits``, after ``workflow_waits.poll`` and ``poll_pulls`` read at GitHub the workflow runs
-    and pull requests they name with ``github_app``), the waits for a network wake or hand their run over
-    (``run_waits.wake_network_waits``), a run that waited ``decision_wait`` for an answer, or waits only for a time or an
-    event of the hub, is parked, a wait whose asked run ended and left it open is answered
-    (``wait_cycles.answer_ended``), each cycle of runs that wait on each other is broken at the run below
-    (``wait_cycles.break_cycles``), a decision nobody answered is answered by the project's autopilot
-    (``autopilot.autopilot_pass``) or reminded to its person and the project's backup answerers
-    (``reminders.remind_pass``), and one parked for
-    ``parked_for`` cancelled, each in a transaction of its own, a question run queued for
-    ``question_runs.QUEUE_SECONDS`` fails (no_worker), a run running or verifying with no event for
-    ``triage.models.threads.STALE_MINUTES`` while its worker heartbeats opens its triage thread (``triage.service.threads.open_stale``), a trace of an
-    agent system idle past its limit opens a thread to its Orchestrator (``orchestrator.open_idle``), a failed or stale
-    thread whose agent's later run in the trace ended done closes (``orchestrator.close_recovered``), the draft pull
-    requests of chat and task runs are settled (``draft_pulls.settle_pass``, with ``github_app``), a queued run
-    dispatched with browser that no worker can take has the hub ask its owner's nearest worker that lacks only Chromium
-    to install it (``browser_install.ask_for_queued``), a project never seeded gets its ``orchestrator`` system when it
-    has none (``system_seed.seed_pass``), the operations events of each project with ops on are gathered by cause
-    (``ops_queue.ops_pass``), a stuck run tells its dispatcher, one queued a week that no worker can take is
-    cancelled, and an idle plan of a project with ops off tells its writer (``runs.service.stuck.sweep``), and a queued
-    run pinned to a revoked worker fails. Last, the GitHub tokens of the leases given back, by these runs or earlier, are revoked at GitHub with
-    ``github_app`` (``credentials.revoke_tokens``; nothing without the App or ``sealer``). Returns how many runs
-    ended in each state, and how many were parked."""
     r, w = tables.runs, tables.workers
     ended: Counter[str] = Counter()
     await end_timed_out(engine, batch, ended)
@@ -511,11 +440,6 @@ async def recover_runs(
 
 
 async def prune_run_events(engine: AsyncEngine, days: int, store=None) -> dict:
-    """Delete the events of runs that ended more than ``days`` days ago, once their tool figures are written from them
-    (``tool_stats.record``, for a run that ended before the hub wrote them at the end), and the outputs of source tool
-    of those runs that nothing carries, with the blobs no output names any longer (``output_prune``, whose objects go
-    from ``store`` now when it is given), and the files of the messages to those runs (``attachment_prune``); and drop
-    the sealed values of the GitHub tokens leased to runs that are past their end (``credentials.drop_expired``)."""
     from evo_agents.hub import attachment_prune, output_prune
     from evo_agents.hub.server import lease_ending
     from evo_agents.hub.server.runs.service import tool_stats

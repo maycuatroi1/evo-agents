@@ -77,7 +77,6 @@ class WorkSummary(BaseModel):
 
 
 def _segments(run, now: datetime) -> list[TimelineSegment]:
-    """The segments of run row ``run`` (see the module's docstring), ``now`` the database's time."""
     end = run.finished_at
     began = run.started_at or run.leased_at
     found: list[tuple[str, datetime, datetime | None]] = [("queued", run.queued_at, began or end)]
@@ -101,7 +100,6 @@ def _segments(run, now: datetime) -> list[TimelineSegment]:
 
 
 async def timeline(conn: AsyncConnection, trace_id: int, spans: list) -> TraceTimeline:
-    """The timeline of trace ``trace_id`` whose spans (``SpanOut``) are ``spans``."""
     lanes = [span for span in spans if span.name == system_context.INVOKE and span.run_id is not None]
     r = tables.runs
     found = {}
@@ -160,8 +158,6 @@ async def _marks(conn: AsyncConnection, trace_id: int) -> list[TimelineMark]:
 
 
 async def summary(conn: AsyncConnection, rows: list, hours: int, since: datetime, withheld: int) -> WorkSummary:
-    """The numbers of the work of the traces ``rows`` (each with id, started_at and last_at), which the caller reads
-    of those that moved since ``since`` or have a run active, ``withheld`` the others."""
     ids = [row.id for row in rows]
     briefs = await work_status.briefs(conn, ids)
     used = await system_trace_stats.tree_usage(conn, ids) if ids else {}
@@ -186,7 +182,6 @@ async def summary(conn: AsyncConnection, rows: list, hours: int, since: datetime
 
 
 def active_traces():
-    """The traces with a run still active (``runs.ACTIVE_STATES``), as a subquery of their ids."""
     s, r = tables.system_spans, tables.runs
     return (
         select(s.c.trace_id)

@@ -37,13 +37,10 @@ def _members_query(chat_id: int):
 
 
 async def member_rows(conn: AsyncConnection, chat_id: int) -> list:
-    """The members of chat ``chat_id`` now, in the order they were added: rows (user_id, profile_id, login,
-    github_id, added_by, added_at)."""
     return list((await conn.execute(_members_query(chat_id))).all())
 
 
 async def chat_state(conn: AsyncConnection, chat_id: int, member_id: int) -> tuple[int, str | None, int]:
-    """(the chat's last event seq, its image's sha256, how far member ``member_id`` read)."""
     c, m = tables.chats, tables.chat_members
     seq, image = (await conn.execute(select(c.c.event_seq, c.c.image_sha256).where(c.c.id == chat_id))).one()
     read = (await conn.execute(select(m.c.last_read_seq).where(m.c.id == member_id))).scalar_one()
@@ -51,7 +48,6 @@ async def chat_state(conn: AsyncConnection, chat_id: int, member_id: int) -> tup
 
 
 async def bridges_of(conn: AsyncConnection, chat_id: int) -> list[ChatBridge]:
-    """The linked bridges of chat ``chat_id``, oldest first."""
     b, u = tables.chat_bridges, tables.users
     query = (
         select(b.c.id, b.c.kind, b.c.external_id, u.c.login, b.c.linked_at, b.c.paused_at, b.c.state)
@@ -74,13 +70,11 @@ async def bridges_of(conn: AsyncConnection, chat_id: int) -> list[ChatBridge]:
 
 
 def bot_turns_of(state) -> int | None:
-    """The bound on the turns of bots a bridge's ``state`` keeps (``chats.models.bridges.BOT_TURNS_KEY``), or None."""
     found = (state or {}).get(BOT_TURNS_KEY)
     return found if isinstance(found, int) and not isinstance(found, bool) and 0 <= found <= MAX_BOT_TURNS else None
 
 
 async def person_avatars(conn: AsyncConnection, logins) -> dict[str, str | None]:
-    """The GitHub avatar of each person ``logins`` names, by login lowered; a login of nobody is left out."""
     wanted = sorted({login.lower() for login in logins})
     if not wanted:
         return {}
@@ -179,14 +173,12 @@ async def reply_counts(conn: AsyncConnection, ids: list[int]) -> dict[int, int]:
 
 
 async def card_traces(conn: AsyncConnection, ids: list[int]) -> dict[int, int]:
-    """The trace of the work card each message of ``ids`` that carries one carries (``work_cards``), by message id."""
     t = tables.system_traces
     query = select(t.c.card_message_id, t.c.id).where(one_of(t.c.card_message_id, ids))
     return {message: trace for message, trace in await conn.execute(query)}
 
 
 async def forwarders(conn: AsyncConnection, rows) -> dict[int, str]:
-    """The handle of the agent whose run posted each message of ``rows`` an other agent wrote (a forward), by id."""
     runs = {row.id: row.run_id for row in rows if row.run_id is not None and row.author_profile_id is not None}
     if not runs:
         return {}
@@ -204,7 +196,6 @@ async def forwarders(conn: AsyncConnection, rows) -> dict[int, str]:
 
 
 async def message_rows(conn: AsyncConnection, chat_id: int, ids: list[int]) -> list:
-    """The rows (``message_select``) of the messages ``ids`` of chat ``chat_id``, oldest first."""
     if not ids:
         return []
     cm = tables.chat_messages
@@ -213,7 +204,6 @@ async def message_rows(conn: AsyncConnection, chat_id: int, ids: list[int]) -> l
 
 
 async def member_names(conn: AsyncConnection, chat_ids: list[int]) -> dict[int, tuple[list[str], list[str]]]:
-    """(people's logins, agents' handles) of each chat of ``chat_ids``, in the order they were added."""
     if not chat_ids:
         return {}
     m, u, ap = tables.chat_members, tables.users, tables.agent_profiles

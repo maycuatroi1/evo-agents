@@ -10,8 +10,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def agent_types_of(conn: AsyncConnection, profile_id: int) -> list:
-    """The agent types the projects enabled profile ``profile_id`` for, while the type is on and its plugin enabled and
-    on in the project: rows (manifest, agent_type, run_as, run_as_login)."""
     t, u = tables.project_agent_types, tables.users
     query = (
         enabled_query()
@@ -24,7 +22,6 @@ async def agent_types_of(conn: AsyncConnection, profile_id: int) -> list:
 
 
 async def run_origin(conn: AsyncConnection, run_id: int):
-    """Run ``run_id``'s kind and dispatcher, with the author and run of the message that started it, or None."""
     r, m = tables.runs, tables.chat_messages
     query = (
         select(r.c.kind, r.c.dispatched_by, m.c.author_user_id, m.c.run_id)

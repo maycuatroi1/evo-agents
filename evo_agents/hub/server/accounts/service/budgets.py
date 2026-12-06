@@ -19,8 +19,6 @@ from evo_agents.hub.server.accounts.repository import budgets as repository
 
 
 async def budget_windows(conn: AsyncConnection, secret_ids, now: datetime | None = None) -> dict[int, dict]:
-    """The ``seven_day`` window of each account of ``secret_ids`` (ids, or a select of them) that has a weekly budget,
-    by secret id."""
     rows = await repository.budgeted(conn, secret_ids)
     now = now or datetime.now(UTC)
     found = {}
@@ -33,7 +31,6 @@ async def budget_windows(conn: AsyncConnection, secret_ids, now: datetime | None
 
 
 def with_budgets(usages: dict[int, Any], windows: dict[int, dict]) -> dict[int, Any]:
-    """``usages`` (accounts.last_usage by secret id) with the budget window of each account that has one."""
     merged = dict(usages)
     for secret_id, window in windows.items():
         merged[secret_id] = with_budget(usages.get(secret_id), window)

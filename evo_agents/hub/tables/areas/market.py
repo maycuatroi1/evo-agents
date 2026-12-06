@@ -44,7 +44,6 @@ def _user(table: str, column: str) -> ForeignKeyConstraint:
 
 
 def market_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
-    """market_sources, plugin_publishers and market_install_requests (0154), added to ``metadata``."""
     sources = Table(
         "market_sources",
         metadata,

@@ -22,13 +22,11 @@ from evo_agents.hub.server.security import Principal
 
 
 def _served_kind(kind: str) -> None:
-    """404 unless a core plugin of this hub contributes channels of ``kind``: the hub's own (web, push) take no link."""
     if not any(item["name"] == kind for _, item in core_registry().contributions("channels")):
         raise HTTPException(404, f"no core plugin of this hub serves channels of kind {kind}")
 
 
 def _link_config(body: ChannelLink) -> tuple[dict, tuple[str, ...]]:
-    """The config and the unique keys of ``body`` as a link stores them; 422 for what a link may not hold."""
     try:
         config = member_channels.json_object(body.config, "a channel's config")
     except ValueError as exc:
@@ -45,7 +43,6 @@ def _link_config(body: ChannelLink) -> tuple[dict, tuple[str, ...]]:
 
 
 async def link(engine, user: Principal, login: str, kind: str, body: ChannelLink) -> ChannelLinked:
-    """Link the channel of ``kind`` of member ``login`` with ``body``'s config, as hub admin ``user``."""
     _served_kind(kind)
     config, unique = _link_config(body)
     async with engine.begin() as conn:
@@ -62,7 +59,6 @@ async def link(engine, user: Principal, login: str, kind: str, body: ChannelLink
 
 
 async def unlink(engine, user: Principal, login: str, kind: str) -> ChannelUnlinked:
-    """Unlink the channel of ``kind`` of member ``login``, as hub admin ``user``."""
     _served_kind(kind)
     async with engine.begin() as conn:
         found = await member_channels.user_named(conn, login)

@@ -224,7 +224,6 @@ class TasksItemEdit(StrictModel):
     unlink: list[int] = Field(default_factory=list, max_length=MAX_LINKS, description="ids of links to drop")
 
     def values(self) -> dict:
-        """The fields set, with the null of a field that clears; a null elsewhere sets nothing."""
         clearable = {"due_on", "sprint", "parent"}
         fields = ("title", "description_md", "outcome_md", "type", "status", "priority", "due_on", "sprint", "parent")
         given = self.model_fields_set

@@ -41,7 +41,6 @@ col = sa.column
 
 
 def _proposal_check(kinds, *outcome) -> None:
-    """The check of builder_proposals as 0043 wrote it, its kind one of ``kinds``, with ``outcome``'s terms."""
     state = col("state")
     op.drop_constraint(PROPOSAL_CHECK, "builder_proposals", type_="check")
     op.create_check_constraint(

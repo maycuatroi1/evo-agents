@@ -109,14 +109,9 @@ class Opportunities(Ledger):
 
 
 class OpportunityCommand:
-    """The noun and the gateway of every opportunity command (mixed in first)."""
-
     noun: ClassVar[str] = "opportunity"
     a_noun: ClassVar[str] = "an opportunity"
     ledger: ClassVar[type[Ledger]] = Opportunities
-
-
-# Reading
 
 
 class OpportunityList(OpportunityCommand, ListItems):
@@ -178,9 +173,6 @@ class OpportunityShow(OpportunityCommand, ShowItem):
             f"Answers: {answers}" + (f" (and {hidden} of projects you hold no grant on)" if hidden else ""),
             *self.evidence_line(item),
         ]
-
-
-# Writing
 
 
 class OpportunitySet(OpportunityCommand, SetItem):
@@ -262,9 +254,6 @@ class OpportunityClose(OpportunityCommand, CloseItem):
         PROJECT,
     )
     output = returns_object(*OPPORTUNITY_KEYS, "changed", schema="ProjectOpportunityWritten")
-
-
-# Evidence
 
 
 class OpportunityEvidenceList(OpportunityCommand, ListEvidence):

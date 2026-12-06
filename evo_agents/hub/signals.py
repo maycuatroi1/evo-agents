@@ -80,9 +80,6 @@ LOCK_BASE = (
 
 
 class SignalError(Exception):
-    """A refusal of a whole request: ``status`` and ``message`` for the hub's error body, ``headers`` such as
-    Retry-After."""
-
     def __init__(self, status: int, message: str, headers: dict[str, str] | None = None):
         super().__init__(message)
         self.status = status
@@ -92,9 +89,6 @@ class SignalError(Exception):
 
 @dataclass(frozen=True)
 class Pusher:
-    """Who sends a batch to which project: an ingest key (``ingest_key_id``, writing at most ``max_level``), or a
-    member (``user_id``), the agent of a run among them (``run_id``)."""
-
     project_id: int
     rules: ProjectRules
     via: str  # ingest, member or run (tables.areas.signals.VIAS)
@@ -114,9 +108,6 @@ class Pusher:
 
 @dataclass
 class Pushed:
-    """What ``push`` did with a batch: the signals stored, the items an earlier batch had stored already, and each item
-    refused with its index in the batch and why."""
-
     batch_id: uuid.UUID
     accepted: int = 0
     duplicates: int = 0
@@ -127,20 +118,15 @@ class _Rejected(Exception):
     pass
 
 
-# Ingest keys
-
-
 def new_ingest_token() -> str:
     return INGEST_PREFIX + base64.urlsafe_b64encode(secrets.token_bytes(TOKEN_BYTES)).rstrip(b"=").decode()
 
 
 def hash_token(token: str) -> str:
-    """The hex SHA-256 the hub keeps of a token, as ``evo_agents.hub.server.security.hash_token`` computes it."""
     return hashlib.sha256(token.encode()).hexdigest()
 
 
 async def project_rules(conn: AsyncConnection, project_id: int) -> ProjectRules:
-    """The ladder, sinks and default label of project ``project_id``, as ``ProjectRules``."""
     p, ps = tables.projects, tables.project_sinks
     row = (
         await conn.execute(select(p.c.name, p.c.levels, p.c.locations, p.c.default_label).where(p.c.id == project_id))
@@ -153,8 +139,6 @@ async def project_rules(conn: AsyncConnection, project_id: int) -> ProjectRules:
 
 
 def _count_batch(key_id: int):
-    """The UPDATE that counts one batch in the key's window of a minute, starting a new window when the last one
-    ended, and marks the key used: (batches in the window, when it started, now)."""
     k = tables.signal_ingest_keys
     ended = or_(k.c.window_started_at.is_(None), k.c.window_started_at <= func.now() - WINDOW)
     return (
@@ -174,9 +158,6 @@ def _retry_after(until: datetime, now: datetime) -> str:
 
 
 async def open_ingest(engine: AsyncEngine, token: str, project: str) -> Pusher:
-    """The pusher of a batch sent with ingest key ``token`` to ``project``, its batch counted against the key's rate
-    in a transaction of its own; 401 for a key that is malformed, revoked or unknown, 403 for another project's, 429
-    past BATCHES_PER_MINUTE."""
     if not INGEST_TOKEN.fullmatch(token):
         raise SignalError(401, "the ingest key is malformed: it is evi_ and 43 characters of base64url")
     k, p = tables.signal_ingest_keys, tables.projects
@@ -200,9 +181,6 @@ async def open_ingest(engine: AsyncEngine, token: str, project: str) -> Pusher:
     return Pusher(found.project_id, rules, "ingest", found.id, found.name, found.max_level)
 
 
-# Pushing
-
-
 @dataclass(frozen=True)
 class _Key:
     id: int
@@ -222,7 +200,6 @@ async def _keys(conn: AsyncConnection, project_id: int, names: set[str]) -> dict
 
 
 def _label(pusher: Pusher, key: _Key, level: str | None) -> dict:
-    """The label of an item: the project's default with ``level``, else the key's, else the default's own level."""
     rules = pusher.rules
     level = level or key.level or rules.default_label.get("level")
     if level not in rules.levels:  # an ingest key learns no more of the ladder than that
@@ -265,7 +242,6 @@ def _measured(item, now: datetime, days: int) -> datetime:
 
 
 def _row(pusher: Pusher, keys: dict[str, _Key], item, now: datetime, days: int) -> dict:
-    """The signals row of ``item``; raises _Rejected with why it may not be one."""
     key = keys.get(item.key)
     if key is None:
         raise _Rejected(f"key {item.key} is not in the registry of project {pusher.project}: an admin adds it first")
@@ -291,7 +267,6 @@ def _row(pusher: Pusher, keys: dict[str, _Key], item, now: datetime, days: int) 
 
 
 async def _within_the_day(conn: AsyncConnection, pusher: Pusher, adding: int) -> None:
-    """429 when ``adding`` signals would take the project past SIGNALS_PER_DAY in the last 24 hours."""
     s = tables.signals
     since = func.now() - DAY
     count, oldest, now = (
@@ -311,9 +286,6 @@ async def _within_the_day(conn: AsyncConnection, pusher: Pusher, adding: int) ->
 
 
 async def push(conn: AsyncConnection, pusher: Pusher, items: list, days: int) -> Pushed:
-    """Store the items of one batch that pass, in the transaction of ``conn``; the others answered with why. ``days``
-    is the retention, which an item measured earlier falls out of. A batch that stored any queues the project's value
-    check in the same transaction."""
     await conn.execute(select(func.pg_advisory_xact_lock(literal(LOCK_BASE, BigInteger) + pusher.project_id)))
     now = (await conn.execute(select(func.now()))).scalar_one()
     keys = await _keys(conn, pusher.project_id, {item.key for item in items})
@@ -341,7 +313,6 @@ async def push(conn: AsyncConnection, pusher: Pusher, items: list, days: int) ->
 
 
 async def posted(conn: AsyncConnection, pusher: Pusher, done: Pushed, stored: list, names: dict[int, str]) -> None:
-    """Emit ``signal.posted`` of a batch that stored the signals ``stored`` ((key id, measured_at) each)."""
     by_key: dict[int, list[datetime]] = {}
     for key_id, measured_at in stored:
         by_key.setdefault(key_id, []).append(measured_at)
@@ -368,9 +339,6 @@ async def posted(conn: AsyncConnection, pusher: Pusher, done: Pushed, stored: li
         "keys": keys,
     }
     await plugin_events.emit(conn, hub_events.SIGNALS, pusher.project_id, payload)
-
-
-# Reading
 
 
 def _signals_query():
@@ -415,8 +383,6 @@ async def signal_rows(
     tenant: str | None = None,
     limit: int = 100,
 ) -> list:
-    """The newest ``limit`` signals of the project whose label's (level, location) is in ``readable``, of ``key``
-    when given, measured from ``since`` (inclusive) to ``until`` (exclusive), of ``tenant`` when given."""
     if not readable:
         return []
     s, sk = tables.signals, tables.signal_keys
@@ -435,11 +401,7 @@ async def signal_rows(
     return list(await conn.execute(query.limit(limit)))
 
 
-# The retention
-
-
 async def prune_signals(engine: AsyncEngine, days: int) -> dict:
-    """Delete the signals measured more than ``days`` days ago, key by key; how many went."""
     s, sk = tables.signals, tables.signal_keys
     deleted = 0
     async with engine.begin() as conn:

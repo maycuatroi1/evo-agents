@@ -105,7 +105,6 @@ class HubEvent:
 
 
 def own_kind(plugin_id: str, name: str) -> str:
-    """The kind of the event ``name`` that core plugin ``plugin_id`` records of its own (extension point loop_rules)."""
     kind = f"{OWN_PREFIX}{plugin_id.replace('-', '_')}.{name}"
     if not OWN_KIND.fullmatch(kind):
         raise ValueError(f"{kind!r} is not a kind of event a plugin records of its own")
@@ -113,8 +112,6 @@ def own_kind(plugin_id: str, name: str) -> str:
 
 
 async def record(conn: AsyncConnection, kind: str, project_id: int, payload: dict) -> int:
-    """Write event ``kind`` of project ``project_id`` in the caller's transaction, after every event of the project
-    an earlier transaction wrote, and queue a tick of its Loop when that is on and ``kind`` is none of OPS; its id."""
     if kind not in KINDS and not OWN_KIND.fullmatch(kind):
         raise ValueError(f"{kind!r} is not a kind of hub event this release writes")
     await conn.execute(select(func.pg_advisory_xact_lock(literal(LOCK_BASE, BigInteger) + project_id)))
@@ -127,8 +124,6 @@ async def record(conn: AsyncConnection, kind: str, project_id: int, payload: dic
 
 
 async def after(conn: AsyncConnection, project_id: int, cursor: int = 0, limit: int = MAX_READ) -> list[HubEvent]:
-    """The events of project ``project_id`` past ``cursor`` (an id read before, 0 for the first), oldest first, at
-    most ``limit`` of them."""
     e = tables.hub_events
     query = (
         select(e.c.id, e.c.kind, e.c.payload, e.c.created_at)

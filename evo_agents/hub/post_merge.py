@@ -61,13 +61,7 @@ MAX_SUSPECTS = 50  # named in an admin's decision
 DAY_SECONDS = 86400
 
 
-# One check
-
-
 def job_step(status: str | None, *, played: bool, retried: bool) -> str:
-    """What the hub does next with a job of a merge's pipeline whose status is ``status`` (None when the pipeline
-    has no such job): ``play`` a manual job it has not played, ``wait``, ``retry`` one that failed or was cancelled
-    and has not run again, or the check's result (RESULTS)."""
     if status is None:
         return "none"
     if status == MANUAL:
@@ -82,8 +76,6 @@ def job_step(status: str | None, *, played: bool, retried: bool) -> str:
 
 
 def pipeline_step(status: str | None, *, retried: bool) -> str:
-    """What the hub does next with the pipeline of a merge when its repo names no UAT check job: ``wait`` (None: no
-    pipeline yet), ``retry``, or the result. A pipeline whose manual jobs alone wait (the deploy) has passed."""
     if status is None or status in WAITING:
         return "wait"
     if status in PIPELINE_GREEN:
@@ -94,7 +86,6 @@ def pipeline_step(status: str | None, *, retried: bool) -> str:
 
 
 def latest_jobs(jobs: Iterable) -> dict:
-    """The last try of each job of a pipeline, by name (a retry has a higher id)."""
     found: dict = {}
     for job in jobs:
         if job.name not in found or job.id > found[job.name].id:
@@ -102,13 +93,8 @@ def latest_jobs(jobs: Iterable) -> dict:
     return found
 
 
-# The culprit
-
-
 @dataclass(frozen=True)
 class Settled:
-    """What the UAT checks of a target branch's merges, in merge order, settle."""
-
     passed: tuple[int, ...] = ()  # their own check passed
     cleared: tuple[tuple[int, int], ...] = ()  # (a merge, the later merge whose passed check cleared it)
     culprit: int | None = None  # the oldest suspect, whose own check failed: the hub reverts it
@@ -116,8 +102,6 @@ class Settled:
 
 
 def settle(results: Iterable[tuple[int, str | None]], *, revert_pending: bool = False) -> Settled:
-    """Settle the merges of a target branch still in their UAT check: ``results`` are (row, its own result or None
-    while its check runs), in merge order; ``revert_pending`` while a culprit's revert has no result of its own."""
     rows = list(results)
     last = max((i for i, (_, result) in enumerate(rows) if result == "passed"), default=None)
     passed, cleared = [], []
@@ -139,18 +123,11 @@ def settle(results: Iterable[tuple[int, str | None]], *, revert_pending: bool = 
 
 
 def prod_culprit(target: int, carried: Iterable[int], result: str) -> int | None:
-    """The culprit of a deploy of ``target`` whose PROD check ended ``result`` (failed or none): ``target`` when its own
-    check failed and the deploy carried no other merge; None when the hub cannot tell."""
     return target if result == "failed" and not list(carried) else None
-
-
-# PROD
 
 
 @dataclass(frozen=True)
 class Candidate:
-    """A merge waiting for PROD (``releasing``), in merge order."""
-
     id: int
     passed: bool  # its own UAT check passed: its pipeline may deploy
     behind: bool  # merged after a culprit not yet reverted: only a deploy after the revert carries it
@@ -158,8 +135,6 @@ class Candidate:
 
 
 def deploy_target(candidates: Iterable[Candidate], release: str) -> tuple[int, list[int]] | None:
-    """(the merge whose pipeline the hub deploys, the merges before it its deploy carries), or None while no merge
-    may be deployed. ``release`` is the policy's ``prod_release``."""
     rows = list(candidates)
     able = [i for i, row in enumerate(rows) if row.passed and not row.behind]
     if release != "immediate":
@@ -170,12 +145,7 @@ def deploy_target(candidates: Iterable[Candidate], release: str) -> tuple[int, l
     return rows[index].id, [row.id for row in rows[:index]]
 
 
-# The revert
-
-
 def newest_first(commits: Iterable, head: str | None) -> list[str]:
-    """The commits of a merge request, the newest first: along the first parents from ``head``, then any GitLab listed
-    that the walk did not reach, in its order."""
     listed = [commit for commit in commits if getattr(commit, "id", None)]
     by_id = {commit.id: commit for commit in listed}
     order, at = [], head
@@ -204,8 +174,6 @@ def _patch(files: Iterable[diff_signs.FileDiff], *, undone: bool) -> list:
 
 
 def undo_problem(revert: list[diff_signs.FileDiff], merged: list[diff_signs.FileDiff]) -> str | None:
-    """Why the diff ``revert`` does not undo exactly the diff ``merged`` (each file's lines added and removed, swapped,
-    and its path before and after, swapped); None when it does."""
     if not merged:
         return "GitLab lists no diff of the merge request it reverts"
     if not all(diff.readable for diff in [*revert, *merged]):
@@ -215,19 +183,11 @@ def undo_problem(revert: list[diff_signs.FileDiff], merged: list[diff_signs.File
     return None
 
 
-# Samples
-
-
 def sampled(rate: float, draw: float) -> bool:
-    """Whether a merge is drawn for an audit sample, ``draw`` being uniform in [0, 1)."""
     return draw < rate
 
 
-# Figures
-
-
 def agent_of(source: str, profile: str | None) -> str | None:
-    """Who a merge request's figures count it for: its run's agent profile, or ``person`` for a person's."""
     return "person" if source == "label" else profile
 
 
@@ -236,9 +196,6 @@ def _mean(values: list[float]) -> float | None:
 
 
 def figures(rows: Iterable[Mapping], *, rolled_back: set[int], faulty: set[int]) -> list[dict]:
-    """The figures of the merges ``rows`` (id, repo, source, profile, model, state, judged: the Judge passed it,
-    waited, to_uat, to_prod: seconds or None), for each repo, agent and model; ``rolled_back`` and ``faulty`` name the
-    rows PROD was rolled back for and those a sample found faulty."""
     groups: dict[tuple, dict] = {}
     for row in rows:
         key = (row["repo"], agent_of(row["source"], row["profile"]), row["model"])
@@ -271,9 +228,6 @@ def figures(rows: Iterable[Mapping], *, rolled_back: set[int], faulty: set[int])
     return found
 
 
-# What a person reads
-
-
 def revert_title(iid: int, title: str | None) -> str:
     return f"Revert !{iid}: {' '.join(str(title or '').split())}"[:255]
 
@@ -288,5 +242,4 @@ def revert_description(project: str, iid: int, target: str, why: str, shas: list
 
 
 def iids(values: Iterable[int | None]) -> str:
-    """Merge requests as people name them: ``!3, !4``."""
     return ", ".join(f"!{value}" for value in values if value is not None)

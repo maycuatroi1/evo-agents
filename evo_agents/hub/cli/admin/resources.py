@@ -13,14 +13,10 @@ from evo_agents.hub.cli.base import HubRoutes, ProjectResource, call_object
 
 
 def part(value: Any) -> str:
-    """One part of a path, quoted whole."""
     return quote(str(value), safe="")
 
 
 class HubAdmin(HubRoutes):
-    """The hub admin's routes: grants, users, row counts, the log files of its services, the Telegram bot, channels, invite links and the
-    self-managed state of a project (Gateway)."""
-
     base = "admin"
 
     def grant(self, project: str, login: str, body: dict) -> dict:
@@ -78,8 +74,6 @@ class HubAdmin(HubRoutes):
 
 
 class ProjectAdmin(ProjectResource):
-    """GET /v1/projects/{p}/admin, and its grants and invite links (Gateway)."""
-
     collection = "admin"
 
     def view(self) -> dict:

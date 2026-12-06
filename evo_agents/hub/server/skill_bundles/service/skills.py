@@ -43,9 +43,6 @@ log = logging.getLogger("evo_agents.hub.server.skill_bundles.routes.skills")
 
 
 def audiences(config, user: Principal) -> tuple[str, ...]:
-    """The audiences of the global skills ``user`` reads: every one for a hub admin and for the agent of a run whose
-    owner is one (the agent is never a hub admin itself, ``Principal.admin``, but reads what its owner reads);
-    everyone's alone for anyone else."""
     if user.admin or (user.scope is not None and is_hub_admin(config, user.admin_login, user.admin_granted)):
         return AUDIENCES
     return (EVERYONE,)
@@ -58,8 +55,6 @@ def _no_grant(project: str) -> HTTPException:
 
 
 async def _readable(conn: AsyncConnection, config, user: Principal, project: str | None) -> Place:
-    """The place of ``project``'s skills (global without one, with the audiences ``user`` reads) when ``user`` may read
-    them; 403 otherwise, the same for a project that does not exist."""
     if project is None:
         return Place("global", None, None, audiences(config, user))
     if not user.reaches(project):  # the agent of a run reads the skills of the run's project alone
@@ -71,8 +66,6 @@ async def _readable(conn: AsyncConnection, config, user: Principal, project: str
 
 
 async def writable(conn: AsyncConnection, user: Principal, project: str | None) -> Place:
-    """The place ``user`` publishes into: global for a hub admin, a project under its write rule. 403 or 422
-    otherwise, before anything is written."""
     if project is None:
         if not user.admin:
             raise HTTPException(403, "publishing a global skill needs a hub admin; a member publishes into a project")
@@ -99,7 +92,6 @@ def _checked_name(name: str) -> str:
 async def list_skills(
     engine: AsyncEngine, config, user: Principal, scope: str | None, project: str | None, page: Paging
 ) -> list[Skill]:
-    """What GET /v1/skills answers: the skills ``user`` sees, each with its latest version."""
     if project is not None and scope == "global":
         raise HTTPException(422, "a global skill belongs to no project: pass scope=project with a project, or neither")
     async with UnitOfWork(engine) as conn:
@@ -119,7 +111,6 @@ def _not_found(place: Place, name: str) -> HTTPException:
 
 
 async def history(engine: AsyncEngine, config, user: Principal, project: str | None, name: str) -> SkillHistory:
-    """A skill and every version of it, as GET .../{name} answers."""
     async with UnitOfWork(engine) as conn:
         place = await _readable(conn, config, user, project)
         found = await repo.find(conn, place, name)
@@ -137,11 +128,7 @@ async def history(engine: AsyncEngine, config, user: Principal, project: str | N
     )
 
 
-# Publishing
-
-
 async def _committed(conn: AsyncConnection, place: Place, body: PublishRequest) -> None:
-    """422 unless the place's holder has committed the bundle with the declared size."""
     holder = GLOBAL if place.project is None else f"project {place.project}"
     row = await repo.committed(conn, place, body.sha256)
     if row is None:
@@ -161,8 +148,6 @@ async def _latest(conn: AsyncConnection, skill_id: int) -> Version:
 
 
 async def _audience(conn: AsyncConnection, user: Principal, place: Place, found, wanted: str | None) -> str:
-    """The audience of skill ``found`` (a row of ``repo.find``) once set to ``wanted``, adding one audit row when that
-    changes it; unchanged without ``wanted``."""
     if wanted is None or wanted == found.audience:
         return found.audience
     await repo.set_audience(conn, found.id, wanted)
@@ -173,7 +158,6 @@ async def _audience(conn: AsyncConnection, user: Principal, place: Place, found,
 
 
 async def _unchanged(engine: AsyncEngine, user: Principal, project: str | None, name: str, body: PublishRequest):
-    """The answer of a publication whose bundle is the latest version's already; None when it is not."""
     async with UnitOfWork(engine) as conn:
         place = await writable(conn, user, project)
         await _committed(conn, place, body)
@@ -195,7 +179,6 @@ async def _unchanged(engine: AsyncEngine, user: Principal, project: str | None, 
 
 
 async def _contents(store: BlobStore, name: str, body: PublishRequest):
-    """What the bundle of ``body`` holds, read back from the blob store and checked as a bundle of skill ``name``."""
     bundle = io.BytesIO()
     try:
         fetched = await asyncio.to_thread(store.fetch, blob_key(body.sha256), bundle, MAX_BUNDLE)
@@ -215,8 +198,6 @@ async def _contents(store: BlobStore, name: str, body: PublishRequest):
 async def publish(
     engine: AsyncEngine, blobs: BlobStore | None, config, user: Principal, project: str | None, name: str, body
 ) -> Published:
-    """A new version of skill ``name`` of ``project`` (None: global) from the committed bundle of ``body``, as POST
-    .../{name}/versions answers; ``blobs`` and ``config`` are the hub's blob store and configuration."""
     name = _checked_name(name)
     if project is not None and body.audience not in (None, EVERYONE):
         raise HTTPException(
@@ -265,16 +246,12 @@ async def publish(
 
 
 async def set_audience(engine: AsyncEngine, user: Principal, name: str, wanted: str) -> SkillAudience:
-    """Who reads global skill ``name`` once set to ``wanted``, as PUT /v1/skills/global/{name}/audience answers."""
     async with UnitOfWork(engine) as conn:
         found = await repo.find(conn, GLOBAL_PLACE, name, lock=True)
         if found is None:
             raise _not_found(GLOBAL_PLACE, name)
         audience = await _audience(conn, user, GLOBAL_PLACE, found, wanted)
     return SkillAudience(name=found.name, audience=audience, changed=found.audience != audience)
-
-
-# Downloading
 
 
 async def bundle(
@@ -286,8 +263,6 @@ async def bundle(
     name: str,
     version: int | None,
 ) -> BundleTicket:
-    """A short-lived presigned GET of version ``version`` (None: the latest) of skill ``name`` of ``project`` (None:
-    global), as GET .../{name}/bundle answers."""
     async with UnitOfWork(engine) as conn:
         place = await _readable(conn, config, user, project)
         found = await repo.find(conn, place, name)
@@ -319,8 +294,6 @@ async def bundle(
 
 
 async def _pool_node(conn: AsyncConnection, config, user: Principal) -> Principal:
-    """The reader of the global skills for the worker whose token made the request: its owner, a hub admin when the
-    owner is one. 403 for a worker that is not a live node of a pool."""
     pool_id = await repo.live_pool(conn, user.token_id)
     if pool_id is None:
         raise HTTPException(403, "the skills of the hub are synced on the nodes of a worker pool alone")
@@ -328,7 +301,6 @@ async def _pool_node(conn: AsyncConnection, config, user: Principal) -> Principa
 
 
 async def worker_skills(engine: AsyncEngine, config, user: Principal, page: Paging) -> list[Skill]:
-    """The global skills the owner of the pool node ``user`` reads, each with its latest version."""
     async with UnitOfWork(engine) as conn:
         owner = await _pool_node(conn, config, user)
         rows = await repo.latest_rows(conn, page, audiences(config, owner), [])
@@ -338,7 +310,6 @@ async def worker_skills(engine: AsyncEngine, config, user: Principal, page: Pagi
 async def worker_bundle(
     engine: AsyncEngine, blobs: BlobStore | None, config, user: Principal, name: str, version: int | None
 ) -> BundleTicket:
-    """A presigned GET of a global skill's bundle for the pool node ``user``, as its owner gets it."""
     async with UnitOfWork(engine) as conn:
         owner = await _pool_node(conn, config, user)
     return await bundle(engine, blobs, config, owner, None, name, version)

@@ -44,7 +44,6 @@ def _run(row, withheld: bool) -> dict:
 
 
 async def crew(engine: AsyncEngine, user: Principal, project: str, run_id: int, sink: str | None) -> RunCrew:
-    """The crew of run ``run_id`` of ``project``, for a caller who may read the run (``readable_run``)."""
     async with engine.begin() as conn:
         access = await readable_run(conn, user, project, run_id, sink)
         own = access.project_id

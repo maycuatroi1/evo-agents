@@ -34,8 +34,6 @@ from evo_agents.kg.snapshot.delta.core import Delta
 
 @dataclass(frozen=True)
 class Note:
-    """What a notice says a build changed (``kg_graph_rows.change_note``)."""
-
     base: str  # the content hash of the rows before it
     content_hash: str  # the build's
     nodes: tuple[str, ...]
@@ -48,7 +46,6 @@ class Note:
 
 
 def note_of(changes: str | None) -> Note | None:
-    """The ``Note`` of a notice's ``changes``; None without one or for one this cannot read."""
     if not changes:
         return None
     try:
@@ -69,15 +66,11 @@ def note_of(changes: str | None) -> Note | None:
 
 
 def unchanged(content_hash: str) -> Note:
-    """The note of no change to the rows of ``content_hash``: what a reader with no notice reads when the head may
-    still be the snapshot it holds (``read`` answers None once it is not), so it names the head's build and no row."""
     return Note(content_hash, content_hash, (), (), (), (), False, False)
 
 
 @dataclass(frozen=True)
 class Read:
-    """The rows ``read`` read of what a build changed, to be put together in a thread (``applied``)."""
-
     note: Note
     build_id: int | None
     head: object
@@ -85,8 +78,6 @@ class Read:
 
 
 async def read(conn: AsyncConnection, project_id: int, note: Note) -> Read | None:
-    """The rows of the main branch ``note`` names, as they are now; None when the head is another build's. Runs its
-    own transaction on ``conn`` under REPEATABLE READ, so the rows are those of the head it read."""
     conn = await conn.execution_options(isolation_level="REPEATABLE READ")
     async with conn.begin():
         heads = tables.kg_graph_heads
@@ -123,8 +114,6 @@ async def read(conn: AsyncConnection, project_id: int, note: Note) -> Read | Non
 
 
 async def _by(conn: AsyncConnection, project_id: int, name: str, column, values) -> dict[str, tuple]:
-    """The rows of table ``name`` of the main branch whose ``column`` is one of ``values``, by key, as
-    ``GraphStore.table_rows`` reads them."""
     table = getattr(tables, name)
     columns = read_columns(name)
     values = list(values)
@@ -138,7 +127,6 @@ async def _by(conn: AsyncConnection, project_id: int, name: str, column, values)
 
 
 def delta_of(found: Read) -> Delta:
-    """The ``Delta`` of the rows ``read`` read."""
     note = found.note
     rows: StoreRows = assembled_rows(found.head, found.rows)
     summary = dict(rows.summary)
@@ -177,6 +165,4 @@ def delta_of(found: Read) -> Delta:
 
 
 def applied(snap: Snapshot, found: Read) -> Snapshot:
-    """``snap`` with the rows ``read`` read applied (``Snapshot.apply_changes``); raises ValueError
-    (``snapshot_delta.DeltaError``) when they do not apply to it. Runs in a thread."""
     return snap.apply_changes(delta_of(found))

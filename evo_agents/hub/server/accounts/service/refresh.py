@@ -40,9 +40,6 @@ def is_due(expires_at: datetime | None, now: datetime) -> bool:
 
 
 async def refresh_due(engine: AsyncEngine, sealer: Sealer, secrets) -> set[int]:
-    """Refresh each of ``secrets`` (env secrets, each with its owner_id: a run's owner's, or one shared with them) that
-    is an OAuth account whose access token is due; the ids of those whose refresh token the endpoint refused, which
-    now need a new sign-in."""
     now = datetime.now(UTC)
     rejected: set[int] = set()
     for secret in secrets:
@@ -56,13 +53,10 @@ STORED, SKIPPED, REJECTED = "stored", "skipped", "rejected"
 
 
 async def refresh_account(engine: AsyncEngine, sealer: Sealer, owner_id: int, secret_id: int) -> bool:
-    """Whether this call stored a new set for account ``secret_id``; False when it was good already (another run
-    refreshed it first), is no OAuth account, or the refresh failed."""
     return await _refresh(engine, sealer, owner_id, secret_id) == STORED
 
 
 async def _refresh(engine: AsyncEngine, sealer: Sealer, owner_id: int, secret_id: int) -> str:
-    """STORED, REJECTED (the endpoint refused the refresh token: the account is marked for a new sign-in) or SKIPPED."""
     async with engine.begin() as conn:
         found = await repository.lock_secret(conn, owner_id, secret_id)
         if found is None:

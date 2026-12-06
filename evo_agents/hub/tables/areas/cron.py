@@ -150,12 +150,10 @@ def _offers(metadata: MetaData) -> Table:
 
 
 def cron_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
-    """(cron_jobs, cron_fires, cron_offers), added to ``metadata``."""
     return _jobs(metadata), _fires(metadata), _offers(metadata)
 
 
 def cron_columns(runs: Table) -> None:
-    """Give ``runs`` the job whose fire queued it (0243)."""
     runs.append_column(Column("cron_job_id", BigInteger))
     runs.append_constraint(
         ForeignKeyConstraint(["cron_job_id"], ["cron_jobs.id"], ondelete="SET NULL", name="runs_cron_job_id_fkey")

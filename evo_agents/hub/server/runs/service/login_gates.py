@@ -31,7 +31,6 @@ NO_MODEL = ("command", "browser")  # the kinds of run that run no model
 
 
 def blocked(health: dict | None) -> dict[str, str]:
-    """The runtimes whose login the stored ``health`` of a worker says is one of runs.BLOCKING_LOGINS, by runtime."""
     logins = (health or {}).get("logins") if isinstance(health, dict) else None
     if not isinstance(logins, dict):
         return {}
@@ -39,7 +38,6 @@ def blocked(health: dict | None) -> dict[str, str]:
 
 
 def ordered(runtimes: list[str], blocked_logins: dict[str, str]) -> list[str]:
-    """``runtimes`` with those whose login works first, each part in its order: a run asking for any gets one."""
     return [r for r in runtimes if r not in blocked_logins] + [r for r in runtimes if r in blocked_logins]
 
 
@@ -48,15 +46,11 @@ def key(runtime: str) -> str:
 
 
 def runtime_of(condition_key: str) -> str | None:
-    """The runtime a condition key of this module names; None for another key."""
     prefix, _, runtime = condition_key.partition(":")
     return runtime if prefix == KEY and runtime else None
 
 
 def runs_on(runtime: str, runtimes: list[str]):
-    """Whether the run being claimed (``tables.runs``, correlated) runs ``runtime`` on a worker whose runtimes of the
-    core are ``runtimes``, in the order ``pick_runtime`` reads them: it asks for it, or asks for any and ``runtime`` is
-    the first of ``runtimes`` its profile allows."""
     r = tables.runs
     if runtime not in runtimes:
         return r.c.runtime == runtime
@@ -74,8 +68,6 @@ def runs_on(runtime: str, runtimes: list[str]):
 
 
 def leased(runtime: str, worker_id: int):
-    """Whether the hub leases the run being claimed (correlated) an account that logs ``runtime`` in on worker
-    ``worker_id`` (the module's docstring)."""
     r, ra, s, b = tables.runs, tables.run_accounts, tables.secrets, tables.secret_bindings
     names = LEASE_VARS.get(runtime, ())
     gateway = runtime in GATEWAY_RUNTIMES
@@ -100,8 +92,6 @@ def leased(runtime: str, worker_id: int):
 
 
 def conditions(worker_id: int, runtimes: list[str], blocked_logins: tuple[tuple[str, str], ...]) -> list:
-    """The condition of the claim for each runtime of ``blocked_logins``, keyed ``logins:<runtime>``: the run being
-    claimed does not run it here, runs no model, or is leased an account of it."""
     r = tables.runs
     return [
         (key(runtime), or_(r.c.kind.in_(NO_MODEL), ~runs_on(runtime, runtimes), leased(runtime, worker_id)))
@@ -110,7 +100,6 @@ def conditions(worker_id: int, runtimes: list[str], blocked_logins: tuple[tuple[
 
 
 def reason(runtime: str, state: str) -> tuple[str, bool]:
-    """(why, whether it waits) of a worker that takes no run on ``runtime`` for its login in ``state``."""
     return (
         f"its {runtime} login is {state}, and the run would run {runtime} on the machine's own login, the hub "
         f"leasing it no {runtime} account: sign {runtime} in again on the machine, or give the run an account of it",

@@ -32,15 +32,9 @@ def digest(key: str) -> str:
     return hashlib.sha256(key.encode()).hexdigest()
 
 
-# Queueing a judge run
-
-
 async def queue_judge_run(
     conn: AsyncConnection, project, *, repo: str, branch: str, title: str, builder_model, built: bool, second: bool
 ) -> tuple[int | None, str | None, str]:
-    """Queue a judge run of ``project`` (``merge_gate.Project``) on ``branch`` of ``repo``, its second Judge when
-    ``second``: (its id, its model, why that model), or (None, None, why it waits). The merge queue's and the merge
-    check's (``service.check``) judge runs both start here."""
     if project.owner_id is None:
         return None, None, "the project's policy has no revision to name who dispatches its Judge"
     login = await repository.login_of(conn, project.owner_id)
@@ -79,12 +73,7 @@ async def queue_judge_run(
     return run_id, model, chosen
 
 
-# The judge run's side
-
-
 async def held_judge(conn: AsyncConnection, user: Principal, run_id: int):
-    """The row of judge run ``run_id`` of the queue or of a merge check, which the worker of ``user`` holds, locked;
-    404 for any other run."""
     worker_id = (await worker_of(conn, user))[0]
     run = await repository.judge_run(conn, run_id)
     if run is None or run.worker_id != worker_id or run.state not in runs.HELD_STATES:
@@ -95,7 +84,6 @@ async def held_judge(conn: AsyncConnection, user: Principal, run_id: int):
 
 
 def require_key(run_id: int, key: str | None, stored: str | None) -> None:
-    """403 unless ``key`` is the run's own key, whose digest is ``stored``."""
     if not key or stored is None or not hmac.compare_digest(digest(key), stored):
         raise HTTPException(
             403,
@@ -105,13 +93,10 @@ def require_key(run_id: int, key: str | None, stored: str | None) -> None:
 
 
 def hidden_of(charter: dict) -> list[str]:
-    """The hidden checks of a project's ``charter``, which only its judge runs read."""
     return [item for item in (charter.get("judge") or {}).get("hidden_checks") or [] if isinstance(item, str)]
 
 
 class Judged:
-    """What a verdict of the queue's Judge says of each gate it closes."""
-
     def __init__(
         self,
         *,
@@ -125,11 +110,6 @@ class Judged:
         signs_weighed: bool = False,
         skip_unchanged: bool = False,
     ):
-        """``signs_weighed``: the Judge weighed the signs of score hacking against the plan (``judge.WEIGH_SIGNS``: a
-        merge check of a pull request, or a merge request of the queue whose gate 3 an admin passed at the head
-        judged, ``merge_pass.covers``), so they fail nothing by themselves; any other signs of the queue hold at gate
-        3. ``skip_unchanged``: a merge check's, whose verify of done steps the pull request does not change
-        (``merge_infra.unchanged``) count as passed, each named in the entry (``unchanged``)."""
         self.body, self.second = body, second
         self.signs_weighed = signs_weighed
         self.expected, self.hidden_count = expected, hidden_count
@@ -179,8 +159,6 @@ class Judged:
         return (self.signs_weighed or not self.signs) and self.checks_ok and self.judge_ok
 
     def infra_causes(self) -> list[str]:
-        """The hub's own causes of this verdict's fail (``merge_infra.verdict_causes``): none when it passed, or when
-        the pull request fails it too."""
         names, ledger, new = self.round
         checks_ok_without_base, _ = judge.final_verdict(
             agent="pass",

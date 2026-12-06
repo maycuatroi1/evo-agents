@@ -88,7 +88,6 @@ EVENT_KINDS = (
 
 
 def _line(column: str, limit: int) -> str:
-    """1 to ``limit`` characters of ``column``, without a control character."""
     return rf"char_length({column}) BETWEEN 1 AND {limit} AND {column} !~ '[\x01-\x1f\x7f]'"
 
 

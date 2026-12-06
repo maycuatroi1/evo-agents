@@ -42,7 +42,6 @@ SCRUB = route("admin/kg/scrub")
 
 
 def wait(builds: Builds, build_id: int, timeout: float) -> dict:
-    """The build once it has finished, read every few seconds for ``timeout`` seconds at most."""
     return wait_for(builds.hub, builds.root, build_id, timeout)
 
 
@@ -55,7 +54,6 @@ def file_sha256(path: Path) -> str:
 
 
 def put_part(url: str, path: Path, offset: int, size: int) -> None:
-    """PUT one part, under ``push.PUT_RETRY``: again while it fails with ``push.transient``."""
     PUT_RETRY.call(lambda: put_presigned_part(url, path, offset, size, PART_TIMEOUT))
 
 
@@ -68,8 +66,6 @@ def send(
     new_project: bool = False,
     progress: Callable[[str], None] | None = None,
 ) -> tuple[dict, int, int]:
-    """Send the archive at ``path`` through ``uploads``, into the project the hub first creates with ``new_project``;
-    (the hub's answer for the upload once joined, parts sent, parts kept)."""
     say = progress or (lambda line: None)
     ask: dict[str, Any] = {"name": path.name, "size": path.stat().st_size, "sha256": file_sha256(path)}
     ask |= {key: value for key, value in (("source", source), ("label", label)) if value}
@@ -93,13 +89,10 @@ def send(
 
 
 class KgAdmin:
-    """The routes of a hub admin under /v1/admin, which name no project in their path (Gateway)."""
-
     def __init__(self, hub: Hub):
         self.hub = hub
 
     def project_names(self) -> list[str]:
-        """Every project on the hub."""
         return [project["name"] for project in self.hub.call("GET", paths.PROJECTS) or []]
 
     def prune(self, project: str | None, keep: int | None, dry_run: bool, graph_files: bool) -> dict:
@@ -107,7 +100,6 @@ class KgAdmin:
         return asked(self.hub, "POST", route("admin/kg/prune"), body, PRUNE_TIMEOUT)
 
     def init_all(self) -> dict:
-        """A kg_init run asked for every project with a knowledge config."""
         return self.hub.call("POST", route("admin/kg-init"), {}) or {}
 
     def pool(self) -> dict:
@@ -120,7 +112,6 @@ class KgAdmin:
         return self.hub.call("DELETE", KG_POOL) or {}
 
     def scrub(self, project: str, progress: Callable[[str], None] | None = None) -> dict:
-        """Every page of POST /v1/admin/kg/scrub for ``project``, added up; ``purged`` is None until a purge."""
         report: dict[str, Any] = {
             "project": project,
             "graph": None,
@@ -145,8 +136,6 @@ class KgAdmin:
                 return report
 
     def purge(self, report: dict) -> None:
-        """Ask the hub to delete the old objects ``report`` found, PURGE_BATCH at a time; what it answered goes into
-        ``report["purged"]``."""
         old = [found["sha256"] for found in report["found"] if found["state"] == "old"]
         purged = {"purged": [], "kept": [], "builds": 0, "deleted": 0, "deleted_bytes": 0, "pending": 0}
         for start in range(0, len(old), PURGE_BATCH):
@@ -168,9 +157,6 @@ def follow(
     poll: float,
     sleep: Callable[[float], Any] | None = None,
 ) -> dict:
-    """``read`` again every ``poll`` seconds until ``ended``, calling ``say`` with each ``line_of`` that changed; the
-    end. A read the hub did not answer (``client.transient``: a redeploy, a proxy's 502) is read again, not an end;
-    ``what`` names what is read in the line that says so."""
     last = None
     while True:
         try:

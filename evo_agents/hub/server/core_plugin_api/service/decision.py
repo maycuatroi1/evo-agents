@@ -74,12 +74,8 @@ from evo_agents.hub.signals import project_rules
 from evo_agents.kg.review import RULES as REVIEW_RULES
 from evo_agents.schema.ontology import known_relations
 
-# The sink and the label
-
 
 def _sink(plugin: Plugin, sink: str | None) -> EgressSink:
-    """The sink of ``plugin`` that ``sink`` names, or its only one: ValueError when it has none, or the name is not one
-    of its own."""
     own_plugin(plugin)
     if not plugin.egress:
         raise ValueError(f"plugin {plugin.id} declares no egress in its manifest, so it reads no project text")
@@ -94,13 +90,10 @@ def _sink(plugin: Plugin, sink: str | None) -> EgressSink:
 
 
 def _declared(rules: ProjectRules, sink: str) -> bool:
-    """Whether the project's policy declares ``sink`` at a clearance its ladder knows (``ceiling`` of the rules)."""
     return sink in rules.policy.sinks and sink not in getattr(rules, "_closed", set())
 
 
 def _clears(rules: ProjectRules, label: Mapping | None, sink: str) -> bool:
-    """Whether the project's policy lets ``sink`` read an item carrying ``label``, as stored: the very rule of
-    ``judges.codex_cleared``, for the sink named instead of Codex's."""
     stored = rules.stored(label) if label is not None else rules.top()
     return stored is not None and rules.policy.allows(stored, sink)
 
@@ -110,7 +103,6 @@ def _text(value: object, limit: int = MAX_TEXT_CHARS) -> str:
 
 
 async def _gate(conn: AsyncConnection, plugin: Plugin, project: str, sink: str | None):
-    """(project id, the project's rules, the sink, why not): ``why`` is None when the project declares the sink."""
     chosen = _sink(plugin, sink)
     project_id = await enabled_project(conn, plugin, project)
     rules = await project_rules(conn, project_id)
@@ -136,15 +128,11 @@ def _limit(limit: int) -> int:
 
 
 def _rules(rules: Sequence[str] | None) -> frozenset[str] | None:
-    """The review rules a read keeps, or None for all: a non-empty sequence of names the hub's review queue knows."""
     if rules is None:
         return None
     if isinstance(rules, str) or not rules or any(not isinstance(r, str) or r not in REVIEW_RULES for r in rules):
         raise ValueError(f"a read's rules are one or more of {', '.join(REVIEW_RULES)}")
     return frozenset(rules)
-
-
-# Why a run failed
 
 
 def _event_text(body: object) -> str:
@@ -256,9 +244,6 @@ async def classify_run_failure(
     return CauseClassified(run_id, cause, row.failure_cause, seq)
 
 
-# What people corrected, and what the project accepted
-
-
 async def read_corrections(
     conn: AsyncConnection,
     plugin: Plugin,
@@ -321,15 +306,9 @@ async def read_accepted_rules(
     return _keep(rules, chosen, rows, limit, lambda row: row.label, make)
 
 
-# The graph's review queue and decisions
-
-
 async def _graph(
     conn: AsyncConnection, config: HubConfig, project_id: int, project: str, rules: ProjectRules, sink: str, reader
 ):
-    """``reader(session)`` over the project's newest graph read through ``sink``'s ceiling, and its build id: the snapshot
-    of the hub's tables when it is of one of the builds; (None, None) when no build succeeded
-    yet."""
     graphs = await built_graphs(conn, project_id, GRAPHS_TRIED)
     if not graphs:
         return None, None

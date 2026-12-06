@@ -71,9 +71,6 @@ NOTHING_TO_CHANGE = "give something to change: --weight, --priority, --worker, -
 
 
 class AgentAccounts(ProjectResource):
-    """The accounts of a project's agents: GET, PUT, PATCH and DELETE /v1/projects/{p}/agents/{handle}/accounts/{name}
-    (Gateway)."""
-
     collection = "agents"
 
     def account(self, method: str, handle: str, name: str, body: dict | None = None):
@@ -81,8 +78,6 @@ class AgentAccounts(ProjectResource):
 
 
 class ListedAccounts(HubRoutes):
-    """GET /v1/agent-accounts: the accounts of the agents of every project the member holds a grant on (Gateway)."""
-
     base = "agent-accounts"
 
     def list(self, query: dict) -> Any:
@@ -94,7 +89,6 @@ def at(handle: str) -> str:
 
 
 def account_line(handle: str, account: dict, verb: str) -> str:
-    """What a command that writes an account prints of it."""
     ends = f"; it ends {when(account['expires_at'])} UTC" if account["expires_at"] else ""
     workers = ", ".join(account["workers"])
     return (
@@ -104,7 +98,6 @@ def account_line(handle: str, account: dict, verb: str) -> str:
 
 
 def refusal(args: argparse.Namespace) -> str | None:
-    """The refusal of the arguments every command on one account shares: its name, weight and priority."""
     try:
         check_name(args.name)
     except Refused as exc:
@@ -122,7 +115,6 @@ def checked(args: argparse.Namespace) -> None:
 
 
 def day(text: str) -> str:
-    """``--expires`` as the moment the account ends; UsageError when it is no day."""
     try:
         return expires_at(text)
     except Refused as exc:
@@ -134,7 +126,6 @@ def weights(args: argparse.Namespace) -> dict:
 
 
 def change_body(args: argparse.Namespace) -> dict:
-    """The PATCH body of ``set``; UsageError when it changes nothing or its end is no day."""
     body = weights(args)
     if args.worker:
         body["workers"] = args.worker
@@ -148,7 +139,6 @@ def change_body(args: argparse.Namespace) -> dict:
 
 
 def read(args: argparse.Namespace) -> str:
-    """The account's value, read and checked; UsageError, never with the value, when it cannot be one."""
     try:
         value = read_value(args.name, prompt=f"Value of account {args.name} of {at(args.handle)} (not shown): ")
         check_value("env", value)
@@ -170,7 +160,6 @@ def runs_text(account: dict) -> str:
 
 
 def account_lines(handle: str, a: dict) -> list[str]:
-    """What ``show`` prints of an account."""
     held = ", ".join(f"run #{run['run_id']} ({run['project']}, {run['state']})" for run in a["held_by"]) or "no run"
     reported = f", reported {when(a['last_usage_at'])} UTC" if a["last_usage_at"] else ""
     lines = [
@@ -191,7 +180,6 @@ def account_lines(handle: str, a: dict) -> list[str]:
 
 
 def written(ctx: HubContext, method: str, body: dict | None, verb: str) -> Result:
-    """Send ``body`` to the account and say what it is now."""
     account = AgentAccounts.of(ctx).account(method, ctx.args.handle, ctx.args.name, body)
     return Result(account, Text(account_line(ctx.args.handle, account, verb)))
 
@@ -210,12 +198,8 @@ EXPIRES = Arg("--expires", metavar="YYYY-MM-DD", help="its new end, 00:00 UTC")
 
 
 def after_json(parser: argparse.ArgumentParser, *args: Arg) -> None:
-    """Options that come after --json in the help, as the command has always listed them."""
     for arg in args:
         arg.add_to(parser)
-
-
-# Reading
 
 
 class AccountList(HubCommand):
@@ -281,9 +265,6 @@ class AccountShow(HubCommand):
     def run(self, ctx: HubContext) -> Result:
         found = AgentAccounts.of(ctx).account("GET", ctx.args.handle, ctx.args.name)
         return Result(found, Text(*account_lines(ctx.args.handle, found)))
-
-
-# Writing
 
 
 class AccountAdd(HubCommand):

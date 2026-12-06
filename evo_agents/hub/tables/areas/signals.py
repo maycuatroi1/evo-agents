@@ -166,7 +166,5 @@ def _events(metadata: MetaData) -> Table:
 
 
 def signal_tables(metadata: MetaData) -> tuple[Table, Table, Table, Table]:
-    """signal_keys, signals, signal_ingest_keys and hub_events, added to ``metadata`` (which holds projects, users and
-    runs already)."""
     keys, ingest_keys = _keys(metadata), _ingest_keys(metadata)
     return keys, _signals(metadata), ingest_keys, _events(metadata)

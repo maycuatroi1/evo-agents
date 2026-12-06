@@ -46,8 +46,6 @@ async def _checked_proposal(conn: AsyncConnection, access: ProjectAccess, propos
 
 
 async def _gate(conn: AsyncConnection, project_id: int):
-    """(due, word, gate) of the project's night shift for an evolution its owner asks for now: at any hour, beside the
-    schedule's other runs, as an asked-for KG optimize run (``kg_optimize._gate``)."""
     from evo_agents.hub.server.curator.repository.shift import due_schedules
     from evo_agents.hub.server.curator.service.shift import gate_of  # it imports the routes of the night shift
 
@@ -59,7 +57,6 @@ async def _gate(conn: AsyncConnection, project_id: int):
 
 
 async def _checked(conn: AsyncConnection, access: ProjectAccess, body: EvolveStart, charter: dict):
-    """The charter's evolve settings, once the evolution ``body`` asks for may start."""
     settings = settings_of(charter)
     if not settings.enabled:
         raise Conflict(f"the charter of project {access.name} does not enable evolve: nothing was started")
@@ -72,7 +69,6 @@ async def _checked(conn: AsyncConnection, access: ProjectAccess, body: EvolveSta
 
 
 async def start(conn: AsyncConnection, user: Principal, project: str, body: EvolveStart) -> int:
-    """Start an evolution (see the package's docstring); its id. Its run is queued now when the gate is open."""
     from evo_agents.hub.server.curator.service.night_duty import on_duty
     from evo_agents.hub.server.runs.service.build_now import GATE_REFUSALS
 
@@ -103,7 +99,6 @@ async def start(conn: AsyncConnection, user: Principal, project: str, body: Evol
 
 
 async def start_evolution(engine: AsyncEngine, user: Principal, project: str, body: EvolveStart) -> EvolveView:
-    """Start an evolution (``start``) in a transaction of its own: the evolution as it was just started."""
     async with UnitOfWork(engine) as conn:
         evolve_id = await start(conn, user, project, body)
         return await views.started(conn, project, evolve_id)

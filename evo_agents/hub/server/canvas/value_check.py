@@ -38,13 +38,11 @@ CRON = VALUE_CHECK_CRON
 
 
 def _judging():
-    """The module ``judging``, its server modules loaded in the order their cycle needs (see the module)."""
     importlib.import_module("evo_agents.hub.server.runs")
     return importlib.import_module("evo_agents.hub.server.canvas.service.judging")
 
 
 async def check_project(engine: AsyncEngine, config, project: str) -> dict:
-    """One pass of the value check over the canvases of ``project``; what it did, counted."""
     judging = _judging()
     async with UnitOfWork(engine) as conn:
         project_id = await people.project_id_of(conn, project)
@@ -70,7 +68,6 @@ async def check_project(engine: AsyncEngine, config, project: str) -> dict:
 
 
 async def run(params: dict, context: CoreContext) -> dict:
-    """The job ``value_check``: one pass over each project ``params`` names (``projects``)."""
     return {
         "projects": {
             project: await check_project(context.engine, context.config, project)

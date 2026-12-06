@@ -25,9 +25,6 @@ DEFAULT_INSTRUCTIONS = "Transfer the total to the seller's bank account, with th
 
 @dataclass(frozen=True)
 class Payment:
-    """What a provider made of an order: its name, the reference the buyer pays with, what the buyer is told, and what
-    the order keeps besides."""
-
     provider: str
     reference: str
     instructions: str
@@ -38,9 +35,6 @@ class Payment:
 
 
 class PaymentProvider(Protocol):
-    """How a seller is paid: ``create`` when a buying hub orders, ``status`` whenever the seller asks (``open``,
-    ``paid`` or ``failed``); a provider that cannot tell answers ``open``, and a seller admin decides."""
-
     name: str
 
     def create(self, number: str, usd_total: Decimal, buyer: dict) -> Payment: ...
@@ -50,9 +44,6 @@ class PaymentProvider(Protocol):
 
 @dataclass(frozen=True)
 class ManualTransfer:
-    """A bank transfer the seller checks by hand: the instructions are the operator's (EVO_HUB_SELLER_PAYMENT_
-    INSTRUCTIONS), the reference the order number."""
-
     instructions: str = DEFAULT_INSTRUCTIONS
     name: str = "manual"
 
@@ -65,17 +56,14 @@ class ManualTransfer:
 
 
 def provider(instructions: str | None) -> PaymentProvider:
-    """The provider of a seller's hub: a bank transfer, with ``instructions`` when the operator gave some."""
     return ManualTransfer(instructions or DEFAULT_INSTRUCTIONS)
 
 
 def usd(value) -> Decimal:
-    """``value`` as an amount in USD, to the cent."""
     return Decimal(str(value)).quantize(CENT)
 
 
 def split(gross) -> tuple[Decimal, Decimal]:
-    """The publisher's share of revenue ``gross`` and evo-agents', in USD to the cent, adding up to ``gross``."""
     total = usd(gross)
     publisher = (total * PUBLISHER_PERCENT / 100).quantize(CENT, rounding=ROUND_DOWN)
     return publisher, total - publisher

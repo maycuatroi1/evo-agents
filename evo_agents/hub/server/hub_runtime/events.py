@@ -35,8 +35,6 @@ FAILED_PREFIXES = ("error:", "refused:")  # how hub_tools.call answers a call th
 
 
 def message_parts(text: str, size: int = MESSAGE_PART) -> list[str]:
-    """``text`` in parts of at most ``size`` characters, each cut after the last paragraph break, else line break, of
-    its second half when it has one; nothing for an empty text."""
     parts = []
     while len(text) > size:
         cut = -1
@@ -54,12 +52,10 @@ def message_parts(text: str, size: int = MESSAGE_PART) -> list[str]:
 
 
 def chunks(text: str | None) -> list[tuple[str, dict]]:
-    """The ``agent_message_chunk`` events of an answer's ``text``."""
     return [("agent_message_chunk", {"content": {"type": "text", "text": part}}) for part in message_parts(text or "")]
 
 
 def tool_call(call: dict) -> tuple[str, dict]:
-    """The ``tool_call`` event of a call the model asked (an item of its ``tool_calls``)."""
     function = call.get("function") or {}
     raw = function.get("arguments") or "{}"
     try:
@@ -77,14 +73,12 @@ def tool_call(call: dict) -> tuple[str, dict]:
 
 
 def tool_result(call: dict, result: str) -> tuple[str, dict]:
-    """The ``tool_call_update`` event of a call's ``result``, as ``hub_runtime.tools.call`` answered it."""
     status = "failed" if result.startswith(FAILED_PREFIXES) else "completed"
     content = [{"type": "content", "content": {"type": "text", "text": result}}]
     return "tool_call_update", {"toolCallId": call.get("id") or "", "status": status, "content": content}
 
 
 def usage(model: str | None, data: dict) -> tuple[str, dict]:
-    """The ``usage_update`` event of one answer of the model, the gateway's ``data``: that round's tokens."""
     used = data.get("usage") or {}
     tokens = {
         "input_tokens": int(used.get("prompt_tokens") or 0),
@@ -96,8 +90,6 @@ def usage(model: str | None, data: dict) -> tuple[str, dict]:
 async def write(
     engine: AsyncEngine, sealer: Sealer | None, run_id: int, profile_id: int, events: list[tuple[str, dict]]
 ) -> int:
-    """Append ``events`` (kind and body) to the log of run ``run_id`` in a transaction of their own and wake its
-    streams; how many it stored. A failure to write is logged and costs the turn nothing."""
     if not events:
         return 0
     try:

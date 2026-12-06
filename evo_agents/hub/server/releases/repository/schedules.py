@@ -17,8 +17,6 @@ PG_TIMEZONES = table("pg_timezone_names", column("name", Text))
 
 
 def schedules(now: datetime | None = None):
-    """Each release schedule with its project's name, its owner's and pauser's logins, and the local time in its zone
-    at ``now`` (the database's now when None)."""
     s, p, u = tables.release_schedules, tables.projects, tables.users
     pauser = u.alias("pauser")
     moment = func.now() if now is None else literal(now)
@@ -42,7 +40,6 @@ async def every_schedule(conn: AsyncConnection, now: datetime | None = None) -> 
 
 
 async def schedule_of(conn: AsyncConnection, schedule_id: int, now: datetime | None = None):
-    """Schedule ``schedule_id`` as ``schedules`` reads it at ``now``, or None."""
     query = schedules(now).where(tables.release_schedules.c.id == schedule_id)
     return (await conn.execute(query)).one_or_none()
 
@@ -60,7 +57,6 @@ async def project_schedule(conn: AsyncConnection, project_id: int, *, lock: bool
 
 
 def _next_check(row):
-    """The next moment, in UTC, whose local time in the schedule's zone is its check_at."""
     local_now = func.timezone(row.timezone, func.now())
     today = func.date_trunc("day", local_now) + cast(literal(row.check_at), INTERVAL)
     upcoming = case((today > local_now, today), else_=today + timedelta(days=1))
@@ -83,7 +79,6 @@ async def origin(conn: AsyncConnection, project_id: int, repo: str) -> str | Non
 
 
 async def github_repos(conn: AsyncConnection, project_id: int) -> dict[str, str]:
-    """{name: owner/name} of the project's repos on GitHub."""
     r = tables.project_repos
     rows = (await conn.execute(select(r.c.name, r.c.origin).where(r.c.project_id == project_id))).all()
     return {row.name: "/".join(found) for row in rows if row.origin and (found := github_repo(row.origin))}
@@ -103,7 +98,6 @@ async def update_schedule(conn: AsyncConnection, schedule_id: int, values: dict)
 
 
 async def pause(conn: AsyncConnection, schedule_id: int, user_id: int) -> None:
-    """Pause schedule ``schedule_id`` as ``user_id``; a second pause keeps the first one's time."""
     s = tables.release_schedules
     await conn.execute(
         update(s)

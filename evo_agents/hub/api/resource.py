@@ -28,8 +28,6 @@ class Client(Protocol):
 
 
 class Resource:
-    """One collection of the hub's API (Gateway), for a synchronous or an asynchronous client."""
-
     base: ClassVar[str]
     collection: ClassVar[str] = ""
 
@@ -39,24 +37,18 @@ class Resource:
 
     @property
     def root(self) -> str:
-        """``/v1/<base>/<scope>...``."""
         return route(self.base, *self.scope)
 
     def path(self, *parts: Any, safe: str = "", query: Query = (), **named: Any) -> str:
-        """``<root>/<collection>/<part>...?<query>``: each part quoted whole (but for the characters in ``safe``),
-        ``query`` (pairs a key may repeat in) then ``named``, a value of None left out."""
         head = self.root + (f"/{self.collection}" if self.collection else "")
         pairs = [*(query.items() if isinstance(query, Mapping) else query), *named.items()]
         return head + quoted(*parts, safe=safe) + query_string(pairs)
 
     def call(self, method: str, *parts: Any, body: Any = None, **query: Any) -> Any:
-        """The client's answer to ``method`` on the path of ``parts``: a value, or an awaitable of an async client."""
         return self.hub.call(method, self.path(*parts, **query), body)
 
 
 class ProjectResource(Resource):
-    """One collection of a project's API on the hub: ``/v1/projects/<project>/<collection>``."""
-
     base = "projects"
 
     def __init__(self, hub: Any, project: str):
@@ -65,13 +57,10 @@ class ProjectResource(Resource):
 
     @classmethod
     def of(cls, ctx: Any) -> Self:
-        """The resource of a command's context: its hub and its project."""
         return cls(ctx.hub, ctx.project)
 
 
 class FeatureResource(ProjectResource):
-    """The routes of a hub feature (a core plugin) in a project: ``/v1/x/<feature>/<project>/<part>...``."""
-
     feature: ClassVar[str]
 
     @property
@@ -80,16 +69,10 @@ class FeatureResource(ProjectResource):
 
 
 class KgResource(ProjectResource):
-    """One collection of a project's graph on the hub: ``/v1/kg/<project>/<collection>``; an empty ``collection``
-    puts the parts right after the project."""
-
     base = "kg"
 
 
 class HubRoutes:
-    """Routes of the hub outside a project, under ``base`` (Gateway): the base of a small gateway such as the tokens'
-    or the emails'. ``call`` sends a body only when there is one."""
-
     base: ClassVar[str]
 
     def __init__(self, hub: Any):
@@ -101,11 +84,9 @@ class HubRoutes:
 
     @property
     def path(self) -> str:
-        """``/v1/<base>``."""
         return route(self.base)
 
     def call(self, method: str, tail: str = "", body: dict | None = None) -> Any:
-        """The hub's answer to ``method <path><tail>``; ``tail`` is quoted by the caller (:func:`quoted`)."""
         if body is None:
             return self.hub.call(method, self.path + tail)
         return self.hub.call(method, self.path + tail, body)

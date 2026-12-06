@@ -35,16 +35,12 @@ NEVER = (*autonomy.AUTOPILOT_NEVER, *runs.HUB_DECISION_CATEGORIES)  # what the a
 
 
 def settings(policy: dict) -> tuple[int | None, list[str]]:
-    """(after_minutes, categories) of the ``decisions.autopilot`` section of an effective policy; after_minutes None
-    when the project has not turned the autopilot on."""
     pilot = section(policy).get("autopilot") or {}
     categories = [c for c in pilot.get("categories") or [] if c not in NEVER]
     return pilot.get("after_minutes"), categories
 
 
 def recommended(options: list[dict]) -> dict | None:
-    """The option the agent recommended, unless it is one that waits or one that ends the run, which the person asked
-    chooses alone."""
     found = next((option for option in options if option.get("recommended") is True), None)
     if found is None or found.get("waits") is True or found.get("ends_run") is True:
         return None
@@ -52,7 +48,6 @@ def recommended(options: list[dict]) -> dict | None:
 
 
 def qualifies(row, categories: list[str]) -> bool:
-    """Whether the decision ``row`` (``repository.locked_for_hub``) is one the autopilot answers, under its lock."""
     return (
         row.state == "open"
         and row.held_at is None
@@ -67,7 +62,6 @@ def qualifies(row, categories: list[str]) -> bool:
 
 
 def reason(minutes: int, option: dict, why: str | None) -> str:
-    """The words of the autopilot's answer: that nobody answered, the option the agent recommended and why."""
     said = f" The agent's reason: {NOTIFIER.one_line(why, 500)}" if why else ""
     return (
         f"Nobody answered within {minutes} minutes, so the hub chose the recommended option {option['key']} in the "
@@ -77,8 +71,6 @@ def reason(minutes: int, option: dict, why: str | None) -> str:
 
 
 async def autopilot_pass(engine: AsyncEngine, batch: int) -> int:
-    """Answer every decision due (``repository.autopilot_due``) of each project with the autopilot on, at most
-    ``batch`` of each, each in a transaction of its own; how many were answered."""
     async with UnitOfWork(engine) as conn:
         projects = await repository.projects_with_open(conn, NEVER, unreminded=False)
     answered = 0
@@ -98,9 +90,6 @@ async def autopilot_pass(engine: AsyncEngine, batch: int) -> int:
 async def answer_by_autopilot(
     conn: AsyncConnection, decision_id: int, project_id: int, plan_id: str | None, minutes: int, categories: list[str]
 ) -> bool:
-    """Answer decision ``decision_id`` with its recommended option in the person's place, in the caller's transaction
-    under the locks an answer takes, once it still qualifies (``qualifies``) and its run can take an answer; whether it
-    did."""
     run_id, run_state, kind = await resume.lock_run_of(conn, project_id, plan_id, decision_id)
     row = await repository.locked_for_hub(conn, decision_id)
     if not qualifies(row, categories) or kind == "local":

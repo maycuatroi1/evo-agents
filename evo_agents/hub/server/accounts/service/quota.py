@@ -45,14 +45,12 @@ def as_quota(found: Quota) -> ProviderQuota:
 
 
 async def refresh_for(request: Request, secret_id: int) -> ProviderQuota:
-    """``refresh`` with the app's sealer, transport and resolver, as a route answers it."""
     state = request.app.state
     hooks = (getattr(state, "provider_transport", None), getattr(state, "provider_resolver", None))
     return as_quota(await refresh(state.engine, state.sealer, secret_id, hooks))
 
 
 def quota_url(url: str, path: str) -> str:
-    """The quota API of the endpoint at ``url``: its origin and ``path``."""
     parts = urlsplit(url)
     return urlunsplit((parts.scheme, parts.netloc, path, "", ""))
 
@@ -70,8 +68,6 @@ async def fetch(
     transport: httpx.AsyncBaseTransport | None = None,
     resolver: Resolver | None = None,
 ) -> Quota:
-    """Read the quota of the account of ``api``'s provider at base URL ``url`` with ``key``, as the module says;
-    nothing is kept."""
     try:
         url = quota_url(base_url(url), api.path)
         address = (await public_addresses(url, resolver))[0]
@@ -111,8 +107,6 @@ def _key(sealer: Sealer, row) -> str:
 
 
 async def refresh(engine: AsyncEngine, sealer: Sealer, secret_id: int, hooks: tuple = (None, None)) -> Quota:
-    """Read and keep the quota of the live account ``secret_id`` of a provider with a quota API; ``hooks`` are
-    (transport, resolver), the tests' or none."""
     async with engine.connect() as conn:
         row = await repository.quota_account(conn, secret_id)
     if row is None:
@@ -131,8 +125,6 @@ async def refresh(engine: AsyncEngine, sealer: Sealer, secret_id: int, hooks: tu
 
 
 async def refresh_all(engine: AsyncEngine, sealer: Sealer, hooks: tuple = (None, None)) -> int:
-    """Read and keep the quota of every live account of a provider with a quota API; how many were kept. A failure
-    is logged by the account's secret id and the error, never its key."""
     async with engine.connect() as conn:
         ids = await repository.quota_ids(conn)
     kept = 0

@@ -23,8 +23,6 @@ from evo_agents.hub.server.chats.service.access import label_reader
 
 
 async def answer_of(conn: AsyncConnection, chat: ChatAccess, output_id: int) -> Answer:
-    """The interactive answer ``output_id`` as the earliest message of ``chat`` that carries it and its reader reads;
-    404 when there is none."""
     rows = await store.answer_rows(conn, chat.chat_id, output_id)
     reader = await label_reader(conn, chat.user_id, [row.label for row in rows])
     for row in rows:
@@ -34,16 +32,12 @@ async def answer_of(conn: AsyncConnection, chat: ChatAccess, output_id: int) -> 
 
 
 def thread_of(answer: Answer, reply_root: int | None, reply_to: int | None) -> int:
-    """The thread a message from ``answer`` goes in: the answer's; 422 when ``reply_to`` (whose thread starts at
-    ``reply_root``) names another."""
     if reply_root is not None and reply_root != answer.root_id:
         raise HTTPException(422, OTHER_THREAD.format(reply_to=reply_to, id=answer.output_id))
     return answer.root_id
 
 
 async def answer_mention(conn: AsyncConnection, chat: ChatAccess, answer: Answer) -> dict:
-    """The mention, ``via`` ANSWER, that hands a message from ``answer`` to the agent that wrote it, with the refusal
-    of an agent no longer in the chat, or deleted."""
     row = await store.answer_agent(conn, chat.chat_id, answer.profile_id)
     refusal = None
     if row.deleted_at is not None:
@@ -60,8 +54,6 @@ async def answer_mention(conn: AsyncConnection, chat: ChatAccess, answer: Answer
 
 
 async def refuse_too_many(conn: AsyncConnection, user_id: int) -> None:
-    """429 when person ``user_id`` sent ANSWER_PROMPTS messages from interactive answers in the last ANSWER_WINDOW
-    seconds."""
     count = await store.sent_lately(conn, user_id)
     if count >= chats.ANSWER_PROMPTS:
         raise HTTPException(

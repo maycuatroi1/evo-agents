@@ -46,13 +46,11 @@ DAYS = Arg("--days", type=int, default=DEFAULT_DAYS, help=f"days the link stays 
 
 
 def check_days(days: int) -> None:
-    """UsageError when a link would stay open for ``days`` the hub does not allow."""
     if not 1 <= days <= MAX_DAYS:
         raise UsageError(f"a link stays open 1 to {MAX_DAYS} days, not {days}")
 
 
 def gives(invite: dict) -> str:
-    """What accepting ``invite`` gives, in words."""
     if invite["kind"] == "register":
         used = f", used for {invite['project']}" if invite["project"] else ""
         return f"the right to register one new project{used}"
@@ -60,7 +58,6 @@ def gives(invite: dict) -> str:
 
 
 def invite_body(args: argparse.Namespace) -> dict:
-    """The body of POST /v1/admin/invites for ``invite create``; UsageError for options that do not go together."""
     check_days(args.days)
     join = (args.project, args.role, args.max_level)
     if args.register and any(join):
@@ -74,7 +71,6 @@ def invite_body(args: argparse.Namespace) -> dict:
 
 
 def created_lines(invite: dict) -> list[str]:
-    """What ``invite create`` prints of the link the hub made."""
     bound = f", for {invite['for_login']} alone" if invite["for_login"] else ", for anyone signed in"
     lines = [
         f"Invite link {invite['id']}: {gives(invite)}{bound}, open until {when(invite['expires_at'])} UTC.",

@@ -126,7 +126,6 @@ class LoopItemChain(BaseModel):
 
 
 async def _tree(conn: AsyncConnection, project_id: int, root: int) -> list:
-    """The rows of every work item that came of ``root``, it first, then each after the one it came of."""
     i = tables.loop_items
     rows = await items.rows_of(conn, project_id, i.c.id == root)
     children: dict[int, list] = {}
@@ -155,7 +154,6 @@ async def _tree(conn: AsyncConnection, project_id: int, root: int) -> list:
 
 
 def _path(chain: Sequence[LoopItem], item_id: int) -> list[LoopItem]:
-    """The chain's first work item down to ``item_id``, then on through each only child."""
     by_id = {entry.id: entry for entry in chain}
     up, at = [], by_id[item_id]
     while at is not None:
@@ -248,8 +246,6 @@ async def _plan(conn: AsyncConnection, project_id: int, plan_id: str | None) -> 
 
 
 async def _runs(conn: AsyncConnection, reading: Reading, path: Sequence[LoopItem]) -> tuple[list[LoopChainRun], bool]:
-    """The runs handed out for the path's work items, each as the newest run that goes on from it; and whether the
-    reader is kept from one of them."""
     e = tables.loop_item_events
     ids = [entry.id for entry in path]
     query = select(e.c.item_id, e.c.run_id).where(e.c.item_id.in_(ids), e.c.kind == DISPATCHED, e.c.run_id.is_not(None))
@@ -344,8 +340,6 @@ async def _events(conn: AsyncConnection, reading: Reading, item_id: int) -> list
 
 
 async def shown(conn: AsyncConnection, reading: Reading, item_id: int) -> LoopItemChain:
-    """Work item ``item_id`` of the project with its chain, the stages of its path and its ledger; 404 when the project
-    has no such work item."""
     i = tables.loop_items
     found = await items.rows_of(conn, reading.project_id, i.c.id == item_id)
     if not found:

@@ -64,11 +64,7 @@ def _plural(number: int, word: str) -> str:
     return f"{number} {word}" + ("" if number == 1 else "s")
 
 
-# Gate 1: goals
-
-
 def _day_after(day: date, zone: str) -> datetime:
-    """The start of the day after ``day`` in ``zone`` (UTC when Python does not know the zone)."""
     try:
         tz = ZoneInfo(zone)
     except (ZoneInfoNotFoundError, ValueError):
@@ -77,8 +73,6 @@ def _day_after(day: date, zone: str) -> datetime:
 
 
 async def review_asked(conn: AsyncConnection, project_id: int, month: str) -> datetime | None:
-    """When the hub asked for the review of the goals of ``month`` (YYYY-MM), while no goal of the project got a
-    revision since; None otherwise."""
     n, g, r = tables.notifications, tables.goals, tables.goal_revisions
     asked = await conn.scalar(
         select(func.min(n.c.created_at)).where(
@@ -93,7 +87,6 @@ async def review_asked(conn: AsyncConnection, project_id: int, month: str) -> da
 
 
 async def goal_items(conn: AsyncConnection, reading: Reading, crowd: People, zone: str, today: date) -> list[BoardItem]:
-    """Gate 1 on the local day ``today`` of the Loop's zone ``zone``."""
     g, r = tables.goals, tables.goal_revisions
     admins = crowd.holding(ADMIN)
     query = (
@@ -117,9 +110,6 @@ async def goal_items(conn: AsyncConnection, reading: Reading, crowd: People, zon
         title = f"Review the goals of {reading.project} for {month}: an admin writes the next revision of a goal"
         found.append(item(GOAL_REVIEW, title, asked, ADMIN, admins, link, refs={"month": month}))
     return found
-
-
-# Gate 2: canvases
 
 
 async def _baselines(conn: AsyncConnection, reading: Reading, crowd: People) -> list[BoardItem]:
@@ -157,7 +147,6 @@ async def _baselines(conn: AsyncConnection, reading: Reading, crowd: People) -> 
 
 
 def _proposed(row) -> str:
-    """What a proposal of a claim asks, in words."""
     fields = row.fields if isinstance(row.fields, dict) else {}
     if row.claim is None:
         return f"a new claim in {fields['cell']}" if isinstance(fields.get("cell"), str) else "a new claim"
@@ -167,7 +156,6 @@ def _proposed(row) -> str:
 
 
 def _card_line(card) -> str | None:
-    """A test card's metric, how it is summed up and compared, and its deadline, in one line; None without a metric."""
     if not isinstance(card, dict) or not card.get("metric"):
         return None
     parts = [str(card["metric"]), *([str(card["aggregate"])] if card.get("aggregate") else [])]
@@ -188,7 +176,6 @@ def _goal_of(row) -> BoardGoal | None:
 
 
 def _content(row) -> BoardProposal:
-    """What proposal ``row`` proposes: a new claim's own fields, or a change of the claim as it reads now."""
     fields = row.fields if isinstance(row.fields, dict) else {}
     new = row.claim is None
     text = fields.get("text") if new or isinstance(fields.get("text"), str) else row.claim_text
@@ -264,11 +251,7 @@ async def _proposals(conn: AsyncConnection, reading: Reading, crowd: People) -> 
 
 
 async def canvas_items(conn: AsyncConnection, reading: Reading, crowd: People) -> list[BoardItem]:
-    """Gate 2."""
     return [*await _baselines(conn, reading, crowd), *await _proposals(conn, reading, crowd)]
-
-
-# Gate 3: policy
 
 
 async def _builder(conn: AsyncConnection, reading: Reading, admins: list[str]) -> list[BoardItem]:
@@ -291,7 +274,6 @@ async def _builder(conn: AsyncConnection, reading: Reading, admins: list[str]) -
 
 
 async def policy_items(conn: AsyncConnection, reading: Reading, crowd: People) -> list[BoardItem]:
-    """Gate 3."""
     admins = crowd.holding(ADMIN)
     found = await _builder(conn, reading, admins)
     mb = tables.merge_breakers

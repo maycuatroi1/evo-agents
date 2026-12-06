@@ -20,8 +20,6 @@ CATALOG_KEYS = ("source", "groups", "providers")
 
 
 class ModelCatalog(HubRoutes):
-    """GET /v1/model-catalog: the providers of the hub's model catalog (Gateway)."""
-
     base = "model-catalog"
 
     def get(self, group: str | None) -> Any:

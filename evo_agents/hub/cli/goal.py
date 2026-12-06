@@ -108,8 +108,6 @@ SHOWN_WHEN_SET = ("opportunity", "srs_document", "srs_heading")  # the lines of 
 
 
 class Goals(ProjectResource):
-    """The goals of a project: GET and PUT /v1/projects/{p}/goals and the routes below it."""
-
     collection = "goals"
 
     def list(self, status: str | None = None) -> list[dict]:
@@ -119,7 +117,6 @@ class Goals(ProjectResource):
         return self.call("GET", ref, revision=revision)
 
     def find(self, ref: str) -> dict | None:
-        """The goal ``ref`` names; None when there is none."""
         try:
             return self.get(ref)
         except HubError as exc:
@@ -142,9 +139,6 @@ class Goals(ProjectResource):
 
 def status_text(goal: dict) -> str:
     return goal["status"] + (f" ({goal['close_reason']})" if goal.get("close_reason") else "")
-
-
-# Reading
 
 
 class GoalList(HubCommand):
@@ -213,18 +207,11 @@ class GoalShow(HubCommand):
         return Views(Text(*lines, "Revisions:"), Table(("REVISION", "WRITTEN (UTC)", "BY", "CHANGED"), rows))
 
 
-# Writing
-
-
 @dataclass(frozen=True)
 class GoalChange:
-    """What the options of ``goal set`` change on a goal (Value Object): checked alone with :meth:`conflict`, then
-    applied to the goal as the hub holds it with :meth:`body`. Raises UsageError for options that make no goal."""
-
     args: argparse.Namespace
 
     def conflict(self) -> str | None:
-        """Why options given together say two things; None when they do not."""
         args = self.args
         if any(getattr(args, f"no_{name}") and getattr(args, name) for name in CLEARED_FIELDS if name != "opportunity"):
             return "--no-deadline, --no-canvas and --no-problem each go without the option they clear"
@@ -237,7 +224,6 @@ class GoalChange:
         return None
 
     def metric(self, held: dict | None) -> dict | None:
-        """The metric the options make of ``held``, the goal's now if any."""
         given = {
             part: value for option, part in METRIC_OPTIONS.items() if (value := getattr(self.args, option)) is not None
         }
@@ -252,8 +238,6 @@ class GoalChange:
         return metric
 
     def body(self, held: dict) -> dict:
-        """The goal to write: ``held`` (its fields now, {} for a new goal) with the options given. A field left out of
-        the body is empty, or kept for its rank and owner."""
         args = self.args
         body = {name: held.get(name) for name in WRITTEN_FIELDS} | {"metric": self.metric(held.get("metric"))}
         body |= {name: getattr(args, name) for name in GIVEN_FIELDS if getattr(args, name) is not None}

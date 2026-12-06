@@ -58,7 +58,6 @@ ONWARD = (
 
 
 def may_run_as_owner(kind: str, curator: bool) -> str | None:
-    """Why a run of ``kind`` (``curator``: a run of the Curator) may not run as its owner; None when it may."""
     if curator:
         return "a run of the Curator acts under its charter, never as a member"
     if kind not in AS_OWNER_KINDS:
@@ -67,14 +66,11 @@ def may_run_as_owner(kind: str, curator: bool) -> str | None:
 
 
 def refuse_onward(user: Principal, as_owner: bool) -> None:
-    """403 when ``user``, a run's token, asks that a run run as its owner (``ONWARD``)."""
     if as_owner and user.kind == RUN:
         raise HTTPException(403, ONWARD)
 
 
 async def record(conn: AsyncConnection, user: Principal | None, project_id: int, target: str, *, granted: bool) -> None:
-    """The audit row run_access.grant (``granted``) or run_access.revoke of the run ``target`` names, which ends with
-    how it came (`` by=dispatch`` and the like); ``user`` None for the hub itself."""
     await audit.record(
         conn,
         actor_id=None if user is None else user.user_id,
@@ -86,9 +82,6 @@ async def record(conn: AsyncConnection, user: Principal | None, project_id: int,
 
 
 def run_chain(run_id: int):
-    """ids of the runs of run ``run_id``'s chain, itself among them: the runs it resumes or retries and those that
-    resume or retry it, followed both ways (runs.resume_of_run_id, runs.parent_run_id), so a plan run, its resumes,
-    the follow-ups of its session and its next attempts are one chain."""
     r = tables.runs
     chain = select(r.c.id).where(r.c.id == run_id).cte("run_chain", recursive=True)
     here, other = r.alias("here"), r.alias("other")
@@ -103,7 +96,6 @@ def run_chain(run_id: int):
 
 
 def token_host(run_id: int) -> str:
-    """The host a run's token is listed with (tokens.host, which only a web session leaves empty): its run."""
     return f"run:{run_id}"
 
 
@@ -112,7 +104,6 @@ def _lease(lease_id: int, name: str, token: str, root: str) -> Lease:
 
 
 def _held(run_id: int, worker_id: int):
-    """The newest run-access lease run ``run_id`` holds on this worker whose token is live, with its sealed token."""
     cl, t = tables.credential_leases, tables.tokens
     return (
         select(cl.c.id, cl.c.token_id, cl.c.sealed_value, cl.c.nonce, cl.c.key_id)
@@ -134,11 +125,6 @@ def _held(run_id: int, worker_id: int):
 async def lease(
     conn: AsyncConnection, run, worker_id: int, sealer: Sealer, root: str
 ) -> tuple[list[Lease], int | None]:
-    """The lease of the run's token, in the transaction of the ask of worker ``worker_id``, with the token's id: the
-    lease this worker holds, its token opened again, else a new token and lease (any other run-access lease of the run
-    on this worker ended first); none for a run its owner does not let run as them, or that may not
-    (``may_run_as_owner``). A KG run that does not run as its owner gets the token of a KG run instead
-    (``kg_run_access``). ``run`` is the ask's ``credentials._Run``, ``root`` the hub's URL."""
     kg = not run.as_owner and await kg_run_access.is_kg_run(conn, run.id, run.kind)
     if not kg and (not run.as_owner or may_run_as_owner(run.kind, run.curator is not None) is not None):
         return [], None
@@ -178,10 +164,6 @@ async def lease(
 
 
 async def hub_lets(conn: AsyncConnection, run_id: int, *, auto: bool) -> str | None:
-    """How the hub answers a request of run ``run_id`` to run as its owner without asking them, or None when it asks
-    them: ``held`` when it runs as them already, ``chain=<id>`` when run ``id`` of its chain (``run_chain``) that the
-    same member dispatched does, and ``k12`` when its principal is the member who dispatched it and their K12 is AUTO
-    (``auto``). Never for a run of a kind that may not run as its owner, nor for a run of the Curator."""
     r = tables.runs
     found = select(r.c.as_owner, r.c.kind, r.c.plan_id, r.c.project_id, r.c.dispatched_by, r.c.principal_id)
     row = (await conn.execute(found.where(r.c.id == run_id))).one()
@@ -206,8 +188,6 @@ async def hub_lets(conn: AsyncConnection, run_id: int, *, auto: bool) -> str | N
 
 
 async def let_by_hub(conn: AsyncConnection, project: str, run_id: int, how: str) -> bool:
-    """Let run ``run_id`` of ``project`` run as its owner as the hub, in the caller's transaction, the audit row
-    run_access.grant with no actor ending its target with ``how``; whether its row changed."""
     r = tables.runs
     row = (
         await conn.execute(select(r.c.as_owner, r.c.plan_id, r.c.step_key, r.c.project_id).where(r.c.id == run_id))
@@ -222,8 +202,6 @@ async def let_by_hub(conn: AsyncConnection, project: str, run_id: int, how: str)
 
 
 async def end_access(conn: AsyncConnection, run_id: int, *, worker_id: int | None = None) -> int:
-    """End, in the caller's transaction, the run-access leases still out of run ``run_id`` (on worker ``worker_id``
-    when given): each lease is marked revoked, its sealed token dropped and its token revoked. Returns how many."""
     cl, t = tables.credential_leases, tables.tokens
     ending = (
         update(cl)
@@ -242,9 +220,6 @@ async def end_access(conn: AsyncConnection, run_id: int, *, worker_id: int | Non
 
 
 async def token_revoked(conn: AsyncConnection, user: Principal, token_id: int) -> None:
-    """The owner revoked the token of a run, token ``token_id``, in the caller's transaction: the run no longer runs as
-    them, its run-access leases end, and the audit row run_access.revoke says so (``by=token``). Nothing for a token
-    no run-access lease names."""
     cl, r, p = tables.credential_leases, tables.runs, tables.projects
     found = (
         await conn.execute(

@@ -70,8 +70,6 @@ class Todo:
 
 @dataclass
 class Rows:
-    """The rows of one thing, as its entries are read."""
-
     values: list[dict] = field(default_factory=list)
 
     def add(self, base: dict, number: int, at, items) -> None:
@@ -83,9 +81,6 @@ class Rows:
 
 def _due(h, now: datetime):
     return or_(h.c.retry_at.is_(None), h.c.retry_at <= now)
-
-
-# What to index
 
 
 async def _transcripts_todo(conn: AsyncConnection, now: datetime, limit: int) -> list[Todo]:
@@ -123,18 +118,13 @@ async def _runs_todo(conn: AsyncConnection, now: datetime, limit: int) -> list[T
 
 
 async def todo(conn: AsyncConnection, now: datetime, limit: int = PASS_ITEMS) -> list[Todo]:
-    """What a pass at ``now`` indexes: transcripts with new parts first, then runs."""
     found = await _transcripts_todo(conn, now, limit)
     if len(found) < limit:
         found += await _runs_todo(conn, now, limit - len(found))
     return found
 
 
-# Reading
-
-
 def line_entries(reader, number: int, line, codex: bool) -> list:
-    """The entries of line ``number`` of a transcript, ``reader`` a ``ClaudeEntries`` for a Claude Code one."""
     return excerpts.codex_entries(number, line, chars=TEXT_CHARS) if codex else reader.read(number, line)
 
 
@@ -156,8 +146,6 @@ def _read_transcript(store, row, parts: list, scratch: Path | None) -> Rows:
 
 
 class _RunCollector:
-    """Where a run's entries go (``excerpts.RunEntries``): rows, each at the seq its ``where`` names."""
-
     def __init__(self, base: dict):
         self.base, self.rows, self.at = base, Rows(), {}
 
@@ -170,8 +158,6 @@ class _RunCollector:
 
 
 class _RunReader:
-    """A run's events into ``_RunCollector``, as ``facet_job.stored_events`` and ``read_log`` hand them."""
-
     def __init__(self, collector: _RunCollector):
         self.collector = collector
         self.entries = excerpts.RunEntries(chars=TEXT_CHARS, cutter=collector)
@@ -183,7 +169,6 @@ class _RunReader:
 
 
 async def _read_run(engine: AsyncEngine, store, item: Todo, scratch: Path | None):
-    """(the rows of run ``item``, its fingerprint); None when it is gone."""
     r = tables.runs
     async with engine.connect() as conn:
         row = (
@@ -213,11 +198,7 @@ async def _read_run(engine: AsyncEngine, store, item: Todo, scratch: Path | None
     return collector.rows, row.print
 
 
-# Writing
-
-
 async def _insert(conn: AsyncConnection, rows: Rows) -> None:
-    """Write ``rows``, INSERT_ROWS in one statement, each with the tsvector of its text."""
     lines = tables.history_lines
     for start in range(0, len(rows.values), INSERT_ROWS):
         batch = rows.values[start : start + INSERT_ROWS]
@@ -234,7 +215,6 @@ async def _progress(conn: AsyncConnection, item: Todo, **values) -> None:
 
 
 async def _index_transcript(engine: AsyncEngine, store, item: Todo, now: datetime, scratch: Path | None) -> int | None:
-    """Index the parts of transcript ``item`` not indexed yet; the rows written, None when it is gone."""
     t, p, h = tables.session_transcripts, tables.transcript_parts, tables.history_indexed
     async with engine.connect() as conn:
         row = (await conn.execute(select(t).where(t.c.id == item.transcript_id))).one_or_none()
@@ -309,8 +289,6 @@ async def index_history(
     seconds: float = PASS_SECONDS,
     scratch: Path | None = None,
 ) -> dict:
-    """One pass of hub.index_history at ``now`` (the database's now when None): how many transcripts and runs it
-    indexed, the rows it wrote, the attempts that failed, how many it left for the next pass and how many were gone."""
     async with engine.connect() as conn:
         moment = now or (await conn.execute(select(func.now()))).scalar_one()
         items = await todo(conn, moment, limit)
@@ -342,7 +320,6 @@ async def index_history(
 
 
 async def drop_transcripts(conn: AsyncConnection, ids: list[int]) -> None:
-    """Delete the rows and the progress of the transcripts ``ids``, whose content is being deleted."""
     if not ids:
         return
     lines, h = tables.history_lines, tables.history_indexed
@@ -351,10 +328,8 @@ async def drop_transcripts(conn: AsyncConnection, ids: list[int]) -> None:
 
 
 def vector(text):
-    """The tsvector of ``text`` (a value or a column) the rows hold."""
     return func.to_tsvector(CONFIG, text)
 
 
 def tsquery(text: str):
-    """The query of ``text`` as a person writes one (``websearch_to_tsquery``): words, "a phrase", -excluded."""
     return func.websearch_to_tsquery(CONFIG, text)

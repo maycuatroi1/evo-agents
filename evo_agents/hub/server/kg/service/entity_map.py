@@ -28,8 +28,6 @@ async def keep_map(
     path: Path,
     size: int,
 ) -> bool:
-    """Hold the map uploaded as blob ``sha`` (``path``, ``size`` bytes) as the project's, count it on the run's entity
-    map run, if any, and queue a build; whether one was queued. Raises BlobStoreUnavailable."""
     async with UnitOfWork(engine) as conn:
         await relay.hold(conn, store, access.project_id, sha, path, size, maps.MAP_KIND, user.user_id)
         await project_archive.refuse_archived(conn, access.project_id, "its graph is not built again")

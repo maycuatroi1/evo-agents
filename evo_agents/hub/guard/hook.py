@@ -40,8 +40,6 @@ def policy_path() -> Path:
 
 
 def take(hub: Hub) -> str | None:
-    """Keep the hub's policy on this machine; a line for the session when the hub answered one this release cannot
-    read, else None. A hub that does not answer leaves the policy kept here, which goes on applying."""
     path = policy_path()
     try:
         data = hub.call("GET", paths.GUARD_POLICY)
@@ -62,7 +60,6 @@ def _unquote(value: str) -> str:
 
 
 def _where(command: str, cwd: str) -> str:
-    """The directory the command's git or gh runs in: the last ``cd`` before it, or ``git -C``, from ``cwd``."""
     found = cwd
     for match in CD.finditer(command):
         found = os.path.join(found, os.path.expanduser(_unquote(match["dir"])))
@@ -85,7 +82,6 @@ def _files(command: str, where: str) -> list[str]:
 
 
 def _push_source(rest: str) -> str:
-    """The commit a ``git push`` sends: the source of its first refspec after the remote, else HEAD."""
     try:
         words = [w for w in shlex.split(rest) if not w.startswith("-")]
     except ValueError:
@@ -96,7 +92,6 @@ def _push_source(rest: str) -> str:
 
 
 def check_command(policy: Policy, command: str, cwd: str) -> str | None:
-    """The reason to deny ``command``, or None to let it run."""
     committing, pushing, writing = COMMIT.search(command), PUSH.search(command), GH.search(command)
     if not (committing or pushing or writing):
         return None
@@ -128,7 +123,6 @@ def check_command(policy: Policy, command: str, cwd: str) -> str | None:
 
 
 def reason_to_deny(payload: dict) -> str | None:
-    """Why the PreToolUse hook of Bash denies the call ``payload`` names; None lets it run."""
     tool_input = payload.get("tool_input") or {}
     command = tool_input.get("command") if payload.get("tool_name") == "Bash" else None
     policy = guard_check.load(policy_path()) if isinstance(command, str) else None

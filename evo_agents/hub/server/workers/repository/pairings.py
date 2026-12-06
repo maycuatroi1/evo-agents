@@ -14,20 +14,16 @@ from evo_agents.hub.tables import core as tables
 
 
 async def lock_member(conn: AsyncConnection, user_id: int) -> None:
-    """Lock the member's row: one pairing of a member at a time, so two of them cannot both pass the count."""
     users = tables.users
     await conn.execute(select(users.c.id).where(users.c.id == user_id).with_for_update())
 
 
 async def prune(conn: AsyncConnection) -> None:
-    """Delete the unused pairings whose expiry is PAIRING_KEPT behind."""
     wp = tables.worker_pairings
     await conn.execute(delete(wp).where(wp.c.used_at.is_(None), wp.c.expires_at < func.now() - PAIRING_KEPT))
 
 
 async def live_count(conn: AsyncConnection, owner_id: int) -> int:
-    """The pairings of ``owner_id`` neither used nor expired. A locked code holds its selector until it is pruned, so
-    it counts as live until it expires: a member cannot take more selectors by locking codes with wrong tries."""
     wp = tables.worker_pairings
     live = (
         select(func.count())
@@ -40,8 +36,6 @@ async def live_count(conn: AsyncConnection, owner_id: int) -> int:
 async def insert(
     conn: AsyncConnection, code: str, digest: str, owner_id: int, body: PairingRequest, project_ids, labels
 ):
-    """(id, expires_at) of a new pairing of ``code``, kept as ``digest``; None when an unused pairing holds its
-    selector already."""
     wp = tables.worker_pairings
     statement = pg_insert(wp).values(
         code_selector=code[:SELECTOR_LENGTH],
@@ -61,7 +55,6 @@ async def insert(
 
 
 async def state(conn: AsyncConnection, pairing_id: int):
-    """What GET /v1/workers/pairings/{id} shows of pairing ``pairing_id``, with whether it expired; None for none."""
     wp = tables.worker_pairings
     statement = select(
         wp.c.owner_id,
@@ -81,7 +74,6 @@ async def state(conn: AsyncConnection, pairing_id: int):
 
 
 async def project_names(conn: AsyncConnection, project_ids: list[int]) -> list[str]:
-    """The names of the projects ``project_ids``, in their order."""
     projects = tables.projects
     ids = literal(list(project_ids), ARRAY(BigInteger))
     names = select(projects.c.name).where(projects.c.id == any_(ids)).order_by(func.array_position(ids, projects.c.id))
@@ -89,7 +81,6 @@ async def project_names(conn: AsyncConnection, project_ids: list[int]) -> list[s
 
 
 async def find(conn: AsyncConnection, selector: str):
-    """The unused pairing that holds ``selector``, its row locked, and whether it has not expired (``live``)."""
     wp = tables.worker_pairings
     statement = (
         select(

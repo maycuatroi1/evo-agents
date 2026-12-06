@@ -52,9 +52,6 @@ RATE_TEXT = (
 
 
 async def releases(conn: AsyncConnection, project_id: int, delivers: Iterable) -> dict[int, dict[str, str]]:
-    """Each deliver of ``delivers`` (rows with ``id`` and ``run_id``) -> the repos its newest plan run changed whose
-    release branch is not their target branch, with that branch. A repo whose release branch is its target branch
-    reached it once its deliver is done, as the deliver is done once its repos merged there, so it is left out."""
     from evo_agents.hub.server.autonomy.service.policies import effective_policy  # it imports the Loop's state
     from evo_agents.hub.server.loop.view import run_chains
 
@@ -81,8 +78,6 @@ async def releases(conn: AsyncConnection, project_id: int, delivers: Iterable) -
 
 @dataclass
 class Criteria:
-    """The criteria of a use case as the gate reads them: how many, and the ids of each kind not passed yet."""
-
     total: int = 0
     unchecked: list[str] = field(default_factory=list)
     unsigned: list[str] = field(default_factory=list)  # passed by a run's agent alone, with qa person
@@ -91,7 +86,6 @@ class Criteria:
 
 
 async def _version(conn: AsyncConnection, document_id: int) -> int | None:
-    """The id of the document's approved version, else of its latest; None without any."""
     d, v = tables.srs.documents, tables.srs.versions
     approved = await conn.scalar(select(d.c.approved_version).where(d.c.id == document_id))
     query = select(v.c.id).where(v.c.document_id == document_id)
@@ -102,10 +96,6 @@ async def _version(conn: AsyncConnection, document_id: int) -> int | None:
 async def criteria_of(
     conn: AsyncConnection, project_id: int, document_id: int, codes: Iterable[str], qa: str
 ) -> dict[str, Criteria]:
-    """The criteria of use cases ``codes`` of document ``document_id`` by ``ref_key``, in its approved version (else
-    its latest), each with the newest result of its words, as ``srs.service.acceptance`` judges them: a cleared one
-    is unchecked. A use case the version lacks is left out. The tables of srs are read here, as the feature srs is not
-    imported by the Loop's callers (docs/structure.md)."""
     version_id = await _version(conn, document_id)
     if version_id is None:
         return {}
@@ -142,9 +132,6 @@ async def criteria_of(
 
 
 def waiting_on(release: Mapping | None, repos: Iterable[str], criteria: Criteria | None) -> list[dict]:
-    """What a use case whose deliver is done waits for: each repo of ``repos`` (the plan run changed) whose merge
-    ``release`` (the deliver's ``detail["release"]``) does not have in its release branch, then the criteria failed,
-    then those not passed yet; empty when it is delivered."""
     waits = []
     release = release or {}
     for repo in sorted(repos):
@@ -163,7 +150,6 @@ def waiting_on(release: Mapping | None, repos: Iterable[str], criteria: Criteria
 
 
 async def delivering(conn: AsyncConnection, project_id: int) -> list[dict]:
-    """The use cases of the project the Loop holds in ``delivering``, by document and code, with what each waits on."""
     s, d = tables.srs_delivery, tables.srs.documents
     query = (
         select(d.c.slug, s.c.code, s.c.item_id, s.c.evidence)
@@ -180,14 +166,12 @@ async def delivering(conn: AsyncConnection, project_id: int) -> list[dict]:
 
 
 async def delivered_any(conn: AsyncConnection, project_id: int) -> bool:
-    """Whether the Loop delivered any use case of the project, which a failed criterion may send back."""
     s = tables.srs_delivery
     query = select(s.c.code).where(s.c.project_id == project_id, s.c.state == DELIVERED, s.c.source == FROM_DELIVER)
     return (await conn.execute(query.limit(1))).first() is not None
 
 
 async def returned(conn: AsyncConnection, project_id: int, qa: str) -> list:
-    """The rows the Loop delivered (source deliver) whose use case has a criterion failed since: (row, criteria)."""
     s = tables.srs_delivery
     query = select(s.c.document_id, s.c.code, s.c.goal_id, s.c.item_id, s.c.evidence, s.c.updated_at).where(
         s.c.project_id == project_id, s.c.state == DELIVERED, s.c.source == FROM_DELIVER
@@ -217,8 +201,6 @@ async def returned(conn: AsyncConnection, project_id: int, qa: str) -> list:
 
 
 async def first_pass_rate(conn: AsyncConnection, project_id: int) -> float | None:
-    """The percent of the Loop's deliveries of the last WINDOW_DAYS days that went through on the first pass: the use
-    cases it delivered flagged ``first_pass``, over those it delivered and those it returned; None without any."""
     s = tables.srs_delivery
     since = func.now() - timedelta(days=WINDOW_DAYS)
     query = select(s.c.state, s.c.evidence).where(
@@ -239,8 +221,6 @@ async def first_pass_rate(conn: AsyncConnection, project_id: int) -> float | Non
 
 
 async def measure(conn: AsyncConnection, project_id: int) -> bool:
-    """Write the project's FIRST_PASS_RATE now, as its first admin, registering the key the first time; whether a
-    signal went in. A project without an admin, a hub sink or a delivery to count takes none."""
     value = await first_pass_rate(conn, project_id)
     g, k = tables.grants, tables.signal_keys
     admin = await conn.scalar(

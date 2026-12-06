@@ -80,8 +80,6 @@ class RunPlugin(BaseModel):
 
 @dataclass(frozen=True)
 class Place:
-    """Where a stored layer lives: its plugin, its layer, and the project and agent profile it belongs to."""
-
     plugin_id: int
     plugin: str
     layer: str

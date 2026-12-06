@@ -23,8 +23,6 @@ log = logging.getLogger(__name__)
 
 
 async def _inbox_room(conn: AsyncConnection, project_id: int, charter: dict) -> int:
-    """How many more tier 2 proposals of the project may become Inbox items today, in the charter's time zone; with
-    pacing, in its period (a week starts on Monday, as Postgres's date_trunc has it)."""
     p = tables.proposals
     zone = curator.zone_of(charter)
     unit = (curator.pacing_of(charter) or {}).get("period") or "day"
@@ -42,8 +40,6 @@ async def _inbox_room(conn: AsyncConnection, project_id: int, charter: dict) -> 
 
 
 async def review_ended(conn: AsyncConnection, found: RunStep, old: str, new: str, *, reason: str) -> list[int]:
-    """What the end of review run ``found`` does: the notice run_failed when it failed, and its open tier 2
-    proposals as Inbox items of its owner while the day has room (see the module's docstring); their ids."""
     if new not in runs.TERMINAL_STATES:
         return []
     project_id = found.project_id
@@ -103,5 +99,4 @@ async def review_ended(conn: AsyncConnection, found: RunStep, old: str, new: str
 
 
 def proposal_link(proposal_id: int) -> str:
-    """Where the web shows a proposal and its answer buttons."""
     return f"/inbox?proposal={proposal_id}"

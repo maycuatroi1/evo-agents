@@ -102,9 +102,6 @@ EVENT_REFUSALS = {code: {"model": ErrorBody} for code in (403, 404, 413, 422)}
 
 
 class BatchRoute(APIRoute):
-    """Reads at most MAX_BATCH_BYTES of a request before FastAPI parses it: a larger one gets 413, whether it says its
-    length or not, and is never held in memory whole."""
-
     def get_route_handler(self):
         handler = super().get_route_handler()
 
@@ -136,8 +133,6 @@ worker_router = APIRouter(
     prefix="/v1/worker", tags=["worker protocol"], route_class=BatchRoute, responses={401: {"model": ErrorBody}}
 )
 
-# Models of the uploads (the others are in runs.models.run_events; these extend the blob store's UploadItem)
-
 
 class RunBlobItem(UploadItem):
     kind: Literal[RUN_BLOB_KINDS]
@@ -147,12 +142,7 @@ class RunUploadRequest(BaseModel):
     items: list[RunBlobItem] = Field(min_length=1, max_length=len(RUN_BLOB_KINDS), description="one blob per kind")
 
 
-# The worker's side
-
-
 def refused(request: Request, answer):
-    """``answer`` of the service, the 413 answer of a run past its limit (``RunFull``), or the 409 answer of a
-    follow-up refused (``FollowUpRefused``)."""
     if isinstance(answer, RunFull):
         return error_response(request, 413, answer.message, detail=answer.detail)
     if isinstance(answer, FollowUpRefused):
@@ -163,10 +153,6 @@ def refused(request: Request, answer):
 async def store_events(
     request: Request, conn: AsyncConnection, run_id: int, state: str, last_seq: int, acked: int, events: list[EventIn]
 ):
-    """Store the events of a batch that follow the ``acked`` ones of run ``run_id`` (in ``state``, its row locked by
-    the caller, ``last_seq`` the hub's last number), in the caller's transaction: an ``EventsAck``, or the 413 answer
-    for a run that would pass its limit. The worker's route and the local run's route (``runs.routes.local``) both store
-    through it."""
     sealer = request.app.state.sealer
     stored = await service.store_events(conn, sealer, run_id, state, last_seq, acked, events, tool_stats.record)
     return refused(request, stored)
@@ -221,9 +207,6 @@ async def commit_run_blobs(request: Request, run_id: RunId, body: RunBlobCommit,
     return await service.record_blobs(request.app.state.engine, user, run_id, committed.blobs)
 
 
-# The readers' side
-
-
 @router.get(
     "/{project}/runs/{run_id}/events",
     response_model=RunEvents,
@@ -251,7 +234,6 @@ async def _streamed_run(
     user: CurrentUser,
     sink: Annotated[str | None, Header(alias=plan_models.SINK_HEADER)] = None,
 ) -> int:
-    """The run a stream follows, checked before the stream starts so a refusal is an ordinary error answer."""
     await service.check_readable(request.app.state.engine, user, project, run_id, sink)
     return run_id
 
@@ -281,9 +263,6 @@ async def stream(
         yield event
 
 
-# The owner's messages
-
-
 @router.post(
     "/{project}/runs/{run_id}/messages",
     status_code=201,
@@ -294,9 +273,6 @@ async def send_message(request: Request, project: ProjectName, run_id: RunId, bo
     """Leave a message for the run's agent in its inbox, which the worker hands to the agent; a reply to a parked
     author run queues the run that resumes it, whose inbox takes the message."""
     return refused(request, await service.send_message(request.app.state.engine, user, project, run_id, body))
-
-
-# The diff
 
 
 @router.get(

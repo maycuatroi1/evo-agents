@@ -89,16 +89,10 @@ cache.watch(AREA_PLUGINS, *PLUGINS)
 
 
 def held(listener) -> cache.Cache:
-    """The cache of these reads of an api process whose listener is ``listener``, made before it starts: in memory
-    whatever ``state.cache`` is on, as an audience is a set and a plugin a row, not JSON."""
     return cache.Cache(None, listener=listener)
 
 
 class Reads:
-    """The transaction of a call's reads, begun by the first read these do not hold (``conn``), so that a call that
-    finds them all opens none: ``async with Reads(engine) as reads``, which commits at the end of the block when it
-    began one, and rolls it back when the block raises."""
-
     def __init__(self, engine: AsyncEngine):
         self._unit: UnitOfWork | None = UnitOfWork(engine)
         self._conn: AsyncConnection | None = None
@@ -114,7 +108,6 @@ class Reads:
         return await self._unit.__aexit__(*exc)
 
     async def conn(self) -> AsyncConnection:
-        """The transaction, begun now when it was not."""
         if self._conn is None:
             assert self._unit is not None
             self._conn = await self._unit.__aenter__()
@@ -122,8 +115,6 @@ class Reads:
 
 
 async def access(state: Any, reads: Reads, user: Principal, name: str) -> ProjectAccess:
-    """``projects.project_access(conn, user, name)``, its row kept per person and project; the run's scope that caps it
-    is applied to the row on each call."""
 
     async def load():
         return await project_rows.access_row(await reads.conn(), user.user_id, name)
@@ -134,9 +125,6 @@ async def access(state: Any, reads: Reads, user: Principal, name: str) -> Projec
 
 
 async def graphs(state: Any, reads: Reads, project_id: int, limit: int) -> list[BuiltGraph]:
-    """``built_graphs(conn, project_id, limit)``, kept per project; read anew when the app's snapshot of the project is
-    of a build newer than the newest kept, which its listener heard of before this cache did. A project with no graph
-    yet keeps nothing."""
     key = f"{AREA_GRAPHS}:{project_id}:{limit}"
 
     async def load():
@@ -155,7 +143,6 @@ async def graphs(state: Any, reads: Reads, project_id: int, limit: int) -> list[
 
 
 async def audience(state: Any, reads: Reads, user: Principal) -> frozenset[str]:
-    """``reader_audience(conn, user)``, kept per person, run and kind of run (all it reads of ``user``)."""
     scope = user.scope
     key = f"{AREA_AUDIENCE}:{user.user_id}:{scope.run_id if scope else ''}:{scope.kind if scope else ''}"
 
@@ -166,7 +153,6 @@ async def audience(state: Any, reads: Reads, user: Principal) -> frozenset[str]:
 
 
 async def tuning(state: Any, reads: Reads, project_id: int) -> kg_settings.Tuning:
-    """``kg_settings.read(conn, project_id)``, kept per project."""
 
     async def load():
         return await kg_settings.read(await reads.conn(), project_id)
@@ -175,7 +161,6 @@ async def tuning(state: Any, reads: Reads, project_id: int) -> kg_settings.Tunin
 
 
 async def plugins(state: Any, reads: Reads, project_id: int) -> list:
-    """``plugin_calls.enabled_plugins(conn, project_id)``, kept per project."""
 
     async def load():
         return await plugin_calls.enabled_plugins(await reads.conn(), project_id)

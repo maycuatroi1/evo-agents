@@ -43,7 +43,6 @@ def _text(text: str, *, error: bool = False) -> dict:
 
 
 async def create(params: dict, context: CoreContext) -> dict:
-    """The tool ``tasks__create``: a new task for the member the agent works for, under ``parent`` when named."""
     assert context.engine is not None  # the hub's /mcp always has its engine
     try:
         async with UnitOfWork(context.engine) as conn:

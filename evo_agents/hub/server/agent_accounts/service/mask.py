@@ -34,14 +34,12 @@ MASK = "***"  # what the daemon writes for a lease value
 
 
 async def mask_values(conn: AsyncConnection, sealer: Sealer | None, profile_id: int, text: str) -> str:
-    """``text`` with the value of each live account of profile ``profile_id`` replaced by MASK."""
     for value in await profile_values(conn, sealer, profile_id):
         text = text.replace(value, MASK)
     return text
 
 
 async def profile_values(conn: AsyncConnection, sealer: Sealer | None, profile_id: int) -> list[str]:
-    """The value of each live account of profile ``profile_id`` the hub can open, longest first."""
     if sealer is None:
         return []
     rows = await repository.profile_secrets(conn, profile_id)
@@ -73,7 +71,6 @@ def _open(sealer: Sealer, row) -> str | None:
 
 
 async def run_values(conn: AsyncConnection, sealer: Sealer | None, run_id: int) -> list[str]:
-    """Every value the hub leased run ``run_id`` that it can still open, longest first."""
     if sealer is None:
         return []
     values = {_open(sealer, row) for row in await repository.run_leases(conn, run_id)}
@@ -81,7 +78,6 @@ async def run_values(conn: AsyncConnection, sealer: Sealer | None, run_id: int) 
 
 
 def masked(value, values: list[str]):
-    """``value`` with each of ``values`` replaced by MASK, in each string at any depth."""
     if not values:
         return value
     if isinstance(value, str):
@@ -96,5 +92,4 @@ def masked(value, values: list[str]):
 
 
 async def mask_run(conn: AsyncConnection, sealer: Sealer | None, run_id: int, text: str) -> str:
-    """``text`` with every value the hub leased run ``run_id`` replaced by MASK."""
     return masked(text, await run_values(conn, sealer, run_id))

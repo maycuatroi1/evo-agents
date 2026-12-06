@@ -47,7 +47,6 @@ router = APIRouter(prefix="/v1/kg", tags=["kg"], responses={401: {"model": Error
 
 
 async def _receive(request: Request, path: FilePath, size: int) -> None:
-    """Stream the body into ``path``: 413 past ``size`` bytes, 422 short of it."""
     declared = request.headers.get("content-length")
     if declared is not None and declared.isdigit() and int(declared) > size:
         raise HTTPException(413, f"the part has {size} bytes, not {declared}")

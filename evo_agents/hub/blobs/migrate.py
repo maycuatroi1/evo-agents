@@ -53,9 +53,6 @@ PROGRESS_EVERY = 10.0  # seconds between two calls of ``migrate``'s progress
 
 
 def read_env_file(path: Path) -> dict[str, str]:
-    """The variables of an environment file: ``NAME=value`` lines, ``export`` before the name or not, the value bare
-    or in matching quotes; blank lines and lines starting with ``#`` skipped. A line of another shape is a ValueError
-    naming its number, never its text, which may hold a secret."""
     found: dict[str, str] = {}
     for number, line in enumerate(path.read_text().splitlines(), 1):
         line = line.strip()
@@ -72,15 +69,11 @@ def read_env_file(path: Path) -> dict[str, str]:
 
 
 def store_from_env(env: Mapping[str, str], *, concurrency: int = DEFAULT_PARALLEL) -> BlobStore:
-    """The store ``env``'s EVO_HUB_S3_* variables describe; ConfigError when they describe none or not all of one."""
     settings = load_blob_store(env)
     store = BlobStore.from_settings(settings, concurrency=concurrency)
     if store is None:
         raise ConfigError(S3_VARIABLES[0], f"no blob store: set {', '.join(S3_VARIABLES)}")
     return store
-
-
-# check
 
 
 @dataclass
@@ -92,8 +85,6 @@ class Step:
 
 
 def check(store: BlobStore, *, create_bucket: bool = False) -> list[Step]:
-    """The steps of one object's round trip through ``store`` (module docstring), each ok or not; the first step that
-    fails ends the check, after the cleanup."""
     trip = _RoundTrip(store, create_bucket)
     try:
         for name, func in trip.stages():
@@ -106,8 +97,6 @@ def check(store: BlobStore, *, create_bucket: bool = False) -> list[Step]:
 
 
 class _RoundTrip:
-    """The stages of ``check`` on one object of random bytes; each returns None when it went well, else the problem."""
-
     def __init__(self, store: BlobStore, create_bucket: bool):
         self.store = store
         self.create_bucket = create_bucket
@@ -187,9 +176,6 @@ class _RoundTrip:
         return None if not self.store.has_blob(self.upload.sha256) else "the blob is still there after the delete"
 
 
-# migrate
-
-
 @dataclass
 class Report:
     listed: int = 0  # blobs in the source
@@ -219,9 +205,6 @@ def migrate(
     progress: Callable[[Report], None] | None = None,
     blobs: Iterable[tuple[str, int]] | None = None,
 ) -> Report:
-    """Copy every blob of ``source`` that ``target`` lacks (module docstring), ``parallel`` at a time, through
-    temporary files in ``scratch``; what happened to each. ``blobs`` (sha256, size) replaces the source's listing.
-    ``progress`` is called with the report so far, once every PROGRESS_EVERY seconds at most, from any thread."""
     if not 1 <= parallel <= MAX_PARALLEL:
         raise ValueError(f"parallel is between 1 and {MAX_PARALLEL}, not {parallel}")
     if (source.internal_endpoint, source.bucket) == (target.internal_endpoint, target.bucket):
@@ -264,7 +247,6 @@ def migrate(
 def _copy(
     source: BlobStore, target: BlobStore, sha256: str, size: int, scratch: Path | None, dry_run: bool, verify: bool
 ) -> tuple[str, str | None]:
-    """("present" or "copied", None), or ("", what went wrong)."""
     key = blob_key(sha256)
     try:
         held = target.size(key)
@@ -298,5 +280,4 @@ def _copy(
 
 
 def describe(store: BlobStore) -> str:
-    """Where a store is, for the command's output: no key, no secret."""
     return f"{store.endpoint}/{store.bucket} (region {store.region})"

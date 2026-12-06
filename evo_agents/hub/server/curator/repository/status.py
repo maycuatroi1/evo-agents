@@ -40,12 +40,10 @@ async def schedules_of(conn: AsyncConnection, project_id: int):
 
 
 async def local_now(conn: AsyncConnection, zone: str):
-    """The time now in the time zone ``zone``."""
     return (await conn.execute(select(func.timezone(zone, func.now())))).scalar_one()
 
 
 def _newest_charters():
-    """The newest charter of each project of the list bound as ``projects``, with the time now in its time zone."""
     c = tables.charters
     local_now = func.timezone(zone_sql(c.c.body), func.now())
     return (
@@ -57,8 +55,6 @@ def _newest_charters():
 
 
 def _schedules_held():
-    """Each schedule of the projects bound as ``projects``: its project, when it was paused, and its first run queued
-    or held now (``run_id``, NULL without one)."""
     s, r = tables.schedules, tables.runs
     held = (
         select(func.min(r.c.id)).where(r.c.schedule_id == s.c.id, one_of(r.c.state, QUEUED_OR_HELD)).scalar_subquery()
@@ -69,7 +65,6 @@ def _schedules_held():
 
 
 def _open_proposal_labels():
-    """The label of each open proposal of the projects bound as ``projects``."""
     p = tables.proposals
     return select(p.c.project_id, p.c.label).where(one_of(p.c.project_id, name="projects"), p.c.state == "open")
 
@@ -93,7 +88,6 @@ async def open_proposal_labels(conn: AsyncConnection, project_ids: list[int]):
 
 
 async def last_brief(conn: AsyncConnection, project_id: int):
-    """The project's last morning brief: id, day, night, created_at, login, notification_id and title."""
     b, u = tables.curator_briefs, tables.users
     query = (
         select(b.c.id, b.c.day, b.c.night, b.c.created_at, u.c.login, b.c.notification_id, b.c.body["title"].astext)
@@ -106,8 +100,6 @@ async def last_brief(conn: AsyncConnection, project_id: int):
 
 
 async def last_review(conn: AsyncConnection, project_id: int):
-    """The last review run of a night; a review run of the knowledge graph (starter questions, kg_init, an answer
-    batch) belongs to no night and is not one."""
     r, f, p, cf = tables.runs, tables.findings, tables.proposals, tables.curator_figures
     findings = select(func.count()).where(f.c.run_id == r.c.id).scalar_subquery()
     proposals = select(func.count()).where(p.c.run_id == r.c.id).scalar_subquery()
@@ -130,12 +122,7 @@ async def last_review(conn: AsyncConnection, project_id: int):
     return (await conn.execute(query)).one_or_none()
 
 
-# The latest nights
-
-
 def _nights_of(project_id: int, limit: int):
-    """The latest ``limit`` nights of the project: those its schedules queued runs for, and those curator.collect
-    counted figures for."""
     r, s, cf = tables.runs, tables.schedules, tables.curator_figures
     queued = select(r.c.schedule_night.label("night")).where(
         r.c.schedule_id.in_(select(s.c.id).where(s.c.project_id == project_id)), r.c.schedule_night.is_not(None)
@@ -146,7 +133,6 @@ def _nights_of(project_id: int, limit: int):
 
 
 def _night_runs(project_id: int, nights: list[date]):
-    """Per night of ``nights``: the runs the project's schedules queued for it, by how they stand."""
     r, s = tables.runs, tables.schedules
     return (
         select(
@@ -166,8 +152,6 @@ def _night_runs(project_id: int, nights: list[date]):
 
 
 def _night_costs(project_id: int, nights: list[date]):
-    """Per night of ``nights``: what its runs cost, each agent session once at its largest total, as
-    ``_night_figures`` counts one night."""
     r, s = tables.runs, tables.schedules
     session = func.coalesce(r.c.session_id, literal("run:") + cast(r.c.id, Text))
     per_session = (
@@ -183,7 +167,6 @@ def _night_costs(project_id: int, nights: list[date]):
 
 
 def _night_reviews(project_id: int, nights: list[date]):
-    """The review runs of the project for ``nights``, with what each wrote, the latest first."""
     r, f, p = tables.runs, tables.findings, tables.proposals
     return (
         select(
@@ -203,32 +186,24 @@ async def latest_nights(conn: AsyncConnection, project_id: int, limit: int) -> l
 
 
 async def night_runs(conn: AsyncConnection, project_id: int, nights: list[date]) -> dict:
-    """Per night of ``nights``, the row of how its runs stand."""
     return {row.night: row for row in (await conn.execute(_night_runs(project_id, nights))).all()}
 
 
 async def night_costs(conn: AsyncConnection, project_id: int, nights: list[date]) -> dict:
-    """Per night of ``nights``, what its runs cost."""
     return {row.night: row.cost for row in (await conn.execute(_night_costs(project_id, nights))).all()}
 
 
 async def night_reviews(conn: AsyncConnection, project_id: int, nights: list[date]):
-    """The review runs of ``nights``, the latest first."""
     return (await conn.execute(_night_reviews(project_id, nights))).all()
 
 
 async def nights_counted(conn: AsyncConnection, project_id: int, nights: list[date]) -> set[date]:
-    """The nights of ``nights`` curator.collect counted figures for."""
     cf = tables.curator_figures
     figures = select(cf.c.night).where(cf.c.project_id == project_id, cf.c.night.in_(nights))
     return set((await conn.execute(figures)).scalars())
 
 
-# Pausing
-
-
 async def lock_schedules(conn: AsyncConnection, project_id: int):
-    """The id and owner of each schedule of the project, locked, in order of id."""
     s = tables.schedules
     return (
         await conn.execute(

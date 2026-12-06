@@ -156,7 +156,6 @@ def _add_profile_columns() -> None:
 
 
 def _seed_defaults() -> None:
-    """The default profile of every project, at version 1, and its version row."""
     projects = sa.table("projects", col("id"), col("name"), col("created_by"))
     profiles = sa.table(
         "agent_profiles",

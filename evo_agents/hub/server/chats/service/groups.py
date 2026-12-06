@@ -48,8 +48,6 @@ def _title(lead: Profile, first: str | None, handles: list[str]) -> str:
 async def _make(
     conn: AsyncConnection, person: Principal, lead: Profile, root: int | None, title: str, run_id: int | None
 ) -> int | None:
-    """The group of ``person`` and ``lead`` for the thread of ``root``, made now; None when another request made it
-    first (``store.found`` finds it once that transaction commits)."""
     chat_id = await store.insert_group(conn, person.user_id, root, title)
     if chat_id is None:
         return None
@@ -60,7 +58,6 @@ async def _make(
 
 
 async def _put(conn: AsyncConnection, person: Principal, chat: ChatAccess, profile: Profile) -> str | None:
-    """Add ``profile`` to the group, in a savepoint: None once it is in, else why not (nothing written)."""
     savepoint = await conn.begin_nested()
     try:
         await put_agent(conn, person, chat, profile)
@@ -80,9 +77,6 @@ async def open_from(
     *,
     run_id: int | None = None,
 ) -> Opened:
-    """The group of direct chat ``direct``'s thread ``root`` (the one it opened before, or one made now) with
-    ``person``, the direct chat's agent and the agents ``handles`` names that may go in; ``run_id`` names the run of
-    the direct chat's agent that asked, None for the person's own mention. See the module's docstring."""
     lead = await by_id(conn, await store.direct_profile_id(conn, direct.chat_id))
     assert lead is not None  # a direct chat's agent stays, deleted or not
     opened = Opened(lead=lead.handle)

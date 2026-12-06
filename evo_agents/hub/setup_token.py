@@ -54,7 +54,6 @@ RESTORE = b"\x1b[0m\x1b[?25h"
 
 
 def default_end(today: date) -> date:
-    """The day a token of ``claude setup-token`` made ``today`` is taken out of use: a year on, less a day."""
     try:
         later = today.replace(year=today.year + 1)
     except ValueError:  # 29 February
@@ -66,14 +65,7 @@ def is_api_key(value: str) -> bool:
     return value.startswith(API_KEY_LEAD)
 
 
-# The screen
-
-
 class Screen:
-    """A terminal's screen of ``cols`` by ``rows`` cells and the rows scrolled off its top, as the output that ran on
-    it left them. It reads what places text: printable characters, line feeds, carriage returns, cursor moves, erases,
-    insertions and deletions; colours, modes and titles leave it as it is."""
-
     def __init__(self, cols: int, rows: int):
         self.cols, self.rows = max(cols, 1), max(rows, 1)
         self.history: list[list[str]] = []
@@ -220,7 +212,6 @@ class Screen:
 
 
 def _absolute(numbers: list[int], index: int) -> int:
-    """A 1-based position of a CSI sequence, 0-based; 1 when left out or 0."""
     value = numbers[index] if len(numbers) > index else 0
     return max(value, 1) - 1
 
@@ -254,16 +245,6 @@ EDITS = {
 
 
 def find_token(lines: list[str], cols: int) -> str | None:
-    """The token on the rows ``lines`` of a screen ``cols`` wide, joined again across the rows it wrapped onto; None
-    when there is none, or what is there is not whole.
-
-    A token that wraps fills its rows up to the same column: the edge of the box it is printed in, which may be the
-    right margin (Claude Code 2.1.296 prints it from column 1 up to the margin), or the margin where the terminal
-    wrapped it. The next row goes on with it when it holds nothing but token characters, starting where the token's
-    first row started (the box) or, when that row reached the margin, at column 0 (the terminal's wrap), and no longer
-    than the first row's part; the part that ends short is the last. Token characters alone on the next row anywhere
-    else give None, never the first row's part alone: a token cut short would go to the hub and fail every run.
-    """
     for at, line in enumerate(lines):
         start = line.find(LEAD)
         if start < 0:
@@ -296,13 +277,7 @@ def _whole(token: str) -> str | None:
     return token if TOKEN.fullmatch(token) else None
 
 
-# The relay
-
-
 class Mask:
-    """What of claude setup-token's output reaches the member's screen: all of it up to the first byte of the token,
-    then only the sequences that set or reset the terminal's modes."""
-
     def __init__(self, write):
         self.write = write
         self.masked = False
@@ -343,7 +318,6 @@ class Mask:
 
 
 def terminal_size() -> tuple[int, int]:
-    """(columns, rows) of the member's terminal, from stderr, stdin or stdout; DEFAULT_SIZE when none is one."""
     for fd in (2, 0, 1):
         try:
             size = os.get_terminal_size(fd)
@@ -355,7 +329,6 @@ def terminal_size() -> tuple[int, int]:
 
 
 def _writer(stream):
-    """A function that writes bytes to ``stream`` at once: to its buffer when it has one, else to its descriptor."""
     buffer = getattr(stream, "buffer", None)
 
     def write(data: bytes) -> None:
@@ -372,8 +345,6 @@ def _writer(stream):
 
 
 def run(claude: str, stdin=None, screen=None) -> str | None:
-    """Run ``claude setup-token`` (the executable ``claude``) with the member at it, relaying its screen to ``screen``
-    (stderr by default) and their keys from ``stdin``; the token it printed, or None when none could be read."""
     stdin = sys.stdin if stdin is None else stdin
     screen = sys.stderr if screen is None else screen
     try:
@@ -411,7 +382,6 @@ def _window(size: tuple[int, int]) -> bytes:
 
 
 def _spawn(pty, termios, claude: str, size: tuple[int, int]) -> tuple[int, int]:
-    """claude setup-token in a child process on a new pseudo-terminal of ``size``: (its pid, the master's fd)."""
     import fcntl
 
     with warnings.catch_warnings():  # the child only sets its window and execs, which is safe with threads around
@@ -427,8 +397,6 @@ def _spawn(pty, termios, claude: str, size: tuple[int, int]) -> tuple[int, int]:
 
 
 def _follow_resizes(termios, master: int, sizes: list[tuple[int, int]]):
-    """Pass each resize of the member's terminal on to the child's, adding the new size to ``sizes``; the handler there
-    was before, or None when signals cannot be handled here (not the main thread)."""
     import fcntl
 
     def resize(signum, frame):
@@ -445,8 +413,6 @@ def _follow_resizes(termios, master: int, sizes: list[tuple[int, int]]):
 
 
 def _relay(pid: int, master: int, stdin_fd: int, mask: Mask) -> bytes:
-    """Copy the child's output to ``mask`` and keep it, and the member's keys to the child, until the child is gone;
-    stop it LINGER_S after the token came out if it is still there. What it printed, in memory."""
     output = bytearray()
     watched = [master, stdin_fd]
     stop_at, stopped = None, False
@@ -482,7 +448,6 @@ def _relay(pid: int, master: int, stdin_fd: int, mask: Mask) -> bytes:
 
 
 def _drain(master: int, output: bytearray, mask: Mask) -> None:
-    """Read what the child left on its terminal before it went."""
     while select.select([master], [], [], 0.1)[0]:
         try:
             data = os.read(master, 65536)

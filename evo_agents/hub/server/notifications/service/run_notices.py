@@ -21,8 +21,6 @@ from evo_agents.hub.server.triage.service import threads as triage
 
 
 async def run_ended(conn: AsyncConnection, found: RunStep, old: str, new: str, *, reason: str) -> int | None:
-    """Open the thread of run ``found`` when it failed, then send its owner the notice its end calls for; the
-    notification's id, or None."""
     thread = await triage.on_failed(conn, found) if new == "failed" else None
     link = thread.link if thread is not None else None
     if found.kind == "plan":
@@ -33,10 +31,6 @@ async def run_ended(conn: AsyncConnection, found: RunStep, old: str, new: str, *
 async def notify_preflight_failure(
     conn: AsyncConnection, found: RunStep, new: str, *, link: str | None = None
 ) -> int | None:
-    """Send the owner of run ``found``, a run of one step or an author run, the notice ``run_failed`` when it failed
-    with a cause of runs.PREFLIGHT_CAUSES (a repo without origin, a credential or a program missing), which only the
-    owner can mend; a plan, review or judge run sends it for every failure elsewhere. It links to ``link``, the triage
-    thread of the run, when given, else to the run's page. The notification's id, or None."""
     if new != "failed" or found.failure_cause not in runs.PREFLIGHT_CAUSES:
         return None
     error = found.error or found.failure_cause
@@ -73,9 +67,6 @@ def _every_step_done(body) -> bool:
 async def notify_plan_run_end(
     conn: AsyncConnection, found: RunStep, old: str, new: str, *, reason: str, link: str | None = None
 ) -> int | None:
-    """Send the owner of plan run ``found`` the notice its end calls for: ``run_failed`` when it failed (its last
-    attempt lost included, which fails), ``plan_finished`` when it ended done with every step of its plan done. A run
-    done because a new run resumes it, and any other move, send nothing. The notification's id, or None."""
     link = link or NOTIFIER.run_link(found.project, found.run_id)
     if new == "failed":
         error = found.error or reason

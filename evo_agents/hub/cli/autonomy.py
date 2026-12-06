@@ -59,7 +59,6 @@ CLASS_HELP = (
 
 
 def overrides(given: list[str] | None) -> dict[str, str]:
-    """``Kn=mode`` flags as a map in class order; UsageError naming the first wrong one or a class given twice."""
     found: dict[str, str] = {}
     for text in given or ():
         try:
@@ -73,7 +72,6 @@ def overrides(given: list[str] | None) -> dict[str, str]:
 
 
 def reach_groups(text: str) -> list[str]:
-    """``--allow agents,workers`` as the groups it names, once each in the hub's order; UsageError naming a wrong one."""
     names = [name.strip() for name in text.split(",") if name.strip()]
     choices = ", ".join(RUN_REACH_GROUPS)
     if not names:
@@ -93,7 +91,6 @@ def _places(given: list[str] | None) -> list[str]:
 
 
 def show_lines(view: dict) -> list[str]:
-    """The effective autonomy as the terminal prints it."""
     who = view["principal"] + (f" running {view['agent']}" if view["agent"] else "")
     lines = [f"{who}{' in ' + view['project'] if view['project'] else ''}: level {view['level']}", ""]
     for klass in CLASSES:
@@ -106,9 +103,6 @@ def show_lines(view: dict) -> list[str]:
 
 
 class Autonomy(HubRoutes):
-    """The autonomy routes of the hub: GET /v1/autonomy, PUT /v1/autonomy/prefs, GET and PUT
-    /v1/autonomy/run-reach, and PUT /v1/org/ceilings (Gateway)."""
-
     base = "autonomy"
 
     def view(self, **named: str | None) -> dict:
@@ -153,7 +147,6 @@ class AutonomyShow(HubCommand):
 
 
 def pref_body(args) -> dict:
-    """The body of PUT /v1/autonomy/prefs for the command line ``args``; UsageError when it sets nothing."""
     classes = overrides(args.klass)
     if args.level is None and not classes and not args.reset:
         raise UsageError("nothing to set: pass --level, --class or --reset")
@@ -190,7 +183,6 @@ class AutonomySet(HubCommand):
 
 
 def ceiling_body(args) -> dict:
-    """The body of PUT /v1/org/ceilings for the command line ``args``; UsageError naming a wrong --class."""
     body: dict = {"level": args.level, "note": args.note, "classes": overrides(args.klass)}
     body |= {"environments": _places(args.environment), "workers": _places(args.worker)}
     if args.unit is not None:
@@ -203,7 +195,6 @@ def ceiling_body(args) -> dict:
 
 
 def ceiling_line(written: dict) -> str:
-    """What the terminal prints of a ceiling written."""
     limits = _modes(written["classes"])
     for name in ("environments", "workers"):
         limits += f"; {name} {', '.join(written[name])}" if written[name] else ""
@@ -252,7 +243,6 @@ class CeilingSet(HubCommand):
 
 
 def chosen_groups(args) -> list[str] | None:
-    """The groups ``--allow`` or ``--none`` sets; None when the command only reads them."""
     return [] if args.none else None if args.allow is None else reach_groups(args.allow)
 
 

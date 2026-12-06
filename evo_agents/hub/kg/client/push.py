@@ -110,17 +110,14 @@ class PushReport:
 
 
 def commit_timeout(uploads: int, size: int) -> float:
-    """Seconds a commit of ``uploads`` uploads of ``size`` bytes in all may take before the push stops waiting."""
     return BASE_TIMEOUT + uploads * SECONDS_PER_UPLOAD + size / READ_RATE
 
 
 def log_timeout(size: int) -> float:
-    """Seconds the hub may take to check a run log of ``size`` bytes (POST .../runs)."""
     return BASE_TIMEOUT + size / LOG_READ_RATE
 
 
 def transient(exc: HubError) -> bool:
-    """Whether the failure may pass: sending the same request again later may succeed."""
     return isinstance(exc, Unreachable) or exc.status in TRANSIENT
 
 
@@ -129,12 +126,10 @@ PUT_RETRY = RetryPolicy(Steps((1.0, 5.0)), 3, lambda exc: isinstance(exc, HubErr
 
 
 def unanswered(exc: HubError) -> bool:
-    """Whether the request may have been carried out although no answer came back."""
     return (isinstance(exc, Unreachable) and not exc.refused) or exc.status in (502, 504)
 
 
 def batches(sizes: dict[str, int]) -> Iterator[list[str]]:
-    """The hashes of ``sizes`` in order, in batches of at most COMMIT_BATCH and COMMIT_BYTES (a larger blob alone)."""
     batch: list[str] = []
     total = 0
     for digest, size in sizes.items():
@@ -156,22 +151,15 @@ def _sha256(path: Path) -> str:
 
 
 def member_routes(project: str) -> tuple[str, str]:
-    """Where a member pushes the runs of ``project``: the kg routes of the project, and the hub's blob routes."""
     return route("kg", project), paths.BLOBS
 
 
 def worker_routes(project: str) -> tuple[str, str]:
-    """Where the worker on duty for ``project`` pushes with its own token (``evo_agents.hub.server.kg.routes.worker``): the
-    same steps under /v1/worker/kg/{project}, blobs included."""
     base = route("worker/kg", project)
     return base, f"{base}/blobs"
 
 
 class Pusher:
-    """The push of one project's runs. ``routes`` (``member_routes`` by default, ``worker_routes`` for a worker) names
-    where the kg steps and the blob steps go; ``send_config`` False leaves the knowledge config the hub holds as it is,
-    as a worker's push does: the config is its members' to send."""
-
     def __init__(
         self,
         hub: Hub,
@@ -197,8 +185,6 @@ class Pusher:
             self.progress(line)
 
     def _retrying(self, what: str, attempt: Callable[[bool], object]):
-        """``attempt(again)`` until it succeeds, RUN_ATTEMPTS times at most while it fails with ``transient``;
-        ``again`` is True from the second time on."""
         for number in range(1, RUN_ATTEMPTS + 1):
             try:
                 return attempt(number > 1)
@@ -211,12 +197,9 @@ class Pusher:
         raise AssertionError("unreachable")
 
     def _put(self, url: str, path: Path) -> None:
-        """PUT the file to a presigned URL, under PUT_RETRY."""
         PUT_RETRY.call(lambda: put_presigned(url, path), sleep=self.sleep)
 
     def _held_within(self, hashes: list[str], wait: float) -> bool:
-        """Whether the project holds every blob of ``hashes`` within ``wait`` seconds, asking every SETTLE_INTERVAL:
-        a commit the push stopped waiting for goes on on the hub."""
         deadline = self.clock() + wait
         while True:
             try:
@@ -240,8 +223,6 @@ class Pusher:
                 raise
 
     def _upload_blobs(self, corpus, hashes: list[str], report: PushReport, label: str) -> None:
-        """Upload and commit the blobs ``hashes`` from the corpus here, batch by batch; ``report.blobs`` counts those
-        uploaded as each batch is committed."""
         paths = {}
         for digest in dict.fromkeys(hashes):
             path = corpus.blob_path(f"sha256:{digest}")
@@ -265,8 +246,6 @@ class Pusher:
     def push_run(
         self, corpus, path: Path, run_id: str, report: PushReport, label: str = "", again: bool = False
     ) -> None:
-        """Push one run; ``again`` when an earlier attempt of this push failed on the way, so a run the hub has
-        ingested meanwhile counts as pushed."""
         label = label or f"run {run_id}"
         digest, size = _sha256(path), path.stat().st_size
         asked = self.hub.call(
@@ -300,18 +279,13 @@ class Pusher:
         self._say(f"{label}: ingested")
 
     def push_log(self, corpus, path: Path, run_id: str, report: PushReport) -> None:
-        """Push the run logged at ``path``, its blobs in ``corpus`` (anything with ``blob_path`` and
-        ``record_on_hub``), retrying as ``push`` does a run: ``kg sync`` pushes each run it wrote this way
-        (``evo_agents.hub.kg.client.sync``). A HubError says why the hub did not take it."""
         label = f"run {run_id}"
         self._retrying(label, partial(self.push_run, corpus, path, run_id, report, label))
 
     def put_config(self) -> None:
-        """Send the project's knowledge config, as ``push`` does first; a ProjectError when it does not load."""
         self._send_config(f"project {self.name}", knowledge_config(self.project))
 
     def _uncleared_source(self, path: Path) -> str | None:
-        """The source of the run logged at ``path`` when the project's hub sink does not clear its label."""
         header = log_header(path)
         source = header.get("source") if header else None
         if not isinstance(source, str):
@@ -380,7 +354,6 @@ def push_project(hub: Hub, project: Project, progress: Callable[[str], None] | N
 
 
 def pushable(project: dict) -> str | None:
-    """Why a project the hub lists cannot take a push from the caller, None when it can."""
     if project.get("role") not in ("writer", "admin"):
         return "pushing needs the writer role on it"
     if not any(sink.get("kind") == "hub" for sink in project.get("sinks") or []):
@@ -391,8 +364,6 @@ def pushable(project: dict) -> str | None:
 def push_all(
     hub: Hub, projects: list[tuple[str, Project | Exception]], progress: Callable[[str], None] | None = None
 ) -> list[PushReport]:
-    """Push each of ``projects`` (name, the project or why it did not load) that is on the hub and takes a push from
-    the caller; the others come back skipped, saying why."""
     listed = {p["name"]: p for p in hub.call("GET", paths.PROJECTS)}
     reports = []
     for name, project in projects:

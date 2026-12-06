@@ -38,12 +38,10 @@ CLOSE_MARK = "QUESTION>>>"
 
 
 def title_of(agent_type: str) -> str:
-    """The title of a question run: neither the question nor its asker."""
     return f"question to agent type {agent_type}"
 
 
 def question_problem(question) -> str | None:
-    """Why ``question`` may not be asked, or None: empty once stripped, longer than MAX_QUESTION_BYTES, or with NUL."""
     if not isinstance(question, str) or not question.strip():
         return "the question is empty"
     if "\x00" in question:
@@ -54,8 +52,6 @@ def question_problem(question) -> str | None:
 
 
 def line_problem(name: str, value, limit: int) -> str | None:
-    """Why ``value``, the ``name`` of a question, is refused, or None: one line of 1 to ``limit`` characters with no
-    control character, matched as it is (never stripped)."""
     if not isinstance(value, str) or not value:
         return f"{name} is empty"
     if len(value) > limit:
@@ -66,13 +62,10 @@ def line_problem(name: str, value, limit: int) -> str | None:
 
 
 def run_budget(left_usd: float) -> dict:
-    """The caps of a question run when ``left_usd`` of its agent type's cap is left: that cost, and no time cap."""
     return {"max_usd": round(max(left_usd, 0.0), 4)}
 
 
 def lowered_level(levels, held: str | None, label: dict | None) -> str | None:
-    """The lower of ``held`` (the max level of a grant) and the level of ``label`` (a project's default label) on the
-    ladder ``levels``; the lowest rung when either is not on it, so it fails closed."""
     ladder = list(levels or [])
     if not ladder:
         return held
@@ -83,7 +76,6 @@ def lowered_level(levels, held: str | None, label: dict | None) -> str | None:
 
 
 def answer_text(answer) -> str | None:
-    """The answer of a result.json value, cut to MAX_ANSWER_CHARS, or None when there is none."""
     if not isinstance(answer, str) or not answer.strip():
         return None
     return answer.strip()[:MAX_ANSWER_CHARS]
@@ -108,9 +100,6 @@ def build_question_prompt(
     question: str,
     repos: list | None = None,
 ) -> str:
-    """The prompt of a question run of ``agent`` ({handle, name, project, description}), the profile of ``agent_type``
-    of ``plugin``, for ``asker``, whose answer carries ``label``; within MAX_PROMPT_BYTES, the question cut first and
-    last, in a block of its own."""
     handle = agent.get("handle") or agent_type
     about = str(agent.get("description") or "").strip()
     where = f"{label.get('level') or 'unknown'}/{label.get('location') or 'any location'}"

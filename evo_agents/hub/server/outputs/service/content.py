@@ -56,7 +56,6 @@ async def of_run(
     if_none_match: str | None,
     sink: str | None,
 ) -> Response:
-    """The bytes of an output of run ``run_id``, for its readers."""
     async with UnitOfWork(request.app.state.engine) as conn:
         await readable_run(conn, user, project, run_id, sink)
         row = await _output(conn, output_id, repository.of_the_run(run_id))
@@ -66,7 +65,6 @@ async def of_run(
 async def link(
     request: Request, user: Principal, project: str, run_id: int, output_id: int, sink: str | None
 ) -> OutputLink:
-    """A presigned GET of the bytes of an output of run ``run_id``, as an attachment, for its readers."""
     store = blob_store(request)
     async with UnitOfWork(request.app.state.engine) as conn:
         await readable_run(conn, user, project, run_id, sink)
@@ -87,7 +85,6 @@ async def of_decision(
     if_none_match: str | None,
     sink: str | None,
 ) -> Response:
-    """The bytes of an output decision ``decision_id`` carries, for the decision's readers."""
     async with UnitOfWork(request.app.state.engine) as conn:
         await readable_decision(conn, user, project, decision_id, sink)
         row = await _output(conn, output_id, repository.carried_by_decision(output_id, decision_id))
@@ -103,7 +100,6 @@ async def of_chat(
     range_: str | None,
     if_none_match: str | None,
 ) -> Response:
-    """The bytes of an output a message of chat ``chat_id`` carries, for a member who reads that message."""
     async with UnitOfWork(request.app.state.engine) as conn:
         chat = await chat_access(conn, user, chat_id)
         found = await repository.message_labels(conn, chat_id, output_id)

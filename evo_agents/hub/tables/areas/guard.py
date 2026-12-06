@@ -47,5 +47,4 @@ def _list(metadata: MetaData, name: str, value: str) -> Table:
 
 
 def guard_tables(metadata: MetaData) -> tuple[Table, Table]:
-    """(guard_terms, guard_targets), added to ``metadata``."""
     return _list(metadata, "guard_terms", "term"), _list(metadata, "guard_targets", "pattern")

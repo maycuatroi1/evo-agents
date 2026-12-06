@@ -72,7 +72,6 @@ def _fk(table: str, column: str, target: str, *, ondelete: str) -> sa.ForeignKey
 
 
 def _one_of(table: str, first: str, second: str, *, exactly: bool) -> sa.CheckConstraint:
-    """Exactly one of the two columns set, or at most one."""
     if exactly:
         rule = col(first).is_(None) != col(second).is_(None)
     else:

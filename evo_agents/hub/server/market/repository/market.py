@@ -15,7 +15,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def installed_plugins(conn: AsyncConnection) -> dict[str, dict]:
-    """name -> {installed_version, publisher, image} of every plugin the hub's store holds."""
     p, v = tables.plugins, tables.plugin_versions
     image = func.bool_or(v.c.signature_kind == IMAGE)
     query = (
@@ -39,7 +38,6 @@ async def source_rows(conn: AsyncConnection, source_id: int | None = None) -> Se
 
 
 async def add_source(conn: AsyncConnection, repo: str, ref: str, path: str, user_id: int) -> int | None:
-    """The id of the source added; None when the hub reads that path of that repo at that ref already."""
     s = tables.market_sources
     added = await conn.execute(
         pg_insert(s).values(repo=repo, ref=ref, path=path, added_by=user_id).on_conflict_do_nothing().returning(s.c.id)

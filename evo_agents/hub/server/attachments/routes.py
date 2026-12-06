@@ -20,9 +20,6 @@ chat_router = APIRouter(prefix="/v1/chats", tags=["chats"], responses={401: {"mo
 worker_router = APIRouter(prefix="/v1/worker", tags=["worker protocol"], responses={401: {"model": ErrorBody}})
 
 
-# Uploading
-
-
 @router.post(
     "/{project}/runs/{run_id}/attachments",
     status_code=201,
@@ -45,9 +42,6 @@ async def upload_to_chat(request: Request, chat_id: ChatId, user: CurrentUser, n
     return await uploads.to_chat(request, user, chat_id, name)
 
 
-# Taking an upload back
-
-
 @router.delete("/{project}/runs/{run_id}/attachments/{attachment_id}", status_code=204, responses=DROP_REFUSALS)
 async def delete_run_upload(
     request: Request, project: ProjectName, run_id: RunId, attachment_id: AttachmentId, user: CurrentUser
@@ -62,9 +56,6 @@ async def delete_chat_upload(
 ) -> Response:
     """Take back an upload of yours for the chat that no message holds."""
     return await uploads.take_back_from_chat(request, user, chat_id, attachment_id)
-
-
-# Reading the bytes
 
 
 @router.get("/{project}/runs/{run_id}/attachments/{attachment_id}/content", response_class=Response, responses=CONTENT)

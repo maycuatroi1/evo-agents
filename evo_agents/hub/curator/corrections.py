@@ -24,14 +24,12 @@ _START = r"^\W*"
 
 
 def fold(text: str) -> str:
-    """``text`` lower case, without diacritics (đ as d) and with its blanks made one space."""
     lowered = (text or "").lower().replace("đ", "d")
     bare = "".join(ch for ch in unicodedata.normalize("NFD", lowered) if unicodedata.category(ch) != "Mn")
     return " ".join(bare.split())
 
 
 def _has_marks(text: str) -> bool:
-    """Whether ``text`` carries Vietnamese diacritics (or đ), so the cues read them."""
     lowered = (text or "").lower()
     return "đ" in lowered or any(unicodedata.category(ch) == "Mn" for ch in unicodedata.normalize("NFD", lowered))
 
@@ -91,7 +89,6 @@ NOT_CORRECTION = re.compile(
 
 
 def is_correction(turn: str) -> bool:
-    """Whether a turn of a person reads as a correction of the agent (see the module's docstring)."""
     folded = fold(turn)
     if not folded or NOT_CORRECTION.search(folded):
         return False

@@ -31,13 +31,11 @@ log = logging.getLogger(
 
 
 def week_start(moment: datetime) -> datetime:
-    """The Monday 00:00 UTC of the week of ``moment``."""
     day = moment.astimezone(UTC).date()
     return datetime.combine(day - timedelta(days=day.weekday()), time.min, UTC)
 
 
 async def weekly(conn: AsyncConnection, project_id: int, now: datetime, weeks: int) -> list[ContextAnswerWeek]:
-    """The last ``weeks`` weeks up to ``now``, the current one included, each listed, with zeros where nothing ran."""
     first = week_start(now) - timedelta(weeks=weeks - 1)
     found = {w.start: w for w in await context_answers.week_counts(conn, project_id, first, now)}
     rows = []
@@ -56,7 +54,6 @@ async def weekly(conn: AsyncConnection, project_id: int, now: datetime, weeks: i
 
 
 async def read_weeks(engine: AsyncEngine, user: Principal, project: str, weeks: int) -> ContextAnswerWeeks:
-    """By week (UTC): the runs of the project, those that loaded at least one confirmed answer, and the answers loaded."""
     now = datetime.now(UTC)
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
@@ -68,8 +65,6 @@ async def read_weeks(engine: AsyncEngine, user: Principal, project: str, weeks: 
 
 
 async def _pusher(conn: AsyncConnection, project_id: int) -> signals.Pusher | None:
-    """The pusher of the project's ingest key INGEST_KEY, made on first use and owned by the project's first admin;
-    None when the project has no admin or revoked the key."""
     owner = await repository.first_admin(conn, project_id)
     if owner is None:
         return None
@@ -84,8 +79,6 @@ async def _pusher(conn: AsyncConnection, project_id: int) -> signals.Pusher | No
 
 
 async def push(engine: AsyncEngine, config: HubConfig, now: datetime | None = None) -> dict:
-    """Post ``context.answer_reuse`` for the day before ``now`` to each project whose policy sets ``context.answers``;
-    what was done. A project that fails does not stop the others."""
     today: date = (now or datetime.now(UTC)).astimezone(UTC).date()
     start = datetime.combine(today - timedelta(days=1), time.min, UTC)
     done = {"day": start.date().isoformat(), "projects": 0, "pushed": 0, "duplicates": 0, "refused": [], "failed": []}

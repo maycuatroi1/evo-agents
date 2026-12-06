@@ -52,9 +52,6 @@ from evo_agents.hub.server.security import CurrentUser
 router = APIRouter(prefix="/v1/kg", tags=["kg"], responses={401: {"model": ErrorBody}})
 
 
-# The routes
-
-
 START_REFUSALS = {code: {"model": ErrorBody} for code in (403, 404, 409)}
 
 
@@ -91,7 +88,6 @@ async def list_optimize(
 
 
 async def mcp_answer(request: Request, project: str, user, arguments: dict, *, sink: str) -> tuple[str, dict]:
-    """kg_optimize: start a KG optimize run (``action`` start, the default) or read the runs (status)."""
     del sink  # the answer shows figures and decisions, no graph data
     action = arguments.get("action") or "start"
     if action not in ("start", "status"):

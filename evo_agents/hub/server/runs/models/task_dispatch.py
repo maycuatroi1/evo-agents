@@ -75,18 +75,14 @@ class TaskIn(StrictModel):
     )
 
     def repo_names(self) -> list[str] | None:
-        """The names of the repos the task names, in its order, or None for every repo of the project."""
         if self.repos is None:
             return None
         return [entry if isinstance(entry, str) else entry.repo for entry in self.repos]
 
     def own_bases(self) -> dict[str, str]:
-        """The repos of ``repos`` that name a base of their own: repo -> that base."""
         return {entry.repo: entry.base for entry in self.repos or () if isinstance(entry, TaskRepo)}
 
     def base_of(self, repo: str) -> str | None:
-        """The branch of origin the worktree of ``repo`` starts from: the base the task names for it, else the task's
-        ``base``, else None for the repo's default branch."""
         return self.own_bases().get(repo, self.base)
 
     @model_validator(mode="after")

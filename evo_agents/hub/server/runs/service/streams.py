@@ -13,8 +13,6 @@ from evo_agents.hub.server.runs.service.state import EVENTS_CHANNEL
 
 
 class Wakeup:
-    """What one stream waits on: set by a notification of its run, cleared when the stream looks again."""
-
     def __init__(self):
         self._event = asyncio.Event()
 
@@ -22,8 +20,6 @@ class Wakeup:
         self._event.set()
 
     async def wait(self, timeout: float) -> None:
-        """Return once set, or after ``timeout`` seconds; cleared either way before the stream reads again, so a
-        notification after this moment wakes the next wait."""
         try:
             await asyncio.wait_for(self._event.wait(), timeout)
         except TimeoutError:
@@ -32,9 +28,6 @@ class Wakeup:
 
 
 class RunStreams:
-    """The streams open in this api process, by run, woken by EVENTS_CHANNEL on the process's one LISTEN; on another
-    ``channel``, the streams of what that channel's notifications name by id (``chats.service.events.ChatStreams``)."""
-
     def __init__(self, listener: Listener, channel: str = EVENTS_CHANNEL):
         self._listener = listener
         self._waiting: dict[int, set[Wakeup]] = {}

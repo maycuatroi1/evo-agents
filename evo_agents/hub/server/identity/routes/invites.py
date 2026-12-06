@@ -93,7 +93,6 @@ async def revoke(request: Request, invite_id: InviteId, user: AdminUser) -> Invi
 
 
 async def _viewer(request: Request) -> Principal | None:
-    """Who is signed in on the web that sends ``request``: the live session of its cookie, or None."""
     session = request.cookies.get(SESSION_COOKIE)
     if not session:
         return None

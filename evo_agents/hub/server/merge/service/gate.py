@@ -65,12 +65,7 @@ from evo_agents.hub.server.merge.repository.gate import charter_of, plan_body, r
 log = logging.getLogger(__name__)
 
 
-# The rows
-
-
 async def hold(conn: AsyncConnection, row, gate: int, why: str, *, blocked: bool = False, sha: str | None = None):
-    """Keep merge request ``row`` at ``gate``: ``gating`` while it waits, ``blocked`` when it is; a reason it did not
-    have before is a line of the ledger."""
     reason = merge_gate.gate_reason(gate, why)
     state = "blocked" if blocked else "gating"
     if reason == row.reason and state == row.state:
@@ -81,16 +76,12 @@ async def hold(conn: AsyncConnection, row, gate: int, why: str, *, blocked: bool
 
 
 async def wait(conn: AsyncConnection, row, why: str) -> None:
-    """Keep ``row`` where it is, with why it waits for something on GitLab that is no gate (its draft, GitLab)."""
     reason = merge_gate.reason_line(merge_gate.WAITS + why)
     if reason != row.reason:
         await set_row(conn, row.id, reason=reason)
 
 
 async def close(conn: AsyncConnection, row, why: str, mr: MergeRequest | None = None) -> None:
-    """``row`` leaves the queue: its merge request is a person's again, or it is merged or closed on GitLab; ``mr``,
-    as GitLab has it now, puts its state there and the commit of a merge in the ledger's line
-    (``merge_gate.closed_detail``), so the Loop counts a merge a person made outside the queue."""
     reason = merge_gate.reason_line(why)
     await set_row(conn, row.id, state="closed", reason=reason, judge_run_id=None, judge_key=None)
     detail = merge_gate.closed_detail(mr.state, mr.merge_commit_sha, mr.sha) if mr is not None else {}
@@ -98,10 +89,6 @@ async def close(conn: AsyncConnection, row, why: str, mr: MergeRequest | None = 
 
 
 async def ready(conn: AsyncConnection, row, why: str) -> bool:
-    """Every gate passed at the head of ``row``: it waits for its turn on the target branch (the queue's), at the place
-    it had when its turn sent it back to its gates (``queued_at`` kept), else last. Whether it did: K5 of the
-    principal of the run that made it (``autonomy_gates``) keeps it judging while the principal is asked, and blocks it
-    on a deny or a refusal."""
     said = await autonomy_gates.check(conn, row.run_id, "K5", **merge_act(row))
     if not said.act:
         reason = merge_gate.reason_line(merge_gate.WAITS + said.reason if said.waits else said.reason)  # pyright: ignore[reportArgumentType, reportOperatorIssue]
@@ -114,7 +101,6 @@ async def ready(conn: AsyncConnection, row, why: str) -> bool:
 
 
 def merge_act(row) -> dict:
-    """The act of merging ``row``, as the gates of autonomy name it."""
     return {
         "key": f"merge {row.repo}!{row.iid}",
         "what": f"merge !{row.iid} of {row.repo} into {row.target_branch}",
@@ -128,12 +114,7 @@ def protected_of(charter: dict) -> list[str]:
     return [item for item in charter.get("protected_paths") or [] if isinstance(item, str)]
 
 
-# What the queue takes
-
-
 async def takes(conn: AsyncConnection, project_id: int, repo: str, origin: str | None) -> tuple[bool, str | None]:
-    """(whether the queue takes the merge requests of ``repo``, its target branch): its policy has it in mode auto
-    and a forge secret of the project covers its origin on GitLab."""
     repos = await project_repos(conn, project_id)
     body = await queries.newest_policy(conn, project_id)
     policy = autonomy.repo_policy(body, repo, repos.get(repo))
@@ -143,9 +124,6 @@ async def takes(conn: AsyncConnection, project_id: int, repo: str, origin: str |
 
 
 async def curator_judged(engine: AsyncEngine, change) -> tuple[str, str]:
-    """(outcome, reason) of a judged change of the Curator on GitLab, for the job curator.changes: the merge queue
-    takes it when the Judge passed it and its repo is in mode auto with a forge secret (``judge.merge_decision``), as
-    a row of source builder whose merge request the job finds by its branch; else it stays open, as before."""
     if not change.passed:
         return "open", "the Judge did not pass it: " + "; ".join((change.verdict or {}).get("failures") or [])
     async with engine.begin() as conn:
@@ -193,9 +171,6 @@ async def curator_judged(engine: AsyncEngine, change) -> tuple[str, str]:
     return "queued", f"handed to the merge queue of {change.repo}: {reasons[0]}"
 
 
-# The job
-
-
 async def _project_ids(engine: AsyncEngine) -> list[int]:
     async with engine.begin() as conn:
         return sorted(await queries.project_ids(conn))
@@ -218,8 +193,6 @@ async def _load(conn: AsyncConnection, project_id: int) -> Project:
 
 
 async def advance(engine: AsyncEngine, sealer, *, blobs=None, data_dir=None, transport=None) -> dict:
-    """One pass of the job hub.merge_queue up to the gate (see the module's docstring); how many merge requests ended
-    in each outcome. ``transport`` is the GitLab client's, for the tests."""
     outcomes: Counter = Counter()
     reader = change_tiers.GraphReader.at(blobs, data_dir)
     for project_id in await _project_ids(engine):
@@ -262,7 +235,6 @@ async def _repo(engine, sealer, project: Project, repo: str, settings: dict, out
 
 
 async def hold_judging(conn: AsyncConnection, row, gate: int, why: str) -> None:
-    """Keep ``row`` judging, with why its judge run waits; a new reason is a line of the ledger."""
     reason = merge_gate.gate_reason(gate, f"waits: {why}")
     if reason == row.reason:
         return
@@ -271,8 +243,6 @@ async def hold_judging(conn: AsyncConnection, row, gate: int, why: str) -> None:
 
 
 async def judge_run_title(conn: AsyncConnection, run_id: int, plan_id: str | None) -> str:
-    """The title of the notice a failed judge run sends its owner: the Curator's names its plan, the queue's the merge
-    request it judged (``changes.judge_ended``)."""
     if plan_id:
         return f"Judge run #{run_id} of {plan_id} failed"
     found = await queries.judged_by(conn, run_id)
@@ -281,9 +251,6 @@ async def judge_run_title(conn: AsyncConnection, run_id: int, plan_id: str | Non
 
 
 def next_round(verdict: dict | None, risk: dict | None) -> str:
-    """What the Judges' ``verdict`` for a patch whose risk is ``risk`` calls for next: ``first`` (the Judge),
-    ``second`` (the second Judge, for a high risk), ``ready`` (both said what they had to), or ``failed``. A round its
-    signs held at gate 3 (``held_by_signs``) is still to come."""
     first, second = (verdict or {}).get("first"), (verdict or {}).get("second")
     if first is None or held_by_signs(first):
         return "first"
@@ -297,8 +264,4 @@ def next_round(verdict: dict | None, risk: dict | None) -> str:
 
 
 def held_by_signs(entry: dict) -> bool:
-    """Whether a Judge's ``entry`` of the verdict held the merge request at gate 3: the worker's reading of the diff
-    showed signs of score hacking no Judge weighed (``merge_judge._close_gates``), so no later gate read it and its
-    agent most often never started. Once an admin passes that hold, the Judge judges the patch: the entry does not hold
-    for it (before, the second pass of such a hold failed gate 5 on the entry, and only a merge by hand moved it)."""
     return bool(entry.get("signs")) and entry.get("signs_weighed") is not True

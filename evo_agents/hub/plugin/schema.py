@@ -40,13 +40,11 @@ VERSION_TABLE = "alembic_version_{prefix}"
 
 
 class PluginSchemaError(RuntimeError):
-    """A core plugin's tables or chain that the hub does not run: what is wrong, with the plugin's id."""
+    pass
 
 
 @dataclass(frozen=True)
 class PluginChain:
-    """The chain of migrations of an installed core plugin, as its manifest names it."""
-
     plugin_id: str
     metadata: str  # module:attribute
     migrations: str  # package of the revisions
@@ -62,8 +60,6 @@ class PluginChain:
 
 
 def plugin_metadata() -> MetaData:
-    """A MetaData for a plugin's tables, holding the hub's keys (``HUB_KEYS``) as stub tables so the plugin's foreign
-    keys resolve; the stubs are never created, compared or migrated."""
     metadata = MetaData(info={"hub_keys": True})
     for key in HUB_KEYS:
         name, _, column = key.partition(".")
@@ -72,13 +68,10 @@ def plugin_metadata() -> MetaData:
 
 
 def own_names(metadata: MetaData) -> list[str]:
-    """The tables of ``metadata`` that are the plugin's own: all but the hub's stubs."""
     return sorted(name for name, table in metadata.tables.items() if not table.info.get("hub_stub"))
 
 
 def check_metadata(plugin_id: str, metadata: MetaData) -> list[str]:
-    """What is wrong with the metadata of plugin ``plugin_id``: a table without its prefix, a key that points at a
-    table of the hub that HUB_KEYS does not name, or at a stub table that is not the hub's."""
     prefix = table_prefix(plugin_id)
     found = []
     for name in own_names(metadata):
@@ -97,7 +90,6 @@ def check_metadata(plugin_id: str, metadata: MetaData) -> list[str]:
 
 
 def load_metadata(chain: PluginChain) -> MetaData:
-    """The plugin's MetaData its manifest names, checked; PluginSchemaError otherwise."""
     module, _, attribute = chain.metadata.partition(":")
     try:
         value = importlib.import_module(module)
@@ -119,7 +111,6 @@ def load_metadata(chain: PluginChain) -> MetaData:
 
 
 def versions_directory(chain: PluginChain) -> Path:
-    """The directory of the plugin's revisions."""
     try:
         return Path(str(resources.files(chain.migrations)))
     except Exception as exc:  # ModuleNotFoundError, or a namespace without files
@@ -129,7 +120,6 @@ def versions_directory(chain: PluginChain) -> Path:
 
 
 def chains(plugins=None) -> list[PluginChain]:
-    """The chains of the core plugins installed beside evo-agents (``evo_agents.plugins.core``), by id."""
     if plugins is None:
         from evo_agents.plugins.core import core_plugins
 
@@ -147,8 +137,6 @@ def chains(plugins=None) -> list[PluginChain]:
 
 
 def installed_tables(plugins=None) -> frozenset[str]:
-    """The names of the tables the installed core plugins carry in their own metadata; a plugin whose metadata does
-    not load is logged and adds none."""
     names: set[str] = set()
     for chain in chains(plugins):
         try:
@@ -158,17 +146,11 @@ def installed_tables(plugins=None) -> frozenset[str]:
     return frozenset(names)
 
 
-# Adopting tables
-
-
 def _exists(connection: Connection, name: str) -> bool:
     return connection.execute(select(func.to_regclass(name))).scalar() is not None
 
 
 def adopt_tables(connection: Connection, metadata: MetaData, names) -> list[str]:
-    """Take tables ``names`` of ``metadata`` as the plugin's: create each one that does not exist, then compare those
-    that did with the metadata (Alembic's compare_metadata, types and server defaults included) and raise
-    PluginSchemaError naming each difference. No row is written, changed or deleted. The names created, in order."""
     from alembic.autogenerate import compare_metadata
     from alembic.migration import MigrationContext
 

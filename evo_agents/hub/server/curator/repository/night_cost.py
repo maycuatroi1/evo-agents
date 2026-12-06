@@ -20,7 +20,6 @@ QUEUED_OR_HELD = ("queued", *runs.HELD_STATES)  # a schedule queues its next run
 
 
 def usage_cost(usage):
-    """A run's cost from its usage, as ``curator.run_cost`` reads it: total_cost_usd, else cost, else 0."""
     total, other = usage["total_cost_usd"], usage["cost"]
     return case(
         (func.jsonb_typeof(total) == "number", func.greatest(cast(total, Numeric), 0)),
@@ -37,8 +36,6 @@ class NightFigures:
 
 
 def _night_figures(schedule_id: int, night: date):
-    """One row: how many runs schedule ``schedule_id`` queued for ``night``, what they cost (each session once, at
-    its largest total, a run without a session on its own), and the run of the schedule queued or held now."""
     r = tables.runs
     of_night = (r.c.schedule_id == schedule_id, r.c.schedule_night == night)
     session = func.coalesce(r.c.session_id, literal("run:") + cast(r.c.id, Text))
@@ -61,7 +58,6 @@ async def night_figures(conn: AsyncConnection, schedule_id: int, night: date) ->
 
 
 async def kind_cost(conn: AsyncConnection, schedule_id: int, night: date, kind: str) -> float:
-    """What the runs of ``kind`` schedule ``schedule_id`` queued for ``night`` cost, each session once."""
     r = tables.runs
     of_night = (r.c.schedule_id == schedule_id, r.c.schedule_night == night, r.c.kind == kind)
     session = func.coalesce(r.c.session_id, literal("run:") + cast(r.c.id, Text))
@@ -71,7 +67,6 @@ async def kind_cost(conn: AsyncConnection, schedule_id: int, night: date, kind: 
 
 
 def next_run_budget(charter: dict, figures: NightFigures) -> dict | None:
-    """The caps of the next run of the night, or None when the night has less than MIN_RUN_USD left."""
     left = curator.period_budget(charter) - figures.cost_usd
     if charter.get("run_budget_usd") is not None:
         left = min(left, charter["run_budget_usd"])

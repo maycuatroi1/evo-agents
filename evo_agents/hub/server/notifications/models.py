@@ -24,8 +24,6 @@ from evo_agents.hub.server.runs.models import LINE, MAX_ID, OBJECT_NAME
 from evo_agents.hub.tables.areas.push import CHANNEL_TIERS
 from evo_agents.plugins.manifest import CHANNEL_KIND
 
-# The outbox
-
 WEB = "web"  # the channel every member has, without a row: a delivery whose channel_id is NULL
 # The tokens.kind of a web session, security.WEB: a copy, as security imports the routes of runs and, through them,
 # the service of notifications (tests/hub/test_notifications.py checks the two are the same)
@@ -45,10 +43,9 @@ ITEM_CLOSED = "the decision or proposal was closed before its message went out"
 SUPERSEDED = "a newer notice of the same document replaced it before it went out"
 DECISION_WINDOW = timedelta(minutes=30)  # a channel's delivery of a decision, or its edit, is tried this long
 EDIT_BATCH = 500  # first deliveries one sweep of queue_edits gives an edit
-# Why a message went without its notification's content: notification_deliveries.withheld (0265)
+# Why a message went without its notification's content: notification_deliveries.withheld
 WITHHELD = ("label", "default_label", "project")
 
-# A member's list
 
 MAX_LIST = 200
 COUNT_TTL = 60.0  # seconds the cache keeps a member's count; a write of what it is read from drops it before
@@ -56,7 +53,6 @@ MAX_OFFSET = 100_000
 MAX_READ_IDS = 500
 MAX_QUERY_CHARS = 200  # the words GET /v1/me/notifications searches the titles and bodies for
 
-# The members' channels
 
 MAX_CONFIG_BYTES = 16 * 1024  # a channel's config, or its state, as JSON
 RESERVED_KEYS = ("disabled_reason", "disabled_at", "state")  # what the hub, not a link, writes into a channel's config
@@ -78,9 +74,6 @@ BY_PROJECT = "project"  # a proposal or a notice its project keeps off, or a dec
 
 @dataclass(frozen=True)
 class Sending:
-    """The delivery a channel's ``prepare`` prepares for (SENDING): its id, the kind of its channel, and for an edit
-    the delivery whose message it edits and that message's id."""
-
     delivery_id: int
     channel: str
     edit_of: int | None = None
@@ -89,8 +82,6 @@ class Sending:
 
 @dataclass(frozen=True)
 class Outgoing:
-    """One notification as a channel's class sends it."""
-
     id: int
     user_id: int
     login: str
@@ -112,33 +103,25 @@ OUTGOING = tuple(field.name for field in dataclasses.fields(Outgoing) if field.n
 
 
 class RetryAfter(Exception):  # noqa: N818 (what the service asked for, not an error of the hub)
-    """The channel's service asked to wait ``seconds`` before the next try, which is not a failed try."""
-
     def __init__(self, seconds: float, message: str):
         super().__init__(message)
         self.seconds = max(1.0, min(float(seconds), BACKOFF_MAX_SECONDS))
 
 
 class Undeliverable(Exception):  # noqa: N818
-    """The notification can never go out on this channel: its delivery fails at once."""
+    pass
 
 
 class ChannelGone(Undeliverable):
-    """The channel no longer reaches its member, as when they blocked the bot: the delivery fails and the channel is
-    turned off, with the message as its ``disabled_reason``."""
+    pass
 
 
 @dataclass(frozen=True)
 class Found:
-    """A member's channel: who it speaks for, its id and its config as stored."""
-
     user_id: int
     login: str
     channel_id: int
     config: dict
-
-
-# The API
 
 
 class NoticeIn(BaseModel):
@@ -287,8 +270,6 @@ class ChannelUnlinked(BaseModel):
     unlinked: bool = Field(description="whether the member had a channel of the kind")
 
 
-# The tiers of chat channels (``service.channel_tiers``)
-
 # The kinds whose hub default on a chat channel is now for each notification of them. A decision is now when it is
 # asked of the member, a release when it went wrong (any event but published), and a notice whose details ask
 # something (``runs.REPORT_ASK``); every other kind is digest, but those of DEFAULT_OFF.
@@ -338,7 +319,6 @@ class ChannelTierChoice(BaseModel):
 
 
 def once_each(choices: list[ChannelTierChoice]) -> list[ChannelTierChoice]:
-    """``choices`` when they name each channel and kind once, else ValueError."""
     if len({(choice.channel, choice.kind) for choice in choices}) != len(choices):
         raise ValueError("name each kind of notification on each channel once")
     return choices

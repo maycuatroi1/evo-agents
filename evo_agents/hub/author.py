@@ -118,11 +118,10 @@ ASK_CATEGORIES = ("scope", "architecture")  # the categories of runs.DECISION_CA
 
 
 class AuthorProblem(ValueError):
-    """A request the hub refuses for an author run; ``str`` says why."""
+    pass
 
 
 def request_problem(text: str) -> str | None:
-    """Why ``text`` cannot be the request of an author run, or None."""
     if not isinstance(text, str) or not text.strip():
         return "the request is empty: say what the plan should achieve"
     size = len(text.encode())
@@ -134,7 +133,6 @@ def request_problem(text: str) -> str | None:
 
 
 def runtime_problem(runtime: str) -> str | None:
-    """Why an author run cannot ask for ``runtime``, or None; ``any`` means the first of AUTHOR_RUNTIMES."""
     if runtime == "any" or runtime in AUTHOR_RUNTIMES:
         return None
     return (
@@ -144,7 +142,6 @@ def runtime_problem(runtime: str) -> str | None:
 
 
 def author_title(request: str) -> str:
-    """The title an author run keeps: TITLE_PREFIX and the first line of its request with text, within SHORT_BYTES."""
     first = next((line for line in request.splitlines() if line.strip()), "")
     text = " ".join("".join(ch if ch.isprintable() else " " for ch in first).split())
     title = TITLE_PREFIX + text
@@ -155,8 +152,6 @@ def author_title(request: str) -> str:
 
 
 def harness_repo(harness_path: str | None) -> str | None:
-    """The name a worker gives the checkout of a project's harness: the last part of its path, as
-    ``evo_agents.worker.checkouts`` keys it; None for a project registered without its harness path."""
     if not isinstance(harness_path, str):
         return None
     name = harness_path.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
@@ -164,13 +159,10 @@ def harness_repo(harness_path: str | None) -> str | None:
 
 
 def skill_path(name: str = AUTHOR_SKILL) -> str:
-    """Where the worker writes skill ``name``, relative to the run's directory."""
     return f"{SKILLS_DIR}/{name}/SKILL.md"
 
 
 def chat_status(state: str) -> str:
-    """Whose turn the chat of an author run is (CHAT_STATUSES) when the run that takes its next message is ``state``:
-    ``waiting`` for the member's reply while it waits or is parked, ``ended`` once it ended, else ``working``."""
     if state in ("waiting", "parked"):
         return "waiting"
     if state in ("done", "failed", "lost", "cancelled"):
@@ -179,8 +171,6 @@ def chat_status(state: str) -> str:
 
 
 def chat_text(text: str | None) -> str | None:
-    """The agent's last message of a turn as a message of the chat: its text without the blanks around it, within
-    MAX_CHAT_BYTES; None when it says nothing."""
     if not isinstance(text, str) or not text.strip():
         return None
     text = text.strip()
@@ -192,8 +182,6 @@ def chat_text(text: str | None) -> str | None:
 
 
 def _progress(body, section: str, key: str, fields: tuple[str, ...]) -> dict[str, dict]:
-    """The progress of the items of ``section`` of a plan, by the item's ``key``: of each item with any, the fields
-    of ``fields`` it sets; a status of pending, or an empty value, is no progress."""
     items = body.get(section) if isinstance(body, dict) else None
     found: dict[str, dict] = {}
     for position, item in enumerate(items if isinstance(items, list) else []):
@@ -211,9 +199,6 @@ def _progress(body, section: str, key: str, fields: tuple[str, ...]) -> dict[str
 
 
 def progress_problem(held: dict | None, body: dict) -> str | None:
-    """Why an author run may not write ``body`` over ``held`` (None for a new plan): it changes the progress the hub
-    holds, the STEP_PROGRESS of a step (by its id) or the REPO_PROGRESS of a repo (by its name), adds progress to a
-    step or repo, or drops a step or repo that has some. None when every item keeps the progress it has."""
     changed = []
     for section, key, fields, what in (
         ("steps", "id", STEP_PROGRESS, "step"),
@@ -241,9 +226,6 @@ def progress_problem(held: dict | None, body: dict) -> str | None:
 
 
 def reply_prompt(messages: list) -> str:
-    """What starts the agent's next turn before the member's ``messages`` (the run's inbox, an answer to a decision
-    naming it in ``decision_id``): REPLY_PROMPT for a reply in the chat, ANSWERS_PROMPT for answers alone, and
-    REPLY_PROMPT with ANSWERS_TOO for both."""
     answers = [m for m in messages if isinstance(m, dict) and isinstance(m.get("decision_id"), int)]
     if answers and len(answers) == len(messages):
         return ANSWERS_PROMPT
@@ -251,7 +233,6 @@ def reply_prompt(messages: list) -> str:
 
 
 def _asking(tools: str, decisions: bool) -> str:
-    """The rule of how the agent asks the member: in the chat alone, or with decisions too."""
     told = (
         f"- Do not use an interactive question tool ({tools}, or any tool like it): nobody at this machine answers it, "
         "and an answer it makes up is not the member's. You talk with the member in the chat of this run: the last "
@@ -282,7 +263,6 @@ def _asking(tools: str, decisions: bool) -> str:
 
 
 def _loop_rules(tools: str, decisions: bool) -> list[str]:
-    """The rules of an author run of the Loop of the project (``loop``), in place of those of a member's chat."""
     first, *others = ASK_CATEGORIES
     command = " or ".join([f"`{ASK_COMMAND} --category {first}`", *(f"`--category {name}`" for name in others)])
     ask = (
@@ -390,14 +370,6 @@ def build_author_prompt(
     decisions: bool = False,
     loop: bool = False,
 ) -> str:
-    """The prompt of an author run of ``project`` for the member ``login``: what the agent must and must not do, the
-    repos and their worktrees (``worktrees`` maps a repo to its folder under the agent's directory, the repo's name
-    when it maps none), the first of them the project's harness, and the member's request whole; within
-    MAX_PROMPT_BYTES. ``plan`` is the id and revision of the plan the run revises, None for a run that writes a new
-    one. ``decisions``: the worker that claims the run says it does ``runs.AUTHOR_DECISIONS``, so the agent asks a
-    question with options as a decision; without it, the agent asks in the chat alone. ``loop``: the Loop of the project
-    handed the run out (``evo_agents.hub.server.loop``), so it runs in Loop mode: no member reads its chat turn by turn,
-    and the hub ends it once a turn leaves the plan on the hub and no decision open."""
     worktrees = worktrees or {}
     whose = f"the Loop of the project, in the name of member {login}" if loop else f"member {login}"
     lines = [

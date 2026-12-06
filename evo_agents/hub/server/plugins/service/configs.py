@@ -55,9 +55,6 @@ from evo_agents.plugins.config import Layer
 log = logging.getLogger(__name__)
 
 
-# Sealed values
-
-
 def seal(sealer: Sealer, place: Place, name: str, value: str) -> dict:
     sealed = sealer.seal(value, place.aad(name))
     return {
@@ -68,14 +65,11 @@ def seal(sealer: Sealer, place: Place, name: str, value: str) -> dict:
 
 
 def unseal(sealer: Sealer, place: Place, name: str, stored: dict) -> str:
-    """The value of secret field ``name`` as ``stored``; ``sealing.Unsealable`` when it does not open here."""
     sealed = Sealed(base64.b64decode(stored["ciphertext"]), base64.b64decode(stored["nonce"]), stored["key_id"])
     return sealer.open(sealed, place.aad(name))
 
 
 def fingerprint(stored: dict) -> str:
-    """A fingerprint of a sealed value, which the digest counts in place of the secret: it changes with every value
-    sealed, and a rollback that copies it keeps it."""
     try:
         raw = base64.b64decode(stored["nonce"]) + base64.b64decode(stored["ciphertext"])
     except (KeyError, TypeError, binascii.Error):
@@ -86,9 +80,6 @@ def fingerprint(stored: dict) -> str:
 def as_layer(name: str, values: dict, secrets: dict, version: int | None) -> Layer:
     prints = {field: fingerprint(stored) for field, stored in secrets.items()}
     return Layer(name, values, prints, version)
-
-
-# Reading a layer
 
 
 def layer_model(place: Place, row) -> PluginConfigLayer:
@@ -112,11 +103,7 @@ async def read_layer(conn: AsyncConnection, place: Place) -> PluginConfigLayer:
 
 
 async def layer_versions(conn: AsyncConnection, place: Place) -> list[PluginConfigLayer]:
-    """Every version of the layer, the newest first."""
     return [layer_model(place, row) for row in await repository.versions(conn, place)]
-
-
-# Writing a layer
 
 
 def _check_version(place: Place, now: int, if_version: int | None) -> None:
@@ -128,7 +115,6 @@ def _check_version(place: Place, now: int, if_version: int | None) -> None:
 
 
 def _changes(schema: dict | None, held, body: PluginConfigWrite) -> list[str]:
-    """What is wrong with ``body`` as the next version of ``held`` (the current row, or None): each problem."""
     problems = []
     both = sorted(set(body.values) & set(body.unset))
     if both:
@@ -143,7 +129,6 @@ def _changes(schema: dict | None, held, body: PluginConfigWrite) -> list[str]:
 
 
 def _next(schema: dict | None, held, body: PluginConfigWrite, sealer: Sealer | None, place: Place):
-    """The values and sealed secrets of the next version, and the names of the fields that change."""
     secret = plugin_config.fields(schema)
     values = dict(held.plain) if held is not None else {}
     secrets = dict(held.secrets) if held is not None else {}
@@ -181,8 +166,6 @@ async def _audit(conn: AsyncConnection, user: Principal, place: Place, target: s
 async def write_layer(
     conn: AsyncConnection, user: Principal, place: Place, schema: dict | None, body: PluginConfigWrite, sealer
 ) -> PluginConfigLayer:
-    """Write ``body`` as the next version of the layer at ``place``, checked against ``schema``; the layer as it is
-    now. The caller holds a lock that serialises the writes of the layer."""
     held = await repository.current(conn, place)
     now = 0 if held is None else held.version
     _check_version(place, now, body.if_version)
@@ -207,7 +190,6 @@ async def write_layer(
 async def rollback_layer(
     conn: AsyncConnection, user: Principal, place: Place, body: PluginConfigRollback
 ) -> PluginConfigLayer:
-    """Copy version ``body.version`` of the layer at ``place`` as its next version; the layer as it is now."""
     held = await repository.current(conn, place)
     now = 0 if held is None else held.version
     _check_version(place, now, body.if_version)
@@ -227,13 +209,9 @@ async def rollback_layer(
     return layer_model(place, await repository.current(conn, place))
 
 
-# The effective config
-
-
 async def stored_stacks(
     conn: AsyncConnection, plugin_ids: list[int], project_id: int, profile_id: int | None
 ) -> dict[int, list[Layer]]:
-    """plugin id -> its stored layers a run of the project under ``profile_id`` gets, lowest first."""
     found: dict[int, dict[str, Layer]] = {}
     if plugin_ids:
         for row in await repository.stack_rows(conn, plugin_ids, project_id, profile_id):
@@ -261,19 +239,12 @@ def effective_model(plugin, project: str, agent: str, merged: plugin_config.Effe
 async def effective(
     conn: AsyncConnection, plugin, project_id: int, project: str, profile_id: int, handle: str
 ) -> EffectiveConfig:
-    """The effective config of ``plugin`` (a row of ``plugin_grants.enabled_query``) in the project, for runs under
-    agent profile ``profile_id`` that give no layer of their own."""
     stacks = await stored_stacks(conn, [plugin.id], project_id, profile_id)
     merged = plugin_config.merge(plugin.manifest.get("config"), stacks.get(plugin.id, []))
     return effective_model(plugin, project, handle, merged)
 
 
-# Runs
-
-
 async def check_run_layer(conn: AsyncConnection, project_id: int, project: str, given: dict | None) -> dict | None:
-    """A run's own layer, ``given`` at its dispatch (plugin name -> the values it sets), once each plugin is enabled
-    on the project and its values fit its schema and hold no secret; None for none. 422 otherwise."""
     if not given:
         return None
     enabled = {row.name: row for row in await enabled_plugins(conn, project_id)}
@@ -290,8 +261,6 @@ async def check_run_layer(conn: AsyncConnection, project_id: int, project: str, 
 
 
 async def record_run_plugins(conn: AsyncConnection, run_id: int) -> int:
-    """Write, for each plugin enabled on the project of run ``run_id``, installed and turned on, its version and the
-    digest of the run's effective config; how many."""
     run = await repository.run_row(conn, run_id)
     enabled = await enabled_plugins(conn, run.project_id)
     if not enabled:

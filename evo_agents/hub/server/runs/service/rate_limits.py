@@ -40,9 +40,6 @@ def _note(env_var: str, current: int, moved: Failover, status: str) -> str:
 
 
 def _event(env_var: str, current: int, moved: Failover, status: str, waits: tuple[int, datetime] | None = None) -> dict:
-    """The run's ``system`` event of a usage limit or a failed authentication: the note, and what the run page reads
-    of it (``accounts.service.views``): ``account_event`` failover with the account moved to, stop, or wait with the
-    wait's decision and when it wakes (``waits``); accounts by secret id alone."""
     body = {"text": _note(env_var, current, moved, status), "env_var": env_var, "secret_id": current}
     body["cooldown_until"] = moved.cooling_until.isoformat()
     if moved.secret is None and waits is not None:
@@ -62,8 +59,6 @@ def _event(env_var: str, current: int, moved: Failover, status: str, waits: tupl
 
 
 def _cooldown(report: RateLimitReport, run_id: int) -> tuple[datetime | None, str]:
-    """(the reset the cooldown lasts until, else None for the policy's cooldown_seconds; its reason) of a report that
-    cools its account down."""
     if report.status == "unauthorized":
         return None, f"authentication failed, reported by run {run_id}: log in again with evo-agents hub account login"
     return report.resets_at, f"usage limit {report.rate_limit_type or 'reached'}, reported by run {run_id}"
@@ -73,16 +68,12 @@ WAIT_MARGIN = timedelta(seconds=60)  # a run waits at least this long, so it wak
 
 
 def wake_time(moved: Failover, now: datetime) -> datetime | None:
-    """When a run that cannot move wakes to go on: when an account is ready first (``ready_at``) if it may move to
-    one then, else when its own account's cooldown ends (the reset the runtime gave, or the policy's cooldown_seconds);
-    never sooner than WAIT_MARGIN from ``now``. None past MAX_WAIT: it stops."""
     ready = moved.ready_at if moved.may_move and moved.ready_at is not None else moved.cooling_until
     wake_at = max(ready, now + WAIT_MARGIN)
     return None if wake_at > now + MAX_WAIT else wake_at
 
 
 def _wait_reason(env_var: str, moved: Failover, wake_at: datetime) -> str:
-    """The question of the wait, which the message that wakes the agent repeats: why its turn stopped and what it does."""
     return (
         f"The run's account for {env_var} hit its usage limit, and {moved.reason}: the agent's turn stopped where it "
         "was. The run waits, holding no "
@@ -94,9 +85,6 @@ def _wait_reason(env_var: str, moved: Failover, wake_at: datetime) -> str:
 async def _wait(
     conn: AsyncConnection, run_id: int, worker_id: int, survey, report: RateLimitReport, moved: Failover, env_var: str
 ) -> tuple[int, datetime] | None:
-    """(the decision, when it wakes) of the wait a run that cannot move opens in place of stopping, as ``rate_limits``
-    says; None when it stops: not a usage limit, a run whose agent does not wait, a daemon that does not say
-    LIMIT_WAITS, a wake past MAX_WAIT, or a wait the hub refuses (one too many open)."""
     if report.status != "rejected" or survey.run.kind not in WAIT_KINDS:
         return None
     if not await repository.says(conn, worker_id, runs.LIMIT_WAITS):
@@ -117,9 +105,6 @@ async def _wait(
 async def report_rate_limit(
     engine: AsyncEngine, user: Principal, run_id: int, report: RateLimitReport
 ) -> RateLimitAnswer:
-    """Keep the usage the CLI gave for the account of one of the run's leases; on a usage limit or a failed
-    authentication, cool the account down and move the run to the next one when its owner's policy lets it, else
-    have it wait for an account (``_wait``) or stop, as ``rate_limits`` says."""
     async with UnitOfWork(engine) as conn:
         worker_id, survey = await survey_run(conn, user, run_id, lock=True)
         lease = await repository.lease(conn, run_id, worker_id, report.lease_id)

@@ -25,8 +25,6 @@ USER = Arg("--user", metavar="LOGIN", help="another member's emails (a hub admin
 
 
 class Emails(HubRoutes):
-    """GET and POST /v1/emails (``?user=`` for another member's) and DELETE /v1/emails/{id} (Gateway)."""
-
     base = "emails"
 
     def __init__(self, hub: Hub, user: str | None):
@@ -47,7 +45,6 @@ class Emails(HubRoutes):
         return self.call("POST", self.whose(), {"email": email})
 
     def find(self, email: str) -> dict | None:
-        """The row of ``email`` in the list, whatever its case."""
         return next((e for e in self.list() if email_key(e["email"]) == email_key(email)), None)
 
     def remove(self, row: int) -> dict:
@@ -55,7 +52,6 @@ class Emails(HubRoutes):
 
 
 def checked(email: str) -> str:
-    """``email`` without the spaces around it; UsageError when the hub would refuse it."""
     email = email.strip()
     problem = email_problem(email)
     if problem:

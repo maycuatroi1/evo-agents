@@ -42,7 +42,6 @@ WRITER_ROLES = [role for role in ("reader", "writer", "admin") if holds(role, "w
 
 
 def _served(worker_id: int, owner_id: int):
-    """The projects worker ``worker_id`` serves on which its owner holds writer: their ids and names."""
     wp, p, g = tables.worker_projects, tables.projects, tables.grants
     writer = exists().where(g.c.user_id == owner_id, g.c.project_id == wp.c.project_id, g.c.role.in_(WRITER_ROLES))
     return (
@@ -53,10 +52,6 @@ def _served(worker_id: int, owner_id: int):
 
 
 def _claimable(conditions: list[Condition]):
-    """The first queued run by priority, then the oldest (``priority.claim_order``), that meets every one of
-    ``conditions`` (``_claim_conditions``, ``Claimer.conditions``), locked, passing over one another claim holds
-    locked. Each row is the run's id, the runtime it asked for, its kind, its profile's runtime axis, its project's id,
-    its profile's environment axis and the agent packs its profile attaches."""
     r = tables.runs
     rules = (runtime_rule(), r.c.project_id, runtime_rule("environment"), run_packs())
     query = select(r.c.id, r.c.runtime, r.c.kind, *rules).where(*(clause for _, clause in conditions))
@@ -91,31 +86,6 @@ def _claim_conditions(
     steady: bool = True,
     shared: bool = False,
 ) -> list[Condition]:
-    """The conditions on a queued run (``tables.runs``) for the worker to take it now, each with a key that says which
-    rule it is (``queue_fit`` names why a run fails one): of its owner,
-    or, on a ``shared`` worker, of any member who holds writer on its project now (``_dispatcher_clause``), in
-    ``projects``, pinned to no other worker, asking for any runtime (when it has one of the core) or one of
-    ``runtimes`` or ``offered`` (runtimes of plugins), of a repo it has a checkout of (``pairs`` of project id and
-    repo), and, while the worker is not ``steady``, not the next attempt of a run it lost (``lost_here``). A run of one
-    step needs a checkout of its repo, and a plan run one of every repo in its repos and a daemon of runs.PLAN_RUN_AGENT
-    or later (``plan_runs``); a review run one of every repo in its repos and a daemon that says it runs review runs
-    (``review_runs``), and a judge run, a replay run, a history run and a probe run likewise (``judge_runs``,
-    ``replay_runs``, ``history_runs``, ``probe_runs``; a history run has no repo); an author run one of its first repo, the project's harness, and a
-    daemon that says it runs author runs (``author_runs``): the worker
-    leaves out the other repos it has no checkout of. A chat run is pinned to the worker the hub picked for it and
-    needs a daemon that says it runs chat runs (``chat_runs``). A task run needs a checkout of one of its repos when it
-    has any, a daemon that says it runs task runs (``task_runs``) and, when its agent type names workers, to be one of
-    them; a question run likewise, with a daemon that says it runs question runs (``question_runs``). A release run needs a checkout of its one repo and a daemon that says it runs release runs
-    (``release_runs``). A login session (kind browser) has no repo and needs a daemon that says it runs them
-    (``browser_runs``). A command run (``evo_agents.hub.command_runs``) asks for no runtime, needs a checkout of its
-    repo when it has one and a daemon that says it runs command runs (``command_runs``). An evolve run
-    (``evo_agents.hub.server.evolve``) needs a checkout of its repo when it has one and a daemon that says it runs
-    evolve runs (``evolve_runs``). A plan run with a session per step needs a daemon that says it runs one (``step_sessions``).
-    A worker whose daemon clones the repos it lacks (``clones``, runs.CLONES_CHECKOUTS) needs no checkout of any of
-    them: those checkout rules hold only for an older one. A worker set to take runs dispatched from the web
-    only (``web_only``) passes over the others, those dispatched before schema 0011 included. What the run's agent
-    profile, its browser, the gateway, the agent pools and the worker's labels and taints ask of the worker is
-    ``_gates``."""
     r = tables.runs
     pids = literal([pid for pid, _ in pairs], ARRAY(BigInteger))
     repos = literal([repo for _, repo in pairs], ARRAY(Text))
@@ -180,8 +150,6 @@ def _claim_conditions(
 
 
 def lost_twice_here(worker_id: int):
-    """Whether the two attempts before the run being claimed (correlated) were both lost on worker ``worker_id``: it
-    never gets a third (plan runs-survive-bad-machines, criterion a2)."""
     r, parent, grand = tables.runs, tables.runs.alias("lost_parent"), tables.runs.alias("lost_grandparent")
     return exists().where(
         parent.c.id == r.c.parent_run_id,
@@ -194,10 +162,6 @@ def lost_twice_here(worker_id: int):
 
 
 def dispatcher_parts(worker_id: int, owner_id: int, shared: bool) -> dict[str, Any]:
-    """The parts of ``_dispatcher_clause``, by key: ``home`` (a run of the agent whose pool the worker is a node of, or a
-    KG run of the shared KG pool it is a node of),
-    ``own`` (its owner's run) and, on a shared worker, the parts of another member's run, ``writer``, ``unit`` and
-    ``not_night`` (``member``), and ``alone`` (no run of another member held)."""
     r = tables.runs
     parts = {
         # a node of an agent's pool takes the agent's runs of any dispatcher, a node of the shared KG pool its KG runs
@@ -221,10 +185,6 @@ def dispatcher_parts(worker_id: int, owner_id: int, shared: bool) -> dict[str, A
 
 
 def _dispatcher_clause(worker_id: int, owner_id: int, shared: bool):
-    """Whose queued runs worker ``worker_id`` of ``owner_id`` may take: its owner's alone; on a shared worker, also
-    those of another member who holds writer on the run's project now and whom the units the worker is narrowed to
-    admit (``worker_fit.unit_admits``), none of the night shift's kinds (``runs.CURATOR_KINDS``), and on any of them only while every run the worker holds is of the same member, so the
-    agents of two members never run side by side as the daemon's user (``docs/workers.md``, Shared workers)."""
     parts = dispatcher_parts(worker_id, owner_id, shared)
     if not shared:
         return or_(parts["home"], parts["own"])
@@ -233,9 +193,6 @@ def _dispatcher_clause(worker_id: int, owner_id: int, shared: bool):
 
 
 def resumes_here(worker_id: int):
-    """Whether the run being claimed (``tables.runs``, correlated) resumes a run worker ``worker_id`` held, whose
-    session and worktrees stay on its machine: pinned to it, with ``resume_of_run_id`` naming a run of it. The only
-    runs a drained worker takes (``Claimer.conditions``): no other worker can, so a drain would hold them forever."""
     r = tables.runs
     parked = r.alias("parked")
     of_it = exists().where(parked.c.id == r.c.resume_of_run_id, parked.c.worker_id == worker_id)
@@ -243,15 +200,12 @@ def resumes_here(worker_id: int):
 
 
 async def resume_waits(conn: AsyncConnection, worker_id: int) -> bool:
-    """Whether a queued run waits that resumes a run worker ``worker_id`` held (``resumes_here``): the heartbeat of a
-    drained worker then tells its daemon to claim, and the claim hands it that run alone."""
     r = tables.runs
     query = select(exists().where(r.c.state == "queued", resumes_here(worker_id)))
     return (await conn.execute(query)).scalar_one()
 
 
 def _checkout_pairs(served: dict[int, str], checkouts) -> list[tuple[int, str]]:
-    """(project id, repo) of each of the worker's ``checkouts`` (keyed <project>/<repo>) in a project it ``served``."""
     by_name = {project: project_id for project_id, project in served.items()}
     pairs = []
     for checkout in checkouts or {}:
@@ -263,12 +217,6 @@ def _checkout_pairs(served: dict[int, str], checkouts) -> list[tuple[int, str]]:
 
 @dataclass(frozen=True)
 class Claimer:
-    """What the claim of one worker goes by, read now (``read_claimer``): its row (``worker_columns``), its placement,
-    how many runs it holds, its runtimes of the core and of plugins it takes (``offered``), the projects it serves on
-    which its owner holds writer and its checkouts there (``pairs``), whether its daemon clones what it lacks, whether
-    it is steady, and the plugins' environments it takes. The claim (``claims._claim_once``) and the reasons a queued
-    run waits (``queue_fit``) both read a worker through it, so they never count it two ways."""
-
     row: Row[Any]
     node: worker_placement.Placement
     holding: int
@@ -283,14 +231,6 @@ class Claimer:
     quarantine: quarantines.Quarantine | None = None
 
     def stops(self) -> list[str]:
-        """What keeps the worker from taking any run now, before the queue is read, each by its key, in the order the
-        claim checks them: unready (a node of a pool that is not ready), full (no free slot), runtime (none it takes),
-        checkout (none of a project it serves, and a daemon that clones nothing), disk (its last heartbeat said less
-        free disk on its worktrees' drive than its reserve, ``machines.disk_band``, so the run waits for another
-        worker or for this one to free room instead of failing at its checkout), quarantine (it lost
-        QUARANTINE_LOSSES runs within the window lately: ``workers.repository.quarantine``). Draining is a
-        condition on the run (``conditions``), since a drained worker still takes the runs that resume one it
-        parked."""
         checks = (
             (not self.node.ready, "unready"),
             (self.holding >= self.row.slots, "full"),
@@ -302,7 +242,6 @@ class Claimer:
         return [key for failed, key in checks if failed]
 
     def shape(self) -> ClaimShape:
-        """What its ``conditions`` are built from."""
         row = self.row
         return ClaimShape(
             worker_id=row.id,
@@ -327,17 +266,11 @@ class Claimer:
         )
 
     def conditions(self) -> list[Condition]:
-        """Every condition on a queued run for the worker to take it now, each with its key (``_conditions``)."""
         return list(_conditions(self.shape()))
 
 
 @dataclass(frozen=True)
 class ClaimShape:
-    """What the conditions of a worker's claim are built from (``Claimer.shape``), hashable: the claim query of a worker
-    whose shape has not changed since its last claim is reused (``_conditions``, ``claim_query``), as building it anew
-    took every look of every waiting claim milliseconds of the api's one event loop. Each condition is SQL, so what
-    the database holds is read when the query runs, never cached."""
-
     worker_id: int
     owner_id: int
     name: str
@@ -361,8 +294,6 @@ class ClaimShape:
 
 @lru_cache(maxsize=512)
 def _conditions(at: ClaimShape) -> tuple[Condition, ...]:
-    """Every condition on a queued run for the worker of ``at`` to take it now, each with its key: on a drained worker,
-    that the run resumes one it parked (``resumes_here``), then ``_claim_conditions``, then ``_gates``."""
     drained = [("draining", resumes_here(at.worker_id))] if at.drained else []
     said = {kind: kind in at.run_kinds for kind in ("review", "judge", "replay", "history", "probe", "author", "chat")}
     said |= {kind: kind in at.run_kinds for kind in ("task", "question", "release", "browser", "command", "evolve")}
@@ -385,10 +316,6 @@ def _conditions(at: ClaimShape) -> tuple[Condition, ...]:
 
 
 def _gates(at: ClaimShape) -> list[Condition]:
-    """What the run's agent profile (``profiles.claim_clause``, with the plugins' environments the worker takes), its
-    browser, the model gateway, a judge of merge requests, a review with no repo, a probe run, the agent pools, the
-    account pools, the outages of the run's remotes (``remote_outages``), the worker's labels and taints and the networks it reaches ask of the worker of ``at``, each by its key, then a condition for
-    each runtime whose login blocks (``login_gates``)."""
     clause = claim_clause(
         at.name,
         list(at.runtimes),
@@ -416,14 +343,10 @@ def _gates(at: ClaimShape) -> list[Condition]:
 
 @lru_cache(maxsize=512)
 def claim_query(at: ClaimShape):
-    """``_claimable`` of the conditions of ``at``, built once per shape; reusing the statement also keeps its cache
-    key, so SQLAlchemy compiles it once."""
     return _claimable(list(_conditions(at)))
 
 
 def repoless_review_gate(features):
-    """The condition a queued run meets for a worker whose daemon says ``features``: a review run with no repo (the KG
-    init of a project fed by uploads alone) goes only to a daemon that says it runs one (``runs.REPOLESS_REVIEW``)."""
     if runs.REPOLESS_REVIEW in (features or ()):
         return true()
     r = tables.runs
@@ -431,9 +354,6 @@ def repoless_review_gate(features):
 
 
 def context_repos_gate(features):
-    """The condition a queued run meets for a worker whose daemon says ``features``: a plan run with a repo it only
-    reads (the plan's context_repos, ``runs.READ_ONLY``) goes only to a daemon that checks such a repo out read-only
-    (``runs.CONTEXT_REPOS``), since an older one would take it for a repo to push."""
     if runs.CONTEXT_REPOS in (features or ()):
         return true()
     r = tables.runs
@@ -442,18 +362,12 @@ def context_repos_gate(features):
 
 
 def probe_gate(features):
-    """The condition a queued run meets for a worker whose daemon says ``features``: a probe run goes only to a daemon
-    that builds its arms at the change's commits when the diff no longer comes off the tip (``runs.PROBE_CHANGE_ARMS``),
-    since an older one reports the probe stale without measuring it."""
     if runs.PROBE_CHANGE_ARMS in (features or ()):
         return true()
     return tables.runs.c.kind != "probe"
 
 
 def merge_judge_gate(features):
-    """The condition a queued run meets for a worker whose daemon says ``features``: a judge run of the merge queue or
-    of a GitHub merge check (``merge.service.judge``, ``merge.service.check``) goes only to a daemon that says it judges merge requests
-    (``runs.MERGE_JUDGE``); any other run, the Curator's judge runs too, asks nothing of it."""
     if runs.MERGE_JUDGE in (features or ()):
         return true()
     r, q, c = tables.runs, tables.merge_queue, tables.merge_checks
@@ -462,7 +376,6 @@ def merge_judge_gate(features):
 
 
 async def read_claimer(conn: AsyncConnection, row, node: worker_placement.Placement) -> Claimer:
-    """The ``Claimer`` of the worker ``row`` (``worker_columns``) whose placement is ``node``, read on ``conn``."""
     r, w = tables.runs, tables.workers
     holding = select(func.count()).select_from(r).where(r.c.worker_id == row.id, r.c.state.in_(runs.HELD_STATES))
     reported, features = row.runtimes, row.features

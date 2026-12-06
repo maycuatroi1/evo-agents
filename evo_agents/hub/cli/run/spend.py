@@ -7,12 +7,10 @@ SPEND_TOKENS = (("input", "in"), ("cache_read", "cache read"), ("cache_write", "
 
 
 def usd(amount) -> str:
-    """An amount in dollars: four decimals under a cent, else two; a dash for none."""
     return "-" if amount is None else f"${amount:.4f}" if 0 < amount < 0.01 else f"${amount:.2f}"
 
 
 def cost_of(spend: dict) -> str:
-    """A cost and how it came: reported by the runtime, estimated at list prices, or both."""
     reported, estimated = spend.get("reported_usd"), spend.get("estimated_usd")
     if reported is not None and estimated:
         return f"{usd(spend.get('cost_usd'))} ({usd(reported)} reported, {usd(estimated)} estimated)"
@@ -22,7 +20,6 @@ def cost_of(spend: dict) -> str:
 
 
 def spend_lines(spend) -> list[tuple[str, str]]:
-    """The lines of ``run show`` for what the run spent itself: its cost and tokens, then each model's."""
     if not isinstance(spend, dict):
         return []
     tokens = spend.get("tokens") or {}

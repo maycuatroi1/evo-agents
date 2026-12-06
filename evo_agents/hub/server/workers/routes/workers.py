@@ -101,9 +101,6 @@ REFUSALS: dict[int | str, dict[str, Any]] = {
 }
 
 
-# Pairings
-
-
 @router.post(
     "/pairings",
     status_code=201,
@@ -126,9 +123,6 @@ async def pairing_state(request: Request, pairing_id: WorkerId, user: CurrentUse
     return state
 
 
-# Registering with a machine token
-
-
 @router.post("", status_code=201, response_model=WorkerCredential, responses={**REFUSALS, 422: {"model": ErrorBody}})
 async def register(
     request: Request, body: WorkerRegistration, user: CurrentUser, response: Response
@@ -144,9 +138,6 @@ async def register(
     credential = await workers.register(request.app.state.engine, user, body)
     response.headers.update(NO_STORE)
     return credential
-
-
-# Listing and changing workers
 
 
 @router.get("", response_model=list[Worker], responses=PAGED)

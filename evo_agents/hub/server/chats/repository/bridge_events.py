@@ -29,7 +29,6 @@ EVENT = "chat.bridge"
 
 
 async def _projects(conn: AsyncConnection, chat_id: int) -> list[int]:
-    """The ids of the projects of the chat's agents, in the order of their ids."""
     m, ap = tables.chat_members, tables.agent_profiles
     query = (
         select(ap.c.project_id)
@@ -42,8 +41,6 @@ async def _projects(conn: AsyncConnection, chat_id: int) -> list[int]:
 
 
 async def _bridges(conn: AsyncConnection, chat_id: int, *, carried: int | None = None) -> list:
-    """The bridges of the chat that are linked, with the id of their plugin's row; those that carried message
-    ``carried`` in or out alone when it is given."""
     b, p = tables.chat_bridges, tables.plugins
     query = (
         select(b.c.id, b.c.kind, p.c.id.label("plugin_row"))
@@ -76,8 +73,6 @@ async def _emit(conn: AsyncConnection, chat_id: int, bridges: list, payload: dic
 async def message(
     conn: AsyncConnection, chat_id: int, said: dict, *, projects=None, via_bridge: int | None = None
 ) -> int:
-    """A new message of the chat, ``said`` its ids, to each bridge but ``via_bridge``, the one it came in by;
-    ``projects`` the ids of the projects of the chat's agents when the caller has them. How many deliveries."""
     bridges = [bridge for bridge in await _bridges(conn, chat_id) if bridge.id != via_bridge]
     return await _emit(conn, chat_id, bridges, {"what": "message", **said}, projects)
 
@@ -93,8 +88,6 @@ async def reaction(
     by_kind: str = "hub",
     by: str | None = None,
 ) -> int:
-    """An emoji put on (``added``) or taken off message ``message_id`` by ``by`` (a person's login or an agent's
-    handle, ``by_kind`` saying which), to each bridge that carried it."""
     bridges = await _bridges(conn, chat_id, carried=message_id)
     payload = {"what": "reaction", "message_id": message_id, "emoji": emoji, "added": added, "count": count}
     payload |= {"by_kind": by_kind, "by": by}
@@ -102,8 +95,6 @@ async def reaction(
 
 
 async def progress(conn: AsyncConnection, chat_id: int, message_id: int, run_id: int, state: str) -> int:
-    """Chat run ``run_id``, which message ``message_id`` started, moved to ``state``: to each bridge that carried
-    the message."""
     bridges = await _bridges(conn, chat_id, carried=message_id)
     payload = {"what": "progress", "message_id": message_id, "run_id": run_id, "state": state}
     return await _emit(conn, chat_id, bridges, payload)

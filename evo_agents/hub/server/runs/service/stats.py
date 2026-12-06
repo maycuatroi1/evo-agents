@@ -26,26 +26,20 @@ USAGE_KEYS = (
 
 
 def _usage_number(value):
-    """``value`` (a jsonb expression) when it is a positive number, else 0, as the usage card reads a number."""
     return case((func.jsonb_typeof(value) == "number", func.greatest(cast(value, Numeric), 0)), else_=0)
 
 
 def _usage_either(first, second):
-    """The number of ``first`` when it holds a value, null or missing being none, else the number of ``second``: the
-    card's ``first ?? second``."""
     return case((first.is_not(None), _usage_number(first)), else_=_usage_number(second))
 
 
 def _usage_keys(usage):
-    """The keys of USAGE_KEYS taken apart once from a run's ``usage`` (``k``), each as jsonb: null for a key it does
-    not have, and for usage that is not a JSON object."""
     whole = case((func.jsonb_typeof(usage) == "object", usage))
     keys = func.jsonb_to_record(whole).table_valued(*(column(name, JSONB) for name in USAGE_KEYS))
     return keys.render_derived(name="k", with_types=True).lateral("k")
 
 
 def _usage_shape(k):
-    """The shape that reported the usage of ``k``: codex, claude or opencode, null for none the card knows."""
 
     def has(*names: str):
         return or_(*(func.jsonb_typeof(k.c[name]) == "number" for name in names))
@@ -57,10 +51,6 @@ def _usage_shape(k):
 
 
 def _usage_parts(k, shape) -> dict:
-    """A run's usage read as the usage card's readTokens reads it, from the keys of ``k`` by its ``shape``: the whole
-    input, the part of it read from the cache, the whole output and the reasoning part of it. Codex counts the cache
-    in its input and reasoning in its output, Claude Code counts thinking in its output, and opencode keeps the four
-    apart."""
 
     def by_shape(claude, codex, opencode):
         return case({"claude": claude, "codex": codex, "opencode": opencode}, value=shape, else_=0)
@@ -85,9 +75,6 @@ def _usage_parts(k, shape) -> dict:
 
 
 def _run_stats(project_id: int, plans: list[str], since: datetime, until: datetime):
-    """The runs of ``plans`` that ended in [since, until), by UTC day and over the whole span (the row whose
-    whole_span is true): how many in each end state, the percentiles of how long they ran and their tokens. Each run's
-    usage is taken apart once (``_usage_keys``), its shape read once (``s``) and its four numbers once (``u``)."""
     r = tables.runs
     k = _usage_keys(r.c.usage)
     s = select(_usage_shape(k).label("shape")).correlate(k).lateral("s")
@@ -141,8 +128,6 @@ def _seconds(value: float | None) -> float | None:
 
 
 def _figures(row) -> RunFigures:
-    """A row of ``_run_stats``, by column name: a sum over no run (null) is 0, a percentile kept to the
-    millisecond."""
     return RunFigures(
         **{state: row[state] for state in runs.TERMINAL_STATES},
         p50_seconds=_seconds(row["p50_seconds"]),
@@ -163,8 +148,6 @@ NO_RUN = _figures(
 
 
 async def daily_stats(engine, user: Principal, project: str, days: int, sink: str | None) -> RunStats:
-    """The runs of the plans the caller may read that ended on each of the last ``days`` days in UTC: how many in
-    each end state, how long they ran and the tokens they used."""
     async with engine.begin() as conn:
         access = await project_access(conn, user, project)
         plans = await visible_plans(conn, access, sink)

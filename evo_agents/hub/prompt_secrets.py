@@ -42,8 +42,6 @@ def _load(now: float) -> dict[str, float]:
 
 
 def held(*values: str | None) -> list[str]:
-    """``values`` followed by the unexpired values of the file: what a path that leaves this machine redacts. Never
-    raises: a file that cannot be read holds nothing."""
     try:
         return [*values, *_load(time.time())]  # type: ignore[list-item]
     except Exception:
@@ -51,8 +49,6 @@ def held(*values: str | None) -> list[str]:
 
 
 def found_in(prompt: str) -> list[str]:
-    """The values ``redact`` masks in ``prompt``: the part of the prompt that became ``***``, each line of one that
-    spans lines too."""
     from evo_agents.hub.log import MASK
     from evo_agents.hub.redact import redact
 
@@ -83,8 +79,6 @@ def found_in(prompt: str) -> list[str]:
 
 
 def remember(prompt: str, now: float | None = None) -> int:
-    """Hold what ``found_in`` finds in ``prompt`` for KEEP_DAYS days; the number of values held. Writes nothing when the
-    prompt has none."""
     now = time.time() if now is None else now
     values = found_in(prompt)
     if not values:

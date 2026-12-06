@@ -11,7 +11,6 @@ from evo_agents.hub.server.gateway.models.leases import TOKEN_PREFIX
 
 
 def run_token(key: str, lease_id: int) -> str:
-    """The token of the run whose key of the gateway is ``key``, leased as ``lease_id``."""
     mac = hmac.new(key.encode(), f"evo-gateway-run:{lease_id}".encode(), hashlib.sha256).digest()
     return TOKEN_PREFIX + base64.urlsafe_b64encode(mac).decode().rstrip("=")
 

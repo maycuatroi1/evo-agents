@@ -54,7 +54,6 @@ IDLE_LOCK = "evo-plan-idle:{project_id}"  # the text whose hash names the lock o
 
 
 def _told(r):
-    """Whether run ``r`` already sent its ``run_stuck`` notice."""
     n = tables.notifications
     return exists().where(n.c.notice_kind == runs.RUN_STUCK_NOTICE, n.c.run_id == r.c.id)
 
@@ -64,8 +63,6 @@ def _kinds(r):
 
 
 async def sweep(engine: AsyncEngine) -> dict[str, int]:
-    """One pass: tell of the stuck runs, cancel those queued CANCEL_DAYS that no worker can take, and tell of the idle
-    plans of the projects with ops off; how many of each."""
     found: Counter[str] = Counter()
     await _no_worker(engine, found)
     await _no_decision(engine, found)
@@ -139,8 +136,6 @@ async def _no_decision(engine: AsyncEngine, found: Counter) -> None:
 
 
 async def _tell(conn: AsyncConnection, pinned: int | None, run_id: int, reason: str, title: str, body: str) -> None:
-    """Send run ``run_id``'s dispatcher the notice ``run_stuck`` for ``reason``, and write ``run.stuck`` in its
-    project when that turns ops on."""
     r = tables.runs
     query = select(r.c.project_id, r.c.dispatched_by, r.c.kind, r.c.state, r.c.worker_id).where(r.c.id == run_id)
     run = (await conn.execute(query)).one()
@@ -186,8 +181,6 @@ async def _idle_plans(engine: AsyncEngine, found: Counter) -> None:
 
 
 async def _tell_idle(conn: AsyncConnection, project_id: int, config: ops_queue.OpsConfig, room: int) -> int:
-    """Send the writer of each idle plan of the project with a ready step the notice ``plan_idle``, once a revision,
-    at most ``room`` of them; how many."""
     p, n, pr = tables.plans, tables.notifications, tables.projects
     cutoff = func.now() - timedelta(hours=int(config.plan_idle_hours))
     project = await conn.scalar(select(pr.c.name).where(pr.c.id == project_id))

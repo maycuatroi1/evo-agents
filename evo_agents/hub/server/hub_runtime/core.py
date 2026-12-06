@@ -127,8 +127,6 @@ TASK = "task"  # the kind of a member's task run (runs.RUN_KINDS); any other run
 
 @dataclass(frozen=True)
 class Held:
-    """The run a turn holds, as it read it."""
-
     run_id: int
     project_id: int
     project: str
@@ -170,7 +168,6 @@ def _row_query(run_id: int):
 
 
 async def _hold(engine: AsyncEngine, run_id: int) -> Held | None:
-    """Take run ``run_id`` from queued to running for a turn; None when it is not a queued run of the hub runtime."""
     async with engine.begin() as conn:
         row = (await conn.execute(_row_query(run_id))).one_or_none()
         if row is None or row.state != "queued" or row.requested_runtime != runs.HUB_RUNTIME:
@@ -198,12 +195,7 @@ async def _hold(engine: AsyncEngine, run_id: int) -> Held | None:
     )
 
 
-# The daily cap of a system
-
-
 async def spent_today(conn, system_id: int) -> float:
-    """What the hub agents of system ``system_id`` spent today (UTC): run_spend of the runs of runtime hub queued
-    today that have an invoke_agent span in a trace of the system."""
     s, t, r, rs = tables.system_spans, tables.system_traces, tables.runs, tables.run_spend
     in_system = (
         select(s.c.run_id)
@@ -224,13 +216,10 @@ async def spent_today(conn, system_id: int) -> float:
 
 
 def daily_limit(spec: dict) -> float:
-    """``limits.daily_usd`` of a system's spec, the default of ``system_spec.LIMITS`` (no limit) when it sets none."""
     return float((spec.get("limits") or {}).get("daily_usd", system_spec.LIMITS["daily_usd"][0]))
 
 
 async def daily_problem(conn, run_id: int) -> str | None:
-    """Why run ``run_id``'s agent takes no turn today: its system's hub agents reached ``limits.daily_usd``. None while
-    they have not, or for a run in no system; the system's owner is told once a day."""
     found = await system_traces.of_run(conn, run_id)
     if found is None or found.system.id is None:
         return None
@@ -270,12 +259,7 @@ async def _tell_owner(conn, system, why: str) -> None:
     )
 
 
-# Ending a turn
-
-
 def _deadlocked(exc: BaseException | None) -> bool:
-    """Whether ``exc`` or an error it wraps (procrastinate's ConnectorException, SQLAlchemy's DBAPIError) is a deadlock
-    of Postgres, which aborts the transaction it chose and lets the other go on."""
     while exc is not None:
         if (
             getattr(exc, "sqlstate", None) == DEADLOCK
@@ -287,8 +271,6 @@ def _deadlocked(exc: BaseException | None) -> bool:
 
 
 async def _again(work):
-    """``work()``, one transaction, run again when Postgres aborted it in a deadlock: two turns that end at once queue
-    the same jobs (``jobs.soon``) in opposite orders, and the one it aborts would fail its run for nothing."""
     for attempt in range(1, DEADLOCK_TRIES + 1):
         try:
             return await work()
@@ -300,8 +282,6 @@ async def _again(work):
 
 
 async def _end(engine: AsyncEngine, run_id: int, reply: str | None, *, park: bool = False) -> str:
-    """Post ``reply`` as the agent's and end the turn of run ``run_id``: parked when ``park``, else done; a task run's
-    ``reply`` is its evidence, its output, and goes to no chat. The state."""
     return await _again(lambda: _ending(engine, run_id, reply, park))
 
 
@@ -334,8 +314,6 @@ async def _fail(engine: AsyncEngine, run_id: int, error: str) -> None:
 
 
 async def _no_turn(engine: AsyncEngine, held: Held, reply: str, why: str) -> str:
-    """End the run of ``held``, which takes no turn: a chat run's agent replies ``reply`` and the run ends done; a task
-    run, whose output would be no result, fails with ``why``. The state."""
     if held.kind != TASK:
         return await _end(engine, held.run_id, reply)
     await _fail(engine, held.run_id, f"the hub runtime took no turn: {why}")
@@ -351,24 +329,18 @@ async def _failing(engine: AsyncEngine, run_id: int, error: str) -> None:
 
 
 async def _open_waits(engine: AsyncEngine, run_id: int) -> bool:
-    """Whether run ``run_id`` waits for an answer: a wait decision of it still open."""
     d = tables.decisions
     query = select(d.c.id).where(d.c.run_id == run_id, d.c.state == "open", d.c.category == runs.WAIT_DECISION_CATEGORY)
     async with engine.connect() as conn:
         return (await conn.execute(query.limit(1))).first() is not None
 
 
-# The model
-
-
 async def _permissions(conn, held: Held, profile) -> dict | None:
-    """The permissions of the profile's version the run records, the profile's own without one."""
     rules = await version_rules(conn, held.profile_id, held.profile_version) if held.profile_version else None
     return (rules or {}).get("permissions") or profile.permissions
 
 
 async def _skills(engine: AsyncEngine, config, held: Held) -> tuple[hub_tools.AllowedSkill, ...]:
-    """The skills the turn of ``held`` lists, as its profile's skill axis allows (``hub_runtime.tools.allowed_skills``)."""
     async with engine.connect() as conn:
         profile = await by_id(conn, held.profile_id)
         assert profile is not None  # _hold holds a run of an agent alone
@@ -377,7 +349,6 @@ async def _skills(engine: AsyncEngine, config, held: Held) -> tuple[hub_tools.Al
 
 
 async def _connections(client: GatewayClient, engine: AsyncEngine, held: Held) -> tuple[list[str], str | None]:
-    """(the gateway connections of the provider accounts the run may use, why there are none)."""
     if held.prefix is None:
         return [], f"its model {held.model or '(none)'} is not one the hub's gateway serves (the profile's model axis)"
     async with engine.connect() as conn:
@@ -407,9 +378,6 @@ async def _connections(client: GatewayClient, engine: AsyncEngine, held: Held) -
 
 
 async def _prompt(engine: AsyncEngine, held: Held, listed: str = "") -> tuple[list[dict], list[str]]:
-    """(the first messages of the turn: the profile's instructions, ON_HUB and the skills ``listed``, then the worker's
-    prompt and the inbox's; the texts in them new to the provider: the body of the message that woke the run, and the
-    inbox's)."""
     if held.kind == TASK:
         return await _task_prompt(engine, held, listed)
     cm = tables.chat_messages
@@ -427,8 +395,6 @@ async def _prompt(engine: AsyncEngine, held: Held, listed: str = "") -> tuple[li
 
 
 async def _task_prompt(engine: AsyncEngine, held: Held, listed: str = "") -> tuple[list[dict], list[str]]:
-    """(the first messages of a task run's turn: the profile's instructions, ON_HUB_TASK and the skills ``listed``, then
-    the member's task with its input and assets; that task, all of it new to the provider)."""
     r, u, m = tables.runs, tables.users, tables.member_tasks
     async with engine.begin() as conn:
         profile = await by_id(conn, held.profile_id)
@@ -453,7 +419,6 @@ async def _task_prompt(engine: AsyncEngine, held: Held, listed: str = "") -> tup
 
 
 async def _take_inbox(conn, run_id: int) -> list[str]:
-    """The messages of run ``run_id``'s inbox nobody handed to its agent yet, oldest first, marked handed."""
     i = tables.run_inbox
     query = select(i.c.id, i.c.body).where(i.c.run_id == run_id, i.c.delivered_at.is_(None)).order_by(i.c.id)
     rows = (await conn.execute(query.with_for_update())).all()
@@ -463,7 +428,6 @@ async def _take_inbox(conn, run_id: int) -> list[str]:
 
 
 async def _answer(client: GatewayClient, key: str, body: dict, seconds: float) -> dict:
-    """The model's answer to ``body`` through the gateway, within ``seconds``."""
     content = json.dumps(body).encode()
     headers = {"content-type": "application/json"}
     response = await client.relay("POST", "/v1/chat/completions", key, headers, content)
@@ -487,8 +451,6 @@ class _Loop:
 async def _rounds(
     client, key: str, held: Held, turn: hub_tools.Turn, messages: list[dict], fresh: list[str] | None = None
 ) -> _Loop:
-    """The model's rounds of the turn, each tool call answered, until it answers without one or the bounds stop it;
-    ``fresh``, the texts of ``messages`` new to the provider (``_prompt``)."""
     found = _Loop({"input": 0, "output": 0})
     deadline = time.monotonic() + TURN_SECONDS
     while found.rounds < MAX_ROUNDS and time.monotonic() < deadline:
@@ -535,8 +497,6 @@ async def _rounds(
 
 
 async def _sent_back(engine: AsyncEngine, run_id: int, reply: str) -> str | None:
-    """Why the final answer ``reply`` of chat run ``run_id`` goes back to the model once, long or dense with bare ids
-    (``length.sent_back``), with the run's row locked; None when it posts."""
     async with engine.begin() as conn:
         r = tables.runs
         await conn.execute(select(r.c.id).where(r.c.id == run_id).with_for_update())
@@ -544,13 +504,10 @@ async def _sent_back(engine: AsyncEngine, run_id: int, reply: str) -> str | None
 
 
 async def _log(turn: hub_tools.Turn, held: Held, events: list[tuple[str, dict]]) -> None:
-    """Write ``events`` to the run's log as the round goes (``hub_runtime.events``)."""
     await hub_run_events.write(turn.engine, turn.sealer, held.run_id, held.profile_id, events)
 
 
 async def _between(engine: AsyncEngine, run_id: int, messages: list[dict], reply: str | None) -> bool:
-    """Add what reached the inbox meanwhile to ``messages`` (after the answer ``reply`` when one ended the round);
-    whether something did, so the model answers it in another round."""
     async with engine.begin() as conn:
         inbox = await _take_inbox(conn, run_id)
     if not inbox:
@@ -562,7 +519,6 @@ async def _between(engine: AsyncEngine, run_id: int, messages: list[dict], reply
 
 
 async def _spent(engine: AsyncEngine, client: GatewayClient, held: Held, key_id: str, found: _Loop) -> float:
-    """Record what the turn spent: the key's cost, the turn's tokens; the cost in USD."""
     try:
         counted = await client.key_usage(key_id)
         cost, requests = counted.cost_usd, counted.requests
@@ -592,7 +548,6 @@ async def _spent(engine: AsyncEngine, client: GatewayClient, held: Held, key_id:
 
 
 async def _converse(engine, config, blobs, sealer, held: Held, client: GatewayClient) -> dict:
-    """The turn of ``held`` through ``client``: its state and figures."""
     reach, why = await _connections(client, engine, held)
     if not reach:
         return {"state": await _no_turn(engine, held, f"I cannot answer on the hub: {why}.", why or "")}
@@ -625,7 +580,6 @@ async def _converse(engine, config, blobs, sealer, held: Held, client: GatewayCl
 
 
 async def take_turn(engine: AsyncEngine, config, blobs, sealer, run_id: int, *, transport=None) -> dict:
-    """One turn of chat or task run ``run_id`` of the hub runtime (see the module); what it did."""
     held = await _hold(engine, run_id)
     if held is None:
         return {"run_id": run_id, "state": None}

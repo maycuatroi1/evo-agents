@@ -38,7 +38,6 @@ from evo_agents.hub.server.security import Principal
 
 
 async def readable_projects(conn: AsyncConnection, user: Principal, projects: set[str]) -> set[str]:
-    """The projects of ``projects`` whose chat runs ``user`` may read: those of no plan (``readable_run``)."""
     found = set()
     for name in sorted(projects):
         try:
@@ -51,7 +50,6 @@ async def readable_projects(conn: AsyncConnection, user: Principal, projects: se
 
 
 def _since(run, step_note: dict | None, moved_at: datetime | None) -> datetime:
-    """When the step of ``run`` began: the note that started it, else the run's last move."""
     if step_note is not None:
         return step_note["at"]
     by_state = {"queued": run.queued_at, "leased": run.leased_at}.get(run.state, run.started_at)
@@ -59,8 +57,6 @@ def _since(run, step_note: dict | None, moved_at: datetime | None) -> datetime:
 
 
 async def chat_progress(conn: AsyncConnection, user: Principal, chat_id: int) -> list[ChatProgress]:
-    """The progress of every message of chat ``chat_id`` whose run is on its way, as ``user`` may read it (see the
-    module's docstring), by message then run."""
     found = await store.on_their_way(conn, chat_id)
     if not found:
         return []
@@ -107,7 +103,6 @@ async def chat_progress(conn: AsyncConnection, user: Principal, chat_id: int) ->
 
 
 def by_message(progress: list[ChatProgress]) -> dict[int, list[ChatProgress]]:
-    """``progress`` (``chats.service.progress``) by message id, each message's in run order."""
     grouped: dict[int, list[ChatProgress]] = defaultdict(list)
     for item in progress:
         grouped[item.message_id].append(item)

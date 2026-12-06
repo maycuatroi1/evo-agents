@@ -42,9 +42,6 @@ UTC_ZONE = "UTC"
 
 @dataclass(frozen=True)
 class Schedule:
-    """When a project's canvases get their weekly baseline: a weekday (0 for Monday), a time of day, a time zone, and
-    where the zone came from (config, charter or utc)."""
-
     weekday: int
     at: time
     zone: str
@@ -53,14 +50,11 @@ class Schedule:
 
 @dataclass(frozen=True)
 class Due:
-    """This week's baseline, its time come: the ISO week, and when it was due (in UTC)."""
-
     week: str
     due_at: datetime
 
 
 async def configured(conn: AsyncConnection, project_id: int) -> dict:
-    """The config's ``baseline`` in project ``project_id``, as its layers set it; {} when canvas is not enabled."""
     found = await baselines.config_value(conn, project_id, "baseline")
     return dict(found) if isinstance(found, dict) else {}
 
@@ -77,7 +71,6 @@ async def _charter_zone(conn: AsyncConnection, project_id: int):
 
 
 async def schedule_of(conn: AsyncConnection, project_id: int) -> Schedule:
-    """The schedule of the weekly baselines of project ``project_id``."""
     found = {**BASELINE_DEFAULT, **(await configured(conn, project_id))}
     hours, minutes = (int(part) for part in str(found["time"]).split(":"))
     weekday = WEEKDAYS.index(found["weekday"]) if found["weekday"] in WEEKDAYS else WEEKDAYS.index("friday")
@@ -90,8 +83,6 @@ async def schedule_of(conn: AsyncConnection, project_id: int) -> Schedule:
 
 
 def week_of(local_now: datetime, schedule: Schedule) -> tuple[str, datetime] | None:
-    """(the ISO week, the local moment it was due) of this week's baseline once ``local_now`` (a time in the
-    schedule's zone, without one) reached it; None before."""
     monday = local_now.date() - timedelta(days=local_now.weekday())
     day = monday + timedelta(days=schedule.weekday)
     moment = datetime.combine(day, schedule.at)
@@ -102,7 +93,6 @@ def week_of(local_now: datetime, schedule: Schedule) -> tuple[str, datetime] | N
 
 
 async def due(conn: AsyncConnection, schedule: Schedule) -> Due | None:
-    """This week's baseline in ``schedule`` when its time has come, by Postgres's clock; None before."""
     found = week_of(await rows.local_now(conn, schedule.zone), schedule)
     if found is None:
         return None
@@ -115,7 +105,6 @@ async def _has_week(conn: AsyncConnection, canvas: CanvasRow, week: str) -> bool
 
 
 async def propose_week(conn: AsyncConnection, project_id: int, canvas: CanvasRow, when: Due, zone: str) -> Counter:
-    """Propose this week's baseline of ``canvas``, which the caller locked, unless it has one; what it did."""
     done = Counter()
     if await _has_week(conn, canvas, when.week):
         return done
@@ -131,7 +120,6 @@ async def propose_week(conn: AsyncConnection, project_id: int, canvas: CanvasRow
 
 
 async def run_project(engine: AsyncEngine, project: str) -> dict:
-    """One pass of the job over the canvases of ``project``; what it did, counted."""
     async with UnitOfWork(engine) as conn:
         project_id = await people.project_id_of(conn, project)
         if project_id is None:
@@ -157,7 +145,6 @@ async def run_project(engine: AsyncEngine, project: str) -> dict:
 
 
 async def run(params: dict, context: CoreContext) -> dict:
-    """The job ``baseline``: one pass over each project ``params`` names (``projects``)."""
     return {
         "projects": {project: await run_project(context.engine, project) for project in params.get("projects") or []}
     }

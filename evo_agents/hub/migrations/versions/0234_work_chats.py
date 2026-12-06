@@ -38,8 +38,6 @@ COLUMNS = (
 
 
 def _kinds(kinds) -> None:
-    """chats_kind_check and chats_direct_check for ``kinds``: a group or a work chat names neither person nor agent, a
-    direct chat both, a settle chat its agent alone."""
     op.drop_constraint("chats_direct_check", "chats", type_="check")
     op.drop_constraint("chats_kind_check", "chats", type_="check")
     op.create_check_constraint("chats_kind_check", "chats", col("kind").in_(kinds))

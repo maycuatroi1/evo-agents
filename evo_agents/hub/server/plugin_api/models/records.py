@@ -22,8 +22,6 @@ AUDIENCES = (WRITER, EVERYONE)
 
 
 class RecordError(Exception):
-    """A call the records refuse; ``status`` is the HTTP status the hub answers with."""
-
     def __init__(self, status: int, message: str):
         super().__init__(message)
         self.status = status
@@ -31,8 +29,6 @@ class RecordError(Exception):
 
 @dataclass(frozen=True)
 class Reach:
-    """What one call of plugin ``plugin_id`` may reach of the records of project ``project_id``."""
-
     project_id: int
     plugin_id: int
     rules: ProjectRules
@@ -42,7 +38,6 @@ class Reach:
     people: frozenset[int] = field(default_factory=frozenset)  # who the read must be cleared for (the chat run's two)
 
     def sees_level(self, level: str) -> bool:
-        """Whether a record at ``level`` is within this call's reach: the read rule of the project's ladder."""
         label = {"level": level, "projects": [self.rules.name]}
         if self.sink is None:
             return self.rules.visible_by_grant(label, self.max_level)
@@ -52,7 +47,6 @@ class Reach:
         return [level for level in self.rules.levels if self.sees_level(level)]
 
     def sees(self, row) -> bool:
-        """Whether this call sees a stored row: its level, and for a call for a person the audience it names."""
         if not self.sees_level(row.level):
             return False
         return self.user_id is None or self._audience(row.audience_user_id)

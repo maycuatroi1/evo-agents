@@ -14,14 +14,12 @@ from evo_agents.hub.tables import core as tables
 
 
 async def open_count(conn: AsyncConnection, canvas_id: int) -> int:
-    """How many proposals of canvas ``canvas_id`` are open."""
     p = tables.canvas.proposals
     query = select(func.count()).select_from(p).where(p.c.canvas_id == canvas_id, p.c.status == "open")
     return int(await conn.scalar(query) or 0)
 
 
 async def add(conn: AsyncConnection, values: dict) -> int:
-    """Keep a proposal of the columns ``values``; its id."""
     p = tables.canvas.proposals
     return int(await conn.scalar(insert(p).values(**values).returning(p.c.id)) or 0)
 
@@ -84,7 +82,6 @@ def _row(found) -> ProposalRow:
 
 
 async def proposals_of(conn: AsyncConnection, canvas_id: int, statuses: tuple[str, ...] = ()) -> list[ProposalRow]:
-    """The proposals of canvas ``canvas_id`` of ``statuses`` (every status when none), newest first."""
     p = tables.canvas.proposals
     query = _query(canvas_id).order_by(p.c.id.desc())
     if statuses:
@@ -95,7 +92,6 @@ async def proposals_of(conn: AsyncConnection, canvas_id: int, statuses: tuple[st
 async def proposal_of(
     conn: AsyncConnection, canvas_id: int, proposal_id: int, *, lock: bool = False
 ) -> ProposalRow | None:
-    """Proposal ``proposal_id`` of canvas ``canvas_id``; None when it has none. ``lock`` takes its row lock."""
     p = tables.canvas.proposals
     if lock:
         await conn.execute(select(p.c.id).where(p.c.id == proposal_id, p.c.canvas_id == canvas_id).with_for_update())
@@ -104,28 +100,24 @@ async def proposal_of(
 
 
 async def decided(conn: AsyncConnection, proposal_id: int, user_id: int | None, **values) -> None:
-    """Mark proposal ``proposal_id`` decided by ``user_id`` now, with ``values`` (its status, and what it wrote)."""
     p = tables.canvas.proposals
     marks = {"decided_by": user_id, "decided_at": func.now()}
     await conn.execute(update(p).where(p.c.id == proposal_id).values(**marks, **values))
 
 
 async def statuses(conn: AsyncConnection, canvas_id: int, proposal_ids: list[int]) -> dict[int, str]:
-    """The status of each proposal of ``proposal_ids`` canvas ``canvas_id`` has, each row locked, by id."""
     p = tables.canvas.proposals
     query = select(p.c.id, p.c.status).where(p.c.canvas_id == canvas_id, p.c.id.in_(proposal_ids)).order_by(p.c.id)
     return {row.id: row.status for row in await conn.execute(query.with_for_update())}
 
 
 async def reject_open(conn: AsyncConnection, proposal_id: int, user_id: int | None, reason: str | None) -> None:
-    """Mark proposal ``proposal_id`` rejected by ``user_id`` now, with ``reason``, while it is still open."""
     p = tables.canvas.proposals
     marks = {"decided_by": user_id, "decided_at": func.now(), "decided_reason": reason}
     await conn.execute(update(p).where(p.c.id == proposal_id, p.c.status == "open").values(status="rejected", **marks))
 
 
 async def reject_all(conn: AsyncConnection, proposal_ids: list[int], user_id: int | None, reason: str) -> None:
-    """Mark proposals ``proposal_ids`` rejected by ``user_id`` now, with ``reason``."""
     p = tables.canvas.proposals
     marks = {"decided_by": user_id, "decided_at": func.now(), "decided_reason": reason}
     await conn.execute(update(p).where(p.c.id.in_(proposal_ids)).values(status="rejected", **marks))

@@ -71,11 +71,7 @@ def _plural(number: int, word: str) -> str:
     return f"{number} {word}" + ("" if number == 1 else "s")
 
 
-# The Loop's part of a brief
-
-
 async def _counted(conn: AsyncConnection, project_id: int, kind: str, since: datetime, until: datetime) -> dict:
-    """Ledger rows of ``kind`` of the project's work items between ``since`` and ``until``, by kind of work item."""
     e, i = tables.loop_item_events, tables.loop_items
     query = (
         select(i.c.kind, func.count())
@@ -87,7 +83,6 @@ async def _counted(conn: AsyncConnection, project_id: int, kind: str, since: dat
 
 
 async def facts(conn: AsyncConnection, project_id: int, until: datetime) -> dict | None:
-    """The Loop's part of a brief at ``until``; None when the project's Loop is off."""
     s, i = tables.loop_states, tables.loop_items
     state = (await conn.execute(select(s.c.enabled, s.c.breaker).where(s.c.project_id == project_id))).first()
     if state is None or not state.enabled:
@@ -105,12 +100,10 @@ async def facts(conn: AsyncConnection, project_id: int, until: datetime) -> dict
 
 
 def totals(found: dict) -> tuple[int, int, int]:
-    """(runs handed out, work items done, work items waiting for a person) of ``facts``."""
     return tuple(sum(found[key].values()) for key in ("handed_out", "done", "waiting"))
 
 
 def blocks(project: str, found: dict | None) -> list[str]:
-    """The Loop's part of a brief in markdown, a paragraph and its list; none when the Loop is off."""
     if found is None:
         return []
     handed, done, waiting = totals(found)
@@ -131,11 +124,7 @@ def blocks(project: str, found: dict | None) -> list[str]:
     return [head, *(["\n".join(lines)] if lines else []), f"Decide on the decision board: {board_path(project)}."]
 
 
-# The notices of the Loop's clock
-
-
 async def _holders(conn: AsyncConnection, project_id: int, user_ids, *, admins: bool = False) -> list[int]:
-    """Those of ``user_ids`` who hold a grant on the project, with its admins when ``admins``; by id."""
     g = tables.grants
     wanted = g.c.user_id.in_(sorted(set(user_ids)))
     query = select(g.c.user_id).where(
@@ -145,7 +134,6 @@ async def _holders(conn: AsyncConnection, project_id: int, user_ids, *, admins: 
 
 
 async def _told(conn: AsyncConnection, project_id: int, kind: str, key: str, value: str) -> set[int]:
-    """The members the hub sent the notice ``kind`` of the project whose details' ``key`` is ``value``."""
     n = tables.notifications
     query = select(n.c.user_id).where(
         n.c.project_id == project_id, n.c.notice_kind == kind, n.c.details[key].astext == value
@@ -179,7 +167,6 @@ async def _goal_lines(conn: AsyncConnection, project_id: int, active: list, now:
 
 
 async def _goal_review(conn: AsyncConnection, project_id: int, project: str, local_now: datetime, now) -> int:
-    """The month's goal_review (see the module); how many members it told."""
     if local_now.day > REVIEW_DAYS:
         return 0
     active = await _active_goals(conn, project_id)
@@ -220,8 +207,6 @@ async def _goal_review(conn: AsyncConnection, project_id: int, project: str, loc
 
 
 async def curator_briefs(conn: AsyncConnection, project_id: int) -> bool:
-    """Whether the project's Curator sends a morning brief, which then carries the Loop's part: a night_shift
-    schedule, a charter, and the feature curator on (``curator.repository.shift.due_schedules``)."""
     s, c = tables.schedules, tables.charters
     charter = exists(select(c.c.project_id).where(c.c.project_id == project_id))
     query = select(s.c.id).where(
@@ -234,7 +219,6 @@ async def curator_briefs(conn: AsyncConnection, project_id: int) -> bool:
 
 
 async def _loop_brief(conn: AsyncConnection, project_id: int, project: str, local_now: datetime, now) -> int:
-    """The day's loop_brief (see the module); how many members it told."""
     if not curator.brief_due(local_now, BRIEF_AT) or await curator_briefs(conn, project_id):
         return 0
     day = local_now.date().isoformat()
@@ -263,7 +247,6 @@ async def _loop_brief(conn: AsyncConnection, project_id: int, project: str, loca
 
 
 async def _srs_adopt(conn: AsyncConnection, project_id: int, project: str) -> int:
-    """The srs_adopt notices (see the module); how many members they told."""
     sent = 0
     for held in await adopt.waiting(conn, project_id):
         key = f"{held.goal}/{held.plan}"
@@ -296,8 +279,6 @@ async def _srs_adopt(conn: AsyncConnection, project_id: int, project: str) -> in
 
 
 async def _project(conn: AsyncConnection, project_id: int, project: str, now: datetime | None) -> Counter:
-    """The notices of one project whose Loop is on, in the caller's transaction, at ``now`` (the database's when
-    None)."""
     s = tables.loop_states
     held = select(s.c.enabled).where(s.c.project_id == project_id).with_for_update()
     if not await conn.scalar(held):
@@ -313,8 +294,6 @@ async def _project(conn: AsyncConnection, project_id: int, project: str, now: da
 
 
 async def send(engine: AsyncEngine, *, now: datetime | None = None) -> dict:
-    """One pass of ``hub.loop_notices`` over every project whose Loop is on, each in a transaction of its own, at
-    ``now`` (the database's now when None): how many members got each notice, and the projects that failed."""
     s, p = tables.loop_states, tables.projects
     async with engine.begin() as conn:
         query = select(s.c.project_id, p.c.name).join_from(s, p, p.c.id == s.c.project_id).where(s.c.enabled)

@@ -12,9 +12,6 @@ from evo_agents.kg.sessions import READ_META
 
 
 class _Answer(Session):
-    """A reading through the envelope of ``kg serve``, as the tool ``name`` (``Answered``): over CAP_CHARS it is cut,
-    and the rest waits for kg_more, which gives it while the reader's audience holds ``held``."""
-
     def __init__(self, sink: str, name: str, text: str, data: dict, held: frozenset[str]):
         super().__init__(None, sink)
         self.answered, self.held = (text, data), held
@@ -22,9 +19,6 @@ class _Answer(Session):
 
 
 async def answer(state, user: Principal, sink: str, owner: tuple, name: str, arguments: dict) -> dict:
-    """The result of tool ``name`` of ``mcp_tools.CHAT_TOOLS``, its ``arguments`` checked against its schema, for
-    ``user`` in a session through ``sink``; the kg_more handles of a cut one are ``owner``'s. HTTPException 404 with
-    NOT_THERE when the message may not be read."""
     async with state.engine.begin() as conn:
         readers = await readers_of(conn, user)
         reading, kept = await read(conn, readers, arguments["id"], name == "chat_thread", sink)

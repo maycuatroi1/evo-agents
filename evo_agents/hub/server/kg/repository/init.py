@@ -25,13 +25,11 @@ async def set_run(conn: AsyncConnection, run_id: int, **values) -> None:
 
 
 def context():
-    """The runs with their project's name."""
     t, p = tables.kg_init_runs, tables.projects
     return select(t, p.c.name.label("project")).join_from(t, p, p.c.id == t.c.project_id)
 
 
 async def active_contexts(conn: AsyncConnection) -> Sequence[Any]:
-    """The runs in flight with their project's name, oldest first."""
     t = tables.kg_init_runs
     return (await conn.execute(context().where(t.c.state.in_(INIT_ACTIVE)).order_by(t.c.id))).all()
 
@@ -48,7 +46,6 @@ async def latest_build(conn: AsyncConnection, project_id: int):
 
 
 async def asker_of(conn: AsyncConnection, ctx) -> tuple[int, str] | None:
-    """(id, login) of the user the review run is dispatched by: who asked, else the first admin of the project."""
     u, g = tables.users, tables.grants
     if ctx.requested_by is not None:
         row = (await conn.execute(select(u.c.id, u.c.login).where(u.c.id == ctx.requested_by))).first()
@@ -66,7 +63,6 @@ async def asker_of(conn: AsyncConnection, ctx) -> tuple[int, str] | None:
 
 
 async def last_optimize(conn: AsyncConnection, project_id: int):
-    """The newest KG optimize run that ended done or reverted: id, state, body, asked_weight; None without one."""
     o = tables.kg_optimize_runs
     query = (
         select(o.c.id, o.c.state, o.c.body, o.c.asked_weight)
@@ -78,7 +74,6 @@ async def last_optimize(conn: AsyncConnection, project_id: int):
 
 
 async def charter_body(conn: AsyncConnection, project_id: int) -> dict | None:
-    """The body of the project's newest charter revision, None without one."""
     c = tables.charters
     query = select(c.c.body).where(c.c.project_id == project_id).order_by(c.c.revision.desc()).limit(1)
     return (await conn.execute(query)).scalar_one_or_none()
@@ -90,7 +85,6 @@ async def run_state(conn: AsyncConnection, run_id: int) -> str | None:
 
 
 async def run_for_update(conn: AsyncConnection, project_id: int, run_id: int):
-    """Run ``run_id`` of the project, locked for the transaction; None when the project has no such run."""
     t = tables.kg_init_runs
     query = select(t).where(t.c.id == run_id, t.c.project_id == project_id).with_for_update()
     return (await conn.execute(query)).first()
@@ -107,7 +101,6 @@ async def project_names(conn: AsyncConnection) -> list[str]:
 
 
 async def runs_of(conn: AsyncConnection, project_id: int, limit: int) -> Sequence[Any]:
-    """The project's newest ``limit`` runs, newest first."""
     t = tables.kg_init_runs
     query = select(t).where(t.c.project_id == project_id).order_by(t.c.id.desc()).limit(limit)
     return (await conn.execute(query)).all()

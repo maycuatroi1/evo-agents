@@ -24,8 +24,6 @@ def _refusal(attachment_id: int, row, user_id: int, run_id, chat_id) -> str | No
 
 
 async def take(conn: AsyncConnection, ids: list[int], user_id: int, *, run_id=None, chat_id=None) -> list[Attachment]:
-    """The uploads ``ids`` names, in its order, their rows locked, when each is an upload of ``user_id`` for run
-    ``run_id`` or chat ``chat_id`` that no message holds yet; 422 naming the first that is not."""
     if not ids:
         return []
     if len(set(ids)) != len(ids):
@@ -39,15 +37,12 @@ async def take(conn: AsyncConnection, ids: list[int], user_id: int, *, run_id=No
 
 
 async def hold_in_inbox(conn: AsyncConnection, inbox_id: int, files: list[Attachment]) -> None:
-    """Have run_inbox row ``inbox_id`` hold ``files``, which ``take`` checked, and hand them out with its message."""
     await repository.hold_in_inbox(conn, inbox_id, files)
 
 
 async def hold_in_chat(conn: AsyncConnection, message_id: int, files: list[Attachment]) -> None:
-    """Have chat message ``message_id`` hold ``files``, which ``take`` checked."""
     await repository.hold_in_chat(conn, message_id, files)
 
 
 async def of_inbox(conn: AsyncConnection, inbox_ids) -> dict[int, list[Attachment]]:
-    """The files of each run_inbox row of ``inbox_ids`` that has any, in the order they were uploaded."""
     return await repository.of_inbox(conn, inbox_ids)

@@ -39,8 +39,6 @@ OPTIMIZE_RUNS = ("active", "runs")
 
 
 class KgOptimize(KgResource):
-    """The KG optimize runs of a project: GET and POST /v1/kg/{p}/optimize."""
-
     collection = "optimize"
 
     def runs(self, limit: int) -> dict:

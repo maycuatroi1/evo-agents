@@ -46,20 +46,13 @@ log = logging.getLogger(__name__)
 
 
 async def tier0(conn: AsyncConnection, project_id: int) -> dict[str, int]:
-    """Run the rules of tier 0 for project ``project_id`` in the caller's transaction, nothing while its ops is off:
-    how many runs it handed again, items it settled for an Orchestrator, and notices it marked read."""
     if not (await ops_queue.ops_config(conn, project_id)).enabled:
         return {}
     redelivered, taken = await redeliver(conn, project_id)
     return {"redelivered": redelivered, "orchestrated": taken, "read": await store.mark_read(conn, project_id)}
 
 
-# Redelivery
-
-
 async def redeliver(conn: AsyncConnection, project_id: int) -> tuple[int, int]:
-    """Hand again each run of a pending item of the project's open batches that failed of a cause of ``CAUSES``, as
-    the module's docstring says; (how many it handed, how many an Orchestrator took)."""
     handed = taken = 0
     for failed in await store.failed_items(conn, project_id):
         if await handed_before(conn, failed.run_id):
@@ -80,7 +73,6 @@ async def redeliver(conn: AsyncConnection, project_id: int) -> tuple[int, int]:
 
 
 async def handed_before(conn: AsyncConnection, run_id: int) -> bool:
-    """Whether the hub handed again run ``run_id``, or a run it goes on from (``earlier``, back MAX_CHAIN runs)."""
     seen, todo = set(), {run_id}
     while todo and len(seen) < MAX_CHAIN:
         current = todo.pop()
@@ -90,8 +82,6 @@ async def handed_before(conn: AsyncConnection, run_id: int) -> bool:
 
 
 async def orchestrated(conn: AsyncConnection, run_id: int) -> str | None:
-    """``taken`` when an Orchestrator answered the thread of rule failed of run ``run_id`` (an outcome, or its run
-    ended done), ``wait`` while its run goes on; None when no thread holds the run, or its run ended otherwise."""
     rows = await store.failed_threads(conn, run_id)
     if any(row.outcome is not None or row.state == "done" for row in rows):
         return "taken"
@@ -101,9 +91,6 @@ async def orchestrated(conn: AsyncConnection, run_id: int) -> str | None:
 
 
 async def healthy_worker(conn: AsyncConnection, project_id: int, failed: Failed) -> int | None:
-    """The worker the work of ``failed`` goes to again: its own when a heartbeat after the failure says it is healthy
-    (``healthy``), else another online one that is, of the same member and pool, serving the project; None when
-    none is."""
     leased = await ops_queue.run_leased(conn, failed.run_id, failed.runtime)
     rows = await store.worker_rows(conn, project_id, failed)
     fit = [row.id for row in rows if healthy(row.health, failed.runtime, leased=leased)]
@@ -113,8 +100,6 @@ async def healthy_worker(conn: AsyncConnection, project_id: int, failed: Failed)
 
 
 async def hand_again(conn: AsyncConnection, failed: Failed, worker_id: int | None) -> int | None:
-    """Hand the work of ``failed`` again, to ``worker_id`` (any worker that fits, for None) for a new session, in a
-    savepoint undone when it hands none; the run that took it, or None."""
     savepoint = await conn.begin_nested()
     try:
         if failed.kind == "chat":
@@ -138,8 +123,6 @@ async def hand_again(conn: AsyncConnection, failed: Failed, worker_id: int | Non
 
 
 async def chat_again(conn: AsyncConnection, failed: Failed, worker_id: int | None) -> int | None:
-    """Say the mention of chat run ``failed`` again, as the hub, in its thread, for the person at the origin of its
-    work, and hand it to its agent on ``worker_id``; the run it reached, or None when it reached none."""
     found = await chat_run(conn, failed.run_id)
     profile = None if found is None else await by_id(conn, found.profile_id)
     if found is None or profile is None or profile.deleted_at is not None:

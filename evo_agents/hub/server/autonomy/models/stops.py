@@ -18,7 +18,6 @@ SLUG_PATTERN = org.SLUG_PATTERN
 
 
 def scope_name(scope: str, login: str | None, slug: str | None) -> str:
-    """What a stop covers, as the hub names it: ``login:<login>``, ``unit:<slug>`` or ``all``."""
     if scope == LOGIN:
         return f"login:{login}"
     return f"unit:{slug}" if scope == UNIT else ALL

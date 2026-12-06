@@ -48,8 +48,6 @@ MAX_IMAGE_BYTES = 10 * MiB
 
 @dataclass(frozen=True)
 class DocsTables:
-    """The tables of the feature docs, by what each holds."""
-
     documents: Table
     versions: Table
     images: Table
@@ -138,5 +136,4 @@ def _version_images(metadata: MetaData) -> Table:
 
 
 def docs_tables(metadata: MetaData) -> DocsTables:
-    """The tables of the feature docs, added to ``metadata``."""
     return DocsTables(_documents(metadata), _versions(metadata), _images(metadata), _version_images(metadata))

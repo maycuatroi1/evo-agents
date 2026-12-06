@@ -42,15 +42,11 @@ from evo_agents.hub.tasks import status as task_status
 async def announce(
     conn: AsyncConnection, writer: Writer, task_id: int, old: str | None, new: str, cause: str = task_status.CREATE
 ) -> None:
-    """Emit ``tasks.status`` of task ``task_id``, whose status ``writer``'s member set (``old`` None) or changed."""
     settings = writer.settings
     change = task_status.StatusChange(
         task_id, old, new, settings.group(old), settings.group(new), cause, settings.prefix, writer.user_id
     )
     await task_status.emit(conn, writer.access.project_id, change)
-
-
-# Checks
 
 
 def _status(settings: Settings, key: str | None) -> str:
@@ -86,7 +82,6 @@ async def _sprint_id(conn: AsyncConnection, writer: Writer, name: str | None) ->
 
 
 async def _parent_id(conn: AsyncConnection, writer: Writer, ref: str | None, task_id: int | None) -> int | None:
-    """The id of the task ``ref`` names, which the member sees, when it is not ``task_id`` nor below it."""
     if ref is None:
         return None
     row = await task_rows.task_label(conn, writer.access.project_id, number_of(ref))
@@ -104,7 +99,6 @@ async def _parent_id(conn: AsyncConnection, writer: Writer, ref: str | None, tas
 
 
 def _slots(assignees: list[str] | None, roles: dict[str, list[str]]) -> dict[str, list[str]]:
-    """role -> its logins, for each slot given, without repeats in the order given."""
     given = {} if assignees is None else {"assignee": assignees}
     for role, logins in roles.items():
         if role not in SLOTS:
@@ -125,9 +119,6 @@ async def _targets(conn: AsyncConnection, writer: Writer, given: LinksIn) -> lis
     return list(dict.fromkeys(found))
 
 
-# Writing
-
-
 async def _set_people(
     conn: AsyncConnection,
     writer: Writer,
@@ -136,8 +127,6 @@ async def _set_people(
     held: People,
     told: notices.Assigned,
 ) -> None:
-    """Put ``slots`` on task ``task_id``, whose people were ``held``, and note in ``told`` who got a slot they did not
-    hold."""
     ids = await members(conn, writer.access, {login for logins in slots.values() for login in logins})
     for role, logins in slots.items():
         before = held.assignees if role == "assignee" else held.roles[role]
@@ -176,9 +165,6 @@ async def create(
     cause: str | None = task_status.CREATE,
     batch: notices.Batch | None = None,
 ) -> int:
-    """Keep a new task, linked to ``targets`` when given (found already), else to what ``task.links`` names, and emit
-    its status with ``cause`` (None: the caller emits it once it has set what is left, as an import sets parents); its
-    number. Its people are told at once, or with ``batch`` when given, which the caller tells once it is done."""
     settings, access = writer.settings, writer.access
     values = {
         "project_id": access.project_id,
@@ -216,8 +202,6 @@ FIELDS = ("title", "description_md", "outcome_md", "type", "status", "priority",
 
 
 async def _relation(conn: AsyncConnection, writer: Writer, row: TaskRow, name: str, value: str | None):
-    """(old, new, column value) of the sprint or the parent of task ``row`` set to ``value``, old and new as its
-    history shows them; None when it stays."""
     if name == "sprint":
         return None if row.sprint == value else (row.sprint, value, await _sprint_id(conn, writer, value))
     number = number_of(value) if value is not None else None
@@ -229,7 +213,6 @@ async def _relation(conn: AsyncConnection, writer: Writer, row: TaskRow, name: s
 
 
 async def _changed_values(conn: AsyncConnection, writer: Writer, row: TaskRow, values: dict) -> dict:
-    """The columns ``values`` changes on task ``row``, each checked; column -> (old, new, column value)."""
     unknown = sorted(set(values) - set(FIELDS))
     if unknown:
         raise TasksError(422, f"a task has no field {', '.join(unknown)}")
@@ -252,7 +235,6 @@ async def _changed_values(conn: AsyncConnection, writer: Writer, row: TaskRow, v
 
 
 async def edit(conn: AsyncConnection, writer: Writer, row: TaskRow, changes: TaskChanges) -> None:
-    """Apply ``changes`` to task ``row``, whose row lock the caller holds."""
     found = await _changed_values(conn, writer, row, changes.values)
     targets = await _targets(conn, writer, changes.links)
     if found:
@@ -282,9 +264,6 @@ async def comment(conn: AsyncConnection, writer: Writer, task_id: int, body: str
     return await history.add_comment(conn, task_id, writer.user_id, body)
 
 
-# Sprints
-
-
 async def _no_other_active(conn: AsyncConnection, project_id: int, sprint_id: int | None) -> None:
     active = await sprints.active_other(conn, project_id, sprint_id)
     if active is not None:
@@ -310,8 +289,6 @@ async def create_sprint(conn: AsyncConnection, writer: Writer, given: SprintInpu
 
 
 async def edit_sprint(conn: AsyncConnection, writer: Writer, name: str, values: dict, move_to: str | None) -> str:
-    """Change sprint ``name``; closing it moves its unfinished tasks to sprint ``move_to``, or to no sprint. Its name
-    as it is now."""
     project_id = writer.access.project_id
     held = await sprints.sprint(conn, project_id, name, lock=True)
     if held is None:

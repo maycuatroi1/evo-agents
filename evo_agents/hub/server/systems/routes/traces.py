@@ -68,13 +68,8 @@ stream_router = APIRouter(
 
 
 class TraceStreams(RunStreams):
-    """The trace streams open in this api process, by system id, woken by ``system_traces.CHANNEL``."""
-
     def __init__(self, listener: Listener):
         super().__init__(listener, system_traces.CHANNEL)
-
-
-# Reading
 
 
 @router.get("/{project}/systems/{slug}/traces", response_model=list[TraceSummary], responses=READ_REFUSALS)
@@ -136,9 +131,6 @@ async def work_summary(
     still active: open, needing a person, failed and done, the median time from start to close of the work done in
     the window, and the cost. It reads only."""
     return await service.work_summary(request.app.state.engine, user, project, slug, hours)
-
-
-# The live stream
 
 
 @stream_router.get(

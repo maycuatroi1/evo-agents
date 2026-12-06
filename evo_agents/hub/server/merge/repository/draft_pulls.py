@@ -14,7 +14,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def keep(conn: AsyncConnection, run_id: int, entry: dict) -> None:
-    """Keep ``entry`` in runs.pulls of run ``run_id``, in place of the one of its repo."""
     r = tables.runs
     found = (await conn.execute(select(r.c.pulls).where(r.c.id == run_id).with_for_update())).scalar_one() or []
     found = [item for item in found if isinstance(item, dict) and item.get("repo") != entry["repo"]] + [entry]
@@ -22,8 +21,6 @@ async def keep(conn: AsyncConnection, run_id: int, entry: dict) -> None:
 
 
 async def mark(conn: AsyncConnection, project_id: int, repo: str, number: int, **noted) -> None:
-    """Note ``noted`` (a state, when it was read, ...) on every copy of pull request ``number`` of ``repo`` that the
-    runs of project ``project_id`` keep."""
     r = tables.runs
     held = r.c.pulls.contains([{"repo": repo, "number": number}])
     rows = (await conn.execute(select(r.c.id, r.c.pulls).where(r.c.project_id == project_id, held))).all()
@@ -38,7 +35,6 @@ async def mark(conn: AsyncConnection, project_id: int, repo: str, number: int, *
 
 
 async def open_drafts(conn: AsyncConnection) -> list:
-    """The runs of KINDS queued in WATCH_DAYS that keep a draft open, newest first: (id, project_id, branch, pulls)."""
     r = tables.runs
     query = select(r.c.id, r.c.project_id, r.c.branch, r.c.pulls).where(
         r.c.kind.in_(KINDS),
@@ -49,8 +45,6 @@ async def open_drafts(conn: AsyncConnection) -> list:
 
 
 async def trace_runs(conn: AsyncConnection, draft: Draft):
-    """The ids of the runs of the trace of the draft's run, or of its session (its project and branch) for a run of
-    no trace, as a subquery."""
     s, r = tables.system_spans, tables.runs
     trace = await conn.scalar(select(s.c.trace_id).where(s.c.run_id == draft.run_id).limit(1))
     if trace is not None:
@@ -59,8 +53,6 @@ async def trace_runs(conn: AsyncConnection, draft: Draft):
 
 
 async def settled(conn: AsyncConnection, draft: Draft) -> bool:
-    """Whether the trace of the draft's run ended: none of its runs is still to end, and the last ended SETTLE_MINUTES
-    ago."""
     r = tables.runs
     ids = await trace_runs(conn, draft)
     going = await conn.scalar(select(func.count()).where(r.c.id.in_(ids), r.c.state.not_in(runs.TERMINAL_STATES)))
@@ -72,7 +64,6 @@ async def settled(conn: AsyncConnection, draft: Draft) -> bool:
 
 
 async def trace_texts(conn: AsyncConnection, draft: Draft) -> list[str]:
-    """The messages, first first, and the evidence of the runs of the trace of the draft's run."""
     m, r = tables.chat_messages, tables.runs
     ids = await trace_runs(conn, draft)
     texts = list((await conn.execute(select(m.c.body).where(m.c.run_id.in_(ids)).order_by(m.c.id))).scalars())

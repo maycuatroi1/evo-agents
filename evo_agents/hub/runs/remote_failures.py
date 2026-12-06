@@ -83,7 +83,6 @@ _REFUSAL = re.compile(
 
 
 def host_of(url: str) -> str | None:
-    """The host of the remote ``url``, lowercased; None when it names none (a local path)."""
     url = url.strip()
     if not url or url.startswith(("/", ".", "file:")):
         return None
@@ -92,8 +91,6 @@ def host_of(url: str) -> str | None:
 
 
 def remote_failure(text: str) -> tuple[str, str] | None:
-    """(host, kind) of the failure of the remote ``text`` tells, as git prints it or as ``marked`` wrote it; None for
-    any other failure, and for one whose host the line does not name."""
     if not text:
         return None
     mark = _MARK.search(text)
@@ -112,20 +109,15 @@ def remote_failure(text: str) -> tuple[str, str] | None:
 
 
 def marked(text: str, host: str, kind: str) -> str:
-    """``text`` that names the host and the kind of the outage, as the hub reads them (``remote_failure``)."""
     mark = f"remote {host} unavailable ({kind})"
     return text if mark in text else f"{text}; {mark}"
 
 
 def refused(text: str | None) -> bool:
-    """Whether ``text`` says the model refused the request."""
     return bool(text) and _REFUSAL.search(text or "") is not None
 
 
 def refine(cause: str | None, error: str | None) -> str | None:
-    """The cause of a failure with ``cause`` and ``error``: remote_unavailable when the error is a remote's that could
-    not be reached and the cause is one an older reading gave it, model_refusal when the model refused and the cause
-    says nothing else, ``cause`` otherwise."""
     if error and cause in REMOTE_REFINED and remote_failure(error) is not None:
         return REMOTE_UNAVAILABLE
     if error and cause in REFUSAL_REFINED and refused(error):

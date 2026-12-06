@@ -23,14 +23,12 @@ def build_key(document_id: int, group: Group, round_: int) -> str:
 
 
 def next_round(keys: frozenset[str], document_id: int, group: Group) -> int:
-    """The round of the next build of ``group``: one more than the builds of it already made."""
     prefix = f"{SRS_BUILD}{document_id}:{group.key}:"
     made = [key[len(prefix) :] for key in keys if key.startswith(prefix)]
     return 1 + sum(1 for rest in made if rest.isdigit())
 
 
 def srs_builds(view: View) -> list[WorkSpec]:
-    """A build for each group of the backlog of each active goal, in the order of the goals' rank."""
     found: list[WorkSpec] = []
     for goal in sorted(view.goals.values(), key=lambda goal: (goal.rank, goal.id)):
         if goal.status != ACTIVE or goal.srs_document_id is None:

@@ -48,7 +48,6 @@ async def _room(conn: AsyncConnection, canvas: CanvasRow, adding: int) -> None:
 
 
 async def _new_values(conn: AsyncConnection, writer: Writer, canvas: CanvasRow, values: dict) -> dict:
-    """The fields a proposed new claim sets, checked as a new claim's: it starts as an assumption, not archived."""
     extra = sorted(set(values) - set(NEW_CLAIM_FIELDS))
     if extra:
         raise CanvasError(
@@ -70,9 +69,6 @@ async def propose(
     synthetic: bool = False,
     evidence_id: int | None = None,
 ) -> list[int]:
-    """Keep ``changes`` as open proposals of ``canvas``, all or nothing: a change of a claim at the rev it was read
-    at, else a 409; a new claim for a change that names none. Their ids, in the order of ``changes``. ``evidence_id``
-    names the evidence a value check proposes on."""
     reads.writable(writer.access, canvas)
     _reason(reason)
     await _room(conn, canvas, len(changes))
@@ -111,12 +107,10 @@ async def propose(
 
 
 async def proposals(conn: AsyncConnection, canvas: CanvasRow, statuses: tuple[str, ...] = ()) -> list[ProposalRow]:
-    """The proposals of ``canvas`` of ``statuses`` (every status when none), newest first."""
     return await proposal_rows.proposals_of(conn, canvas.id, statuses)
 
 
 async def proposal(conn: AsyncConnection, canvas: CanvasRow, proposal_id: int, *, lock: bool = False) -> ProposalRow:
-    """Proposal ``proposal_id`` of ``canvas``; 404 when the canvas has none. ``lock`` takes its row lock."""
     found = await proposal_rows.proposal_of(conn, canvas.id, proposal_id, lock=lock)
     if found is None:
         raise CanvasError(404, f"canvas {canvas.slug} has no proposal {proposal_id}")
@@ -124,7 +118,6 @@ async def proposal(conn: AsyncConnection, canvas: CanvasRow, proposal_id: int, *
 
 
 async def changes_of(conn: AsyncConnection, row: ProposalRow) -> list[dict]:
-    """What ``row`` changes, field by field: from its claim at its base rev, or each field a new claim sets."""
     if row.kind == "create":
         content = Content.from_json({"position": 0, **row.fields})
         card = {f"test_card.{name}" for name in content.test_card or {}}
@@ -150,7 +143,6 @@ async def _decided(conn: AsyncConnection, writer: Writer, proposal_id: int, **va
 
 
 async def accept(conn: AsyncConnection, writer: Writer, canvas: CanvasRow, proposal_id: int) -> tuple[int, int]:
-    """Write open proposal ``proposal_id`` as ``writer``'s own rev: (the claim's number, the rev written)."""
     _person(writer, "accepts")
     reads.writable(writer.access, canvas)
     row = await proposal(conn, canvas, proposal_id, lock=True)
@@ -182,7 +174,6 @@ async def accept(conn: AsyncConnection, writer: Writer, canvas: CanvasRow, propo
 
 
 async def reject(conn: AsyncConnection, writer: Writer, canvas: CanvasRow, proposal_id: int, reason: str = "") -> None:
-    """Close open proposal ``proposal_id`` without writing it, with why when given."""
     _person(writer, "rejects")
     if len(reason) > MAX_REASON_CHARS:
         raise CanvasError(422, f"a reason takes at most {MAX_REASON_CHARS} characters")
@@ -194,9 +185,6 @@ async def reject(conn: AsyncConnection, writer: Writer, canvas: CanvasRow, propo
 async def reject_many(
     conn: AsyncConnection, writer: Writer, canvas: CanvasRow, proposal_ids: list[int], reason: str
 ) -> tuple[list[int], list[tuple[int, str]]]:
-    """Close each open proposal of ``proposal_ids`` without writing it, with ``reason`` for all: (the ids rejected,
-    (id, status) of each one no longer open, left as it is). A 404 when the canvas has no proposal of one of the ids,
-    and nothing is rejected then."""
     _person(writer, "rejects")
     if not reason.strip() or len(reason) > MAX_REASON_CHARS:
         raise CanvasError(422, f"rejecting proposals together says why in 1 to {MAX_REASON_CHARS} characters")

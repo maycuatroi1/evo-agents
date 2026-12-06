@@ -23,8 +23,6 @@ def archived(given: bool) -> dict:
 
 
 class Canvases(PluginRoutes):
-    """The canvases of a project, their claims, evidence, proposals and baselines (Gateway)."""
-
     feature = "canvas"
 
     def problems(self, detail: Any) -> list[str]:
@@ -36,8 +34,6 @@ class Canvases(PluginRoutes):
                 claim = f" {item['claim']}" if item.get("claim") else ""
                 lines.append(f"  {item['level']}{claim}: {item['message']}")
         return lines
-
-    # Canvases and claims
 
     def list(self, with_archived: bool) -> list[dict]:
         return self.call("GET", "canvases", query=archived(with_archived))
@@ -57,8 +53,6 @@ class Canvases(PluginRoutes):
     def undo(self, slug: str, body: dict) -> dict:
         return self.call("POST", "canvases", slug, "undo", body=body)
 
-    # Evidence
-
     def add_evidence(self, slug: str, claim: str, body: dict) -> dict:
         return self.call("POST", "canvases", slug, "claims", claim, "evidence", body=body)
 
@@ -69,8 +63,6 @@ class Canvases(PluginRoutes):
 
     def confirm_evidence(self, slug: str, claim: str, evidence: int) -> dict:
         return self.call("POST", "canvases", slug, "claims", claim, "evidence", evidence, "confirm")
-
-    # Proposals and brainstorms
 
     def proposals(self, slug: str, statuses: list[str]) -> list[dict]:
         return self.call("GET", "canvases", slug, "proposals", query=[("status", status) for status in statuses])
@@ -84,8 +76,6 @@ class Canvases(PluginRoutes):
     def brainstorm(self, slug: str, body: dict) -> dict:
         return self.call("POST", "canvases", slug, "brainstorm", body=body)
 
-    # Baselines
-
     def baselines(self, slug: str) -> list[dict]:
         return self.call("GET", "canvases", slug, "baselines")
 
@@ -97,8 +87,6 @@ class Canvases(PluginRoutes):
 
     def decide(self, slug: str, number: int, claim: str, body: dict) -> dict:
         return self.call("POST", "canvases", slug, "baselines", number, "items", claim, "decide", body=body)
-
-    # evo-canvas/1
 
     def export(self, slug: str) -> dict:
         return self.call("GET", "canvases", slug, "export")

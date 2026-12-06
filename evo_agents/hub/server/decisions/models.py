@@ -213,7 +213,6 @@ class DecisionAsk(BaseModel):
         return self
 
     def _requested_options(self) -> None:
-        """A credential request gets the hub's options; any other decision brings 2 to 6 of its own."""
         request = self.credential_request
         if request is None:
             fewest, most = runs.DECISION_OPTIONS
@@ -255,8 +254,6 @@ class DecisionAsk(BaseModel):
         return stored
 
     def stored_extras(self) -> dict:
-        """The columns of the decision's reason, reversibility, evidence and credential request: NULL for what the
-        agent left out."""
         request = self.credential_request
         return {
             "recommended_reason": self.recommended_reason,
@@ -269,7 +266,6 @@ class DecisionAsk(BaseModel):
         }
 
     def stored_context(self) -> str | None:
-        """The context the person asked reads: the agent's, and under it what an approval is bound to."""
         bound = approval_heads.line(None if self.approval is None else self.approval.model_dump())
         if not bound:
             return self.context

@@ -35,8 +35,6 @@ OPTIONAL = ("window_until", "window_note", "answers")  # what a new opportunity 
 
 
 class Candidate:
-    """One candidate opportunity, checked: how it joins the project's opportunities."""
-
     def __init__(self, at: int, raw: dict, lines: list[lines_of.OpportunityEvidenceWrite], held):
         self.at, self.raw, self.lines, self.held = at, raw, lines, held
         self.code: str | None = None  # the code of the opportunity, once given
@@ -47,7 +45,6 @@ class Candidate:
 
 
 def _sets(raw: dict) -> dict:
-    """The fields a new opportunity's proposal sets."""
     out = {name: raw[name] for name in opportunities.TEXTS}
     out.update({name: raw[name] for name in OPTIONAL if raw.get(name)})
     return out
@@ -61,8 +58,6 @@ async def checked(
     members: dict[str, int],
     reasons: list[str],
 ) -> list[Candidate]:
-    """The ``opportunities`` of ``document`` checked; each thing wrong in any of them is added to ``reasons``.
-    ``members`` maps the logins of the members of the project named in ``confirmed_by`` to their ids."""
     out: list[Candidate] = []
     for at, raw in enumerate(document.get("opportunities") or [], start=1):
         name = f"opportunity {at}"
@@ -105,7 +100,6 @@ async def _new(
     members: dict[str, int],
     name: str,
 ) -> list[str]:
-    """What is wrong with ``raw`` as a new opportunity."""
     wrong: list[str] = []
     missing = [f for f in opportunities.TEXTS if not raw.get(f)]
     if missing:
@@ -164,8 +158,6 @@ def _summary(intake: str, candidate: Candidate) -> str:
 async def propose(
     conn: AsyncConnection, user: Principal, access: ProjectAccess, intake: str, candidates: list[Candidate]
 ) -> list[dict]:
-    """A pending proposal of @builder for each candidate, with no chat; a new opportunity takes the next free code. Each
-    item: candidate, kind (new_opportunity or evidence), opportunity, proposal_id, lines."""
     code = await project_opportunities.next_code(conn, access.project_id)
     number = opportunities.number_of(code) or 1
     made: list[dict] = []

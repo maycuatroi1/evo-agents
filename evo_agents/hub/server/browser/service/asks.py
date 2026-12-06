@@ -25,8 +25,6 @@ log = logging.getLogger(__name__)
 
 
 async def _identity_id(conn: AsyncConnection, run_id: int, wanted: str) -> int:
-    """The id of the browser identity of run ``run_id`` that ``wanted`` names (an id, or a name); 422 listing the
-    run's identities when it names none of them."""
     rows = await repository.run_identities(conn, run_id)
     for row in rows:
         if wanted.strip() in (str(row.id), row.name):
@@ -48,14 +46,11 @@ def _ask(name: str, run_id: int, project: str, body: BrowserLoginBody) -> LoginA
 
 
 def check_url(body: BrowserLoginBody) -> None:
-    """422 for a login page that is no address."""
     if not browser_login.valid_url(body.url):
         raise Unprocessable("the login page is an http or https address with a host")
 
 
 async def ask_login(engine: AsyncEngine, user: Principal, run_id: int, body: BrowserLoginBody) -> BrowserLoginAsked:
-    """Ask the dispatcher of the run to sign in on one of its identities, or, for a run that cannot wait, set the
-    identity needs_login and fail the run."""
     async with UnitOfWork(engine) as conn:
         _, row = await held_plan_run(conn, user, run_id, lock=True, kinds=runs.RUN_KINDS)
         if row.kind == browser_login.KIND:

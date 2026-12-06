@@ -84,8 +84,6 @@ QUEUE_JUDGE_TEXT = (  # a judge run on no plan
 
 
 def kind_text(run: dict) -> str | None:
-    """What `run show` says ``run`` is, by its kind: a judge run on no plan is a Judge of the merge queue; None for a
-    step or plan run."""
     if run["kind"] == "judge" and not run.get("plan_id"):
         return QUEUE_JUDGE_TEXT
     return KIND_TEXTS.get(run["kind"])
@@ -127,7 +125,6 @@ SYSTEM_REFUSES = (
     ("--as-me", "as_me"),
 )
 
-# The arguments
 
 RUN_ID = Arg("run", metavar="RUN", type=int, help="the run's id, as `hub run list` shows it")
 PLAN_ID = Arg("plan", metavar="PLAN", help="the plan's id")
@@ -232,31 +229,21 @@ ACCOUNT_BY_RULE = Arg(
 
 
 def rerun_options(parser: argparse.ArgumentParser) -> None:
-    """The options of `hub run rerun` after its run and --project: the account the rerun takes, and --browser."""
     group = parser.add_mutually_exclusive_group()
     for arg in (RERUN_ACCOUNT, ACCOUNT_BY_RULE):
         group.add_argument(*arg.flags, **arg.options)
     BROWSER.add_to(parser)
 
 
-# What the options send
-
-
 def given(values: dict) -> dict:
-    """``values`` without those left out (None)."""
     return {key: value for key, value in values.items() if value is not None}
 
 
 @dataclass(frozen=True)
 class RunOptions:
-    """The options of a command that queues a run, as the body the hub takes (Value Object). Each body sends an
-    option only when it is given, so an older hub takes the rest; a check raises UsageError for options that do not
-    go together."""
-
     args: argparse.Namespace
 
     def check_model(self) -> None:
-        """Refuse ``--model`` without the ``--runtime`` that names it, or one that is not one short line."""
         args = self.args
         if args.model is None:
             return
@@ -269,13 +256,11 @@ class RunOptions:
             raise UsageError(f"--model takes one line of 1 to {MAX_MODEL_CHARS} characters")
 
     def system_conflicts(self) -> list[str]:
-        """The options of a plan run given together with ``--system``, as flags; empty without ``--system``."""
         if getattr(self.args, "system", None) is None:
             return []
         return [flag for flag, name in SYSTEM_REFUSES if getattr(self.args, name, None) not in (None, False)]
 
     def check_system(self) -> None:
-        """Refuse an option of a plan run given with ``--system``."""
         conflicts = self.system_conflicts()
         if conflicts:
             raise UsageError(
@@ -284,18 +269,15 @@ class RunOptions:
             )
 
     def browser(self) -> dict:
-        """What a dispatch, a plan run or a rerun sends of ``--browser`` and ``--identity``."""
         body: dict = {"browser": True} if getattr(self.args, "browser", False) else {}
         if getattr(self.args, "identities", None):
             body["identities"] = list(self.args.identities)
         return body
 
     def as_me(self) -> dict:
-        """What a dispatch or a plan run sends of ``--as-me``."""
         return {"as_me": True} if getattr(self.args, "as_me", False) else {}
 
     def dispatch(self) -> dict:
-        """The body of POST .../runs: the plan, its steps, and how each run runs."""
         args = self.args
         body = {"plan_id": checked_plan_id(args.plan), "steps": args.steps, **self.browser(), **self.as_me()}
         chosen = {
@@ -310,7 +292,6 @@ class RunOptions:
         return body | given(chosen)
 
     def plan(self) -> dict:
-        """The body of POST .../plan-runs; ``session_per_step`` only when asked, as an older hub would ignore it."""
         args = self.args
         body = {"plan_id": checked_plan_id(args.plan), **self.browser(), **self.as_me()}
         chosen = {"runtime": args.runtime, "model": args.model, "mode": args.mode, "timeout_h": args.timeout_h}
@@ -318,7 +299,6 @@ class RunOptions:
         return body | given({**chosen, "session_per_step": True if args.session_per_step else None})
 
     def request(self) -> str:
-        """The request of an author run, read from stdin for ``-``; UsageError for one empty or too long."""
         text = sys.stdin.read() if self.args.request == "-" else self.args.request
         if not text.strip():
             raise UsageError("the request is empty: say what the plan should achieve")
@@ -329,14 +309,12 @@ class RunOptions:
         return text
 
     def author(self, text: str) -> dict:
-        """The body of POST .../author-runs for the request ``text``."""
         args = self.args
         chosen = {"plan_id": args.plan, "runtime": args.runtime, "model": args.model, "timeout_h": args.timeout_h}
         chosen.update(account=args.account, profile=args.agent)
         return {"request": text} | given(chosen)
 
     def rerun(self) -> dict | None:
-        """The body of a rerun: none when it keeps everything, so an older hub, which takes none, still takes it."""
         body = self.browser()
         if getattr(self.args, "account", None):
             body["account"] = self.args.account

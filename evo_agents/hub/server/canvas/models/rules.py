@@ -24,8 +24,6 @@ TESTING_NEEDS = ("hypothesis", "test", "deadline")  # of the test card of a clai
 
 @dataclass(frozen=True)
 class Evidence:
-    """What the rule reads of one piece of evidence."""
-
     id: int
     kind: str
     direction: str
@@ -37,7 +35,6 @@ class Evidence:
 
 
 def not_real(evidence: Evidence) -> str | None:
-    """Why ``evidence`` is no real evidence, in words; None when it is real."""
     if evidence.withdrawn:
         return "it was withdrawn"
     if evidence.synthetic:
@@ -54,7 +51,6 @@ def not_real(evidence: Evidence) -> str | None:
 
 
 def real_support(evidence: list[Evidence]) -> list[Evidence]:
-    """The real evidence among ``evidence`` that supports its claim."""
     return [item for item in evidence if item.direction == "supports" and not_real(item) is None]
 
 
@@ -86,9 +82,6 @@ def _testing(number: int, content: Content) -> None:
 
 
 def check(number: int, before: Content | None, after: Content, evidence: list[Evidence], actor: str = "person") -> None:
-    """Refuse moving claim ``number`` from ``before`` (None for a new claim) to ``after`` when its status breaks a
-    rule: validated without real supporting ``evidence``, or by an agent (``actor``) at all, even when a member asked
-    for it; testing without the test card it needs."""
     moved = before is None or before.status != after.status
     if after.status == "validated" and moved and actor == "agent":
         raise CanvasError(

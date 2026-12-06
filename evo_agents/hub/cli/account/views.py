@@ -65,7 +65,6 @@ ACCOUNT_COLUMNS = (
 
 
 def account_line(account: dict) -> str:
-    """What ``account set``, ``pause`` and ``resume`` print of the account they changed."""
     return (
         f"Account {account['name']} ({account['env_var']}): {account['state']}, weight {account['weight']}, "
         f"priority {account['priority']}."
@@ -73,7 +72,6 @@ def account_line(account: dict) -> str:
 
 
 def account_row(a: dict) -> tuple:
-    """The row of an account under ACCOUNT_COLUMNS."""
     return (
         a["name"],
         a["env_var"],
@@ -93,7 +91,6 @@ def account_row(a: dict) -> tuple:
 
 
 def reminders(accounts: list[dict], now: datetime) -> list[str]:
-    """A line for each account due for renewal, as ``account list`` prints them under its table."""
     lines = []
     for a in accounts:
         text, due = expiry(a, now)
@@ -112,8 +109,6 @@ def renew_command(account: dict) -> str:
 
 
 def expiry(account: dict, now: datetime) -> tuple[str, bool]:
-    """When the account ends, as ``account show`` says it, and whether it is due for renewal: it ends within
-    RENEW_WITHIN_DAYS days, or has ended."""
     if not account["expires_at"]:
         return "never", False
     until = f"{when(account['expires_at'])} UTC"
@@ -130,22 +125,18 @@ def expiry(account: dict, now: datetime) -> tuple[str, bool]:
 
 
 def percent(share) -> str:
-    """A utilization the CLI gave, a fraction of the limit (0.85), as `` 85%``; above 1 is the limit, `` 100%``, as
-    the web reads it (docs/credentials.md, section "Accounts"); empty for none."""
     if isinstance(share, bool) or not isinstance(share, int | float):
         return ""
     return f" {min(max(share, 0), 1) * 100:.0f}%"
 
 
 def usage_text(usage: dict | None) -> str:
-    """The last usage a run's CLI reported, short: ``five_hour 85% (allowed_warning)``; ``-`` for none."""
     if not usage:
         return "-"
     return f"{usage.get('rate_limit_type') or 'usage'}{percent(usage.get('utilization'))} ({usage['status']})"
 
 
 def windows_text(usage: dict | None) -> str:
-    """The windows of a last usage: ``five_hour 20%, seven_day 45% (resets 2026-11-23 00:00)``; empty for none."""
     windows = usage.get("windows") if isinstance(usage, dict) else None
     if not isinstance(windows, dict):
         return ""
@@ -172,8 +163,6 @@ def state_text(account: dict) -> str:
 
 
 def gateway_lines(a: dict) -> list[str]:
-    """The line ``account show`` prints of a provider account (``cli.provider_account.print_gateway``); none for
-    another account."""
     if not (g := a.get("gateway")):
         return []
     said = f" ({g['reason']})." if g["reason"] else "."
@@ -181,7 +170,6 @@ def gateway_lines(a: dict) -> list[str]:
 
 
 def runs_lines(a: dict) -> list[str]:
-    """The runs of the account and their cost, over 24 hours and 7 days and by principal this month."""
     if a["cost_24h_usd"] is None:  # a service account: the cost of a run is its model account's
         lines = [f"  Runs: {a['runs_24h']} in 24 hours, {a['runs_7d']} in 7 days."]
     else:
@@ -200,7 +188,6 @@ def runs_lines(a: dict) -> list[str]:
 
 
 def account_lines(a: dict) -> list[str]:
-    """An account as ``account show`` prints it."""
     reported = f", reported {when(a['last_usage_at'])} UTC" if a["last_usage_at"] else ""
     lines = [f"Account {a['name']} ({a['env_var']}): {state_text(a)}.", *gateway_lines(a)]
     if a.get("auth") == "oauth":

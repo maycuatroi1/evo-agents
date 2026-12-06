@@ -49,8 +49,6 @@ async def _move(
 
 
 async def steps_done(conn: AsyncConnection, project_id: int, project: str, payload: dict, delivery: int | None) -> int:
-    """What a ``plan.step`` event of project ``project_id`` does to the tasks linked to its step; how many tasks got a
-    row of it."""
     plan_id, step = payload.get("plan_id"), payload.get("step")
     if payload.get("to") != DONE or not plan_id or step is None:
         return 0

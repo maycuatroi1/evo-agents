@@ -18,8 +18,6 @@ from evo_agents.hub.server.runs.models import LINE, MAX_ID
 from evo_agents.hub.tables.areas.push import APNS_ENVIRONMENTS, MAX_ADDRESS_CHARS, MAX_LABEL_CHARS
 from evo_agents.hub.tables.areas.push import KINDS as DEVICE_KINDS
 
-# Devices
-
 MAX_ERROR_CHARS = 500  # of why a test push did not go
 APNS_TOKEN = r"^[0-9A-Fa-f]{64,200}$"  # a device token as an app gets it, in hex
 APNS_TOPIC = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$"  # the app's bundle id, maybe with a suffix such as .voip
@@ -30,15 +28,14 @@ SIGN_IN_ENDED = (
     "the sign-in that added this device ended (signed out, revoked or expired): turn push on again on the device"
 )
 
-# Tiers and quiet hours
 
 KINDS = ("decision", "proposal", *runs.NOTICE_KINDS)  # the kinds of notification a member sets a tier for
 # The kinds whose default tier is interrupt, for the notifications ``default_tier`` names: the rest default to brief.
 DEFAULT_INTERRUPTS = ("decision", "run_failed", "release", "merge_paused", runs.MACHINE_STOPPED_NOTICE)
 RELEASED = "published"  # the event of a release notice of a release that went out (``releases.service.watch``)
 FALLBACK_ZONE = "UTC"  # the time zone of quiet hours whose own Postgres no longer knows (logged)
-# the columns ``set_preferences`` sets; from channel_tiers on, what a member chose for their chat channels (0300) and
-# for their digests, the gathering of notices and the channels their quiet hours hold (0301)
+# the columns ``set_preferences`` sets; from channel_tiers on, what a member chose for their chat channels and
+# for their digests, the gathering of notices and the channels their quiet hours hold
 PREFERENCES = (
     "tiers",
     "quiet_start",
@@ -57,16 +54,12 @@ PREFERENCES = (
 
 @dataclass(frozen=True)
 class Facts:
-    """What the hub's default tier of one notification to one member depends on."""
-
     kind: str  # kind_of the notification
     asked_of_member: bool = False  # a decision the member answers
     dispatched_by_member: bool = False  # the notification's run was dispatched by the member
     run_kind: str | None = None
     event: str | None = None  # details["event"] of a notice
 
-
-# The API
 
 DeviceId = Annotated[int, Path(ge=1, le=MAX_ID)]
 Label = Annotated[

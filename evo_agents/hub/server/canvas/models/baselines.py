@@ -131,7 +131,6 @@ def item_model(
     decisions: list[str],
     barred: list[int],
 ) -> CanvasBaselineItem:
-    """``item`` as the API gives it, ``barred`` the members who may not decide it (``ItemRow.barred``)."""
     return CanvasBaselineItem(
         claim=item.code,
         kind=item.kind,

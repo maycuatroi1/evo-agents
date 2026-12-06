@@ -41,7 +41,7 @@ TIMESTAMP = "tag:yaml.org,2002:timestamp"
 
 
 class PolicyLoader(yaml.SafeLoader):
-    """``yaml.safe_load`` with only true and false as booleans, and dates left as text."""
+    pass
 
 
 PolicyLoader.yaml_implicit_resolvers = {
@@ -52,8 +52,6 @@ PolicyLoader.add_implicit_resolver(BOOLEAN, re.compile(r"^(?:true|True|TRUE|fals
 
 
 class Policies(ProjectResource):
-    """The autonomy policy of a project: GET and PUT /v1/projects/{p}/policy and the routes below it."""
-
     collection = "policy"
 
     def get(self, revision: int | None = None) -> dict:
@@ -74,7 +72,6 @@ def _value(value) -> str:
 
 
 def flat(tree: dict, prefix: str = "") -> dict:
-    """The leaves of ``tree`` by dotted path, as ``autonomy.flat`` names them."""
     leaves = {}
     for name, value in tree.items():
         path = f"{prefix}.{name}" if prefix else name
@@ -85,14 +82,10 @@ def flat(tree: dict, prefix: str = "") -> dict:
     return leaves
 
 
-# Reading
-
-
 NO_POLICY = "Project {project} has no policy: every repo is off and every key at its default."
 
 
 def show_lines(found: dict) -> list[str]:
-    """A revision of the policy as the terminal prints it: every key, each marked when the revision leaves it."""
     if found["revision"] == 0:
         lines = [NO_POLICY.format(project=found["project"])]
     else:
@@ -170,11 +163,7 @@ class PolicyDiff(HubCommand):
         return Result(found, Text(said, *change_lines(found["changes"])))
 
 
-# Writing
-
-
 def read_policy(name: str) -> dict:
-    """The policy in file ``name`` (``-`` for stdin), YAML or JSON; ValueError saying why it does not read."""
     text = sys.stdin.read() if name == "-" else Path(name).read_text(encoding="utf-8")
     if len(text.encode()) > MAX_FILE_BYTES:
         raise ValueError(f"{name} is over {MAX_FILE_BYTES // 1024} KiB")
@@ -195,8 +184,6 @@ def read_policy(name: str) -> dict:
 
 
 def policy_body(args) -> dict:
-    """The body of PUT /v1/projects/{p}/policy for the command line ``args``; UsageError when the file does not
-    read."""
     try:
         body = {"policy": read_policy(args.file)}
     except (ValueError, OSError) as exc:

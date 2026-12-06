@@ -17,8 +17,6 @@ TOKEN_KEYS = ("id", "kind", "host", "created_at", "last_used_at", "expires_at", 
 
 
 class Account(HubRoutes):
-    """The routes of the signed-in token: GET /v1/auth/whoami and POST /v1/auth/logout (Gateway)."""
-
     base = "auth"
 
     def whoami(self) -> dict:
@@ -29,8 +27,6 @@ class Account(HubRoutes):
 
 
 class Tokens(HubRoutes):
-    """GET /v1/tokens and DELETE /v1/tokens/{id} (Gateway)."""
-
     base = "tokens"
 
     def list(self, every: bool) -> list[dict]:

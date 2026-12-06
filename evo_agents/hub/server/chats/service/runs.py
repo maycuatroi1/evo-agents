@@ -84,13 +84,7 @@ from evo_agents.hub.system import context as system_context
 log = logging.getLogger(__name__)
 
 
-# The worker
-
-
 class Refusal(str):
-    """The text of why no node takes a run of an agent (``pick_worker``), with its reason code (``code``): one of
-    ``worker_fit.REASON_CODES``' codes, ``placement``, ``deleted`` or ``no_pool``."""
-
     code: str
 
     def __new__(cls, why: str, code: str):
@@ -100,12 +94,6 @@ class Refusal(str):
 
 
 async def pick_worker(conn: AsyncConnection, hand: Hand):
-    """(the worker a new session goes to, None), (None, why none can take it) or (None, None) when no node is ready, so
-    the run queues and the admins hear of it (``agent_placement.watch``): a node of the agent's own pool, whoever
-    mentioned the agent and whatever the agent type's run_as names. ``hand.on_worker`` when it is one of them and fit,
-    else the node that ran the thread's last turn of the agent when it is still fit, else the one with a checkout of
-    the most repos of the project, then the most free slots. When no ready node is fit and some only lack a free slot,
-    the first of those by the same order: the run queues for it and starts when it has a slot."""
     home, why = await agent_tasking.work_home(conn, hand.profile)
     if home is None:
         if why is None:
@@ -115,7 +103,6 @@ async def pick_worker(conn: AsyncConnection, hand: Hand):
 
 
 async def _pool_worker(conn: AsyncConnection, hand: Hand, home: Home):
-    """The pick of ``pick_worker`` among the nodes of ``home``'s pool."""
     profile = hand.profile
     rows = await store.pool_workers(conn, hand.owner_id, profile.project_id, home.pool_id)
     ready = {row.id for row in await agent_placement.ready_nodes(conn, home)}
@@ -139,8 +126,6 @@ async def _pool_worker(conn: AsyncConnection, hand: Hand, home: Home):
 
 
 async def _first_node(conn: AsyncConnection, hand: Hand, nodes: list):
-    """The node of ``nodes`` a run of ``hand`` goes to: ``hand.on_worker``, else the node of the thread's last turn of
-    the agent, else the one with a checkout of the most repos of the project, then the most free slots."""
     asked = next((row for row in nodes if row.id == hand.on_worker), None)
     if asked is not None:
         return asked
@@ -155,12 +140,7 @@ async def _first_node(conn: AsyncConnection, hand: Hand, nodes: list):
     return min(nodes, key=rank)
 
 
-# Sessions
-
-
 async def _session(conn: AsyncConnection, hand: Hand):
-    """The latest chat run of ``hand``'s profile in its thread for its person, its row locked; None when there is
-    none. One that went to the workers of run_as (``hand.route``) is the person's when its origin is."""
     thread = (hand.chat.chat_id, hand.root_id, hand.owner_id, hand.profile.id)
     if hand.route is None:
         return await store.latest_session(conn, *thread)
@@ -172,9 +152,6 @@ async def _session(conn: AsyncConnection, hand: Hand):
 
 
 async def _quote(conn: AsyncConnection, run_id: int, hand: Hand) -> tuple[int, str, str] | None:
-    """(id, author, text) of the agent's message ``hand``'s message answers, for the inbox of run ``run_id``: None when
-    it answers none, when a run of the same session wrote it (the agent has it already), or when a person the run is
-    cleared for (``_clearers``) does not clear its label."""
     found = hand.answers
     if found is None:
         return None
@@ -189,8 +166,6 @@ async def _quote(conn: AsyncConnection, run_id: int, hand: Hand) -> tuple[int, s
 
 
 async def _to_inbox(conn: AsyncConnection, run_id: int, hand: Hand) -> None:
-    """Leave the message of ``hand`` in the inbox of run ``run_id``, which the worker hands to the agent, with the
-    agent's message it answers when another session wrote that (``_quote``)."""
     text = rules.inbox_text(hand.author, hand.message_id, hand.body, await _quote(conn, run_id, hand))
     inbox_id = await store.insert_inbox(conn, run_id, hand.dispatcher_id, text)
     files = (await attachment_store.of_messages(conn, [hand.message_id])).get(hand.message_id, [])
@@ -200,30 +175,20 @@ async def _to_inbox(conn: AsyncConnection, run_id: int, hand: Hand) -> None:
 
 
 def _titled(values: dict, title: str | None) -> dict:
-    """``values`` of a run that goes on in a session, with ``title`` when there is one."""
     return {**values, "title": title} if title else values
 
 
 async def _woken_title(conn: AsyncConnection, run_id: int, text: str) -> str | None:
-    """The title of the run that goes on in the session of chat run ``run_id``, woken by ``text``; None when the run
-    has no profile or chat any more."""
     row = await store.woken_row(conn, run_id)
     return None if row is None else rules.turn_title(row.handle, row.title, text)
 
 
 async def _missed(conn: AsyncConnection, previous_id: int, hand: Hand) -> list[Hand]:
-    """The messages ``hand``'s person wrote in its thread after the one that started chat run ``previous_id`` and
-    before ``hand``'s, that handed no agent work (a reply without an @ in a chat of more people), oldest first, at most
-    MISSED_MESSAGES: the run that goes on in the session takes them before ``hand``'s, so "merge it" then a bare
-    "@agent" is one request."""
     rows = await store.missed_rows(conn, previous_id, hand.root_id, hand.dispatcher_id, hand.message_id)
     return [replace(hand, message_id=row.id, body=row.body, answers=None) for row in reversed(rows)]
 
 
 async def _pooled(conn: AsyncConnection, previous_id: int, values: dict) -> dict:
-    """``values`` of the run that goes on in the session of chat run ``previous_id``, placed on the pool of its agent
-    when the agent is in pool mode: the pool's selector and tolerations, pinned to the node of the session while it is
-    ready and to no node when it is gone, so another node of the pool takes the run."""
     row = await store.profile_worker(conn, previous_id)
     home = await agent_placement.home_of(conn, row.profile_id)
     if home is None:
@@ -235,8 +200,6 @@ async def _pooled(conn: AsyncConnection, previous_id: int, values: dict) -> dict
 
 
 async def _go_on(conn: AsyncConnection, previous, hand: Hand) -> int:
-    """Queue the run that goes on in the session of chat run ``previous`` with the message of ``hand``, its title;
-    ``autonomy_hold.Stopped`` while a stop of autonomy holds its principal."""
     run_access_rules.refuse_new_run()
     await autonomy_hold.hold_run(conn, previous.id)
     values = {
@@ -264,12 +227,6 @@ async def _go_on(conn: AsyncConnection, previous, hand: Hand) -> int:
 async def go_on_parked(
     conn: AsyncConnection, parked_id: int, why: str, *, woken_by: str | None, token_id: int | None = None
 ) -> int:
-    """Queue the run that goes on in the session of chat run ``parked_id``, which waited for its owner's answer and was
-    parked, whose row the caller holds locked, and end the parked run done; the new run's id. The new run is the
-    parked one's for the thread, the person, the worker and the agent time used so far; the decisions of the parked
-    run still open and the messages of its inbox the worker has not handed to the agent go to it. ``why`` ends the
-    new run's first event, such as "as owner answered decision #3", and ``woken_by``, the answer or the message that
-    made it go on, is its title (the parked run's when None)."""
     run_access_rules.refuse_new_run()
     row = await store.parked_row(conn, parked_id)
     values = {
@@ -297,10 +254,6 @@ async def go_on_parked(
 
 
 async def _pinned(conn: AsyncConnection, profile: Profile, message_id: int | None = None) -> tuple[int, dict]:
-    """The version of ``profile`` a chat run of it, woken by message ``message_id``, takes, with that version's
-    permissions: the one the agent system it runs in pins (``system_traces.pinned_for``: the system of the trace of
-    the run that wrote the message, else the one whose entry agent it is, else one of its chat or project that has
-    it), its version now otherwise."""
     held = await system_traces.pinned_for(conn, profile.id, profile.handle, profile.project_id, message_id)
     version = None if held is None else system_traces.pinned_version(held.spec, profile.handle)
     if version is None:
@@ -315,12 +268,6 @@ async def _pinned(conn: AsyncConnection, profile: Profile, message_id: int | Non
 
 
 async def _start(conn: AsyncConnection, hand: Hand, worker) -> int:
-    """Queue the first run of a session of ``hand`` on ``worker`` (on none, for an agent in pool mode whose pool has no
-    node ready: the run waits for one, and starts with the project's harness alone), on the branch chat/<its id>, with
-    the repos of the project the worker has a checkout of: of them, the project's harness alone on a daemon of
-    ``runs.LAZY_CHAT_REPOS``, whose agent opens the others it needs (``chats.routes.agents.open_repo``). A daemon that clones
-    what it lacks (``runs.CLONES_CHECKOUTS``) starts with the harness without a checkout of it too, when a project of
-    the owner's lists an origin to clone it from (``repo_origins``)."""
     profile = hand.profile
     listed = await project_repos(conn, profile.project_id)
     checkouts, features = (None, ()) if worker is None else (worker.checkouts, worker.features)
@@ -374,20 +321,17 @@ async def _start(conn: AsyncConnection, hand: Hand, worker) -> int:
 
 
 async def _attends(conn: AsyncConnection, hand: Hand) -> bool:
-    """Whether ``hand``'s profile is the agent of its settle chat, which every member of its project wakes."""
     if hand.chat.kind != chats.SETTLE:
         return False
     return await store.settle_agent(conn, hand.chat.chat_id) == hand.profile.id
 
 
 async def _writer_refusal(conn: AsyncConnection, hand: Hand) -> str | None:
-    """Why the person at the origin of ``hand`` may not give its agent work (``agent_tasking.task_refusal``)."""
     attends = await _attends(conn, hand)
     return await agent_tasking.task_refusal(conn, hand.profile, hand.dispatcher_id, hand.dispatcher, attends=attends)
 
 
 async def _run_as_refusal(conn: AsyncConnection, hand: Hand) -> str | None:
-    """Why the run_as of ``hand``'s route takes no run of its profile now: they no longer hold writer on the project."""
     profile, route = hand.profile, hand.route
     role = await role_on(conn, route.user_id, profile.project_id)
     if holds(role, "writer"):
@@ -399,16 +343,10 @@ async def _run_as_refusal(conn: AsyncConnection, hand: Hand) -> str | None:
 
 
 async def _seat_refusal(conn: AsyncConnection, user_id: int, login: str) -> str | None:
-    """Why a chat run of ``login`` is refused: their primary seat in the org chart ended (plan org-chart, a5)."""
     return await ended_refusal(conn, user_id, login, what="a chat run")
 
 
 async def hand_work(conn: AsyncConnection, hand: Hand) -> tuple[int | None, str | None]:
-    """(the run the mention reached, None) or (None, why it reached none), in the caller's transaction: the session's
-    run that is queued or held takes the message in its inbox; one that ended done, or failed because the remote
-    declined its push, is gone on from; else a new session starts on a worker of the dispatcher, or of the run_as of
-    the agent's type when it routes its chat runs there (see the module's docstring). A message sent with a run's token
-    hands no work and reaches no run's inbox (``runs.service.access_rules.new_run_refusal``)."""
     refusal = run_access_rules.new_run_refusal()
     if refusal is not None:
         return None, refusal
@@ -465,8 +403,6 @@ async def hand_work(conn: AsyncConnection, hand: Hand) -> tuple[int | None, str 
 
 
 async def _say_queued(conn: AsyncConnection, hand: Hand, run_id: int, worker) -> None:
-    """Say in the thread of ``hand`` that its run ``run_id`` waits for a free slot of ``worker``, which every node of
-    the agent's pool lacks now, and how many runs queued for that node it takes first (``priority.ahead``)."""
     before = await ahead(conn, run_id, worker.id)
     runs_ahead = f"{before} run{'' if before == 1 else 's'} ahead of it"
     text = f"run #{run_id} of @{hand.profile.handle} is queued for a free slot on node {worker.name}: {runs_ahead}"
@@ -474,8 +410,6 @@ async def _say_queued(conn: AsyncConnection, hand: Hand, run_id: int, worker) ->
 
 
 async def hand_mentions(conn: AsyncConnection, hand: Hand, kept: list[dict]) -> list[str]:
-    """Hand work to each agent ``kept`` (the mentions of a person's message, as ``chats.service.messages.resolve_mentions`` keeps them)
-    names and does not refuse, at most MAX_RUNS_PER_MESSAGE, setting each mention's run or refusal; the refusals."""
     targets = [mention for mention in kept if mention["profile_id"] is not None and mention["refusal"] is None]
     refused = []
     for count, mention in enumerate(targets, start=1):
@@ -490,11 +424,7 @@ async def hand_mentions(conn: AsyncConnection, hand: Hand, kept: list[dict]) -> 
     return refused
 
 
-# The agent's messages
-
-
 async def chat_run(conn: AsyncConnection, run_id: int) -> ChatRun | None:
-    """Chat run ``run_id``; None for a run of another kind."""
     row = await store.chat_run_row(conn, run_id)
     if row is None:
         return None
@@ -509,8 +439,6 @@ async def chat_run(conn: AsyncConnection, run_id: int) -> ChatRun | None:
 
 
 async def agent_access(conn: AsyncConnection, chat_id: int, profile: Profile, dispatcher_id: int) -> ChatAccess | None:
-    """Agent ``profile``'s access to chat ``chat_id``, acting for person ``dispatcher_id``: its login is the agent's
-    @handle, as the notices name the sender; None when the agent is not in the chat."""
     row = await store.agent_chat(conn, chat_id, profile.id)
     if row is None:
         return None
@@ -530,14 +458,6 @@ async def post_agent(
     target: str | None = None,
     output_ids: list[int] | None = None,
 ) -> tuple[int, list[dict]]:
-    """Store a message of agent ``profile`` of run ``run_id`` in ``chat``, in the thread of ``root_id``; (its id, its
-    mentions). A person it mentions gets the notice. The agent ``target`` names gets the work ``hand`` asks
-    (``_hand_on``), and any other agent it mentions none: a name in the agent's words, in the chat or not, deleted or
-    not, the agent itself too ("I am @reviewer"), asks no work and is refused nothing, so nothing shows under it. An agent the run's
-    session asked (``agent_asks``, ``_asked``) is refused nothing either, in the chat or not: its mention names the
-    latest run asked of it, the work the agent did give it. The message
-    carries the outputs of the run ``output_ids`` names and, for a chat run, those no message carries yet
-    (``output_store.link_message``)."""
     from evo_agents.hub.server.chats.service.messages import resolve_mentions  # it hands work through this module
 
     origin = await _principal(conn, chat.user_id)
@@ -573,10 +493,6 @@ async def post_agent(
 async def _hand_on(
     conn: AsyncConnection, hand: Hand, profile_id: int, run_id: int | None = None
 ) -> tuple[int | None, str | None]:
-    """An agent's mention of the agent ``profile_id``, by run ``run_id``: the work for the origin of the chain one hop
-    further, never to the agent's own profile (``hand.profile``). In a trace of an agent system, a mention past the
-    trace's budget is refused (``system_traces.budget_problem``), and one the spec has no interacts edge for runs as
-    before and is recorded off design, with no reason (``system_traces.record_tool``)."""
     problem = rules.hop_problem(hand.hop, profile_id == hand.profile.id)
     if problem is not None:
         return None, problem
@@ -602,10 +518,6 @@ async def _principal(conn: AsyncConnection, user_id: int):
 
 
 async def agent_reply(conn: AsyncConnection, run_id: int, text: str) -> int:
-    """The agent's last message of a turn of chat run ``run_id``, its reply in the thread, kept in the run's log too
-    as an author run's chat message is; the seq of that event. An agent taken out of the chat meanwhile keeps it in
-    the log alone, and so does the run of a cron job's fire whose answer ends with NO_REPLY: its fire is quiet
-    (``cron.service.offers.quiet_reply``)."""
     from evo_agents.hub.server.cron.service.offers import quiet_reply  # the cron package posts through this module
 
     found = await chat_run(conn, run_id)
@@ -623,7 +535,6 @@ async def run_profile(conn: AsyncConnection, run_id: int) -> Profile:
 
 
 async def hub_access(conn: AsyncConnection, chat_id: int) -> ChatAccess:
-    """Chat ``chat_id`` as the hub itself writes in it: no member of its own, the projects of its agents now."""
     projects = await agent_projects(conn, chat_id)
     row = await store.hub_chat(conn, chat_id)
     return ChatAccess(
@@ -632,26 +543,12 @@ async def hub_access(conn: AsyncConnection, chat_id: int) -> ChatAccess:
 
 
 async def hub_reply(conn: AsyncConnection, chat_id: int, root_id: int | None, text: str) -> int:
-    """A message of the hub itself in the thread of ``root_id`` of chat ``chat_id``, or, with no root, one that
-    starts none; its id."""
     chat = await hub_access(conn, chat_id)
     message_id, _ = await insert_message(conn, chat, runs.clip(text, chats.MAX_MESSAGE_BYTES), thread_root_id=root_id)
     return message_id
 
 
-# The run's moves
-
-
 async def chat_run_moved(conn: AsyncConnection, run_id: int, new: str, old: str | None = None) -> int | None:
-    """What chat run ``run_id`` moving to ``new`` does in its chat: the chat's streams woken, since the run's progress
-    under its messages changed (``chats.service.progress``); the agent's reaction on the message that started it, the hub's
-    reply in the thread when it failed or was stopped once its worker had it, which names the run (``turn_run_id``: the
-    thread draws it as the run's turn line, ``chats.service.turns``), the last message of a run that ended done having
-    changed files said changed (its diffstat shows there), and when it ended done with messages of its inbox untaken, the run that goes on
-    in its session with them (its id), titled by the first of them. A run another agent's run asked that ended, and
-    goes on in no run, answers that run's wait (``agent_asks.answer_asker``); a lost one does not, since its next
-    attempt carries the wait and the run may come back (``runs.service.reattach``): the attempt that really ends answers. Then the work cards of its traces are
-    refreshed (``work_cards``)."""
     went_on = await _moved(conn, run_id, new, old)
     from evo_agents.hub.server.work_cards import run_moved  # it reads the traces' work through this module
 
@@ -698,8 +595,6 @@ async def _moved(conn: AsyncConnection, run_id: int, new: str, old: str | None) 
 
 
 async def _go_on_untaken(conn: AsyncConnection, run_id: int, found: ChatRun) -> int | None:
-    """The run that goes on in the session of chat run ``run_id``, which ended done, with the messages of its inbox
-    untaken; None when there are none, or it has no session."""
     untaken = await store.untaken(conn, run_id)
     session_id = await store.session_of(conn, run_id)
     if not untaken or not session_id:

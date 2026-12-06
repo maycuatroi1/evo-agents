@@ -36,7 +36,6 @@ from evo_agents.hub.tables.columns import id_column, stamp, when
 
 
 def decision_tables(metadata: MetaData) -> tuple[Table, Table]:
-    """decisions and run_inbox (0010, 0014), added to ``metadata``."""
     decisions = Table(
         "decisions",
         metadata,
@@ -58,27 +57,25 @@ def decision_tables(metadata: MetaData) -> tuple[Table, Table]:
         when("delivered_at"),
         Column("asked_of", BigInteger),  # who answers it, as the run's principal routes it; NULL before 0115: its owner
         when("wake_at"),  # a wait (category wait, 0140): when the hub answers it at the latest
-        Column("wake_on", JSONB),  # and the event of hub_events it wakes on sooner: kind, contains, after (0140)
-        when("held_at"),  # when the person asked last chose an option that leaves it open (0140)
-        Column("recommended_reason", Text),  # why the agent recommends its option (0155)
-        Column("reversible", Boolean),  # whether the act it asks about can be undone (0155)
-        Column("undo", Text),  # and how (0155)
-        Column(
-            "evidence", JSONB(none_as_null=True)
-        ),  # the refs it rests on, an array of texts; None is SQL NULL (0155)
-        # what a decision of category credential asks for: env_var, secret_name, hub_account; never a value (0167)
+        Column("wake_on", JSONB),  # and the event of hub_events it wakes on sooner: kind, contains, after
+        when("held_at"),  # when the person asked last chose an option that leaves it open
+        Column("recommended_reason", Text),  # why the agent recommends its option
+        Column("reversible", Boolean),  # whether the act it asks about can be undone
+        Column("undo", Text),  # and how
+        Column("evidence", JSONB(none_as_null=True)),  # the refs it rests on, an array of texts; None is SQL NULL
+        # what a decision of category credential asks for: env_var, secret_name, hub_account; never a value
         Column("credential_request", JSONB(none_as_null=True)),
         # a merge approval: the head and the scope of the request its answer holds for (0184, ``approval_heads``)
         Column("approval", JSONB(none_as_null=True)),
-        Column("awaits_run_id", BigInteger),  # the run asked whose end answers this wait of an agent ask (0234)
+        Column("awaits_run_id", BigInteger),  # the run asked whose end answers this wait of an agent ask
         # the kind of channel of a core plugin the answer came through, such as telegram; NULL from the web or the CLI
-        Column("answered_via", Text),  # (0259), 1 to 64 characters
-        # the level the agent labelled the decision with; NULL without one: the project's default label (0265)
+        Column("answered_via", Text),  # , 1 to 64 characters
+        # the level the agent labelled the decision with; NULL without one: the project's default label
         Column("label", Text),
-        when("reminded_at"),  # when the hub reminded the person asked and asked the backup answerers (0292)
-        when("reversed_at"),  # when a person reversed the answer the hub gave in their place (0292)
-        Column("merged_into", BigInteger),  # the open decision asking the same, whose answer this one takes (0293)
-        Column("rule_id", BigInteger),  # the answer rule that answered it, or its answer set (0293)
+        when("reminded_at"),  # when the hub reminded the person asked and asked the backup answerers
+        when("reversed_at"),  # when a person reversed the answer the hub gave in their place
+        Column("merged_into", BigInteger),  # the open decision asking the same, whose answer this one takes
+        Column("rule_id", BigInteger),  # the answer rule that answered it, or its answer set
         ForeignKeyConstraint(["answered_by"], ["users.id"], ondelete="RESTRICT", name="decisions_answered_by_fkey"),
         ForeignKeyConstraint(["asked_of"], ["users.id"], ondelete="RESTRICT", name="decisions_asked_of_fkey"),
         ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="RESTRICT", name="decisions_project_id_fkey"),
@@ -117,11 +114,6 @@ def decision_tables(metadata: MetaData) -> tuple[Table, Table]:
 
 
 def rule_table(metadata: MetaData) -> Table:
-    """decision_rules (0293), added to ``metadata``: the answer rules of a project. A person who answers a decision
-    with ``as_rule`` sets one: its category, the question it was set on, the option chosen (key and label) and the
-    words given; ``item_key`` names the Loop's work item (its key without the round) whose run asked it, when one did.
-    The hub answers a later decision of the project that matches it (``decisions.service.rules``); a dropped rule
-    answers nothing."""
     rules = Table(
         "decision_rules",
         metadata,
@@ -155,10 +147,6 @@ def rule_table(metadata: MetaData) -> Table:
 
 
 def workflow_read_table(metadata: MetaData) -> Table:
-    """workflow_run_reads (0236), added to ``metadata``: the latest read of each run of a workflow a wait named, kept by
-    the poll of the reaper; ``data`` is the run, its jobs and their steps as ``workflow_waits.snapshot`` keeps them,
-    ``typical_seconds`` how long recent runs of the workflow that succeeded took (NULL: not known), and
-    ``typical_read_at`` when the hub read those (NULL: not yet)."""
     return Table(
         "workflow_run_reads",
         metadata,
@@ -178,7 +166,6 @@ def workflow_read_table(metadata: MetaData) -> Table:
 
 
 def notification_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
-    """notifications, notification_channels and notification_deliveries (0010, 0014), added to ``metadata``."""
     notifications = Table(
         "notifications",
         metadata,
@@ -233,9 +220,9 @@ def notification_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         Column("config", JSONB, nullable=False, server_default="{}"),
         Column("enabled", Boolean, nullable=False, server_default=true()),
         stamp("created_at"),
-        Column("token_id", BigInteger),  # the web session that linked the channel, which it lives no longer than (0016)
-        Column("linked_by", BigInteger),  # the hub admin who linked it, with no session of the member's (0268)
-        Column("digest_slot", DateTime),  # the local date and time of the last digest slot it was claimed for (0301)
+        Column("token_id", BigInteger),  # the web session that linked the channel, which it lives no longer than
+        Column("linked_by", BigInteger),  # the hub admin who linked it, with no session of the member's
+        Column("digest_slot", DateTime),  # the local date and time of the last digest slot it was claimed for
         ForeignKeyConstraint(
             ["token_id"], ["tokens.id"], ondelete="CASCADE", name="notification_channels_token_id_fkey"
         ),
@@ -265,10 +252,10 @@ def notification_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         stamp("created_at"),
         when("delivered_at"),
         Column("external_id", Text),
-        Column("device_id", BigInteger),  # a delivery to a push device, never with a channel (0156)
-        Column("edit_of", BigInteger),  # the delivery whose message this one edits, once its decision closed (0265)
-        Column("withheld", Text),  # why the message went without the notification's content (0265)
-        when("settled_at"),  # when the hub needed nothing more of it: no edit to queue (0265)
+        Column("device_id", BigInteger),  # a delivery to a push device, never with a channel
+        Column("edit_of", BigInteger),  # the delivery whose message this one edits, once its decision closed
+        Column("withheld", Text),  # why the message went without the notification's content
+        when("settled_at"),  # when the hub needed nothing more of it: no edit to queue
         # the delivery whose message carried this one's notification: a channel's digest, or the first notice of a
         # gathered group (state carried, 0301)
         Column("carried_by", BigInteger),
@@ -300,14 +287,14 @@ def notification_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         Index("notification_deliveries_device_key", "device_id", "notification_id", unique=True),
         Index("notification_deliveries_edit_key", "edit_of", unique=True),
     )
-    Index(  # a notification's first delivery on a channel; its edit is another (0265)
+    Index(  # a notification's first delivery on a channel; its edit is another
         "notification_deliveries_channel_key",
         notification_deliveries.c.notification_id,
         notification_deliveries.c.channel_id,
         unique=True,
         postgresql_where=notification_deliveries.c.edit_of.is_(None),
     )
-    Index(  # the messages of decisions a sweep may have to edit (0265)
+    Index(  # the messages of decisions a sweep may have to edit
         "notification_deliveries_unsettled_idx",
         notification_deliveries.c.notification_id,
         postgresql_where=notification_deliveries.c.settled_at.is_(None)
@@ -316,7 +303,7 @@ def notification_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         & notification_deliveries.c.external_id.is_not(None)
         & (notification_deliveries.c.state == "delivered"),
     )
-    Index(  # the web's delivery: no channel and no device (0156)
+    Index(  # the web's delivery: no channel and no device
         "notification_deliveries_web_key",
         notification_deliveries.c.notification_id,
         unique=True,
@@ -327,17 +314,17 @@ def notification_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         notification_deliveries.c.next_at,
         postgresql_where=notification_deliveries.c.state == "pending",
     )
-    Index(  # the deliveries a channel's digest takes (0301)
+    Index(  # the deliveries a channel's digest takes
         "notification_deliveries_digest_idx",
         notification_deliveries.c.channel_id,
         postgresql_where=notification_deliveries.c.state == "digest",
     )
-    Index(  # the deliveries another one carried (0301)
+    Index(  # the deliveries another one carried
         "notification_deliveries_carried_idx",
         notification_deliveries.c.carried_by,
         postgresql_where=notification_deliveries.c.carried_by.is_not(None),
     )
-    Index(  # a reply to a message a channel sent finds its notification (0015)
+    Index(  # a reply to a message a channel sent finds its notification
         "notification_deliveries_external_idx",
         notification_deliveries.c.channel_id,
         notification_deliveries.c.external_id,

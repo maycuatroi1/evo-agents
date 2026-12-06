@@ -19,8 +19,6 @@ DONE = "done"  # a plan step's status once it is finished
 
 @dataclass(frozen=True)
 class TaskRow:
-    """A task as its row and joins give it."""
-
     id: int
     number: int
     type: str
@@ -41,8 +39,6 @@ class TaskRow:
 
 @dataclass
 class People:
-    """Who stands in each slot of a task, by login."""
-
     assignees: list[str] = field(default_factory=list)
     roles: dict[str, list[str]] = field(default_factory=lambda: {slot: [] for slot in SLOTS})
 
@@ -85,16 +81,12 @@ class SprintRow:
 
 @dataclass(frozen=True)
 class MemberRow:
-    """A member of the project, whom a task may name, with the role of their grant."""
-
     login: str
     role: str
 
 
 @dataclass(frozen=True)
 class BlockerRow:
-    """A blocker as it is read: ``id`` is the row's for a blocker set by hand, None for an open decision."""
-
     id: int | None
     kind: str
     reason: str
@@ -110,8 +102,6 @@ class BlockerRow:
 
 @dataclass
 class Waiting:
-    """Who or what a blocker waits for: exactly one of the three is given."""
-
     member: str | None = None
     task: str | None = None
     text: str | None = None
@@ -122,8 +112,6 @@ class Waiting:
 
 @dataclass(frozen=True)
 class Target:
-    """A link's target, its columns as tasks_links holds them."""
-
     kind: str
     srs_item_id: int | None = None
     plan_id: str | None = None
@@ -145,8 +133,6 @@ class Target:
 
 @dataclass(frozen=True)
 class StepState:
-    """A plan's step as the hub holds it now: None for what the member cannot see or the plan no longer has."""
-
     title: str | None
     status: str | None
     hidden: bool = False
@@ -154,8 +140,6 @@ class StepState:
 
 @dataclass
 class LinkView:
-    """A link as a task shows it."""
-
     id: int
     kind: str
     created_by: str

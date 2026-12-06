@@ -40,8 +40,6 @@ def _handle(profile: str | None) -> str | None:
 
 
 async def _on_hub(conn: AsyncConnection, user: Principal, access: ProjectAccess, chosen: Chosen) -> dict:
-    """The columns of a task run of ``chosen``'s profile, which runs on the hub: runtime hub, which no worker claims,
-    and the prefix its model goes through the gateway with, as ``chats.service.runs`` gives a chat turn of the agent."""
     profile = chosen.profile
     owned = not profile.is_default
     asker = Asker(0, user.user_id, user.user_id, access.project_id, profile.id, profile.project_id, agent_owned=owned)
@@ -52,7 +50,6 @@ async def _on_hub(conn: AsyncConnection, user: Principal, access: ProjectAccess,
 async def _columns(
     conn: AsyncConnection, user: Principal, access: ProjectAccess, body: MemberTaskIn, chosen: Chosen
 ) -> dict:
-    """The columns of the run of the task ``body`` hands, under ``user`` and ``chosen``'s profile."""
     on_hub = chosen.profile.runs_on == runs.HUB_RUNTIME
     return {
         "kind": "task",
@@ -73,8 +70,6 @@ async def _columns(
 
 
 async def dispatch(engine: AsyncEngine, user: Principal, project: str, body: MemberTaskIn) -> MemberTask:
-    """Queue the task ``body`` hands as a run of kind task in no repo under ``user``, a writer of ``project``; the task
-    as it then is."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         check_dispatcher(access)
@@ -94,7 +89,6 @@ async def dispatch(engine: AsyncEngine, user: Principal, project: str, body: Mem
 
 
 async def shown(engine: AsyncEngine, user: Principal, project: str, task: int) -> MemberTask:
-    """Task ``task`` of ``project`` as its latest attempt has it, to ``user`` when they read its run."""
     async with UnitOfWork(engine) as conn:
         found = await STORE.shown(conn, project, task)
         if found is None:

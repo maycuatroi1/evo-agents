@@ -195,7 +195,7 @@ log = logging.getLogger(__name__)
 APPLICATION_NAME = "evo-agents-hub-worker"
 SHUTDOWN_GRACE = 25.0  # seconds running jobs get after SIGTERM; the container needs a longer stop grace period
 # The grace of a worker of the queue kg alone (worker-kg). It was 540 s, above the median build, so a deploy would let
-# the running build finish (#742); but Docker Compose starts none of the containers a deploy recreates until every old
+# the running build finish; but Docker Compose starts none of the containers a deploy recreates until every old
 # one has stopped, so the api stayed down while worker-kg finished its build: 9 minutes on 2026-11-19 18:49, at each
 # merge to main. A build still running after the grace is aborted, recorded STOPPED and queued again, which costs
 # worker-kg time and no one's access to the hub. worker-kg's stop_grace_period in deploy/hub/docker-compose.yml stays
@@ -213,8 +213,6 @@ register(queue)
 
 
 def connector(config: HubConfig, concurrency: int) -> PsycopgConnector:
-    """A connector whose pool procrastinate opens and closes, sized for ``concurrency`` jobs, the lease worker's, the
-    hub worker's and the delivery worker's."""
     return PsycopgConnector(
         conninfo=config.dsn,
         min_size=1,
@@ -227,18 +225,10 @@ def connector(config: HubConfig, concurrency: int) -> PsycopgConnector:
 
 
 def shutdown_grace(queues: list[str] | None) -> float:
-    """Seconds the running jobs get after SIGTERM: KG_SHUTDOWN_GRACE when ``queues`` are the kg queue alone,
-    SHUTDOWN_GRACE otherwise (every queue, or one with short jobs a deploy should not wait for)."""
     return KG_SHUTDOWN_GRACE if queues and set(queues) == {jobs.KG_QUEUE} else SHUTDOWN_GRACE
 
 
 async def workers(**options) -> None:
-    """Four procrastinate workers on the one App: one with ``options``, one on jobs.LEASE alone, so recovering runs
-    and delivering notifications never wait behind a long job, one on jobs.HUB_QUEUE alone, HUB_CONCURRENCY turns
-    of the hub runtime at a time, and one on jobs.DELIVERY_QUEUE alone, so a delivery to a plugin never waits behind a
-    long job either. A worker whose ``queues`` leave out the default queue (``--queue kg``) runs the
-    first alone. All stop when one does, the error of the one that stopped first raised; cancelled, they stop and
-    wait for their running jobs."""
     queues = options.get("queues")
     if queues and jobs.DEFAULT_QUEUE not in queues:
         await queue.run_worker_async(install_signal_handlers=False, **options)
@@ -276,8 +266,6 @@ async def workers(**options) -> None:
 
 
 async def work(**options) -> bool:
-    """Run jobs until SIGTERM or SIGINT (True) or until the workers stop by themselves (False). procrastinate's own
-    signal handlers are left out: they cannot tell the two apart."""
     loop = asyncio.get_running_loop()
     task = asyncio.ensure_future(workers(**options))
     received: list[str] = []
@@ -316,11 +304,6 @@ async def run(
     cron_pass=None,
     srs_proofs=None,
 ) -> int:
-    """Migrate, then run jobs of ``queues`` (None: every queue) until a signal stops the worker. The exit status: 0
-    when a signal stopped it, 1 when it could not start or stopped by itself. ``release_pass``, ``loop_tick``, ``memory_upkeep``,
-    ``entity_key`` and ``hub_turn`` are the server's (``HubContext.release_pass``, ``HubContext.loop_tick``,
-    ``HubContext.memory_upkeep``, ``HubContext.entity_key``, ``HubContext.hub_turn``), and so are ``cron_pass`` and
-    ``srs_proofs`` (``HubContext.cron_pass``, ``HubContext.srs_proofs``)."""
     from evo_agents.hub.server.credentials.models.sealing import Sealer
     from evo_agents.hub.server.forge.client.github_app import GitHubApp
 

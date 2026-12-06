@@ -121,9 +121,6 @@ log = logging.getLogger(__name__)
 SHOWN_PROBLEMS = 5
 
 
-# The run and its owner
-
-
 @dataclass(frozen=True)
 class _ReviewRun:
     id: int
@@ -133,7 +130,6 @@ class _ReviewRun:
 
 
 async def held_review_run(conn: AsyncConnection, user: Principal, run_id: int) -> _ReviewRun:
-    """The review run ``run_id`` the worker of ``user`` holds, its row locked; 404 for any other run."""
     worker_id = (await worker_of(conn, user))[0]
     row = await store.review_run_row(conn, run_id)
     if row is None or row.worker_id != worker_id or row.state not in runs.HELD_STATES:
@@ -150,8 +146,6 @@ SESSION_KINDS = (MACHINE, WEB)  # the credentials a member's session records fin
 
 
 async def session_review_run(conn: AsyncConnection, user: Principal, project: str, run_id: int) -> _ReviewRun:
-    """The local run ``run_id`` of ``user``'s own session in ``project``, its row locked, standing for a review run;
-    403 for a worker's or a run's credential, 404 for any other run or one that ended."""
     if user.kind not in SESSION_KINDS:
         raise HTTPException(
             403,
@@ -191,21 +185,15 @@ async def writer_of(conn: AsyncConnection, run: _ReviewRun) -> ProjectAccess:
     return access
 
 
-# Evidence
-
-
 def _refused(where: str, why: str) -> HTTPException:
     return HTTPException(422, f"{where}: {why}; nothing was recorded")
 
 
 def _readable_run(row, plans: list[str], owner_id: int) -> bool:
-    """A review run, a run of a plan the owner may read, or the owner's own local run (the figures count its facet)."""
     return row.kind == "review" or row.plan_id in plans or (row.kind == "local" and row.dispatched_by == owner_id)
 
 
 async def _session_evidence(conn: AsyncConnection, run: _ReviewRun, item: EvidenceIn, where: str) -> str:
-    """Where session evidence ``item`` is: its facet, else its digest, the digest first for its skills
-    (``facet_figures.lists_of``); 422 otherwise."""
     held = await facet_figures.lists_of(conn, run.project_id, item.session_id, item.field)
     if held is None:
         raise _refused(where, f"project {run.project} has no digest of session {item.session_id}, nor a facet of it")
@@ -220,7 +208,6 @@ async def _session_evidence(conn: AsyncConnection, run: _ReviewRun, item: Eviden
 async def resolve(
     conn: AsyncConnection, request: Request, run: _ReviewRun, access: ProjectAccess, items: list[EvidenceIn]
 ) -> list[dict]:
-    """Each piece of ``items`` as the hub found it, with ``resolved`` saying how; 422 for the first it cannot find."""
     plans = await visible_plans(conn, access, None)
     repos = await project_repos(conn, run.project_id)
     code = [f"{item.repo}:{item.path}" for item in items if item.kind == "code"]
@@ -262,17 +249,12 @@ async def resolve(
     return found
 
 
-# Findings
-
-
 def finding_view(project: str, row) -> Finding:
     data = {key: value for key, value in row._mapping.items() if key != "label"}
     return Finding(project=project, **data)
 
 
 async def record_finding(request: Request, body: FindingIn, held) -> Finding:
-    """Record finding ``body`` of the run ``held`` finds (a review run, or a session's local run), with evidence the
-    hub finds."""
     async with request.app.state.engine.begin() as conn:
         run = await held(conn)
         run_id = run.id
@@ -311,11 +293,7 @@ async def record_finding(request: Request, body: FindingIn, held) -> Finding:
     return finding_view(run.project, row)
 
 
-# Proposals
-
-
 def check_draft(plan: dict) -> None:
-    """422 unless ``plan`` is a draft plan of plan.schema.json written in outcome steps."""
     where = "the draft plan"
     try:
         check_json(plan)
@@ -355,13 +333,10 @@ def check_draft(plan: dict) -> None:
 
 
 async def planned_tiers_of(conn: AsyncConnection, project_id: int) -> tuple[int, ...]:
-    """The tiers whose accepted proposals become the Curator's plans in the project, as its newest charter says
-    (``judge.planned_tiers``): tiers 0 to 2 for a project without a charter or a charter that names none."""
     return judge.planned_tiers(await store.charter_body(conn, project_id))
 
 
 async def _finding_evidence(conn: AsyncConnection, access: ProjectAccess, ids: list[int]) -> int:
-    """How many pieces of evidence findings ``ids`` of the project hold; 422 for one the owner cannot see."""
     if not ids:
         return 0
     rows = await store.finding_pieces(conn, access.project_id, ids)
@@ -382,9 +357,6 @@ def proposal_view(
 
 
 async def _probe_needed(conn: AsyncConnection, run_id: int, body: ProposalIn, evidence: list, paths: list) -> None:
-    """422 when the proposal carries no probe, though its evidence cites a correction of the night's figures and its
-    paths include a file a probe arm can place (``probes.probe_path``); and when its probe names a repo it does not
-    change."""
     if body.probe is not None:
         named = {repo for repo, _ in paths}
         if named and body.probe.repo not in named:
@@ -404,8 +376,6 @@ async def _probe_needed(conn: AsyncConnection, run_id: int, body: ProposalIn, ev
 
 
 async def _fix_assigned(conn: AsyncConnection, run: _ReviewRun, access: ProjectAccess, change_id: int):
-    """The fix assignment of change ``change_id`` for review run ``run`` (``probe_fixes.fix_assignment``); 422
-    without one."""
     night = await probe_fixes.run_night(conn, run.id)
     found = await probe_fixes.fix_assignment(conn, access, run.owner, night, change_id)
     if found is None:
@@ -418,16 +388,12 @@ async def _fix_assigned(conn: AsyncConnection, run: _ReviewRun, access: ProjectA
 
 
 async def _announce(conn, proposal_id: int, values: dict) -> None:
-    """The ledger's line of proposal ``proposal_id`` just stored with ``values``, and its curator.proposal for the
-    project's webhooks."""
     await ledger_lines.proposal_recorded(conn, values["project_id"], proposal_id)
     said = {key: values[key] for key in ("run_id", "kind", "tier", "state")}
     await webhook_events.enqueue(conn, "curator.proposal", values["project_id"], {"proposal_id": proposal_id, **said})
 
 
 async def record_proposal(request: Request, body: ProposalIn, held) -> Proposal:
-    """Record proposal ``body`` of the run ``held`` finds: the hub resolves its evidence, checks its draft plan,
-    computes its tier and drops it when it repeats a proposal rejected lately."""
     if body.plan is not None:
         check_draft(body.plan)
     async with request.app.state.engine.begin() as conn:
@@ -528,16 +494,12 @@ async def record_proposal(request: Request, body: ProposalIn, held) -> Proposal:
     return proposal_view(run.project, row, probe=probe)
 
 
-# Reading
-
-
 def require_reader(access: ProjectAccess) -> None:
     if access.role is None:
         raise HTTPException(403, f"reading the Curator of project {access.name} needs a grant on it")
 
 
 async def night_figures(engine, user: Principal, project: str, night, sink: str | None) -> NightFiguresView:
-    """The figures curator.collect counted for a night of the project: the latest, or ``night``'s."""
     async with engine.begin() as conn:
         access = await project_access(conn, user, project)
         require_reader(access)

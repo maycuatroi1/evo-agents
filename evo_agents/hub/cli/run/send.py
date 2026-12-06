@@ -19,7 +19,6 @@ MESSAGE_KEYS = ("id", "run_id", "seq", "text", "sent_by", "created_at", "deliver
 
 
 def message_body(args: argparse.Namespace) -> dict:
-    """The message ``TEXT`` gives, read from stdin for ``-``; UsageError for none without a file attached."""
     text = sys.stdin.read() if args.text == "-" else args.text or ""
     if not text.strip() and not args.attach:
         raise UsageError("give the message as TEXT (- reads it from stdin), or attach a file with --attach FILE")
@@ -27,8 +26,6 @@ def message_body(args: argparse.Namespace) -> dict:
 
 
 def sent_text(message: dict, run_id: int) -> str:
-    """What ``send`` says of the message the hub took for run ``run_id``: sent, queued in a run resuming it, or
-    in the follow-up of a run that ended, reopened in its session or started fresh."""
     sent = attach_cli.describe(message.get("attachments"))
     files_said = f" with {sent}" if sent else ""
     follow_up = message.get("follow_up")

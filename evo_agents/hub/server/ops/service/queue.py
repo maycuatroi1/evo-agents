@@ -27,9 +27,6 @@ TIER0: tuple[ops_queue.Rule, ...] = ()  # rules of tier 0 that keep an event out
 
 
 async def ops_pass(engine: AsyncEngine, rules: tuple[ops_queue.Rule, ...] | None = None) -> dict[str, int]:
-    """Queue the operations events of each project whose ops is on and run tier 0 on its items (``ops.service.rules.tier0``),
-    then close the batches whose time came. How many items it queued, what tier 0 did, and how many batches became
-    ready and empty."""
     async with engine.connect() as conn:
         projects = await store.candidates(conn)
     queued, tier0, stalls = 0, Counter[str](), Counter[str]()

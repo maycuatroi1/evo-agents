@@ -29,7 +29,7 @@ START = datetime(2024, 1, 1) - timedelta(minutes=1)  # a Monday of a leap year, 
 
 
 class CronRefused(ValueError):
-    """A cron or a time zone the hub does not take; the message says why."""
+    pass
 
 
 def _cron(expr: str, start: datetime):
@@ -39,8 +39,6 @@ def _cron(expr: str, start: datetime):
 
 
 def check_cron(expr: str) -> str:
-    """``expr`` with its fields separated by one space; CronRefused when it is not five fields croniter reads, or
-    never fires."""
     from croniter import CroniterBadCronError, CroniterBadDateError, CroniterError
 
     fields = expr.split() if isinstance(expr, str) else []
@@ -62,7 +60,6 @@ def check_cron(expr: str) -> str:
 
 
 def zone(name: str) -> ZoneInfo:
-    """The IANA time zone ``name``; CronRefused when the hub does not know it."""
     if not isinstance(name, str) or not name or name.startswith("/") or ".." in name:
         raise CronRefused(f"time zone {name!r} is not an IANA name such as Europe/Paris or UTC")
     try:
@@ -72,8 +69,6 @@ def zone(name: str) -> ZoneInfo:
 
 
 def closest_minutes(expr: str) -> int:
-    """The smallest gap between two fires of the checked cron ``expr``, in wall-clock minutes, among its first SAMPLE
-    fires."""
     found = _cron(expr, START)
     last = found.get_next(datetime)
     closest: int | None = None
@@ -91,8 +86,6 @@ def closest_minutes(expr: str) -> int:
 
 
 def check(expr: str, tz: str, kind: str) -> str:
-    """The cron ``expr`` of a job of ``kind`` in time zone ``tz``, checked (``check_cron``, ``zone``) and no finer
-    than MIN_MINUTES of its kind; CronRefused with the reason otherwise."""
     text = check_cron(expr)
     zone(tz)
     least = MIN_MINUTES[kind]
@@ -113,17 +106,11 @@ def check(expr: str, tz: str, kind: str) -> str:
 
 
 def next_fire(expr: str, tz: str, after: datetime | None = None) -> datetime:
-    """The first minute after ``after`` (now by default) at which the checked cron ``expr`` fires in time zone ``tz``,
-    in UTC."""
     after = (after or datetime.now(UTC)).astimezone(zone(tz))
     return _cron(expr, after).get_next(datetime).astimezone(UTC)
 
 
 def fires_between(expr: str, tz: str, after: datetime, until: datetime) -> list[datetime]:
-    """The minutes, in UTC and oldest first, at which the checked cron ``expr`` fires in time zone ``tz`` after
-    ``after`` and up to ``until``, both included at the top. A wall-clock time the fall back of daylight saving time
-    shows twice fires the first time only: croniter gives both instants, and the second one, of fold 1 in ``tz``, is
-    left out. A time the spring forward skips fires at croniter's next minute that exists."""
     where = zone(tz)
     found = _cron(expr, after.astimezone(where))
     minutes: list[datetime] = []

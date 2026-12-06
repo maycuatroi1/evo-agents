@@ -38,7 +38,6 @@ from evo_agents.hub.tables.columns import stamp
 
 
 def member_task_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
-    """(member_tasks, project_webhooks, webhook_deliveries), added to ``metadata`` (0263)."""
     tasks = Table(
         "member_tasks",
         metadata,
@@ -98,7 +97,6 @@ def member_task_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
 
 
 def dlp_tables(metadata: MetaData) -> tuple[Table, Table]:
-    """(dlp_policies, dlp_counts), added to ``metadata`` (0264)."""
     policies = Table(
         "dlp_policies",
         metadata,

@@ -61,11 +61,10 @@ _FIELD = re.compile(r"([A-Za-z0-9_-]+):(?:[ \t]+(.*))?")
 
 
 class BundleError(ValueError):
-    """A directory that cannot be packed, or bytes that are not a bundle this client or hub accepts."""
+    pass
 
 
 def name_problem(name) -> str | None:
-    """Why ``name`` cannot name a skill, or None. A name is also a directory name in every runtime."""
     if not isinstance(name, str) or not NAME.fullmatch(name):
         return (
             f"a skill name is 1 to 100 letters, digits, '.', '_' or '-', starting with a letter or digit, not {name!r}"
@@ -76,12 +75,10 @@ def name_problem(name) -> str | None:
 
 
 def skipped(name: str) -> bool:
-    """Whether packing leaves out a file or directory called ``name``."""
     return name in SKIPPED_NAMES or name.endswith(SKIPPED_SUFFIXES)
 
 
 def path_problem(path: str) -> str | None:
-    """Why ``path`` cannot be the path of a file in a bundle, or None."""
     if not isinstance(path, str) or not path:
         return "an empty path"
     try:
@@ -104,8 +101,6 @@ def path_problem(path: str) -> str | None:
 
 @dataclass(frozen=True)
 class Entry:
-    """One file of a skill: its path in the bundle, whether it is executable, its bytes."""
-
     path: str
     executable: bool
     data: bytes
@@ -117,15 +112,12 @@ class Entry:
 
 @dataclass(frozen=True)
 class Contents:
-    """What a bundle holds, checked: its files in path order, and the name and description of its SKILL.md."""
-
     name: str
     description: str
     files: tuple[Entry, ...]
 
     @property
     def tree(self) -> str:
-        """The digest ``tree_digest`` gives the directory these files are written into."""
         return _digest(
             (e.path, f"F {int(e.executable and EXEC_BITS)} {hashlib.sha256(e.data).hexdigest()}") for e in self.files
         )
@@ -133,8 +125,6 @@ class Contents:
 
 @dataclass(frozen=True)
 class Bundle:
-    """A packed skill directory."""
-
     contents: Contents
     data: bytes  # the tar.gz
     sha256: str
@@ -149,7 +139,6 @@ class Bundle:
 
 
 def _digest(entries: Iterable[tuple[str, str]]) -> str:
-    """SHA-256 over (path, what is there) pairs in path order."""
     digest = hashlib.sha256()
     for path, what in sorted(entries):
         digest.update(f"{path}\0{what}\n".encode("utf-8", "surrogateescape"))
@@ -157,9 +146,6 @@ def _digest(entries: Iterable[tuple[str, str]]) -> str:
 
 
 def skill_frontmatter(text: str) -> dict:
-    """The frontmatter of a SKILL.md. YAML when it parses; otherwise, as the runtimes read it, every top-level
-    ``key: value`` line, an indented line continuing the value before it. Descriptions with an unquoted ``: `` are
-    common and no YAML. Empty when there is no frontmatter."""
     found = FRONTMATTER.match(text)
     if found is None or found.group(1) is None:
         return {}
@@ -185,7 +171,6 @@ def skill_frontmatter(text: str) -> dict:
 
 
 def _skill_metadata(data: bytes, expected: str | None) -> tuple[str, str]:
-    """The name and description of SKILL.md ``data``; BundleError when it does not name a skill (``expected``)."""
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
@@ -209,8 +194,6 @@ def _skill_metadata(data: bytes, expected: str | None) -> tuple[str, str]:
 
 
 def _check_paths(files: list[str], directories: Iterable[str] = ()) -> None:
-    """BundleError when two entries have the same path, even ignoring case (one file on macOS and Windows), or an
-    entry is inside a file."""
     seen: dict[str, str] = {}
     paths = [*files, *directories]
     for path in paths:
@@ -224,12 +207,7 @@ def _check_paths(files: list[str], directories: Iterable[str] = ()) -> None:
                 raise BundleError(f"{path!r} is inside {str(parent)!r}, which is a file")
 
 
-# Packing
-
-
 def _walk(root: Path, base: str = "") -> Iterable[tuple[str, os.DirEntry]]:
-    """Every entry under ``root`` that packing does not leave out, as (path in the bundle, entry), never following a
-    link; directories are walked into, not returned."""
     with os.scandir(root) as found:
         entries = sorted(found, key=lambda entry: entry.name)
     for entry in entries:
@@ -243,8 +221,6 @@ def _walk(root: Path, base: str = "") -> Iterable[tuple[str, os.DirEntry]]:
 
 
 def pack(directory: str | os.PathLike) -> Bundle:
-    """The bundle of skill directory ``directory``, whose name is the frontmatter name of its SKILL.md and must be
-    the directory's own. BundleError naming what to fix when it cannot be one."""
     root = Path(os.path.abspath(Path(directory).expanduser()))
     if not root.is_dir():
         raise BundleError(f"{root} is not a directory")
@@ -310,12 +286,7 @@ def _compress(files: Iterable[Entry]) -> bytes:
     return buffer.getvalue()
 
 
-# Reading
-
-
 class _Bounded(io.RawIOBase):
-    """Reads ``source`` and raises BundleError once more than ``limit`` bytes came out of it."""
-
     def __init__(self, source, limit: int):
         self.source, self.left = source, limit
 
@@ -335,8 +306,6 @@ TAR_OVERHEAD = 16 * MiB  # headers and padding read on top of the files themselv
 
 
 def read_bundle(data: bytes, name: str | None = None) -> Contents:
-    """The files of bundle ``data``, checked whole (see the module docstring); with ``name``, its SKILL.md must name
-    that skill. BundleError saying what is wrong otherwise."""
     if len(data) > MAX_BUNDLE:
         raise BundleError(f"the bundle is {len(data)} bytes, over {MAX_BUNDLE // MiB} MiB")
     files: list[Entry] = []
@@ -377,13 +346,7 @@ def read_bundle(data: bytes, name: str | None = None) -> Contents:
     return Contents(skill, description, tuple(sorted(files, key=lambda entry: entry.path)))
 
 
-# Directories on disk
-
-
 def tree_digest(directory: str | os.PathLike) -> str:
-    """A digest of what a skill directory holds, as packing sees it: the path, execute bit and SHA-256 of every file,
-    and what any link or other entry is, the names packing leaves out aside. Equal to ``Contents.tree`` for the
-    directory ``write_tree`` wrote."""
     found = []
     for path, entry in _walk(Path(directory)):
         if entry.is_symlink():
@@ -401,9 +364,6 @@ def tree_digest(directory: str | os.PathLike) -> str:
 
 
 def write_tree(contents: Contents, directory: Path) -> None:
-    """Write the files of ``contents`` into ``directory``, an empty directory the caller just created. Every
-    directory on the way is made here and checked to be one; a file is created only where nothing is, and a link is
-    never followed."""
     nofollow = getattr(os, "O_NOFOLLOW", 0)
     os.chmod(directory, DIR_MODE)
     made = {directory}

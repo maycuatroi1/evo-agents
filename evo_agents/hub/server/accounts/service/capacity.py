@@ -30,8 +30,6 @@ from evo_agents.hub.server.security import Principal
 
 @dataclass(frozen=True)
 class Seat:
-    """An account the caller may lease, as the pool of it weighs it."""
-
     pool: str
     provider: str
     state: str
@@ -51,8 +49,6 @@ def _peak(seat: Seat, now: datetime) -> float:
 
 
 def pools_of(seats: list[Seat], now: datetime) -> list[CapacityPool]:
-    """The pools of ``seats`` (paused and expired accounts left out), by provider then pool, each with the seat that has
-    the most room: the ready ones weighed first, the cooling ones when none is ready."""
     grouped: dict[str, list[Seat]] = {}
     for seat in seats:
         if seat.state in ("ready", "cooling"):
@@ -77,7 +73,6 @@ def pools_of(seats: list[Seat], now: datetime) -> list[CapacityPool]:
 
 
 def _seat(row, usage: dict | None, reported_at: datetime | None) -> Seat | None:
-    """The seat of account ``row`` (``accounts_repository.accounts``), None when it is no model account."""
     if row.gateway_provider is not None:
         pool, provider = f"gateway:{row.gateway_provider}", row.gateway_provider
     else:
@@ -109,6 +104,5 @@ async def _seats(conn: AsyncConnection, user: Principal) -> list[Seat]:
 
 
 async def read(engine: AsyncEngine, user: Principal) -> Capacity:
-    """The caller's pools, as the module says."""
     async with UnitOfWork(engine) as conn:
         return Capacity(pools=pools_of(await _seats(conn, user), datetime.now(UTC)))

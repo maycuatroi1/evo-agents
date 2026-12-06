@@ -29,18 +29,14 @@ SHORT = 12  # the characters of a head or a scope a sentence shows
 
 
 def migrations(files: Iterable[str]) -> list[str]:
-    """The migrations among ``files``: a path under a directory migrations, migration or alembic, or a SQL file."""
     return sorted({path for path in files if MIGRATION.search(path)})
 
 
 def needs_you(body: str | None) -> list[str]:
-    """The lines of a request's description that say needs-you, stripped, in their order."""
     return [line.strip() for line in (body or "").splitlines() if NEEDS_YOU.search(line)]
 
 
 def scope_of(files: Iterable[str], body: str | None = None) -> str:
-    """The hash of what a request touches: its files, the migrations among them and its needs-you lines; the order of
-    the files and their repeats change nothing."""
     touched = sorted(set(files))
     shown = {"files": touched, "migrations": migrations(touched), "needs_you": needs_you(body)}
     text = json.dumps(shown, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
@@ -48,15 +44,12 @@ def scope_of(files: Iterable[str], body: str | None = None) -> str:
 
 
 def approval(head: str | None, scope: str | None, pull: str | None = None) -> dict | None:
-    """What a decision keeps of the request it approves; None without a head, an approval of nothing to bind."""
     if not head:
         return None
     return {"pull": pull, "head": head.lower(), "scope": scope}
 
 
 def holds(kept: Mapping | None, head: str | None, scope: str | None) -> bool:
-    """Whether a decision's approval ``kept`` opens the gate for an act at ``head`` with ``scope``: always for a
-    decision without one (asked before schema 0184, or naming no request), else only at the same head and scope."""
     if not kept:
         return True
     return bool(head) and kept.get("head") == head.lower() and kept.get("scope") == scope
@@ -69,7 +62,6 @@ def short(value: str | None) -> str:
 
 
 def line(kept: Mapping | None) -> str:
-    """The sentence the person asked reads under the question: what the answer is bound to."""
     if not kept:
         return ""
     what = f" of {kept['pull']}" if kept.get("pull") else ""
@@ -81,7 +73,6 @@ def line(kept: Mapping | None) -> str:
 
 
 def stale(kept: Mapping | None, head: str | None, scope: str | None) -> str:
-    """Why ``kept`` no longer opens the gate, for a refusal; empty when it does."""
     if holds(kept, head, scope):
         return ""
     if not head:

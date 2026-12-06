@@ -45,7 +45,6 @@ col = sa.column
 
 
 def _keys(*, agents: bool) -> None:
-    """memories_shared_key and memories_owned_key, over the memories of no agent when ``agents``, else as 0001."""
     where = col("scope") == "project"
     if agents:
         where = sa.and_(where, col("profile_id").is_(None))

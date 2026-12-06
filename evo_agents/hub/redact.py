@@ -97,7 +97,6 @@ SECRET_PATTERNS = (
 
 
 def _forms(value: str) -> set[str]:
-    """``value`` as a text may hold it: as it is, URL-encoded, and URL-decoded."""
     forms = {value, quote(value, safe="")}
     decoded = unquote(value)
     if decoded != value:
@@ -106,8 +105,6 @@ def _forms(value: str) -> set[str]:
 
 
 def _sentence_password(found: re.Match) -> str:
-    """The password a sentence gives, as ``mật khẩu là ...``, replaced by ``***``; a word, a number or a placeholder
-    after those words stays."""
     value = sentence_password(found)
     if value is None:
         return found[0]
@@ -115,7 +112,6 @@ def _sentence_password(found: re.Match) -> str:
 
 
 def _after_label(found: re.Match) -> str:
-    """The value after a label replaced by ``***``, the punctuation that ends the sentence left after the mask."""
     value = found[0][len(found["head"]) :].rstrip(TRAILING)
     if len(value) < MIN_NAMED_LENGTH:  # punctuation made up the length: no value
         return found[0]
@@ -128,7 +124,6 @@ def _pem(found: re.Match) -> str:
 
 
 def secret_forms(values: Iterable[str | None]) -> list[str]:
-    """The forms of ``values`` to replace, longest first, so a value inside another goes with it."""
     forms = set()
     for value in values:
         if isinstance(value, str) and len(value) >= MIN_SECRET_LENGTH:
@@ -137,7 +132,6 @@ def secret_forms(values: Iterable[str | None]) -> list[str]:
 
 
 def redact(text: str, values: Iterable[str | None] = ()) -> str:
-    """``text`` with ``values`` and everything that looks like a secret replaced by ``***``."""
     return _redact(text, secret_forms(values))
 
 
@@ -160,10 +154,6 @@ _AFTER_HEAD = (
 
 
 def secret_spans(text: str) -> list[tuple[int, int]]:
-    """The spans of ``text`` that hold a value ``redact`` masks, each whole as one would use it, in order and apart: a
-    private key in PEM with its BEGIN and END lines, a provider's key or token with its prefix, the password of a URI,
-    the value after a label (``NAME=``, ``"token":``, Bearer) and a password written in a sentence. What ``redact``
-    masks besides (a value registered with the log, a pairing code, a credential query parameter) has no span here."""
     found = [match.span() for match in PEM_PRIVATE_KEY.finditer(text)]
     found += [match.span() for _, pattern in PROVIDER_KEYS for match in pattern.finditer(text)]
     found += [match.span("value") for match in URI_PASSWORD.finditer(text)]
@@ -185,7 +175,6 @@ def secret_spans(text: str) -> list[tuple[int, int]]:
 
 
 def redact_data(value, values: Iterable[str | None] = ()):
-    """``value`` (JSON data) with every string in it, keys included, redacted as ``redact`` does."""
     return _redact_data(value, secret_forms(values))
 
 

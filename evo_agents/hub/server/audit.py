@@ -534,8 +534,6 @@ _MEMORY = re.compile(r"memory:([0-9]{1,18})")
 
 
 def subject(action: str, target: str) -> tuple[str | None, int | None]:
-    """The project an action happened in, as a project name or the id of the memory it changed; (None, None) for
-    an action outside any project."""
     family = action.partition(".")[0]
     if family == "memory":
         found = _MEMORY.fullmatch(target)
@@ -550,9 +548,6 @@ def subject(action: str, target: str) -> tuple[str | None, int | None]:
 
 
 def _insert(project_id) -> Insert:
-    """An audit row of :audit_actor, :audit_token, :audit_action and :audit_target in the project ``project_id``
-    gives. The parameters name no column of audit: an INSERT would take a parameter named after a column as the
-    value of that column."""
     return insert(tables.audit).values(
         actor_id=bindparam("audit_actor", type_=BigInteger),
         token_id=bindparam("audit_token", type_=BigInteger),

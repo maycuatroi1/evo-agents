@@ -57,8 +57,6 @@ _CHANGES = {"added": ADDED, "changed": CHANGED, "moved": CHANGED, "removed": DRO
 
 
 def item_changes(old: Document | None, new: Document) -> dict[str, dict[str, list[str]]]:
-    """The codes of the items ``new`` added, changed and dropped since ``old`` (None: every coded item is added), each
-    by kind, in the order of ``diff``; an item with no code is left out."""
     if old is None:
         changes = [(item.kind, item.code, ADDED) for item in new.items]
     else:
@@ -79,8 +77,6 @@ async def version_approved(
     previous: int | None,
     approver: Principal,
 ) -> int:
-    """Emit ``srs.version.approved`` of ``version`` of ``doc``, which ``approver`` just approved after version
-    ``previous`` (None: none was approved before), in the approval's transaction; how many plugins take it."""
     now = await store.snapshot(conn, version)
     before = await store.snapshot(conn, await store.version(conn, doc, previous)) if previous else None
     payload = {
@@ -98,7 +94,6 @@ async def version_approved(
 
 
 def _parent(doc: Document, item: Item) -> str | None:
-    """The code, else the title, of the direct parent of ``item`` in ``doc``."""
     if item.parent is None:
         return None
     parent = doc.items[item.parent]
@@ -106,8 +101,6 @@ def _parent(doc: Document, item: Item) -> str | None:
 
 
 async def _home(conn: AsyncConnection, doc: DocumentRow, version: VersionRow, key: str) -> tuple[Document, Item] | None:
-    """The document a use case ``version`` dropped was in, and the use case there: the newest version before it that
-    holds it."""
     for number in await store.numbers_before(conn, doc.id, version.number):
         content = (await store.snapshot(conn, await store.version(conn, doc, number))).doc
         item = next((item for item in content.items if item.key == key), None)
@@ -118,8 +111,6 @@ async def _home(conn: AsyncConnection, doc: DocumentRow, version: VersionRow, ke
 
 @dataclass(frozen=True)
 class Released:
-    """A use case a review released: the case as the review left it, the release's id and revision."""
-
     case: CaseState
     release_id: int
     rev: int
@@ -133,10 +124,6 @@ async def use_cases_released(
     approver: Principal,
     cases: Sequence[CaseState],
 ) -> list[Released]:
-    """Release each of ``cases``, the use cases of ``version`` to review as a review of ``approver`` leaves them, that is
-    approved at a revision newer than the one the baseline holds, and emit ``srs.use_case.approved`` of each, in the
-    review's transaction; what was released. A use case ``version`` dropped reads from the newest version that held
-    it."""
     found = [case for case in cases if case.state == APPROVED_STATE and case.rev is not None]
     if not found:
         return []
@@ -185,8 +172,6 @@ async def use_cases_released(
 
 
 async def tasks_since(conn: AsyncConnection, project_id: int, document_id: int, version: int) -> bool:
-    """Whether project ``project_id`` turned the feature tasks on after version ``version`` of document
-    ``document_id`` was approved."""
     decided_at = await store.decided_at(conn, document_id, version)
     since = await feature_rule.on_since(conn, auto_tasks.TASKS, project_id)
     return since is not None and decided_at is not None and since > decided_at

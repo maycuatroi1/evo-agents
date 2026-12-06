@@ -45,8 +45,6 @@ ENDS = ("done", "failed", "cancelled")  # a lost run's next attempt, or itself, 
 
 @dataclass(frozen=True)
 class Edge:
-    """Open wait ``wait_id`` of run ``waiter``, which the end of run ``awaited`` (the last of its chain) answers."""
-
     wait_id: int
     waiter: int
     awaited: int
@@ -54,15 +52,11 @@ class Edge:
 
 @dataclass(frozen=True)
 class Node:
-    """What breaking a cycle reads of a run of the graph: its hop and its agent's handle."""
-
     hop: int
     handle: str | None
 
 
 def last_runs(resumed: dict[int, int], ids: Iterable[int]) -> dict[int, int]:
-    """The last run of the chain of resumed runs of each run of ``ids``; ``resumed`` maps a run to the run that goes
-    on from it."""
     found = {}
     for run_id in ids:
         last, seen = run_id, 0
@@ -73,14 +67,12 @@ def last_runs(resumed: dict[int, int], ids: Iterable[int]) -> dict[int, int]:
 
 
 def edges_of(waits: Iterable[tuple[int, int, int]], resumed: dict[int, int]) -> list[Edge]:
-    """The edges of open waits ``waits``, each (id, run holding it, run it awaits)."""
     waits = list(waits)
     last = last_runs(resumed, {awaited for _, _, awaited in waits})
     return [Edge(wait_id, waiter, last[awaited]) for wait_id, waiter, awaited in waits]
 
 
 def cycles(edges: list[Edge]) -> list[list[Edge]]:
-    """The cycles of ``edges``, each the edges of one, at most one a set of runs, in the order of the first run."""
     out: dict[int, list[Edge]] = {}
     for edge in sorted(edges, key=lambda e: e.wait_id):
         out.setdefault(edge.waiter, []).append(edge)
@@ -105,13 +97,10 @@ def cycles(edges: list[Edge]) -> list[list[Edge]]:
 
 
 def to_answer(cycle: list[Edge], nodes: dict[int, Node]) -> Edge:
-    """The edge of ``cycle`` the hub breaks: the wait of the run below, the deepest hop of the cycle (the run the
-    others' work reached last), the newest run on a tie."""
     return max(cycle, key=lambda e: (nodes[e.waiter].hop if e.waiter in nodes else 0, e.waiter, e.wait_id))
 
 
 def upstream(edges: list[Edge], start: int) -> set[int]:
-    """The runs that wait, directly or through other runs, on run ``start`` (the last of its chain)."""
     into: dict[int, list[int]] = {}
     for edge in edges:
         into.setdefault(edge.awaited, []).append(edge.waiter)
@@ -125,13 +114,7 @@ def upstream(edges: list[Edge], start: int) -> set[int]:
     return seen
 
 
-# On the hub
-
-
 async def _resumed(conn: AsyncConnection, ids: set[int]) -> dict[int, int]:
-    """The run that goes on from each run of the chains that start at ``ids``: the run that resumes it, or the next
-    attempt of a run lost (``parent_run_id``), as ``agent_asks._waits`` follows them. A next attempt that re-attach
-    cancelled goes on from nothing: the run it would have replaced came back and goes on itself."""
     r = tables.runs
     resumed: dict[int, int] = {}
     todo = set(ids)
@@ -154,7 +137,6 @@ async def _resumed(conn: AsyncConnection, ids: set[int]) -> dict[int, int]:
 
 
 async def graph(conn: AsyncConnection, also: Iterable[int] = ()) -> tuple[list[Edge], dict[int, int]]:
-    """The edges of every open wait of an ask, and the last run of the chain of each run of ``also``."""
     d = tables.decisions
     query = select(d.c.id, d.c.run_id, d.c.awaits_run_id).where(
         d.c.state == "open", d.c.category == runs.WAIT_DECISION_CATEGORY, d.c.awaits_run_id.is_not(None)
@@ -172,7 +154,6 @@ async def _nodes(conn: AsyncConnection, ids: Iterable[int]) -> dict[int, Node]:
 
 
 async def upstream_handles(conn: AsyncConnection, run_id: int) -> set[str]:
-    """The handles of the agents whose runs wait, directly or through other runs, on the chain of run ``run_id``."""
     edges, last = await graph(conn, [run_id])
     waiting = upstream(edges, last[run_id])
     return {node.handle for node in (await _nodes(conn, waiting)).values() if node.handle}
@@ -188,7 +169,6 @@ def _why(edge: Edge, cycle: list[Edge], nodes: dict[int, Node]) -> str:
 
 
 async def _break(conn: AsyncConnection, edge: Edge) -> int | None:
-    """Answer wait ``edge.wait_id`` when it still closes a cycle, in the caller's transaction; the run it woke."""
     from evo_agents.hub.server.agents.service import (
         asks as agent_asks,  # they hand work through the routes that import this
     )
@@ -225,7 +205,6 @@ async def _break(conn: AsyncConnection, edge: Edge) -> int | None:
 
 
 async def break_cycles(engine: AsyncEngine) -> int:
-    """Break each cycle of the wait graph once, each in a transaction of its own; how many broke."""
     async with engine.begin() as conn:
         edges, _ = await graph(conn)
         found = cycles(edges)
@@ -243,11 +222,7 @@ async def break_cycles(engine: AsyncEngine) -> int:
     return broken
 
 
-# A wait whose awaited run ended
-
-
 async def _ended(conn: AsyncConnection, ids: Iterable[int]) -> dict[int, tuple[str, str]]:
-    """(state, agent handle) of each run of ``ids`` that ended in ENDS at least ENDED_GRACE ago, as an agent's run."""
     r, p = tables.runs, tables.agent_profiles
     query = (
         select(r.c.id, r.c.state, p.c.handle)
@@ -258,9 +233,6 @@ async def _ended(conn: AsyncConnection, ids: Iterable[int]) -> dict[int, tuple[s
 
 
 async def _answer_ended(conn: AsyncConnection, wait_id: int) -> int | None:
-    """Answer wait ``wait_id`` when the last run of the chain it awaits still ended, in the caller's transaction, as
-    that run's end does (``agent_asks.answer_asker``), the awaited run locked first as its move locks it; the run it
-    woke."""
     from evo_agents.hub.server.agents.service import (
         asks as agent_asks,  # they hand work through the routes that import this
     )
@@ -287,8 +259,6 @@ async def _answer_ended(conn: AsyncConnection, wait_id: int) -> int | None:
 
 
 async def answer_ended(engine: AsyncEngine) -> int:
-    """Answer each open wait of an ask whose awaited chain ended (``_ended``) and left it open, each in a transaction
-    of its own; how many runs woke."""
     async with engine.begin() as conn:
         edges, _ = await graph(conn)
         if not edges:

@@ -35,9 +35,6 @@ log = logging.getLogger(__name__)
 
 
 async def keep(conn: AsyncConnection, chat: ChatAccess, user: Principal, message_id: int, text: str) -> str:
-    """Keep the values of ``text``, message ``message_id`` of ``user`` in ``chat``, as their secrets (see the module);
-    the text the hub stores, which it writes in place of the message's when it differs from ``text``. The values are
-    masked instead when their references would make the text longer than a message may be."""
     values = chat_secrets.values(text, MAX_SECRET_BYTES)
     sealer = CURRENT.get()
     names: dict[str, str] = {}
@@ -76,9 +73,6 @@ async def keep(conn: AsyncConnection, chat: ChatAccess, user: Principal, message
 
 
 async def lease(conn: AsyncConnection, chat: ChatAccess, user: Principal, text: str, mentions: list[dict]) -> None:
-    """Bind the live secrets of ``user`` that ``text``, their message in ``chat``, refers to (the message's own, or
-    one they wrote before, in this chat or another), to the project of each run its ``mentions`` started or woke for
-    them (a mention's ``run_id``), on any of their workers. Another member's reference binds none of theirs."""
     run_ids = [mention["run_id"] for mention in mentions if mention.get("run_id") is not None]
     names = chat_secrets.references(text)
     if not run_ids or not names:

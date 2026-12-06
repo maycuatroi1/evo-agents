@@ -34,7 +34,6 @@ def reference(name: str) -> str:
 
 
 def env_var(name: str) -> str:
-    """The variable the secret of a chat message named ``name`` sets: CHAT_SECRET_<chat>_<message>_<n>."""
     found = REFERENCE.fullmatch(reference(name))
     if found is None:
         raise ValueError(f"{name!r} is not the name of a chat message's secret")
@@ -42,8 +41,6 @@ def env_var(name: str) -> str:
 
 
 def values(text: str, max_bytes: int) -> list[str]:
-    """The distinct values of ``text`` to keep as secrets, in order, at most MAX_PER_MESSAGE: each of MIN_CHARS to
-    ``max_bytes`` bytes."""
     found: list[str] = []
     for start, end in secret_spans(text):
         value = text[start:end]
@@ -53,8 +50,6 @@ def values(text: str, max_bytes: int) -> list[str]:
 
 
 def kept_text(text: str, names: Mapping[str, str]) -> str:
-    """``text`` as the hub stores it: each value of ``names`` (value to secret name) replaced by its reference, and
-    each other value ``secret_spans`` finds by ``***``, wherever it shows; then what else ``redact`` finds masked."""
     parts, last, found = [], 0, {}
     for start, end in secret_spans(text):
         value = text[start:end]
@@ -68,13 +63,10 @@ def kept_text(text: str, names: Mapping[str, str]) -> str:
 
 
 def references(text: str) -> list[str]:
-    """The names of the secrets of chat messages that ``text`` refers to, in order, once each."""
     return list(dict.fromkeys(found["name"] for found in REFERENCE.finditer(text)))
 
 
 def inbox_lines(text: str, author: str) -> str:
-    """The lines a run's inbox adds under a message of ``author`` whose ``text`` refers to secrets of chat messages:
-    the variable of each; empty for none."""
     lines = [
         INBOX_LINE.format(name=name, author=author, env_var=env_var(name), command=ENV_COMMAND)
         for name in references(text)

@@ -88,8 +88,6 @@ async def health(request: Request, response: Response):
 
 
 async def _revision(engine, what: str) -> tuple[str | None, Literal["ok", "unavailable"]]:
-    """The schema revision read through ``engine`` and ``ok``, or None and ``unavailable`` when its pool or Postgres
-    does not answer in time."""
     try:
         return await schema_revision(engine, HEALTH_TIMEOUT), "ok"
     except (psycopg.Error, sa_exc.DBAPIError, OSError, TimeoutError) as exc:  # PoolTimeout arrives as a DBAPIError
@@ -98,9 +96,6 @@ async def _revision(engine, what: str) -> tuple[str | None, Literal["ok", "unava
 
 
 async def _reaper(engine) -> tuple[datetime | None, bool]:
-    """(when the reaper's newest pass ended, whether it is stale): stale when that pass is older than REAPER_STALE,
-    or when there is none while the hub's worker has queued the job. A read that fails is logged and fails nothing,
-    as the database's own check says whether Postgres answers."""
     try:
         at, queued = await reaper_pass.last_pass(engine, HEALTH_TIMEOUT)
     except (psycopg.Error, sa_exc.DBAPIError, OSError, TimeoutError) as exc:
@@ -115,8 +110,6 @@ async def _reaper(engine) -> tuple[datetime | None, bool]:
 
 
 async def _build(engine) -> dict:
-    """The fields of the build the hub runs and of nightly (``health.build_fields``); without nightly's when the read
-    of hub_nightly fails, which is logged and fails nothing."""
 
     async def read():
         async with engine.connect() as conn:
@@ -131,7 +124,6 @@ async def _build(engine) -> dict:
 
 
 def _pools(state) -> dict[str, dict[str, int]]:
-    """The figures of the api's pools, those it opened."""
     found = {}
     for name, attr in (("api", "pool"), ("heartbeat", "heartbeat_pool")):
         pool = getattr(state, attr, None)

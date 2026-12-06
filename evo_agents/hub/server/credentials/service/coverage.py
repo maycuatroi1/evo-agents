@@ -20,8 +20,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def uncovered(conn: AsyncConnection, project_id: int, member_id: int, origins: dict[str, str]) -> dict[str, str]:
-    """Of ``origins`` (repo -> origin), those a git secret bound to project ``project_id`` covers but none that a run
-    of member ``member_id`` would be leased (see the module), repo -> origin."""
     wanted = {repo: origin for repo, origin in origins.items() if origin and github_repo(origin) is None}
     if not wanted:
         return {}

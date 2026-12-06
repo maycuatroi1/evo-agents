@@ -65,7 +65,6 @@ def _open_text(open_ids: Sequence[int]) -> str:
 
 
 def review_task(project: str, doc: DocumentRow, version: VersionRow, open_ids: Sequence[int] = ()) -> str:
-    """The task of @ba's review of ``version`` of ``doc`` in ``project``, whose open findings are ``open_ids``."""
     number, slug = version.number, doc.slug
     again = (
         f", again (round {version.round}): it was sent back and submitted once more, and the other documents and "
@@ -125,8 +124,6 @@ def review_task(project: str, doc: DocumentRow, version: VersionRow, open_ids: S
 
 
 async def review_entered(conn: AsyncConnection, access: ProjectAccess, doc: DocumentRow, version: VersionRow):
-    """Hand @ba the review of ``version`` of ``doc``, which entered review now (in any round), in the caller's
-    transaction; the task run, or None when there is none to start (see the module)."""
     if version.state != "in_review":
         return None
     again = f", round {version.round}" if version.round > 1 else ""
@@ -146,8 +143,6 @@ async def review_entered(conn: AsyncConnection, access: ProjectAccess, doc: Docu
 def case_task(
     project: str, doc: DocumentRow, version: VersionRow, case: CaseState, author: str, open_ids: Sequence[int] = ()
 ) -> str:
-    """The task of @ba's review of use case ``case`` of ``doc`` in ``project``, sent to review on its own from version
-    ``version`` by ``author``, whose open findings are ``open_ids``."""
     number, slug, code, name = version.number, doc.slug, case.code or case.key, case_name(case)
     again = f", round {case.round}: it was sent back and sent once more" if case.round > 1 else ""
     if case.released:
@@ -194,8 +189,6 @@ async def case_entered(
     revision: revisions.Revision,
     author: str,
 ):
-    """Hand @ba the review of use case ``case``, whose ``revision`` was sent to review on its own from ``version`` of
-    ``doc``, in the caller's transaction; the task run, or None when there is none to start."""
     again = f", round {case.round}" if case.round > 1 else ""
     title = f"@{BA} reviews {case_name(case)} of {doc.slug}{again}"
     open_ids = [row.id for row in await findings.findings(conn, doc, findings.OPEN)]

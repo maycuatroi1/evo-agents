@@ -91,9 +91,6 @@ HEADING = "# Your autonomy on this run"
 
 @dataclass(frozen=True)
 class Who:
-    """The principal of a run as the card names them: login, role (lead, member or intern), unit slug, and the login
-    of the person they report to (an intern's, who answers the run's decisions; None otherwise)."""
-
     login: str
     role: str
     unit: str
@@ -102,10 +99,6 @@ class Who:
 
 @dataclass(frozen=True)
 class Card:
-    """The card's text, the mode each class acts in for the agent, the categories its agent may ask, and what set the
-    mode of each class (``Choice.source``: a ceiling, a preference, a policy), which the worker's hook names when it
-    refuses a command, and the principal's login, which the run's commits and its hook's events name."""
-
     text: str
     modes: dict[str, str] = field(default_factory=dict)
     categories: tuple[str, ...] = FREE_CATEGORIES
@@ -117,19 +110,16 @@ class Card:
         return ships(self.modes)
 
     def spec(self) -> dict:
-        """As the claim gives it to the worker (``RunSpec.autonomy``)."""
         found = {"card": self.text, "modes": dict(self.modes), "categories": list(self.categories)}
         found |= {"sources": dict(self.sources)} if self.sources else {}
         return found | ({"principal": self.principal} if self.principal else {})
 
 
 def ships(modes: Mapping[str, str] | None) -> bool:
-    """Whether merging, deploying and releasing are the agent's: K5 and K6 auto, or no snapshot at all."""
     return not modes or (modes.get("K5") == AUTO and modes.get("K6") == AUTO)
 
 
 def agent_mode(held: Mapping) -> str:
-    """The mode a class of the snapshot acts in for the agent: an ask of a project policy is the flows' that hold it."""
     if held["mode"] == ASK and str(held.get("source", "")).startswith(POLICY):
         return AUTO
     return held["mode"]
@@ -157,7 +147,6 @@ def _principal(who: Who, level: str) -> str:
 
 
 def card(snapshot: Mapping, who: Who) -> Card:
-    """The card of a run whose autonomy is ``snapshot`` (``autonomy_levels.snapshot``) and whose principal is ``who``."""
     classes = snapshot["classes"]
     modes = {klass: agent_mode(classes[klass]) for klass in CLASSES}
     sources = {klass: str(classes[klass].get("source") or "") for klass in CLASSES}
@@ -189,9 +178,6 @@ def card(snapshot: Mapping, who: Who) -> Card:
 
 
 def decision_lines(where: str, autonomy: Mapping | None) -> list[str]:
-    """The categories of decision the agent of a plan run may ask, and where it writes the others: those the card
-    names (``autonomy``, as ``Card.spec`` gives it) and architecture and scope, or PROMPTED_DECISION_CATEGORIES for a
-    run without one."""
     if autonomy:
         categories = [name for name in autonomy.get("categories") or FREE_CATEGORIES if name in DECISION_CATEGORY_TEXT]
         head = "- Ask only a decision of one of these categories, the ones your autonomy card above leaves to ask:"
@@ -206,8 +192,6 @@ def decision_lines(where: str, autonomy: Mapping | None) -> list[str]:
 
 
 def checkpoint_rule(autonomy: Mapping | None) -> str:
-    """The rule of a plan run on its checkpoint steps: merging, deploying and releasing are the agent's only when K5
-    and K6 are auto for it."""
     if ships((autonomy or {}).get("modes")):
         return (
             "- A step is ready when its status is pending and every step its depends_on names is done. Do ready steps "
@@ -223,13 +207,11 @@ def checkpoint_rule(autonomy: Mapping | None) -> str:
 
 
 def with_card(prompt: str, autonomy: Mapping | None) -> str:
-    """``prompt`` opened by the card of ``autonomy`` (``Card.spec``); as it is for a run without one."""
     text = (autonomy or {}).get("card")
     return f"{text}\n\n{prompt}" if text else prompt
 
 
 def without_card(prompt: str) -> str:
-    """``prompt`` without the card ``with_card`` opened it with; as it is when it opens with none."""
     if not prompt.startswith(HEADING):
         return prompt
     _, _, rest = prompt.partition("\n\n")
@@ -260,8 +242,6 @@ SCOPE_CATEGORY = "scope"
 
 
 def asked_class(category: str, question: str) -> str | None:
-    """The class of K5 and K6 a question of ``category`` asks about: merge K5 and deploy K6 by their category, and a
-    scope question that asks leave to merge into a default branch (K5), or to deploy or release (K6), by its words."""
     for klass in GATED_CLASSES:
         if category in CLASS_CATEGORIES[klass]:
             return klass
@@ -271,7 +251,6 @@ def asked_class(category: str, question: str) -> str | None:
 
 
 def rule_line(made: Card, klass: str) -> str:
-    """The line of card ``made`` that leaves class ``klass`` to the agent, as the agent read it in its prompt."""
     named = f"{klass} {CLASS_NAMES[klass]}"
     lines = made.text.splitlines()
     for line in lines:
@@ -281,10 +260,6 @@ def rule_line(made: Card, klass: str) -> str:
 
 
 def category_left_to_agent(made: Card | None, category: str) -> tuple[str, str] | None:
-    """(class, the card's line that leaves it to the agent) when ``category`` is the category of a class card ``made``
-    has auto and asks in no category of its own: run #1675, at A5, asked its owner under access to merge a pull request
-    the merge check failed, and parked. None for a run without a card, a category of no class (architecture, scope:
-    ``asked_class`` reads those), one the card leaves to ask, and one of a class it has notify, asked as before."""
     if made is None or category in made.categories:
         return None
     klass = next((name for name, categories in CLASS_CATEGORIES.items() if category in categories), None)
@@ -294,9 +269,6 @@ def category_left_to_agent(made: Card | None, category: str) -> tuple[str, str] 
 
 
 def left_to_agent(made: Card | None, category: str, question: str) -> tuple[str, str] | None:
-    """(class, the card's line that leaves it to the agent) when a question of ``category`` asks about K5 or K6
-    (``asked_class``) and card ``made`` has that class auto with no ask of its own in the category (a K5 that asks on a
-    risk path of the merge queue still asks merge); None for a run without a card, which asks as before."""
     if made is None:
         return None
     klass = asked_class(category, question)

@@ -49,18 +49,14 @@ MAX_REASON_CHARS = 200  # of a push service's answer, in a delivery's last_error
 
 
 def device_config(address: str, params: dict | None) -> dict:
-    """What a sender's ``deliver`` takes of a device: its address and its params."""
     return {**(params or {}), "address": address}
 
 
 class PushSender(Channel):
-    """Sends pushes to the devices of one kind (``kind``); off while ``missing`` names a variable."""
-
     kind: ClassVar[str] = ""
 
     @classmethod
     def missing(cls, config) -> list[str]:
-        """The variables this sender still needs on a hub configured with ``config``; empty when it is on."""
         return []
 
     async def prepare(self, conn: AsyncConnection, notification: Outgoing) -> Outgoing:
@@ -85,12 +81,10 @@ class PushSender(Channel):
         return await self.deliver(push_payload.payload(notification, self.public_url()), config)
 
     async def deliver(self, payload: dict, config: dict) -> str | None:
-        """Push ``payload`` to the device ``config`` describes (``device_config``); the id the service gave it."""
         raise NotImplementedError
 
 
 def retry_after(answer: httpx.Response) -> float:
-    """The seconds a 429 asks to wait: its Retry-After in seconds or as a date, else BACKOFF_SECONDS."""
     said = answer.headers.get("retry-after", "").strip()
     if said.isdigit():
         return float(said)
@@ -106,7 +100,6 @@ def _reason(answer: httpx.Response) -> str:
 
 
 def outcome(answer: httpx.Response) -> str | None:
-    """The id a push service's answer gives a push it took (its Location), or the exception its refusal is."""
     status = answer.status_code
     if 200 <= status < 300:
         return answer.headers.get("location")
@@ -120,8 +113,6 @@ def outcome(answer: httpx.Response) -> str | None:
 
 
 class WebPushChannel(PushSender):
-    """Web Push to a browser's subscription (the module)."""
-
     kind = WEBPUSH
     transport: ClassVar[httpx.AsyncBaseTransport | None] = None  # tests hand the push service in here
 
@@ -130,7 +121,6 @@ class WebPushChannel(PushSender):
         return list(VAPID_VARIABLES) if config is None else config.webpush_missing()
 
     def application_server_key(self) -> str | None:
-        """The public VAPID key browsers subscribe with, or None while Web Push is off."""
         return None if self.missing(self.config) else webpush.public_key(self.config.vapid_private_key)
 
     async def deliver(self, payload: dict, config: dict) -> str | None:
@@ -160,7 +150,6 @@ class WebPushChannel(PushSender):
 
 
 def senders_on(config) -> dict[str, bool]:
-    """Each kind of push device, and whether the hub configured with ``config`` sends to it now."""
     found = {}
     for kind in KINDS:
         cls = channel_class(kind)

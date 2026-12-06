@@ -59,11 +59,8 @@ from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 
-# Reading
-
 
 def view_of(row, figures: Figures | None) -> dict:
-    """The fields of ``AgentAccount`` from a row of ``account_rows`` and the account's figures."""
     values = dict(row._mapping)
     now = values.pop("now")
     del values["profile_id"]
@@ -74,13 +71,9 @@ def view_of(row, figures: Figures | None) -> dict:
 
 
 async def view(conn: AsyncConnection, profile_id: int, name: str) -> dict:
-    """The fields of ``AgentAccount`` of the live account ``name`` of the profile, which exists."""
     row = await repository.account_of(conn, bound_names, profile_id, name)
     figures = await agent_account_figures(conn, [profile_id], [row.id])
     return view_of(row, figures.get(row.id))
-
-
-# Checks
 
 
 def value_of(secret: SecretStr) -> str:
@@ -107,8 +100,6 @@ def unique(values: list[str]) -> list[str]:
 
 
 async def admin_agent(conn: AsyncConnection, user: Principal, project: str, handle: str) -> tuple[ProjectAccess, int]:
-    """The access to ``project`` and the id of its live, non-default profile ``handle``, its row locked; 404 for a
-    project or an agent the caller cannot see, 403 without the admin role, 422 for the default or a deleted profile."""
     access = await project_access(conn, user, project)
     if not holds(access.role, "admin"):
         held = access.role or "no grant"
@@ -126,8 +117,6 @@ async def admin_agent(conn: AsyncConnection, user: Principal, project: str, hand
 
 
 async def agent_workers(conn: AsyncConnection, user: Principal, access: ProjectAccess, names: list[str]) -> list[int]:
-    """The ids of the workers ``names``, each the caller's own and not revoked or a shared one of another member, and
-    serving the project; the caller's own first when two share a name. 422 for any other, naming it."""
     found: dict[str, list] = {}
     for row in await repository.usable_workers(conn, user.user_id, access.project_id, names):
         found.setdefault(row.name, []).append(row)
@@ -152,9 +141,6 @@ def agent_target(project: str, handle: str, secret_id: int, fields: list[str] | 
     return f"{project}/@{handle} secret:{secret_id}{named}"
 
 
-# Writing
-
-
 async def put(
     engine: AsyncEngine,
     request: Request,
@@ -164,7 +150,6 @@ async def put(
     name: str,
     body: AgentAccountWrite,
 ) -> AgentAccountWritten:
-    """Give the agent the account ``name``, or replace it whole, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         if (refusal := env_name_refusal(body.env_var)) is not None:
             raise Unprocessable(refusal)
@@ -194,7 +179,6 @@ async def put(
 
 
 async def _change(conn: AsyncConnection, sealer, profile_id: int, name: str, body: AgentAccountChange) -> int:
-    """The changes of ``body`` to the live account ``name``; its id."""
     secret_id = await repository.locked_env_account(conn, profile_id, name)
     if secret_id is None:
         raise NotFound(f"the agent has no account named {name}")
@@ -218,7 +202,6 @@ async def change(
     name: str,
     body: AgentAccountChange,
 ) -> tuple[AgentAccount, list[str]]:
-    """The account after the changes of ``body``, and the names of what changed."""
     async with UnitOfWork(engine) as conn:
         named = sorted(body.model_fields_set)
         if not named:
@@ -243,7 +226,6 @@ async def change(
 
 
 async def delete(engine: AsyncEngine, user: Principal, project: str, handle: str, name: str) -> int:
-    """Delete the account ``name`` of the agent; the number of its leases revoked."""
     async with UnitOfWork(engine) as conn:
         access, profile_id = await admin_agent(conn, user, project, handle)
         secret_id = await repository.locked_env_account(conn, profile_id, name)
@@ -257,5 +239,4 @@ async def delete(engine: AsyncEngine, user: Principal, project: str, handle: str
 
 
 async def retire_profile_accounts(conn: AsyncConnection, profile_id: int) -> int:
-    """Delete every live account of the profile, as deleting the profile does; how many there were."""
     return await repository.retire_profile_accounts(conn, profile_id)

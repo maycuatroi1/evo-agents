@@ -137,12 +137,10 @@ OTHER_SKIP = re.compile(r"\b(?:skip|skipif|xfail|skipTest|SkipTest)\b|\.(?:skip|
 
 
 def tag_version_text(tag: str, prefix: str) -> str:
-    """The version a tag names: 0.25.0 of v0.25.0 under the prefix v."""
     return tag[len(prefix) :] if tag.startswith(prefix) else tag
 
 
 def pypi_url(version: str) -> str:
-    """The page of ``version`` of the distribution on PyPI."""
     return f"https://pypi.org/project/{PYPI_PROJECT}/{version}/"
 
 
@@ -152,8 +150,6 @@ def _lines(text: str):
 
 
 def _playwright(lines: list[str]) -> list[str]:
-    """The tests Playwright's summary lists under ``N failed``, each ``[project] file › title``, line numbers left
-    out so the same test keeps its id once lines move."""
     found, listing = [], False
     for line in lines:
         if PLAYWRIGHT_SUMMARY.match(line):
@@ -168,8 +164,6 @@ def _playwright(lines: list[str]) -> list[str]:
 
 
 def failed_tests(log: str | None) -> list[str]:
-    """The ids of the tests a job's log says failed, each once in the order it names them: pytest's node ids of its
-    FAILED and ERROR lines, and Playwright's failed tests."""
     lines = list(_lines(log or ""))
     found = [match.group(1).strip() for match in map(PYTEST_FAILED.match, lines) if match]
     found += _playwright(lines)
@@ -177,29 +171,22 @@ def failed_tests(log: str | None) -> list[str]:
 
 
 def infra_rule(log: str | None) -> str | None:
-    """The name of the first of INFRA_RULES the log matches, or None."""
     text = "\n".join(_lines(log or ""))
     return next((name for name, rule in INFRA_RULES if rule.search(text)), None)
 
 
 def gate(log: str | None) -> bool:
-    """Whether a job's log reads as a gate's: two or more lines that each give the result of a job it needs
-    (NEEDS_RESULT), one of them failed or cancelled."""
     results = [match.group(1) for match in map(NEEDS_RESULT.match, _lines(log or "")) if match]
     return len(results) > 1 and any(result in GATE_FAILED for result in results)
 
 
 def failed_step(job: dict) -> str | None:
-    """The name of the first step of ``job`` (as GitHub lists a job) that failed."""
     steps = job.get("steps") if isinstance(job.get("steps"), list) else []
     found = next((s for s in steps if isinstance(s, dict) and s.get("conclusion") in FAILED_CONCLUSIONS), None)
     return str(found.get("name")) if found and found.get("name") else None
 
 
 def job_failure(job: dict, log: str | None) -> dict:
-    """What the hub keeps of one failed job: its name, link and failed step, the tests its log says failed (else the
-    job and the step as one id), the infrastructure rule its log matched when it names no test, whether it is a gate
-    when it names no test, and its log's end."""
     name, step = str(job.get("name") or f"job {job.get('id')}"), failed_step(job)
     tests = failed_tests(log)
     ids = tests or [f"{name}: {step or job.get('conclusion') or 'failed'}"[:MAX_ID_CHARS]]
@@ -218,22 +205,18 @@ def job_failure(job: dict, log: str | None) -> dict:
 
 
 def summary(jobs: list[dict]) -> dict:
-    """The failure of a red tag of its failed jobs (``job_failure``): them, every id once, and whether the
-    infrastructure alone failed it; the ids and the infrastructure of gates only when every failed job is one."""
     own = [job for job in jobs if not job.get("gate")] or jobs
     ids = list(dict.fromkeys(item for job in own for item in job["ids"]))[:MAX_IDS]
     return {"jobs": jobs, "ids": ids, "infra": bool(own) and all(job["infra"] for job in own)}
 
 
 def failed_jobs(jobs: list[dict]) -> list[dict]:
-    """The jobs of a run that failed it, at most MAX_FAILED_JOBS."""
     return [job for job in jobs if isinstance(job, dict) and job.get("conclusion") in FAILED_CONCLUSIONS][
         :MAX_FAILED_JOBS
     ]
 
 
 def published(run: dict, jobs: list[dict]) -> bool:
-    """Whether the workflow run ``run`` completed with success and its job PUBLISH_JOB succeeded."""
     publish = [job for job in jobs if isinstance(job, dict) and job.get("name") == PUBLISH_JOB]
     return (
         run.get("conclusion") == "success" and bool(publish) and all(j.get("conclusion") == "success" for j in publish)
@@ -241,14 +224,11 @@ def published(run: dict, jobs: list[dict]) -> bool:
 
 
 def same_tests(before: list[str] | None, now: list[str] | None) -> list[str]:
-    """The test ids that failed at both of two tags in a row, in the order the second names them."""
     earlier = set(before or [])
     return [item for item in now or [] if item in earlier]
 
 
 def failures_text(tag: str, workflow_url: str | None, failures: dict | None) -> str:
-    """What the fix prompt says of the CI of red tag ``tag``: the run, and for each failed job its step, the tests that
-    failed and the end of its log; at most MAX_FAILURE_CHARS."""
     failures = failures or {}
     lines = [f"The run of the workflow for {tag}: {workflow_url or 'its link was not read'}."]
     for job in failures.get("jobs") or []:
@@ -265,15 +245,12 @@ def failures_text(tag: str, workflow_url: str | None, failures: dict | None) -> 
 
 
 def allowed_skip(text: str) -> bool:
-    """Whether a line that adds a skip is one a fix may add: ``pytest.importorskip`` alone, or a skip on one platform
-    that gives its reason."""
     if "importorskip" in text and not OTHER_SKIP.search(text.replace("importorskip", "")):
         return True
     return bool(PLATFORM.search(text) and REASON.search(text))
 
 
 def always_true(text: str) -> bool:
-    """Whether ``text``, a line of a Python test, asserts a constant that is true: ``assert True``, ``assert 1``."""
     line = text.strip()
     if not line.startswith("assert"):
         return False
@@ -286,8 +263,6 @@ def always_true(text: str) -> bool:
 
 
 def release_signs(files: list[diff_signs.FileDiff], repo: str) -> list[dict]:
-    """The signs of test hacking in the diff ``files`` of a release run's change (see the module), each
-    ``{kind, path, line, text}`` as ``diff_signs.hack_signs`` gives them."""
     signs = diff_signs.hack_signs(files, repo=repo, protected=[])
     kept = [
         sign
@@ -305,12 +280,10 @@ def release_signs(files: list[diff_signs.FileDiff], repo: str) -> list[dict]:
 
 
 def stopping(signs: list[dict]) -> list[dict]:
-    """The signs of ``release_signs`` that keep a fix from landing (RELEASE_STOPS)."""
     return [sign for sign in signs if sign["kind"] in RELEASE_STOPS]
 
 
 def signs_text(signs: list[dict], limit: int = 5) -> str:
-    """The signs of ``release_signs`` in one line: what each is, where."""
     shown = []
     for sign in signs[:limit]:
         where = f"{sign['path']}:{sign['line']}" if sign.get("line") else sign["path"]

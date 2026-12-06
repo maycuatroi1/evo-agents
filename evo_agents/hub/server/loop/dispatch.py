@@ -85,7 +85,6 @@ def _refused(why: str) -> Handed:
 
 
 async def _owner(conn: AsyncConnection, project_id: int, worker: LoopWorker) -> tuple[str | None, str | None]:
-    """(the login of the owner of worker ``worker``, why the runs cannot go in that name: no writer role)."""
     u, g = tables.users, tables.grants
     login = await conn.scalar(select(u.c.login).where(u.c.id == worker.owner_id))
     role = await conn.scalar(select(g.c.role).where(g.c.user_id == worker.owner_id, g.c.project_id == project_id))
@@ -98,8 +97,6 @@ async def _owner(conn: AsyncConnection, project_id: int, worker: LoopWorker) -> 
 
 
 async def _insert(conn: AsyncConnection, values: dict, item: ItemView) -> tuple[int | None, str | None]:
-    """(the run made of ``values`` for work item ``item``, why the database refused it), in a savepoint; queued for its
-    worker. It acts for the owner of the item's goal (``run_autonomy``), for the sponsor of its agent without one."""
     from evo_agents.hub.server.runs.service.dispatch import insert_run
     from evo_agents.hub.server.runs.service.state import notify_queued
 
@@ -115,7 +112,6 @@ async def _insert(conn: AsyncConnection, values: dict, item: ItemView) -> tuple[
 
 
 async def _handed(conn: AsyncConnection, project: str, project_id: int, item: ItemView, run_id: int, owner) -> None:
-    """The run's first event, its link on the frame task, and the audit row."""
     from evo_agents.hub.server.runs.service.state import write_event
 
     text = f"Queued by the Loop of project {project} for work item #{item.id} ({item.key}), as {owner[0]}."
@@ -152,9 +148,6 @@ def _values(project_id: int, kind: str, item: ItemView, view: View, worker: Loop
 
 
 async def _harness_origin(conn: AsyncConnection, project_id: int, project: str, worker: LoopWorker, harness: str):
-    """Why an author run in the name of ``worker``'s owner cannot reach the harness ``harness``: no project of the
-    owner's lists an origin for it, so no credential is leased for it and the worker's preflight fails the run; None
-    when one does."""
     if harness in await repo_origins(conn, project_id, worker.owner_id, [harness]):
         return None
     return (
@@ -164,7 +157,6 @@ async def _harness_origin(conn: AsyncConnection, project_id: int, project: str, 
 
 
 async def _author_run(conn: AsyncConnection, project_id: int, item: ItemView, view: View, worker: LoopWorker):
-    """The author run of build ``item`` on ``worker``, in Loop mode."""
     from evo_agents.hub.server.runs.service.dispatch import author_repos, worker_as_pinned
 
     project = await _project(conn, project_id)
@@ -200,7 +192,6 @@ async def _author_run(conn: AsyncConnection, project_id: int, item: ItemView, vi
 
 
 async def _plan_repos(conn: AsyncConnection, project_id: int, plan_id: str | None):
-    """(the plan's revision and title, the repos of its plan run), or (None, why it cannot run)."""
     from evo_agents.hub.server.runs.service.dispatch import plan_run_repos
 
     p = tables.plans
@@ -225,8 +216,6 @@ async def _plan_repos(conn: AsyncConnection, project_id: int, plan_id: str | Non
 async def _plan_worker(
     conn: AsyncConnection, project_id: int, item: ItemView, view: View, worker: LoopWorker
 ) -> tuple[LoopWorker, str | None]:
-    """(the worker of the plan run of ``item``, why none): the plan's worker_labels, when it has any, narrow the
-    selector of the run to the nodes of the pool that hold them as well."""
     p = tables.plans
     body = await conn.scalar(select(p.c.body).where(p.c.project_id == project_id, p.c.plan_id == item.plan_id))
     wanted = body.get("worker_labels") if isinstance(body, dict) else None
@@ -238,7 +227,6 @@ async def _plan_worker(
 
 
 async def _plan_run(conn: AsyncConnection, project_id: int, item: ItemView, view: View, worker: LoopWorker):
-    """The plan run of deliver ``item`` on ``worker``."""
     project = await _project(conn, project_id)
     held, problem = await _plan_repos(conn, project_id, item.plan_id)
     if held is None:
@@ -264,7 +252,6 @@ async def _plan_run(conn: AsyncConnection, project_id: int, item: ItemView, view
 
 
 async def _task_run(conn: AsyncConnection, project_id: int, item: ItemView) -> Handed:
-    """The task run of brainstorm, use_case or discover ``item`` for its agent type."""
     project = await _project(conn, project_id)
     if item.kind == BRAINSTORM:
         task, title = await texts.brainstorm_task(conn, project, item)
@@ -284,7 +271,6 @@ async def _task_run(conn: AsyncConnection, project_id: int, item: ItemView) -> H
 async def hand_out(
     conn: AsyncConnection, project_id: int, item: ItemView, view: View, worker: LoopWorker
 ) -> Handed | None:
-    """The run of work item ``item``, which passed admission, as the module says; None for no kind of the Loop's."""
     if item.kind == ACT:
         return await act.hand_out(conn, project_id, item, view.now)
     if item.kind in (BRAINSTORM, USE_CASE, DISCOVER):

@@ -11,22 +11,15 @@ TAG = "release.tag"  # the hub tagged a release: "<project> cycle:<id> run:<id> 
 
 
 class Refusal(Exception):
-    """Why the hub does not land a run, in words safe to show."""
-
     cause = "refused"
 
 
 class Hacking(Refusal):
-    """The run's change shows signs of test hacking."""
-
     cause = "hacking"
 
 
 @dataclass(frozen=True)
 class Landing:
-    """A release run waiting to land, with its cycle, schedule, project and repo, and the CI of its branch before the
-    tag when the schedule has a pre-tag workflow (``service.pretag``)."""
-
     run_id: int
     cycle_id: int
     project_id: int

@@ -54,7 +54,6 @@ def _signature(function) -> dict:
 
 
 def _metadata(item) -> str:
-    """A metadata object of an ``Annotated`` as its kind and its settings: Depends(web_session), Path(pattern=...)."""
     if hasattr(item, "dependency"):
         return f"Depends({getattr(item.dependency, '__name__', '?')})"
     settings = [
@@ -126,11 +125,7 @@ def surface() -> dict:
     return {"api_version": list(api.API_VERSION), "names": names}
 
 
-# The rule of versions
-
-
 def _widens(old: str, new: str) -> bool:
-    """Whether annotation ``new`` is ``old``, or ``old`` with more values in its Literals."""
     if old == new:
         return True
     try:
@@ -178,8 +173,6 @@ def _same_or_wider(old: dict, new: dict) -> bool:
 
 
 def _adds(old: list[dict], new: list[dict]) -> bool:
-    """Whether the list ``new`` (of parameters or fields) is ``old``, each the same or wider, then items with a
-    default."""
     if len(new) < len(old) or [item["name"] for item in old] != [item["name"] for item in new[: len(old)]]:
         return False
     if not all(_same_or_wider(a, b) for a, b in zip(old, new, strict=False)):

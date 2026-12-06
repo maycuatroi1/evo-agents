@@ -12,12 +12,8 @@ from evo_agents.hub.credentials.core import PROVIDER_KIND
 from evo_agents.hub.server.accounts.repository.accounts import bound_names
 from evo_agents.hub.tables import core as tables
 
-# Reading
-
 
 def provider_rows(where, name: str | None = None):
-    """The live provider accounts that ``where`` (a clause on secrets) keeps, with their endpoint, bindings and
-    settings, by name; ``name`` alone, when given."""
     s, p, a, b = tables.secrets, tables.provider_accounts, tables.accounts, tables.secret_bindings
     statement = (
         select(
@@ -49,19 +45,16 @@ def provider_rows(where, name: str | None = None):
 
 
 async def owned(conn: AsyncConnection, owner_id: int, name: str | None = None) -> list:
-    """The rows of ``owner_id``'s live provider accounts (``name`` alone, when given)."""
     return list((await conn.execute(provider_rows(tables.secrets.c.owner_id == owner_id, name))).all())
 
 
 async def own(conn: AsyncConnection, owner_id: int, name: str, *, lock: bool = False):
-    """The row of ``owner_id``'s live account ``name`` with its sealed key, locked with ``lock``; None when none."""
     s = tables.secrets
     statement = provider_rows(s.c.owner_id == owner_id, name).add_columns(s.c.sealed, s.c.nonce, s.c.key_id)
     return (await conn.execute(statement.with_for_update(of=s) if lock else statement)).one_or_none()
 
 
 async def env_secret(conn: AsyncConnection, owner_id: int, name: str):
-    """(sealed, nonce, key_id) of ``owner_id``'s live env secret ``name``; None when there is none."""
     s = tables.secrets
     found = select(s.c.sealed, s.c.nonce, s.c.key_id).where(
         s.c.owner_id == owner_id, s.c.name == name, s.c.kind == "env", s.c.deleted_at.is_(None)
@@ -70,24 +63,17 @@ async def env_secret(conn: AsyncConnection, owner_id: int, name: str):
 
 
 async def lock_owner(conn: AsyncConnection, owner_id: int) -> None:
-    """Lock the row of user ``owner_id`` until the transaction ends, so two writes of theirs go one after the other."""
     users = tables.users
     await conn.execute(select(users.c.id).where(users.c.id == owner_id).with_for_update())
 
 
 async def kind_named(conn: AsyncConnection, owner_id: int, name: str) -> str | None:
-    """The kind of ``owner_id``'s live secret ``name``; None when there is none."""
     s = tables.secrets
     held = select(s.c.kind).where(s.c.owner_id == owner_id, s.c.name == name, s.c.deleted_at.is_(None))
     return (await conn.execute(held)).scalar_one_or_none()
 
 
-# Writing
-
-
 async def upsert(conn: AsyncConnection, owner_id: int, name: str, **values) -> tuple[int, bool]:
-    """``owner_id``'s provider account ``name`` made, or its live row replaced, with ``values``: (its id, whether this
-    write made it)."""
     s = tables.secrets
     statement = pg_insert(s).values(owner_id=owner_id, name=name, kind=PROVIDER_KIND, **values)
     replaced = {key: statement.excluded[key] for key in values} | {"updated_at": func.now()}
@@ -99,13 +85,11 @@ async def upsert(conn: AsyncConnection, owner_id: int, name: str, **values) -> t
 
 
 async def update_secret(conn: AsyncConnection, secret_id: int, values: dict) -> None:
-    """Secret ``secret_id``'s row changed by ``values``, and its update time."""
     s = tables.secrets
     await conn.execute(update(s).values(**values, updated_at=func.now()).where(s.c.id == secret_id))
 
 
 async def store_endpoint(conn: AsyncConnection, secret_id: int, **values) -> None:
-    """The account's ``provider_accounts`` row, made or changed: provider, base_url, api_format and models given."""
     p = tables.provider_accounts
     made = pg_insert(p).values(secret_id=secret_id, **values)
     await conn.execute(
@@ -114,7 +98,6 @@ async def store_endpoint(conn: AsyncConnection, secret_id: int, **values) -> Non
 
 
 async def store_settings(conn: AsyncConnection, secret_id: int, weight=None, priority=None, paused=None) -> None:
-    """Weight, priority and pause of the account, in its ``accounts`` row (made when there is none)."""
     a = tables.accounts
     values = {key: given for key, given in (("weight", weight), ("priority", priority)) if given is not None}
     if paused is not None:

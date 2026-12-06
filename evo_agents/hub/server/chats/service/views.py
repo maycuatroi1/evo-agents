@@ -31,7 +31,6 @@ from evo_agents.hub.server.systems.service.work_status import cards
 
 
 async def chat_view(conn: AsyncConnection, chat: ChatAccess) -> Chat:
-    """The chat ``chat`` names, as its reader sees it."""
     rows = await store.member_rows(conn, chat.chat_id)
     found = await store.profiles_by_id(conn, [row.profile_id for row in rows if row.profile_id is not None])
     people = [
@@ -68,9 +67,6 @@ async def messages_view(
     progress: dict[int, list[ChatProgress]] | None = None,
     user: Principal | None = None,
 ) -> list[GroupMessage]:
-    """The messages of ``rows`` (``message_select``) that ``reader`` clears the label of, in the order given, each
-    with its ``progress`` by message id (``chats.service.progress.by_message``), none when not given, and the turn of
-    its run as ``user`` may read it (``chats.service.turns``), none without a ``user``."""
     shown = [row for row in rows if reader.sees(row.label)]
     ids = [row.id for row in shown]
     if not ids:
@@ -117,7 +113,6 @@ async def messages_view(
 
 
 async def _cron_cards(conn: AsyncConnection, reader_id: int, rows) -> dict:
-    """The cron card each message of the hub in ``rows`` that carries one carries (``cron.service.offers``)."""
     ids = [row.id for row in rows if row.author_user_id is None and row.author_profile_id is None]
     if not ids:
         return {}
@@ -127,14 +122,12 @@ async def _cron_cards(conn: AsyncConnection, reader_id: int, rows) -> dict:
 
 
 async def _work_cards(conn: AsyncConnection, ids: list[int]) -> dict[int, WorkCard]:
-    """The work card each message of ``ids`` that carries one carries (``work_cards``), by message id."""
     carried = await store.card_traces(conn, ids)
     found = await cards(conn, list(carried.values())) if carried else {}
     return {message: found[trace] for message, trace in carried.items() if trace in found}
 
 
 async def _outputs(conn: AsyncConnection, rows) -> dict[int, list[RunOutput]]:
-    """The outputs the messages of ``rows`` that a run wrote carry, by message id."""
     found: dict[int, list[RunOutput]] = {}
     by_chat: dict[int, list[int]] = defaultdict(list)
     for row in rows:

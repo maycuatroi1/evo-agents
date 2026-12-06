@@ -53,7 +53,6 @@ def _numbers(numbers: dict) -> str:
 
 
 def item_line(item) -> str:
-    """One session or run as history_sessions shows it: where, the numbers, then what the model wrote."""
     what = item.runtime or "-"
     if item.kind == "run":
         what = f"{item.run_kind} run, {item.state}, {what}"
@@ -246,5 +245,4 @@ ANSWERS = {
 async def answer(
     name: str, request: Request, project: str, user: Principal, arguments: dict, *, sink: str | None = None
 ) -> tuple[str, dict]:
-    """The text and data of history tool ``name`` for ``user`` in ``project``."""
     return await ANSWERS[name](request, project, user, arguments, sink)

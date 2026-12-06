@@ -38,8 +38,6 @@ QUERY_KEYS = {  # each option that filters the list, with the key of the query i
 
 
 class MyNotifications(HubRoutes):
-    """The signed-in member's notifications: GET /v1/me/notifications, .../count and POST .../read (Gateway)."""
-
     base = "me/notifications"
 
     def list(self, query: list[tuple[str, object]]) -> dict:
@@ -56,7 +54,6 @@ class MyNotifications(HubRoutes):
 
 
 def given_filters(args: argparse.Namespace) -> list[tuple[str, object]]:
-    """The filters given, as (flag, value): ``--unread`` when set, the others when not None."""
     given = (
         ("--unread", args.unread or None),
         ("--kind", args.kind),
@@ -70,12 +67,10 @@ def given_filters(args: argparse.Namespace) -> list[tuple[str, object]]:
 
 
 def list_query(args: argparse.Namespace) -> list[tuple[str, object]]:
-    """The query of GET /v1/me/notifications for the filters given."""
     return [(QUERY_KEYS[flag], "true" if flag == "--unread" else value) for flag, value in given_filters(args)]
 
 
 def read_body(which: str) -> dict | None:
-    """``--read all`` or ``--read 12,14`` as the body of POST /v1/me/notifications/read; None when it is neither."""
     if which.strip() == "all":
         return {"all": True}
     parts = [part.strip() for part in which.split(",")]
@@ -85,7 +80,6 @@ def read_body(which: str) -> dict | None:
 
 
 def unread_body(which: str) -> dict | None:
-    """``--mark-unread 12,14`` as the body of POST /v1/me/notifications/unread; None when it is not notification ids."""
     body = read_body(which)
     return body if body is not None and "ids" in body else None
 

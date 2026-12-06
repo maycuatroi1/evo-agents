@@ -47,14 +47,10 @@ KEEP_DELETED = timedelta(days=30)  # how long a deleted blob's row stays, for th
 
 
 def hashes_in(sha256, hashes: list[str]):
-    """``sha256 = ANY(hashes)``, the list bound as one text[] parameter however long it is."""
     return sha256 == any_(literal(hashes, ARRAY(Text)))
 
 
 def _referenced(hashes: list[str]):
-    """The hashes of ``hashes`` that a blobs row, a skill or plugin version, a kg build's artifact, the log of an
-    ingested or pending kg run, a part of a transcript, a chat's image, an output of a run, an attachment, a version of
-    a browser identity's profile or an image of a project's documents refers to."""
     h = func.unnest(literal(hashes, ARRAY(Text))).table_valued(column("sha256", Text)).render_derived(name="h")
     references = (
         tables.blobs.c.sha256,
@@ -82,23 +78,18 @@ class Deleted:
 
 
 async def lock_exclusive(conn: AsyncConnection) -> None:
-    """Hold the blob lock exclusively until ``conn``'s transaction ends: for dropping references and deleting."""
     await conn.execute(select(func.pg_advisory_xact_lock(literal(LOCK_KEY, BigInteger))))
 
 
 async def lock_shared(conn: AsyncConnection) -> None:
-    """Hold the blob lock shared until ``conn``'s transaction ends: for writing references (see the module)."""
     await conn.execute(select(func.pg_advisory_xact_lock_shared(literal(LOCK_KEY, BigInteger))))
 
 
 async def referenced(conn: AsyncConnection, hashes) -> set[str]:
-    """The hashes of ``hashes`` that something refers to."""
     return set((await conn.execute(_referenced(sorted(set(hashes))))).scalars())
 
 
 async def forget(conn: AsyncConnection, blobs: dict[str, tuple[int, str]]) -> list[str]:
-    """Record for deletion the blobs of ``blobs`` ({sha256: (size, kind)}) that nothing refers to any longer; the
-    hashes recorded. In the transaction that dropped the references, holding the lock exclusively."""
     still = await referenced(conn, blobs)
     gone = sorted(sha for sha in blobs if sha not in still)
     if gone:
@@ -123,15 +114,12 @@ async def forget(conn: AsyncConnection, blobs: dict[str, tuple[int, str]]) -> li
 
 
 async def revive(conn: AsyncConnection, hashes) -> list[str]:
-    """The hashes of ``hashes`` recorded for deletion, whose rows this deletes: their objects may be gone, and the
-    caller must put the bytes back before its transaction commits. Holding the lock shared."""
     deletions = tables.blob_deletions
     revived = delete(deletions).where(hashes_in(deletions.c.sha256, sorted(set(hashes)))).returning(deletions.c.sha256)
     return sorted((await conn.execute(revived)).scalars())
 
 
 async def pending(conn: AsyncConnection) -> tuple[int, int]:
-    """How many blobs wait for their objects to be deleted, and their bytes."""
     deletions = tables.blob_deletions
     waiting = select(func.count(), func.coalesce(func.sum(deletions.c.size), 0)).where(deletions.c.deleted_at.is_(None))
     count, size = (await conn.execute(waiting)).one()
@@ -139,9 +127,6 @@ async def pending(conn: AsyncConnection) -> tuple[int, int]:
 
 
 async def delete_pending(engine, store: BlobStore) -> Deleted:
-    """Delete the objects of the blobs recorded for deletion, holding the lock exclusively, and mark their rows
-    deleted; a blob referred to again meanwhile keeps its object and loses its row. Rows deleted over KEEP_DELETED
-    ago go. Raises BlobStoreUnavailable when the bucket does not delete, leaving every row as it was."""
     deletions = tables.blob_deletions
     async with engine.begin() as conn:
         await lock_exclusive(conn)

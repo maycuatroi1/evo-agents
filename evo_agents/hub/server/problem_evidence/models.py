@@ -54,7 +54,6 @@ class ProblemEvidenceWrite(StrictModel):
         return label
 
     def same(self) -> tuple:
-        """What makes a line the same as another: its source, the place in it and the excerpt."""
         return (self.source_kind, self.source_uri, self.locator, self.excerpt)
 
 

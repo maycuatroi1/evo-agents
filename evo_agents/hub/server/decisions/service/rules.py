@@ -43,7 +43,6 @@ VIA = "rule"  # the decision's answered_via when a rule answered it
 
 
 def refusal(decision_id: int, category: str, request, kind: str, chosen: dict | None) -> None:
-    """422 when an answer to decision ``decision_id`` may not become a rule, as the module says."""
     why = None
     if category in NEVER or category == runs.WAIT_DECISION_CATEGORY:
         why = f"no rule answers a decision of category {category}: a person answers each"
@@ -70,8 +69,6 @@ async def keep(
     chosen: dict | None,
     words: str | None,
 ) -> int:
-    """Keep the answer just given to decision ``decision_id`` of run ``run_id`` as a rule of the project, in the
-    caller's transaction; its id. One audit row decision.rule."""
     item = await repository.loop_item_of(conn, run_id)
     values = {
         "project_id": access.project_id,
@@ -94,8 +91,6 @@ async def keep(
 
 
 async def matching(conn: AsyncConnection, project_id: int, kind: str, body: DecisionAsk):
-    """The oldest live rule of the project that answers the decision ``body`` asks for a run of ``kind``; None for
-    none, and for a decision no rule answers."""
     if kind == "local" or body.credential_request is not None or body.approval is not None:
         return None
     if body.category in NEVER or body.category == runs.WAIT_DECISION_CATEGORY:
@@ -107,8 +102,6 @@ async def matching(conn: AsyncConnection, project_id: int, kind: str, body: Deci
 
 
 def _chosen(options: list[dict], rule) -> dict | None:
-    """The option of the new decision the rule chooses: the one of its key, else of its label, never one that waits
-    nor one that ends the run."""
     by_key = next((option for option in options if option["key"] == rule.option_key), None)
     label = (rule.option_label or "").casefold()
     found = by_key or next((option for option in options if label and option["label"].casefold() == label), None)
@@ -116,8 +109,6 @@ def _chosen(options: list[dict], rule) -> dict | None:
 
 
 def _words(rule, chosen: dict | None) -> str:
-    """The words of a rule's answer: the rule and the decision it was set on, its option's label when the new
-    decision has no such option, and the words the person gave with it."""
     said = [
         f"Answered by rule #{rule.id} of the project, set on decision #{rule.decision_id} for a question like this."
     ]
@@ -131,9 +122,6 @@ def _words(rule, chosen: dict | None) -> str:
 async def answer_by_rule(
     conn: AsyncConnection, decision_id: int, run_id: int, kind: str, body: DecisionAsk, rule
 ) -> None:
-    """Answer decision ``decision_id``, which ``body`` just asked for run ``run_id`` of ``kind`` (its row locked), with
-    answer rule ``rule``, in the caller's transaction: the answer in the run's inbox, a notice to the person asked
-    naming the rule and how to reverse it, the audit row decision.answer ending ``by=rule rule:<id>``."""
     hub = await repository.hub_row(conn, decision_id)
     options = await repository.options_of(conn, decision_id)
     chosen = _chosen(options, rule)
@@ -171,15 +159,11 @@ def _view(row) -> DecisionRule:
 
 
 async def listed(scope: Scope, *, dropped: bool) -> DecisionRuleList:
-    """The answer rules of the scope's project; with ``dropped`` the dropped ones too."""
     rows = await repository.rules_of(scope.conn, scope.access.project_id, dropped=dropped)
     return DecisionRuleList(rules=[_view(row) for row in rows])
 
 
 async def drop(scope: Scope, rule_id: int) -> DecisionRule:
-    """Drop answer rule ``rule_id`` of the scope's project, as the person who set it or an admin of the project: no
-    later decision is answered by it, and the work item it closed goes back to the Loop. 404 for no such rule, 409 for
-    one dropped already, 403 for anyone else. One audit row decision.rule_drop."""
     conn, user, access = scope.conn, scope.user, scope.access
     row = await repository.rule(conn, access.project_id, rule_id, lock=True)
     if row is None:

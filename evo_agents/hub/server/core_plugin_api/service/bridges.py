@@ -73,7 +73,6 @@ def _bridge(row) -> Bridge:
 
 
 async def _own_bridge(conn: AsyncConnection, plugin: str, bridge_id: int):
-    """The linked bridge ``bridge_id`` of plugin ``plugin``; Refused 404 for one unlinked, of another plugin or none."""
     if isinstance(bridge_id, bool) or not isinstance(bridge_id, int):
         raise ValueError("a bridge id is an integer")
     for kind in _kinds_of(plugin):
@@ -89,9 +88,6 @@ def _kinds_of(plugin: str) -> tuple[str, ...]:
 
 def _external(value) -> str:
     return bridge_external_id(value)
-
-
-# Linking and unlinking
 
 
 async def bridge_code(conn: AsyncConnection, plugin: Plugin, session: Session, kind: str, chat_id: int) -> LinkCode:
@@ -188,11 +184,7 @@ async def bridge_set_state(conn: AsyncConnection, plugin: Plugin, bridge_id: int
     return await bridge_store.set_state(conn, row.id, kept)
 
 
-# Out to the group
-
-
 async def _going_out(conn: AsyncConnection, plugin: Plugin, bridge_id: int, message_id: int):
-    """(the ``BridgeMessage``, the rows of its files with their SHA-256) of ``bridge_message``, or None."""
     own_plugin(plugin)
     row = await _own_bridge(conn, plugin.id, bridge_id)
     if row.paused_at is not None:  # a chat admin paused the bridge: nothing goes out until it is active again
@@ -291,9 +283,6 @@ async def bridge_sent(
     await bridge_store.carry(conn, row.id, message_id, "out", _external(external_id))
 
 
-# In from the group
-
-
 async def _member_bridge(conn: AsyncConnection, member: Member, bridge_id: int):
     own_member(member)
     return await _own_bridge(conn, member.plugin, bridge_id)
@@ -340,7 +329,6 @@ def _guest(name: str) -> str:
 
 
 async def _chats_on(conn: AsyncConnection) -> None:
-    """404 when chats are off on the hub, as ``feature_on`` answers a member."""
     feature = features.BY_ID["chats"]
     if not features.enabled(feature, *await hub_settings.feature_values(conn)):
         raise Refused(404, hub_settings.off_message(feature, None))

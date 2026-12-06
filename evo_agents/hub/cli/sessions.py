@@ -73,8 +73,6 @@ PROJECT = Arg("--project", help="hub project (default: hub.project in the harnes
 
 
 class Transcripts(ProjectResource):
-    """The transcripts of a project: GET and DELETE /v1/projects/{p}/transcripts and the routes below it (Gateway)."""
-
     collection = "transcripts"
 
     def list(self, **filters: Any) -> Any:
@@ -99,7 +97,6 @@ def size_text(count: float) -> str:
 
 
 def reported(report: transcript_sync.Report | None) -> Result:
-    """What sync and backfill show of ``report``: None when another sync held this machine, which says so on stderr."""
     if report is None:
         said = "another sync of transcripts runs on this machine; it takes what the hooks queued"
         return Reported(None, after=to_stderr(said), printed=False)

@@ -61,9 +61,6 @@ def _refusal(request: Request, exc: Refused) -> JSONResponse:
     return JSONResponse(body.model_dump(mode="json", exclude_none=True), status_code=exc.status)
 
 
-# Reading
-
-
 @router.get(
     "/{project}/systems",
     response_model=list[SystemSummary],
@@ -112,9 +109,6 @@ async def system_revisions(request: Request, project: ProjectName, slug: Slug, u
     """The revisions of an agent system, the newest first."""
     async with request.app.state.engine.connect() as conn:
         return await service.revisions(conn, user, project, slug)
-
-
-# Changing
 
 
 @router.put("/{project}/systems/{slug}", response_model=SystemWritten, responses=WRITE_REFUSALS)

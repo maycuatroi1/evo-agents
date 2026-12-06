@@ -89,7 +89,5 @@ class TodaySeen(BaseModel):
 
 @dataclass(frozen=True)
 class Found:
-    """An item, with what its cost item spent (0 for any other)."""
-
     item: TodayItem
     cost_usd: float = 0.0

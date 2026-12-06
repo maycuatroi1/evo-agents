@@ -61,9 +61,6 @@ class LoopItemState(BaseModel):
 
 
 async def set_state(engine: AsyncEngine, user: Principal, project: str, item_id: int, state: str) -> LoopItemState:
-    """Set work item ``item_id`` of ``project``'s Loop to ``state`` (one of SETTABLE), for a writer of the project:
-    404 for a work item of another project or none, 403 below writer, 409 for one finished or whose run is in
-    flight."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         i = tables.loop_items

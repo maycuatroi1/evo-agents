@@ -59,19 +59,16 @@ log = logging.getLogger(__name__)
 
 
 async def plugins(engine: AsyncEngine, hub_version: str) -> list[Plugin]:
-    """Every plugin of the hub's store, by name (``service.store.list_plugins``), in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await list_plugins(conn, hub_version)
 
 
 async def plugin_detail(engine: AsyncEngine, name: str, hub_version: str) -> PluginDetail:
-    """Plugin ``name`` with every version, newest first (``service.store.detail``), in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await detail(conn, name, hub_version)
 
 
 async def publish(state, store: BlobStore, user: Principal, name: str, body: PluginPublishIn) -> PluginPublished:
-    """Publish the signed bundle ``body`` names as a version of plugin ``name``, after checking it whole."""
     async with state.engine.begin() as conn:
         await committed(conn, body.sha256, body.size)
         held = await held_version(conn, name, body.sha256)
@@ -102,8 +99,6 @@ async def publish(state, store: BlobStore, user: Principal, name: str, body: Plu
 async def install(
     state, blobs: Callable[[], BlobStore], user: Principal, name: str, wanted: str | None, *, upgrade: bool
 ) -> Plugin:
-    """Install (or upgrade to) version ``wanted`` of plugin ``name``, the newest that runs when None; ``blobs`` gives
-    the blob store once the checks of the store passed (503 when the hub has none)."""
     async with state.engine.begin() as conn:
         row = await repository.find(conn, name)
         rows = [] if row is None else await repository.version_rows(conn, row.id)
@@ -139,7 +134,6 @@ async def install(
 
 
 async def remove(engine: AsyncEngine, user: Principal, name: str, hub_version: str) -> Plugin:
-    """Remove the installed version of plugin ``name``; every version stays in the store."""
     async with UnitOfWork(engine) as conn:
         row = await repository.find(conn, name, lock=True)
         if row is None:
@@ -163,8 +157,6 @@ async def backend_of(engine: AsyncEngine, name: str) -> BackendStatus:
 
 
 async def instance_place(conn: AsyncConnection, name: str, *, lock: bool = False):
-    """(Place of the instance layer, the config schema of the installed version) of plugin ``name``; 404 when it is
-    not installed."""
     row = await repository.find(conn, name, lock=lock, builtin=True)  # the hub's layer of a feature's config too
     if row is None or row.installed_version is None:
         raise HTTPException(404, f"no plugin {name} is installed on this hub: see `evo-agents hub plugin list`")
@@ -172,18 +164,13 @@ async def instance_place(conn: AsyncConnection, name: str, *, lock: bool = False
     return Place(row.id, name, "instance"), version.manifest.get("config")
 
 
-# The hub's own layer of a plugin's config
-
-
 async def instance_config(engine: AsyncEngine, name: str) -> PluginConfigLayer:
-    """The current version of the hub's own layer of plugin ``name``'s config, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         place, _ = await instance_place(conn, name)
         return await read_layer(conn, place)
 
 
 async def instance_config_versions(engine: AsyncEngine, name: str) -> list[PluginConfigLayer]:
-    """Every version of the hub's own layer, the newest first, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         place, _ = await instance_place(conn, name)
         return await layer_versions(conn, place)
@@ -192,7 +179,6 @@ async def instance_config_versions(engine: AsyncEngine, name: str) -> list[Plugi
 async def write_instance_config(
     engine: AsyncEngine, user: Principal, name: str, body: PluginConfigWrite, sealer: Sealer | None
 ) -> PluginConfigLayer:
-    """Write the next version of the hub's own layer, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         place, schema = await instance_place(conn, name, lock=True)
         return await write_layer(conn, user, place, schema, body, sealer)
@@ -201,7 +187,6 @@ async def write_instance_config(
 async def rollback_instance_config(
     engine: AsyncEngine, user: Principal, name: str, body: PluginConfigRollback
 ) -> PluginConfigLayer:
-    """Copy an older version of the hub's own layer as its next version, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         place, _ = await instance_place(conn, name, lock=True)
         return await rollback_layer(conn, user, place, body)

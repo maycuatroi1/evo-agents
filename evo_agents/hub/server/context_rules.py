@@ -64,7 +64,6 @@ _RUN = (
 
 
 async def enabled(conn: AsyncConnection, project_id: int) -> bool:
-    """Whether the policy of project ``project_id`` sets ``context.rules`` now."""
     return (await effective_policy(conn, project_id))["context"]["rules"] is True
 
 
@@ -88,8 +87,6 @@ def _fields(row) -> dict:
 
 
 async def block(conn: AsyncConnection, run_id: int, prompt: str) -> tuple[str, list, list]:
-    """The block of active rules for run ``run_id`` whose prompt is ``prompt``, the rules in it and the rules its budget
-    cut; empty when the run has no agent, the key is off or no rule of its scope may load."""
     run = (await conn.execute(_RUN, {"run_id": run_id})).one_or_none()
     if run is None or run.kind in NO_AGENT or not await enabled(conn, run.project_id):
         return "", [], []
@@ -124,9 +121,6 @@ async def block(conn: AsyncConnection, run_id: int, prompt: str) -> tuple[str, l
 
 
 async def with_rules(conn: AsyncConnection, run_id: int, prompt: str) -> str:
-    """``prompt``, the prompt of run ``run_id``, with the block of active rules at its end when the policy sets
-    ``context.rules`` and a rule of its scope may load (each recorded in ``rule_loads``, as those cut); ``prompt`` as
-    it is otherwise."""
     text, loaded, cut = await block(conn, run_id, prompt)
     if loaded or cut:
         await rule_service.record_loads(conn, run_id, loaded, cut)

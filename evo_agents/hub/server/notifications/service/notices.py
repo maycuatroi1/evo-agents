@@ -21,8 +21,6 @@ log = logging.getLogger(__name__)
 
 
 async def send_notice(engine, user: Principal, run_id: int, body: NoticeIn) -> Notification:
-    """Notify the owner of plan run ``run_id``, which the worker of ``user`` holds, of ``body``; the notification as
-    its owner reads it. 422 for a repo the run does not work in."""
     async with engine.begin() as conn:
         _, row = await held_plan_run(conn, user, run_id, lock=True)
         _, _, _, project_id, project, plan_id, dispatcher_id, _, repos = row

@@ -40,10 +40,6 @@ PERSON, HUB = "person", "hub"  # who changed it: a member (or an agent for one),
 
 @dataclass(frozen=True)
 class StatusChange:
-    """A task's status set (``old`` None) or changed: the two statuses with the groups the config gives them, why
-    (one of CAUSES, with the ids of what made it in ``source``: the SRS document and version, or the plan step), who
-    (``user_id``; None: the hub) and the prefix of the project's task numbers."""
-
     task_id: int
     old: str | None
     new: str
@@ -67,7 +63,6 @@ async def _task(conn: AsyncConnection, task_id: int):
 
 
 async def _links(conn: AsyncConnection, task_id: int) -> tuple[list[dict], list[dict]]:
-    """(the SRS items task ``task_id`` links, id and code each; the plan steps it links, plan and step each)."""
     k, i = tables.tasks.links, tables.srs.items
     query = (
         select(k.c.kind, k.c.srs_item_id, i.c.code, k.c.plan_id, k.c.step_id)
@@ -85,7 +80,6 @@ async def _links(conn: AsyncConnection, task_id: int) -> tuple[list[dict], list[
 
 
 async def payload(conn: AsyncConnection, change: StatusChange) -> dict:
-    """The payload of ``tasks.status`` for ``change``, read in the caller's transaction."""
     if change.cause not in CAUSES:
         raise ValueError(f"{change.cause!r} is not a cause of tasks.status")
     row = await _task(conn, change.task_id)
@@ -115,8 +109,6 @@ async def payload(conn: AsyncConnection, change: StatusChange) -> dict:
 
 
 async def emit(conn: AsyncConnection, project_id: int, change: StatusChange) -> int:
-    """Emit ``tasks.status`` of ``change`` in project ``project_id``, in the caller's transaction; how many plugins
-    take it."""
     return await plugin_events.emit(conn, KIND, project_id, await payload(conn, change))
 
 

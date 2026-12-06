@@ -18,11 +18,11 @@ from evo_agents.plugins.signing import MAX_SIGNATURE, SIGNATURE_KINDS
 STATES = ("available", "installed", "disabled")
 NOTICE = "plugin_disabled"  # evo_agents.hub.runs.core.NOTICE_KINDS
 ADMIN_PAGE = "/admin/plugins"
-MAX_REASON_CHARS = 2000  # plugins.disabled_reason (0034)
+MAX_REASON_CHARS = 2000  # plugins.disabled_reason
 PLUGIN_NAME = PLUGIN_ID  # a manifest's id
 VERSION = r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]{1,40})?$"  # compat.PLUGIN_VERSION
 UNAVAILABLE = "the blob store did not answer; nothing changed, try again shortly"
-IMAGE = "image"  # plugin_versions.signature_kind of a core plugin that comes with the hub's image (0038)
+IMAGE = "image"  # plugin_versions.signature_kind of a core plugin that comes with the hub's image
 FROM_IMAGE = (
     "plugin {name} is a core plugin of the hub's image: it is installed, upgraded and removed with the image, not "
     "through the store; nothing changed"
@@ -108,7 +108,5 @@ class PluginPublished(BaseModel):
 
 @dataclass(frozen=True)
 class Checked:
-    """A bundle that passed every check, and who signed it."""
-
     manifest: Manifest
     signed: signing.Verified

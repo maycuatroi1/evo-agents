@@ -96,9 +96,6 @@ class CronJobConflict(ErrorBody):
     current: CronJobOut | None = Field(None, description="the job as the hub holds it")
 
 
-# A cron job an agent of a chat thread makes or offers (``cron.service.offers``)
-
-
 class CronCreateIn(BaseModel):
     """The job an agent asks for, of kind agent: the agent is the run's own, its threads go in the run's chat."""
 

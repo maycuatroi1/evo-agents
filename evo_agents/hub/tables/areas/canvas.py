@@ -129,8 +129,6 @@ MAX_TIME_ZONE_CHARS = 64  # of canvas_baselines.time_zone, an IANA zone
 
 @dataclass(frozen=True)
 class CanvasTables:
-    """The tables of the core plugin canvas, by what each holds."""
-
     canvases: Table
     claims: Table
     revs: Table
@@ -186,11 +184,11 @@ def _claims(metadata: MetaData) -> Table:
         Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
         Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
         Column("archived_at", DateTime(timezone=True)),
-        Column("use_cases", ARRAY(Text), nullable=False, server_default="{}"),  # 0078
-        Column("signal_keys", ARRAY(Text), nullable=False, server_default="{}"),  # 0078
-        Column("problems", ARRAY(Text), nullable=False, server_default="{}"),  # 0135
-        Column("opportunities", ARRAY(Text), nullable=False, server_default="{}"),  # 0145
-        Column("delivery", Text, nullable=False, server_default="code"),  # 0139
+        Column("use_cases", ARRAY(Text), nullable=False, server_default="{}"),
+        Column("signal_keys", ARRAY(Text), nullable=False, server_default="{}"),
+        Column("problems", ARRAY(Text), nullable=False, server_default="{}"),
+        Column("opportunities", ARRAY(Text), nullable=False, server_default="{}"),
+        Column("delivery", Text, nullable=False, server_default="code"),
         fkey(name, "project_id", "projects", ondelete="RESTRICT"),
         fkey(name, "canvas_id", "canvas_canvases", ondelete="CASCADE"),
         fkey(name, "created_by", "users", ondelete="RESTRICT"),
@@ -409,8 +407,6 @@ def _baseline_items(metadata: MetaData) -> Table:
 
 
 def canvas_tables(metadata: MetaData) -> CanvasTables:
-    """The tables of the core plugin canvas, added to ``metadata`` (which holds projects, users, runs and
-    chat_messages already; signal_keys and signals, which canvas_judgings names, are added after them)."""
     return CanvasTables(
         canvases=_canvases(metadata),
         claims=_claims(metadata),

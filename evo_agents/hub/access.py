@@ -41,8 +41,6 @@ UNTRUSTED = "U"  # a grant or a clearance says nothing about integrity, so it ad
 
 
 class Refused(Exception):
-    """A push the rules refuse; ``status`` is the HTTP status the hub answers with."""
-
     def __init__(self, status: int, message: str):
         super().__init__(message)
         self.status = status
@@ -57,15 +55,11 @@ def _rank(names: Sequence[str], name) -> int | None:
 
 
 def hub_sink_example(level: str, location: str | None = None) -> str:
-    """A sink of kind hub as knowledge.yaml declares it, clearing ``level`` (and ``location``)."""
     clearance = f"level: {level}" + (f", location: {location}" if location else "")
     return f"{{id: hub, kind: hub, clearance: {{{clearance}}}}}"
 
 
 class ProjectRules:
-    """The ladder and the sinks of one project as the hub registered them, and the label its memories and plans
-    get when a push names none (the harness source's, from knowledge.yaml)."""
-
     def __init__(
         self,
         name: str,
@@ -91,17 +85,12 @@ class ProjectRules:
         return clearance.get("location") is None or _rank(self.locations, clearance["location"]) is not None
 
     def top(self) -> Label:
-        """The highest label of the project: what an object without a readable label is treated as."""
         return Label(len(self.levels) - 1, len(self.locations) - 1, UNTRUSTED, frozenset({self.name}))
 
     def describe(self, label: Label) -> dict:
-        """``label`` by names, as the hub stores it."""
         return {**self.policy.describe(label), "projects": sorted(label.projects)}
 
     def stored(self, data) -> Label | None:
-        """The label of a stored object, for reading. A level or location the ladder lacks reads as the highest;
-        without a location the object is unrestricted, as for a source in knowledge.yaml; without projects it
-        belongs to this project. None when the label cannot be read at all, which hides the object."""
         if not isinstance(data, Mapping):
             return None
         projects = data.get("projects", [self.name])
@@ -117,7 +106,6 @@ class ProjectRules:
         )
 
     def given(self, data) -> Label:
-        """The label a push names, read strictly: a name the ladder lacks is refused with 422, never guessed."""
         if not isinstance(data, Mapping):
             raise Refused(422, "a label must be an object {level, location, integrity, projects}")
         level = _rank(self.levels, data.get("level"))
@@ -139,47 +127,31 @@ class ProjectRules:
         return Label(level, location, integrity, frozenset(projects))
 
     def clearance_label(self, clearance: Clearance) -> Label:
-        """The label a sink's clearance is: its level and location, this project, and the highest audience."""
         return Label(clearance.level, clearance.location, UNTRUSTED, frozenset({self.name}), TOP_AUDIENCE)
 
     def grant_label(self, max_level: str | None, audience: frozenset[str] = frozenset()) -> Label | None:
-        """The label of a grant reaching ``max_level``, held by a reader of ``audience``: that level, every location,
-        either integrity, this project. None without a grant or for a level the ladder lacks."""
         level = _rank(self.levels, max_level)
         if level is None:
             return None
         return Label(level, len(self.locations) - 1, UNTRUSTED, frozenset({self.name}), frozenset(audience))
 
     def ceiling(self, max_level: str | None, sink: str, audience: frozenset[str] = frozenset()) -> Label | None:
-        """meet(label of ``max_level``, clearance of ``sink``): the highest label a member whose grant reaches
-        ``max_level`` and whose audience is ``audience`` may read through ``sink``. None when nothing passes: no grant,
-        or a max level or sink the project does not declare."""
         grant = self.grant_label(max_level, audience)
         if grant is None or sink not in self.policy.sinks or sink in self._closed:
             return None
         return grant.meet(self.clearance_label(self.policy.clearance(sink)))
 
     def visible(self, label, max_level: str | None, sink: str) -> bool:
-        """The read rule: may a member whose grant reaches ``max_level`` see, through ``sink``, an object
-        carrying ``label`` (by names, as stored)?"""
         ceiling = self.ceiling(max_level, sink)
         found = self.stored(label)
         return ceiling is not None and found is not None and found.below(ceiling)
 
     def visible_by_grant(self, label, max_level: str | None) -> bool:
-        """The read rule when no sink takes part: may a member whose grant reaches ``max_level`` see an object
-        carrying ``label`` (by names, as stored) on the hub itself, as the web shows it to them? The label must be
-        below the grant's label: its level at most ``max_level`` and its projects this one alone. No sink narrows
-        it, so it lets through at least what ``visible`` lets through any sink, never more than the grant. Fails
-        closed as ``visible`` does: no grant, a level the ladder lacks, or a label that cannot be read shows
-        nothing."""
         grant = self.grant_label(max_level)
         found = self.stored(label)
         return grant is not None and found is not None and found.below(grant)
 
     def no_hub_sink(self) -> str:
-        """Why a project without a sink of kind hub takes no push, and the sink to declare: one that clears the
-        default label, so memories and plans without a label of their own can go."""
         level = self.default_label.get("level") or self.levels[0]
         location = self.default_label.get("location")
         example = hub_sink_example(level, None if location in (None, self.locations[0]) else location)
@@ -190,8 +162,6 @@ class ProjectRules:
         )
 
     def check_push(self, label, role: str | None) -> dict:
-        """The write rule. The label to store a pushed object with (``label``, or the project's default when it is
-        None), by names; raises Refused when the push must not happen."""
         if not has_role(role, "writer"):
             raise Refused(403, f"pushing to project {self.name} needs the writer role on it")
         if self.hub_sink is None:

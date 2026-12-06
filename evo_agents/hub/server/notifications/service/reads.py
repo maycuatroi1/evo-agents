@@ -48,8 +48,6 @@ async def notification_list(
     limit: int,
     offset: int,
 ) -> NotificationList:
-    """Member ``user_id``'s notifications that match the filters, a page of them, with their files and their holder
-    in the ops queue."""
     found = listing.listed(user_id, unread, kind, project, run, (q or "").strip() or None, handler)
     async with engine.begin() as conn:
         page, matching = await listing.page(conn, found, limit, offset)
@@ -61,8 +59,6 @@ async def notification_list(
 
 
 async def notification_count(engine, hub_cache, user_id: int) -> NotificationCount:
-    """How many of member ``user_id``'s notifications are unread, and how many decisions and proposals wait for
-    their answer, through ``hub_cache``."""
 
     async def load() -> dict:
         async with engine.begin() as conn:
@@ -73,13 +69,11 @@ async def notification_count(engine, hub_cache, user_id: int) -> NotificationCou
 
 
 async def attention(engine, user_id: int, since: datetime | None) -> Attention:
-    """The decisions that need member ``user_id`` now: those that block a run, and those opened after ``since``."""
     async with engine.begin() as conn:
         return Attention(count=(await conn.execute(listing.attention(user_id, since))).scalar_one())
 
 
 async def mark_unread(engine, user: Principal, body: UnreadRequest) -> UnreadResult:
-    """Mark the notifications of ``user`` that ``body`` names unread again; audited."""
     ids = list(dict.fromkeys(body.ids))
     async with engine.begin() as conn:
         marked = await listing.mark_unread(conn, user.user_id, ids)
@@ -94,7 +88,6 @@ async def mark_unread(engine, user: Principal, body: UnreadRequest) -> UnreadRes
 
 
 async def mark_read(engine, user: Principal, body: ReadRequest) -> ReadResult:
-    """Mark the notifications of ``user`` that ``body`` names read, or all of them; audited."""
     ids = None if body.all else list(dict.fromkeys(body.ids or []))
     async with engine.begin() as conn:
         marked = await listing.mark_read(conn, user.user_id, ids)

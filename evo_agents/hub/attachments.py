@@ -27,8 +27,6 @@ _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
 def check_name(name: str) -> str:
-    """``name`` trimmed, when it is a file's own name: at most MAX_NAME_CHARS, no control character, no slash or
-    backslash, not ``.`` or ``..``; ValueError otherwise."""
     name = name.strip()
     if not name:
         raise ValueError("an attachment needs a name")
@@ -40,5 +38,4 @@ def check_name(name: str) -> str:
 
 
 def too_large(size: int) -> str:
-    """The refusal of a file of ``size`` bytes over MAX_FILE_BYTES."""
     return f"an attachment is at most {MAX_FILE_BYTES} bytes (50 MiB); this one is {size}"

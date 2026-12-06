@@ -10,7 +10,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def add_image_blob(conn: AsyncConnection, user_id: int, sha256: str, size: int) -> None:
-    """Record that the hub holds blob ``sha256`` of kind branding-image, unless it does already."""
     b = tables.blobs
     await conn.execute(
         pg_insert(b)

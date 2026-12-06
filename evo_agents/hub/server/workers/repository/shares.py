@@ -12,8 +12,6 @@ from evo_agents.hub.tables import core as tables
 
 
 def listed(*where):
-    """The live workers that match ``where`` with whom each is shared and its newest doctor report, by owner and
-    name."""
     w, users, ws, u = tables.workers, tables.users, tables.worker_shares, tables.org_units
     units = select(u.c.slug).join_from(ws, u, u.c.id == ws.c.unit_id).where(ws.c.worker_id == w.c.id).order_by(u.c.slug)
     return (
@@ -34,7 +32,6 @@ def listed(*where):
 
 
 async def rows(conn: AsyncConnection, owner_id: int | None) -> list:
-    """The live workers of ``owner_id``, every live worker for None, as ``listed`` shows them."""
     where = [] if owner_id is None else [tables.workers.c.owner_id == owner_id]
     return list(await conn.execute(listed(*where)))
 
@@ -44,8 +41,6 @@ async def one(conn: AsyncConnection, worker_id: int):
 
 
 async def locked_worker(conn: AsyncConnection, worker_id: int):
-    """(owner_id, owner login, name, shared, revoked_at, doctor_at, doctor_high, doctor_fresh) of worker
-    ``worker_id``, its row locked; None for none."""
     w, users = tables.workers, tables.users
     fresh = doctor_fresh(w.c.doctor_at).label("doctor_fresh")
     query = (
@@ -58,7 +53,6 @@ async def locked_worker(conn: AsyncConnection, worker_id: int):
 
 
 async def add_unit(conn: AsyncConnection, worker_id: int, unit_id: int, created_by: int) -> bool:
-    """Narrow the worker to unit ``unit_id``; False when it is narrowed to it already."""
     ws = tables.worker_shares
     added = await conn.execute(
         insert(ws)
@@ -70,7 +64,6 @@ async def add_unit(conn: AsyncConnection, worker_id: int, unit_id: int, created_
 
 
 async def drop_unit(conn: AsyncConnection, worker_id: int, slug: str) -> bool:
-    """Take unit ``slug`` back from the worker; False when it was not narrowed to it."""
     ws, u = tables.worker_shares, tables.org_units
     unit = select(u.c.id).where(u.c.slug == slug).scalar_subquery()
     gone = await conn.execute(delete(ws).where(ws.c.worker_id == worker_id, ws.c.unit_id == unit))

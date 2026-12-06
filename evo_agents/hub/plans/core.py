@@ -39,7 +39,7 @@ SUMMARY_PATHS = 8  # changed paths named in a revision summary before "and N mor
 
 
 class PlanProblem(ValueError):
-    """A body, an update or a completion the hub refuses; ``str`` says why for the person who sent it."""
+    pass
 
 
 class PlanTooLarge(PlanProblem):
@@ -47,7 +47,6 @@ class PlanTooLarge(PlanProblem):
 
 
 def check_json(value, where: str = "", depth: int = 0) -> None:
-    """Raise PlanProblem naming the first value Postgres or another reader of the plan could not keep as is."""
     if depth > MAX_DEPTH:
         raise PlanProblem(f"{where or 'the plan'} is nested more than {MAX_DEPTH} levels deep")
     if isinstance(value, dict):
@@ -71,7 +70,6 @@ def check_json(value, where: str = "", depth: int = 0) -> None:
 
 
 def check_body(body, plan_id: str | None = None) -> None:
-    """A plan body the hub can take: a JSON object whose id is ``plan_id`` (when given), at most MAX_PLAN_BYTES."""
     if not isinstance(body, dict):
         raise PlanProblem("a plan must be a mapping")
     check_json(body)
@@ -83,7 +81,6 @@ def check_body(body, plan_id: str | None = None) -> None:
 
 
 def step_key(step, index: int) -> str:
-    """How plans name a step, as evo-cli's ``step_key``: its id, else its order, else its position."""
     if isinstance(step, dict):
         for name in ("id", "order"):
             if step.get(name) is not None:
@@ -92,7 +89,6 @@ def step_key(step, index: int) -> str:
 
 
 def step_index(body: dict, key) -> int:
-    """The position of the step ``key`` names (compared as text, so 5 and "5" are the same step)."""
     steps = body.get("steps")
     steps = steps if isinstance(steps, list) else []
     wanted = str(key)
@@ -104,9 +100,6 @@ def step_index(body: dict, key) -> int:
 
 
 def update_item(body: dict, section: str, index: int, updates: dict, *, hub: bool = False) -> tuple[dict, dict]:
-    """The plan with ``updates`` set on item ``index`` of ``section``, and the item's old values of those keys
-    (None for a key it lacked). ``body`` is not changed. A write of the ``hub`` itself may also set HUB_UPDATABLE
-    keys of a step, lists the plan schema checks."""
     if section not in SECTIONS:
         raise PlanProblem(f"section must be one of {', '.join(SECTIONS)}, not {section!r}")
     if not updates:
@@ -143,14 +136,12 @@ def update_item(body: dict, section: str, index: int, updates: dict, *, hub: boo
 
 
 def item_label(body: dict, section: str, index: int) -> str:
-    """An item as people name it: a step by its key, any other item by its position."""
     if section == "steps":
         return f"step {step_key(body['steps'][index], index)}"
     return f"{section}[{index}]"
 
 
 def update_summary(body: dict, section: str, index: int, old: dict, updates: dict) -> str:
-    """The summary of a revision made by ``update_item``: the item, a status change, the other keys set."""
     parts = []
     if "status" in updates and old.get("status") != updates["status"]:
         parts.append(f"status {old.get('status') or '-'} -> {updates['status']}")
@@ -161,7 +152,6 @@ def update_summary(body: dict, section: str, index: int, old: dict, updates: dic
 
 
 def undone_steps(body: dict) -> list[str]:
-    """The steps that are neither done nor descoped, by ``step_key``: complete refuses a plan that has any."""
     steps = body.get("steps")
     steps = steps if isinstance(steps, list) else []
     return [
@@ -172,8 +162,6 @@ def undone_steps(body: dict) -> list[str]:
 
 
 def steps_marked_done(body: dict, today: str) -> dict:
-    """A copy of ``body`` whose steps that are neither done nor descoped are done on ``today``, as complete with
-    ``mark_steps_done`` stores it. A step that is not a mapping is left for ``undone_steps`` to name."""
     steps = body.get("steps")
     if not isinstance(steps, list):
         return body
@@ -192,10 +180,6 @@ def _verify(step) -> str:
 
 
 def unrunnable_verify(old: dict | None, new: dict) -> list[tuple[int, str, str]]:
-    """(index, ``step_key``, why) for each step of ``new`` not done whose verify cannot be one shell command line by
-    its shape (``shell_problem``), among the verify values that are new: each of a new plan (``old`` None), else the
-    verify of a step ``old`` lacks or held with another verify. A plan stored before the hub checked this keeps its
-    prose verify through every write that leaves that verify as it was, such as marking another step done."""
     held: dict[str, str] = {}
     if isinstance(old, dict) and isinstance(old.get("steps"), list):
         held = {step_key(step, index): _verify(step) for index, step in enumerate(old["steps"])}
@@ -222,14 +206,11 @@ VERIFY_RULE = (
 
 
 def verify_refusal(plan_id: str, problems: list[tuple[int, str, str]]) -> str:
-    """The message of a write refused for the steps ``unrunnable_verify`` found: each step and its fault, then what
-    to do instead."""
     listed = "; ".join(f"the verify of step {key} {why}" for _, key, why in problems)
     return f"plan {plan_id}: {listed}. {VERIFY_RULE}. Nothing was written"
 
 
 def _changed_paths(old, new, where: str) -> list[str]:
-    """Where ``new`` differs from ``old``, down to an item of a top-level section or a key of an item."""
     if old == new:
         return []
     depth = where.count(".") + where.count("[")
@@ -259,7 +240,6 @@ def _changed_paths(old, new, where: str) -> list[str]:
 
 
 def summarize(old: dict | None, new: dict) -> str:
-    """One line naming what a revision changed (paths only, never the values): ``+`` added, ``-`` removed."""
     if old is None:
         return "created"
     paths = _changed_paths(old, new, "")
@@ -271,8 +251,6 @@ def summarize(old: dict | None, new: dict) -> str:
 
 
 def abandoned_body(body: dict, reason: str, at: str, superseded_by: str | None = None) -> dict:
-    """The plan marked abandoned (or superseded, with ``superseded_by``), with the date and reason; the status of
-    each step is left as it is."""
     if not reason.strip():
         raise PlanProblem("a reason is required to abandon a plan")
     result = {key: value for key, value in body.items() if key not in ABANDON_KEYS}
@@ -285,8 +263,6 @@ def abandoned_body(body: dict, reason: str, at: str, superseded_by: str | None =
 
 
 def reopened_body(body: dict, completed: bool = False) -> dict:
-    """The plan without its abandon keys and with status active; PlanProblem when it was neither abandoned nor
-    ``completed`` (in the completed area)."""
     if body.get("status") not in PLAN_ABANDON_STATUSES and not completed:
         raise PlanProblem(
             f"plan {body.get('id')} is active and not abandoned or superseded, so there is nothing to reopen"
@@ -297,9 +273,6 @@ def reopened_body(body: dict, completed: bool = False) -> dict:
 
 
 def settled_area(area: str, body: dict) -> str:
-    """The area a plan written as ``body`` in ``area`` belongs in: an active plan with steps, every one done or
-    descoped, is completed; a completed plan with a step neither done nor descoped is active again. An abandoned or
-    superseded plan stays where it is."""
     if body.get("status") in PLAN_ABANDON_STATUSES:
         return area
     steps = body.get("steps")
@@ -314,7 +287,6 @@ GOAL_CHARS = 280  # the goal a plan list shows: its start, enough for a line or 
 
 
 def _cut(text, chars: int) -> str | None:
-    """``text`` on one line, cut to ``chars`` characters with an ellipsis; None when it is not text or is blank."""
     if not isinstance(text, str) or not text.strip():
         return None
     line = " ".join(text.split())
@@ -322,9 +294,6 @@ def _cut(text, chars: int) -> str | None:
 
 
 def glance(goal, steps, repos) -> dict:
-    """What a plan list shows of a plan beyond its counts, from its body's ``goal``, ``steps`` and ``repos`` (any JSON
-    value; a repo may be given by its name alone): the goal cut short, each step's key and status in order, the current step (the first neither done nor
-    descoped, with its title, else the start of its what; None when there is none), and the names of its repos."""
     steps = steps if isinstance(steps, list) else []
     states, current = [], None
     for index, step in enumerate(steps):

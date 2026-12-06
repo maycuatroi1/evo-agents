@@ -12,7 +12,6 @@ from evo_agents.hub.tables import core as tables
 
 
 def listing(project_id: int):
-    """The live identities of the project, joined to the names they show, ordered by owner then name."""
     b, w, u, ap = tables.browser_identities, tables.workers, tables.users, tables.agent_profiles
     owner, saver, worker_owner = aliased(u), aliased(u), aliased(u)
     return (
@@ -35,8 +34,6 @@ def listing(project_id: int):
 
 
 async def listed(conn: AsyncConnection, project_id: int, user_id: int, *, agents: bool) -> list:
-    """The project's identities and the member's own in it, with its agents' when ``agents``, as ``listing`` reads
-    them."""
     b = tables.browser_identities
     mine = or_(b.c.owner_kind == "project", b.c.owner_id == user_id)
     if agents:
@@ -45,14 +42,11 @@ async def listed(conn: AsyncConnection, project_id: int, user_id: int, *, agents
 
 
 async def listed_one(conn: AsyncConnection, project_id: int, identity_id: int):
-    """Identity ``identity_id`` of the project as ``listing`` reads it."""
     b = tables.browser_identities
     return (await conn.execute(listing(project_id).where(b.c.id == identity_id))).one()
 
 
 async def usable_workers(conn: AsyncConnection, user_id: int, project_id: int, name: str) -> list:
-    """The workers named ``name``, not revoked, the member's own or shared, that serve the project: their id, owner
-    and features."""
     w, wp = tables.workers, tables.worker_projects
     usable = select(w.c.id, w.c.owner_id, w.c.features).where(
         w.c.revoked_at.is_(None),
@@ -64,8 +58,6 @@ async def usable_workers(conn: AsyncConnection, user_id: int, project_id: int, n
 
 
 async def agent_profile(conn: AsyncConnection, project_id: int, handle: str):
-    """Agent profile ``handle`` of the project, its row locked: its id, whether it is the default and when it was
-    deleted; None for none."""
     ap = tables.agent_profiles
     query = (
         select(ap.c.id, ap.c.is_default, ap.c.deleted_at)
@@ -76,7 +68,6 @@ async def agent_profile(conn: AsyncConnection, project_id: int, handle: str):
 
 
 async def has_default(conn: AsyncConnection, profile_id: int) -> bool:
-    """Whether agent profile ``profile_id`` has a live identity it hands its runs."""
     b = tables.browser_identities
     live = select(b.c.id).where(b.c.profile_id == profile_id, b.c.profile_default, b.c.deleted_at.is_(None))
     return (await conn.execute(live)).first() is not None
@@ -85,8 +76,6 @@ async def has_default(conn: AsyncConnection, profile_id: int) -> bool:
 async def name_taken(
     conn: AsyncConnection, project_id: int, owner: str, name: str, *, user_id: int, profile_id: int | None
 ) -> bool:
-    """Whether the owner (the member ``user_id``, the project, or agent profile ``profile_id``) has a live identity
-    named ``name`` in the project."""
     b = tables.browser_identities
     if owner == "agent":
         owned = b.c.profile_id == profile_id
@@ -99,21 +88,17 @@ async def name_taken(
 
 
 async def live_count(conn: AsyncConnection, project_id: int) -> int:
-    """How many live identities the project has."""
     b = tables.browser_identities
     live = select(func.count()).select_from(b).where(b.c.project_id == project_id, b.c.deleted_at.is_(None))
     return (await conn.execute(live)).scalar_one()
 
 
 async def inserted(conn: AsyncConnection, row: dict) -> int:
-    """Insert identity ``row``; its id. IntegrityError when another of that name was created meanwhile."""
     b = tables.browser_identities
     return (await conn.execute(insert(b).values(row).returning(b.c.id))).scalar_one()
 
 
 async def make_default(conn: AsyncConnection, profile_id: int, identity_id: int) -> None:
-    """Make identity ``identity_id`` the one agent profile ``profile_id`` hands its runs, in place of the one that
-    was."""
     b = tables.browser_identities
     off = update(b).values(profile_default=False, updated_at=func.now())
     await conn.execute(off.where(b.c.profile_id == profile_id, b.c.id != identity_id, b.c.profile_default))
@@ -126,14 +111,12 @@ async def set_status(conn: AsyncConnection, identity_id: int, status: str) -> No
 
 
 async def of_profile(conn: AsyncConnection, profile_id: int) -> list[int]:
-    """The ids of the live identities of agent profile ``profile_id``."""
     b = tables.browser_identities
     query = select(b.c.id).where(b.c.profile_id == profile_id, b.c.deleted_at.is_(None))
     return list((await conn.execute(query)).scalars().all())
 
 
 async def row(conn: AsyncConnection, identity_id: int, *, lock: bool = False):
-    """The row of identity ``identity_id``, locked with ``lock``; None for none."""
     b = tables.browser_identities
     query = select(b).where(b.c.id == identity_id)
     if lock:
@@ -142,8 +125,6 @@ async def row(conn: AsyncConnection, identity_id: int, *, lock: bool = False):
 
 
 async def named(conn: AsyncConnection, project_id: int, owner: str, name: str, *, user_id: int, profile_id: int | None):
-    """The live identity ``name`` of the owner (the member ``user_id``, the project, or agent profile
-    ``profile_id``) in the project, its row locked; None for none."""
     b = tables.browser_identities
     query = select(b).where(
         b.c.project_id == project_id,

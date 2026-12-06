@@ -29,8 +29,6 @@ def say(stream: TextIO, text: str) -> None:
 
 
 class Hook(Command[Context]):
-    """A hook of the evo-hub plugin: :meth:`answer` writes what Claude Code reads and catches every failure itself."""
-
     def context(self, args: argparse.Namespace) -> Context:
         return Context(args)
 
@@ -100,8 +98,6 @@ class PostToolUse(Hook):
     )
 
     def answer(self, out: TextIO) -> None:
-        """Print the replacement of a long result, then clean up old spool files; a failure before the replacement is
-        printed leaves the result as it was and says why on stderr, by the exception's type alone."""
         from evo_agents.hub import spool
 
         env, now, answer = os.environ, time.time(), None
@@ -120,8 +116,6 @@ class PostToolUse(Hook):
 
 
 class LocalHook(Hook):
-    """A hook of the session's local run on the hub (``evo_agents.hub.local.sync``), named ``hook`` there."""
-
     hook: ClassVar[str]
 
     def answer(self, out: TextIO) -> None:
@@ -204,7 +198,6 @@ class PreToolUse(Hook):
     )
 
     def answer(self, out: TextIO) -> None:
-        """PreToolUse of Bash: deny a command that would put a private name in a guarded repo."""
         from evo_agents.hub.guard import hook as guard_hook
 
         try:

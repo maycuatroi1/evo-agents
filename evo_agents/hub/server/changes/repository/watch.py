@@ -14,8 +14,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def left_open(conn: AsyncConnection, every: timedelta, limit: int) -> list:
-    """The changes left open for their owner with a pull request on GitHub, not read for ``every``, ``limit`` of
-    them, with their repo's origin."""
     c, pr = tables.curator_changes, tables.project_repos
     query = (
         select(c, pr.c.origin)
@@ -40,8 +38,6 @@ async def member_of(conn: AsyncConnection, login: str | None) -> int | None:
 
 
 async def planned_on_github(conn: AsyncConnection, every: timedelta) -> list:
-    """The planned changes on GitHub with a branch, not read for ``every``, with their repo's origin and their plan's
-    body (``plan_body``)."""
     c, pr, pl = tables.curator_changes, tables.project_repos, tables.plans
     query = (
         select(c, pr.c.origin, pl.c.body.label("plan_body"))
@@ -59,6 +55,5 @@ async def planned_on_github(conn: AsyncConnection, every: timedelta) -> list:
 
 
 async def touch_planned(conn: AsyncConnection, change_id: int) -> None:
-    """Mark planned change ``change_id`` read now, so it is read again after the job's span."""
     c = tables.curator_changes
     await conn.execute(update(c).values(updated_at=func.now()).where(c.c.id == change_id, c.c.state == "planned"))

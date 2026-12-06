@@ -21,7 +21,6 @@ MAX_BASE_URL_CHARS = 2000
 
 
 def model_refusal(name: str) -> str | None:
-    """Why ``name`` cannot be a model of an account, or None."""
     if MODEL_NAME.fullmatch(name):
         return None
     return (
@@ -31,5 +30,4 @@ def model_refusal(name: str) -> str | None:
 
 
 def unique_models(names: list[str]) -> list[str]:
-    """``names`` without repeats, in their order."""
     return list(dict.fromkeys(name.strip() for name in names if name.strip()))

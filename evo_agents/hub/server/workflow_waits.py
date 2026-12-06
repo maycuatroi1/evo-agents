@@ -117,8 +117,6 @@ TIMES = ("started_at", "completed_at", "status", "conclusion")
 
 @dataclass(frozen=True)
 class Watched:
-    """A run of a workflow that open waits name: its project, its repo, and the latest of the waits' cursors."""
-
     project_id: int
     owner: str
     repo: str
@@ -126,26 +124,19 @@ class Watched:
     after: int
 
 
-# The route
-
-
 async def github_repos(conn: AsyncConnection, project_id: int) -> dict[str, tuple[str, str]]:
-    """The GitHub repos of project ``project_id``: (owner, name) by the project's name for each."""
     p = tables.project_repos
     query = select(p.c.name, p.c.origin).where(p.c.project_id == project_id, p.c.origin.is_not(None))
     return {name: found for name, origin in await conn.execute(query) if (found := github_repo(origin)) is not None}
 
 
 def _number(value) -> int | None:
-    """A positive integer given as a number or as its digits, else None."""
     if isinstance(value, str) and value.isdigit():
         value = int(value)
     return value if type(value) is int and value > 0 else None
 
 
 def _repo_of(repos: dict[str, tuple[str, str]], named) -> tuple[str, str]:
-    """(owner, name) of the project's GitHub repo ``named`` (owner/name or the project's name for it), or of its one
-    GitHub repo when nothing is named; 422 otherwise."""
     pairs = sorted(set(repos.values()))
     listed = ", ".join(f"{owner}/{name}" for owner, name in pairs) or "none"
     if named is None and len(pairs) == 1:
@@ -161,8 +152,6 @@ def _repo_of(repos: dict[str, tuple[str, str]], named) -> tuple[str, str]:
 
 
 async def checked(app: GitHubApp | None, repos: dict[str, tuple[str, str]], contains: dict) -> dict:
-    """``contains`` of a wait on a workflow run, its repo as owner/name and its numbers as numbers, once the run is one
-    GitHub knows on a repo of the project (see the module); 422 for a wait the hub cannot keep."""
     if app is None:
         raise HTTPException(422, f"this hub has no GitHub App, so it reads no workflow run: {WAIT_INSTEAD}")
     found = dict(contains)
@@ -193,11 +182,7 @@ async def _run(app: GitHubApp, owner: str, repo: str, run_id: int, token: str) -
     return await run_by_id(app, token, owner, repo, run_id)
 
 
-# The poll
-
-
 async def _watched(conn: AsyncConnection, batch: int) -> list[Watched]:
-    """The runs of a workflow the open waits name, at most ``batch`` waits read."""
     d = tables.decisions
     query = (
         select(d.c.project_id, d.c.wake_on)
@@ -225,8 +210,6 @@ def _text(value) -> str | None:
 
 
 def payload_of(repo: str, run_id: int, data: dict, jobs: list[dict]) -> dict | None:
-    """The payload of the event of run ``run_id`` of ``repo`` as GitHub answers it (``data``) with the jobs of its
-    latest attempt, or None while it neither completed nor had a job fail."""
     failed_jobs = [name for job in release_ci.failed_jobs(jobs) if (name := _text(job.get("name")))]
     status, conclusion = _text(data.get("status")), _text(data.get("conclusion"))
     failed = bool(failed_jobs) or conclusion in release_ci.FAILED_CONCLUSIONS
@@ -247,9 +230,6 @@ def payload_of(repo: str, run_id: int, data: dict, jobs: list[dict]) -> dict | N
         "failed_jobs": failed_jobs,
         "url": _text(data.get("html_url")),
     }
-
-
-# What a read keeps
 
 
 def _step(job_url: str | None, item: dict) -> dict | None:
@@ -283,15 +263,12 @@ def _job(item: dict) -> dict | None:
 
 
 def _first(job: dict) -> int:
-    """0 for a job that failed, 1 for one that runs, 2 for any other: the order jobs are kept in past MAX_JOBS."""
     if job.get("conclusion") in release_ci.FAILED_CONCLUSIONS:
         return 0
     return 1 if job.get("status") in ("in_progress", "queued", "waiting", "pending") else 2
 
 
 def snapshot(repo: str, run_id: int, data: dict, jobs: list[dict]) -> dict:
-    """What a read of run ``run_id`` of ``repo`` keeps of GitHub's answer (``data``) and the jobs of its latest attempt:
-    the run, and at most MAX_JOBS jobs in GitHub's order, those that failed or run kept first, with ``jobs_total``."""
     attempt = data.get("run_attempt")
     shown = [found for item in jobs if isinstance(item, dict) and (found := _job(item)) is not None]
     kept = sorted(sorted(range(len(shown)), key=lambda index: _first(shown[index]))[:MAX_JOBS])
@@ -310,7 +287,6 @@ def _at(value) -> datetime | None:
 
 
 def took(item: dict) -> int | None:
-    """The seconds a completed run of a workflow took, from its start to its last update, as GitHub lists it."""
     start, end = _at(item.get("run_started_at") or item.get("created_at")), _at(item.get("updated_at"))
     if start is None or end is None or end < start:
         return None
@@ -318,7 +294,6 @@ def took(item: dict) -> int | None:
 
 
 async def _typical(app: GitHubApp, token: str, item: Watched, data: dict) -> int | None:
-    """The median time of the latest TYPICAL_RUNS runs of the workflow of ``data`` that succeeded, but this one."""
     path = data.get("path")
     workflow = path.rsplit("/", 1)[-1] if isinstance(path, str) and path else data.get("workflow_id")
     if not isinstance(workflow, str | int) or not workflow:
@@ -330,9 +305,6 @@ async def _typical(app: GitHubApp, token: str, item: Watched, data: dict) -> int
 
 @dataclass(frozen=True)
 class Read:
-    """A read of a watched run: the event's payload when one is due, what the read keeps, and the typical time of its
-    workflow when this read looked for it."""
-
     payload: dict | None
     data: dict
     typical: int | None
@@ -355,7 +327,6 @@ async def _read(app: GitHubApp, item: Watched, typical: bool, token: str) -> Rea
 
 
 async def _looked(conn: AsyncConnection, watched: list[Watched]) -> set[tuple[int, str, int]]:
-    """The watched runs whose workflow's typical time the hub looked for already."""
     w = tables.workflow_run_reads
     keys = [(item.project_id, f"{item.owner}/{item.repo}", item.run_id) for item in watched]
     if not keys:
@@ -367,7 +338,6 @@ async def _looked(conn: AsyncConnection, watched: list[Watched]) -> set[tuple[in
 
 
 async def store(conn: AsyncConnection, item: Watched, read: Read) -> None:
-    """Keep ``read`` as the latest of its run, and the typical time of its workflow when it looked for one."""
     w = tables.workflow_run_reads
     values = {"project_id": item.project_id, "repo": f"{item.owner}/{item.repo}", "run_id": item.run_id}
     fresh = {"data": read.data, "read_at": func.now()}
@@ -380,8 +350,6 @@ async def store(conn: AsyncConnection, item: Watched, read: Read) -> None:
 
 
 async def _record(conn: AsyncConnection, item: Watched, payload: dict) -> bool:
-    """Record ``payload`` unless an event of the same attempt at the same moment came after the latest wait on the
-    run; whether it was recorded."""
     e = tables.hub_events
     moment = {"repo": payload["repo"], "run_id": item.run_id, "attempt": payload["attempt"]}
     moment |= {"status": "completed"} if payload["status"] == "completed" else {"failed": True}
@@ -395,9 +363,6 @@ async def _record(conn: AsyncConnection, item: Watched, payload: dict) -> bool:
 
 
 async def poll(engine: AsyncEngine, app: GitHubApp | None, batch: int) -> int:
-    """Read each run of a workflow an open wait names, of at most ``batch`` waits, keep the read, and record its event
-    when it completed or a job of it failed (see the module), each in a transaction of its own; how many were
-    recorded."""
     if app is None:
         return 0
     async with engine.begin() as conn:
@@ -423,8 +388,6 @@ async def poll(engine: AsyncEngine, app: GitHubApp | None, batch: int) -> int:
     return recorded
 
 
-# Pull requests
-
 PULL_KIND = hub_events.PULL_REQUEST
 PULL_VERSION = 1
 PULL_MOMENTS = ("ci_finished", "conflicted", "merged", "closed")
@@ -441,8 +404,6 @@ PULL_INSTEAD = "wait with --until alone and look at the pull request with gh whe
 
 @dataclass(frozen=True)
 class WatchedPull:
-    """A pull request that open waits name: its project, its repo, and the latest of the waits' cursors."""
-
     project_id: int
     owner: str
     repo: str
@@ -451,8 +412,6 @@ class WatchedPull:
 
 
 async def checked_pull(app: GitHubApp | None, repos: dict[str, tuple[str, str]], contains: dict) -> dict:
-    """``contains`` of a wait on a pull request, its repo as owner/name and its number as a number, once the pull
-    request is one GitHub knows on a repo of the project; 422 for a wait the hub cannot keep."""
     if app is None:
         raise HTTPException(422, f"this hub has no GitHub App, so it reads no pull request: {PULL_INSTEAD}")
     found = dict(contains)
@@ -482,7 +441,6 @@ async def _pull(app: GitHubApp, owner: str, repo: str, number: int, token: str) 
 
 
 async def _watched_pulls(conn: AsyncConnection, batch: int) -> list[WatchedPull]:
-    """The pull requests the open waits name, at most ``batch`` waits read."""
     d = tables.decisions
     query = (
         select(d.c.project_id, d.c.wake_on)
@@ -506,8 +464,6 @@ async def _watched_pulls(conn: AsyncConnection, batch: int) -> list[WatchedPull]
 
 
 def ci_of(check_runs: list[dict] | None, status: dict | None) -> str | None:
-    """How the checks of a head finished: success or failure, None while one of them runs or none ran. A check run
-    lists completed or not; the combined status is pending while a status is, and with none at all."""
     listed = [item for item in check_runs or [] if isinstance(item, dict)]
     statuses = status if isinstance(status, dict) else {}
     counted = type(statuses.get("total_count")) is int and statuses["total_count"] > 0
@@ -522,7 +478,6 @@ def ci_of(check_runs: list[dict] | None, status: dict | None) -> str | None:
 
 
 def pull_moments(data: dict, ci: str | None) -> list[str]:
-    """The moments (PULL_MOMENTS) of a pull request as GitHub answers it (``data``) with how its checks finished."""
     if data.get("merged") is True:
         return ["merged"]
     if data.get("state") == "closed":
@@ -532,7 +487,6 @@ def pull_moments(data: dict, ci: str | None) -> list[str]:
 
 
 def pull_payloads(repo: str, number: int, data: dict, ci: str | None) -> list[dict]:
-    """The payload of each moment of pull request ``number`` of ``repo`` that holds (see the module)."""
     head = data.get("head") if isinstance(data.get("head"), dict) else {}
     base = {
         "v": PULL_VERSION,
@@ -559,8 +513,6 @@ async def _read_pull(app: GitHubApp, item: WatchedPull, token: str) -> list[dict
 
 
 async def _record_pull(conn: AsyncConnection, item: WatchedPull, payload: dict) -> bool:
-    """Record ``payload`` unless an event of the same moment of the same head came after the latest wait on the pull
-    request; whether it was recorded."""
     e = tables.hub_events
     moment = {key: payload[key] for key in ("repo", "number", "moment")}
     if payload["head_sha"] is not None:
@@ -575,8 +527,6 @@ async def _record_pull(conn: AsyncConnection, item: WatchedPull, payload: dict) 
 
 
 async def poll_pulls(engine: AsyncEngine, app: GitHubApp | None, batch: int) -> int:
-    """Read each pull request an open wait names, of at most ``batch`` waits, and record an event for each of its
-    moments that holds (see the module), each pull request in a transaction of its own; how many were recorded."""
     if app is None:
         return 0
     async with engine.begin() as conn:

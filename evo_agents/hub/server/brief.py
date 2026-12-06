@@ -81,7 +81,6 @@ MAX_BRIEF_BYTES = 64 * 1024  # curator_briefs.body as JSON, as schema 0015 bound
 
 
 def curator_link(project: str) -> str:
-    """The Curator's page of the project, where a brief links."""
     return f"/p/{project}/curator"
 
 
@@ -125,7 +124,6 @@ async def _review(conn: AsyncConnection, run_ids: list[int]) -> dict | None:
 
 
 async def _merged(conn: AsyncConnection, run_ids: list[int]) -> list[dict]:
-    """The merges into a default branch the night's runs reported, oldest first."""
     n = tables.notifications
     if not run_ids:
         return []
@@ -154,8 +152,6 @@ async def _merged(conn: AsyncConnection, run_ids: list[int]) -> list[dict]:
 
 
 async def _agent_answers(conn: AsyncConnection, project_id: int) -> tuple[int, list[dict]]:
-    """The answers the project's agent gave to proposals in the 24 hours before the brief, as their ledger lines say
-    (``curator.service.threads``): how many, and the first few, oldest first."""
     cl = tables.curator_ledger
     where = (
         cl.c.project_id == project_id,
@@ -179,8 +175,6 @@ async def _agent_answers(conn: AsyncConnection, project_id: int) -> tuple[int, l
 
 
 async def _agent_merges(conn: AsyncConnection, project_id: int) -> tuple[int, list[dict]]:
-    """The pull requests of the Curator's changes the project's agent merged in the 24 hours before the brief, as their
-    ledger lines say (``curator.service.threads``): how many, and the first few, oldest first."""
     cl = tables.curator_ledger
     where = (
         cl.c.project_id == project_id,
@@ -209,10 +203,6 @@ WAITING_CHANGES = ("judge_pending", "judging", "judged", "open")  # a Curator ch
 
 
 async def _awaiting(conn: AsyncConnection, project_id: int) -> tuple[int, list[dict]]:
-    """What waits for the owner: the project's runs in review, to approve, and the Curator's pull requests (merge
-    requests on GitLab) still open, to merge; how many, and the first few, runs first. A pull request is named by its
-    Builder's run, with ``pull_request`` its link (null for a merge request, whose link the hub does not know). A change
-    left open with no branch, whose draft never became a plan, has nothing to merge: ``_planned`` lists it."""
     r, c = tables.runs, tables.curator_changes
     where = (r.c.project_id == project_id, r.c.state == "review")
     total = (await conn.execute(select(func.count()).select_from(r).where(*where))).scalar_one()
@@ -239,9 +229,6 @@ async def _awaiting(conn: AsyncConnection, project_id: int) -> tuple[int, list[d
 
 
 async def _planned(conn: AsyncConnection, access: ProjectAccess) -> tuple[int, list[dict]]:
-    """The Curator's changes still planned whose proposal the owner may read: how many, and the oldest few, each with
-    why it waits (its reason; null when the night shift has not passed over it, or queued its Builder). A change left
-    open with no branch counts too: its draft never became a plan, so its owner builds it, and its reason says why."""
     c, p = tables.curator_changes, tables.proposals
     no_plan = and_(c.c.state == "open", c.c.branch.is_(None))
     query = (
@@ -268,7 +255,6 @@ async def _planned(conn: AsyncConnection, access: ProjectAccess) -> tuple[int, l
 
 
 def _waits_for(change: dict) -> str:
-    """Why a planned change of the brief waits, in words."""
     if change["reason"]:
         return change["reason"]
     if change["builder_run_id"]:
@@ -277,8 +263,6 @@ def _waits_for(change: dict) -> str:
 
 
 def _planned_blocks(planned: dict) -> list[str]:
-    """The brief's paragraphs on the Curator's changes still planned: how many, then a line for each listed; none
-    when there is none."""
     if not planned["total"]:
         return []
     lines = []
@@ -289,7 +273,6 @@ def _planned_blocks(planned: dict) -> list[str]:
 
 
 async def _decisions(conn: AsyncConnection, project_id: int, owner_id: int) -> tuple[int, list[dict]]:
-    """The project's open decisions of runs ``owner_id`` dispatched, the ones waiting for their answer."""
     d, r = tables.decisions, tables.runs
     where = (d.c.project_id == project_id, d.c.state == "open", r.c.dispatched_by == owner_id)
     joined = d.join(r, r.c.id == d.c.run_id)
@@ -314,8 +297,6 @@ async def _decisions(conn: AsyncConnection, project_id: int, owner_id: int) -> t
 
 
 async def _proposals(conn: AsyncConnection, access: ProjectAccess) -> tuple[int, int, list[dict]]:
-    """The project's open proposals the owner may read: how many, how many are in their Inbox, and those with the most
-    evidence."""
     p = tables.proposals
     query = (
         select(p.c.id, p.c.tier, p.c.title, p.c.evidence_count, p.c.inbox_at, p.c.label)
@@ -332,8 +313,6 @@ async def _proposals(conn: AsyncConnection, access: ProjectAccess) -> tuple[int,
 
 
 async def _pool(conn: AsyncConnection, due) -> dict:
-    """The pool on duty, the default agent's: its live nodes, those ready for a run now, and why none is
-    (``night_duty.on_duty``)."""
     w, p = tables.workers, tables.worker_pools
     home = await agent_placement.default_home(conn, due.project_id)
     duty, why = await on_duty(conn, due)
@@ -361,7 +340,6 @@ def _count(number: int, word: str) -> str:
 
 
 def _answer_blocks(answers: dict | None) -> list[str]:
-    """The paragraphs of the answers the project's agent gave to proposals for the owner; none when it gave none."""
     if not answers:
         return []
     listed = [
@@ -373,7 +351,6 @@ def _answer_blocks(answers: dict | None) -> list[str]:
 
 
 def _merge_blocks(merges: dict | None) -> list[str]:
-    """The paragraphs of the pull requests the project's agent merged for the owner; none when it merged none."""
     if not merges:
         return []
     listed = [
@@ -385,7 +362,6 @@ def _merge_blocks(merges: dict | None) -> list[str]:
 
 
 def _awaiting_blocks(awaiting: dict) -> list[str]:
-    """The paragraphs of the runs in review and of the Curator's pull requests waiting for a merge."""
     in_review = [item for item in awaiting["listed"] if "pull_request" not in item]
     pulls = [item for item in awaiting["listed"] if "pull_request" in item]
     blocks = []
@@ -400,8 +376,6 @@ def _awaiting_blocks(awaiting: dict) -> list[str]:
 
 
 def compose(project: str, facts: dict, zone: str) -> tuple[str, str]:
-    """(title, body in markdown) of a brief with ``facts``, its times in the charter's time zone ``zone``: a paragraph a
-    subject, each with its list."""
     counted = facts["runs"]
     pool = facts["pool"]
     cost = f"{curator.money(facts['cost_usd'])} of {curator.money(facts['budget_usd'])}"
@@ -536,7 +510,6 @@ async def _facts(conn: AsyncConnection, due, access: ProjectAccess, night, insid
 
 
 def _details(facts: dict) -> dict:
-    """The facts a brief's notification carries for the web, the counts without the lists."""
     pool, loop = facts["pool"], facts.get("loop")
     found = {
         "night": facts["night"],
@@ -559,7 +532,6 @@ def _details(facts: dict) -> dict:
 
 
 async def _send(conn: AsyncConnection, due) -> str:
-    """The brief of schedule ``due`` now, in the caller's transaction; a word for the job's summary."""
     body = due.body
     if not curator.brief_due(due.local_now, body["brief_at"]):
         return "not_due"
@@ -610,8 +582,6 @@ async def _send(conn: AsyncConnection, due) -> str:
 
 
 async def send_briefs(engine: AsyncEngine, *, now: datetime | None = None) -> dict:
-    """One pass of ``curator.brief`` over every night_shift schedule, each in a transaction of its own, at ``now``
-    (the database's now when None); how many schedules ended in each outcome."""
     async with engine.begin() as conn:
         found = (await conn.execute(due_schedules(now))).all()
     outcomes: Counter = Counter()
@@ -634,17 +604,12 @@ async def send_briefs(engine: AsyncEngine, *, now: datetime | None = None) -> di
 
 
 async def send_loop_notices(engine: AsyncEngine, *, now: datetime | None = None) -> dict:
-    """One pass of ``hub.loop_notices`` (``loop.notices.send``) at ``now`` (the database's now when None)."""
     return await loop_notices.send(engine, now=now)
 
 
 async def send_today_digests(engine: AsyncEngine, *, config=None, now: datetime | None = None) -> dict:
-    """One pass of ``hub.today_digest`` (``today_digest.send``) on a hub configured with ``config``, at ``now`` (the
-    database's now when None)."""
     return await today_digest.send(engine, config=config, now=now)
 
 
 async def send_channel_digests(engine: AsyncEngine, *, config=None, now: datetime | None = None) -> dict:
-    """One pass of ``hub.channel_digests`` (``channel_digests.send``) on a hub configured with ``config``, at ``now``
-    (the database's now when None)."""
     return await channel_digests.send(engine, config=config, now=now)

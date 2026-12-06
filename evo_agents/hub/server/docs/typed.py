@@ -58,9 +58,6 @@ DOCUMENT = "document"  # the kind in a document item's id: plugin.docs:document:
 
 @dataclass(frozen=True)
 class Frame:
-    """What a project lets its documents declare: its ladder of levels, the node kinds its ontology adds and the
-    relations it knows."""
-
     levels: tuple[str, ...]
     kinds: frozenset[str]
     relations: frozenset[str]
@@ -77,10 +74,6 @@ class Frame:
 
 @dataclass(frozen=True)
 class Declared:
-    """What one document declares, as its project's frame lets it: ``kind`` None without a type, ``links`` as
-    (relation, slug), ``level`` and ``audience`` to join its label with, ``text`` the body below the block, and
-    ``closed`` when the document stays out of the graph."""
-
     text: str
     kind: str | None = None
     links: tuple[tuple[str, str], ...] = ()
@@ -90,8 +83,6 @@ class Declared:
 
 
 def split(body: str) -> tuple[dict | None, str]:
-    """The mapping of the YAML block ``body`` opens with and the text below it; (None, ``body``) when it opens with
-    none, or with one that is not a YAML mapping."""
     found = FRONT.match(body)
     if found is None:
         return None, body
@@ -117,7 +108,6 @@ def _links(value, frame: Frame) -> tuple[tuple[str, str], ...]:
 
 
 def declared(body: str, frame: Frame) -> Declared:
-    """What ``body``, a document's Markdown, declares (see the module)."""
     front, text = split(body)
     if front is None:
         return Declared(body)
@@ -135,12 +125,10 @@ def declared(body: str, frame: Frame) -> Declared:
 
 
 def node_id(source: str, kind: str, slug: str) -> str:
-    """The id of a document's typed node: ``plugin.docs:campaign:<slug>``."""
     return f"{source}:{kind.lower()}:{slug}"
 
 
 def label(stored: dict, found: Declared, levels: tuple[str, ...]) -> dict:
-    """The label of a document's item: its stored label (by names) joined with the level and audience it declares."""
     out = dict(stored)
     held = stored.get("level")
     rank = levels.index(held) if held in levels else len(levels) - 1  # one the ladder lacks reads as its highest
@@ -153,9 +141,6 @@ def label(stored: dict, found: Declared, levels: tuple[str, ...]) -> dict:
 
 
 def graph(source: str, slug: str, title: str, found: Declared, typed: Mapping[str, str]) -> dict | None:
-    """The nodes and edges a document declares (``props.graph``): its typed node, which the document defines, and an
-    edge per link to the typed node of the target, else to its document node; ``typed`` maps a slug to its typed
-    node's id. None when it declares neither."""
     document = f"{source}:{DOCUMENT}:{slug}"
     nodes, edges = [], []
     start = document

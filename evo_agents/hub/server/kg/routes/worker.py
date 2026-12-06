@@ -54,7 +54,6 @@ class RunLog(BaseModel):
 
 
 async def on_duty(request: Request, user: Principal, project: str) -> None:
-    """403 unless the worker whose token made the request is on duty for ``project``."""
     await service.on_duty(request.app.state.engine, user, project)
 
 

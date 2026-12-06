@@ -43,9 +43,6 @@ NAMED = re.compile(r"(?<![\w@./-])@([A-Za-z0-9][A-Za-z0-9_.-]{0,38})")
 QUOTED_CHARS = 160  # of a passage, in a notice and a task
 
 
-# Anchoring
-
-
 def _text(value) -> Iterable[str]:
     if isinstance(value, str):
         yield value
@@ -58,8 +55,6 @@ def _text(value) -> Iterable[str]:
 
 
 def plain(text: str) -> str:
-    """``text`` as words alone: links as their text, Markdown marks, table bars and headings marks left out, white space
-    as one space, case folded."""
     text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", text)
     text = re.sub(r"<br\s*/?>", " ", text, flags=re.IGNORECASE)
     text = re.sub(r"[*_`|#>~]", " ", text)
@@ -67,13 +62,10 @@ def plain(text: str) -> str:
 
 
 def item_text(item: Item) -> str:
-    """Everything a reader sees of ``item`` on its own: its title, the values of its fields, its body."""
     return " ".join([item.title, *(text for name, value in item.fields.items() for text in _text(value)), item.body])
 
 
 def anchor(content: Document | None, key: str | None, quote: str | None) -> str | None:
-    """``found`` or ``changed`` for a passage ``quote`` of item ``key`` in ``content`` (see the module); None for no
-    passage."""
     if not quote or not key:
         return None
     item = next((one for one in content.items if one.key == key), None) if content is not None else None
@@ -81,9 +73,6 @@ def anchor(content: Document | None, key: str | None, quote: str | None) -> str 
         return CHANGED
     wanted = plain(quote)
     return FOUND if wanted and wanted in plain(item_text(item)) else CHANGED
-
-
-# Threads
 
 
 @dataclass
@@ -97,7 +86,6 @@ class Thread:
 
 
 def threads(rows: Sequence[CommentRow]) -> list[Thread]:
-    """The threads of ``rows``, by root, oldest first; an answer whose root is not among them is left out."""
     found = {row.id: Thread(row) for row in rows if row.parent_id is None}
     for row in rows:
         if row.parent_id is not None and row.parent_id in found:
@@ -106,7 +94,6 @@ def threads(rows: Sequence[CommentRow]) -> list[Thread]:
 
 
 def under(content: Document | None, key: str) -> set[str]:
-    """``key`` and the keys of the items under it in ``content``."""
     if content is None:
         return {key}
     at = next((index for index, item in enumerate(content.items) if item.key == key), None)
@@ -116,15 +103,11 @@ def under(content: Document | None, key: str) -> set[str]:
 
 
 def chosen(found: list[Thread], keys: set[str] | None, status: str | None) -> list[Thread]:
-    """The threads of ``found`` on an item of ``keys`` (every one when None), open or resolved as ``status`` asks."""
     return [
         thread
         for thread in found
         if (keys is None or thread.root.item in keys) and (status is None or (status == "open") == thread.open)
     ]
-
-
-# Who is told, and @ba asked
 
 
 def _clip(text: str, chars: int = QUOTED_CHARS) -> str:
@@ -133,14 +116,11 @@ def _clip(text: str, chars: int = QUOTED_CHARS) -> str:
 
 
 def thread_path(project: str, slug: str, item: str | None, thread_id: int) -> str:
-    """The thread on the hub's web: the document's contents at its item, the thread open beside it."""
     at = f"s={item}&" if item else ""
     return f"{store.document_path(project, slug)}?{at}c={thread_id}"
 
 
 async def _revision_author(conn: AsyncConnection, doc: DocumentRow, content: Document, key: str) -> int | None:
-    """The author of the revision the use case ``key`` sits under (itself, or the use case above a business rule) has
-    in the latest version; the latest version's author for an item under no use case."""
     above = next(
         (
             content.items[at].key
@@ -159,7 +139,6 @@ async def _revision_author(conn: AsyncConnection, doc: DocumentRow, content: Doc
 
 
 async def _members(conn: AsyncConnection, project_id: int, logins: Iterable[str]) -> set[int]:
-    """The ids of the members of project ``project_id`` among ``logins`` (case-insensitive)."""
     wanted = {login.lower() for login in logins}
     if not wanted:
         return set()
@@ -169,7 +148,6 @@ async def _members(conn: AsyncConnection, project_id: int, logins: Iterable[str]
 async def told(
     conn: AsyncConnection, access: ProjectAccess, doc: DocumentRow, thread: Thread, comment: CommentRow
 ) -> list[int]:
-    """Send ``srs_comment`` of ``comment`` (in ``thread``) to whom the module names; their ids."""
     content = (await store.snapshot(conn, await store.version(conn, doc))).doc if doc.latest_version else None
     people = {row.author_id for row in (thread.root, *thread.replies) if row.run_id is None and row.author_id}
     resolver = await comment_rows.resolver(conn, thread.root.id)
@@ -213,7 +191,6 @@ async def told(
 
 
 def ask_task(project: str, doc: DocumentRow, thread: Thread, comment: CommentRow) -> str:
-    """The task of @ba's run that answers ``thread`` of ``doc``, where ``comment`` named it."""
     about = thread.root.item_code or (f"item {thread.root.item}" if thread.root.item else "the whole document")
     passage = f' The thread is on this passage: "{_clip(thread.root.quote, 400)}".' if thread.root.quote else ""
     return "\n".join(
@@ -238,7 +215,6 @@ def ask_task(project: str, doc: DocumentRow, thread: Thread, comment: CommentRow
 async def asked(
     conn: AsyncConnection, access: ProjectAccess, doc: DocumentRow, thread: Thread, comment: CommentRow
 ) -> int | None:
-    """Hand @ba the answer of ``thread`` when ``comment``, a member's, names @ba; the task run, or None."""
     if comment.run_id is not None or not ASKED.search(comment.body):
         return None
     # Imported here: task_dispatch's own imports go round a cycle when it is the first module of the server loaded.
@@ -256,7 +232,6 @@ async def asked(
 
 
 def thread_text(slug: str, thread: Thread, state: str | None, number: int | None) -> str:
-    """A thread as an agent reads it (``srs__read`` with ``thread``)."""
     root = thread.root
     about = root.item_code or root.item or "the whole document"
     lines = [f"Thread {root.id} of {slug}, on {about}, {'open' if thread.open else f'resolved by {root.resolved_by}'}."]

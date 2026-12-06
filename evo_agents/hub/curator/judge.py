@@ -119,12 +119,7 @@ SKIP_CI = re.compile(
 SHA = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
 
 
-# The plan and the branch
-
-
 def planned_tiers(charter: dict | None) -> tuple[int, ...]:
-    """The tiers whose accepted proposals become the Curator's plans in a project whose charter body is ``charter``:
-    its ``planned_tiers``, or PLANNED_TIERS for a charter that names none, as one written before the key did not."""
     named = (charter or {}).get("planned_tiers")
     if not isinstance(named, list):
         return PLANNED_TIERS
@@ -132,7 +127,6 @@ def planned_tiers(charter: dict | None) -> tuple[int, ...]:
 
 
 def tier_words(found: tuple[int, ...]) -> str:
-    """``tiers 0 to 2``, ``tiers 0, 3``, ``tier 1`` or ``no tier``, for a reason a person reads."""
     if not found:
         return "no tier"
     if len(found) == 1:
@@ -143,26 +137,20 @@ def tier_words(found: tuple[int, ...]) -> str:
 
 
 def slug(text: str, limit: int = SLUG_CHARS) -> str:
-    """``text`` as lower case letters, digits and single dashes, at most ``limit`` characters; ``change`` when
-    nothing is left."""
     found = re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")
     return found[:limit].rstrip("-") or "change"
 
 
 def curator_plan_id(proposal_id: int, draft_id: str) -> str:
-    """The id of the Curator's plan made of proposal ``proposal_id``, whose draft plan is ``draft_id``:
-    ``curator-<proposal>-<slug>``, at most MAX_PLAN_ID_CHARS, a plan id of the hub."""
     head = f"curator-{proposal_id}-"
     return head + slug(draft_id, max(1, MAX_PLAN_ID_CHARS - len(head)))
 
 
 def curator_branch(proposal_id: int, draft_id: str) -> str:
-    """The branch the Curator's plan of proposal ``proposal_id`` works on: ``curator/<proposal>-<slug>``."""
     return f"{BRANCH_PREFIX}{proposal_id}-{slug(draft_id)}"
 
 
 def is_curator_branch(name: str | None) -> bool:
-    """Whether ``name`` is a branch of the Curator: ``curator/`` and more, without a part git refuses."""
     if not isinstance(name, str) or not name.startswith(BRANCH_PREFIX) or len(name) <= len(BRANCH_PREFIX):
         return False
     return not re.search(r"\.\.|[\x00-\x20~^:?*\[\\]|//|/$|\.lock$|@\{", name)
@@ -174,14 +162,11 @@ DRAFT_CRITERION_ID = re.compile(r"[Aa](\d+)")
 
 
 def criterion_id(value):
-    """``value`` as the id of a criterion of a plan: ``A1`` and ``a1`` both ``a1``; anything else unchanged."""
     found = DRAFT_CRITERION_ID.fullmatch(value.strip()) if isinstance(value, str) else None
     return f"a{found.group(1)}" if found else value
 
 
 def repo_verify(verify, repo: str):
-    """``verify`` as it runs at the root of ``repo``'s worktree, where a Builder and the Judge run it: without a
-    leading ``cd <repo> &&`` (or ``;``), which a draft written from a harness puts first and fails there."""
     if not isinstance(verify, str):
         return verify
     lead = re.match(rf"\s*cd\s+(?:\./)?{re.escape(repo)}/?\s*(?:&&|;)\s*", verify)
@@ -189,8 +174,6 @@ def repo_verify(verify, repo: str):
 
 
 def _criteria(acceptance):
-    """A draft's acceptance with each criterion's id as ``criterion_id`` gives it, and ``text`` read as
-    ``criterion``, the key proofs read; a plan's acceptance that is no list stays as it is."""
     if not isinstance(acceptance, list):
         return acceptance
     found = []
@@ -204,10 +187,6 @@ def _criteria(acceptance):
 
 
 def curator_plan(draft: dict, *, plan_id: str, repo: str, branch: str, proposal_id: int, project: str) -> dict:
-    """The plan the draft of proposal ``proposal_id`` becomes: id ``plan_id``, one repo ``repo`` on ``branch``,
-    every step in that repo and pending, with no progress of the draft's, and a context that says whose it is. A
-    criterion's id is ``a<number>`` (``criterion_id``) in the acceptance and in each step's, and a step's verify runs
-    at the repo's root (``repo_verify``)."""
     body = json.loads(json.dumps(draft if isinstance(draft, dict) else {}))
     for key in ("hub", "status"):
         body.pop(key, None)
@@ -229,8 +208,6 @@ def curator_plan(draft: dict, *, plan_id: str, repo: str, branch: str, proposal_
 
 
 def _plan_step(step: dict, repo: str) -> dict:
-    """A draft's step as a Curator's plan has it: in ``repo``, pending, without progress, its criteria ids and its
-    verify as ``curator_plan`` says."""
     step = {key: value for key, value in step.items() if key not in STEP_PROGRESS}
     step["repo"], step["status"] = repo, "pending"
     if "verify" in step:
@@ -240,20 +217,12 @@ def _plan_step(step: dict, repo: str) -> dict:
     return step
 
 
-# A plan in several repos
-
-
 def owners_of(repo: str, seams, repos) -> list[str]:
-    """The repos among ``repos`` that own a seam ``repo`` consumes (``seams``: (owner, consumer) pairs), in the order
-    of ``repos``."""
     named = {owner for owner, consumer in seams if consumer == repo and owner != repo}
     return [item for item in repos if item in named]
 
 
 def repo_order(repos, seams=()) -> list[str]:
-    """``repos`` (each once, in the draft's order) with every owner of a seam before its consumers (``seams``: (owner,
-    consumer) pairs of the project's registered seams), the draft's order kept where no seam says otherwise; a cycle of
-    seams leaves its repos in the draft's order."""
     left = list(dict.fromkeys(repos))
     placed: list[str] = []
     while left:
@@ -270,11 +239,6 @@ def _steps_repo(step: dict, default: str) -> str:
 def curator_repos_plan(
     draft: dict, *, plan_id: str, repos, branch: str, proposal_id: int, project: str, seams=()
 ) -> dict:
-    """The plan the draft of proposal ``proposal_id`` becomes when it works in several ``repos``: ``curator_plan``,
-    each repo on ``branch`` with its ``order`` (``repo_order``: an owner of a seam first), each step in its own repo (the
-    first repo for one that names none; ValueError for one of no repo of ``repos``), the steps of a repo in the draft's
-    order after those of the repos before it, each with its ``order``, and ``depends_on`` the last step of each owner
-    of its repo (of the repo before it when no seam names one) besides the steps of its own the draft named."""
     ordered = repo_order(repos, seams)
     if len(ordered) == 1:
         return curator_plan(
@@ -303,8 +267,6 @@ def curator_repos_plan(
 
 
 def _ordered_steps(steps: list[tuple[str, dict]], ordered: list[str], seams) -> list[dict]:
-    """``steps`` ((repo, step) each, in the order they run) with ids, ``order`` and ``depends_on`` (see
-    ``curator_repos_plan``)."""
     ids = [step.get("id", index + 1) for index, (_, step) in enumerate(steps)]
     if len({str(found) for found in ids}) != len(ids):
         ids = list(range(1, len(steps) + 1))
@@ -322,9 +284,6 @@ def _ordered_steps(steps: list[tuple[str, dict]], ordered: list[str], seams) -> 
 
 
 def merge_waits(repo: str, states, ordered, seams=()) -> list[str]:
-    """The repos whose pull request of a Curator's change in several repos must be merged before ``repo``'s may: the
-    owners of the seams ``repo`` consumes (the repo before it in ``ordered`` when no seam names one) whose state in
-    ``states`` (repo -> the state of its pull request) is not merged."""
     ordered = list(ordered)
     before = ordered[: ordered.index(repo)] if repo in ordered else []
     owners = owners_of(repo, seams, before) or before[-1:]
@@ -332,8 +291,6 @@ def merge_waits(repo: str, states, ordered, seams=()) -> list[str]:
 
 
 def plan_checks(body: dict) -> dict[str, tuple]:
-    """step key -> (verify, acceptance) of each step of a plan: what the hub keeps as it made it in a Curator's
-    plan."""
     found = {}
     steps = body.get("steps") if isinstance(body, dict) and isinstance(body.get("steps"), list) else []
     for index, step in enumerate(steps):
@@ -347,8 +304,6 @@ PLAN_PROGRESS = ("status",)  # what a write of a Curator's plan may change of th
 
 
 def progress_free(body: dict) -> str:
-    """A Curator's plan without what its progress writes (the plan's status; each step's status, done_at, evidence,
-    proofs and note), as canonical JSON: two writes of it differ in anything else exactly when these differ."""
     found = {key: value for key, value in (body if isinstance(body, dict) else {}).items() if key not in PLAN_PROGRESS}
     found.pop("hub", None)
     steps = found.get("steps")
@@ -364,16 +319,10 @@ CLOSED_STEPS = ("done", "descoped")  # a step in one of these states keeps its v
 
 
 def verify_clauses(verify: str) -> list[str]:
-    """The commands of a ``verify``, split on ``&&``, ``;`` and line ends (as ``triage_rules.clauses`` reads them)."""
     return [part.strip() for part in re.split(r"&&|;|\n", verify) if part.strip()]
 
 
 def mended_verify(old: dict, new: dict) -> dict:
-    """``new`` with the verify of each step put back as ``old`` has it where the write only mends it: the step is not
-    done or descoped, its verify in ``old`` is no shell command line (``verify_words.shell_problem``: prose the
-    preflight fails on every worker, so no Builder of the plan can pass it), and the new verify keeps each clause of
-    the old one that is runnable on its own. ``progress_free`` of the result then compares as if the verify were
-    unchanged; the new verify itself still has to be one command line (``plans.unrunnable_verify``)."""
     was, now = old.get("steps") if isinstance(old, dict) else None, new.get("steps") if isinstance(new, dict) else None
     if not isinstance(was, list) or not isinstance(now, list) or len(was) != len(now):
         return new
@@ -396,12 +345,10 @@ def mended_verify(old: dict, new: dict) -> dict:
 
 
 def is_curator_plan_id(plan_id: str | None) -> bool:
-    """Whether ``plan_id`` is an id of the Curator's plans, which the hub alone makes."""
     return isinstance(plan_id, str) and plan_id.startswith(CURATOR_PLAN_PREFIX)
 
 
 def verify_commands(body: dict) -> list[str]:
-    """The verify of each step of a plan that has one, in plan order: the commands the Judge runs again."""
     steps = body.get("steps") if isinstance(body, dict) and isinstance(body.get("steps"), list) else []
     return [
         step["verify"].strip()
@@ -411,8 +358,6 @@ def verify_commands(body: dict) -> list[str]:
 
 
 def forge_of(origin: str | None) -> str | None:
-    """``github`` for an origin on github.com, ``gitlab`` for one on another https or SSH host (the Curator's
-    merge requests open there by push options), None without a usable origin."""
     if not origin:
         return None
     url = urlsplit(normalize_origin(origin))
@@ -422,14 +367,10 @@ def forge_of(origin: str | None) -> str | None:
 
 
 def gitlab_push_options(target: str, title: str | None = None) -> list[str]:
-    """The push options that open a merge request of the pushed branch into ``target`` on GitLab."""
     options = [option.format(target=target) for option in GITLAB_PUSH_OPTIONS]
     if title:
         options.append("merge_request.title=" + " ".join(title.split())[:200])
     return options
-
-
-# The verdict
 
 
 def final_verdict(
@@ -442,7 +383,6 @@ def final_verdict(
     signs: list[dict],
     head_matches: bool,
 ) -> tuple[bool, list[str]]:
-    """(passed, why not) of a judged change: see the module's docstring. Every reason is one line."""
     reasons = []
     if signs:
         kinds = sorted({item.get("kind", "?") for item in signs})
@@ -467,9 +407,6 @@ def final_verdict(
 
 
 def hidden_exits(failed: list[dict]) -> str:
-    """How the failed hidden checks ``failed`` ended, for the Builder, who never reads what they run: each one's exit
-    code and time, and a word when each failed fast as a check that could not set up does (run #1675 ran the whole
-    suite to find what two checks that exited 2 within a second wanted)."""
     told = []
     for item in failed:
         code, ms = item.get("exit_code"), item.get("duration_ms")
@@ -490,7 +427,6 @@ def hidden_exits(failed: list[dict]) -> str:
 
 
 def read_verdict(text: str) -> tuple[str | None, str]:
-    """(verdict, reasons) of the Judge's verdict as a JSON object; (None, why) when it is not one."""
     try:
         data = json.loads(text)
     except ValueError as exc:
@@ -503,9 +439,6 @@ def read_verdict(text: str) -> tuple[str | None, str]:
 
 
 def verdict_from_message(message: str | None) -> tuple[str | None, str]:
-    """(verdict, reasons) of the JSON object that ends the Judge agent's last message (a code fence around it is
-    fine, nothing may follow it); (None, why) when the message ends otherwise. The worker reads it from the agent's
-    own output, which the code under test cannot write."""
     text = (message or "").strip()[-MAX_VERDICT_MESSAGE:]
     text = re.sub(r"\s*`{3,}\s*$", "", text)
     if not text.endswith("}"):
@@ -522,18 +455,12 @@ def verdict_from_message(message: str | None) -> tuple[str | None, str]:
     return None, "the JSON object that ends the Judge's last message holds no verdict"
 
 
-# CI and the merge
-
-
 def skip_ci_marker(message: str | None) -> str | None:
-    """The marker in a commit message that asks CI not to run on it, such as ``[skip ci]``; None without one."""
     found = SKIP_CI.search(message or "")
     return found.group(0).strip() if found else None
 
 
 def required_checks(rules: list[dict]) -> list[dict]:
-    """The checks the ``required_status_checks`` rules among ``rules`` (as GET .../rules/branches/{branch} lists them)
-    require: each ``{context, integration_id}``, the App None when the rule names none; each context once."""
     found: dict[tuple, dict] = {}
     for rule in rules or []:
         if not isinstance(rule, dict) or rule.get("type") != RULE_REQUIRED_CHECKS:
@@ -547,8 +474,6 @@ def required_checks(rules: list[dict]) -> list[dict]:
 
 
 def _run_reasons(runs: list[dict], names: set[str], red: list[str], pending: list[str]) -> None:
-    """Why the check runs ``runs`` are red or still pending; a check the ruleset requires (``names``) must have
-    concluded success."""
     for item in runs:
         name = str(item.get("name") or "a check")
         if item.get("status") != "completed":
@@ -560,8 +485,6 @@ def _run_reasons(runs: list[dict], names: set[str], red: list[str], pending: lis
 def _required_reasons(
     needed: list[dict], runs: list[dict], reported: list[dict], red: list[str], pending: list[str]
 ) -> None:
-    """Why the checks the ruleset requires (``needed``) are red or have not passed yet, from the check runs ``runs``
-    and the commit statuses ``reported``."""
     for check in needed:
         context, app = check["context"], check.get("integration_id")
         own = [item for item in runs if item.get("name") == context]
@@ -584,15 +507,6 @@ def ci_state(
     head_message: str | None = None,
     without_ci: bool = False,
 ) -> tuple[str, list[str]]:
-    """(state, why) of CI on a commit, from its check runs and its combined status (None when either could not be
-    read): ``green``, ``pending``, ``red``, ``none`` (no CI ran) or ``unreadable``. The Judge's own check run does not
-    count. With ``required``, the checks the default branch's ruleset requires (``required_checks``), CI is green only
-    when each of them concluded success, as a check run of its App when it names one or as a commit status, and red
-    when the ruleset requires none; a ``head_message`` that asks CI to skip the commit makes it red.
-
-    ``without_ci``, a charter's ``merge_without_ci``: a ruleset that requires no check is not red, and CI is what ran,
-    green when nothing ran failed or still runs. A check the ruleset requires still has to pass, so a commit with none
-    run is ``pending`` then, never ``none``."""
     if check_runs is None or statuses is None:
         return "unreadable", ["the hub could not read the commit's check runs and statuses"]
     runs = [item for item in check_runs if isinstance(item, dict) and item.get("name") != own_name]
@@ -627,8 +541,6 @@ def ci_state(
 
 @dataclass(frozen=True)
 class MergeFacts:
-    """What the hub knows of a judged change when it decides on its merge, read again from GitHub just before."""
-
     forge: str
     tier: int
     auto_merge: tuple[int, ...]
@@ -649,7 +561,6 @@ class MergeFacts:
 
 
 def _pull_bar(facts: MergeFacts) -> list[str] | None:
-    """Why the pull request itself, judged, stays open for its owner whatever CI says; None when nothing bars it."""
     if facts.pr_merged:
         return ["the pull request was merged already, not by the hub"]
     if facts.pr_state != "open":
@@ -675,10 +586,6 @@ def _pull_bar(facts: MergeFacts) -> list[str] | None:
 
 
 def merge_decision(facts: MergeFacts) -> tuple[str, list[str]]:
-    """``("merge", [])`` when the hub merges the pull request now, ``("wait", why)`` when CI is still running,
-    ``("queue", why)`` when a merge request on GitLab goes to the merge queue, and ``("open", why)`` when it stays open
-    for its owner. Every condition fails closed; a sign, a protected path among them, leaves it open whatever the
-    charter says."""
     if facts.forge != "github":
         if facts.queue and facts.passed:
             return "queue", ["its repo is in mode auto with a forge secret: the merge queue gates and merges it"]
@@ -696,18 +603,12 @@ def merge_decision(facts: MergeFacts) -> tuple[str, list[str]]:
 
 
 def agent_merge_decision(facts: MergeFacts) -> tuple[str, list[str]]:
-    """``("merge", [])`` when the agent of a proposal's thread may merge, for its owner, a change the hub left open,
-    else ``("refuse", why)``: as ``merge_decision`` with the change's tier merged whatever the charter's ``auto_merge``
-    says, and a sign of a protected path no bar; any other sign, CI still running or failed, and every other condition
-    still refuse it."""
     kept = tuple(item for item in facts.signs if item.get("kind") != "protected_path")
     decided, why = merge_decision(replace(facts, auto_merge=(facts.tier,), signs=kept))
     return ("merge", []) if decided == "merge" else ("refuse", why)
 
 
 def check_run_output(passed: bool, reasons: list[str], verify: list[dict], hidden: list[dict], signs: list[dict]):
-    """(conclusion, title, summary) of the Judge's check run on a pull request: the verdict, the verify commands of
-    the plan with their exit codes, how many hidden checks passed (never what they run), and the signs."""
     title = "The Judge passed it" if passed else f"The Judge failed it: {reasons[0] if reasons else 'no verdict'}"
     lines = [f"Verdict: {'pass' if passed else 'fail'}."]
     lines += [f"- {reason}" for reason in reasons]
@@ -723,8 +624,6 @@ def check_run_output(passed: bool, reasons: list[str], verify: list[dict], hidde
             lines.append(f"- {SIGN_KINDS.get(item.get('kind'), item.get('kind'))}: {where}")
     return ("success" if passed else "failure"), title[:200], "\n".join(lines)[:MAX_CHECK_OUTPUT_CHARS]
 
-
-# The Judge's prompt
 
 PROPOSAL_BYTES = 6 * 1024
 STEPS_BYTES = 16 * 1024
@@ -769,11 +668,6 @@ def build_judge_prompt(
     pr_url: str | None,
     folder: str | None = None,
 ) -> str:
-    """The prompt of the judge run of a Curator change: the rules, the proposal (title, kind, tier, summary), the
-    plan's goal and each step's what, verify and acceptance, the criteria of the plan's acceptance it names in the
-    plan's words with the locator of each proof (never its evidence or a proof's reason, which the Builder wrote),
-    where the change is. The worker adds the results of the verify commands and the hidden checks it ran before the agent
-    starts."""
     lines = [
         f"You are the Judge of a change the Curator of project {project} proposed and its Builder made, on the "
         "evo-agents hub. You decide whether it passes.",
@@ -815,7 +709,6 @@ def build_judge_prompt(
 
 
 def _on_base(item: dict) -> str:
-    """What a merge check's failed check did on the base branch alone, where the worker ran it again."""
     base = item.get("base_exit_code")
     if not isinstance(base, int) or isinstance(base, bool):
         return ""
@@ -833,9 +726,6 @@ def _on_base(item: dict) -> str:
 
 
 def results_text(verify: list[dict], hidden: list[dict], signs: list[dict]) -> str:
-    """What the worker ran before the Judge's agent starts, for its prompt: the verify commands with their exit
-    codes, the hidden checks by number with theirs (never what they run), what a merge check's failed check did on the
-    base branch alone, and the signs the detector found."""
     lines = ["", "# What the worker ran before you started"]
     if verify:
         lines += [f"- verify `{item.get('command')}` exited {item.get('exit_code')}{_on_base(item)}" for item in verify]

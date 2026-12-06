@@ -22,8 +22,6 @@ NIGHT_SHIFT = "night_shift"
 
 
 def keeper(s):
-    """The id of the worker that keeps the knowledge graph of schedule row ``s``'s project fresh: the live node of the
-    pool of the project's default agent, of the lowest id, that serves the project and is online (NULL for none)."""
     w, wp, pl, a = tables.workers, tables.worker_projects, tables.worker_pools, tables.agent_profiles
     # ``s`` sits two levels up from these subqueries and ``node`` names it in no FROM of its own, so SQLAlchemy would
     # add it to their FROM lists instead: correlate it by hand (a cross join returns a row per schedule, and Postgres
@@ -46,18 +44,15 @@ def keeper(s):
 
 
 def kept_by(s, worker_id):
-    """The condition on schedule row ``s`` that worker ``worker_id`` keeps its project's graph."""
     return keeper(s) == worker_id
 
 
 async def keeper_of(conn: AsyncConnection, schedule_id: int) -> int | None:
-    """``keeper`` of schedule ``schedule_id``."""
     s = tables.schedules
     return (await conn.execute(select(keeper(s)).where(s.c.id == schedule_id))).scalar_one_or_none()
 
 
 def _duties(worker_id: int):
-    """The projects worker ``worker_id`` is on duty for, by name, each with when the hub last took a run of its graph."""
     s, wp, p, i = tables.schedules, tables.worker_projects, tables.projects, tables.kg_ingests
     received = select(func.max(i.c.received_at)).where(i.c.project_id == s.c.project_id).scalar_subquery()
     serves = exists().where(wp.c.worker_id == worker_id, wp.c.project_id == s.c.project_id)
@@ -75,13 +70,10 @@ def _duties(worker_id: int):
 
 
 async def kg_duties(conn: AsyncConnection, worker_id: int) -> list[KgDuty]:
-    """What the heartbeat answer of worker ``worker_id`` lists in kg_sync."""
     return [KgDuty(**row._mapping) for row in await conn.execute(_duties(worker_id))]
 
 
 async def duty_refusal(conn: AsyncConnection, worker_id: int, worker: str, project: str) -> str | None:
-    """Why worker ``worker_id`` (named ``worker``) may not push to nor read the graph of ``project``; None when it is
-    on duty for it. A project it does not serve is named as such, whatever else holds."""
     p, wp, s = tables.projects, tables.worker_projects, tables.schedules
     row = (
         await conn.execute(

@@ -82,9 +82,6 @@ RELEASED = ("merged", "not-needed")  # the status of a repo of a plan once a per
 CLOSED_MERGE = "closed"  # merge_gate.STATES: it left the queue; merged by a person when its ledger says so
 
 
-# Goals
-
-
 async def measure(
     conn: AsyncConnection,
     project_id: int,
@@ -94,10 +91,6 @@ async def measure(
     bounded: bool = False,
     goal_id: int | None = None,
 ) -> float | None:
-    """The value of ``metric`` now; None when its key is no number key of the project or no signal is in its window.
-    ``bounded`` leaves out the signals measured after ``now``, so a moment in the past gets the value it had then
-    (Today compares a problem's metric with its value seven days ago). The key ``srs.backlog.open`` is the hub's own:
-    the size of the backlog of goal ``goal_id`` (None for no goal, or one that aims at no SRS document), no signal."""
     if metric.get("key") == BACKLOG_METRIC:
         backlog_size = await backlog.open_of(conn, goal_id) if goal_id is not None else None
         return None if backlog_size is None else float(backlog_size)
@@ -132,7 +125,6 @@ async def measure(
 async def reached(
     conn: AsyncConnection, project_id: int, metric: dict | None, now: datetime, goal_id: int | None = None
 ) -> bool | None:
-    """Whether goal metric ``metric`` of goal ``goal_id`` meets its target now; None without a metric or a value."""
     if not metric or metric.get("comparator") not in COMPARE or metric.get("target") is None:
         return None
     value = await measure(conn, project_id, metric, now, goal_id=goal_id)
@@ -140,7 +132,6 @@ async def reached(
 
 
 async def _goals(conn: AsyncConnection, project_id: int, now: datetime) -> dict[int, GoalView]:
-    """Every goal of the project at its newest revision, the active ones with a metric measured."""
     g, r = tables.goals, tables.goal_revisions
     query = (
         select(
@@ -180,8 +171,6 @@ async def _goals(conn: AsyncConnection, project_id: int, now: datetime) -> dict[
 
 
 async def _backlogs(conn: AsyncConnection, held: Mapping[int, GoalView]) -> dict[int, tuple]:
-    """The groups of the backlog of each active goal that aims at an SRS document whose baseline an admin confirmed:
-    until then the Loop makes no build for the goal, and a use case the baseline left unknown is in no backlog."""
     found = {}
     for goal in held.values():
         if goal.status == ACTIVE and goal.srs_document_id is not None and await baseline.confirmed(conn, goal.id):
@@ -190,13 +179,9 @@ async def _backlogs(conn: AsyncConnection, held: Mapping[int, GoalView]) -> dict
 
 
 async def _srs_keys(conn: AsyncConnection, project_id: int) -> frozenset[str]:
-    """The keys of the builds of groups of a backlog the project made, in any state."""
     i = tables.loop_items
     query = select(i.c.key).where(i.c.project_id == project_id, i.c.key.like(SRS_BUILD + "%"))
     return frozenset((await conn.execute(query)).scalars())
-
-
-# Work items
 
 
 def _item_query():
@@ -225,8 +210,6 @@ def _item_query():
 
 
 def _wanted(project_id: int, events: Sequence[Event]):
-    """Which work items a tick reads: those not finished, every one of a claim a baseline names, and every use_case
-    with the work items of its claim when a version was approved."""
     i = tables.loop_items
     wanted = [i.c.state.not_in(FINISHED)]
     claims = {moved["claim_id"] for e in events if e.kind == BASELINE for moved in e.payload.get("transitions") or []}
@@ -259,8 +242,6 @@ async def _items(conn: AsyncConnection, project_id: int, events: Sequence[Event]
 
 
 async def _brainstorms(conn: AsyncConnection, project_id: int):
-    """(the keys of the project's brainstorms, when each goal's newest was made, the open proposals of claims each
-    goal's brainstorm runs made)."""
     i, e, p = tables.loop_items, tables.loop_item_events, tables.canvas.proposals
     mine = (i.c.project_id == project_id) & (i.c.kind == BRAINSTORM)
     keys = frozenset(await conn.scalars(select(i.c.key).where(mine)))
@@ -278,11 +259,7 @@ async def _brainstorms(conn: AsyncConnection, project_id: int):
     return keys, made, {goal_id: count for goal_id, count in await conn.execute(proposals)}
 
 
-# Claims
-
-
 async def _claims(conn: AsyncConnection, ids: Iterable[int]) -> dict[int, ClaimView]:
-    """The claims ``ids``, each with its cell and the status the newest approved baseline of its canvas holds."""
     wanted = sorted(set(ids))
     if not wanted:
         return {}
@@ -315,11 +292,7 @@ async def _claims(conn: AsyncConnection, ids: Iterable[int]) -> dict[int, ClaimV
     }
 
 
-# Tasks, approvals, runs and merge requests
-
-
 async def status_groups(conn: AsyncConnection, row, project_id: int) -> dict[str, str | None]:
-    """status -> its group, as the config of the plugin tasks (its row of ``enabled_query``) in the project sets them."""
     stacks = await stored_stacks(conn, [row.id], project_id, None)
     merged = plugin_config.merge(row.manifest.get("config"), stacks.get(row.id, []))
     field = merged.fields.get("statuses")
@@ -328,7 +301,6 @@ async def status_groups(conn: AsyncConnection, row, project_id: int) -> dict[str
 
 
 async def _tasks(conn: AsyncConnection, project_id: int, items: Sequence[ItemView], plugin) -> tuple[dict, dict]:
-    """(the frame tasks of ``items`` by id, those of the builds still waiting for theirs by external key)."""
     ids = {item.task_id for item in items if item.task_id is not None}
     frames = {item.detail.get("frame") for item in items if item.task_id is None and item.detail.get("frame")}
     if plugin is None or not (ids or frames):
@@ -358,10 +330,6 @@ async def _run_states(conn: AsyncConnection, ids: Iterable[int]) -> dict[int, st
 
 
 async def _approvals(conn: AsyncConnection, items: Sequence[ItemView]) -> dict[int, ApprovalView]:
-    """What the plugin srs did of the version each waiting build names, by the version's id: the approval of the
-    version (srs_approval_tasks), or of the use cases approved on it (srs_use_case_releases, once handled), with the
-    runs that split their frame tasks. A release whose frame waits for the split run of the rest of its review holds
-    the split as not ended."""
     versions = {item.detail.get("version_id") for item in items if item.detail.get("version_id") is not None}
     if not versions:
         return {}
@@ -396,8 +364,6 @@ def _steps_done(body: dict | None) -> bool | None:
 
 
 async def run_chains(conn: AsyncConnection, ids: Iterable[int]) -> dict[int, list[int]]:
-    """Each run of ``ids`` -> it and the runs that go on from it, oldest first: one that resumes it
-    (``resume_of_run_id``) or is its next attempt (``parent_run_id``), and so on, at most MAX_HOPS deep."""
     r = tables.runs
     chains = {run_id: [run_id] for run_id in ids}
     frontier = {run_id: run_id for run_id in chains}  # a run reached -> the run handed out it goes on from
@@ -419,7 +385,6 @@ async def run_chains(conn: AsyncConnection, ids: Iterable[int]) -> dict[int, lis
 
 
 async def _proposals(conn: AsyncConnection, ids: Sequence[int]) -> dict[int, int]:
-    """Run -> the proposals of claims it made (a brainstorm's)."""
     p = tables.canvas.proposals
     query = select(p.c.run_id, func.count()).where(p.c.run_id.in_(ids)).group_by(p.c.run_id)
     return {run_id: count for run_id, count in await conn.execute(query)}
@@ -454,7 +419,6 @@ async def _run_rows(conn: AsyncConnection, project_id: int, ids: Sequence[int]) 
 
 
 async def _written(conn: AsyncConnection, project_id: int, chains: Mapping[int, list[int]]) -> dict[int, str]:
-    """The run handed out -> the plan an author run of its chain wrote first."""
     pr = tables.plan_revisions
     every = sorted({run_id for chain in chains.values() for run_id in chain})
     query = select(pr.c.run_id, func.min(pr.c.plan_id)).where(pr.c.project_id == project_id, pr.c.run_id.in_(every))
@@ -467,9 +431,6 @@ async def _written(conn: AsyncConnection, project_id: int, chains: Mapping[int, 
 
 
 async def _runs(conn: AsyncConnection, project_id: int, items: Sequence[ItemView]) -> dict[int, RunView]:
-    """The run in flight of each unfinished work item, as the newest run that goes on from it stands (``RunView``), by
-    the id handed out; and the chat run of each work item's triage thread, by its own id. An author run's plan is the
-    one a run of its chain wrote."""
     handed = {item.run_id for item in items if item.run_id is not None and not item.finished}
     chats = {item.detail["triage"].get("run_id") for item in items if isinstance(item.detail.get("triage"), dict)}
     wanted = sorted(handed | {run_id for run_id in chats if isinstance(run_id, int)})
@@ -487,8 +448,6 @@ async def _runs(conn: AsyncConnection, project_id: int, items: Sequence[ItemView
 
 
 async def _merged_outside(conn: AsyncConnection, ids: Sequence[int]) -> dict[int, tuple]:
-    """Each merge request of ``ids`` the queue closed because GitLab says a person merged it -> (the merge commit
-    GitLab named, when the queue saw it), from the newest line ``closed`` of its ledger."""
     if not ids:
         return {}
     e = tables.merge_events
@@ -502,8 +461,6 @@ async def _merged_outside(conn: AsyncConnection, ids: Sequence[int]) -> dict[int
 
 
 async def _merges(conn: AsyncConnection, project_id: int, items: Sequence[ItemView]) -> dict[str, tuple]:
-    """The merge requests of the merge queue of each deliver's plan, each with whether its repo names a check job, and
-    whether a person merged it on GitLab while the queue had it (``MergeView.outside``)."""
     plans = sorted({item.plan_id for item in items if item.kind == DELIVER and item.plan_id and not item.finished})
     if not plans:
         return {}
@@ -528,7 +485,6 @@ async def _merges(conn: AsyncConnection, project_id: int, items: Sequence[ItemVi
 
 
 async def _newest_versions(conn: AsyncConnection, documents: Sequence[int]) -> dict[int, tuple]:
-    """Document -> (its newest version's id, number, state and round, its slug)."""
     v, d = tables.srs.versions, tables.srs.documents
     newest = select(v.c.document_id, func.max(v.c.number).label("number")).where(v.c.document_id.in_(documents))
     newest = newest.group_by(v.c.document_id).subquery()
@@ -541,8 +497,6 @@ async def _newest_versions(conn: AsyncConnection, documents: Sequence[int]) -> d
 
 
 async def _review_state(conn: AsyncConnection, documents: Sequence[int], versions: Mapping[int, tuple]):
-    """(document -> its open findings of level decide, version -> its settle chat's link, the versions a reviewer asked
-    changes of in their round)."""
     f, sc, rv = tables.srs.findings, tables.srs.settle_chats, tables.srs.reviews
     decide: dict[int, list[int]] = defaultdict(list)
     query = select(f.c.document_id, f.c.id).where(
@@ -560,8 +514,6 @@ async def _review_state(conn: AsyncConnection, documents: Sequence[int], version
 
 
 async def _drafts(conn: AsyncConnection, items: Sequence[ItemView], runs: Mapping[int, RunView]) -> dict:
-    """The version each unfinished use_case work item drafted (``VersionView``), by work item: the newest version of
-    the document its runs drafted a version of last."""
     wanted: dict[int, set[int]] = {}
     for item in items:
         if item.kind == USE_CASE and not item.finished:
@@ -602,8 +554,6 @@ async def _drafts(conn: AsyncConnection, items: Sequence[ItemView], runs: Mappin
 
 
 async def _delivery(conn: AsyncConnection, project_id: int, effective: dict, items: Sequence[ItemView]):
-    """(the repos whose merge requests the hub's queue does not merge, the repos of each deliver's plan its ``repos``
-    mark merged or not needed); nothing without a deliver waiting."""
     plans = sorted({item.plan_id for item in items if item.kind == DELIVER and item.plan_id and not item.finished})
     if not plans:
         return frozenset(), {}
@@ -627,7 +577,6 @@ async def _delivery(conn: AsyncConnection, project_id: int, effective: dict, ite
 
 
 async def _versions(conn: AsyncConnection, events: Sequence[Event]) -> dict[int, int | None]:
-    """The run that drafted each version an approval of ``events`` names (None: a person did)."""
     ids = sorted({e.payload["version_id"] for e in events if e.kind == SRS_APPROVED and "version_id" in e.payload})
     if not ids:
         return {}
@@ -638,13 +587,7 @@ async def _versions(conn: AsyncConnection, events: Sequence[Event]) -> dict[int,
     }
 
 
-# Use cases
-
-
 async def use_cases(conn: AsyncConnection, project_id: int, policy: Mapping) -> bool:
-    """Whether a solution goes through use cases of SRS documents in project ``project_id`` (``loop.use_cases`` of
-    ``policy``, its loop section): always, never, or auto (the default), which does when the plugin srs is on in the
-    project and it has an SRS document not archived."""
     mode = policy.get("use_cases") or AUTO_MODE
     if mode != AUTO_MODE:
         return mode == ALWAYS
@@ -655,12 +598,7 @@ async def use_cases(conn: AsyncConnection, project_id: int, policy: Mapping) -> 
     return await conn.scalar(held) is not None
 
 
-# The week
-
-
 async def loop_zone(conn: AsyncConnection, project_id: int, policy: dict) -> str:
-    """The zone of the Loop's schedule (its weekly look at the goals, the month's review of them, its brief):
-    ``loop.timezone``, else the charter's window's, else UTC; a zone Postgres does not know is passed over."""
     c = tables.charters
     charter = await conn.scalar(
         select(c.c.body).where(c.c.project_id == project_id).order_by(c.c.revision.desc()).limit(1)
@@ -674,7 +612,6 @@ async def loop_zone(conn: AsyncConnection, project_id: int, policy: dict) -> str
 
 
 def week_of(local_now: datetime, weekday: str, at: str) -> tuple[str, datetime] | None:
-    """(the ISO week, its local moment) of this week's look at the goals once ``local_now`` reached it; None before."""
     hours, minutes = (int(part) for part in at.split(":"))
     monday = local_now.date() - timedelta(days=local_now.weekday())
     moment = datetime.combine(monday + timedelta(days=WEEKDAYS.index(weekday)), time(hours, minutes))
@@ -694,11 +631,7 @@ async def _week(conn: AsyncConnection, project_id: int, policy: dict) -> tuple[s
     return found[0], await conn.scalar(select(func.timezone(zone, literal(found[1]))))
 
 
-# The view
-
-
 async def load(conn: AsyncConnection, project_id: int, events: Sequence[Event] = ()) -> View:
-    """What the tick reads of project ``project_id`` for ``events`` (none: for the clock and reconciling)."""
     now = await conn.scalar(select(func.now()))
     effective = await effective_policy(conn, project_id)
     policy = effective["loop"]

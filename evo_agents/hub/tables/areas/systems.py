@@ -38,7 +38,6 @@ SLUG_PATTERN = r"^[a-z0-9][a-z0-9-]{0,62}$"  # system_spec.SLUG_PATTERN; a test 
 
 
 def system_tables(metadata: MetaData) -> tuple[Table, Table]:
-    """(agent_systems, agent_system_revisions), added to ``metadata``."""
     name = "agent_systems"
     systems = Table(
         name,
@@ -52,15 +51,13 @@ def system_tables(metadata: MetaData) -> tuple[Table, Table]:
         Column("entry_profile_id", BigInteger),
         Column("created_by", BigInteger),
         Column("updated_by", BigInteger),
-        Column("ops_chat_id", BigInteger),  # the chat of the threads to its Orchestrator (0221)
+        Column("ops_chat_id", BigInteger),  # the chat of the threads to its Orchestrator
         stamp("created_at"),
         stamp("updated_at"),
-        Column("is_default", Boolean, nullable=False, server_default=false()),  # 0240
-        Column("ops_paused_at", DateTime(timezone=True)),  # 0240
-        Column("ops_paused_reason", Text),  # 0240
-        Column(
-            "ops_failures", Integer, nullable=False, server_default="0"
-        ),  # ops runs in a row failed of the agent (0241)
+        Column("is_default", Boolean, nullable=False, server_default=false()),
+        Column("ops_paused_at", DateTime(timezone=True)),
+        Column("ops_paused_reason", Text),
+        Column("ops_failures", Integer, nullable=False, server_default="0"),  # ops runs in a row failed of the agent
         ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="CASCADE", name=f"{name}_project_id_fkey"),
         ForeignKeyConstraint(
             ["entry_profile_id"], ["agent_profiles.id"], ondelete="SET NULL", name=f"{name}_entry_profile_id_fkey"

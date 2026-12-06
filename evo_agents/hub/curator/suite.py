@@ -45,8 +45,6 @@ async def _known(conn: AsyncConnection, project_id: int) -> set[tuple[str, str]]
 
 
 async def run_commits(conn: AsyncConnection, project_id: int) -> dict[tuple[str, str], list[str]]:
-    """The commits the runs of each step of the project's plans reported, oldest run first: a run of one step that
-    ended done with a commit, then the step reports of plan runs that say done with one."""
     r, e = tables.runs, tables.run_events
     found: dict[tuple[str, str], list[str]] = defaultdict(list)
     steps = (
@@ -82,8 +80,6 @@ async def run_commits(conn: AsyncConnection, project_id: int) -> dict[tuple[str,
 
 
 def new_tasks(plans: Iterable, known: set[tuple[str, str]], commits: dict, secret: str) -> list[dict]:
-    """The tasks of ``plans`` (rows of plan_id, body and label) that ``known`` does not have yet, in plan order, split
-    under ``secret``."""
     found = []
     for plan in plans:
         steps = plan.body.get("steps") if isinstance(plan.body, dict) else None
@@ -98,8 +94,6 @@ def new_tasks(plans: Iterable, known: set[tuple[str, str]], commits: dict, secre
 
 
 async def build_suite(conn: AsyncConnection, project_id: int, secret: str) -> int:
-    """Add the new tasks of project ``project_id`` to its suite, split under ``secret``, at most MAX_NEW_TASKS; how
-    many were added."""
     pl = tables.plans
     plans = (
         await conn.execute(
@@ -121,9 +115,6 @@ async def build_suite(conn: AsyncConnection, project_id: int, secret: str) -> in
 
 
 async def build_suites(engine: AsyncEngine, secret: str | None) -> dict:
-    """One pass of curator.replay_suite over each project that has a charter, each in a transaction of its own, its
-    tasks split under ``secret`` (the hub's session secret); how many projects it read and how many tasks it added.
-    Without the secret it reads none."""
     if not secret:
         log.warning("replay suites not built: EVO_HUB_SESSION_SECRET keys their split and is not set")
         return {"projects": 0, "added": 0, "failed": 0}

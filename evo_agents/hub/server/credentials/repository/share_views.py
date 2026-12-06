@@ -18,7 +18,6 @@ from evo_agents.hub.tables import core as tables
 
 
 def share_query():
-    """The shares with every column of CredentialShare, plus the secret's id as ``secret_id``."""
     cs, s, units = tables.credential_shares, tables.secrets, tables.org_units
     grantee, creator, revoker = (tables.users.alias(name) for name in ("grantee", "creator", "revoker"))
     csp, projects = tables.credential_share_projects, tables.projects
@@ -72,7 +71,6 @@ def share_of(row) -> CredentialShare:
 async def shares_of(
     conn: AsyncConnection, secret_ids: list[int], *, live_only: bool = True
 ) -> dict[int, list[CredentialShare]]:
-    """The shares of each of ``secret_ids``, newest first: those not revoked, or all of them."""
     if not secret_ids:
         return {}
     cs = tables.credential_shares

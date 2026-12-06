@@ -84,10 +84,6 @@ FIGURE_KEYS = (
 
 @dataclass(frozen=True)
 class LoopWorker:
-    """The pool of the project's default agent as admission reads it: its best node's id and owner (the Loop's author
-    and plan runs go to the pool in that owner's name), the free slots of its nodes, and ``down``, why it takes no run
-    whatever its slots (no pool, no node ready)."""
-
     name: str | None
     id: int | None = None
     owner_id: int | None = None
@@ -99,7 +95,6 @@ class LoopWorker:
 
     @property
     def problem(self) -> str | None:
-        """Why it takes no run now; None when it takes one."""
         if self.down is not None:
             return self.down
         return None if self.free > 0 else f"worker {self.name} has no free slot"
@@ -107,11 +102,6 @@ class LoopWorker:
 
 @dataclass
 class Capacity:
-    """What the checks count, kept up to date as the pass hands out runs: whether the breaker tripped, the work items
-    running by cycle, the delivers holding each repo, the runs handed out in the last hour, and the pool of the default agent.
-    ``project_repos`` are the names of the project's repos (None: not read, so no use case is out of scope) and
-    ``closed`` the answer rules that close a work item, by its key without the round (``item_stem``)."""
-
     tripped: bool
     worker: LoopWorker
     running: Counter = field(default_factory=Counter)
@@ -121,7 +111,6 @@ class Capacity:
     closed: Mapping[str, int] = field(default_factory=dict)
 
     def take(self, item: ItemView, repos: Iterable[str]) -> None:
-        """Count the run just handed out for ``item``, a deliver holding ``repos``."""
         if item.kind == ACT:
             return  # a task of the plugin tasks holds no slot of the cycle and no hand-out of the hour
         self.running[CYCLE_OF[item.kind]] += 1
@@ -134,11 +123,6 @@ class Capacity:
 
 @dataclass(frozen=True)
 class Handed:
-    """What a hand-out did: the run it handed out, with the login the work item now stands for when that changes
-    (``owner``), or why it handed none (``reason``, one of HANDED_REASONS, and ``why``). ``started`` is a work item of
-    a plugin whose work is its own job (run kind job of a Loop rule): it runs with no run of the hub, and the plugin
-    moves it."""
-
     run_id: int | None = None
     owner: str | None = None
     reason: str | None = None
@@ -152,13 +136,10 @@ Dispatch = Callable[[AsyncConnection, int, ItemView, View, LoopWorker], Awaitabl
 
 
 def _in_project(repo: str, names: frozenset[str]) -> bool:
-    """Whether ``repo``, as a use case names it (a name, or owner/name), is one of the project's repos ``names``."""
     return repo in names or repo.rsplit("/", 1)[-1] in names
 
 
 def out_of_scope(item: ItemView, capacity: Capacity) -> dict | None:
-    """The figures of ``out_of_scope`` for queued work item ``item``: the answer rule that closes it, or the use cases
-    of a build whose repo is no repo of the project and those repos; None when nothing keeps it out."""
     if item.kind != BUILD:
         return None
     rule = capacity.closed.get(item_stem(item.key))
@@ -184,8 +165,6 @@ def out_of_scope(item: ItemView, capacity: Capacity) -> dict | None:
 
 
 def refusal(item: ItemView, repos: Sequence[str], capacity: Capacity, policy: Mapping) -> tuple[str, dict] | None:
-    """(the reason, its figures) of the first check queued work item ``item`` fails, ``repos`` the repos of its plan
-    for a deliver; None when it passes them all. ``policy`` is the loop section of the effective policy."""
     if capacity.tripped:
         return BREAKER, {}
     scope = out_of_scope(item, capacity)
@@ -210,14 +189,7 @@ def refusal(item: ItemView, repos: Sequence[str], capacity: Capacity, policy: Ma
     return None
 
 
-# What the checks read
-
-
 async def _selected(conn: AsyncConnection, project_id: int, selector: Sequence[str]) -> LoopWorker:
-    """The workers a selector reaches (the default agent's pool, a plan's worker_labels): live, ready, not draining,
-    serving the project, holding every label, and owned by a writer of the project (their runs go in the owner's
-    name). The best of them, the most free slots, stands for the pick; its free slots are those of all of them, less
-    the runs queued for the pool that no worker holds yet (a run of an agent is placed on its pool, not pinned)."""
     # it reaches the runs package, which imports the Loop
     from evo_agents.hub.server.workers.repository import placement as worker_placement
 
@@ -266,8 +238,6 @@ async def _selected(conn: AsyncConnection, project_id: int, selector: Sequence[s
 
 
 async def loop_worker(conn: AsyncConnection, project_id: int, labels: Sequence[str] = ()) -> LoopWorker:
-    """The pool of the Loop's author and plan runs: the pool of the project's default agent, narrowed by ``labels`` (a
-    plan's worker_labels), as the workers its selector reaches (``_selected``)."""
     from evo_agents.hub.server.agents.service import placement as agent_placement
 
     home = await agent_placement.default_home(conn, project_id)
@@ -277,7 +247,6 @@ async def loop_worker(conn: AsyncConnection, project_id: int, labels: Sequence[s
 
 
 def open_repos(body) -> tuple[str, ...]:
-    """The repos the steps of plan ``body`` not done name, each once in plan order (``runs.plan_repo``)."""
     steps = body.get("steps") if isinstance(body, dict) and isinstance(body.get("steps"), list) else []
     names: list[str] = []
     for step in steps:
@@ -290,7 +259,6 @@ def open_repos(body) -> tuple[str, ...]:
 
 
 async def deliver_repos(conn: AsyncConnection, project_id: int, items: Sequence[ItemView]) -> dict[int, tuple]:
-    """The repos of the plan of each deliver of ``items``, by work item."""
     plans = {item.id: item.plan_id for item in items if item.kind == DELIVER and item.plan_id}
     if not plans:
         return {}
@@ -302,8 +270,6 @@ async def deliver_repos(conn: AsyncConnection, project_id: int, items: Sequence[
 
 
 async def _repos_held(conn: AsyncConnection, project_id: int, view: View) -> Counter:
-    """Repo -> how many of the Loop's delivers hold it: a plan run of theirs in flight on it (the repos the run was
-    dispatched with), or a merge request of their plan on it not merged."""
     i, r, q = tables.loop_items, tables.runs, tables.merge_queue
     holders: dict[str, set[str]] = defaultdict(set)
     flying = {
@@ -341,7 +307,6 @@ async def _project_repos(conn: AsyncConnection, project_id: int) -> frozenset[st
 
 
 async def _closed(conn: AsyncConnection, project_id: int) -> dict[str, int]:
-    """The live answer rules of the project that close a work item, by its key without the round: the oldest each."""
     dr = tables.decision_rules
     query = (
         select(dr.c.item_key, func.min(dr.c.id))
@@ -352,7 +317,6 @@ async def _closed(conn: AsyncConnection, project_id: int) -> dict[str, int]:
 
 
 async def measure(conn: AsyncConnection, project_id: int, view: View, *, tripped: bool) -> Capacity:
-    """What the checks count now, from ``view`` (every work item not finished) and the project's rows."""
     running = Counter(CYCLE_OF[item.kind] for item in view.items if item.state == RUNNING and item.kind != ACT)
     return Capacity(
         tripped=tripped,
@@ -365,16 +329,12 @@ async def measure(conn: AsyncConnection, project_id: int, view: View, *, tripped
     )
 
 
-# What the pass writes
-
-
 async def _ledger(conn: AsyncConnection, item_id: int, kind: str, state: str, reason, detail, run_id=None) -> None:
     row = {"item_id": item_id, "kind": kind, "state": state, "reason": reason, "detail": dict(detail or {})}
     await conn.execute(insert(tables.loop_item_events).values(**row, run_id=run_id))
 
 
 async def _running(conn: AsyncConnection, project_id: int, item: ItemView, handed: Handed) -> None:
-    """Work item ``item`` running with the run ``handed`` names."""
     i = tables.loop_items
     values: dict = {"state": RUNNING, "reason": None, "run_id": handed.run_id, "updated_at": func.now()}
     values["attempts"] = i.c.attempts + 1
@@ -386,10 +346,6 @@ async def _running(conn: AsyncConnection, project_id: int, item: ItemView, hande
 
 
 async def _hold(conn: AsyncConnection, project_id: int, item: ItemView, refused: tuple[str, dict] | None) -> int:
-    """Work item ``item`` stays queued with the reason of ``refused`` (None: none), and the figures of that reason in
-    its detail in the place of those of the reason before (FIGURE_KEYS), which the routes show as ``waiting``
-    (``items.figures``); 1 when its reason changed, with its ledger row. Figures that changed under the same reason are
-    written with no ledger row; the same reason with the same figures writes nothing."""
     reason, figures = refused if refused is not None else (None, {})
     held = {key: item.detail.get(key) for key in FIGURE_KEYS if key in item.detail}
     if reason == item.reason and (reason is None or held == figures):
@@ -415,9 +371,6 @@ def _refused_by(handed: Handed) -> tuple[str, dict]:
 async def admit(
     conn: AsyncConnection, project_id: int, view: View, dispatch: Dispatch | None, *, tripped: bool
 ) -> Counter:
-    """The admission pass of project ``project_id`` over the queued work items of ``view``, oldest first, handing
-    out runs with ``dispatch`` (None: none yet), in the tick's transaction: how many runs it handed out
-    (``dispatched``) and how many work items' reasons changed (``waiting``)."""
     report: Counter = Counter()
     queued = [item for item in view.items if item.state == QUEUED]
     if not queued:

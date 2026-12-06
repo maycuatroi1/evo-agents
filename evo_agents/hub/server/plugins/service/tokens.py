@@ -49,8 +49,6 @@ def new_plugin_token() -> str:
 
 
 async def issue_token(conn: AsyncConnection, plugin_id: int) -> str:
-    """A fresh token for the backend of plugin ``plugin_id``, the plugin's older tokens revoked; the plaintext, which
-    the hub never stores and never shows again."""
     await repository.revoke_tokens(conn, plugin_id)
     token = new_plugin_token()
     await repository.add_token(conn, plugin_id, hash_token(token))
@@ -58,18 +56,12 @@ async def issue_token(conn: AsyncConnection, plugin_id: int) -> str:
 
 
 async def plugin_of_token(conn: AsyncConnection, token: str) -> int | None:
-    """The plugin id a live plugin token belongs to, or None: the token not revoked, and its plugin installed and not
-    turned off, so a token that outlived its plugin's removal still opens nothing. A malformed value never reaches a
-    comparison here."""
     if not token.startswith(PLUGIN_PREFIX):
         return None
     return await repository.plugin_of_hash(conn, hash_token(token))
 
 
 async def backend_payload(conn: AsyncConnection, sealer: Sealer | None, hub_url: str, plugin_row) -> dict:
-    """The ``initialize`` payload for the backend of ``plugin_row`` (a row of ``plugin_grants.enabled_query`` form or
-    of the store): its config by layer with secrets decrypted and the grants of each project. The host adds the
-    token it gets at the backend's start under ``hub``."""
     manifest = plugin_row.manifest
     schema = manifest.get("config")
     instance, instance_missing = await layer_config(conn, sealer, plugin_row.id, plugin_row.name, schema, None)
@@ -98,8 +90,6 @@ def _version(plugin_row) -> str:
 
 
 async def layer_config(conn, sealer, plugin_id, name, schema, project_id, project=None):
-    """The effective config of one plugin for one project (or the instance layer when ``project_id`` is None), its
-    secrets decrypted; the fields the hub cannot open for want of the key."""
     stacks = await stored_stacks(conn, [plugin_id], project_id or 0, None)
     layers = stacks.get(plugin_id, [])
     merged = plugin_config.merge(schema, layers)
@@ -109,8 +99,6 @@ async def layer_config(conn, sealer, plugin_id, name, schema, project_id, projec
 
 
 async def _decrypt_secrets(conn, sealer, plugin_id, name, project_id, project):
-    """The secret fields of a plugin's instance and project layers, decrypted; the names left out for want of the
-    key. The highest layer that sets a field wins, as the effective config has it."""
     rows = await config_rows.secret_rows(conn, plugin_id, project_id)
     by_layer = {row.layer: row for row in rows}
     values, missing = {}, []

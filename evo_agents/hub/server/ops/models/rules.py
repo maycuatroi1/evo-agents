@@ -17,8 +17,6 @@ MAX_CHAIN = 50  # runs the check of a run's earlier redelivery walks back
 
 @dataclass(frozen=True)
 class Failed:
-    """A run an item of an open batch tells failed of an environment cause."""
-
     run_id: int
     kind: str
     cause: str
@@ -29,9 +27,6 @@ class Failed:
 
 
 def healthy(health: dict | None, runtime: str | None, *, leased: bool = False) -> bool:
-    """Whether a worker's stored health report says enough free disk and the login of ``runtime`` ok or leased
-    (``machines.LOGGED_IN``; of any runtime for a run that asked for any); with ``leased`` (the run logs in with a hub
-    account), enough free disk."""
     if not health or machines.disk_band(health) != "ok":
         return False
     if leased:

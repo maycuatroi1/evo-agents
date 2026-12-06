@@ -105,19 +105,16 @@ class ClaudeSignedIn(SecretWritten):
 
 
 def flow_aad(user_id: int) -> bytes:
-    """The associated data of a sealed sign-in: it opens only for the member who started it."""
     return f"claude-sign-in:{user_id}".encode()
 
 
 def seal_flow(sealer: Sealer, user_id: int, pkce: claude_oauth.Pkce, now: datetime) -> str:
-    """The verifier, the state and the time, sealed for ``user_id``, as one URL-safe word."""
     document = json.dumps({"verifier": pkce.verifier, "state": pkce.state, "at": int(now.timestamp())})
     stored = sealer.seal_stored(document, flow_aad(user_id))
     return base64.urlsafe_b64encode(json.dumps(stored).encode()).decode().rstrip("=")
 
 
 def open_flow(sealer: Sealer, user_id: int, flow: str, now: datetime) -> claude_oauth.Pkce:
-    """The PKCE ``flow`` holds; 400 when it is another member's, altered, or older than FLOW_TTL."""
     try:
         stored = json.loads(base64.urlsafe_b64decode(flow + "=" * (-len(flow) % 4)))
         document = json.loads(sealer.open_stored(stored, flow_aad(user_id)))
@@ -147,7 +144,6 @@ async def start_sign_in(request: Request, user: CurrentUser, response: Response)
 
 
 def _account_of(found: list[Secret], name: str) -> Secret | None:
-    """The caller's Claude account ``name``; 409 when the name is a secret of another kind."""
     if not found:
         return None
     (secret,) = found

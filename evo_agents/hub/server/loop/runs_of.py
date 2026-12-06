@@ -20,7 +20,6 @@ MAX_HOPS = 20  # view.MAX_HOPS
 
 
 async def earlier_runs(conn: AsyncConnection, run_id: int) -> list[int]:
-    """Run ``run_id`` and the runs it goes on from, newest first, at most MAX_HOPS of them."""
     r = tables.runs
     found: list[int] = []
     current: int | None = run_id
@@ -32,8 +31,6 @@ async def earlier_runs(conn: AsyncConnection, run_id: int) -> list[int]:
 
 
 async def item_of_run(conn: AsyncConnection, run_id: int):
-    """The work item run ``run_id`` was handed out for, or that a run it goes on from was (see the module): its id,
-    kind, project, goal and state; None for a run that is not the Loop's."""
     i, e = tables.loop_items, tables.loop_item_events
     chain = await earlier_runs(conn, run_id)
     query = (
@@ -47,7 +44,6 @@ async def item_of_run(conn: AsyncConnection, run_id: int):
 
 
 async def goal_owner(conn: AsyncConnection, goal_id: int | None) -> int | None:
-    """The owner of goal ``goal_id`` at its newest revision; None without one."""
     if goal_id is None:
         return None
     g, r = tables.goals, tables.goal_revisions
@@ -56,8 +52,6 @@ async def goal_owner(conn: AsyncConnection, goal_id: int | None) -> int | None:
 
 
 async def use_case_author(conn: AsyncConnection, run_id: int) -> int | None:
-    """The member a version @ba proposes in task run ``run_id`` is written as, when the Loop handed the run out for a
-    use_case work item: the owner of its goal (the checkpoint of step 1, answer 4). None for any other run."""
     found = await item_of_run(conn, run_id)
     if found is None or found.kind != "use_case":
         return None

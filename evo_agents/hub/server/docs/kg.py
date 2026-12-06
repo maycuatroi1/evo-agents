@@ -39,7 +39,6 @@ DOCUMENT = typed.DOCUMENT  # the kind in an item's id: plugin.docs:document:<slu
 
 
 def document_url(base_url: str, project: str, slug: str) -> str:
-    """A document's page on the hub's web (web/src/app/(app)/p/[project]/x/docs/documents/[slug])."""
     return f"{base_url.rstrip('/')}/p/{quote(project, safe='')}/x/docs/documents/{quote(slug, safe='')}"
 
 
@@ -50,10 +49,6 @@ def document_item(
     declared: tuple[typed.Declared, typed.Frame] | None = None,
     kinds: dict[str, str] | None = None,
 ) -> dict:
-    """The kg/1 item of a document's latest version, as the hub finishes it (see the module). With ``page`` (the hub's
-    public URL and the project's name), its ``uri`` is the document's page on the hub's web. With ``declared``, what
-    its Markdown declares and the project's frame, the item holds the graph it declares and the label joined with it;
-    ``kinds`` maps the slug of each document that declares a type to its typed node's id."""
     props: dict = {"document": row.slug, "version": row.version, "author": row.author}
     item = {
         "id": f"{source}:{DOCUMENT}:{row.slug}",
@@ -79,8 +74,6 @@ def document_item(
 
 
 async def read(conn: AsyncConnection, source: str, project_id: int, project: str, base_url: str | None = None) -> dict:
-    """The answer of the source: an item per document of the project, no identifiers, and as its cursor the document
-    saved last; each document links its page on the hub's web when the hub knows its public URL (``base_url``)."""
     page = (base_url, project) if base_url else None
     rows = await repository.kg_documents(conn, project_id)
     frame = typed.Frame.of(*await repository.kg_frame(conn, project_id))
@@ -98,8 +91,6 @@ async def read(conn: AsyncConnection, source: str, project_id: int, project: str
 
 
 async def kg_source(params: dict, context: CoreContext) -> dict:
-    """The contribution ``documents``: ``params`` names the source and the project (``evo_agents.hub.kg.sources.plugins``);
-    the hub's config, when the call carries it, gives the public URL its documents' pages are at."""
     if context.engine is None or context.project_id is None:
         return {"items": [], "identifiers": []}
     base_url = getattr(context.config, "public_url", None)

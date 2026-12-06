@@ -78,9 +78,6 @@ QUESTION_CHARS = 300
 
 @dataclass(frozen=True)
 class Wanted:
-    """A criterion of a use case of a build, not waived: its id in the plan (``UC ORD-1 ac2``), its words, and where its
-    result is kept."""
-
     ref: str
     words: str
     criterion: str
@@ -91,12 +88,10 @@ class Wanted:
 
 
 def criterion_ref(code: str, criterion: str) -> str:
-    """How a plan names criterion ``criterion`` of use case ``code``: ``UC ORD-1 ac2``."""
     return f"{' '.join(code.split())} {criterion}"
 
 
 def cases_of(item: ItemView) -> list[tuple[str, int]]:
-    """The use cases a build delivers, each (code, version number): those of its group of the backlog, else its own."""
     backlog = item.detail.get("backlog")
     if isinstance(backlog, Mapping):
         found = []
@@ -110,13 +105,10 @@ def cases_of(item: ItemView) -> list[tuple[str, int]]:
 
 
 async def wanted(conn: AsyncConnection, project_id: int, item: ItemView) -> list[Wanted]:
-    """The criteria of the use cases of build ``item`` at their versions, in order, but those waived already."""
     return await criteria_of(conn, project_id, item.srs_document_id, cases_of(item))
 
 
 async def _waived(conn: AsyncConnection, item_ids: Sequence[int]) -> set[tuple[int, str]]:
-    """(use case, digest of a criterion's words) of the criteria of ``item_ids`` whose newest result is a waiver, as
-    the plugin srs judges them (``srs.service.acceptance.judge``)."""
     if not item_ids:
         return set()
     r = tables.srs.acceptance_results
@@ -128,7 +120,6 @@ async def _waived(conn: AsyncConnection, item_ids: Sequence[int]) -> set[tuple[i
 async def criteria_of(
     conn: AsyncConnection, project_id: int, document_id: int | None, cases: Sequence[tuple[str, int]]
 ) -> list[Wanted]:
-    """The criteria of use cases ``cases`` (code, version number) of document ``document_id``, but those waived."""
     if document_id is None or not cases:
         return []
     s = tables.srs
@@ -157,7 +148,6 @@ async def criteria_of(
 
 
 def _words(value) -> str:
-    """Every string ``value`` holds, in the form refs are compared in."""
     found: list[str] = []
 
     def walk(inner) -> None:
@@ -182,7 +172,6 @@ def _question(value) -> str:
 
 
 def blocking_questions(body) -> list[str]:
-    """The open questions of plan ``body`` marked ``blocking: true``."""
     listed = body.get("open_questions") if isinstance(body, Mapping) else None
     if not isinstance(listed, list):
         return []
@@ -190,8 +179,6 @@ def blocking_questions(body) -> list[str]:
 
 
 def gap_of(plan_id: str, revision: int, body, criteria: Sequence[Wanted], answered: bool = False) -> Gap | None:
-    """What plan ``plan_id`` (``body`` at ``revision``) leaves out of ``criteria``; None when it keeps them all and
-    asks nothing blocking. ``answered``: the owner waived this revision, so its blocking questions stand answered."""
     body = body if isinstance(body, Mapping) else {}
     acceptance, non_goals = _words(body.get("acceptance")), _words(body.get("non_goals"))
     dropped = tuple(c.ref for c in criteria if names(non_goals, c.ref))
@@ -203,7 +190,6 @@ def gap_of(plan_id: str, revision: int, body, criteria: Sequence[Wanted], answer
 
 
 def _plan_of(item: ItemView, runs_by_id: Mapping[int, RunView], covered: Mapping[int, Cover]) -> str | None:
-    """The plan build ``item`` would deliver once its author run ended done: the run's own, else one that covers it."""
     if item.kind != BUILD or item.state not in (RUNNING, WAITING_HUMAN) or item.run_id is None:
         return None
     run = runs_by_id.get(item.run_id)
@@ -227,7 +213,6 @@ async def gaps(
     runs_by_id: Mapping[int, RunView],
     covered: Mapping[int, Cover],
 ) -> dict[int, Gap]:
-    """The gap of each build of ``items`` whose author run ended done, by its id (see the module)."""
     plans = {item.id: (item, plan) for item in items if (plan := _plan_of(item, runs_by_id, covered)) is not None}
     if not plans:
         return {}
@@ -248,12 +233,7 @@ async def gaps(
     return found
 
 
-# The decision to the owner
-
-
 async def owners(conn: AsyncConnection, project_id: int, item: ItemView) -> list[int]:
-    """The members who own the use cases of build ``item``: the config ``owners`` of the plugin srs for the groups of
-    their codes, in order, else the owner of the goal."""
     configured = await _config_owners(conn, project_id)
     logins: list[str] = []
     for code, _ in cases_of(item):
@@ -272,7 +252,6 @@ async def owners(conn: AsyncConnection, project_id: int, item: ItemView) -> list
 
 
 async def _config_owners(conn: AsyncConnection, project_id: int) -> dict[str, tuple[str, ...]]:
-    """The config ``owners`` of the plugin srs in project ``project_id``; empty when it is off."""
     plugin = await enabled_in(conn, SRS, project_id)
     if plugin is None:
         return {}
@@ -303,8 +282,6 @@ def _context(item: ItemView, gap: Gap, project: str) -> list[str]:
 
 
 async def ask(conn: AsyncConnection, project_id: int, view: View) -> int:
-    """The decision of each build of ``view`` that waits with a gap and has asked none for that revision of its plan,
-    in the tick's transaction: how many were asked."""
     from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 
     asked = 0
@@ -352,8 +329,6 @@ async def ask(conn: AsyncConnection, project_id: int, view: View) -> int:
 
 
 async def _waive(conn: AsyncConnection, found, refs: Sequence[str], reason: str, user) -> None:
-    """Waive the criteria ``refs`` of build ``found`` (a row of loop_items) for their versions, with ``reason``, as
-    ``user``."""
     r = tables.srs.acceptance_results
     item = ItemView(
         id=found.id,
@@ -386,9 +361,6 @@ async def _waive(conn: AsyncConnection, found, refs: Sequence[str], reason: str,
 
 
 async def answer(conn: AsyncConnection, user, decision_id: int, option: str, text: str | None) -> bool:
-    """Do what the owner chose on decision ``decision_id`` of a build waiting with a gap (see the module); False when
-    no such build asked it, so the caller answers it as another decision of the Loop. 422 for an answer without
-    words, which are the reason of a waiver or what the plan is written again with."""
     i = tables.loop_items
     columns = (i.c.id, i.c.project_id, i.c.detail, i.c.srs_document_id, i.c.use_case, i.c.srs_version)
     query = select(*columns).where(

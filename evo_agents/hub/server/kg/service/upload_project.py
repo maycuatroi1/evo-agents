@@ -43,7 +43,6 @@ LLM_SINK = "llm"  # the sink the entities mapping of the built-in prose strategi
 
 
 def sinks(level: str) -> list[dict]:
-    """The sinks of a project made from an upload labelled ``level``."""
     return [
         {"id": AGENT_SINK, "kind": "agent-session", "clearance": {"level": AGENT_CLEARANCE}},
         {"id": LLM_SINK, "kind": "llm-backend", "clearance": {"level": AGENT_CLEARANCE}},
@@ -52,7 +51,6 @@ def sinks(level: str) -> list[dict]:
 
 
 def knowledge_config(project: str, level: str) -> dict:
-    """The minimal knowledge config: the default ladder and the sinks, with no source; uploads add theirs."""
     policy = {"levels": list(DEFAULT_LEVELS), "locations": list(DEFAULT_LOCATIONS), "sinks": sinks(level)}
     return {"knowledge": {"version": 1, "project": project, "policy": policy, "sources": []}, "ontology": None}
 
@@ -67,8 +65,6 @@ def _level(project: str, label: str | None) -> str:
 
 
 async def create(conn: AsyncConnection, user: Principal, project: str, label: str | None) -> int:
-    """Create project ``project`` for data labelled ``label`` (a level name, DEFAULT_LEVEL without one) with
-    ``user`` as its admin; its id. 403 without the right to register a project, 409 when the name is taken."""
     level = _level(project, label)
     if not user.admin and await invites.register_right(conn, user) is None:  # before the name: it tells nothing
         raise HTTPException(

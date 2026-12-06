@@ -51,9 +51,6 @@ def _own(row: dict) -> list:
 
 
 def fingerprints(rows: list[dict]) -> dict[int, str]:
-    """item id -> the SHA-256 of how each use case of one version reads, ``rows`` being its items in order (item_id,
-    key, kind, code, parent_item_id, title, fields, body): its own title, code, body and fields, and the business rules
-    whose nearest use case above is it, each with its key and theirs, sorted."""
     by_id = {row["item_id"]: row for row in rows}
     rules: dict[str, list] = {}
     for row in rows:
@@ -83,7 +80,6 @@ def _items(conn, version_id: int) -> list[dict]:
 
 
 def backfill_revisions(conn) -> int:
-    """Write the revisions of every use case of every document from its versions, in order; how many were written."""
     versions = conn.execute(
         sa.text("SELECT id, document_id, number, author_id, created_at FROM srs_versions ORDER BY document_id, number")
     )
@@ -124,7 +120,6 @@ def backfill_revisions(conn) -> int:
 
 
 def backfill_releases(conn) -> int:
-    """Release every use case of the version each document approved last, at its revision there; how many."""
     approved = conn.execute(
         sa.text(
             "SELECT d.id AS document_id, v.id AS version_id, v.number, COALESCE(v.decided_at, v.created_at) AS at "

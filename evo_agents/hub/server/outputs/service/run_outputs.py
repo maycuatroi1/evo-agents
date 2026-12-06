@@ -54,18 +54,13 @@ log = logging.getLogger(__name__)
 NO_QUESTION_OUTPUTS = "run {run} is a question run: it sends no outputs, only the answer in its report of done"
 
 
-# Settings
-
-
 async def run_settings(conn: AsyncConnection, target: Target) -> RunOutputSettings:
-    """The project's switch of tool images, the limits, and what run ``target`` holds."""
     count, size = await usage(conn, target.run_id)
     found = settings(target.project, await tool_images(conn, target.project_id))
     return RunOutputSettings(**found.model_dump(), run_id=target.run_id, outputs=count, bytes=size)
 
 
 async def show_settings(request: Request, user: Principal, project: str) -> OutputSettings:
-    """The project's switch of tool images and the limits of outputs, for any member of it."""
     async with UnitOfWork(request.app.state.engine) as conn:
         access = await project_access(conn, user, project)
         plan_service.reader(access)
@@ -73,7 +68,6 @@ async def show_settings(request: Request, user: Principal, project: str) -> Outp
 
 
 async def put_settings(request: Request, user: Principal, project: str, body: OutputSettingsIn) -> OutputSettings:
-    """Switch the images taken out of tools' results on or off for the project; an admin of it only."""
     async with UnitOfWork(request.app.state.engine) as conn:
         access = await project_access(conn, user, project)
         if not holds(access.role, "admin"):
@@ -87,13 +81,9 @@ async def put_settings(request: Request, user: Principal, project: str, body: Ou
     return settings(access.name, body.tool_images)
 
 
-# Readers
-
-
 async def of_run(
     request: Request, user: Principal, project: str, run_id: int, sources: list[str], after: int, sink: str | None
 ) -> RunOutputs:
-    """The run's outputs, oldest first, each with the URL of its bytes."""
     async with UnitOfWork(request.app.state.engine) as conn:
         access = await readable_run(conn, user, project, run_id, sink)
         found = await views.of_run(conn, access.name, run_id, list(dict.fromkeys(sources)), after)
@@ -112,7 +102,6 @@ async def _one(conn: AsyncConnection, project: str, run_id: int, output_id: int)
 async def one(
     request: Request, user: Principal, project: str, run_id: int, output_id: int, sink: str | None
 ) -> RunOutput:
-    """Output ``output_id`` of the run, for its readers."""
     async with UnitOfWork(request.app.state.engine) as conn:
         access = await readable_run(conn, user, project, run_id, sink)
         return await _one(conn, access.name, run_id, output_id)
@@ -121,8 +110,6 @@ async def one(
 async def delete(
     request: Request, user: Principal, project: str, run_id: int, output_id: int, sink: str | None
 ) -> RunOutput:
-    """Delete an output of the run (see the module); the run's dispatcher or an admin of the project only. The
-    answer is what it was."""
     engine = request.app.state.engine
     async with UnitOfWork(engine) as conn:
         access = await readable_run(conn, user, project, run_id, sink)
@@ -144,11 +131,7 @@ async def delete(
     return gone
 
 
-# The run outputs go to
-
-
 def worker_reach(user: Principal, run_id: int) -> Reach:
-    """The run ``run_id`` the worker ``user`` claimed, as it sends outputs; a question run sends none (404)."""
 
     async def reach(conn: AsyncConnection) -> Target:
         project = (await claimed_run(conn, user, run_id))[4]
@@ -161,7 +144,6 @@ def worker_reach(user: Principal, run_id: int) -> Reach:
 
 
 def local_reach(user: Principal, project: str, run_id: int) -> Reach:
-    """The local run ``run_id`` of member ``user`` in ``project``, as their session sends outputs."""
 
     async def reach(conn: AsyncConnection) -> Target:
         _, row = await owned_local_run(conn, user, project, run_id)
@@ -171,6 +153,5 @@ def local_reach(user: Principal, project: str, run_id: int) -> Reach:
 
 
 async def reached_settings(request: Request, reach: Reach) -> RunOutputSettings:
-    """``run_settings`` of the run ``reach`` reaches."""
     async with UnitOfWork(request.app.state.engine) as conn:
         return await run_settings(conn, await reach(conn))

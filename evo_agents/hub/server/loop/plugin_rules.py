@@ -85,8 +85,6 @@ TASK, JOB = "task", "job"
 
 @dataclass(frozen=True)
 class Rule:
-    """A rule of a core plugin enabled in the project."""
-
     plugin: str
     project: str
     name: str
@@ -102,8 +100,6 @@ class Rule:
 
 @dataclass(frozen=True)
 class Made:
-    """An effect of a rule with the engine name it is written under."""
-
     effect: Effect
     engine: str
 
@@ -138,7 +134,6 @@ def _int(value: Any) -> int | None:
 
 
 def _detail(raw: Any) -> dict | None:
-    """``raw`` as a detail object the hub keeps; None when it is not one."""
     if raw is None:
         return {}
     if not isinstance(raw, dict):
@@ -214,7 +209,6 @@ def _note(rule: Rule, raw: dict, view: View) -> Note | str:
 
 
 def effects_of(rule: Rule, answer: Any, view: View) -> list[Effect]:
-    """The effects ``rule``'s handler answered that the hub takes; the others are logged and left out."""
     raws = answer.get("effects") if isinstance(answer, dict) else None
     if not isinstance(raws, list):
         log.warning("loop rule answered no effects", extra={"plugin": rule.plugin, "rule": rule.name})
@@ -232,8 +226,6 @@ def effects_of(rule: Rule, answer: Any, view: View) -> list[Effect]:
 
 
 class RuleSet:
-    """The rules of the core plugins a project enables, for one step of a tick."""
-
     def __init__(self, rules: tuple[Rule, ...] = (), engine: Any = None, project_id: int | None = None):
         self.rules = rules
         self.engine = engine
@@ -275,7 +267,6 @@ class RuleSet:
         return [Made(effect, rule.engine) for effect in effects_of(rule, answer, view)]
 
     async def rules_for(self, event: Event, view: View) -> list[Made]:
-        """What the plugins' rules make of ``event``, in the order of the rules."""
         found: list[Made] = []
         for rule in self.rules:
             if event.kind in rule.on:
@@ -283,7 +274,6 @@ class RuleSet:
         return found
 
     async def scheduled(self, view: View) -> list[Made]:
-        """What the plugins' rules that read the clock make now."""
         found: list[Made] = []
         for rule in self.rules:
             if rule.schedule:
@@ -291,10 +281,6 @@ class RuleSet:
         return found
 
     def reconcile(self, item: ItemView, view: View) -> Transition | None:
-        """Where work item ``item`` of a plugin's kind moves now: cancelled (``plugin_off``) when no enabled plugin
-        declares its kind; a run that ended done finishes it, one that ended otherwise is a failure of it, as for a
-        core kind; its agent's question waits for a person; triage ends as for any work item. Otherwise it stays: the
-        plugin's own rules move it."""
         if item.finished:
             return None
         plugin = item.detail.get("plugin")
@@ -315,7 +301,6 @@ class RuleSet:
 
 
 async def load_rules(conn: AsyncConnection, project_id: int, engine: Any = None) -> RuleSet:
-    """The rules of the core plugins project ``project_id`` enables, as their manifests declare them."""
     found: list[Rule] = []
     for row in await plugin_calls.enabled_plugins(conn, project_id):
         if row.tier != "core":
@@ -342,9 +327,6 @@ async def load_rules(conn: AsyncConnection, project_id: int, engine: Any = None)
 
 
 async def hand_out(conn: AsyncConnection, project_id: int, item: ItemView) -> Handed:
-    """The run of work item ``item`` of a plugin's kind, which passed admission: a task run of the plugin's own agent
-    type for run kind task (its text the ``task`` of the work item's detail), none for run kind job (the work item runs
-    and the plugin moves it), ``type_refused`` with why when the plugin is off or the agent type refuses."""
     # Imported here: task_dispatch's own imports go round a cycle when it is the first module of the server a process
     # loads (``loop.caps`` says the same).
     from evo_agents.hub.server.runs.service.state import write_event

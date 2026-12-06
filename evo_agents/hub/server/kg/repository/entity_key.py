@@ -39,7 +39,6 @@ KEY_HOSTS = {
 
 
 def wants_key(mapping) -> str | None:
-    """The variable a mapping's url model reads its key from, when the build has to find it; else None."""
     if not isinstance(mapping, dict) or "url" not in mapping or not mapping.get("key_env"):
         return None
     return mapping["key_env"]
@@ -48,8 +47,6 @@ def wants_key(mapping) -> str | None:
 async def find(
     conn: AsyncConnection, sealer: Sealer | None, project_id: int, mapping
 ) -> tuple[dict[str, str], str | None]:
-    """``({key_env: key}, "secret:<id>")`` of the secret that answers for ``mapping`` in project ``project_id``;
-    ``({}, None)`` when none does or the hub has no sealer."""
     name = wants_key(mapping)
     if name is None or sealer is None:
         return {}, None

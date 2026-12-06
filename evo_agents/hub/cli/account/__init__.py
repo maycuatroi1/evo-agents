@@ -60,7 +60,6 @@ NAME = Arg("name", metavar="NAME", help="one of your env secrets")
 
 
 def out_of_bounds(given: dict) -> str | None:
-    """Why a number of ``given`` is not one the hub takes; None when each is."""
     for key, value in given.items():
         if key in BOUNDS and not BOUNDS[key][0] <= value <= BOUNDS[key][1]:
             low, high, flag = BOUNDS[key]
@@ -69,8 +68,6 @@ def out_of_bounds(given: dict) -> str | None:
 
 
 def budget_body(args: argparse.Namespace) -> dict:
-    """The weekly budget fields ``account set`` was given: a number, or null for --no-weekly-budget; ValueError for a
-    reset time that is no ISO 8601 instant."""
     body: dict = {}
     if args.no_weekly_budget:
         body["weekly_budget_usd"] = None
@@ -85,7 +82,6 @@ def budget_body(args: argparse.Namespace) -> dict:
 
 
 def account_change(args: argparse.Namespace) -> dict:
-    """The body of PATCH /v1/accounts/{name} for ``account set``; UsageError for options that cannot make one."""
     body = {key: getattr(args, key) for key in ("weight", "priority") if getattr(args, key) is not None}
     if getattr(args, "new_name", None) is not None:
         check_secret_name(args.new_name)
@@ -126,7 +122,6 @@ class AccountList(HubCommand):
 
 
 def configure_named(command: HubCommand, parser: argparse.ArgumentParser) -> None:
-    """NAME, ``--json``, then the command's own arguments: the order ``account show`` and ``set`` always had."""
     NAME.add_to(parser)
     json_option(parser, ACCOUNT_OUTPUT)
     for arg in command.arguments:
@@ -205,8 +200,6 @@ class AccountSet(HubCommand):
 
 
 class AccountPause(HubCommand):
-    """``account pause`` and ``account resume``, one instance each: the same PATCH with ``paused`` set or not."""
-
     arguments = (NAME,)
     output = ACCOUNT_OUTPUT
 

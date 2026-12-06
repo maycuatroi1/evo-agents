@@ -37,8 +37,6 @@ KINDS = ("review",)  # the kinds of a KG run: a review with no repo (lens kg_que
 
 @dataclass(frozen=True)
 class Shared:
-    """The shared KG pool: its id and name, its owner and the taints its runs tolerate."""
-
     pool_id: int
     pool: str
     owner_id: int
@@ -55,7 +53,6 @@ def _no_repo(project_id):
 
 
 async def shared_pool(conn: AsyncConnection) -> Shared | None:
-    """The pool a hub admin named the shared KG pool; None while none is."""
     p = tables.worker_pools
     query = select(p.c.id, p.c.name, p.c.owner_id, p.c.taints).where(p.c.kg_shared)
     row = (await conn.execute(query)).one_or_none()
@@ -63,8 +60,6 @@ async def shared_pool(conn: AsyncConnection) -> Shared | None:
 
 
 async def for_project(conn: AsyncConnection, project_id: int) -> Shared | None:
-    """The shared KG pool when it may take the KG runs of project ``project_id``: the project has no repo and its
-    creator owns the pool. None otherwise."""
     shared = await shared_pool(conn)
     if shared is None:
         return None
@@ -74,8 +69,6 @@ async def for_project(conn: AsyncConnection, project_id: int) -> Shared | None:
 
 
 async def serve(conn: AsyncConnection, shared: Shared, project_id: int) -> None:
-    """Add project ``project_id`` to the projects of the shared pool and of each of its live nodes, the ones it does
-    not have yet; audited once, when the pool gains it."""
     pp, wp, w = tables.worker_pool_projects, tables.worker_projects, tables.workers
     added = await conn.execute(
         insert(pp)
@@ -101,8 +94,6 @@ def _kg_run(values: dict) -> bool:
 
 
 async def placed(conn: AsyncConnection, values: dict) -> dict | None:
-    """``values`` of a run to insert, kept on the shared KG pool when its selector names that pool and the pool may
-    take it (``for_project``); None for any other run, which goes to its agent's pool."""
     if not _kg_run(values):
         return None
     shared = await for_project(conn, values["project_id"])
@@ -113,9 +104,6 @@ async def placed(conn: AsyncConnection, values: dict) -> dict | None:
 
 
 def takes(worker_id: int):
-    """Whether the run being claimed (``tables.runs``, correlated) is a KG run that worker ``worker_id``, a node of the
-    shared KG pool, may take: of a kind of ``KINDS`` with no repo, of a project with no repo created by the pool's
-    owner, and asking pool=<the shared pool>."""
     r, w, p, pj = tables.runs, tables.workers.alias("kg_node"), tables.worker_pools.alias("kg_pool"), tables.projects
     pool_label = func.lower(literal(f"{POOL_KEY}=") + p.c.name)
     pool = (
@@ -134,8 +122,6 @@ def takes(worker_id: int):
 
 
 async def holding(conn: AsyncConnection, run_id: int, worker_id: int) -> Shared | None:
-    """The shared KG pool when run ``run_id`` is a KG run that worker ``worker_id``, a node of that pool, may take
-    (``takes``: of a project with no repo its owner created, asking that pool); None for any other run or worker."""
     shared = await shared_pool(conn)
     if shared is None:
         return None

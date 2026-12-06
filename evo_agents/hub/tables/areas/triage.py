@@ -40,7 +40,6 @@ from evo_agents.hub.tables.columns import fkey
 
 
 def triage_tables(metadata: MetaData, projects: Table, runs: Table) -> tuple[Table, Table]:
-    """(triage_chats, run_triage), added to ``metadata``; the switch of a project added to ``projects``."""
     del runs  # its keys are named by table and column, like the other tables' of this package
     projects.append_column(Column("triage_enabled", Boolean, nullable=False, server_default=true()))
     chats = Table(
@@ -82,7 +81,6 @@ def triage_tables(metadata: MetaData, projects: Table, runs: Table) -> tuple[Tab
 
 
 def proposal_thread_table(metadata: MetaData) -> Table:
-    """proposal_threads (0188), added to ``metadata``."""
     return Table(
         "proposal_threads",
         metadata,

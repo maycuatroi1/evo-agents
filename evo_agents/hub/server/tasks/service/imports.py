@@ -33,7 +33,6 @@ def _repeated(names: list[str]) -> list[str]:
 
 
 async def _people(conn: AsyncConnection, writer: Writer, data: TasksFile, plan: Plan) -> dict[str, str | None]:
-    """person key -> the login a task names them by, None for those it cannot."""
     logins = {person.key: (person.github or "").strip() or None for person in data.people}
     wanted = {login for login in logins.values() if login}
     granted = set(await task_rows.members(conn, writer.access.project_id, wanted)) if wanted else set()
@@ -85,7 +84,6 @@ def _slot(people: dict[str, str | None], keys: list[str], task: str, plan: Plan)
 
 
 async def _targets(conn: AsyncConnection, writer: Writer, task: TasksFileTask, plan: Plan) -> tuple[list, dict]:
-    """The links of ``task`` the project has, and what it named that the project has not."""
     found, unmatched = [], {"use_cases": [], "plan_steps": [], "pulls": []}
     access, sink = writer.access, writer.sink
     attempts = [("use_cases", code, links.srs_item(conn, access, sink, code)) for code in task.use_cases]
@@ -109,7 +107,6 @@ async def _targets(conn: AsyncConnection, writer: Writer, task: TasksFileTask, p
 
 
 def _task_checks(writer: Writer, data: TasksFile, task: TasksFileTask, plan: Plan) -> str:
-    """The project's status of ``task``, after reporting what is wrong with it."""
     config = writer.settings
     given = task.status or config.statuses[0].key
     status = data.status_map.get(given, given)
@@ -151,7 +148,6 @@ async def _planned(
 
 
 async def plan(conn: AsyncConnection, writer: Writer, data: TasksFile) -> Plan:
-    """What importing ``data`` would do, and what is wrong with it; nothing written."""
     found = Plan()
     keys = [task.key for task in data.tasks]
     for what, names in (
@@ -183,7 +179,6 @@ async def plan(conn: AsyncConnection, writer: Writer, data: TasksFile) -> Plan:
 
 
 async def apply(conn: AsyncConnection, writer: Writer, found: Plan) -> list[int]:
-    """Write what ``plan`` found; the numbers of the tasks made, in the file's order."""
     if found.refused:
         problems = [problem.as_json() for problem in found.problems]
         raise TasksError(422, "the file has errors: nothing was imported; see each with --dry-run", detail=problems)

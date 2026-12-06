@@ -34,24 +34,17 @@ GRACE_SECONDS = 300  # a run's timeout is its agent time plus this, as a night s
 
 
 def run_budget(kind: str, policy: Mapping) -> dict:
-    """``runs.budget`` of the run the Loop hands out for a work item of ``kind`` (build or deliver), ``policy`` the
-    loop section of the effective policy: its turns and agent time, no cost cap."""
     caps = policy["caps"][CAPS_OF[kind]]
     return {"max_usd": None, "max_turns": int(caps["turns"]), "max_seconds": int(caps["minutes"]) * 60}
 
 
 def timeout_s(kind: str, policy: Mapping) -> int:
-    """``runs.timeout_s`` of that run: its agent time plus GRACE_SECONDS."""
     return run_budget(kind, policy)["max_seconds"] + GRACE_SECONDS
 
 
 async def hand_task(
     conn: AsyncConnection, project_id: int, kind: str, task: str, title: str | None = None, for_id: int | None = None
 ) -> Handed:
-    """Hand ``task`` to the agent type of a work item of ``kind`` (brainstorm, use_case or discover) in project
-    ``project_id``,
-    in the caller's transaction, for the person ``for_id`` (the owner of the item's goal): the task run, or
-    ``type_refused`` with why the hub handed none."""
     # Imported here: task_dispatch's own imports go round a cycle when it is the first module of the server a process
     # loads (evo_agents.hub.server.srs.service.auto_tasks says the same).
     from evo_agents.hub.server.runs.service.task_dispatch import hand_own_task

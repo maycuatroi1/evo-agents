@@ -45,16 +45,14 @@ EXPOSURE_LIMIT = 30  # review runs that showed an entry, never found helpful, be
 
 
 class PlaybookProblem(ValueError):
-    """A delta that cannot be read; ``str`` says why."""
+    pass
 
 
 def ref(entry_id: int) -> str:
-    """The id of an entry as the prompt and the command line write it."""
     return f"{PREFIX}{int(entry_id)}"
 
 
 def parse_ref(text: str) -> int:
-    """The entry id of ``pb-12`` or ``12``; PlaybookProblem otherwise."""
     found = REF.match(str(text or "").strip())
     if found is None:
         raise PlaybookProblem(f"an entry of the playbook is pb-N or N, not {text!r}")
@@ -62,7 +60,6 @@ def parse_ref(text: str) -> int:
 
 
 def clean_text(text: str | None, what: str = "text", limit: int = MAX_TEXT_CHARS) -> str:
-    """``text`` on one line, blanks folded; PlaybookProblem when it is empty or longer than ``limit``."""
     line = " ".join(str(text or "").split())
     if not line:
         raise PlaybookProblem(f"the {what} is empty")
@@ -76,8 +73,6 @@ def score(entry: Mapping) -> int:
 
 
 def ranked(entries: Iterable[Mapping], lenses: Iterable[str] | None = None) -> list[Mapping]:
-    """The live entries of ``lenses`` and those of no lens (every live entry when ``lenses`` is None), the most helpful
-    less harmful first, then the most helpful, then the oldest."""
     wanted = None if lenses is None else set(lenses)
     live = [
         entry
@@ -88,25 +83,21 @@ def ranked(entries: Iterable[Mapping], lenses: Iterable[str] | None = None) -> l
 
 
 def line_of(entry: Mapping) -> str:
-    """One entry as the prompt shows it: ``- pb-3 (cost, helpful 2, harmful 0): text``."""
     lens = entry.get("lens") or "every lens"
     counts = f"helpful {int(entry.get('helpful') or 0)}, harmful {int(entry.get('harmful') or 0)}"
     return f"- {ref(entry['id'])} ({lens}, {counts}): {entry.get('text')}"
 
 
 def prompt_lines(entries: Iterable[Mapping], lenses: Iterable[str], most: int = MAX_SHOWN) -> list[str]:
-    """The lines of the playbook in the prompt of a review run of ``lenses``."""
     return [line_of(entry) for entry in ranked(entries, lenses)[:most]]
 
 
 def until_proposal(text: str | None) -> int | None:
-    """The proposal the text of an entry says it holds until (``until proposal #12``, ``#12 lands``); None."""
     found = UNTIL.search(str(text or ""))
     return int(found.group(1) or found.group(2)) if found else None
 
 
 def until_of(entry: Mapping) -> int | None:
-    """The proposal ``entry`` holds until: its ``until_proposal_id``, else what its text says."""
     named = entry.get("until_proposal_id")
     if isinstance(named, int) and not isinstance(named, bool) and named > 0:
         return named
@@ -116,9 +107,6 @@ def until_of(entry: Mapping) -> int | None:
 def due_retires(
     entries: Iterable[Mapping], landed: Mapping[int, str], exposure_limit: int = EXPOSURE_LIMIT
 ) -> list[tuple[int, str]]:
-    """(entry id, note) of each live entry of ``entries`` the maintenance retires: one that holds until a proposal
-    whose state in ``landed`` (proposal id -> the state of its change) is one of LANDED, and one shown in at least
-    ``exposure_limit`` review runs (``prompt_exposures``) that no run found helpful. Oldest first."""
     due = []
     for entry in sorted(entries, key=lambda item: int(item["id"])):
         if entry.get("retired_at"):

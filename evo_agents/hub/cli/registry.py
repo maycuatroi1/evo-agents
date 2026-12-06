@@ -21,7 +21,6 @@ COLUMNS = ("STATUS", "CLUSTER", "PROJECT", "ROOT")
 
 
 def pulled_view(result: PullResult) -> Views:
-    """What ``pull`` prints of the ``registry.PullResult`` it wrote."""
     if not result.changed:
         said = f"{result.registry} already holds every hub project you see; nothing written."
     elif result.backup:

@@ -28,8 +28,6 @@ def _of(logins) -> object:
 async def pressures(
     conn: AsyncConnection, owners: dict[str, set[str]], at: datetime
 ) -> dict[str, list[machines.Sample]]:
-    """The pressure of each minute of each machine of ``owners`` (its key, and the logins whose rows count) since a
-    minute before CPU_SATURATED_FOR ago, the highest of its owners' rows for a minute."""
     s = tables.machine_samples
     since = at - machines.CPU_SATURATED_FOR - timedelta(minutes=1)
     found: dict[str, list[machines.Sample]] = {key: [] for key in owners}
@@ -49,8 +47,6 @@ def _bucket(minute, minutes: int):
 
 
 async def buckets(conn: AsyncConnection, key: str, logins: set[str], since: datetime, minutes: int) -> list[dict]:
-    """The samples of machine ``key`` of the owners ``logins`` since ``since`` in buckets of ``minutes`` minutes, oldest
-    first, each with the number of distinct workers that sent a heartbeat in it."""
     s = tables.machine_samples
     at = _bucket(s.c.minute, minutes).label("at")
     mine = (s.c.machine == key, _of(logins), s.c.minute >= since)
@@ -80,8 +76,6 @@ async def buckets(conn: AsyncConnection, key: str, logins: set[str], since: date
 async def heartbeat_minutes(
     conn: AsyncConnection, key: str, logins: set[str], since: datetime, worker: int | None = None
 ) -> tuple[list[datetime], datetime | None]:
-    """The minutes since ``since`` with a sample of machine ``key`` of the owners ``logins`` (of worker ``worker``
-    alone when given), and the first minute with one the hub keeps."""
     s = tables.machine_samples
     mine = [s.c.machine == key, _of(logins)]
     if worker is not None:
@@ -91,9 +85,6 @@ async def heartbeat_minutes(
     return list(found.scalars()), first
 
 
-# The stops of machines (``service.machine_notices``)
-
-
 async def owner_ids(conn: AsyncConnection, logins: set[str]) -> dict[str, int]:
     users = tables.users
     found = select(users.c.login, users.c.id).where(users.c.login.in_(sorted(logins)))
@@ -101,7 +92,6 @@ async def owner_ids(conn: AsyncConnection, logins: set[str]) -> dict[str, int]:
 
 
 async def end_stops(conn: AsyncConnection, going: set[tuple[str, int]]) -> int:
-    """Delete the stops that are not in ``going`` (machine, owner_id): they ended; how many."""
     stops = tables.machine_stops
     ended = delete(stops)
     if going:
@@ -110,8 +100,6 @@ async def end_stops(conn: AsyncConnection, going: set[tuple[str, int]]) -> int:
 
 
 async def open_stops(conn: AsyncConnection, opening: list[dict], at: datetime) -> set[tuple[str, int]]:
-    """Open the stops of ``opening`` (machine, owner_id, state) that are not open already; the (machine, owner_id) of
-    those it opened."""
     if not opening:
         return set()
     stops = tables.machine_stops
@@ -121,7 +109,6 @@ async def open_stops(conn: AsyncConnection, opening: list[dict], at: datetime) -
 
 
 async def muted(conn: AsyncConnection, user_ids: set[int], notice_kind: str) -> set[int]:
-    """Those of ``user_ids`` who turned the notices of ``notice_kind`` off."""
     m = tables.notification_mutes
     found = select(m.c.user_id).where(m.c.user_id.in_(sorted(user_ids)), m.c.notice_kind == notice_kind)
     return set((await conn.execute(found)).scalars())

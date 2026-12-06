@@ -59,15 +59,11 @@ PROJECT = Arg("--project", required=True, metavar="PROJECT", help="the project o
 
 
 class ProjectCollection(ProjectResource):
-    """A collection of a project's API whose query leaves out a value of None or False."""
-
     def path(self, *parts: Any, **query: Any) -> str:
         return super().path(*parts, query={key: value for key, value in query.items() if value not in (None, False)})
 
 
 class Signals(ProjectCollection):
-    """A project's signals: GET /v1/projects/{p}/signals, and POST /v1/signals/{p}, where a batch goes (Gateway)."""
-
     collection = "signals"
 
     def push(self, batch: dict) -> Any:
@@ -78,8 +74,6 @@ class Signals(ProjectCollection):
 
 
 class SignalKeys(ProjectCollection):
-    """The registry of a project's signal keys: /v1/projects/{p}/signal-keys (Gateway)."""
-
     collection = "signal-keys"
 
     def list(self, archived: bool) -> list[dict]:
@@ -93,8 +87,6 @@ class SignalKeys(ProjectCollection):
 
 
 class IngestKeys(ProjectCollection):
-    """The ingest keys of a project: /v1/projects/{p}/signal-ingest-keys (Gateway)."""
-
     collection = "signal-ingest-keys"
 
     def create(self, body: dict) -> dict:
@@ -117,11 +109,7 @@ def read_json(file: str) -> Any:
         raise HubError(f"{file} is no JSON: {exc}") from None
 
 
-# Signals
-
-
 def item_of(args: argparse.Namespace) -> dict:
-    """The one item the options of ``push`` give."""
     if not args.key or (args.value is None) == (args.text is None):
         raise HubError("push takes --file, or --key with one of --value (a number) and --text (feedback)")
     item = {"key": args.key, "synthetic": args.synthetic}
@@ -148,9 +136,6 @@ def batch_of(args: argparse.Namespace) -> dict:
 
 @dataclass(frozen=True)
 class Pushed(Result):
-    """What ``push`` found: ``refused``, the items the hub refused, goes to stderr after what is shown, with
-    ``--json`` too."""
-
     refused: View = Text()
 
     def show(self, out: TextIO, as_json: bool) -> None:
@@ -226,9 +211,6 @@ class SignalList(HubCommand):
         return Result(found, Table(header, rows, f"No signal in project {ctx.project} that you can read."))
 
 
-# The registry of keys
-
-
 def key_lines(key: dict) -> list[str]:
     archived = " (archived)" if key["archived_at"] else ""
     unit = f" in {key['unit']}" if key["unit"] else ""
@@ -292,9 +274,6 @@ class KeysArchive(HubCommand):
     def run(self, ctx: HubContext) -> Result:
         found = SignalKeys.of(ctx).archive(ctx.args.name)
         return Result(found, Text(*key_lines(found)))
-
-
-# Ingest keys
 
 
 def ingest_line(key: dict) -> str:

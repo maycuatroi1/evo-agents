@@ -61,9 +61,6 @@ def _ids(task_ids: Iterable[int]) -> list[int]:
     return ids
 
 
-# Tasks and sprints
-
-
 async def read_task_details(
     conn: AsyncConnection, plugin: Plugin, project: str, *, limit: int = MAX_ROWS
 ) -> tuple[TaskDetailRef, ...]:
@@ -107,9 +104,6 @@ async def read_sprint_details(
         )
         for r in rows
     )
-
-
-# What each task shows of the work on it
 
 
 async def read_task_people(
@@ -202,11 +196,7 @@ async def read_task_srs_items(
     )
 
 
-# Plan steps across revisions
-
-
 def _statuses(body) -> dict[str, str | None]:
-    """step key -> its status, for each step of a plan's body that is a mapping (the first one of a key)."""
     steps = body.get("steps") if isinstance(body, dict) and isinstance(body.get("steps"), list) else []
     found: dict[str, str | None] = {}
     for index, item in enumerate(steps):  # pyright: ignore[reportArgumentType]
@@ -241,9 +231,6 @@ async def read_plan_step_changes(
     return tuple(changes)
 
 
-# How a reader sees labelled data
-
-
 async def read_visibility(
     conn: AsyncConnection, plugin: Plugin, project: str, *, max_level: str | None, sink: str | None = None
 ) -> Visibility:
@@ -255,9 +242,6 @@ async def read_visibility(
     made = Visibility(project, tuple(rules.levels), max_level, through)
     RULES[made] = rules
     return made
-
-
-# Another plugin's config, a message in a chat, the caller of a tool
 
 
 async def enabled_plugin_config(conn: AsyncConnection, plugin: Plugin, project: str, name: str) -> ProjectConfig | None:

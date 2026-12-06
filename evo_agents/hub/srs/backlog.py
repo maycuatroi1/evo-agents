@@ -36,10 +36,6 @@ NOT_DELIVERED_BY_PLAN = ("non_goals",)  # the keys of a plan's body that name wh
 
 @dataclass(frozen=True)
 class UseCase:
-    """An approved use case: ``ref`` is its code, or its key when it has none; ``heading`` the code or title of its
-    direct parent, ``headings`` the codes or titles of every ancestor, the outermost first; ``version`` the version of
-    the document it was read from (not part of what makes two use cases equal)."""
-
     ref: str
     title: str
     claim: str | None = None
@@ -51,20 +47,16 @@ class UseCase:
 
 @dataclass(frozen=True)
 class Group:
-    """Use cases one build delivers: ``key`` is stable for the same grouping, ``title`` says what they share."""
-
     key: str
     title: str
     use_cases: tuple[UseCase, ...]
 
 
 def ref_key(ref: str) -> str:
-    """The form two refs are compared in, as ``tables.areas.srs.code_key``: whitespace runs as one space, case folded."""
     return " ".join(ref.split()).casefold()
 
 
 def under(cases: Iterable[UseCase], heading: str | None) -> list[UseCase]:
-    """The use cases below a heading (its code or title, in any level); all of them without one."""
     if not heading:
         return list(cases)
     wanted = ref_key(heading)
@@ -72,8 +64,6 @@ def under(cases: Iterable[UseCase], heading: str | None) -> list[UseCase]:
 
 
 def backlog(approved: Iterable[UseCase], ledger: dict[str, str]) -> list[UseCase]:
-    """The approved use cases whose ledger state (``ledger``, by ``ref_key``) is neither delivered, delivering nor
-    unknown, once each, in the order given."""
     found, seen = [], set()
     for case in approved:
         key = ref_key(case.ref)
@@ -84,7 +74,6 @@ def backlog(approved: Iterable[UseCase], ledger: dict[str, str]) -> list[UseCase
 
 
 def _split(key: str, title: str, cases: Sequence[UseCase], limit: int) -> list[Group]:
-    """One group, or one per direct parent heading when it holds more than ``limit`` use cases in several."""
     by_heading: dict[str, list[UseCase]] = {}
     for case in cases:
         by_heading.setdefault(case.heading or "", []).append(case)
@@ -97,7 +86,6 @@ def _split(key: str, title: str, cases: Sequence[UseCase], limit: int) -> list[G
 
 
 def _bucket(case: UseCase) -> tuple[str, str]:
-    """(key, title) of the group ``case`` is in before a split: its claim, else its direct parent, else itself."""
     if case.claim and case.claim.strip():
         return f"claim:{ref_key(case.claim)}", case.claim.strip()
     if case.heading:
@@ -106,8 +94,6 @@ def _bucket(case: UseCase) -> tuple[str, str]:
 
 
 def groups(cases: Iterable[UseCase], limit: int = MAX_GROUP) -> list[Group]:
-    """``cases`` in groups, in the order their first use case comes: by claim, else by direct parent heading, else a
-    group each (see the module)."""
     found: dict[str, tuple[str, list[UseCase]]] = {}
     for case in cases:
         key, title = _bucket(case)
@@ -117,14 +103,11 @@ def groups(cases: Iterable[UseCase], limit: int = MAX_GROUP) -> list[Group]:
 
 @dataclass(frozen=True)
 class Held:
-    """A group of the backlog no build takes: ``plans`` name one of its use cases, and none of them is the Loop's."""
-
     group: Group
     plans: tuple[str, ...]
 
 
 def plan_text(body) -> str:
-    """The words of a plan's body (its JSON), but its non-goals, in the form refs are compared in (``ref_key``)."""
     found: list[str] = []
 
     def walk(value) -> None:
@@ -143,13 +126,10 @@ def plan_text(body) -> str:
 
 
 def names(text: str, ref: str) -> bool:
-    """Whether ``text``, in ``ref_key`` form, holds ``ref`` as a whole word."""
     return re.search(rf"(?<!\w){re.escape(ref_key(ref))}(?!\w)", text) is not None
 
 
 def held(found: Iterable[Group], naming: Mapping[str, Sequence[str]]) -> tuple[list[Group], list[Held]]:
-    """``found`` split in the groups a build may take and those plans hold: a group is held when ``naming`` (a use
-    case's ``ref_key`` to the plans that name it) names a plan for one of its use cases."""
     free, waiting = [], []
     for group in found:
         plans = sorted({plan for case in group.use_cases for plan in naming.get(ref_key(case.ref), ())})
@@ -161,7 +141,6 @@ def held(found: Iterable[Group], naming: Mapping[str, Sequence[str]]) -> tuple[l
 
 
 def open_count(approved: Iterable[UseCase], ledger: dict[str, str]) -> int:
-    """The value of ``srs.backlog.open``: the use cases in the backlog."""
     return len(backlog(approved, ledger))
 
 

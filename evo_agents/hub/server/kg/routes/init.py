@@ -54,9 +54,6 @@ admin_router = APIRouter(
 )
 
 
-# The routes
-
-
 REFUSALS = {code: {"model": ErrorBody} for code in (403, 404, 409, 422)}
 
 

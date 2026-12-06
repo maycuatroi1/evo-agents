@@ -19,7 +19,6 @@ class Tool:
     handler: str | None = None  # the function of the agent module; the tool's name when None
 
     def contribution(self, module: str) -> dict:
-        """The tool as the manifest's ``mcp_tools`` declares it, answered by ``module``."""
         return {
             "name": self.name,
             "title": self.title,
@@ -30,8 +29,6 @@ class Tool:
 
 
 class Tools:
-    """The tools of a feature, by name, each answered by a function of ``module``."""
-
     def __init__(self, module: str, *tools: Tool):
         self.module = module
         self._tools = {tool.name: tool for tool in tools}
@@ -55,5 +52,4 @@ class Tools:
         return list(self._tools)
 
     def contributions(self) -> list[dict]:
-        """The manifest's ``mcp_tools``, in the table's order."""
         return [tool.contribution(self.module) for tool in self]

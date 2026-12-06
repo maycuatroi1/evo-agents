@@ -36,12 +36,10 @@ def machine_name() -> str:
 
 
 class Late(Exception):
-    """The run is past its deadline: nothing more is sent, and what waits stays on disk."""
+    pass
 
 
 class Delivery:
-    """One hook's talk with the hub for one session."""
-
     def __init__(
         self,
         hub: Hub,
@@ -94,8 +92,6 @@ class Delivery:
         prune(time.time())
 
     def moved(self) -> bool:
-        """Whether a Desktop session's account reads otherwise than the one it registered with (read before Desktop's
-        variables were, or by an earlier evo-ak); the next register sends the new one. Other sessions keep theirs."""
         if local_account.desktop_email(os.environ) is None:
             return False
         found = local_account.read_account(self.sid)
@@ -143,10 +139,6 @@ class Delivery:
             rec["flushed"] = time.time()
 
     def ask(self) -> None:
-        """Put the questions of the AskUserQuestion dialog about to open to the hub, as decisions of the run, each
-        carrying the files the session sent since the person's last message (``local.outputs.for_question``). Each
-        decision is kept in the session's file as soon as the hub made it, so a later question that fails (the hook's
-        deadline, a hub that went silent) leaves the answers of the earlier ones a decision to go to."""
         rec = self.rec
         data = self.payload.get("tool_input")
         questions = data.get("questions") if isinstance(data, dict) else None
@@ -171,8 +163,6 @@ class Delivery:
             rec["sent"] = "waiting"
 
     def _decision(self, body: dict) -> dict | None:
-        """The hub's view of the decision ``body`` asks; None when the hub will not take it. A question whose files
-        the hub refuses (422: an output of another run, or deleted) is asked again without them."""
         for attempt in (body, {k: v for k, v in body.items() if k != "output_ids"}):
             try:
                 return self.call("POST", f"{self.base()}/{self.rec['run_id']}/decisions", attempt)
@@ -184,8 +174,6 @@ class Delivery:
         return None
 
     def answered(self) -> None:
-        """Dialogs were answered in the session: report each answer to the decision it was put as, the ones an earlier
-        hook could not report too (they wait in the session's file)."""
         rec = self.rec
         waiting = rec.get("answers") or {}
         for key in list(waiting):
@@ -217,7 +205,6 @@ class Delivery:
             rec["sent"] = "running"
 
     def inbox(self) -> None:
-        """What the member answered on the hub since the agent last heard: for the agent, at the person's message."""
         rec = self.rec
         ack = rec.get("inbox_ack")
         try:
@@ -263,7 +250,6 @@ class Delivery:
 
 
 def _options(options: list) -> tuple[list[dict], dict[str, str]]:
-    """The options of a question as the hub takes them, keyed 1, 2, .., and {label: key}."""
     from evo_agents.hub.prompt_secrets import held
     from evo_agents.hub.redact import redact
 
@@ -281,7 +267,6 @@ def _options(options: list) -> tuple[list[dict], dict[str, str]]:
 
 
 def _question(q) -> tuple[dict, dict[str, str]] | None:
-    """(the decision a question of the dialog is put as, {label: key}); None for one the hub cannot take."""
     from evo_agents.hub.prompt_secrets import held
     from evo_agents.hub.redact import redact
 

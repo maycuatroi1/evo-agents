@@ -13,7 +13,6 @@ QUOTA_REASON = "quota used up, as "  # the start of the reason of every cooldown
 
 
 def quota_reason(label: str) -> str:
-    """The reason of the cooldown a quota used up sets on an account of the provider called ``label``."""
     return f"{QUOTA_REASON}{label} reported"
 
 
@@ -22,8 +21,6 @@ ZAI_REASON = quota_reason("Z.ai")
 
 @dataclass
 class Quota:
-    """What a read of an account's quota found: the usage kept, or why none was."""
-
     ok: bool
     usage: dict | None = None
     status: int | None = None  # the endpoint's HTTP status; None when no answer came

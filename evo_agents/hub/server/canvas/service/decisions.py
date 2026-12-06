@@ -44,9 +44,6 @@ from evo_agents.hub.tables.areas.canvas import MAX_REASON_CHARS
 
 @dataclass(frozen=True)
 class Decision:
-    """What a reviewer decides of the item of one claim: one of ``DECIDES`` of its kind, the new deadline an
-    extension takes, and why."""
-
     claim: str
     decision: str
     deadline: date | None = None
@@ -83,7 +80,6 @@ def _check(
 
 
 async def _claim(conn: AsyncConnection, writer: Writer, canvas: CanvasRow, row: BaselineRow, item: ItemRow):
-    """The item's claim, locked, while it is at the status the item was proposed at; 409 otherwise."""
     claim = await reads.claim(conn, writer.access, canvas, item.number, lock=True)
     if claim.archived_at is not None or claim.status != item.at_status:
         now = "archived" if claim.archived_at is not None else f"at {claim.status}"
@@ -130,7 +126,6 @@ async def _reject(conn, writer, claim: ClaimRow, item: ItemRow, decision: Decisi
 
 
 async def _apply(conn, writer, canvas: CanvasRow, row: BaselineRow, item: ItemRow, decision: Decision) -> int | None:
-    """What ``decision`` writes; the rev it wrote, if any."""
     if decision.decision == "deferred":
         return None
     claim = await _claim(conn, writer, canvas, row, item)
@@ -148,8 +143,6 @@ async def _apply(conn, writer, canvas: CanvasRow, row: BaselineRow, item: ItemRo
 async def decide(
     conn: AsyncConnection, writer: Writer, canvas: CanvasRow, number: int, decision: Decision, today: date
 ) -> BaselineRow:
-    """Record ``writer``'s decision on the item of one claim of baseline ``number`` of ``canvas``, and approve the
-    baseline when no item waits any more; the baseline as it is then."""
     if writer.author.actor != "person":
         raise CanvasError(403, "only a member decides an item of a baseline; an agent or a run does not")
     row = await baselines.baseline(conn, canvas, number, lock=True)

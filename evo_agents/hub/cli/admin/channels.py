@@ -34,7 +34,6 @@ MEMBER = Arg("login", metavar="LOGIN", help="the member's GitHub login")
 
 
 def channel_config(pairs: list[str]) -> dict:
-    """The config of ``KEY=VALUE`` (a string) and ``KEY:=JSON`` (a number, say) pairs; ValueError naming a bad one."""
     config: dict = {}
     for pair in pairs:
         key, equals, value = pair.partition("=")
@@ -54,7 +53,6 @@ def channel_config(pairs: list[str]) -> dict:
 
 
 def telegram_lines(found: dict, set_webhook: bool) -> list[str]:
-    """What ``telegram`` prints of the bot the hub answered."""
     if not found["configured"]:
         return [
             "Telegram is not set up on this hub: set EVO_HUB_TELEGRAM_BOT_TOKEN and EVO_HUB_TELEGRAM_WEBHOOK_SECRET in "
@@ -75,7 +73,7 @@ def telegram_lines(found: dict, set_webhook: bool) -> list[str]:
 
 
 class BadConfig(Exception):
-    """A pair of ``channel-link`` that is no config: the command's name, the message and exit status 2."""
+    pass
 
 
 class Telegram(HubCommand):

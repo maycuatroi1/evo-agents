@@ -41,9 +41,6 @@ INPUT_KEYS = ("command", "file_path", "path", "pattern", "query", "url", "descri
 
 @dataclass(frozen=True)
 class Entry:
-    """One thing of a transcript: where it came, who (user, agent, call, result, error), its text, and whether it is
-    an anchor (an error or a correction)."""
-
     where: str
     role: str
     text: str
@@ -54,7 +51,6 @@ class Entry:
 
 
 def _cut(text, limit: int, ends: bool = False) -> str:
-    """``text`` on one line within ``limit``: its start, and with ``ends`` its start and its end."""
     line = " ".join(str(text or "").split())
     if len(line) <= limit:
         return line
@@ -65,13 +61,11 @@ def _cut(text, limit: int, ends: bool = False) -> str:
 
 
 def entry(where: str, role: str, text, *, anchor: bool = False, chars: int | None = None) -> Entry | None:
-    """An entry, its text within ENTRY_CHARS (ANCHOR_CHARS for an anchor), or its start and end within ``chars``."""
     text = _cut(text, chars, ends=True) if chars else _cut(text, ANCHOR_CHARS if anchor else ENTRY_CHARS)
     return Entry(where, role, text, anchor) if text else None
 
 
 def _brief(given) -> str:
-    """What a tool call was given, in a line: its command, path, pattern or query, else its input as JSON."""
     if isinstance(given, str):
         return given
     if not isinstance(given, Mapping):
@@ -91,8 +85,6 @@ def _texts(content) -> str:
 
 
 class Cutter:
-    """The excerpt of one transcript, its entries added one at a time (``add``), within EXCERPT_CHARS."""
-
     def __init__(self, limit: int = EXCERPT_CHARS):
         self.limit = limit
         self.count = 0  # entries seen
@@ -135,8 +127,6 @@ class Cutter:
         return self.whole is None
 
     def text(self) -> str:
-        """The excerpt: every entry while they fit, else the head, the windows of the anchors that fit, the earliest
-        first, and the tail."""
         if self.whole is not None:
             return "\n".join(item.render() for _, item in self.whole)
         fixed = dict(self.head) | dict(self.tail)
@@ -167,12 +157,7 @@ def _rendered(chosen: dict[int, Entry]) -> str:
     return "\n".join(lines)
 
 
-# A Claude Code transcript
-
-
 class ClaudeEntries:
-    """The entries of the lines of a Claude Code session's transcript file, each text within ``chars`` when given."""
-
     def __init__(self, chars: int | None = None, *, sidechain: bool = False):
         self.tools: dict[str, str] = {}  # the id of a call: its tool
         self.chars = chars
@@ -224,9 +209,6 @@ class ClaudeEntries:
         return found
 
 
-# A Codex rollout
-
-
 def _codex_failed(item: dict) -> bool:
     code = item.get("exit_code")
     if isinstance(code, int) and not isinstance(code, bool) and code != 0:
@@ -235,7 +217,6 @@ def _codex_failed(item: dict) -> bool:
 
 
 def codex_entries(number: int, line, chars: int | None = None) -> list[Entry | None]:
-    """The entries of one line of a Codex rollout, each text within ``chars`` when given."""
     if not isinstance(line, dict) or line.get("type") != "event_msg" or not isinstance(line.get("payload"), dict):
         return []
     payload = line["payload"]
@@ -271,8 +252,6 @@ def codex_entries(number: int, line, chars: int | None = None) -> list[Entry | N
 
 
 def session_excerpt(lines: Iterable[tuple[int, object]], limit: int = EXCERPT_CHARS) -> Cutter:
-    """The excerpt of a session's own transcript file, its lines as (number, JSON value): a Codex rollout when its
-    first line says so, else a Claude Code transcript."""
     cutter, claude, codex = Cutter(limit), ClaudeEntries(), None
     for number, line in lines:
         if codex is None:
@@ -280,9 +259,6 @@ def session_excerpt(lines: Iterable[tuple[int, object]], limit: int = EXCERPT_CH
         for item in codex_entries(number, line) if codex else claude.read(number, line):
             cutter.add(item)
     return cutter
-
-
-# A run
 
 
 def _event_text(body: dict) -> str:
@@ -295,10 +271,6 @@ def _event_text(body: dict) -> str:
 
 
 class RunEntries:
-    """The entries of a run's events, in seq order (each ``{seq, at, kind, body}``), into a Cutter (``add``, as
-    ``facet_readers.RunFacet`` takes them), or into ``cutter``, anything with ``add``, each text within ``chars``
-    when given."""
-
     def __init__(self, limit: int = EXCERPT_CHARS, *, chars: int | None = None, cutter=None):
         self.cutter = Cutter(limit) if cutter is None else cutter
         self.chars = chars

@@ -32,7 +32,6 @@ from evo_agents.hub.tables.columns import fkey, stamp
 
 
 def problem_tables(metadata: MetaData) -> tuple[Table, Table]:
-    """(problems, problem_revisions), added to ``metadata``."""
     problems = Table(
         "problems",
         metadata,
@@ -72,10 +71,6 @@ def problem_tables(metadata: MetaData) -> tuple[Table, Table]:
 
 
 def evidence_table(metadata: MetaData) -> Table:
-    """problem_evidence (0137, plan problem-intake), added to ``metadata``: one row per line of evidence of a problem,
-    numbered within the problem (the code E-<number>). A line names the kind and address of its source, where in it,
-    who spoke, an excerpt of at most 300 characters, the signal it shows and its label (public or internal), who added
-    it, who confirmed it and when, and the proposal of @builder that made it, if one did. A problem's lines go with it."""
     name = "problem_evidence"
     table = Table(
         name,

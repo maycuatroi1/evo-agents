@@ -47,9 +47,6 @@ REFUSALS: dict[int | str, dict[str, Any]] = {code: {"model": ErrorBody} for code
 READ_REFUSALS: dict[int | str, dict[str, Any]] = {code: {"model": ErrorBody} for code in (403, 404)}
 
 
-# Reading
-
-
 @router.get("/{project}/curator/probes", response_model=probes.ProbeList, responses=READ_REFUSALS)
 async def list_probes(
     request: Request,
@@ -78,9 +75,6 @@ async def show_probe(
     sink: Annotated[str | None, Header(alias=plan_models.SINK_HEADER)] = None,
 ) -> probes.Probe:
     return await service.one(request.app.state.engine, user, project, probe_id, sink)
-
-
-# The admins' writes
 
 
 @router.post("/{project}/curator/probes", status_code=201, response_model=probes.Probe, responses=REFUSALS)
@@ -112,9 +106,6 @@ async def requeue_probe(
     """Measure an active probe again this ISO week: its rows of the week that are stale, failed or unmeasured go back to
     queued with no attempt, for the next night; the project's admins alone may."""
     return await writes.requeue_probe(request.app.state.engine, user, project, probe_id)
-
-
-# A review run's probe of a merged change
 
 
 @worker_router.post("/runs/{run_id}/probes", status_code=201, response_model=probes.Probe, responses=REFUSALS)

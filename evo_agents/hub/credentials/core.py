@@ -68,8 +68,8 @@ HUB_URL_ENV = "EVO_HUB_URL"
 KG_RUN = "kg-run"
 # What a member may let the tokens of their runs reach besides what every run's token reaches (schema 0193,
 # ``users.run_reach``, ``evo_agents.hub.server.runs.service.access_rules``): a project's agent profiles and agent types, workers
-# and their pools, the Curator's writes, a project's release schedule and checking it now (0208), asking an answer job
-# of a project's graph (0209), starting runs and handing agents work (0223); in the order the hub keeps them.
+# and their pools, the Curator's writes, a project's release schedule and checking it now, asking an answer job
+# of a project's graph, starting runs and handing agents work; in the order the hub keeps them.
 RUN_REACH_GROUPS = ("agents", "workers", "curator", "releases", "answers", "runs")
 
 ENV_NAME = re.compile(r"[A-Z_][A-Z0-9_]*")
@@ -101,20 +101,14 @@ RELEASE_ENV_VARS = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY")
 
 
 def github_permissions(run_kind: str) -> dict[str, str]:
-    """What the GitHub token of a run of ``run_kind`` may do: read only for a review run, a judge run and an author
-    run, which push nothing."""
     return dict(GITHUB_READ_PERMISSIONS if run_kind in READ_ONLY_KINDS else GITHUB_PERMISSIONS)
 
 
 def github_workflows(run_kind: str) -> bool:
-    """Whether the GitHub token of a run of ``run_kind`` that writes may also ask GITHUB_WORKFLOW_PERMISSIONS: never for
-    a release run, whose push may not change the workflows that test and publish the release."""
     return run_kind not in NO_WORKFLOW_KINDS
 
 
 def github_pull_requests(run_kind: str) -> bool:
-    """Whether the GitHub token of a run of ``run_kind`` that writes may also ask GITHUB_PULL_REQUEST_PERMISSIONS: never
-    for a release run, which tags and publishes and opens no pull request."""
     return run_kind not in NO_PULL_REQUEST_KINDS
 
 
@@ -139,13 +133,10 @@ DISPATCHED_VIA: tuple[str, ...] = get_args(DispatchedVia)
 
 
 def dispatch_credential(credential_kind: str) -> str:
-    """The ``dispatched_via`` of a dispatch made with a credential of ``credential_kind``, one of the kinds of
-    ``evo_agents.hub.server.security``: ``web`` for a web session, ``machine`` for any token."""
     return "web" if credential_kind == "web" else "machine"
 
 
 def env_name_refusal(name: str) -> str | None:
-    """Why ``name`` cannot be a secret's env_var, or None when it can."""
     if not ENV_NAME.fullmatch(name or ""):
         return f"{name!r} is not a variable name: upper case letters, digits and _, not starting with a digit"
     if name in DENIED_ENV or name.startswith(DENIED_ENV_PREFIXES):
@@ -154,10 +145,6 @@ def env_name_refusal(name: str) -> str | None:
 
 
 def normalize_origin(origin: str) -> str:
-    """``origin`` as ``https://host/path``: no user, no port of SSH, no ``.git``, no trailing slash, host in lower case.
-
-    ``git@host:path``, ``ssh://git@host[:port]/path`` and ``https://[user@]host/path(.git)`` all map onto the same
-    form. A string that is none of these comes back stripped, so it matches nothing but itself."""
     text = (origin or "").strip()
     scp = _SCP_ORIGIN.match(text) if "://" not in text else None
     if scp:
@@ -182,8 +169,6 @@ def is_ssh_origin(origin: str) -> bool:
 
 
 def matches(url_prefix: str, origin: str) -> bool:
-    """Whether a git secret for ``url_prefix`` covers ``origin``: the normalized prefix is the normalized origin, or
-    a whole leading part of its path (``https://h/group`` covers ``https://h/group/repo``, not ``https://h/groupie``)."""
     prefix = normalize_origin(url_prefix)
     target = normalize_origin(origin)
     if not prefix.startswith("https://") or not target.startswith("https://"):
@@ -192,7 +177,6 @@ def matches(url_prefix: str, origin: str) -> bool:
 
 
 def github_repo(origin: str) -> tuple[str, str] | None:
-    """``(owner, repo)`` of an origin on github.com, or None for any other host."""
     url = urlsplit(normalize_origin(origin))
     if url.hostname != GITHUB_HOST:
         return None
@@ -201,18 +185,11 @@ def github_repo(origin: str) -> tuple[str, str] | None:
 
 
 def agent_lease_name(handle: str, name: str) -> str:
-    """The name of the lease of account ``name`` of agent ``handle`` (``@<handle>:<name>``): a secret's name never starts
-    with ``@`` (SECRET_NAME), so it cannot be a member's secret's, and the leases of an answer have distinct names."""
     return f"@{handle}:{name}"
 
 
 @dataclass(frozen=True)
 class Lease:
-    """One credential a run holds: an env var for its agent, or what git answers for origins under url_prefix.
-
-    ``value`` is the secret itself; ``repr`` leaves it out, so a lease that reaches a log or a traceback does not
-    carry it."""
-
     id: int
     kind: str  # one of LEASED_KINDS, gateway or HUB_KIND
     provider: str  # one of PROVIDERS, gateway or RUN_ACCESS
@@ -230,12 +207,10 @@ class Lease:
 
     @property
     def is_env(self) -> bool:
-        """Whether it is an env var for the agent."""
         return self.kind == "env"
 
     @property
     def is_git(self) -> bool:
-        """Whether git answers it for the origins under ``url_prefix``."""
         return self.kind == "git"
 
     def __repr__(self) -> str:
@@ -285,6 +260,5 @@ class Lease:
         return None if self.expires_at is None else (self.expires_at - now).total_seconds()
 
     def needs_refresh(self, now: datetime) -> bool:
-        """Whether the daemon should ask for this lease again: a GitHub token close to its end."""
         left = self.seconds_left(now)
         return self.provider == "github-app" and left is not None and left < GITHUB_TOKEN_REFRESH_SECONDS

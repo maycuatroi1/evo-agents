@@ -241,7 +241,6 @@ def curator() -> Routers:
 
 
 def websockets() -> Routers:
-    """The two ends of a run's web terminal and of the live view of its browser."""
     from evo_agents.hub.server.browser.routes import view as browser_view
     from evo_agents.hub.server.runs.routes import terminal
 
@@ -316,10 +315,10 @@ def members() -> Routers:
         worker_autonomy.worker_router,
         agent_profiles.router,
         system_trace_views.stream_router,  # before its router, whose /traces/{id} would take /traces/stream
-        system_trace_views.router,  # the traces of agent systems (0218)
-        agent_systems.router,  # the agent systems of a project (0217)
-        system_ops.router,  # the default system of a project and the ops of a system (0240)
-        cron_jobs.router,  # the cron jobs of a project (0243)
+        system_trace_views.router,  # the traces of agent systems
+        agent_systems.router,  # the agent systems of a project
+        system_ops.router,  # the default system of a project and the ops of a system
+        cron_jobs.router,  # the cron jobs of a project
         agent_accounts.router,
         account_pools.router,
         agent_provider_accounts.router,
@@ -350,7 +349,7 @@ def members() -> Routers:
         chat_labels.router,
         chat_bridges.router,
         work_cards.router,  # the work card of a work chat
-        cron_jobs.chats_router,  # a writer answers an agent's offer of a cron job in a thread (0274)
+        cron_jobs.chats_router,  # a writer answers an agent's offer of a cron job in a thread
         chat_events.router,
         chat_events.stream_router,
         chat_agents.worker_router,
@@ -361,13 +360,12 @@ def members() -> Routers:
         orchestrator_routes.worker_router,  # the Orchestrator of a system acts in its threads; agents escalate
         ops_routes.worker_router,  # and the Orchestrator of a default system in its ops threads
         work_cards.worker_router,  # the entry agent of a system sets the work of its trace
-        cron_jobs.worker_router,  # a chat run's agent makes or offers a cron job (0274)
+        cron_jobs.worker_router,  # a chat run's agent makes or offers a cron job
         curator_thread_routes.worker_router,  # the agent of a proposal's thread answers it
     )
 
 
 def _plugin_api() -> Routers:
-    """The API a plugin's backend calls with its token, in the order ``members`` includes them."""
     from evo_agents.hub.server.plugin_api.routes import chats as plugin_chats_api
     from evo_agents.hub.server.plugin_api.routes import docs as plugin_docs_api
     from evo_agents.hub.server.plugin_api.routes import records as plugin_records_api
@@ -387,8 +385,6 @@ def _plugin_api() -> Routers:
 
 
 def store() -> Routers:
-    """The plugin store, the markets and sellers, a project's admin and plugins, the hub's branding and features, the
-    model catalog and gateway, signals, goals, problems, rules, opportunities, intake and merges."""
     from evo_agents.hub.server.accounts.routes import provider_accounts
     from evo_agents.hub.server.autonomy.routes import policies as autonomy_policies
     from evo_agents.hub.server.gateway.routes import proxy as gateway_proxy

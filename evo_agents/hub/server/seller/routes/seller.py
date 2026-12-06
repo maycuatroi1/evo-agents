@@ -40,9 +40,6 @@ async def seller_info(request: Request, user: CurrentUser) -> SellerInfo:
     return keys.seller_info(request.app.state.config)
 
 
-# Listings
-
-
 @router.get("/listings", response_model=Listings)
 async def listings(request: Request, user: CurrentUser) -> Listings:
     """What this hub sells, with each listing's versions and the licences of it that cover today."""
@@ -68,9 +65,6 @@ async def upload_bundle(request: Request, plugin: ListingPlugin, body: BundleIn,
     return await listing_service.upload_bundle(request, plugin, body, user)
 
 
-# Orders
-
-
 @router.get("/orders", response_model=Orders)
 async def orders(
     request: Request,
@@ -92,9 +86,6 @@ async def mark_paid(request: Request, number: ORDER_NUMBER, body: OrderPaidIn, u
 async def cancel_order(request: Request, number: ORDER_NUMBER, user: AdminUser) -> Order:
     """Cancel an open order, which was never paid."""
     return await order_service.cancel_order(request.app.state.engine, number, user)
-
-
-# Revenue
 
 
 @router.get("/revenue", response_model=Revenue)

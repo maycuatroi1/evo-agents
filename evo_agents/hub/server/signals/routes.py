@@ -44,9 +44,6 @@ Sink = Annotated[str | None, Header(alias=SINK_HEADER)]
 
 
 class BoundedRoute(APIRoute):
-    """Reads at most MAX_BATCH_BYTES of a request before FastAPI parses it: a larger one is a 413, whether it says its
-    length or not (as ``evo_agents.hub.server.digests.models.sessions.BoundedRoute`` does for digests)."""
-
     def get_route_handler(self):
         handler = super().get_route_handler()
         limit = signals.MAX_BATCH_BYTES
@@ -74,9 +71,6 @@ keys_router = APIRouter(prefix="/v1/projects", tags=["signals"], responses={401:
 Reading = Annotated[Scope, Depends(service.READERS, scope="function")]
 
 
-# Pushing
-
-
 @push_router.post("/{project}", status_code=202, response_model=SignalBatchResult, responses=PUSH_REFUSALS)
 async def push_signals(request: Request, project: ProjectName, batch: SignalBatchIn):
     """Store a batch of signals of the project, sent with one of its ingest keys or by a writer: each item checked on
@@ -97,9 +91,6 @@ async def push_signals(request: Request, project: ProjectName, batch: SignalBatc
     return JSONResponse(body.model_dump(mode="json"), status_code=202)
 
 
-# Reading
-
-
 @router.get("/{project}/signals", response_model=list[Signal], responses=READ_REFUSALS)
 async def list_signals(
     project: ProjectName,
@@ -113,9 +104,6 @@ async def list_signals(
 ) -> list[Signal]:
     """The project's signals the member may read, newest first."""
     return await service.listed(scope, sink, key=key, since=since, until=until, tenant=tenant, limit=limit)
-
-
-# The registry of keys
 
 
 @keys_router.get("/{project}/signal-keys", response_model=list[SignalKey], responses=REFUSALS)
@@ -142,9 +130,6 @@ async def archive_key(
 ) -> SignalKey:
     """Archive a key: it takes no new signal, and its signals stay. Archiving it again changes nothing."""
     return await service.archive_key(scope, name)
-
-
-# Ingest keys
 
 
 @keys_router.get("/{project}/signal-ingest-keys", response_model=list[SignalIngestKey], responses=REFUSALS)

@@ -19,14 +19,10 @@ API_PATH = "/api/v4"
 
 
 class GitLabUnavailable(Exception):
-    """GitLab did not answer in time, failed, rate limited, redirected, or answered in a way the hub cannot use."""
+    pass
 
 
 class GitLabRefused(Exception):
-    """GitLab turned a call down with a 4xx: the token lacks a right, the object is not there, or its state forbids
-    the call. ``status`` is GitLab's answer and ``code`` its error_code when it gave a short one; the message is safe
-    to show."""
-
     def __init__(self, message: str, status: int, code: str | None = None):
         super().__init__(message)
         self.status = status
@@ -34,27 +30,24 @@ class GitLabRefused(Exception):
 
 
 class ShaMismatch(GitLabRefused):
-    """A merge GitLab refused because the merge request's head is no longer the sha the hub checked (409)."""
+    pass
 
 
 class NotMergeable(GitLabRefused):
-    """A merge GitLab refused because the merge request cannot be merged as it is (405, 406 or 422)."""
+    pass
 
 
 class RevertRefused(GitLabRefused):
-    """A revert GitLab could not make (400); ``code`` is GitLab's error_code, such as ``conflict``, or None."""
+    pass
 
 
 @dataclass(frozen=True)
 class GitLabProject:
-    """Where GitLab serves a repo's project: its API's URL and the project's path in it."""
-
     api_url: str  # https://host[:port]/api/v4
     path: str  # group/subgroup/repo
 
 
 def project_of(origin: str) -> GitLabProject | None:
-    """The GitLab project of ``origin`` (https or SSH), or None when it names no host and namespaced path."""
     parts = urlsplit(normalize_origin(origin))
     path = parts.path.strip("/")
     if parts.scheme != "https" or not parts.hostname or "/" not in path:
@@ -64,8 +57,6 @@ def project_of(origin: str) -> GitLabProject | None:
 
 
 class Fields:
-    """The fields of one object of GitLab's JSON; a required one missing or of another type is GitLabUnavailable."""
-
     def __init__(self, data, doing: str):
         if not isinstance(data, dict):
             raise GitLabUnavailable(f"GitLab answered without a JSON object while {doing}")
@@ -104,8 +95,6 @@ class Fields:
 
 @dataclass(frozen=True)
 class ProjectSettings:
-    """What gate 0 reads of a GitLab project: how it merges and whether a pipeline must pass first."""
-
     id: int
     path: str
     default_branch: str | None
@@ -136,9 +125,6 @@ def _levels(f: Fields, key: str) -> tuple[int, ...]:
 
 @dataclass(frozen=True)
 class ProtectedBranch:
-    """Who may push to and merge into a protected branch, as GitLab's access levels (0 no one, 30 Developers, 40
-    Maintainers)."""
-
     name: str
     push_access_levels: tuple[int, ...]
     merge_access_levels: tuple[int, ...]
@@ -242,8 +228,6 @@ class MergeRequest:
 
 @dataclass(frozen=True)
 class FileDiff:
-    """One file a merge request changes, as GET .../merge_requests/:iid/diffs lists it."""
-
     old_path: str
     new_path: str
     diff: str
@@ -279,8 +263,6 @@ class Commit:
 
 @dataclass(frozen=True)
 class LabelEvent:
-    """Who added or removed a label of a merge request, as GET .../resource_label_events lists it."""
-
     user_id: int | None
     username: str | None
     label: str | None

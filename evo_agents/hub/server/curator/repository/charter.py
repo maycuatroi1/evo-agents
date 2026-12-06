@@ -14,13 +14,10 @@ PG_TIMEZONES = table("pg_timezone_names", column("name", Text))
 
 
 def zone_sql(body):
-    """The time zone of a charter's ``body`` (a JSONB column) in SQL: its window's, else its pacing's
-    (``curator.zone_of``)."""
     return func.coalesce(body["window"]["timezone"].astext, body["pacing"]["timezone"].astext)
 
 
 def charters():
-    """A charter revision with its writer's login and the login of the owner of the project's night shift schedule."""
     c, s, writer, owner = tables.charters, tables.schedules, tables.users.alias("writer"), tables.users.alias("owner")
     return (
         select(
@@ -46,7 +43,6 @@ async def charter_row(conn: AsyncConnection, project_id: int, revision: int | No
 
 
 async def revisions(conn: AsyncConnection, project_id: int):
-    """The project's charter revisions, newest first, MAX_CHARTER_REVISIONS at most."""
     c = tables.charters
     query = charters().where(c.c.project_id == project_id).order_by(c.c.revision.desc())
     return (await conn.execute(query.limit(MAX_CHARTER_REVISIONS))).all()

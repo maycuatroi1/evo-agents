@@ -54,9 +54,6 @@ def _proposed(request: dict) -> str:
 
 
 async def look(conn: AsyncConnection, user: Principal, run_id: int, request: dict | None) -> Found | None:
-    """What the hub finds for credential request ``request`` of run ``run_id``, which the worker of ``user`` holds;
-    None for a request that names no variable, and when the run would be leased nothing at all (its owner lost the
-    writer role, say), which the decision then tells its owner as before."""
     if request is None or request.get("env_var") is None:
         return None
     from evo_agents.hub.server.credentials.service import survey as lease_survey  # it reads runs through routes
@@ -98,20 +95,15 @@ async def look(conn: AsyncConnection, user: Principal, run_id: int, request: dic
 
 
 def answerable(request: dict) -> bool:
-    """Whether the hub may answer ``request`` itself: it asks for a variable alone, not the owner's account."""
     return request.get("env_var") is not None and not request.get("hub_account")
 
 
 async def k12(conn: AsyncConnection, run_id: int) -> Choice | None:
-    """K12 of the principal of run ``run_id`` now (``run_autonomy.recheck``); None for a run without an autonomy
-    snapshot. The hub changes a binding for the run only when its mode is AUTO."""
     reached = await run_autonomy.recheck(conn, run_id)
     return None if reached is None else reached.classes[K12]
 
 
 async def _run_worker(conn: AsyncConnection, owner_id: int, run_id: int) -> int | None:
-    """The worker run ``run_id`` is on, when it is one of its owner's that is not revoked: a binding names it, as the
-    answer of a pasted value does (``answers.keep_value``); else None, any worker of the owner."""
     return await answer_repository.own_worker(conn, owner_id, run_id)
 
 
@@ -126,9 +118,6 @@ async def bind(
     by: str,
     actor: Principal | None = None,
 ) -> None:
-    """Bind secret ``secret_id`` of ``owner_id`` to project ``project_id`` on the worker of run ``run_id`` (its other
-    bindings kept), for decision ``decision_id``: one audit row secret.bind naming the secret by id, the run, the
-    decision and ``by`` (hub, or the owner's decision), never its name or value."""
     worker_id = await _run_worker(conn, owner_id, run_id)
     await repository.add_binding(conn, secret_id, project_id, worker_id)
     target = f"{audit_target(secret_id)} run:{run_id} decision:{decision_id} by={by}"
@@ -144,8 +133,6 @@ async def bind(
 
 
 async def bind_by_hub(conn: AsyncConnection, row, run_id: int, decision_id: int, found: Found, choice: Choice) -> str:
-    """Bind the first bindable secret of ``found`` for run ``run_id`` (whose row ``row`` is), as K12 ``choice`` of its
-    principal lets the hub: the ledger of autonomy keeps the act. The secret's name."""
     secret_id, name = found.bindable[0]
     await bind(
         conn,
@@ -164,9 +151,6 @@ async def bind_by_hub(conn: AsyncConnection, row, run_id: int, decision_id: int,
 async def bind_chosen(
     conn: AsyncConnection, user: Principal, project_id: int, run_id: int, decision_id: int, request: dict
 ) -> str:
-    """The owner chose FOUND: bind their first secret for the request's variable that is not bound to the project on
-    the run's worker yet, the one the request proposes first (``bind``); its name. 409 when they hold none for it any
-    more."""
     env_var = request["env_var"]
     rows = await repository.chosen_secrets(conn, user.user_id, env_var, project_id, run_id)
     if not rows:
@@ -193,8 +177,6 @@ async def bind_chosen(
 
 
 def found_option(found: Found, *, leased: bool) -> dict:
-    """The option FOUND of a request ``found`` answers: the secret it names, leased to the run already (``leased``) or
-    bound for it first."""
     name = found.leased[0] if leased else found.bindable[0][1]
     if leased:
         description = (
@@ -210,7 +192,6 @@ def found_option(found: Found, *, leased: bool) -> dict:
 
 
 def answer_sentence(found: Found, *, bound: bool) -> str:
-    """The hub's answer of a request it answers itself, by the secret's name, never its value."""
     name = found.leased[0]
     how = f"bound it to project {found.project} for the run, as K12 lets it, and " if bound else ""
     return (
@@ -221,8 +202,6 @@ def answer_sentence(found: Found, *, bound: bool) -> str:
 
 
 def inbox_context(found: Found, decision_id: int, mode: str | None) -> str:
-    """What the decision's context adds when the hub found the owner's secret but did not answer itself: which, and the
-    command that binds it."""
     lines = ["**What the hub found**", ""]
     if found.leased:
         lines.append(

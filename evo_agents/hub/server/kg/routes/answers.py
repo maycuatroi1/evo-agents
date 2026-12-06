@@ -50,9 +50,6 @@ router = APIRouter(prefix="/v1/kg", tags=["kg"], responses={401: {"model": Error
 JobId = Annotated[int, PathParam(ge=1, description="the answer job, as `hub kg answer --status` lists it")]
 
 
-# Reading
-
-
 @router.get("/{project}/answers", response_model=KgAnswerJobs, responses=REFUSALS)
 async def list_jobs(
     request: Request,
@@ -84,17 +81,11 @@ async def job_lines(
     return await service.job_lines(request.app.state.engine, user, project, job_id, offset, limit)
 
 
-# Asking
-
-
 @router.post("/{project}/answers", response_model=KgAnswerJob, status_code=201, responses=REFUSALS)
 async def ask(request: Request, project: ProjectName, body: KgAnswerAsk, user: CurrentUser) -> KgAnswerJob:
     """Ask the questions of a file of the project's graph: a new job, or the job of the same file sent before, which
     asks again only its questions without an agent's reply. Agents answer them in batches as the hub moves the job."""
     return await service.ask(request.app.state.engine, user, project, body)
-
-
-# Replies
 
 
 @router.post("/{project}/answers/{job_id}/replies", response_model=KgAnswerReplied, responses=REFUSALS)
@@ -104,9 +95,6 @@ async def reply(
     """The agent of the run asking a batch sends answers, or errors, for questions of its batch; an id sent again
     replaces its answer. The lines that are not kept come back with why, by position."""
     return await service.reply(request.app.state.engine, user, project, job_id, body)
-
-
-# The job that moves them
 
 
 @router.post("/{project}/answers/{job_id}/stop", response_model=KgAnswerJob, responses=REFUSALS)

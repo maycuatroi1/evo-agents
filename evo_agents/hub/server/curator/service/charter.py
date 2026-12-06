@@ -33,7 +33,6 @@ def reader(access: ProjectAccess) -> None:
 
 
 async def read_access(conn: AsyncConnection, user: Principal, project: str) -> ProjectAccess:
-    """``user``'s access to the project, once they may read its night shift."""
     access = await project_access(conn, user, project)
     reader(access)
     return access
@@ -58,7 +57,6 @@ def no_charter(project: str) -> NotFound:
 
 
 async def show(engine: AsyncEngine, user: Principal, project: str, revision: int | None) -> Charter:
-    """The project's charter, at its newest revision or at ``revision``."""
     async with UnitOfWork(engine) as conn:
         access = await read_access(conn, user, project)
         row = await store.charter_row(conn, access.project_id, revision)
@@ -83,16 +81,12 @@ async def revisions(engine: AsyncEngine, user: Principal, project: str) -> list[
         ]
 
 
-# Writing
-
-
 async def _time_zone_known(conn: AsyncConnection, name: str) -> None:
     if not await store.time_zone_known(conn, name):
         raise Unprocessable(f"{name!r} is not a time zone the hub knows: give an IANA name such as Asia/Tokyo")
 
 
 def _stored(body: CharterWrite, current) -> dict:
-    """The body to keep: the Judge's checks of ``current`` when the write gives none."""
     stored = body.model_dump(mode="json")
     for key in ("window", "pacing", "night_budget_usd"):  # a charter has a window or pacing: the other is left out
         if stored[key] is None:
@@ -106,8 +100,6 @@ def _stored(body: CharterWrite, current) -> dict:
 
 
 async def _duty_owner(conn: AsyncConnection, user: Principal, project_id: int) -> int:
-    """The owner of the pool of the project's default agent, whose runs the night shift dispatches as; the writer when
-    the agent has no pool."""
     home = await agent_placement.default_home(conn, project_id)
     if home is None:
         return user.user_id
@@ -115,8 +107,6 @@ async def _duty_owner(conn: AsyncConnection, user: Principal, project_id: int) -
 
 
 async def write(engine: AsyncEngine, user: Principal, project: str, body: CharterWrite) -> tuple[Charter, int | None]:
-    """Write a new revision of the project's charter, or none when ``body`` is the newest one's: the charter and the
-    revision written, None when none was."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         admin(access, "changing the charter")

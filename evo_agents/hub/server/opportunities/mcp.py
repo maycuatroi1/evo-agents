@@ -18,7 +18,6 @@ from evo_agents.hub.server.security import Principal
 
 
 def line(item: dict) -> str:
-    """An opportunity of ``opportunity_list`` in one line: its code, status, rank, owner and statement."""
     return (
         f"{item['code']} ({model.status_text(item)}, rank {item['rank']}, owner {item['owner']}, "
         f"{model.window_text(item)}): {one_line(item['statement'], EXCERPT)}"
@@ -26,7 +25,6 @@ def line(item: dict) -> str:
 
 
 def lines(project: str, item: dict) -> list[str]:
-    """What ``opportunity_show`` says of an opportunity (its JSON, as ProjectOpportunityShown has it)."""
     answers = ", ".join(item["answers"]) or "none"
     hidden = f" (and {item['hidden_answers']} of projects you hold no grant on)" if item["hidden_answers"] else ""
     return [
@@ -43,7 +41,6 @@ def lines(project: str, item: dict) -> list[str]:
 
 
 def evidence_text(code: str, project: str, found: list[dict]) -> list[str]:
-    """What ``opportunity_evidence`` says of an opportunity's lines (as OpportunityEvidence has them)."""
     if not found:
         return [f"opportunity {code} of project {project} has no evidence yet"]
     sources = problems.sources_of(found)
@@ -62,7 +59,6 @@ def evidence_text(code: str, project: str, found: list[dict]) -> list[str]:
 async def answer(
     engine: AsyncEngine, user: Principal, access: ProjectAccess, name: str, arguments: dict
 ) -> tuple[str, dict]:
-    """The text and the data of tool ``name`` for ``user``, who reads project ``access``."""
     project = access.name
     async with engine.begin() as conn:
         if name == "opportunity_list":

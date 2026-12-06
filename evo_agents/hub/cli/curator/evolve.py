@@ -56,8 +56,6 @@ CANDIDATE_COLUMNS = ("ID", "ORIGIN", "PARENTS", "ROUND", "SCORE", "COST", "FRONT
 
 
 class Evolutions(ProjectResource):
-    """The evolutions of a project: POST and GET /v1/projects/{p}/curator/evolve, GET .../curator/evolve/{id}."""
-
     collection = "curator"
 
     def start(self, body: dict) -> dict:
@@ -71,7 +69,6 @@ class Evolutions(ProjectResource):
 
 
 def evolution_body(args: argparse.Namespace) -> dict:
-    """The body of ``evolve run``: target git with ``--repo``, else target agent_config."""
     if args.repo:
         body = {"target": "git", "repo": args.repo, "paths": args.path or []}
     else:
@@ -82,15 +79,12 @@ def evolution_body(args: argparse.Namespace) -> dict:
 
 
 def what_of(found: dict) -> str:
-    """What an evolution rewrites: a repo's files, or an agent of a system."""
     if found["target"] == "git":
         return f"{found['repo']} {', '.join(found['paths'])}"
     return f"agent {found['agent']} of system #{found['system_id']}"
 
 
 def asi_line(asi: dict) -> str:
-    """One line of a task's ASI: the exit code and last line of output of its first failed check, else the agent's
-    error, else its last message."""
     for check in asi.get("checks") or []:
         if isinstance(check, dict) and check.get("exit_code") not in (0, None):
             lines = [line for line in str(check.get("output_tail") or "").splitlines() if line.strip()]
@@ -100,7 +94,6 @@ def asi_line(asi: dict) -> str:
 
 
 def asi_lines(candidates: list) -> list[str]:
-    """A line of each task a candidate did not pass, from its ASI."""
     return [
         f"#{item['id']} {ref}: {asi_line(asi)}"
         for item in candidates
@@ -122,7 +115,6 @@ def candidate_row(item: dict) -> tuple:
 
 
 def evolution_view(found: dict) -> Views:
-    """An evolution for a person: its head, its candidates with the ASI of the tasks they failed, its front."""
     run = f"run #{found['run_id']}" if found.get("run_id") else "no run yet"
     head = [
         f"evolution #{found['id']} of {what_of(found)} ({found['target']}): {found['state']}",

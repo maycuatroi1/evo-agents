@@ -58,14 +58,13 @@ NOTICE_KINDS_0144 = (  # the hub's kinds as 0144 set them, which the check of 01
     "opportunity_window",
 )
 NOTICE_KINDS = (*NOTICE_KINDS_0144, NOTICE)
-NAME = "^[a-z][a-z0-9]*_[a-z0-9_]+$"  # a core plugin's kind of notification, its table prefix first (0153)
+NAME = "^[a-z][a-z0-9]*_[a-z0-9_]+$"  # a core plugin's kind of notification, its table prefix first
 CHECK = "notifications_notice_kind_check"
 
 col = sa.column
 
 
 def _check(kinds) -> None:
-    """notifications_notice_kind_check as 0153 shaped it: one of ``kinds`` or a name of a core plugin's kind."""
     op.drop_constraint(CHECK, "notifications", type_="check")
     kind = col("notice_kind")
     op.create_check_constraint(CHECK, "notifications", sa.or_(kind.in_(kinds), kind.regexp_match(NAME)))

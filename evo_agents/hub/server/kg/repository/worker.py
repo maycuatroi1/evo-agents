@@ -18,17 +18,14 @@ async def _run_ids(conn: AsyncConnection, runs: Table, project_id: int, source: 
 
 
 async def ingested(conn: AsyncConnection, project_id: int, source: str | None) -> list[str]:
-    """The ids of the project's ingested runs, of one source unless ``source`` is None, in order."""
     return await _run_ids(conn, tables.kg_ingests, project_id, source)
 
 
 async def pending(conn: AsyncConnection, project_id: int, source: str | None) -> list[str]:
-    """The ids of the project's pending runs, of one source unless ``source`` is None, in order."""
     return await _run_ids(conn, tables.kg_pending_runs, project_id, source)
 
 
 async def run_log(conn: AsyncConnection, project_id: int, run_id):
-    """(source, log_sha256, log_size) of ingested run ``run_id`` of the project; None for none."""
     ingests = tables.kg_ingests
     return (
         await conn.execute(

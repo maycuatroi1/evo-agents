@@ -58,11 +58,7 @@ def need_admin(access: ProjectAccess) -> None:
         )
 
 
-# Writing parts
-
-
 async def may_send(engine: AsyncEngine, user: Principal, project: str) -> None:
-    """Refuse a caller the write rule of the project refuses, before any upload is committed."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         need_writer(access)
@@ -70,7 +66,6 @@ async def may_send(engine: AsyncEngine, user: Principal, project: str) -> None:
 
 
 async def _row(conn: AsyncConnection, access: ProjectAccess, user: Principal, label: dict, part: PartIn, sizes):
-    """The transcript of ``part`` locked; a new one when the part is its first and its blob is held, else None."""
     row = await repository.locked(conn, access.project_id, part)
     if row is not None or part.start != 0 or part.first_line != 1 or sizes.get(part.sha256) != part.size:
         return row
@@ -97,7 +92,6 @@ def _later(a, b):
 
 
 def _totals(row, part: PartIn) -> dict:
-    """The columns of transcript ``row`` once ``part`` continues it."""
     return {
         "source_bytes": part.end,
         "lines": row.lines + part.lines,
@@ -112,8 +106,6 @@ def _totals(row, part: PartIn) -> dict:
 
 
 async def _store(conn, access, user, label, part: PartIn, sizes: dict[str, int]) -> PartOutcome:
-    """Record ``part`` when it continues its transcript (see ``evo_agents.hub.server.runs.routes.transcripts``); its outcome
-    either way."""
     row = await _row(conn, access, user, label, part, sizes)
 
     def outcome(status: str, source: int = row.source_bytes if row else 0, lines: int = row.lines if row else 0):
@@ -143,7 +135,6 @@ async def _store(conn, access, user, label, part: PartIn, sizes: dict[str, int])
 
 
 async def store_parts(engine: AsyncEngine, user: Principal, project: str, parts: list[PartIn]) -> PartsAnswer:
-    """Record each part that continues its transcript, once the uploads of the request are committed."""
     parts = sorted(parts, key=lambda part: (part.session_id, part.file, part.start))
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)  # the grant may have changed while the uploads were read
@@ -167,7 +158,6 @@ async def store_parts(engine: AsyncEngine, user: Principal, project: str, parts:
 
 
 async def held_transcripts(engine: AsyncEngine, user: Principal, project: str, session_ids: list[str]) -> HeldAnswer:
-    """How far the hub holds each of the caller's own transcripts of ``session_ids``."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         need_writer(access)
@@ -176,14 +166,9 @@ async def held_transcripts(engine: AsyncEngine, user: Principal, project: str, s
     return HeldAnswer(transcripts=found)
 
 
-# Reading
-
-
 async def list_transcripts(
     engine: AsyncEngine, user: Principal, project: str, filters: dict, limit: int, offset: int, sink: str | None
 ) -> TranscriptList:
-    """The transcripts of the project the caller may read that match ``filters`` (the keywords of
-    ``repository.summaries``), the latest updated first."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         need_reader(access)
@@ -196,7 +181,6 @@ async def list_transcripts(
 async def usage(
     engine: AsyncEngine, user: Principal, project: str, sink: str | None, retention_days: int
 ) -> TranscriptUsage:
-    """What the project's transcripts come to, for a reader who reads its default label through the sink."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         need_reader(access)
@@ -214,7 +198,6 @@ async def usage(
 async def show_session(
     engine: AsyncEngine, user: Principal, project: str, session_id: str, sink: str | None
 ) -> SessionTranscripts:
-    """The transcripts of session ``session_id`` the caller may read, with their parts."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         need_reader(access)
@@ -240,14 +223,9 @@ async def show_session(
     return SessionTranscripts(project=access.name, session_id=session_id, transcripts=files)
 
 
-# Deleting
-
-
 async def delete(
     engine: AsyncEngine, blobs, user: Principal, project: str, session_id: str | None
 ) -> TranscriptsDeleted:
-    """Delete the content of session ``session_id``'s transcripts, or of all the project's for None, with an audit
-    row; then the blobs no part names any longer leave ``blobs``."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         need_admin(access)

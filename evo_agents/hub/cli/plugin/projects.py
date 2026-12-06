@@ -89,13 +89,7 @@ LAYER = (
 NAME_LAYER = "name the layer: --project P (with --agent H for an agent profile's), or --instance"
 
 
-# The gateways
-
-
 class ProjectPlugins(ProjectResource):
-    """The plugins of a project: GET .../plugins and .../plugins/{name}, POST .../plugins/{name}/{action}, GET
-    .../plugins/{name}/config/effective."""
-
     collection = "plugins"
 
     def list(self) -> Any:
@@ -105,7 +99,6 @@ class ProjectPlugins(ProjectResource):
         return self.call("GET", name)
 
     def act(self, name: str, action: str, body: dict | None = None) -> Any:
-        """POST .../plugins/{name}/{action}: enable, disable or remove."""
         return self.call("POST", name, action, body=body)
 
     def effective(self, name: str, agent: str | None) -> Any:
@@ -113,8 +106,6 @@ class ProjectPlugins(ProjectResource):
 
 
 class RunPlugins(ProjectResource):
-    """The plugins a run ran with: GET .../runs/{id}/plugins."""
-
     collection = "runs"
 
     def of_run(self, run_id: int) -> Any:
@@ -122,9 +113,6 @@ class RunPlugins(ProjectResource):
 
 
 class ConfigLayer:
-    """One layer of a plugin's config (Gateway): the hub's own (/v1/plugins/{name}/config) with ``instance``, else
-    the project's or its agent profile's (/v1/projects/{p}/plugins/{name}/config?agent=H)."""
-
     def __init__(self, hub: Hub, args: argparse.Namespace):
         self.hub, self.args = hub, args
 
@@ -153,9 +141,6 @@ class ConfigLayer:
         return self.hub.call("POST", self.path("rollback"), {"version": version})
 
 
-# Listing
-
-
 def state_of(plugin: dict) -> str:
     if plugin["state"] == "disabled":
         return "turned off on the hub"
@@ -165,7 +150,6 @@ def state_of(plugin: dict) -> str:
 
 
 def project_list(ctx: HubContext) -> Result:
-    """``hub plugin list --project P``, which ``hub plugin list`` runs with --project."""
     found = ProjectPlugins(ctx.hub, ctx.args.project).list()
     rows = [
         (p["name"], p["version"], state_of(p), ", ".join(item["name"] for item in p["permissions"]) or "-")
@@ -175,11 +159,7 @@ def project_list(ctx: HubContext) -> Result:
     return Result(found, Table(("NAME", "VERSION", "STATE", "ASKS FOR"), rows, empty))
 
 
-# Enabling
-
-
 def asks_lines(plugin: dict) -> list[str]:
-    """What the installed version of ``plugin`` asks for, each permission with what it lets the plugin do."""
     asked = plugin["permissions"]
     if not asked:
         return [f"Plugin {plugin['name']} {plugin['version']} asks for no permission."]
@@ -201,7 +181,6 @@ def agreed(args, plugin: dict) -> bool:
 
 
 def enable_body(plugin: dict, level: str | None) -> dict:
-    """The body of POST .../enable: exactly what ``plugin`` asks for, and the records level when one is given."""
     asked = [item["name"] for item in plugin["permissions"]]
     return {"permissions": asked} if level is None else {"permissions": asked, "records_level": level}
 
@@ -256,11 +235,7 @@ class DisablePlugin(HubCommand):
         )
 
 
-# Config
-
-
 def field_value(text: str):
-    """VALUE of ``--set FIELD=VALUE``: JSON when it parses, else the text."""
     try:
         return json.loads(text)
     except ValueError:
@@ -268,7 +243,6 @@ def field_value(text: str):
 
 
 def written_body(args) -> dict:
-    """The body of a write from --set, --unset and --secret; {} when none is given."""
     values = {}
     for item in args.set or []:
         field, sep, text = item.partition("=")
@@ -323,7 +297,6 @@ def effective_lines(found: dict) -> list[str]:
 
 
 def effective(hub: Hub, args) -> Result:
-    """``config --effective``: the effective config of NAME, or of each plugin the project enabled."""
     plugins = ProjectPlugins(hub, args.project)
     names = [args.name] if args.name else [p["name"] for p in plugins.list() if p["enabled"]]
     agent = args.agent.removeprefix("@") if args.agent else None
@@ -334,7 +307,6 @@ def effective(hub: Hub, args) -> Result:
 
 
 def run_plugins(hub: Hub, args) -> Result:
-    """``config --run ID``: the plugins run ID ran with, each with its version and config digest."""
     found = RunPlugins(hub, args.project).of_run(args.run)
     if not found:
         return Result(found, Text(f"Run {args.run} ran with no plugin, or no worker claimed it yet."))

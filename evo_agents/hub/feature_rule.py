@@ -19,9 +19,6 @@ FEATURES = "features"  # hub_settings.kind of the features' layers (tables.areas
 
 
 def feature_on(feature_id: str, project_id):
-    """Whether feature ``feature_id`` is on in the project whose id is ``project_id`` (a column or a value), as a
-    boolean SQL expression: the current version of the project's layer when it sets the feature, else the hub's
-    own, else the feature's default."""
     feature = features.BY_ID[feature_id]
     s = tables.hub_settings.c
 
@@ -34,9 +31,6 @@ def feature_on(feature_id: str, project_id):
 
 
 async def on_since(conn: AsyncConnection, feature_id: str, project_id: int) -> datetime | None:
-    """Since when feature ``feature_id`` is on in project ``project_id`` without a break, as the layer that decides
-    it has it (the project's while it sets the feature, else the hub's): the time of the first version of the run of
-    versions that end at the current one and turn it on. None while it is off, or on by default only."""
     s = tables.hub_settings.c
     for where in (s.project_id == project_id, s.project_id.is_(None)):
         query = (

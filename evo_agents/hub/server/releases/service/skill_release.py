@@ -51,9 +51,6 @@ log = logging.getLogger(__name__)
 
 
 async def wanted(conn: AsyncConnection, change, found: dict) -> dict | None:
-    """What the hub's merge of ``change`` (a row of curator_changes), whose replays won as ``found`` says
-    (``replay.verdict``), releases: {skill, directory, scope, version}, the global skill and its latest version now;
-    None when it releases none (see the module's docstring)."""
     directories = sorted({found for found in map(replay.skill_dir, found.get("paths") or []) if found})
     if len(directories) != 1:
         return None
@@ -65,7 +62,6 @@ async def wanted(conn: AsyncConnection, change, found: dict) -> dict | None:
 
 
 async def _line(conn: AsyncConnection, change, change_id: int, what: str, details: dict) -> None:
-    """The line ``skill_release`` of change ``change_id`` (``change`` holds its project, proposal and merge)."""
     await ledger_lines.append(
         conn,
         project_id=change.project_id,
@@ -79,12 +75,7 @@ async def _line(conn: AsyncConnection, change, change_id: int, what: str, detail
     )
 
 
-# Publishing from the merge commit
-
-
 def _pack(name: str, files: list[tuple[str, bool, bytes]]) -> skills.Bundle:
-    """The bundle of skill ``name`` holding ``files`` ((path, executable, bytes) each), packed from a directory of its
-    name as ``hub skills publish`` packs one."""
     with tempfile.TemporaryDirectory(prefix="evo-skill-release-") as scratch:
         root = Path(scratch) / name
         root.mkdir()
@@ -110,8 +101,6 @@ def _put(blobs, bundle: skills.Bundle) -> None:
 
 
 async def _version(conn: AsyncConnection, change, bundle: skills.Bundle, owner_id: int) -> tuple[int | None, int]:
-    """(the version of the global skill made from ``bundle``, None when it is the latest one already; the one before),
-    the skill's row locked so the version numbers follow one at a time."""
     skill = await skills_repo.latest_global(conn, bundle.name)
     latest = await skills_repo.lock_latest(conn, skill.id, bundle.name)  # pyright: ignore[reportOptionalMemberAccess]
     if latest.sha256 == bundle.sha256:
@@ -201,8 +190,6 @@ async def _publish(engine: AsyncEngine, app, blobs, change) -> str:
 
 
 async def release(engine: AsyncEngine, app, blobs, outcomes: Counter) -> None:
-    """Publish the global skills of the hub's merges that release one (see the module's docstring), counting what each
-    came to in ``outcomes``; nothing without the workers' App or a blob store."""
     if app is None or blobs is None:
         return
     async with engine.begin() as conn:
@@ -218,13 +205,7 @@ async def release(engine: AsyncEngine, app, blobs, outcomes: Counter) -> None:
             outcomes["release_failed"] += 1
 
 
-# Publishing the version before again
-
-
 async def republish(conn: AsyncConnection, change, owner_id: int) -> str | None:
-    """After the figures of merged ``change`` (a row of curator_changes) got worse, make the version of its global skill
-    before the one the hub published from it the latest again (see the module's docstring), in the caller's
-    transaction, as ``owner_id``; what it did, in words for the ledger, or None when the change released no skill."""
     details = await skills_repo.release_details(conn, change.id)
     if not isinstance(details, dict) or details.get("kind") != "publish" or details.get("published") is not True:
         return None

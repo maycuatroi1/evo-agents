@@ -147,12 +147,7 @@ def _cut(text, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 3] + "..."
 
 
-# The transcript
-
-
 def is_narration(signature) -> bool:
-    """Whether the thinking block of this signature is a narration (NARRATION_KIND): words for the person, not
-    thinking. False for a signature that is not such base64."""
     if not isinstance(signature, str):
         return False
     head = signature[:SIGNATURE_HEAD]
@@ -188,7 +183,6 @@ def _result_text(item: dict) -> str:
 
 
 def _result_chars(item: dict) -> int:
-    """The characters of the text of a tool result; an image or another part without text counts none."""
     content = item.get("content", "")
     if isinstance(content, list):
         return sum(len(str(part.get("text") or "")) for part in content if isinstance(part, dict))
@@ -196,8 +190,6 @@ def _result_chars(item: dict) -> int:
 
 
 def spooled_chars(text: str) -> int | None:
-    """The characters a result had before the spool hook cut it, as the hook's note in ``text`` says them; None for a
-    result the hook left as it was."""
     found = SPOOL_NOTE.search(text)
     if found is None:
         return None
@@ -205,8 +197,6 @@ def spooled_chars(text: str) -> int | None:
 
 
 def names_spool(given) -> bool:
-    """Whether a call's input names the spool directory, as when the agent reads a spool file again (the same test as
-    ``spool.mentions_spool``)."""
     try:
         text = json.dumps(given, ensure_ascii=False)
     except (TypeError, ValueError):
@@ -219,8 +209,6 @@ def _count(value) -> int | None:
 
 
 def context_tokens(usage) -> int | None:
-    """The tokens of the context one message of the model read, from its ``usage``: the sum of CONTEXT_KEYS, None
-    when it counts none of them."""
     if not isinstance(usage, dict):
         return None
     counts = [found for found in (_count(usage.get(name)) for name in CONTEXT_KEYS) if found is not None]
@@ -228,12 +216,10 @@ def context_tokens(usage) -> int | None:
 
 
 def _counted(line) -> bool:
-    """A message of the person or the model, as harness.py counts them: meta lines and the rest left out."""
     return isinstance(line, dict) and not line.get("isMeta") and _role(line) in ("user", "assistant")
 
 
 def read_lines(path: Path):
-    """The JSON objects of a transcript, one per line; a line that is not JSON is skipped."""
     with open(path, encoding="utf-8", errors="replace") as handle:
         for raw in handle:
             raw = raw.strip()
@@ -254,8 +240,6 @@ def _ranked(counts: Counter) -> list:
 
 
 class _Tally:
-    """What a transcript holds, one line at a time."""
-
     def __init__(self):
         self.messages = 0
         self.first: datetime | None = None
@@ -321,8 +305,6 @@ class _Tally:
         self.errors[(tool, _cut(text, ERROR_CHARS))] += 1
 
     def _main_result(self, call: str, tool: str, item: dict) -> None:
-        """A result of the main thread: the characters the model read, and the size before the cut of one the spool
-        hook cut."""
         self.result_chars[call] = (tool, _result_chars(item))
         before = spooled_chars(_result_text(item)) if not item.get("is_error") else None
         if before is not None:
@@ -409,16 +391,11 @@ class _Tally:
         }
 
 
-# A Codex session
-
-
 def is_codex(line) -> bool:
-    """True for the first line of a Codex rollout, which a Codex session's transcript is: ``type`` is session_meta."""
     return isinstance(line, dict) and line.get("type") == CODEX_META
 
 
 def _codex_text(content) -> str:
-    """The text of a Codex item's content, a string or a list of ``{type, text}`` (the type in any case)."""
     if isinstance(content, str):
         return content
     if isinstance(content, list):
@@ -427,8 +404,6 @@ def _codex_text(content) -> str:
 
 
 def codex_command(item: dict) -> str:
-    """The shell command a CommandExecution ran: Codex's parsed form when it gives one, else the command a login shell
-    ran after its ``-lc`` flag, else the argv joined."""
     parsed = item.get("parsed_cmd")
     if isinstance(parsed, list):
         cmds = [str(part["cmd"]) for part in parsed if isinstance(part, dict) and part.get("cmd")]
@@ -443,7 +418,6 @@ def codex_command(item: dict) -> str:
 
 
 def _codex_failed(item: dict) -> bool:
-    """A Codex item that did not succeed: a non-zero exit code, or a failed, declined or error status."""
     exit_code = item.get("exit_code")
     if isinstance(exit_code, int) and not isinstance(exit_code, bool) and exit_code != 0:
         return True
@@ -451,11 +425,6 @@ def _codex_failed(item: dict) -> bool:
 
 
 class _CodexTally:
-    """What a Codex rollout holds, one line at a time. The same fields as ``_Tally``, built from the normalized item
-    stream instead of a Claude Code transcript; usage comes from the running ``total_token_usage`` (cumulative, so the
-    largest per key is the session's) and the peak from the largest ``last_token_usage.input_tokens`` (the context of
-    one request, the cached part counted in it, as the Codex runtime measures a run's peak)."""
-
     def __init__(self):
         self.messages = 0
         self.first: datetime | None = None
@@ -616,9 +585,6 @@ class _CodexTally:
 
 
 def build(transcript: Path, cwd: str) -> dict | None:
-    """The digest of the session whose transcript is ``transcript`` and whose directory is ``cwd``; None when it holds
-    fewer than MIN_MESSAGES messages or cannot be read. The transcript is read a line at a time, as a Claude Code
-    transcript or, when its first line is a Codex ``session_meta``, as a Codex rollout."""
     tally: _Tally | _CodexTally = _Tally()
     decided = False
     try:
@@ -634,9 +600,6 @@ def build(transcript: Path, cwd: str) -> dict | None:
 
 
 def head(transcript: Path, enough: int = MIN_MESSAGES) -> tuple[int, str | None]:
-    """How many messages a Claude Code transcript holds, counted as ``build`` counts them up to ``enough``, and the
-    directory the first line that names one gives (``cwd``); (0, None) when it cannot be read. It reads only as far as
-    it needs both, so a long transcript costs its first lines."""
     found, cwd = 0, None
     try:
         for line in read_lines(transcript):
@@ -653,20 +616,10 @@ def head(transcript: Path, enough: int = MIN_MESSAGES) -> tuple[int, str | None]
 
 
 def fingerprint(digest: dict) -> str:
-    """The sha256 of ``digest`` as JSON: the same digest, the same fingerprint."""
     return hashlib.sha256(json.dumps(digest, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
-# What was pushed, per hub and session
-
-
 class DigestState:
-    """~/.evo/hub/digest-state.json: per hub and per session, its transcript and directory, the project its digest
-    goes to (None for a directory of no project), the fingerprint of the digest pushed last, and whether a newer one
-    waits for a later Stop or SessionEnd; and the transcripts the sweep of SessionStart read and left (``swept``).
-    Advisory: a file that cannot be read counts as empty. Each change reads the file again and writes it whole,
-    atomically, so two sessions ending at once lose at most a mark, and a digest is pushed again."""
-
     def __init__(self, directory: Path, hub_url: str):
         self.path = directory / STATE_FILE
         self.hub_url = hub_url
@@ -709,7 +662,6 @@ class DigestState:
             write_atomic(self.path, (json.dumps(data, indent=2, sort_keys=True) + "\n").encode(), FILE_MODE)
 
     def waiting(self, besides: str, limit: int) -> list[tuple[str, dict]]:
-        """Up to ``limit`` sessions other than ``besides`` whose digest waits for a push, the oldest first."""
         found = [
             (key, entry)
             for key, entry in self.sessions().items()
@@ -718,14 +670,11 @@ class DigestState:
         return sorted(found, key=lambda item: item[1].get("at") or 0)[:limit]
 
     def swept(self) -> dict[str, list]:
-        """Per session, ``[size, mtime]`` of the transcript the sweep of SessionStart last read and found under
-        MIN_MESSAGES messages (``hooks``): read again only once it changed."""
         held = self._read()["hubs"].get(self.hub_url)
         found = held.get("swept") if isinstance(held, dict) else None
         return {key: mark for key, mark in (found or {}).items() if isinstance(mark, list) and len(mark) == 2}
 
     def note_swept(self, seen: dict[str, list], since: float) -> None:
-        """Keep ``seen`` with what the sweep noted before, forgetting the transcripts last changed before ``since``."""
         data = self._read()
         held = data["hubs"].setdefault(self.hub_url, {})
         if not isinstance(held, dict):

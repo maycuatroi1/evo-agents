@@ -28,13 +28,10 @@ NO_SECRET = "pairing codes need EVO_HUB_SESSION_SECRET, which this hub does not 
 
 
 def new_code() -> str:
-    """A pairing code in its stored form: CODE_LENGTH characters of Crockford base32, without the hyphen."""
     return "".join(secrets.choice(CROCKFORD) for _ in range(CODE_LENGTH))
 
 
 def normal_code(text: str) -> str | None:
-    """The code ``text`` names, read as Crockford base32 does: any case, hyphens and spaces left out, O read as 0 and
-    I and L as 1. None when that is not CODE_LENGTH characters of the alphabet."""
     code = "".join(text.split()).replace("-", "").upper().translate(_READ_AS)
     if len(code) != CODE_LENGTH or any(char not in CROCKFORD for char in code):
         return None
@@ -46,7 +43,6 @@ def shown_code(code: str) -> str:
 
 
 def pairing_status(used: bool, attempts: int, expired: bool) -> Literal["joined", "locked", "expired", "waiting"]:
-    """What a pairing is now: joined, locked after MAX_WRONG_TRIES wrong tries, expired or waiting."""
     if used:
         return "joined"
     if attempts >= MAX_WRONG_TRIES:

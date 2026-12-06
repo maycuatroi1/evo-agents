@@ -33,9 +33,6 @@ NO_BROWSER = (
 
 
 def claim_gate(worker_id: int, features):
-    """The condition a queued run meets for worker ``worker_id`` with ``features`` to claim it: no browser asked, or a
-    worker of the feature browser holding fewer browser runs than the max its last heartbeat reported (1 without
-    one)."""
     r = tables.runs
     if runs.BROWSER not in (features or ()):
         return r.c.browser.is_(False)
@@ -58,14 +55,10 @@ def claim_gate(worker_id: int, features):
 
 
 def unfit(features, browser: bool) -> list[str]:
-    """What keeps a worker with ``features`` from ever claiming a run that asks for a ``browser``; empty when nothing
-    does."""
     return [NO_BROWSER] if browser and runs.BROWSER not in features else []
 
 
 async def profile_default(conn: AsyncConnection, profile_id: int) -> tuple[list[int], int]:
-    """The browser identity the agent profile ``profile_id`` hands every run under it, as ``([id], worker id)``, or
-    ``([], 0)`` when it has none live and not disabled."""
     b = tables.browser_identities
     query = select(b.c.id, b.c.name, b.c.worker_id).where(
         b.c.profile_id == profile_id, b.c.profile_default, b.c.deleted_at.is_(None), b.c.status != "disabled"
@@ -77,17 +70,12 @@ async def profile_default(conn: AsyncConnection, profile_id: int) -> tuple[list[
 
 
 def _mine_or_project(user: Principal, *, agents: bool = False):
-    """The identities ``user`` may name: their own and the project's; with ``agents`` the agents' too, which a dispatch
-    never names (a profile hands its own to its runs) but a rerun of such a run keeps."""
     b = tables.browser_identities
     kinds = ("project", "agent") if agents else ("project",)
     return or_(b.c.owner_kind.in_(kinds), and_(b.c.owner_kind == "member", b.c.owner_id == user.user_id))
 
 
 async def resolve(conn: AsyncConnection, user: Principal, access: ProjectAccess, names) -> tuple[list[int], int]:
-    """The ids of the browser identities ``names`` a dispatch by ``user`` in project ``access`` names, in its order,
-    and the worker that holds them: each the caller's own of that name, else the project's. 422 for a name that is
-    neither, an identity disabled, or identities on more than one worker."""
     names = list(dict.fromkeys(names))
     if not names:
         return [], 0
@@ -120,10 +108,6 @@ async def resolve(conn: AsyncConnection, user: Principal, access: ProjectAccess,
 
 
 async def rerun_browser(conn: AsyncConnection, user: Principal, run_id: int, body: Rerun | None):
-    """Whether the rerun of run ``run_id`` by ``user`` gets a browser, as ``body`` asks, else as the run had one, the
-    ids of the browser identities it keeps: the run's, unless it gets no browser, and the id of the worker that holds
-    them, which the rerun is pinned to (None for no identity). 409 when one of them is deleted, disabled or no longer
-    ``user``'s to use, or they are on several workers."""
     r = tables.runs
     browser, ids = (await conn.execute(select(r.c.browser, r.c.browser_identities).where(r.c.id == run_id))).one()
     if body is not None and body.browser is not None:

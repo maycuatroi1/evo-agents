@@ -22,9 +22,6 @@ NO_GRAPH = "project {project} has no graph on the hub yet"
 DECISION_KINDS = kg_decisions.KINDS
 
 
-# What the reads return
-
-
 @dataclass(frozen=True)
 class Cleared:
     """What a text read returns: ``items``, those whose label ``sink`` may read, how many ``withheld`` the label (or the
@@ -100,9 +97,6 @@ class AcceptedRule:
     title: str
     summary: str
     at: datetime | None
-
-
-# What the writes return
 
 
 @dataclass(frozen=True)

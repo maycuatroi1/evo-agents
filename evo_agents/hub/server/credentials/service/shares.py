@@ -52,11 +52,7 @@ from evo_agents.hub.server.security import Principal
 log = logging.getLogger(__name__)
 
 
-# Reading
-
-
 async def _own_secret(conn: AsyncConnection, user: Principal, name: str, *, lock: bool = False):
-    """(id, kind, env_var) of the caller's live secret ``name``; 404 for any other name, whoever's it is."""
     row = await repository.own_secret(conn, user.user_id, name, lock=lock)
     if row is None:
         raise NotFound(NO_SECRET.format(name=name))
@@ -64,17 +60,12 @@ async def _own_secret(conn: AsyncConnection, user: Principal, name: str, *, lock
 
 
 async def listed(engine: AsyncEngine, user: Principal, name: str) -> list[CredentialShare]:
-    """The shares of the caller's secret or account ``name``, revoked ones too, newest first."""
     async with UnitOfWork(engine) as conn:
         secret = await _own_secret(conn, user, name)
         return await repository.shares_of_secret(conn, secret.id)
 
 
-# Creating
-
-
 def _grantee_refusal(body: ShareWrite) -> str | None:
-    """Why ``body`` does not name its grantee as its kind needs; None when it does."""
     if body.grantee_kind == USER and (body.login is None or body.unit is not None):
         return "a share of grantee_kind user names login, the member, and no unit"
     if body.grantee_kind == UNIT and (body.unit is None or body.login is not None):
@@ -94,7 +85,6 @@ async def _grantee_user(conn: AsyncConnection, user: Principal, login: str) -> i
 
 
 async def live_unit(conn: AsyncConnection, slug: str) -> int:
-    """The id of the live unit ``slug``: neither it nor a unit above it archived, nor a cohort holding it ended."""
     chart, today = await org_store.load(conn), await org_store.today(conn)
     unit = chart.unit_by_slug(slug)
     if unit is None:
@@ -108,7 +98,6 @@ async def live_unit(conn: AsyncConnection, slug: str) -> int:
 
 
 async def _bound_projects(conn: AsyncConnection, secret_id: int, names: list[str]) -> list[int]:
-    """The ids of the projects ``names``, each one the secret is bound to now; 422 naming those it is not."""
     found = await repository.bound_projects(conn, secret_id)
     missing = [name for name in names if name not in found]
     if missing:
@@ -118,7 +107,6 @@ async def _bound_projects(conn: AsyncConnection, secret_id: int, names: list[str
 
 
 async def _check_room(conn: AsyncConnection, secret_id: int, grantee: dict) -> None:
-    """409 when the secret has a live share to the same grantee, or MAX_SHARES_PER_SECRET live ones already."""
     rows = await repository.live_grantees(conn, secret_id)
     key = (grantee["grantee_kind"], grantee["grantee_user_id"], grantee["grantee_unit_id"])
     if key in set(rows):
@@ -128,7 +116,6 @@ async def _check_room(conn: AsyncConnection, secret_id: int, grantee: dict) -> N
 
 
 def _target(share: CredentialShare, secret_id: int) -> str:
-    """The audit target of a new share: ids and limits, never the secret's name."""
     grantee = share.grantee_kind if share.grantee is None else f"{share.grantee_kind}:{share.grantee}"
     parts = [
         f"share:{share.id}",
@@ -162,7 +149,6 @@ async def _insert(conn: AsyncConnection, user: Principal, secret_id: int, body: 
 
 
 def checked(body: ShareWrite) -> None:
-    """422 for a share ``body`` that cannot be, before any transaction."""
     refusal = _grantee_refusal(body)
     if refusal is not None:
         raise Unprocessable(refusal)
@@ -171,8 +157,6 @@ def checked(body: ShareWrite) -> None:
 
 
 async def create(engine: AsyncEngine, user: Principal, name: str, body: ShareWrite) -> CredentialShare:
-    """Share the caller's secret or account ``name`` as ``body`` says, in a transaction of its own (``checked`` read
-    it first); audit rows share.create, and share.terms_ack for a personal subscription token."""
     async with UnitOfWork(engine) as conn:
         secret = await _own_secret(conn, user, name, lock=True)  # one write of a secret's shares at a time
         if secret.kind == FORGE_KIND:
@@ -197,12 +181,7 @@ async def create(engine: AsyncEngine, user: Principal, name: str, body: ShareWri
         return share
 
 
-# Revoking
-
-
 async def revoke(engine: AsyncEngine, user: Principal, share_id: int) -> CredentialShare:
-    """Revoke share ``share_id``, in a transaction of its own: its secret's owner may, and a hub admin may revoke any;
-    one audit row share.revoke."""
     async with UnitOfWork(engine) as conn:
         row = await repository.share_to_revoke(conn, share_id)
         if row is None or (row.owner_id != user.user_id and not user.admin):

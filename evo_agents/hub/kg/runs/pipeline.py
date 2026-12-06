@@ -34,7 +34,6 @@ def _phase(name: str, state: str, detail: str | None = None) -> dict:
 
 
 def _upload(upload: Mapping) -> tuple[list[dict], bool]:
-    """(the phases uploading and extracting, whether the archive was read)."""
     state = upload.get("state")
     if state == "uploading":
         return [_phase("uploading", "running"), _phase("extracting", "pending")], False
@@ -64,8 +63,6 @@ def _build(build: Mapping | None, what: str) -> tuple[str, str | None]:
 
 
 def _entities_of(coverage: Mapping | None) -> dict | None:
-    """The entities of a build's coverage as kg_builds keeps it (``evo_agents.kg.health.build_coverage``): there only
-    when the step ran, without the step's own ``enabled``."""
     found = (coverage or {}).get("entities")
     return found if isinstance(found, dict) and found.get("enabled", True) else None
 
@@ -113,14 +110,12 @@ def _curator(init: Mapping) -> dict:
 
 
 def rebuild_of(init: Mapping | None) -> int | None:
-    """The build the decision of kg_init run ``init`` queued, None when it queued none."""
     change = (((init or {}).get("body") or {}).get("applied") or {}).get("change") or {}
     found = change.get("build_id")
     return found if isinstance(found, int) else None
 
 
 def _after_build(build: Mapping, init: Mapping | None, waiting: Mapping | None, rebuild: Mapping | None) -> list[dict]:
-    """The phases entities, questions and curator once the build succeeded, in the order they run."""
     in_build = _entities_of(build.get("coverage"))
     if init is None:
         if waiting is not None:
@@ -157,11 +152,6 @@ def derive(
     waiting: Mapping | None = None,
     rebuild: Mapping | None = None,
 ) -> dict:
-    """The flow of ``upload`` (its state, uploaded_at, files, error, build_id, replaced_by): ``build`` the build it
-    queued, ``init`` the newest kg_init run whose build is that one or later, ``waiting`` a kg_init run in flight from
-    before when ``init`` is None, ``rebuild`` the build the Curator's decision queued, or the one an earlier kg_init run
-    on that build or later queued when ``init``'s queued none; each a mapping of its row.
-    {state, phase, phases, error}: ``phase`` the phase running or failed, None once ready."""
     phases, read = _upload(upload)
     if read and upload.get("replaced_by") is not None and upload.get("build_id") is None:
         rest = [_phase(name, "skipped", f"upload #{upload['replaced_by']} replaced it") for name in PHASES[2:]]

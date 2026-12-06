@@ -56,7 +56,6 @@ POLL_SECONDS = 15.0  # between two reads of the job while it runs
 
 
 def read_lines(path: Path) -> list:
-    """The JSON objects of the lines of ``path``, blank lines skipped; exits naming a line that is not JSON."""
     found = []
     with open(path, encoding="utf-8") as handle:
         for n, line in enumerate(handle, start=1):
@@ -70,7 +69,6 @@ def read_lines(path: Path) -> list:
 
 
 def progress_line(job: dict) -> str:
-    """The line printed for ``job``, as the hub answers it."""
     counts = (
         f"{job['answered']} answered, {job['errors']} errors, {job['asking']} asking, {job['pending']} pending "
         f"of {job['questions']}"
@@ -91,8 +89,6 @@ def follow(
     poll: float | None = None,
     sleep: Callable[[float], Any] | None = None,
 ) -> dict:
-    """Read job ``job_id`` until it ends, calling ``say`` with each line that changed; its end. A read the hub did
-    not answer (``client.transient``: a redeploy, a proxy's 502) is read again, not an end."""
     return kg_routes.follow(
         lambda: jobs.get(job_id),
         progress_line,
@@ -105,7 +101,6 @@ def follow(
 
 
 def write_answers(path: Path, lines: list[dict]) -> None:
-    """Write ``lines`` to ``path`` as JSON lines, whole or not at all."""
     temporary = path.with_name(f".{path.name}.part")
     with open(temporary, "w", encoding="utf-8") as handle:
         for line in lines:
@@ -122,8 +117,6 @@ def _job_lines(job: dict) -> list[str]:
 
 
 class KgAnswer(HubCommand):
-    """Streams while it follows a job: the page and the job's lines are printed as they come."""
-
     name = "answer"
     help = "ask a file of questions of the graph and write the agents' answers"
     arguments = (
@@ -193,14 +186,12 @@ class KgAnswer(HubCommand):
 
     @staticmethod
     def said(ctx: HubContext) -> Callable[[str], None]:
-        """Where a line of progress goes: stderr under --json, else stdout as it comes."""
         if ctx.args.json:
             return lambda line: print(line, file=sys.stderr)
         return lambda line: print(line, file=ctx.out, flush=True)
 
     @staticmethod
     def ask(jobs: AnswerJobs, args) -> tuple[dict, dict]:
-        """(the job the hub keeps for the file of --questions, {id as sent: id of the file})."""
         path = Path(args.questions)
         if not path.is_file():
             sys.exit(f"no file {args.questions}")

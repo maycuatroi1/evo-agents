@@ -28,7 +28,6 @@ MAX_WATCH = 20  # pull requests left open one pass of the job reads
 
 
 async def _left_open(engine: AsyncEngine) -> list:
-    """The changes left open for their owner with a pull request on GitHub, not read for WATCH_EVERY."""
     async with engine.begin() as conn:
         return await store.left_open(conn, WATCH_EVERY, MAX_WATCH)
 
@@ -38,8 +37,6 @@ def _github_time(text) -> datetime | None:
 
 
 async def _watch(engine: AsyncEngine, app: GitHubApp, change) -> str:
-    """Read a pull request left open for its owner: merged by hand, the change is merged (and its figures will be
-    counted again); closed, it is closed; else it is read again after WATCH_EVERY."""
     from evo_agents.hub.server.merge.service import pulls
 
     target = github_target(change.origin)
@@ -68,9 +65,6 @@ async def _watch(engine: AsyncEngine, app: GitHubApp, change) -> str:
 
 
 async def _settle(conn: AsyncConnection, change, found: dict) -> str | None:
-    """What pull request ``found`` of ``change`` (a row of curator_changes, locked), as GitHub reads it whole, makes of
-    the change: merged by hand, ``merged`` (when, by whom, at which commit); closed without a merge, ``closed``; None
-    while it is open. A change that named no pull request yet names this one."""
     values = {}
     if change.pr_number is None and type(found.get("number")) is int:
         base, head = found.get("base") or {}, (found.get("head") or {}).get("sha")
@@ -106,10 +100,6 @@ async def _settle(conn: AsyncConnection, change, found: dict) -> str | None:
 
 
 async def settle_by_branch(engine: AsyncEngine, app: GitHubApp, change, target: Target | None) -> str | None:
-    """Look on GitHub for a pull request of ``change``'s branch, in any state, when the hub cannot open one or its plan
-    has no step left: one merged, else the newest when it is closed, settles the change as ``_settle`` does (its branch
-    merged, or its pull request closed, by hand). The outcome, or None when no pull request settles it or GitHub
-    refuses."""
     from evo_agents.hub.server.merge.service import pulls
 
     if target is None or not change.branch:
@@ -139,16 +129,12 @@ async def settle_by_branch(engine: AsyncEngine, app: GitHubApp, change, target: 
 
 
 async def _stalled(engine: AsyncEngine) -> list:
-    """The planned changes on GitHub whose plan has no step ready to run, not read for WATCH_EVERY, MAX_WATCH of
-    them: a branch merged by hand leaves its change so."""
     async with engine.begin() as conn:
         rows = await store.planned_on_github(conn, WATCH_EVERY)
     return [row for row in rows if all(why is not None for _, why in unready_steps(row.plan_body))][:MAX_WATCH]
 
 
 async def _watch_planned(engine: AsyncEngine, app: GitHubApp, change) -> str:
-    """Read the pull requests of the branch of a planned ``change`` whose plan has no step ready (``settle_by_branch``);
-    unsettled, it is read again after WATCH_EVERY."""
     settled = await settle_by_branch(engine, app, change, github_target(change.origin))
     if settled is None:
         async with engine.begin() as conn:
@@ -157,8 +143,6 @@ async def _watch_planned(engine: AsyncEngine, app: GitHubApp, change) -> str:
 
 
 async def watch_pass(engine: AsyncEngine, app: GitHubApp, outcomes: Counter) -> None:
-    """Read again the pull requests left open for their owner and the branches of the planned changes whose plan has
-    no step ready, counting in ``outcomes`` each change they settle; GitHub failing leaves a change to the next pass."""
     for change in await _left_open(engine):
         try:
             found = await _watch(engine, app, change)

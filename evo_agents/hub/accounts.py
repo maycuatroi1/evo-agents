@@ -73,7 +73,7 @@ DEFAULT_POLICY = {
 
 # How a run came by its account (run_accounts.how): picked by hand when it was dispatched, bound to the worker that
 # runs it, listed by the Curator's charter, taken from the project's pool, every account was cooling down and the
-# run took the one whose cooldown ends first, or shared with the run's principal by another member (0106).
+# run took the one whose cooldown ends first, or shared with the run's principal by another member.
 CHOICES = ("manual", "worker", "charter", "pool", "cooling", "shared")
 # ``needs-relogin`` is only in the view of an account (GET /v1/accounts): an OAuth account whose cooldown is the one
 # a refused refresh token sets, which only a new oauth-login ends. ``account_state`` itself says "cooling" for it.
@@ -82,24 +82,18 @@ ACCOUNT_STATES = ("ready", "cooling", "paused", "expired", "needs-relogin")
 
 @dataclass(frozen=True)
 class Window:
-    """A usage window of an account: the share of its limit used, 0 to 1, and when it resets (None: not said)."""
-
     used: float
     resets_at: datetime | None = None
 
 
 @dataclass(frozen=True)
 class Pacing:
-    """The thresholds of quota-pacing, in percent."""
-
     hard_reserve_pct: int = DEFAULT_HARD_RESERVE_PCT
     five_hour_ceiling_pct: int = DEFAULT_FIVE_HOUR_CEILING_PCT
 
 
 @dataclass(frozen=True)
 class Candidate:
-    """An account a run may take, as ``pick`` weighs it."""
-
     id: int
     name: str
     weight: int = DEFAULT_WEIGHT
@@ -114,8 +108,6 @@ def _moment(value) -> datetime | None:
 
 
 def window_of(usage, name: str) -> Window | None:
-    """Window ``name`` of an account's usage (``accounts.last_usage``), or None when it lists none. A rejected usage
-    whose limit is that window counts it full."""
     if not isinstance(usage, dict):
         return None
     windows = usage.get("windows")
@@ -134,14 +126,12 @@ def window_of(usage, name: str) -> Window | None:
 
 
 def used_now(window: Window | None, now: datetime) -> float:
-    """The share of ``window`` used at ``now``: 0 when none was reported or its reset has passed."""
     if window is None or (window.resets_at is not None and window.resets_at <= now):
         return 0.0
     return window.used
 
 
 def weekly_pace(candidate: Candidate, now: datetime) -> float:
-    """The share of the weekly window of ``candidate`` left per hour until it resets."""
     window = candidate.seven_day
     left = 1.0 - used_now(window, now)
     if window is None or window.resets_at is None or window.resets_at <= now:
@@ -151,8 +141,6 @@ def weekly_pace(candidate: Candidate, now: datetime) -> float:
 
 
 def paced(candidates: list[Candidate], pacing: Pacing, now: datetime) -> list[Candidate]:
-    """The candidates quota-pacing weighs, best first, as the module says: under the five-hour ceiling when any is,
-    out of the weekly reserve when any is, then by the weekly quota left per hour."""
     ceiling = pacing.five_hour_ceiling_pct / MAX_PCT
     cool = [c for c in candidates if used_now(c.five_hour, now) < ceiling] or list(candidates)
     reserve = pacing.hard_reserve_pct / MAX_PCT
@@ -165,7 +153,6 @@ def _stride(candidate: Candidate, strategy: str) -> float:
 
 
 def usable(candidates: list[Candidate], strategy: str) -> list[Candidate]:
-    """The candidates ``strategy`` may give a run: all but those of weight 0 in a weighted pool."""
     if strategy == "weighted-round-robin":
         return [candidate for candidate in candidates if candidate.weight > 0]
     return list(candidates)
@@ -174,8 +161,6 @@ def usable(candidates: list[Candidate], strategy: str) -> list[Candidate]:
 def pick(
     candidates: list[Candidate], strategy: str, pacing: Pacing | None = None, now: datetime | None = None
 ) -> tuple[Candidate, float] | None:
-    """The account ``strategy`` gives the next run among ``candidates``, with the rotation it has once taken; None
-    when there is none to give. ``pacing`` holds the thresholds of quota-pacing, the defaults when None."""
     pool = usable(candidates, strategy)
     if not pool:
         return None
@@ -197,7 +182,6 @@ def pick(
 
 
 def account_state(paused_at: datetime | None, cooldown_until: datetime | None, expires_at, now: datetime) -> str:
-    """One of ACCOUNT_STATES: expired past its end, paused by its owner, cooling until a time to come, else ready."""
     if expires_at is not None and expires_at <= now:
         return "expired"
     if paused_at is not None:

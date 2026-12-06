@@ -26,15 +26,12 @@ SELLER_API = route("seller-api")
 
 
 def project(name: str) -> str:
-    """``/v1/projects/<name>``: one project."""
     return route("projects", name)
 
 
 def machine(key: Any) -> str:
-    """``/v1/machines/<key>``: one machine the member's listed workers run on."""
     return route("machines", key)
 
 
 def worker(worker_id: Any, *parts: Any) -> str:
-    """``/v1/workers/<id>/<part>...``: one worker of the member's."""
     return route("workers", worker_id, *parts)

@@ -18,8 +18,6 @@ NODE_KINDS = {"custom-openai": "openai-compatible", "custom-anthropic": "anthrop
 
 @dataclass(frozen=True)
 class Wanted:
-    """What one provider account makes of the gateway."""
-
     secret_id: int
     provider: str  # the catalog's id
     base_url: str

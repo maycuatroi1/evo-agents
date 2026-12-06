@@ -28,7 +28,7 @@ _SOURCE = re.compile(SOURCE_PATTERN)
 
 
 class GraphError(ValueError):
-    """A named graph that cannot be written as asked: its message says why (a 422 or a 409 on the api)."""
+    pass
 
 
 class GraphExists(GraphError):
@@ -51,7 +51,6 @@ class NamedGraph:
 
 
 def check_name(name: str) -> str:
-    """``name`` when it can name a graph; GraphError otherwise (``default`` is the implicit graph of every source)."""
     if name == DEFAULT_GRAPH:
         raise GraphError(f"'{DEFAULT_GRAPH}' is the graph of every source of the project; pick another name")
     if not _NAME.match(name):
@@ -62,7 +61,6 @@ def check_name(name: str) -> str:
 
 
 def check_sources(sources: list[str]) -> list[str]:
-    """``sources`` without repeats, in their order, when each can be a source id; GraphError otherwise."""
     found: list[str] = []
     for source in sources:
         if not isinstance(source, str) or not 0 < len(source) <= MAX_SOURCE_CHARS or not _SOURCE.match(source):
@@ -92,14 +90,12 @@ def _columns():
 
 
 async def listed(conn: AsyncConnection, project_id: int) -> list[NamedGraph]:
-    """The named graphs of the project, by name."""
     t = tables.kg_named_graphs
     rows = await conn.execute(select(*_columns()).where(t.c.project_id == project_id).order_by(t.c.name))
     return [_row(row) for row in rows]
 
 
 async def one(conn: AsyncConnection, project_id: int, name: str) -> NamedGraph:
-    """The named graph ``name`` of the project; NoSuchGraph when it has none."""
     t = tables.kg_named_graphs
     row = (await conn.execute(select(*_columns()).where(t.c.project_id == project_id, t.c.name == name))).first()
     if row is None:
@@ -108,7 +104,6 @@ async def one(conn: AsyncConnection, project_id: int, name: str) -> NamedGraph:
 
 
 async def sources_of(conn: AsyncConnection, project_id: int, name: str) -> frozenset[str] | None:
-    """The sources of the named graph ``name`` of the project, or None when it has no graph of that name."""
     t = tables.kg_named_graphs
     found = (
         await conn.execute(select(t.c.sources).where(t.c.project_id == project_id, t.c.name == name))
@@ -117,7 +112,6 @@ async def sources_of(conn: AsyncConnection, project_id: int, name: str) -> froze
 
 
 async def built_sources(conn: AsyncConnection, project_id: int) -> list[str]:
-    """The sources the project's newest successful build read (its coverage), by id."""
     builds = tables.kg_builds
     coverage = (
         await conn.execute(
@@ -134,8 +128,6 @@ async def built_sources(conn: AsyncConnection, project_id: int) -> list[str]:
 async def create(
     conn: AsyncConnection, project_id: int, name: str, sources: list[str], description: str, user_id: int | None
 ) -> NamedGraph:
-    """Add the named graph ``name``; GraphExists when the project has one of that name, GraphError when it holds
-    ``MAX_GRAPHS`` already or a field is not valid."""
     check_name(name)
     sources = check_sources(sources)
     t = tables.kg_named_graphs
@@ -172,8 +164,6 @@ async def change(
     remove: list[str] | None = None,
     user_id: int | None,
 ) -> NamedGraph:
-    """Rename the graph ``name``, set its description, set its sources (``sources``) or give it ``add`` and strip it of
-    ``remove``, in that order. NoSuchGraph, GraphExists for a new name taken, GraphError for a field not valid."""
     t = tables.kg_named_graphs
     row = (
         await conn.execute(
@@ -199,7 +189,6 @@ async def change(
 
 
 async def remove(conn: AsyncConnection, project_id: int, name: str) -> None:
-    """Delete the named graph ``name``; NoSuchGraph when the project has none. The build and the sources stay."""
     t = tables.kg_named_graphs
     gone = await conn.execute(delete(t).where(t.c.project_id == project_id, t.c.name == name).returning(t.c.id))
     if gone.first() is None:

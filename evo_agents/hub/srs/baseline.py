@@ -43,8 +43,6 @@ MAX_EVIDENCE = 5  # lines of evidence one use case shows
 
 @dataclass(frozen=True)
 class Evidence:
-    """One thing the graph shows of a use case: ``ref`` is the id of the node it is read from."""
-
     kind: str
     ref: str
     title: str = ""
@@ -55,15 +53,12 @@ class Evidence:
 
 @dataclass(frozen=True)
 class Proposal:
-    """The state the hub proposes for a use case, with the evidence and the reason in a line."""
-
     state: str
     evidence: tuple[Evidence, ...] = ()
     reason: str = ""
 
 
 def propose(evidence: Iterable[Evidence], newer: bool) -> Proposal:
-    """The proposal for a use case that has ``evidence`` in the graph and is ``newer`` than the baseline or not."""
     found = tuple(evidence)
     if found:
         kinds = sorted({item.kind for item in found})
@@ -83,9 +78,6 @@ def fixes(
     headings: Mapping[str, str] | None = None,
     unknown: str | None = None,
 ) -> dict[str, str]:
-    """The states an admin's fix sets, by ``ref_key``, given the current ``states`` of the use cases ``cases``: first
-    the whole of the unknown ones, then each heading, then each code, so the narrower one wins. A code no use case of
-    ``cases`` has raises KeyError naming it."""
     held = list(cases)
     wanted = {ref_key(case.ref): case for case in held}
     out: dict[str, str] = {}
@@ -102,7 +94,6 @@ def fixes(
 
 
 def counts(states: Iterable[str]) -> dict[str, int]:
-    """How many use cases are in each state of ``evo_agents.hub.srs.backlog.STATES`` that has one."""
     found: dict[str, int] = {}
     for state in states:
         found[state] = found.get(state, 0) + 1

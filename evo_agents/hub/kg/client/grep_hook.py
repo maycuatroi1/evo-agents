@@ -25,8 +25,6 @@ QUIET = (401, 403, 404, 409)  # no token the hub takes, no grant, no such projec
 
 
 def ask(project: str, body: dict, deadline: float) -> list[str]:
-    """The note's lines the hub answers for ``body`` (``post_search.request``) on ``project``; [] when the hub cannot
-    say (see the module). Raises ``post_search.Timeout`` past ``deadline``, HubError for another refusal."""
     left = deadline - time.monotonic()
     if left <= 0:
         raise post_search.Timeout
@@ -50,12 +48,10 @@ def ask(project: str, body: dict, deadline: float) -> list[str]:
 
 
 def note(stdin_text: str, only: str | None = None, sink: str = post_search.SINK, env=None) -> str | None:
-    """``post_search.post_search`` with the hub as what answers it."""
     return post_search.post_search(stdin_text, ask, only=only, sink=sink, env=env)
 
 
 def run(args) -> int:
-    """Print the hook's answer to the event on stdin (see the module)."""
     try:
         found = note(sys.stdin.read(), only=args.only, sink=args.sink)
     except post_search.Timeout:
@@ -70,7 +66,6 @@ def run(args) -> int:
 
 
 def main(argv: list[str]) -> int:
-    """``evo-agents kg hook post-search`` as ``evo_agents.cli.main`` runs it, without the rest of the command tree."""
     parser = argparse.ArgumentParser(
         prog="evo-agents kg hook post-search",
         description="PostToolUse: what the graph links to a Grep, rg or grep match",

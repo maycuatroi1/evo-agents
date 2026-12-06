@@ -43,27 +43,21 @@ CHOSEN = re.compile(r"Chosen option: ([A-Za-z0-9][A-Za-z0-9_-]{0,31}),")
 
 
 def chosen_option(message: str) -> str | None:
-    """The key of the option chosen in the inbox message that hands a decision's answer to the agent
-    (``server.decisions.service.answers.answer_message``: its second line); None when the owner answered in words alone."""
     lines = message.split("\n", 2)
     found = CHOSEN.match(lines[1]) if len(lines) > 1 else None
     return found.group(1) if found else None
 
 
 def title_of(identity: str, *, move: bool = False, worker: str | None = None) -> str:
-    """The title of a login session of identity ``identity``."""
     where = f" on {worker}" if move and worker else ""
     return f"{'Move' if move else 'Log in'} browser identity {identity}{where}"[:200]
 
 
 def default_url(domains: list[str] | tuple[str, ...]) -> str:
-    """The page a login session opens when its identity names no login URL: the home page of its first domain."""
     return f"https://{domains[0]}/" if domains else "about:blank"
 
 
 def valid_url(url: str) -> bool:
-    """Whether ``url`` is a page a login session opens: http or https, with a host, no longer than MAX_URL_CHARS and
-    without control characters."""
     if not url or len(url) > MAX_URL_CHARS or any(ord(char) < 0x21 or ord(char) == 0x7F for char in url):
         return False
     try:
@@ -85,8 +79,6 @@ STEP_REFUSAL = (
 
 
 def login_context(name: str, url: str, reason: str, project: str, run_id: int) -> str:
-    """The markdown a login decision carries: who asks, why, where the page is and where the live view of the run's
-    browser is (the run page of the web, its Browser tab)."""
     return (
         f"The agent of run #{run_id} needs browser identity **{name}** signed in.\n\n"
         f"- Why: {reason.strip()}\n"

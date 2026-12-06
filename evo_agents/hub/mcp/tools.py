@@ -1004,9 +1004,6 @@ LOCAL_ONLY = frozenset({"ask_member"})
 
 
 def offered(name: str, run_kind: str | None) -> bool:
-    """Whether ``tools/list`` shows tool ``name``, the hub's or a plugin's, to the agent of a run of kind ``run_kind``
-    (None for a caller that is no run's agent): a tool the hub refuses that caller whatever its arguments is left out,
-    and the order of the others stays as it is."""
     if run_kind is None:
         return True
     if run_kind in RUN_TOOLS:
@@ -1015,8 +1012,6 @@ def offered(name: str, run_kind: str | None) -> bool:
 
 
 def without_kg(method: str, result: dict) -> dict:
-    """The result of an ``initialize``, ``server/discover`` or ``tools/list`` for a session whose kg_* tools come from
-    evo-kg: no kg_* tool, and HUB_INSTRUCTIONS in place of the instructions; any other result as it is."""
     if method in INSTRUCTED_BY and "instructions" in result:
         return {**result, "instructions": HUB_INSTRUCTIONS}
     tools = result.get("tools")

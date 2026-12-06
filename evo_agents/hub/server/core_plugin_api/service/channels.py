@@ -55,7 +55,6 @@ def _member(plugin: Plugin, kind: str, found: Found) -> Member:
 
 
 def _match(match) -> dict:
-    """``match`` as a find of channels takes it: 1 to MAX_MATCH_KEYS keys, each a string or an integer."""
     if not isinstance(match, Mapping) or not 1 <= len(match) <= MAX_MATCH_KEYS:
         raise ValueError(f"a match names 1 to {MAX_MATCH_KEYS} keys of a channel's config")
     for key, value in match.items():

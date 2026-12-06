@@ -38,8 +38,6 @@ NO_POLICY = "give --strategy, --hard-reserve-pct or --five-hour-ceiling-pct"
 
 
 class AccountPools(ProjectResource):
-    """The account pools of a project: /v1/projects/{p}/account-pools and the routes below it (Gateway)."""
-
     collection = "account-pools"
 
     def list(self) -> list[dict]:
@@ -65,8 +63,6 @@ class AccountPools(ProjectResource):
 
 
 class AgentPools(ProjectResource):
-    """The account pool of an agent: PUT /v1/projects/{p}/agents/{handle}/account-pool (Gateway)."""
-
     collection = "agents"
 
     def attach(self, handle: str, pool: str | None) -> dict:
@@ -87,7 +83,6 @@ def account_state(account: dict) -> str:
 
 
 def pool_view(pool: dict) -> View:
-    """What a person reads of a pool: who uses it, its strategy and its accounts."""
     agents = ", ".join(f"@{handle}" for handle in pool["agents"]) or "none"
     head = Text(f"{pool['name']} of project {pool['project']}: used by {agents}", f"  strategy {policy_text(pool)}")
     rows = [
@@ -112,7 +107,6 @@ def pool_result(pool: dict) -> Result:
 
 
 def policy_body(args: argparse.Namespace) -> dict:
-    """The policy options given, as the body of a pool."""
     values = {
         "strategy": args.strategy,
         "hard_reserve_pct": args.hard_reserve_pct,

@@ -60,23 +60,18 @@ REFUSED = (
 
 
 def host(run_id: int) -> str:
-    """The host the token of KG run ``run_id`` is listed with (tokens.host)."""
     return f"{KG_RUN}:{run_id}"
 
 
 def host_of(run_id):
-    """``host`` of a column or expression of a run's id, in SQL."""
     return func.concat(f"{KG_RUN}:", run_id)
 
 
 def lease_name(project: str) -> str:
-    """The name of the lease of a KG run's token of project ``project``."""
     return f"{KG_RUN}:{project}"
 
 
 async def is_kg_run(conn: AsyncConnection, run_id: int, kind: str) -> bool:
-    """Whether run ``run_id`` of ``kind`` is a KG run: the review run of a kg_init run, the one that writes its starter
-    questions, the review run of an entity map run, or the run of a batch of an answer job."""
     if kind not in KINDS:
         return False
     t, a, m = tables.kg_init_runs, tables.kg_answers, tables.kg_entity_map_runs
@@ -91,7 +86,6 @@ async def is_kg_run(conn: AsyncConnection, run_id: int, kind: str) -> bool:
 
 
 def refusal(method: str, path: str, project: str) -> str | None:
-    """Why the token of a KG run of ``project`` may not make the request ``method`` ``path``; None when it may."""
     for allowed, pattern in ROUTES:
         found = pattern.fullmatch(path)
         if found is not None and method == allowed and found["project"] == project:
@@ -104,8 +98,6 @@ def sink(user, asked: str) -> str: ...
 @overload
 def sink(user, asked: str | None) -> str | None: ...
 def sink(user, asked: str | None) -> str | None:
-    """The sink a read of ``user`` goes through: the agents' sink for a KG run's token, whatever it asked; ``asked``
-    for anyone else."""
     if getattr(user, "kg_project", None) is None:
         return asked
     from evo_agents.hub.kg.eval.health import AGENT_SINK  # it reads the evaluation: imported when used

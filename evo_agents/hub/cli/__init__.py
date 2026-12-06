@@ -41,16 +41,12 @@ DATA_DIR = Arg(
 
 
 class MissingExtra(Exception):
-    """A module of the hub-server extra failed to import: ``error`` is the ImportError."""
-
     def __init__(self, error: ImportError):
         super().__init__(str(error))
         self.error = error
 
 
 class Refused(Exception):
-    """A failure the command explains in one log line, and its exit status."""
-
     def __init__(self, message: str, status: int = EXIT_USAGE):
         super().__init__(message)
         self.status = status
@@ -80,17 +76,9 @@ def positive(value: str) -> int:
 
 
 class ServerCommand(Command[Context]):
-    """A command of the hub server: JSON logging configured first, and every failure a log line and an exit status.
-
-    ``run`` raises :class:`MissingExtra` when the extra is missing, a ``ConfigError`` for a variable, and
-    :class:`Refused` for anything else it explains; it writes its own lines to ``ctx.out`` as it goes. A command of a
-    long-running service names it in ``log_service``: with EVO_HUB_LOG_DIR set, its lines go to that service's log
-    files too (``evo_agents.hub.log_files``)."""
-
     log_service: str | None = None
 
     def service_of(self, args: argparse.Namespace) -> str | None:
-        """The service whose log files this run writes, before EVO_HUB_LOG_SERVICE."""
         return self.log_service
 
     def context(self, args: argparse.Namespace) -> Context:
@@ -118,7 +106,6 @@ class ServerCommand(Command[Context]):
 
 
 def server_command(func):
-    """``func(args)`` as a :class:`ServerCommand` runs it (for ``hub openapi`` and ``hub contract print``)."""
 
     class Wrapped(ServerCommand):
         name = help = ""
@@ -130,7 +117,6 @@ def server_command(func):
 
 
 def config(args: argparse.Namespace, **options):
-    """The hub's configuration from ``--dsn`` and ``--data-dir`` and the environment."""
     from evo_agents.hub.config.core import load_config
 
     return load_config(dsn=args.dsn, data_dir=args.data_dir, **options)
@@ -310,7 +296,6 @@ class Migrate(ServerCommand):
 
     @staticmethod
     def print_status(ctx: Context, chains) -> int:
-        """Each chain's recorded revision against its head, one line each: 0 when every chain is at its head."""
         behind = 0
         for chain in chains:
             at = ",".join(chain.recorded) or "-"
@@ -355,23 +340,17 @@ class PluginHost(ServerCommand):
         return Result(None, status=run_service(settings))
 
 
-# hub storage
-
 ENV_HELP = "an environment file of EVO_HUB_S3_* variables describing the store (default: this process's)"
 
 
 class StorageCommand(ServerCommand):
-    """A command over blob stores, each described by an environment file of EVO_HUB_S3_* variables."""
-
     @staticmethod
     def env(path: str | None) -> dict[str, str]:
-        """The variables a store is read from: those of the environment file at ``path``, else the process's."""
         from evo_agents.hub.blobs.migrate import read_env_file
 
         return dict(os.environ) if path is None else read_env_file(Path(path).expanduser())
 
     def stores(self, args: argparse.Namespace, *paths: str | None) -> list:
-        """The stores the environment files at ``paths`` describe (None: the process environment)."""
         try:
             from evo_agents.hub.blobs.migrate import store_from_env
         except ImportError as exc:
@@ -472,16 +451,12 @@ OWN_COMMANDS: set[str] = set()  # the hub commands of the CLI itself, the plugin
 
 
 class OwnCommands:
-    """A node of the tree that attaches nothing: it records the command words attached before it, the CLI's own, so
-    the plugins' commands attached after it (``cli.extensions``) leave out an id the CLI already takes."""
-
     def attach(self, subparsers: argparse._SubParsersAction) -> None:
         OWN_COMMANDS.clear()
         OWN_COMMANDS.update(subparsers.choices)
 
 
 def _workspace() -> tuple:
-    """The client's groups from hub login to hub kg."""
     from evo_agents.hub.cli.account import ACCOUNT
     from evo_agents.hub.cli.curator import CURATOR
     from evo_agents.hub.cli.decision import DECISION
@@ -514,7 +489,6 @@ def _workspace() -> tuple:
 
 
 def _team() -> tuple:
-    """The client's groups from hub mcp to hub email."""
     from evo_agents.hub.cli.agent.profiles import AGENT
     from evo_agents.hub.cli.canvas import CANVAS
     from evo_agents.hub.cli.chat import CHAT
@@ -555,7 +529,6 @@ def _team() -> tuple:
 
 
 def _steering() -> tuple:
-    """The client's groups from hub release to hub inbox."""
     from evo_agents.hub.cli.autonomy import AUTONOMY
     from evo_agents.hub.cli.browser import BROWSER
     from evo_agents.hub.cli.curator.release import RELEASE
@@ -592,8 +565,6 @@ def _steering() -> tuple:
 
 
 def tree() -> Group:
-    """The whole ``hub`` command: the server's commands, the client's, then the plugins'. Each module of a group is
-    imported here, when the parser is built, so ``evo-agents`` imports none of them to start."""
     from evo_agents.hub.cli.contract import CONTRACT
     from evo_agents.hub.cli.extensions import EXTENSIONS
     from evo_agents.hub.cli.openapi import OPENAPI

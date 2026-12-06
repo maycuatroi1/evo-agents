@@ -16,7 +16,6 @@ Target = Annotated[str, Field(pattern=runs.NETWORK_TARGET, description="host:por
 
 
 def port_of(target: str) -> int:
-    """The port of a host:port target."""
     return int(target.rsplit(":", 1)[1])
 
 

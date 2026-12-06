@@ -81,19 +81,16 @@ def sniffed_type(head: bytes) -> str | None:
 
 
 def _type_of(name: str) -> str | None:
-    """The media type the extension of ``name`` says; None for another extension."""
     return EXTENSIONS.get(Path(name).suffix.lower())
 
 
 def _named_kind(name: object) -> str | None:
-    """The media type of a file named ``name``, None for a name no file has; ValueError when ``name`` is no string."""
     if not isinstance(name, str):
         raise ValueError(f"a plugin's file is named by a string, not {name!r}")
     return _type_of(name) if PLUGIN_FILE_PART.fullmatch(name) else None
 
 
 def _kind_of(name: object) -> str:
-    """The media type of a file named ``name``; ValueError for a name the hub does not take."""
     kind = _named_kind(name)
     if kind is None:
         raise ValueError(
@@ -111,8 +108,6 @@ def _checked_prefix(prefix: object) -> str:
 
 @asynccontextmanager
 async def _hub(source: Request | Context) -> AsyncIterator[tuple[AsyncEngine, BlobStore]]:
-    """The hub's engine and blob store, for the request of a route or the context of a job, event or tool; 503 when
-    the hub has no blob store."""
     if isinstance(source, Request):
         with refusing():
             store = blob_store(source)
@@ -132,7 +127,6 @@ async def _hub(source: Request | Context) -> AsyncIterator[tuple[AsyncEngine, Bl
 
 
 async def _check_enabled(engine: AsyncEngine, plugin: Plugin, project: str) -> None:
-    """404 unless ``project`` enables the plugin now, installed and turned on."""
     async with engine.begin() as conn:
         project_id = await project_id_of(conn, project)
         if project_id is None or await enabled_in(conn, plugin.id, project_id) is None:

@@ -58,7 +58,6 @@ def _version(tag: str, prefix: str):
 
 
 async def _tags(conn: AsyncConnection, cycle_id: int, prefix: str) -> list:
-    """The tags cycle ``cycle_id`` follows, oldest version first."""
     rows = await tags_repo.tags_of(conn, cycle_id)
     return sorted(rows, key=lambda row: (_version(row.tag, prefix) or (-1, -1, -1), row.id))
 
@@ -74,9 +73,6 @@ async def read_ci(
     after_attempt: int | None = None,
     event: str = "push",
 ) -> Read:
-    """What the hub reads of the CI of ``tag`` at ``commit`` (see the module); a run whose attempt is not past
-    ``after_attempt`` is read as one going on. With ``event`` workflow_dispatch, ``tag`` is a release branch and the run
-    the pre-tag workflow the hub dispatched there: it passes when it succeeds, with no publish job."""
     owner, name = where
 
     async def read(token: str) -> Read:
@@ -101,16 +97,10 @@ async def read_ci(
 
 
 async def red_tag(app: GitHubApp, where: tuple[str, str], workflow: str, tag: str, commit: str) -> Read:
-    """What the check reads of the CI of the newest tag (``read_ci``)."""
     return await read_ci(app, where, workflow=workflow, tag=tag, commit=commit)
 
 
-# Following the tags a person pushed
-
-
 async def _follow(engine: AsyncEngine, app: GitHubApp, where: tuple[str, str], row) -> bool:
-    """Follow the newest tag of the repo under the prefix when its version is greater than every tag the cycle follows
-    and its base tag; whether it did."""
     owner, name = where
     prefix = releases.tag_prefix(row.tag_pattern)
     try:
@@ -135,15 +125,11 @@ async def _follow(engine: AsyncEngine, app: GitHubApp, where: tuple[str, str], r
     return added
 
 
-# Deciding
-
-
 def _moment(text: str | None) -> datetime | None:
     return instant(text) if text else None
 
 
 def _overdue(row, tag, read: Read, now: datetime) -> str | None:
-    """Why the CI of ``tag`` is overdue now, or None."""
     run = read.run
     if run is None:
         if now - tag.watched_since <= timedelta(minutes=release_ci.NO_RUN_MINUTES):
@@ -163,7 +149,6 @@ def _overdue(row, tag, read: Read, now: datetime) -> str | None:
 
 
 async def _locked(conn: AsyncConnection, cycle_id: int, tag_id: int):
-    """The cycle's row locked, and the tag's row once the cycle is open still; None otherwise."""
     if await cycles_repo.lock_state(conn, cycle_id) != "open":
         return None
     return await tags_repo.tag_row(conn, tag_id)
@@ -201,7 +186,6 @@ async def _published(conn: AsyncConnection, row, tag, read: Read) -> str:
 
 
 async def _blocked(conn: AsyncConnection, row, tag, read: Read) -> None:
-    """Keep why the CI of ``tag`` is unread; tell the owner the first time the installation grants no actions."""
     first = read.blocked and not (tag.problem or "").startswith(release_ci.ACTIONS_PERMISSION)
     await tags_repo.save_tag(conn, tag.id, problem=releases.clip_reason(read.problem or "unread"))
     if first:
@@ -218,8 +202,6 @@ async def _blocked(conn: AsyncConnection, row, tag, read: Read) -> None:
 
 
 async def _red(conn: AsyncConnection, row, tag) -> str:
-    """What a red ``tag`` of open cycle ``row`` (its failures kept) leads to: a stop for a test that failed at the tag
-    before too, else its fix run; waiting while another release run of the project is active."""
     prefix = releases.tag_prefix(row.tag_pattern)
     followed = await _tags(conn, row.id, prefix)
     before = [item for item in followed if (_version(item.tag, prefix) or ()) < (_version(tag.tag, prefix) or ())]
@@ -240,8 +222,6 @@ async def _red(conn: AsyncConnection, row, tag) -> str:
 
 
 async def _rerun(engine: AsyncEngine, app: GitHubApp, where: tuple[str, str], row, tag, read: Read) -> str | None:
-    """Run the failed jobs of ``tag``'s run again, for a failure of the infrastructure alone; None when GitHub
-    refused, and the failure goes on as any other."""
     try:
         await rerun_failed(app, *where, read.run.id)  # pyright: ignore[reportOptionalMemberAccess]
     except (GitHubRefused, GitHubUnavailable) as exc:
@@ -266,7 +246,6 @@ async def _rerun(engine: AsyncEngine, app: GitHubApp, where: tuple[str, str], ro
 
 
 async def _decide(conn: AsyncConnection, row, tag, read: Read, now: datetime) -> str:
-    """Under the cycle's lock: what ``read`` of open cycle ``row``'s newest ``tag`` leads to (see the module)."""
     if read.passed:
         return await _published(conn, row, tag, read)
     if read.problem:
@@ -300,8 +279,6 @@ async def _decide(conn: AsyncConnection, row, tag, read: Read, now: datetime) ->
 
 
 async def watch(engine: AsyncEngine, app: GitHubApp | None, row, *, now: datetime | None = None) -> str:
-    """One pass of the watch of open cycle ``row`` (see the module): published, stopped, fix, rerun, followed or
-    waiting."""
     where = github_repo(row.origin) if row.origin else None
     if app is None or where is None:
         return "waiting"
@@ -339,8 +316,6 @@ async def watch(engine: AsyncEngine, app: GitHubApp | None, row, *, now: datetim
 
 
 async def watch_releases(engine: AsyncEngine, app: GitHubApp | None, *, now: datetime | None = None) -> dict:
-    """One pass of the watch of every open cycle, one failing leaving the others their turn; how many ended each way
-    but waiting."""
     async with engine.connect() as conn:
         rows = await cycles_repo.open_cycles(conn)
     outcomes: Counter = Counter()

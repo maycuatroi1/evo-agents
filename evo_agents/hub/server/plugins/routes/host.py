@@ -38,12 +38,8 @@ from evo_agents.hub.server.plugins.service.host import (
 )
 from evo_agents.hub.server.security import same
 
-# The secret the host and the api share
-
 
 def host_caller(request: Request) -> None:
-    """Allow a request that carries the shared plugin-host secret as a Bearer token; 503 without a secret, 401 when
-    it does not match. Constant-time, before any work."""
     token = request.app.state.config.plugin_host_token
     if not token:
         raise HTTPException(503, "this hub runs no plugin host (EVO_HUB_PLUGIN_HOST_TOKEN is not set)")
@@ -54,9 +50,6 @@ def host_caller(request: Request) -> None:
 
 
 HostCaller = Annotated[None, Depends(host_caller)]
-
-
-# What the host pulls
 
 
 router = APIRouter(

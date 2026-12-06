@@ -18,7 +18,6 @@ class OpsHolding(BaseModel):
 
 
 def thread_path(chat_id: int | None, root_message_id: int | None) -> str | None:
-    """The web's path of a chat thread, as ``web/src/lib/work.ts`` threadHref writes it; None without one."""
     if chat_id is None or root_message_id is None:
         return None
     return f"/chats/{chat_id}?thread={root_message_id}"

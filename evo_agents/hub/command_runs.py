@@ -29,7 +29,6 @@ MAX_OUTPUT_LINES = 10_000  # lines of output the run's log takes; the rest is co
 
 
 def command_problem(command: object) -> str | None:
-    """Why ``command`` is not a command line a run can hold; None when it is one."""
     if not isinstance(command, str) or not command.strip():
         return "the command is empty"
     if "\x00" in command:
@@ -41,7 +40,6 @@ def command_problem(command: object) -> str | None:
 
 
 def timeout_problem(minutes: object) -> str | None:
-    """Why ``minutes`` is not a timeout of a command run; None when it is one."""
     if isinstance(minutes, bool) or not isinstance(minutes, int):
         return "the timeout is a whole number of minutes"
     if not MIN_TIMEOUT_MINUTES <= minutes <= MAX_TIMEOUT_MINUTES:
@@ -50,6 +48,5 @@ def timeout_problem(minutes: object) -> str | None:
 
 
 def title_of(job: str, command: str) -> str:
-    """The run's title: the cron job's name and the start of its command line."""
     line = " ".join(command.split())
     return f"cron {job}: {line[:80]}{'...' if len(line) > 80 else ''}"

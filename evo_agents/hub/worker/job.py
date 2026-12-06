@@ -41,8 +41,6 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class HubContext:
-    """What a job reaches the hub through."""
-
     config: HubConfig
     pool: AsyncConnectionPool
     blobs: BlobStore
@@ -83,25 +81,18 @@ def hub(context: JobContext) -> HubContext:
 
 
 def hub_engine(context: JobContext) -> AsyncEngine:
-    """The engine a job reaches the hub's database through."""
     engine = hub(context).engine
     assert engine is not None  # HubContext.__post_init__ makes one on its pool
     return engine
 
 
 class ShutdownRetry(BaseRetryStrategy):
-    """Try a job again, at once, when its worker's shutdown cancelled it and it was not tried again yet. procrastinate
-    asks the strategy of every job that raised; the hub's jobs are coroutines, which a shutdown cancels with
-    CancelledError, and the hub never asks procrastinate to abort a job, the other cause of that error."""
-
     def get_retry_decision(self, *, exception: BaseException, job: QueuedJob) -> RetryDecision | None:
         stopped = isinstance(exception, (asyncio.CancelledError, exceptions.JobAborted))
         return RetryDecision() if stopped and job.attempts == 0 else None
 
 
 class Job:
-    """One task of the hub's queue. A subclass names it and writes ``run``."""
-
     name: ClassVar[str]
     queue: ClassVar[str] = jobs.DEFAULT_QUEUE
     cron: ClassVar[str | None] = None  # a periodic job's schedule; None for a job only deferred
@@ -112,7 +103,6 @@ class Job:
         raise NotImplementedError
 
     def register(self, app: App) -> Task:
-        """Add the job to ``app`` as a task, and its schedule when it has one."""
         task = app.task(
             name=self.name,
             pass_context=True,

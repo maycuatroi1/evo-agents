@@ -63,7 +63,6 @@ from evo_agents.hub.server.security import Principal
 
 
 async def channel_cleared(conn: AsyncConnection, label, kind: str) -> bool:
-    """``channel_allows`` for ``label``, with the projects it names as the hub holds them now."""
     names = [
         item["projects"][0]
         for item in label or []
@@ -73,8 +72,6 @@ async def channel_cleared(conn: AsyncConnection, label, kind: str) -> bool:
 
 
 async def chat_projects(conn: AsyncConnection, chat_id: int, project_ids: Iterable[int]) -> list[LabelProject]:
-    """The projects ``project_ids`` as chat ``chat_id`` holds their parts now: at the level the chat set for each, if
-    any, with the people each was shared with there."""
     ids = sorted(set(project_ids))
     if not ids:
         return []
@@ -83,14 +80,11 @@ async def chat_projects(conn: AsyncConnection, chat_id: int, project_ids: Iterab
 
 
 async def agent_projects(conn: AsyncConnection, chat_id: int) -> tuple[LabelProject, ...]:
-    """The projects of the agents in chat ``chat_id`` now, at the level the chat set for each, if any, with the people
-    each was shared with there."""
     ids = await store.agent_project_ids(conn, chat_id)
     return tuple(sorted(await chat_projects(conn, chat_id, ids), key=lambda p: p.name))
 
 
 async def cleared_chats(conn: AsyncConnection, user_id: int) -> list[int]:
-    """The chats person ``user_id`` is in and clears the label of now, as ``chat_access`` lets them read, by id."""
     chat_ids = await store.member_chats(conn, user_id)
     if not chat_ids:
         return []
@@ -113,8 +107,6 @@ async def cleared_chats(conn: AsyncConnection, user_id: int) -> list[int]:
 
 
 async def uncleared(conn: AsyncConnection, user_ids: dict[int, str], projects: Iterable[LabelProject]) -> list[str]:
-    """Why each person of ``user_ids`` (id: login) who does not clear the label of ``projects`` does not, in login
-    order; empty when every one clears it."""
     chosen = {project.name: project for project in projects}
     grants = await store.grants_of(conn, user_ids, [p.id for p in chosen.values()])
     label = chat_label(chosen.values())
@@ -127,7 +119,6 @@ async def uncleared(conn: AsyncConnection, user_ids: dict[int, str], projects: I
 
 
 async def label_reader(conn: AsyncConnection, user_id: int, labels: Iterable[list]) -> LabelReader:
-    """A reader of the labels ``labels`` for person ``user_id``: the projects they name and the person's grants."""
     names = {
         item["projects"][0]
         for label in labels
@@ -140,8 +131,6 @@ async def label_reader(conn: AsyncConnection, user_id: int, labels: Iterable[lis
 
 
 async def chat_access(conn: AsyncConnection, user: Principal, chat_id: int, *, lock: bool = False) -> ChatAccess:
-    """``user``'s access to chat ``chat_id``: 404 unless they are in it, 403 when they no longer clear its label. With
-    ``lock`` the chat's row is locked, as a change of its members needs."""
     row = await store.membership(conn, chat_id, user.user_id, lock=lock)
     if row is None:
         raise HTTPException(404, NOT_A_MEMBER.format(id=chat_id))
@@ -173,14 +162,11 @@ async def chat_access(conn: AsyncConnection, user: Principal, chat_id: int, *, l
 
 
 async def check_access(engine: AsyncEngine, user: Principal, chat_id: int) -> None:
-    """The refusals of ``chat_access`` for ``user`` and chat ``chat_id``, in a transaction of their own: a stream checks
-    them before it starts, so a refusal is an ordinary error answer."""
     async with UnitOfWork(engine) as conn:
         await chat_access(conn, user, chat_id)
 
 
 async def label_admin(conn: AsyncConnection, chat: ChatAccess) -> bool:
-    """Whether the reader of ``chat`` is an admin of every project of its agents, as setting its level needs."""
     if not chat.projects:
         return False
     grants = await store.grants_of(conn, [chat.user_id], [p.id for p in chat.projects])

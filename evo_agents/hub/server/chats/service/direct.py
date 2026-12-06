@@ -32,8 +32,6 @@ from evo_agents.hub.server.security import Principal
 
 
 async def _make(conn: AsyncConnection, user: Principal, profile: Profile) -> int | None:
-    """Make the direct chat of ``user`` and agent ``profile``, with both in it, its events and its audit row; its id,
-    or None when another request made it first (its transaction committed, so ``store.found`` finds it)."""
     chat_id = await store.insert_direct(conn, user.user_id, profile)
     if chat_id is None:
         return None
@@ -53,8 +51,6 @@ async def _make(conn: AsyncConnection, user: Principal, profile: Profile) -> int
 
 
 async def direct_chat(conn: AsyncConnection, user: Principal, handle: str) -> tuple[int, bool]:
-    """(the id of ``user``'s direct chat with agent ``handle``, whether it was made now), in the caller's transaction;
-    the refusals of the module's docstring when there is none and it cannot be made."""
     profile = await by_handle(conn, handle)
     found = None if profile is None else await store.found(conn, user.user_id, profile.id)
     if found is not None:
@@ -70,17 +66,12 @@ async def direct_chat(conn: AsyncConnection, user: Principal, handle: str) -> tu
 
 
 async def open_direct(engine: AsyncEngine, user: Principal, handle: str) -> tuple[Chat, int, bool]:
-    """``user``'s direct chat with agent ``handle`` (``direct_chat``), in a transaction of its own: (the chat as
-    ``user`` reads it, its id, whether it was made now)."""
     async with UnitOfWork(engine) as conn:
         chat_id, made = await direct_chat(conn, user, handle)
         return await chat_view(conn, await chat_access(conn, user, chat_id)), chat_id, made
 
 
 async def direct_mention(conn: AsyncConnection, chat: ChatAccess, kept: list[dict]) -> list[dict]:
-    """The mention of the agent of ``chat``, a direct or a settle chat (``chats.ATTENDED``), ``via`` the chat's kind,
-    for a message whose mentions ``kept`` do not reach it; none when they do, so that a message makes one run of it at
-    most."""
     row = await store.direct_agent(conn, chat.chat_id)
     if any(mention["profile_id"] == row.id for mention in kept):
         return []

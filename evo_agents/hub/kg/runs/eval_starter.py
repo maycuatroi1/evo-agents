@@ -32,7 +32,6 @@ ANSWER_KEYS = ("files", "nodes")
 
 
 def set_digest(entries: list[dict]) -> str:
-    """A digest of what ``entries`` ask and answer, in their order."""
     data = [{key: entry.get(key) for key in QUESTION_KEYS + ANSWER_KEYS} for entry in entries]
     return hashlib.sha256(json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
 
@@ -42,15 +41,12 @@ def clean(entries: list[dict]) -> list[dict]:
 
 
 def questions_of(rows: StoreRows, ceiling: tuple[int, int] | None) -> list[dict]:
-    """The starter questions of the rows of a build (``evo_agents.kg.eval.commits.rows_questions``). Blocking."""
     from evo_agents.kg.eval.commits import rows_questions
 
     return rows_questions(rows, ceiling=ceiling).questions
 
 
 async def start(conn: AsyncConnection, project_id: int, project: str, questions: list[dict]) -> int | None:
-    """Put ``questions`` as version 1 of the project's set when it has none; its question count, or None when the
-    project has a set already or there is no question."""
     sets = tables.kg_eval_sets
     if not questions:
         return None
@@ -73,7 +69,6 @@ async def start(conn: AsyncConnection, project_id: int, project: str, questions:
 
 
 async def ceiling_of(conn: AsyncConnection, project_id: int, project: str) -> tuple[int, int] | None:
-    """The (level, location) of the project's default label, the most a reader of its set may see by default."""
     p = tables.projects
     row = (await conn.execute(select(p.c.levels, p.c.locations, p.c.default_label).where(p.c.id == project_id))).first()
     if row is None:

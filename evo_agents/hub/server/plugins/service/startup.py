@@ -34,9 +34,6 @@ from evo_agents.plugins.manifest import Manifest, is_per_project
 log = logging.getLogger(__name__)
 
 
-# At every start
-
-
 async def turn_off(conn: AsyncConnection, row, reason: str, admin_ids: list[int], hub_version: str) -> None:
     await repository.set_disabled(conn, row.id, reason)
     await token_rows.revoke_tokens(conn, row.id)
@@ -61,8 +58,6 @@ async def turn_off(conn: AsyncConnection, row, reason: str, admin_ids: list[int]
 
 
 def _image_version(manifest: Manifest, value: str) -> dict:
-    """The version row of core plugin ``manifest`` of the image, from entry point ``value``: its manifest hashed as
-    canonical JSON stands for the bundle it does not have."""
     canonical = json.dumps(manifest.data, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
     return {
         "version": manifest.version,
@@ -80,8 +75,6 @@ def _image_version(manifest: Manifest, value: str) -> dict:
 
 
 async def _record_image_plugin(conn: AsyncConnection, plugin) -> bool:
-    """Record core plugin ``plugin`` (a ``CorePlugin``) as installed at its version; False, logged, when the store
-    holds a plugin of that name that is not the image's, or the hub's schema lacks a table it owns."""
     manifest = plugin.manifest
     missing = await repository.missing_tables(conn, manifest.tables())
     if missing:
@@ -109,11 +102,6 @@ async def _record_image_plugin(conn: AsyncConnection, plugin) -> bool:
 
 
 async def register_core_plugins(engine: AsyncEngine, found) -> list[str]:
-    """Record in the store each core plugin of the image (``found``, of ``evo_agents.plugins.core``), installed at its
-    version. One that projects enable (``Manifest.per_project``) they then enable, grant what it asks for and configure
-    as any other; one that runs hub-wide (Telegram) is listed in the store only, and no project enables it. A plugin of
-    the image that left it is no longer installed; its rows, its projects' grants and configs, and the data in its
-    tables stay. The names recorded."""
     recorded, kept = [], set()
     async with engine.begin() as conn:
         for plugin in found:
@@ -132,8 +120,6 @@ async def register_core_plugins(engine: AsyncEngine, found) -> list[str]:
 
 
 async def disable_incompatible(engine: AsyncEngine, admins: frozenset[str], hub_version: str) -> list[str]:
-    """Turn off every installed plugin whose version does not run on ``hub_version``, telling the hub admins; the
-    names turned off."""
     turned_off = []
     async with engine.begin() as conn:
         rows = await repository.installed_rows(conn)

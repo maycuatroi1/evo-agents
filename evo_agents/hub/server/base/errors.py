@@ -14,8 +14,6 @@ from fastapi import HTTPException
 
 
 class DomainError(HTTPException):
-    """A refusal of a domain, with the status it answers with."""
-
     status: ClassVar[int] = 400
 
     def __init__(self, message: str):
@@ -43,6 +41,5 @@ class Unprocessable(DomainError):
 
 
 def refuse(wrong: list[str]) -> None:
-    """422 naming each thing ``wrong`` with a write, when there is any."""
     if wrong:
         raise Unprocessable(f"{'; '.join(wrong)}; nothing changed")

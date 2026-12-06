@@ -40,7 +40,6 @@ async def _run(conn: AsyncConnection, run_id: int):
 
 
 async def asked_of(conn: AsyncConnection, run_id: int) -> int:
-    """The person a decision of run ``run_id`` is asked of now (see the module)."""
     row = await _run(conn, run_id)
     if row.principal_id is None:
         return row.dispatched_by
@@ -53,15 +52,12 @@ async def asked_of(conn: AsyncConnection, run_id: int) -> int:
 
 
 async def told_to(conn: AsyncConnection, principal_id: int) -> list[int]:
-    """Who a notice of a class in notify goes to: the principal, and the person an intern reports to."""
     at = await run_autonomy.context(conn)
     mentor = org.mentor(at.chart, principal_id, at.day)
     return [principal_id] if mentor is None else [principal_id, mentor]
 
 
 async def escalated_to(conn: AsyncConnection, decision_id: int) -> list[int]:
-    """The leads who may answer decision ``decision_id`` beside the person it is asked of: those of the unit of an
-    intern principal, once it has been open ESCALATE_AFTER; none otherwise."""
     d, r = tables.decisions, tables.runs
     query = (
         select(r.c.principal_id, (d.c.asked_at < func.now() - ESCALATE_AFTER).label("late"))
@@ -83,7 +79,6 @@ async def _login(conn: AsyncConnection, user_id: int) -> str:
 
 
 async def card(conn: AsyncConnection, run_id: int) -> autonomy_card.Card | None:
-    """The autonomy card of run ``run_id`` from its snapshot now; None for a run without one."""
     row = await _run(conn, run_id)
     if row.autonomy is None or row.principal_id is None:
         return None
@@ -100,8 +95,6 @@ async def card(conn: AsyncConnection, run_id: int) -> autonomy_card.Card | None:
 
 
 async def escalate(engine: AsyncEngine) -> int:
-    """Tell the leads of an intern's unit of each decision of the intern's runs open ESCALATE_AFTER, once each (a
-    notification of the decision to them is the mark); how many were told."""
     # notifications reaches the run service, which builds a claim's card from this module
     from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 

@@ -26,8 +26,6 @@ EVAL_SET_PUT = ("set", "version", "digest", "questions", "holdout", "created")
 
 
 class KgEvalSet(KgResource):
-    """The retrieval question set of a project: GET and PUT /v1/kg/{p}/eval-set."""
-
     collection = "eval-set"
 
     def put(self, name: str, questions: list[dict]) -> dict:
@@ -38,7 +36,6 @@ class KgEvalSet(KgResource):
 
 
 def read_set_file(path: str) -> tuple[str | None, list[dict]]:
-    """(the header's set name, the question objects) of a set file; ValueError names a line that is no object."""
     from evo_agents.kg.eval.core import is_header
 
     try:
@@ -61,7 +58,6 @@ def read_set_file(path: str) -> tuple[str | None, list[dict]]:
 
 
 def set_lines(view: dict) -> list[str]:
-    """The set file of a GET answer: its header, then a question a line (without the split the hub adds)."""
     header = {"set": view["set"], "version": view["version"]}
     questions = [{k: v for k, v in q.items() if k != "split"} for q in view["questions"]]
     return [json.dumps(entry, ensure_ascii=False) for entry in [header, *questions]]
@@ -76,7 +72,6 @@ def pushed_line(project: str, found: dict) -> str:
 
 
 def pulled_view(found: dict, output: str | None) -> View:
-    """The set file of a pull on stdout, or written to ``output`` with a line on stderr that says so."""
     text = "".join(line + "\n" for line in set_lines(found))
     if not output:
         return Verbatim(text)

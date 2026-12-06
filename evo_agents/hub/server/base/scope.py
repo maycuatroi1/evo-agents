@@ -32,8 +32,6 @@ APPROVER = {"writer": "a writer", "admin": "an admin"}  # who approves what @bui
 
 @dataclass(frozen=True)
 class Noun:
-    """How a refusal names what the routes guard: ``one`` (a goal) and ``all`` (the goals)."""
-
     one: str
     all: str
 
@@ -51,7 +49,6 @@ class Scope:
 
     @property
     def jobs(self):
-        """The app's queue of jobs (procrastinate)."""
         return self.request.app.state.jobs
 
 
@@ -60,7 +57,6 @@ class ProjectScope:
         self.role, self.noun = role, noun
 
     def refusal(self, user: Principal, access: ProjectAccess) -> str | None:
-        """Why ``user`` may not do what the role guards in the project; None when they may."""
         if self.role == "reader":
             return (
                 None
@@ -76,8 +72,6 @@ class ProjectScope:
         return f"writing {self.noun.one} of project {access.name} needs the {self.role} role on it; {user.login} holds {held}"
 
     async def check(self, conn: AsyncConnection, user: Principal, project: str) -> ProjectAccess:
-        """``user``'s access to the project, once they hold the role: 404 without a grant (``project_access``), 403
-        without the role."""
         access = await project_access(conn, user, project)
         refused = self.refusal(user, access)
         if refused is not None:

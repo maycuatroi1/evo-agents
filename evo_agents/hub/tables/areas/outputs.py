@@ -37,7 +37,6 @@ from evo_agents.hub.tables.columns import fkey, id_column, stamp
 
 
 def output_tables(metadata: MetaData, projects: Table) -> tuple[Table, Table]:
-    """(run_outputs, run_output_links), added to ``metadata``; the switch of a project added to ``projects``."""
     projects.append_column(Column("output_tool_images", Boolean, nullable=False, server_default=true()))
     outputs = Table(
         "run_outputs",
@@ -85,7 +84,6 @@ def output_tables(metadata: MetaData, projects: Table) -> tuple[Table, Table]:
 
 
 def mute_table(metadata: MetaData) -> Table:
-    """notification_mutes, added to ``metadata``: the notices each member turned off."""
     return Table(
         "notification_mutes",
         metadata,

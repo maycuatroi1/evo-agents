@@ -76,7 +76,6 @@ def _where(item: dict) -> str:
 
 
 def inbox_lines(hubs: list[inbox.HubInbox]) -> list[str]:
-    """What the terminal prints of the list."""
     lines: list[str] = []
     for hub in hubs:
         if hub.error:
@@ -100,7 +99,6 @@ def inbox_lines(hubs: list[inbox.HubInbox]) -> list[str]:
 
 
 def inbox_json(hubs: list[inbox.HubInbox]) -> dict:
-    """What ``--json`` prints of the list (INBOX_KEYS)."""
     return {"hubs": [hub.to_json() for hub in hubs]}
 
 
@@ -143,7 +141,6 @@ def _run_lines(run: dict) -> list[str]:
 
 
 def show_lines(found: dict) -> list[str]:
-    """What the terminal prints of one item."""
     lines = [f"{found['hub']}, project {found['project']}"]
     if found["decision"]:
         lines += _decision_lines(found["decision"])
@@ -162,16 +159,12 @@ def show_lines(found: dict) -> list[str]:
 
 
 class InboxContext(Context):
-    """What ``hub inbox`` works with: the hubs this machine is signed in to (``--hub`` keeps some), and for ``--show``
-    the project to look in first."""
-
     @cached_property
     def logins(self) -> list[inbox.Login]:
         return inbox.logins(self.args.hub)
 
     @cached_property
     def first_project(self) -> str | None:
-        """``--project``, or the harness's; None outside a harness: every project in turn."""
         try:
             return project_of(self.args)
         except HubError:

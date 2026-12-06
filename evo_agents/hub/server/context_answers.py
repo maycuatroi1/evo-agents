@@ -135,9 +135,6 @@ _FEEDBACK = (
 
 @dataclass(frozen=True)
 class Answer:
-    """One answer that matches a run: its source and id, the key and weight of the match, when it was made, and the line
-    it takes in the block."""
-
     source: str
     source_id: int
     scope_key: str
@@ -154,9 +151,6 @@ def _flat(text: str | None, chars: int) -> str:
 
 
 def match(found: set[str], repos: set[str], text: str) -> tuple[int, str] | None:
-    """The strongest way the cited ``REPO:PATH`` items ``found`` match a run that works in ``repos`` and whose prompt
-    is ``text``: its weight and scope key; None when none does. An item of a repo the run does not work in (it is not in
-    ``repos`` and the prompt does not name it) never matches."""
     best: tuple[int, str] | None = None
     for item in sorted(found):
         repo, _, path = item.partition(":")
@@ -177,8 +171,6 @@ def match(found: set[str], repos: set[str], text: str) -> tuple[int, str] | None
 
 
 def on_plan(plan_id: str | None, step_key: str | None, run) -> tuple[int, str] | None:
-    """How a decision asked on plan ``plan_id``, step ``step_key``, matches ``run``: its weight and scope key, by the
-    run's step or else its plan; None when the decision is of no plan or of another than the run's."""
     if not plan_id or plan_id != run.plan_id:
         return None
     if step_key and step_key == run.step_key:
@@ -207,7 +199,6 @@ def _decision_line(row) -> str:
 
 
 async def enabled(conn: AsyncConnection, project_id: int) -> bool:
-    """Whether the policy of project ``project_id`` sets ``context.answers`` now."""
     return (await effective_policy(conn, project_id))["context"]["answers"] is True
 
 
@@ -244,8 +235,6 @@ async def _memories(conn, run, access, repos: set[str], text: str) -> list[Answe
 
 
 async def block(conn: AsyncConnection, run_id: int, prompt: str) -> tuple[str, list[Answer]]:
-    """The block of confirmed answers for run ``run_id`` whose prompt is ``prompt``, and the answers in it; empty when
-    the key is off, the run's owner has no access, or no answer matches."""
     run = (await conn.execute(_RUN, {"run_id": run_id})).one_or_none()
     if run is None or not await enabled(conn, run.project_id):
         return "", []
@@ -287,8 +276,6 @@ async def block(conn: AsyncConnection, run_id: int, prompt: str) -> tuple[str, l
 
 
 async def with_answers(conn: AsyncConnection, run_id: int, prompt: str) -> str:
-    """``prompt``, the prompt of run ``run_id``, with the block of confirmed answers at its end when the policy sets
-    ``context.answers`` and some answer matches (recorded in ``context_answer_loads``); ``prompt`` as it is otherwise."""
     text, taken = await block(conn, run_id, prompt)
     if not taken:
         return prompt
@@ -310,9 +297,6 @@ async def with_answers(conn: AsyncConnection, run_id: int, prompt: str) -> str:
 
 @dataclass(frozen=True)
 class LoadCount:
-    """The answers loaded in one ``bucket`` (a day or a week, UTC) from ``start``: how many runs loaded some and how
-    many answers they loaded."""
-
     start: datetime
     runs: int
     answers: int
@@ -321,8 +305,6 @@ class LoadCount:
 async def load_counts(
     conn: AsyncConnection, project_id: int, since: datetime, until: datetime, bucket: str = "day"
 ) -> list[LoadCount]:
-    """The loads of project ``project_id`` from ``since`` up to ``until``, by ``bucket`` ("day" or "week", UTC),
-    oldest first; a bucket with no load is not listed."""
     if bucket not in BUCKETS:
         raise ValueError(f"bucket is one of {', '.join(BUCKETS)}, not {bucket!r}")
     c = tables.context_answer_loads
@@ -338,9 +320,6 @@ async def load_counts(
 
 @dataclass(frozen=True)
 class WeekCount:
-    """One week (UTC, from ``start``) of the runs queued in it: how many ran in all, how many loaded at least one
-    answer, and how many answers they loaded."""
-
     start: datetime
     runs: int
     runs_with_loads: int
@@ -348,9 +327,6 @@ class WeekCount:
 
 
 async def week_counts(conn: AsyncConnection, project_id: int, since: datetime, until: datetime) -> list[WeekCount]:
-    """The runs of project ``project_id`` queued from ``since`` up to ``until``, by week (UTC), oldest first, with the
-    answers those runs loaded; a week with no run is not listed. The loads count in the week their run was queued, so
-    ``runs_with_loads`` never passes ``runs``."""
     r, c = tables.runs, tables.context_answer_loads
     week = func.date_trunc("week", func.timezone("UTC", r.c.queued_at)).label("start")  # a naive UTC time
     found = {

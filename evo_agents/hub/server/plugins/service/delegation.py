@@ -47,22 +47,18 @@ from evo_agents.hub.server.security import WEB, Principal, hash_token, holds
 
 
 def _lower(ladder, held, cap):
-    """The lower of ``held`` and ``cap`` on ``ladder``; None when either is not on it."""
     if held not in ladder or cap not in ladder:
         return None
     return held if ladder.index(held) <= ladder.index(cap) else cap
 
 
 def through(user: Principal, sink: str | None) -> str | None:
-    """The sink a principal reads through: the one named; none for a web session (the member reads by their grant), else
-    Claude Code's."""
     if sink is not None:
         return sink
     return None if user.kind == WEB else AGENT_SINK
 
 
 async def people_of(conn: AsyncConnection, user_id: int, run_id: int | None, run_kind: str | None) -> frozenset[int]:
-    """Who a read must be cleared for: both people of a chat run, else the person."""
     if run_id is not None and run_kind == CHAT_RUN:
         return frozenset(await run_clearers(conn, run_id) or [user_id])
     return frozenset({user_id})
@@ -71,7 +67,6 @@ async def people_of(conn: AsyncConnection, user_id: int, run_id: int | None, run
 async def mint(
     conn: AsyncConnection, plugin_id: int, access: ProjectAccess, user: Principal, sink: str | None, ttl: float
 ) -> str:
-    """A delegation for one call of plugin ``plugin_id`` on behalf of ``user`` in the project of ``access``."""
     token = PREFIX + secrets.token_urlsafe(32)
     scope = user.scope
     values = {
@@ -103,8 +98,6 @@ async def _enabled(conn: AsyncConnection, plugin_id: int, project: str):
 
 
 async def on_behalf(conn: AsyncConnection, request: Request, plugin_id: int, project: str) -> Resolved:
-    """What a call to the records API from plugin ``plugin_id`` reaches in ``project``: on behalf of the caller its
-    ``X-Evo-On-Behalf-Of`` delegation names, else, with no header, the levels up to ``records_level``."""
     row = await _enabled(conn, plugin_id, project)
     given = request.headers.get(HEADER)
     if given is not None:

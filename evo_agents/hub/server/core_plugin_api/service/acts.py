@@ -68,7 +68,6 @@ log = logging.getLogger(__name__)
 
 
 def _via(member: Member, via: str | None) -> str:
-    """What the audit row of an answer names: the channel's kind, or another kind of channel of the same plugin."""
     if via is None:
         return member.kind
     if via not in plugin_kinds(member.plugin):
@@ -95,9 +94,6 @@ async def chat_grants(conn: AsyncConnection, plugin: str, chat: ChatAccess, perm
         raise Refused(403, NO_PROJECT.format(chat=chat.chat_id, plugin=plugin, permission=permission))
     for project in chat.projects:
         await granting(conn, plugin, project.name, permission)
-
-
-# Decisions and proposals
 
 
 async def answer_decision(
@@ -173,9 +169,6 @@ async def answer_proposal(
         body = ProposalAnswerIn(action=action, defer_days=defer_days, note=note)
         proposal = await answer_proposal_as(conn, user, project, proposal_id, body, via=said)
     return ProposalAnswer(proposal.id, action, proposal.state)
-
-
-# Chats
 
 
 async def open_direct_chat(conn: AsyncConnection, member: Member, handle: str) -> DirectChat:

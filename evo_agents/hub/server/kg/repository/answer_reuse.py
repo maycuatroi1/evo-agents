@@ -15,7 +15,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def projects(conn: AsyncConnection) -> Sequence[Any]:
-    """(id, name) of every project."""
     return (await conn.execute(select(tables.projects.c.id, tables.projects.c.name))).all()
 
 
@@ -27,7 +26,6 @@ async def first_admin(conn: AsyncConnection, project_id: int) -> int | None:
 
 
 async def ingest_keys(conn: AsyncConnection, project_id: int) -> Sequence[Any]:
-    """(id, max_level, revoked_at) of the project's ingest keys named INGEST_KEY."""
     k = tables.signal_ingest_keys
     return (
         await conn.execute(
@@ -37,7 +35,6 @@ async def ingest_keys(conn: AsyncConnection, project_id: int) -> Sequence[Any]:
 
 
 async def add_ingest_key(conn: AsyncConnection, project_id: int, max_level: str | None, owner: int):
-    """A new ingest key INGEST_KEY of the project, owned by ``owner``: its (id, max_level)."""
     k = tables.signal_ingest_keys
     return (
         await conn.execute(

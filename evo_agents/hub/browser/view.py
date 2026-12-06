@@ -70,12 +70,10 @@ def frame(kind: int, payload: bytes = b"") -> bytes:
 
 
 def message(kind: int, body: dict) -> bytes:
-    """A frame whose payload is ``body`` as compact JSON."""
     return frame(kind, json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode())
 
 
 def parse(data: bytes) -> tuple[int, bytes]:
-    """(type, payload) of a frame as it arrived."""
     if not data:
         raise FrameError("an empty frame has no type")
     if len(data) > MAX_FRAME_BYTES:
@@ -86,7 +84,6 @@ def parse(data: bytes) -> tuple[int, bytes]:
 
 
 def body_of(payload: bytes) -> dict:
-    """The JSON object of a payload."""
     try:
         body = json.loads(payload)
     except ValueError:
@@ -102,7 +99,6 @@ def screen(header: dict, jpeg: bytes) -> bytes:
 
 
 def parse_screen(payload: bytes) -> tuple[dict, bytes]:
-    """(header, JPEG) of a SCREEN frame's payload."""
     if len(payload) < _LENGTH.size:
         raise FrameError("a screen frame starts with the length of its header")
     (length,) = _LENGTH.unpack_from(payload)
@@ -113,12 +109,8 @@ def parse_screen(payload: bytes) -> tuple[dict, bytes]:
 
 
 def mode_of(body: dict) -> str | None:
-    """The mode a STATE frame's body says, None when it says none this format knows."""
     mode = body.get("mode")
     return mode if mode in MODES else None
-
-
-# The events of INPUT
 
 
 def _number(event: dict, name: str, *, limit: float = MAX_COORDINATE, default: float | None = None) -> float:
@@ -187,16 +179,6 @@ def _key(event: dict) -> dict:
 
 
 def parse_event(payload: bytes) -> dict:
-    """The event of an INPUT frame, with only the fields its type has, each checked:
-
-    - ``{"type": "mouse", "action": "down"|"up"|"move", "x", "y", "button", "buttons", "clicks", "modifiers"}``
-    - ``{"type": "wheel", "x", "y", "dx", "dy", "modifiers"}``
-    - ``{"type": "key", "action": "down"|"up", "key", "code", "keyCode", "text", "modifiers"}``, a key pressed or
-      let go; ``text`` is what it types, empty for a key that types nothing
-    - ``{"type": "text", "text"}``, text an input method composed, and ``{"type": "paste", "text"}``, text pasted:
-      both typed as they are, never as keys
-    - ``{"type": "back"}``, ``{"type": "forward"}``, ``{"type": "reload"}`` on the tab watched
-    - ``{"type": "tab", "id"}``, watch another tab, and ``{"type": "open", "url"}``, open a URL in the tab watched"""
     event = body_of(payload)
     kind = event.get("type")
     if kind not in EVENTS:

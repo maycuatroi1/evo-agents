@@ -82,14 +82,11 @@ READS_CHATS = PERMISSION["chat.message"]  # chats:read: a plugin granted it read
 
 
 class SourceFailure(Exception):
-    """A plugin's source that failed or answered what version 1 does not allow; the message names no content."""
+    pass
 
 
 @dataclass(frozen=True)
 class PluginSource:
-    """What a plugin's source gave a build: its id, the plugin, its items with their kg/1 labels, its identifiers, how
-    many items were left out for want of a label of the project alone, and its cursor."""
-
     id: str
     plugin: str
     items: tuple[dict, ...]
@@ -99,7 +96,6 @@ class PluginSource:
 
 
 def source_id(plugin: str) -> str:
-    """The id of plugin ``plugin``'s source in a project's knowledge config: ``plugin.<id>``."""
     return f"{SOURCE_PREFIX}{plugin}"
 
 
@@ -109,10 +105,6 @@ def _ladder(knowledge: dict) -> tuple[list[str], list[str]]:
 
 
 def kg_label(label, project: str, levels: list[str], locations: list[str]) -> dict | None:
-    """The kg/1 label of a row labelled ``label`` (by names, as the hub stores labels): a level or location the ladder
-    lacks reads as its highest, no location as unrestricted, integrity U unless T, and its ``audience`` as given, which
-    the build reads as the highest audience, seen by no reader, when it is not a sorted list of principals. None when
-    it cannot be read, or names a project besides ``project``: such a row stays out of the graph."""
     if not isinstance(label, dict):
         return None
     projects = label.get("projects", [project])
@@ -128,8 +120,6 @@ def kg_label(label, project: str, levels: list[str], locations: list[str]) -> di
 
 
 def _item(source: str, raw, ladder: tuple[str, ...], project: str) -> dict | None:
-    """The finished kg/1 item of one item of a source's answer; None when its label keeps it out; SourceFailure when it
-    is not an item of the source."""
     if not isinstance(raw, dict) or not isinstance(raw.get("id"), str) or not raw["id"].startswith(f"{source}:"):
         raise SourceFailure(f"source {source} answered an item that is not one of its own")
     if not ITEM_KEYS.issuperset(raw):
@@ -145,9 +135,6 @@ def _item(source: str, raw, ladder: tuple[str, ...], project: str) -> dict | Non
 
 
 def _identifiers(source: str, raw) -> tuple[dict, ...]:
-    """The identifiers of a source's answer, checked: a kind as an ontology names one, a pattern that compiles and
-    never matches nothing, and optionally ``aliases``, the codes the pattern finds that stand for another code
-    ({alias: code}, at most MAX_ALIASES): the link stage links a mention of an alias to the node of its code."""
     if raw is None:
         return ()
     if not isinstance(raw, list) or len(raw) > MAX_IDENTIFIERS:
@@ -182,7 +169,6 @@ def _identifiers(source: str, raw) -> tuple[dict, ...]:
 
 
 def _cursor(source: str, raw) -> dict | None:
-    """The cursor of a source's answer, checked: the id of an item of the source and a time."""
     if raw is None:
         return None
     item = raw.get("item") if isinstance(raw, dict) else None
@@ -194,7 +180,6 @@ def _cursor(source: str, raw) -> dict | None:
 
 
 def checked(source: str, plugin: str, answer, knowledge: dict, project: str) -> PluginSource:
-    """The answer of plugin ``plugin``'s source, as a build uses it; SourceFailure when version 1 does not allow it."""
     if not isinstance(answer, dict) or not isinstance(answer.get("items"), list):
         raise SourceFailure(f"source {source} did not answer {{items, identifiers}}")
     ladder = tuple(_ladder(knowledge))
@@ -229,11 +214,6 @@ async def _read(engine: AsyncEngine, config, row, item: dict, project_id: int, p
 
 
 class HubSource(ABC):
-    """A source of the hub's own, read from its database as a plugin's source is read (``checked``): ``source`` is its
-    id in the knowledge config, ``read`` its answer on the build's connection, which gives no item for a project that
-    has nothing of it. Not a ``Connector`` of the core (``evo_agents.kg.connectors.base``): a connector runs on a
-    machine and writes a run log, a hub source answers once, at build time, as a plugin's does."""
-
     source: ClassVar[str]
 
     @abstractmethod
@@ -242,7 +222,6 @@ class HubSource(ABC):
     async def sources(
         self, conn: AsyncConnection, project_id: int, project: str, base_url: str | None, knowledge: dict
     ) -> list[PluginSource]:
-        """What the source gives a build: none for a project without anything of it."""
         answer = await self.read(conn, project_id, project, base_url)
         if not answer["items"]:
             return []
@@ -250,8 +229,6 @@ class HubSource(ABC):
 
 
 class ProblemsSource(HubSource):
-    """The project's problems (``evo_agents.hub.kg.sources.problems``)."""
-
     source = kg_problems.SOURCE
 
     async def read(self, conn: AsyncConnection, project_id: int, project: str, base_url: str | None) -> dict:
@@ -259,8 +236,6 @@ class ProblemsSource(HubSource):
 
 
 class OpportunitiesSource(HubSource):
-    """The project's opportunities (``evo_agents.hub.kg.sources.opportunities``)."""
-
     source = kg_opportunities.SOURCE
 
     async def read(self, conn: AsyncConnection, project_id: int, project: str, base_url: str | None) -> dict:
@@ -268,8 +243,6 @@ class OpportunitiesSource(HubSource):
 
 
 class DecisionsSource(HubSource):
-    """The decisions writers took on the project's graph (``evo_agents.hub.kg.sources.decisions``)."""
-
     source = kg_decisions.SOURCE
 
     async def read(self, conn: AsyncConnection, project_id: int, project: str, base_url: str | None) -> dict:
@@ -282,9 +255,6 @@ HUB_SOURCES: tuple[HubSource, ...] = (ProblemsSource(), OpportunitiesSource(), D
 async def read_sources(
     conn: AsyncConnection, engine: AsyncEngine, config, project_id: int, project: str, knowledge: dict
 ) -> list:
-    """What the source of each core plugin the project enables gives a build of its graph, by plugin name, then the
-    hub's own sources (HUB_SOURCES, in their order) read on ``conn``; raises SourceFailure. A plugin's source reads
-    the hub through ``engine``, in its CoreContext."""
     found = []
     for row in await enabled_plugins(conn, project_id):
         contributed = (row.manifest.get("contributes") or {}).get(POINT) or []
@@ -298,8 +268,6 @@ async def read_sources(
 
 
 async def reads_chats(conn: AsyncConnection, project_id: int) -> bool:
-    """Whether the graph of project ``project_id`` holds its group chats: the project enables a core plugin with a
-    source that it grants ``chats:read``."""
     for row in await enabled_plugins(conn, project_id):
         contributed = (row.manifest.get("contributes") or {}).get(POINT)
         if row.tier == "core" and contributed and READS_CHATS in effective_grant(row):
@@ -308,9 +276,6 @@ async def reads_chats(conn: AsyncConnection, project_id: int) -> bool:
 
 
 def knowledge_with(knowledge: dict, sources: list[PluginSource]) -> dict:
-    """The knowledge config a build reads: ``knowledge`` with each plugin's source (connector ``plugin``, the lowest
-    label of the ladder, so each item's own label decides) in place of any it declares under that id, and the plugins'
-    identifiers before its own. ``knowledge`` itself when no plugin gives a source."""
     if not sources:
         return knowledge
     levels, locations = _ladder(knowledge)
@@ -344,8 +309,6 @@ def _connector(source: str) -> str:
 
 
 def keep_sources(project: Project, sources: list[PluginSource]) -> None:
-    """Make each source's items and cursor in ``project``'s corpus those it gave, and remove the items of a plugin
-    or upload source no longer given (``evo_agents.kg.replace``). Blocking."""
     corpus = project.corpus()
     try:
         for source in sources:

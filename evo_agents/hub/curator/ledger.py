@@ -117,11 +117,7 @@ def _number(value) -> float:
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0.0
 
 
-# Metrics
-
-
 def metric_words(key: str) -> str:
-    """What metric ``key`` counts, in words for the owner."""
     if key in METRIC_WORDS:
         return METRIC_WORDS[key]
     prefix, _, name = key.partition(":")
@@ -130,7 +126,6 @@ def metric_words(key: str) -> str:
 
 
 def activity(figures: Mapping) -> int:
-    """The sessions and the runs that ran (done, failed or lost) the figures count: what a metric is a share of."""
     sessions = figures.get("sessions") if isinstance(figures.get("sessions"), Mapping) else {}
     ran = figures.get("runs") if isinstance(figures.get("runs"), Mapping) else {}
     return _int(sessions.get("digests")) + sum(_int(ran.get(state)) for state in ("done", "failed", "lost"))
@@ -141,7 +136,6 @@ def _entries(figures: Mapping, key: str, field: str, name: str) -> list[dict]:
 
 
 def read_metric(figures: Mapping, key: str) -> float:
-    """The value of metric ``key`` in ``figures`` (the keys of ``review.FIGURE_KEYS``); 0 for what they do not hold."""
     if not isinstance(figures, Mapping):
         return 0.0
     ran = figures.get("runs") if isinstance(figures.get("runs"), Mapping) else {}
@@ -187,8 +181,6 @@ def _run_ids(texts: Iterable[str]) -> set[int]:
 
 
 def _cited(texts: set[str], listed) -> bool:
-    """Whether the evidence ``listed`` (a figure entry's) is among ``texts``: the same text, or a session whose line
-    of its transcript ``texts`` names (``transcript:ID:...`` cites ``session:ID`` and its entries)."""
     found = {str(text) for text in _list(listed) if text is not None}
     if texts & found:
         return True
@@ -197,8 +189,6 @@ def _cited(texts: set[str], listed) -> bool:
 
 
 def evidence_metrics(figures: Mapping, texts: Iterable[str]) -> list[str]:
-    """The metric keys of the entries of ``figures`` that the evidence ``texts`` (as ``review.evidence_text`` writes
-    them) point at, in the figures' order; a line of a transcript points at what its session's evidence does."""
     texts = set(texts)
     run_ids = _run_ids(texts)
     keys: list[str] = []
@@ -223,9 +213,6 @@ def evidence_metrics(figures: Mapping, texts: Iterable[str]) -> list[str]:
 
 
 def trigger_of(figures: Mapping | None, lens: str, texts: Iterable[str], *, night: str | None = None) -> dict:
-    """The figures that set off a proposal of ``lens`` whose evidence (its own and its findings') is ``texts``, read
-    from the night's ``figures``: {night, since, until, activity, metrics: [{key, what, value}]}. No metric when the
-    night has no figures."""
     figures = figures if isinstance(figures, Mapping) else {}
     keys = list(LENS_METRICS.get(lens, ())) if figures else []
     if figures:
@@ -240,21 +227,15 @@ def trigger_of(figures: Mapping | None, lens: str, texts: Iterable[str], *, nigh
     }
 
 
-# The outcome
-
-
 def _rate(value: float, spread: int) -> float:
     return value / spread if spread > 0 else 0.0
 
 
 def rate_of(key: str, value: float, spread: int) -> float:
-    """Metric ``key``'s ``value`` per unit of activity, or as it is for a metric of LEVEL_METRICS."""
     return value if key in LEVEL_METRICS else _rate(value, spread)
 
 
 def compare(key: str, before: float, before_activity: int, after: float, after_activity: int) -> str:
-    """``worse``, ``better`` or ``same``: how metric ``key`` moved, per unit of activity (see the module's
-    docstring)."""
     rate_before, rate_after = rate_of(key, before, before_activity), rate_of(key, after, after_activity)
     least = MIN_WORSE_USD if key in USD_METRICS else MIN_WORSE
     if after >= least and rate_after > rate_before * WORSE_FACTOR:
@@ -265,9 +246,6 @@ def compare(key: str, before: float, before_activity: int, after: float, after_a
 
 
 def outcome_of(trigger: Mapping | None, after: Mapping, *, since: str | None = None, until: str | None = None) -> dict:
-    """The outcome of a merged change whose proposal was set off by ``trigger`` (``trigger_of``), from the figures
-    ``after`` counted over the span after its merge: {result, reason, since, until, activity_before, activity_after,
-    metrics: [{key, what, before, after, before_rate, after_rate, change}]}."""
     trigger = trigger if isinstance(trigger, Mapping) else {}
     before_activity, after_activity = _int(trigger.get("activity")), activity(after)
     metrics = []
@@ -314,11 +292,6 @@ def outcome_of(trigger: Mapping | None, after: Mapping, *, since: str | None = N
 
 
 def worse_evidence(after: Mapping, outcome: Mapping) -> list[str]:
-    """Evidence, as ``review.parse_evidence`` reads it, that the figures ``after`` hold for the metrics ``outcome``
-    found worse: the evidence of an environment cause, a command run again and again or a correction, the runs of a
-    cause of failures, of the knowledge graph's health the files of its git sources and the sessions and runs whose
-    lookups came back empty, and of the runtime and the harness their heaviest sessions and runs; at most
-    MAX_REVERT_EVIDENCE."""
     worse = {item.get("key") for item in _list(outcome.get("metrics")) if item.get("change") == "worse"}
     found: list[str] = []
 
@@ -351,7 +324,6 @@ def worse_evidence(after: Mapping, outcome: Mapping) -> list[str]:
 
 
 def outcome_trigger(outcome: Mapping, *, night: str | None = None) -> dict:
-    """The trigger of a revert proposal: the figures of the outcome that made it, as ``trigger_of`` writes them."""
     return {
         "night": night,
         "since": outcome.get("since"),
@@ -365,19 +337,13 @@ def outcome_trigger(outcome: Mapping, *, night: str | None = None) -> dict:
     }
 
 
-# The revert
-
-
 def revert_verify(merge_sha: str) -> str:
-    """The verify of a revert: every file the merge commit changed is as it was on its first parent."""
     return f"git diff --name-only -z {merge_sha}^1 {merge_sha} | xargs -0 git diff --quiet {merge_sha}^1 HEAD --"
 
 
 def revert_draft(
     *, proposal_id: int, title: str, change_id: int, repo: str, merge_sha: str, pr_url: str | None, reason: str
 ) -> dict:
-    """The draft plan of the hub's proposal to revert merge commit ``merge_sha`` of change ``change_id`` (proposal
-    ``proposal_id``) in ``repo``: one outcome step, a ``git revert`` of that commit and nothing else."""
     where = f"pull request {pr_url}" if pr_url else f"commit {merge_sha}"
     return {
         "id": slug(f"revert {proposal_id} {title}", 90),
@@ -407,7 +373,6 @@ def revert_draft(
 
 
 def revert_summary(*, proposal_id: int, change_id: int, merge_sha: str, pr_url: str | None, outcome: Mapping) -> str:
-    """The summary of a revert proposal: why, and each figure before and after, as markdown."""
     lines = [
         f"The Curator's change #{change_id} of proposal #{proposal_id} merged as {merge_sha}"
         + (f" ({pr_url})" if pr_url else "")

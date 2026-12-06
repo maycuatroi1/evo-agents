@@ -27,8 +27,6 @@ class CanvasRow:
 
 @dataclass(frozen=True)
 class ClaimRow:
-    """A claim as it is now."""
-
     id: int
     canvas_id: int
     number: int
@@ -73,9 +71,6 @@ class ClaimRow:
 
 @dataclass(frozen=True)
 class Provenance:
-    """Who wrote a rev or a piece of evidence: a person, an agent or the hub; the member it was written for (their
-    login), the run with its runtime and model, and the chat message that asked for it."""
-
     actor: str
     login: str | None
     run_id: int | None
@@ -118,7 +113,6 @@ class EvidenceRow:
     rests_on_run: bool = False  # the hub wrote it from signals the agent of a run pushed
 
     def facts(self) -> Evidence:
-        """What the rule of validated reads of it."""
         return Evidence(
             id=self.id,
             kind=self.kind,

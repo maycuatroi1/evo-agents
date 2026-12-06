@@ -15,7 +15,6 @@ from evo_agents.hub.curator.core import money, zone_of
 
 
 def _where(charter: dict, inside: bool) -> str:
-    """Where the local time stands: inside or outside the window, or with pacing in or outside its quiet hours."""
     pacing = charter.get("pacing")
     if not pacing:
         return f", {'inside' if inside else 'outside'} the window"
@@ -36,7 +35,6 @@ def _schedule_lines(status: dict) -> list[str]:
 
 
 def _night_lines(status: dict, charter: dict) -> list[str]:
-    """The night now, the last review run and the last brief."""
     lines = []
     night, period = status["night"], period_of(charter)
     if night is not None:
@@ -64,7 +62,6 @@ def _night_lines(status: dict, charter: dict) -> list[str]:
 
 
 def status_lines(status: dict) -> list[str]:
-    """The night shift's status as ``curator status`` prints it."""
     charter = status["charter"]
     if charter is None:
         return [
@@ -87,7 +84,6 @@ class CuratorStatus(HubCommand):
 
 
 def switched(ctx: HubContext, action: str) -> Result:
-    """Pause or resume the night shift of the context's project, and say what that did."""
     status = NightShift.of(ctx).switch(action)
     project = ctx.project
     if action == "pause":

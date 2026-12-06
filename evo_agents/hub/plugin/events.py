@@ -83,8 +83,8 @@ from evo_agents.plugins.protocol import EVENT_KINDS
 log = logging.getLogger(__name__)
 
 NOTIFICATION = "notification"
-KINDS = (*EVENT_KINDS, NOTIFICATION)  # plugin_deliveries.kind (0038)
-STATES = ("pending", "delivered", "failed")  # plugin_deliveries.state (0038)
+KINDS = (*EVENT_KINDS, NOTIFICATION)  # plugin_deliveries.kind
+STATES = ("pending", "delivered", "failed")  # plugin_deliveries.state
 PERMISSION = {
     "run.state": "runs:read",
     "chat.message": "chats:read",
@@ -122,8 +122,6 @@ BUS_GRACE_SECONDS = 120  # while the bus is on, the minute's pass takes only del
 
 
 def subscriptions(manifest: dict, tier: str, kind: str) -> list[str]:
-    """The names of the contributions of a manifest (as stored) that take ``kind``: its events contributions, or, for
-    a notification, an isolated plugin's channels."""
     contributes = manifest.get("contributes") or {}
     if kind == NOTIFICATION:
         return [item["name"] for item in contributes.get("channels") or []] if tier == "isolated" else []
@@ -131,9 +129,6 @@ def subscriptions(manifest: dict, tier: str, kind: str) -> list[str]:
 
 
 def _granted(manifest: dict, permissions, kind: str, tier: str | None) -> bool:
-    """Whether a plugin of ``tier`` whose project grants it ``permissions`` reads events of ``kind``: a core plugin
-    reads the end of its own task runs and questions (``task.result`` and ``agent.answer`` go to the plugin of the
-    run's agent type alone) and the events of ``OWN`` that are its own ungranted."""
     if tier == "core" and (kind in ("task.result", ANSWER) or OWN.get(kind) == manifest.get("id")):
         return True
     needed = PERMISSION[kind]
@@ -151,10 +146,6 @@ async def _subscribers(conn: AsyncConnection, kind: str, project_id: int) -> lis
 async def emit(
     conn: AsyncConnection, kind: str, project_id: int | None, payload: dict, *, plugin_id: int | None = None
 ) -> int:
-    """Store a delivery of the event ``kind`` of project ``project_id`` for each plugin that takes it (plugin
-    ``plugin_id`` alone when given), in the caller's transaction; how many. An event of ``hub_events.KINDS`` is also
-    written to hub_events, and one of ``webhook_events.EVENTS`` to the outbox of the project's webhooks, in the same
-    transaction."""
     if project_id is None:
         return 0
     if kind in hub_events.KINDS:
@@ -183,10 +174,6 @@ async def emit_run_state(
     failure_cause: str | None = None,
     inferred: bool = False,
 ) -> int:
-    """Store the ``run.state`` event of run ``run_id``, which ``actor`` moved from ``old`` to ``new``: ``row`` is what
-    ``runs.service.state.move_run`` got back from its UPDATE (project_id, kind, plan_id and step_key). A move to ``failed``
-    adds ``failure_cause``, the run's cause when it has one, and ``failure_cause_inferred``, true when the hub guessed
-    it from the error (plugin API 1.6); every other move has neither key."""
     change = {"run_id": run_id, "run_kind": row.kind, "from": old, "to": new, "actor": actor}
     payload = {**change, "plan_id": row.plan_id, "step": row.step_key}
     if new == "failed" and failure_cause:
@@ -195,13 +182,10 @@ async def emit_run_state(
 
 
 async def emit_task_result(conn: AsyncConnection, project_id: int, plugin_id: int, payload: dict) -> int:
-    """Store the ``task.result`` event of a task run that ended, ``payload`` (``task_runs``), for plugin ``plugin_id``,
-    the plugin of the run's agent type, alone."""
     return await emit(conn, "task.result", project_id, payload, plugin_id=plugin_id)
 
 
 async def emit_notification(conn: AsyncConnection, notification_id: int, project_id: int | None) -> int:
-    """Store a delivery of notification ``notification_id`` for each isolated plugin's channel in its project."""
     if project_id is None:
         return 0
     found = await _subscribers(conn, NOTIFICATION, project_id)
@@ -243,11 +227,7 @@ async def emit_notification(conn: AsyncConnection, notification_id: int, project
     return len(found)
 
 
-# Delivering
-
-
 def backoff(attempts: int) -> timedelta:
-    """How long a delivery waits after its ``attempts``-th failed try."""
     return timedelta(seconds=min(BACKOFF_SECONDS * 2 ** max(0, attempts - 1), BACKOFF_MAX_SECONDS))
 
 
@@ -262,8 +242,6 @@ def _due(batch: int, grace: float = 0.0):
 
 
 def _lock_due(delivery_id: int):
-    """Delivery ``delivery_id`` while it is pending and due, locked, with its plugin's installed version and what its
-    project grants it now; no row when another pass holds it."""
     d, p, v, pp, projects = (
         tables.plugin_deliveries,
         tables.plugins,
@@ -306,7 +284,6 @@ def _set(delivery_id: int, **values):
 
 
 def _refusal(row) -> str | None:
-    """Why the plugin of delivery ``row`` may not get it now, or None."""
     if row.installed_version is None:
         return f"plugin {row.name} is not installed any more"
     if row.disabled_reason:
@@ -329,9 +306,6 @@ def _params(row, payload: dict) -> tuple[str, dict]:
 
 
 async def _answer_payload(conn: AsyncConnection, row) -> dict:
-    """The payload of delivery ``row`` as it goes now: an ``agent.answer`` with a text, the state refused and no text
-    when the project is kept now from the clearance its question named (``telegram.restricted_for``, failing closed:
-    a question gone, or a clearance it cannot read, is kept)."""
     payload = row.payload
     if row.kind != ANSWER or not isinstance(payload, dict) or payload.get("text") is None:
         return payload
@@ -353,8 +327,6 @@ async def _answer_payload(conn: AsyncConnection, row) -> dict:
 
 @dataclass(frozen=True)
 class _Claim:
-    """A delivery claimed for one try: what the call needs, and its attempts and tries put off when claimed."""
-
     id: int
     name: str
     tier: str
@@ -367,9 +339,6 @@ class _Claim:
 
 
 async def _claim(conn: AsyncConnection, delivery_id: int, engine, config, skip) -> _Claim | str | None:
-    """Delivery ``delivery_id`` claimed for a try, or what came of it at once: "failed" when its plugin may not get it,
-    "skipped" when ``skip(name, tier)`` says its plugin gets no call this pass, None when another pass holds it or it is
-    not due any more."""
     row = (await conn.execute(_lock_due(delivery_id))).one_or_none()
     if row is None:
         return None
@@ -388,14 +357,10 @@ async def _claim(conn: AsyncConnection, delivery_id: int, engine, config, skip) 
 
 
 def put_off_for(retry_after: float) -> timedelta:
-    """How long a delivery waits when its plugin asked for a try ``retry_after`` seconds later."""
     return timedelta(seconds=min(max(retry_after, 1.0), BACKOFF_MAX_SECONDS))
 
 
 def _settle(claim: _Claim, result: dict | None, error: str | None, retry_after: float | None = None):
-    """The outcome of ``claim``'s try and the statement that writes it, which changes nothing once another pass took
-    the delivery (its attempts moved) or it ended. ``retry_after``: the seconds the plugin asked to wait, with its
-    error."""
     d = tables.plugin_deliveries
     tried = claim.attempts + 1
     later = error is not None and retry_after is not None
@@ -424,9 +389,6 @@ def _settle(claim: _Claim, result: dict | None, error: str | None, retry_after: 
 
 @dataclass(frozen=True)
 class _Tried:
-    """What came of one try: the plugin's answer, or its error with the seconds it asked to wait (``retry_after``),
-    and whether the plugin is silent: it took the whole TIMEOUT, or its host could not be reached."""
-
     result: dict | None
     error: str | None = None
     silent: bool = False
@@ -434,7 +396,6 @@ class _Tried:
 
 
 async def _try(claim: _Claim, host) -> _Tried:
-    """The plugin's answer to ``claim``, or its error."""
     started = time.monotonic()
     try:
         result = await call(host, claim.name, claim.tier, claim.point, claim.item, claim.params, claim.context, TIMEOUT)
@@ -464,25 +425,17 @@ async def _deliver_one(engine: AsyncEngine, delivery_id: int, config, host, skip
 
 
 async def deliver_soon(conn: AsyncConnection) -> None:
-    """Have what ``conn``'s transaction stored delivered once it commits: through the bus when it is on, else by
-    queueing the job hub.deliver_plugin_events, which a job of it that waits already joins (its queueing lock)."""
     from evo_agents.hub import bus, jobs
 
     await bus.soon(jobs.DELIVER_PLUGIN_EVENTS, conn)
 
 
 async def deliver_one(engine: AsyncEngine, delivery_id: int, *, config=None, host=None) -> str | None:
-    """Delivery ``delivery_id`` claimed and tried once, as a pass does, for a message of the bus
-    (``evo_agents.hub.deliverer``): what came of it, or None when it is not pending and due, or another holds it, which
-    a message sent twice, or one for a delivery a pass took, comes to."""
     silent: set[str] = set()
     return await _deliver_one(engine, delivery_id, config, host, lambda name, tier: False, silent)
 
 
 def publishable(batch: int = BATCH):
-    """The deliveries due that the bus has not carried since they fell due, or carried more than REPUBLISH_SECONDS
-    ago without anyone claiming them, marked published now, with their plugin's name and kind; for the delivery
-    process, which publishes them once this commits (``evo_agents.hub.deliverer``)."""
     d, p = tables.plugin_deliveries, tables.plugins
     stale = func.now() - timedelta(seconds=REPUBLISH_SECONDS)
     unpublished = d.c.published_at.is_(None) | (d.c.published_at < d.c.next_at) | (d.c.published_at < stale)
@@ -503,22 +456,17 @@ def publishable(batch: int = BATCH):
 
 
 def unpublish(ids: list[int]):
-    """The statement that marks deliveries ``ids`` not carried, after the broker refused them."""
     d = tables.plugin_deliveries
     return update(d).where(d.c.id.in_(ids), d.c.state == "pending").values(published_at=None)
 
 
 async def soonest(conn: AsyncConnection) -> datetime | None:
-    """When the soonest pending delivery not due yet falls due, or None with none."""
     d = tables.plugin_deliveries
     found = select(func.min(d.c.next_at)).where(d.c.state == "pending", d.c.next_at > func.now())
     return (await conn.execute(found)).scalar_one_or_none()
 
 
 async def _next(conn: AsyncConnection) -> datetime | None:
-    """Queue a pass of hub.deliver_plugin_events for when the soonest pending delivery not due yet is, in ``conn``'s
-    transaction, under a queueing lock of that second apart from ``deliver_soon``'s; that time, or None with none.
-    A delivery due already was left by this pass (a silent plugin, PASS_SECONDS): the minute's pass takes it."""
     from evo_agents.hub import jobs
 
     when = await soonest(conn)
@@ -543,12 +491,6 @@ async def deliver(
     schedule: bool = True,
     grace: float = 0.0,
 ) -> dict:
-    """One pass of the job hub.deliver_plugin_events: each pending delivery that is due, claimed and tried once; how
-    many were delivered, are to be tried again, failed, and were left for the next pass (skipped: a silent plugin, or
-    the pass past PASS_SECONDS). Without ``host`` it opens a client to the plugin host of ``config``. With
-    ``schedule``, it queues the pass of the soonest delivery it leaves pending (``_next``). With ``grace``, it takes
-    only the deliveries due for that many seconds: the minute's pass while the bus is on, which leaves the bus what
-    it carries."""
     report = {"delivered": 0, "retried": 0, "failed": 0, "skipped": 0}
     own = host is None and config is not None
     if own:

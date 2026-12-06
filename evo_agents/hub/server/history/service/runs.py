@@ -55,11 +55,7 @@ HISTORY = "curator.history"  # the night shift queued the night's history run: "
 SOURCES = {"claude-code": "Claude Code session", "codex": "Codex session"}
 
 
-# The items
-
-
 async def coverage(conn: AsyncConnection, reader: Reader) -> dict:
-    """How far the facets of the model of the project are, as ``reader`` may read its sessions and runs."""
     rows = [row for row in await repository.eligible_facets(conn, reader.access.project_id) if reader.reads(row)]
     analyzed = sum(1 for row in rows if row.current)
     failed = sum(1 for row in rows if not row.current and row.llm_attempts)
@@ -73,7 +69,6 @@ async def coverage(conn: AsyncConnection, reader: Reader) -> dict:
 
 
 async def waiting_items(conn: AsyncConnection, reader: Reader, now: datetime, limit: int) -> list:
-    """The items that wait for a facet of the model now, the latest first, at most ``limit`` of them."""
     scanned = limit * 20 + 200  # an owner who may read few of them waits for the next batch
     found = []
     for row in await repository.waiting_facets(conn, reader.access.project_id, now, scanned):
@@ -113,7 +108,6 @@ async def _run_lines(engine: AsyncEngine, store, row) -> excerpts.Cutter:
 
 
 async def excerpt_of(engine: AsyncEngine, store, row) -> dict:
-    """The batch item of ``row``: its excerpt and what it is; Unavailable when its content cannot be read now."""
     if row.kind == "session" and store is None:
         raise facet_job.Unavailable("the hub has no blob store")
     cutter = await (_session_lines if row.kind == "session" else _run_lines)(engine, store, row)
@@ -134,7 +128,6 @@ def _wait_of(attempts: int, now: datetime) -> datetime:
 
 
 async def item_failed(conn: AsyncConnection, facet_id: int, error: str, now: datetime) -> None:
-    """Record a failed attempt at the facet of the model of facet ``facet_id``: it waits (``_wait_of``)."""
     attempts = await repository.attempts_of(conn, facet_id) + 1
     values = {
         "llm_attempts": attempts,
@@ -142,9 +135,6 @@ async def item_failed(conn: AsyncConnection, facet_id: int, error: str, now: dat
         "llm_retry_at": _wait_of(attempts, now),
     }
     await repository.set_facet(conn, facet_id, values)
-
-
-# The clusters
 
 
 def _evidence(row) -> str:
@@ -171,8 +161,6 @@ def _groups(rows, reader: Reader) -> dict[str, dict]:
 
 
 async def regroup(conn: AsyncConnection, reader: Reader) -> dict[str, dict]:
-    """Count the project's groups of facets of the model again, as ``reader`` reads them, into facet_clusters; each
-    group by its key, with some of its facets (``samples``). A group no facet falls into any more counts nothing."""
     project_id = reader.access.project_id
     groups = _groups(await repository.llm_facets(conn, project_id), reader)
     counted = {
@@ -189,8 +177,6 @@ async def regroup(conn: AsyncConnection, reader: Reader) -> dict[str, dict]:
 
 
 async def clusters_of(conn: AsyncConnection, project_id: int) -> tuple[list[dict], int, datetime | None]:
-    """(the clusters of MIN_CLUSTER_SESSIONS sessions or more as the hub last counted them, how many smaller ones,
-    when it counted them)."""
     rows = await repository.cluster_rows(conn, project_id)
     kept, hidden = history.shown(history.merged(row._mapping for row in rows))
     counted = max((row.counted_at for row in rows if row.counted_at is not None), default=None)
@@ -198,15 +184,10 @@ async def clusters_of(conn: AsyncConnection, project_id: int) -> tuple[list[dict
 
 
 async def figures(conn: AsyncConnection, access: ProjectAccess) -> dict:
-    """What the night's figures hold of the facets of the model, as the charter's owner (``access``) reads them: the
-    clusters, counted again, and how far the facets are."""
     reader = await reader_of(conn, access)
     await regroup(conn, reader)
     kept, _, _ = await clusters_of(conn, access.project_id)
     return {"clusters": kept, "llm": await coverage(conn, reader)}
-
-
-# Queueing
 
 
 async def _has_work(conn: AsyncConnection, reader: Reader, now: datetime) -> bool:
@@ -262,8 +243,6 @@ async def _queued(conn: AsyncConnection, due, gate, run_id: int, model: str | No
 
 
 async def queue_history(conn: AsyncConnection, due, gate) -> int | None:
-    """Queue the night's history run of schedule ``due`` (see the package's docstring); its id, or None. Called under
-    the schedule's row lock, once the night's review run was queued."""
     cap = history.budget_usd(due.body)
     usd = min(gate.budget["max_usd"], cap)
     if usd < curator.MIN_RUN_USD or not await repository.reviewed(conn, due.project_id, gate.night):
@@ -290,16 +269,11 @@ async def queue_history(conn: AsyncConnection, due, gate) -> int | None:
     return run_id
 
 
-# The claim, and the run's side
-
-
 def _key_digest(key: str) -> str:
     return hashlib.sha256(key.encode()).hexdigest()
 
 
 async def history_claim(conn: AsyncConnection, run_id: int) -> dict:
-    """What the claim of history run ``run_id`` adds for its worker: how it reads the batches, and a new key of the
-    run (``history_key``), whose SHA-256 alone the hub keeps."""
     key = secrets.token_urlsafe(32)
     await repository.keep_key(conn, run_id, _key_digest(key))
     spec = {
@@ -312,8 +286,6 @@ async def history_claim(conn: AsyncConnection, run_id: int) -> dict:
 
 
 async def _held(conn: AsyncConnection, user: Principal, run_id: int, key: str | None):
-    """The row of history run ``run_id``, which the worker of ``user`` holds, locked; 404 for any other run, 403
-    without the run's own key."""
     worker_id = (await worker_of(conn, user))[0]
     run = await repository.run_locked(conn, run_id)
     if run is None or run.worker_id != worker_id or run.state not in runs.HELD_STATES:
@@ -337,7 +309,6 @@ async def _owner_reader(conn: AsyncConnection, run) -> Reader:
 
 
 async def _to_name(conn: AsyncConnection, reader: Reader) -> tuple[list[dict], list[dict]]:
-    """(the groups that have no name yet, the most sessions first, with some of their facets; the groups named)."""
     groups = await regroup(conn, reader)
     rows = await repository.cluster_rows(conn, reader.access.project_id)
     unnamed = sorted(
@@ -376,9 +347,6 @@ async def _batch(engine: AsyncEngine, store, rows: list) -> tuple[list[dict], li
 async def next_batch(
     engine: AsyncEngine, store, user: Principal, run_id: int, key: str | None, clusters: bool
 ) -> HistoryBatch:
-    """The next batch of history run ``run_id``, which the worker of ``user`` holds, with the run's ``key``: the
-    waiting items with their excerpts, read from ``store`` (the blob store, or None) out of the transaction; an item
-    whose content cannot be read now waits as a failed attempt does."""
     groups, named = [], []
     async with UnitOfWork(engine) as conn:
         run = await _held(conn, user, run_id, key)
@@ -398,7 +366,6 @@ async def next_batch(
 
 
 async def _keep_facet(conn: AsyncConnection, run, run_id: int, entry: FacetReport, now: datetime) -> str:
-    """What becomes of one reported facet: stored, stale or failed."""
     kind, ident = history.parse_item(entry.item)
     found = await repository.facet_of_item(conn, run.project_id, kind, ident)
     if found is None or found.fingerprint != entry.fingerprint:
@@ -427,8 +394,6 @@ async def _keep_name(conn: AsyncConnection, run, run_id: int, entry: NameReport)
 async def report(
     engine: AsyncEngine, user: Principal, run_id: int, key: str | None, body: HistoryReport
 ) -> HistoryReported:
-    """Keep the facets the model wrote and the names it gave, of history run ``run_id``, which the worker of ``user``
-    holds, with the run's ``key``."""
     counts = {"stored": 0, "stale": 0, "failed": 0, "named": 0}
     async with UnitOfWork(engine) as conn:
         run = await _held(conn, user, run_id, key)
@@ -449,7 +414,6 @@ async def report(
 
 
 async def history_ended(conn: AsyncConnection, found: RunStep, new: str, *, reason: str) -> None:
-    """A history run that failed sends its owner the notice run_failed; what it wrote stays."""
     if new != "failed" or found.project_id is None:
         return
     from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
@@ -469,9 +433,6 @@ async def history_ended(conn: AsyncConnection, found: RunStep, new: str, *, reas
     )
 
 
-# Reading
-
-
 def _run_view(row) -> HistoryRunView:
     cost = curator.run_cost(row.usage) if isinstance(row.usage, dict) else None
     fields = {name: getattr(row, name) for name in HistoryRunView.model_fields if name != "cost_usd"}
@@ -479,7 +440,6 @@ def _run_view(row) -> HistoryRunView:
 
 
 async def status(conn: AsyncConnection, access: ProjectAccess) -> HistoryStatus:
-    """Where the project's history run stands: its cap and model, the facets of the model, its latest runs."""
     charter = await repository.newest_charter_body(conn, access.project_id)
     llm = await coverage(conn, await reader_of(conn, access))
     ran = [_run_view(row) for row in await repository.history_runs(conn, access.project_id)]
@@ -498,7 +458,6 @@ async def status(conn: AsyncConnection, access: ProjectAccess) -> HistoryStatus:
 
 
 async def clusters(conn: AsyncConnection, access: ProjectAccess, limit: int) -> FacetClusterList:
-    """The clusters of the project's facets of MIN_CLUSTER_SESSIONS sessions or more, as the hub last counted them."""
     kept, hidden, counted = await clusters_of(conn, access.project_id)
     return FacetClusterList(
         project=access.name,

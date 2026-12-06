@@ -28,7 +28,6 @@ router = APIRouter()
 
 
 def lease_of(request: Request) -> timedelta:
-    """How long a claim and each heartbeat lease a run for: EVO_HUB_RUN_LEASE_SECONDS."""
     return timedelta(seconds=request.app.state.config.run_lease_seconds)
 
 

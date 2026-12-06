@@ -45,9 +45,6 @@ def _clearers(found: ChatRun) -> list[int]:
 async def _listing(
     conn: AsyncConnection, run_id: int, profile: Profile, repos: list, texts: list[str]
 ) -> tuple[list[dict], str | None]:
-    """(every repo of the project of chat run ``run_id`` as its prompt lists them, ``rules.ranked_repos``: the run's
-    ``repos`` open, those ``texts`` name, and whether the run's worker has a checkout of each; the project's
-    harness)."""
     checkouts = await store.worker_checkouts(conn, run_id)
     names = await project_repos(conn, profile.project_id)
     opened = [entry["repo"] for entry in repos if isinstance(entry, dict) and isinstance(entry.get("repo"), str)]
@@ -57,7 +54,6 @@ async def _listing(
 
 
 async def run_clearers(conn: AsyncConnection, run_id: int) -> list[int] | None:
-    """The people what chat run ``run_id`` reads must be cleared for, as its prompt is; None for another kind of run."""
     found = await chat_run(conn, run_id)
     return None if found is None else _clearers(found)
 
@@ -71,13 +67,6 @@ async def chat_prompt(
     *,
     ships: bool = False,
 ) -> str:
-    """The prompt of chat run ``run_id`` as its worker claims it (``chat_runs.build_chat_prompt``): the snapshot holds
-    the messages its dispatcher clears the label of, and the member whose worker runs it too. Before the thread it
-    shows the messages that start no thread, or in a direct chat the latest turns (``chat_runs.snapshot``). On a daemon
-    that lists ``runs.LAZY_CHAT_REPOS`` among its ``features``, every repo of the project, those the message that woke
-    it or a message of the thread the prompt shows names before the others not open (``_listing``). With ``ships``, its
-    principal's card leaves merging to the agent, and its rules say so. Its rules let an interactive answer load
-    libraries from the CDNs only while the chat is not restricted, as it is at the claim."""
     found = await chat_run(conn, run_id)
     assert found is not None  # run_specs asks for the prompt of a chat run alone, which a message started
     profile = await run_profile(conn, run_id)
@@ -132,8 +121,6 @@ async def chat_prompt(
 
 
 def _lowered(projects: Sequence[LabelProject], project: str) -> dict | None:
-    """{level, default} when the chat, of the agents' ``projects`` (``agent_projects``), was set below the default
-    level of ``project``; None otherwise."""
     found = next((p for p in projects if p.name == project), None)
     if found is None or not found.lowered:
         return None

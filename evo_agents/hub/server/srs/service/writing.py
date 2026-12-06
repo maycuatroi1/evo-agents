@@ -201,8 +201,6 @@ async def withdraw_version(
 async def archive(
     conn: AsyncConnection, jobs, user: Principal, project: str, slug: str, sink: str | None, archived: bool
 ) -> SrsDocumentSummary:
-    """Archive document ``slug`` of ``project`` or unarchive it, queue a build of the knowledge graph, which leaves
-    archived documents out, and answer the document."""
     access = await project_access(conn, user, project)
     doc = await store.document(conn, access, slug, sink, lock=True, even_archived=True)
     await reviews.archive(conn, access, user, doc, archived)

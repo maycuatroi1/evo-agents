@@ -12,7 +12,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def profile_row(conn: AsyncConnection, project_id: int, handle: str, *, lock: bool = False) -> Profile | None:
-    """The profile ``handle`` of the project, its row locked when ``lock``; None when the project has none."""
     ap = tables.agent_profiles
     query = profile_select().where(ap.c.project_id == project_id, ap.c.handle == handle)
     row = (await conn.execute(query.with_for_update(of=ap) if lock else query)).one_or_none()
@@ -20,7 +19,6 @@ async def profile_row(conn: AsyncConnection, project_id: int, handle: str, *, lo
 
 
 async def project_profiles(conn: AsyncConnection, project_id: int, deleted: bool) -> list[Profile]:
-    """The profiles of the project (the deleted ones too when ``deleted``), the default first, then by handle."""
     ap = tables.agent_profiles
     query = profile_select().where(ap.c.project_id == project_id)
     if not deleted:
@@ -30,7 +28,6 @@ async def project_profiles(conn: AsyncConnection, project_id: int, deleted: bool
 
 
 async def versions(conn: AsyncConnection, profile_id: int) -> list:
-    """(version, body, changed_by, changed_at) of every version of the profile, the latest first."""
     v, u = tables.agent_profile_versions, tables.users
     query = (
         select(v.c.version, v.c.body, u.c.login.label("changed_by"), v.c.changed_at)
@@ -42,13 +39,11 @@ async def versions(conn: AsyncConnection, profile_id: int) -> list:
 
 
 async def project_named(conn: AsyncConnection, name: str) -> bool:
-    """Whether a project is named ``name``."""
     p = tables.projects
     return (await conn.execute(select(p.c.id).where(p.c.name == name))).first() is not None
 
 
 async def insert_profile(conn: AsyncConnection, project_id: int, user_id: int, values: dict) -> int | None:
-    """The id of the profile ``values`` made in the project; None when its handle is taken."""
     ap = tables.agent_profiles
     statement = (
         pg_insert(ap)
@@ -60,7 +55,6 @@ async def insert_profile(conn: AsyncConnection, project_id: int, user_id: int, v
 
 
 async def write_profile(conn: AsyncConnection, profile_id: int, changes: dict, version: int) -> None:
-    """Write ``changes`` to the profile at version ``version``, as updated now."""
     ap = tables.agent_profiles
     await conn.execute(
         update(ap).values(**changes, version=version, updated_at=func.now()).where(ap.c.id == profile_id)
@@ -68,13 +62,11 @@ async def write_profile(conn: AsyncConnection, profile_id: int, changes: dict, v
 
 
 async def mark_deleted(conn: AsyncConnection, profile_id: int) -> None:
-    """Soft-delete the profile: it is marked deleted now."""
     ap = tables.agent_profiles
     await conn.execute(update(ap).values(deleted_at=func.now()).where(ap.c.id == profile_id))
 
 
 async def hold_blob(conn: AsyncConnection, project_id: int, sha256: str, size: int, kind: str, user_id: int) -> None:
-    """Record that the project holds blob ``sha256`` of kind ``kind``, unless it does already."""
     b = tables.blobs
     await conn.execute(
         pg_insert(b)

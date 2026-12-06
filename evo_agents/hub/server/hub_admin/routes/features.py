@@ -39,9 +39,6 @@ async def list_features(request: Request, user: CurrentUser) -> Features:
     return await service.list_features(request.app.state.engine, user)
 
 
-# The hub's own layer
-
-
 @admin_router.get("/features", response_model=SettingsLayer)
 async def hub_features(request: Request) -> SettingsLayer:
     """The current version of the hub's own layer of features."""
@@ -65,9 +62,6 @@ async def write_hub_features(request: Request, body: SettingsWrite, user: AdminU
 async def rollback_hub_features(request: Request, body: SettingsRollback, user: AdminUser) -> SettingsLayer:
     """Copy an older version of the hub's own layer of features as its next version."""
     return await service.rollback_hub(request.app.state.engine, user, body)
-
-
-# A project's layer
 
 
 @admin_router.get("/projects/{project}/features", response_model=SettingsLayer, responses=READ_REFUSALS)

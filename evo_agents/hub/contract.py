@@ -72,12 +72,6 @@ HELP_FLAGS = frozenset({"-h", "--help"})
 OPERATOR = re.compile(r"[();<>|&]+")
 
 
-# Declaring what --json prints: evo_agents.clikit.json_output, imported back here for the modules that take it from here
-
-
-# The command line as data
-
-
 def _subparsers(parser: argparse.ArgumentParser) -> dict[str, argparse.ArgumentParser]:
     for action in parser._actions:
         if isinstance(action, argparse._SubParsersAction):
@@ -150,8 +144,6 @@ def _command(parser: argparse.ArgumentParser) -> dict:
 
 
 def own_parser() -> argparse.ArgumentParser:
-    """The CLI's parser as every machine builds it: the plugins' commands are those of the plugins installed with the
-    CLI, never the list a machine kept from its hub (``plugin_commands.BUNDLED_ONLY``)."""
     from evo_agents.cli import build_parser
     from evo_agents.hub.plugin.commands import BUNDLED_ONLY
 
@@ -163,7 +155,6 @@ def own_parser() -> argparse.ArgumentParser:
 
 
 def hub_parsers(parser: argparse.ArgumentParser | None = None) -> dict[str, argparse.ArgumentParser]:
-    """Every ``evo-agents hub`` command's parser, keyed by its path (``"hub plan step"``)."""
     hub = _subparsers(parser or own_parser())["hub"]
     found: dict[str, argparse.ArgumentParser] = {}
 
@@ -179,8 +170,6 @@ def hub_parsers(parser: argparse.ArgumentParser | None = None) -> dict[str, argp
 
 
 def contract_parsers(parser: argparse.ArgumentParser | None = None) -> dict[str, argparse.ArgumentParser]:
-    """The parser of every command in the contract: those of ``hub_parsers`` and the agent's ``evo-agents worker``
-    commands (AGENT_COMMANDS, keyed ``"worker step"``)."""
     root = parser or own_parser()
     found = hub_parsers(root)
     for name in AGENT_COMMANDS:
@@ -192,12 +181,10 @@ def contract_parsers(parser: argparse.ArgumentParser | None = None) -> dict[str,
 
 
 def commands(parser: argparse.ArgumentParser | None = None) -> dict:
-    """The ``commands`` part of the contract: needs only the core package."""
     return {path: _command(node) for path, node in contract_parsers(parser).items()}
 
 
 def build() -> dict:
-    """The whole contract; the OpenAPI part needs the hub-server extra."""
     from evo_agents.hub.openapi import document
 
     return {"version": CONTRACT_VERSION, "commands": commands(), "openapi": document()}
@@ -207,20 +194,14 @@ def render(contract: dict) -> str:
     return json.dumps(contract, indent=2, ensure_ascii=False) + "\n"
 
 
-# Commands written in markdown
-
-
 @dataclass(frozen=True)
 class Found:
-    """One ``evo-agents hub ...`` command of a markdown file."""
-
     path: str
     line: int
     text: str
 
 
 def _logical_lines(lines: list[tuple[int, str]]) -> list[tuple[int, str]]:
-    """Join the lines of a code block that end in a backslash with the next one."""
     joined, start, parts = [], None, []
     for number, line in lines:
         if start is None:
@@ -269,7 +250,6 @@ def _in_spans(path: str, lines: list[tuple[int, str]]) -> list[Found]:
 
 
 def find_commands(text: str, path: str = "<text>") -> list[Found]:
-    """Every ``evo-agents hub ...`` command in the fenced code blocks and code spans of markdown ``text``."""
     prose: list[tuple[int, str]] = []
     block: list[tuple[int, str]] = []
     found: list[Found] = []
@@ -295,7 +275,6 @@ def find_commands(text: str, path: str = "<text>") -> list[Found]:
 
 
 def _words(text: str) -> list[str]:
-    """The words of a command up to its first shell operator, with <placeholders> kept as one word each."""
     lexer = shlex.shlex(PLACEHOLDER.sub(SENTINEL, text), posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
     lexer.commenters = "#"
@@ -335,8 +314,6 @@ def _check_value(what: str, entry: dict, value: str) -> str | None:
 
 
 def _command_of(contract_commands: dict, words: list[str]) -> tuple[str | None, list[str], list[str]]:
-    """(command, the words after it, problems) of ``words`` (``evo-agents`` first): the command None when the words
-    name none of the contract's, with why (nothing for a group named on its own, as in "see `evo-agents hub plan`")."""
     path, rest = words[1:2], words[2:]
     while " ".join(path) not in contract_commands:
         prefix = " ".join(path)
@@ -359,8 +336,6 @@ def _command_of(contract_commands: dict, words: list[str]) -> tuple[str | None, 
 
 
 def _option_problem(name: str, options: dict, word: str, rest: list[str], index: int) -> tuple[str | None, int]:
-    """(what is wrong with the option ``word`` of command ``name``, the index in ``rest`` of the word after it and its
-    value)."""
     flag, equals, value = word.partition("=")
     if flag in HELP_FLAGS:
         return None, index
@@ -378,7 +353,6 @@ def _option_problem(name: str, options: dict, word: str, rest: list[str], index:
 
 
 def _positional_problems(name: str, positionals: list[dict], given: list[str], wildcard: bool) -> list[str]:
-    """What is wrong with the arguments ``given`` to command ``name``, whose positionals are ``positionals``."""
     problems = []
     if not any(p["repeatable"] for p in positionals) and not wildcard and len(given) > len(positionals):
         extra = " ".join("<...>" if SENTINEL in word else word for word in given[len(positionals) :])
@@ -391,7 +365,6 @@ def _positional_problems(name: str, positionals: list[dict], given: list[str], w
 
 
 def check_words(contract_commands: dict, words: list[str]) -> list[str]:
-    """What is wrong with ``evo-agents hub ...`` split into ``words`` (``evo-agents`` first), by the contract."""
     name, rest, problems = _command_of(contract_commands, words)
     if name is None:
         return problems
@@ -424,7 +397,6 @@ def check_command(contract_commands: dict, text: str) -> list[str]:
 
 
 def check_files(contract_commands: dict, paths: list[str]) -> tuple[int, list[str]]:
-    """How many hub commands ``paths`` hold, and one line per problem."""
     count, lines = 0, []
     for path in paths:
         text = Path(path).read_text(encoding="utf-8")
@@ -437,7 +409,6 @@ def check_files(contract_commands: dict, paths: list[str]) -> tuple[int, list[st
 
 
 def load_commands(path: str) -> dict:
-    """The ``commands`` of a saved contract (``contract print`` output)."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     held = data if isinstance(data, dict) else {}
     if held.get("version") != CONTRACT_VERSION or not isinstance(held.get("commands"), dict):

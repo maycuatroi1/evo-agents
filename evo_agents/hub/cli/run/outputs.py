@@ -28,7 +28,6 @@ UNITS = ("B", "KiB", "MiB", "GiB")
 
 
 def size_text(size: int) -> str:
-    """``size`` bytes as a person reads them: 512 B, 1.5 KiB, 200.0 MiB."""
     value, unit = float(size), 0
     while value >= 1024 and unit < len(UNITS) - 1:
         value, unit = value / 1024, unit + 1
@@ -49,8 +48,6 @@ def _digest(path: Path) -> str:
 
 
 def place(directory: Path, name: str, sha256: str) -> tuple[Path, bool]:
-    """(where output ``name`` goes in ``directory``, whether that file holds its bytes already): its own name, or
-    ``name (n).ext`` beside a file of that name with other bytes. HubError for a name that leaves ``directory``."""
     root = directory.resolve()
     try:
         target = (root / outputs.check_name(name)).resolve()
@@ -69,8 +66,6 @@ def place(directory: Path, name: str, sha256: str) -> tuple[Path, bool]:
 
 
 def download(runs: Runs, run_id: int, outputs_listed: list[dict], directory: Path) -> list[tuple[str, Path, bool]]:
-    """Save each output of run ``run_id`` into ``directory`` (see the module): (name, path, whether it was there
-    already) of each."""
     directory.mkdir(parents=True, exist_ok=True)
     saved = []
     for output in outputs_listed:

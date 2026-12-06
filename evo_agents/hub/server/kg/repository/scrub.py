@@ -129,13 +129,7 @@ class ScrubPurged(BaseModel):
     pending: int = Field(description="objects that still wait to be deleted; the next prune or purge tries again")
 
 
-# Reading objects
-
-
 def _read(store: BlobStore, row, scratch: Path) -> dict[str, int] | str | None:
-    """The secrets of the object of ``row`` (sha256, kind, size); None when the bucket lacks it or holds other
-    bytes. A source blob that may hold a secret comes back as its text,
-    for ``_read_rows`` to read as the files its run logs name."""
     if row.kind == ARTIFACT_KIND:
         with tempfile.TemporaryDirectory(dir=scratch) as tmp:
             path = Path(tmp) / "graph.sqlite"
@@ -159,16 +153,12 @@ def _read_all(store: BlobStore, rows: list, scratch: Path) -> list:
 
 
 def _within(rows: list, budget: int) -> tuple[list, bool]:
-    """The first rows whose sizes stay within ``budget`` (always the first one), and whether rows were cut."""
     total = 0
     for index, row in enumerate(rows):
         total += row.size
         if index and total > budget:
             return rows[:index], True
     return rows, False
-
-
-# What is in use
 
 
 def _held(project_id: int, hashes: list[str] | None = None, after: str | None = None, limit: int | None = None):
@@ -192,7 +182,6 @@ async def _project_id(conn: AsyncConnection, name: str) -> int:
 
 
 async def _graphs(conn: AsyncConnection, project_id: int) -> dict[str, list[int]]:
-    """The builds pointing at each artifact of the project."""
     builds = tables.kg_builds
     rows = await conn.execute(
         select(builds.c.id, builds.c.artifact_sha256)
@@ -206,9 +195,6 @@ async def _graphs(conn: AsyncConnection, project_id: int) -> dict[str, list[int]
 
 
 def _graph_rows(project_id: int):
-    """The rows of the project's main graph in the hub's tables that hold text, as pairs (text, JSON text), as
-    ``evo_agents.sqlite_legacy.GRAPH_QUERIES`` reads them from a graph file, and the guards of the elements that have
-    some, whose props a reader of a branch is given."""
     nodes, edges, text = tables.kg_nodes, tables.kg_edges, tables.kg_text_rows
     scope = lambda t: (t.c.project_id == project_id, t.c.branch_id == MAIN)  # noqa: E731
     return (
@@ -223,8 +209,6 @@ def _graph_rows(project_id: int):
 
 
 def _batch_secrets(batch: list) -> tuple[int, Counter]:
-    """The rows of ``batch`` holding a secret and their secrets by kind. Blocking: the patterns take seconds on the
-    rows of a large graph."""
     holding, kinds = 0, Counter()
     for first, second in batch:
         counts = row_secrets(first, second)
@@ -235,9 +219,6 @@ def _batch_secrets(batch: list) -> tuple[int, Counter]:
 
 
 def graph_secrets(path: Path) -> tuple[int, dict[str, int]]:
-    """The rows of the graph file at ``path``, one an older build uploaded, holding a secret, and the secrets by kind:
-    the full-text index of the nodes (name and text), and the name and properties of every node and edge, current or
-    not."""
     rows, kinds = 0, Counter()
     for first, second in graph_text_rows(path, immutable=True):
         counts = row_secrets(first, second)
@@ -248,9 +229,6 @@ def graph_secrets(path: Path) -> tuple[int, dict[str, int]]:
 
 
 async def graph_secrets_in_tables(conn: AsyncConnection, project_id: int) -> ScrubGraph:
-    """The secrets of the graph the hub's tables hold for the project: what the kg tools read. The rows come
-    GRAPH_BATCH at a time and each batch is read in a thread, so the api's other requests do not wait on the
-    patterns."""
     rows, holding, kinds = 0, 0, Counter()
     for query in _graph_rows(project_id):
         result = await conn.stream(query.execution_options(yield_per=GRAPH_BATCH))
@@ -265,12 +243,10 @@ _live_cache: dict[int, tuple[tuple, frozenset[str]]] = {}
 
 
 class RunLogMissing(LookupError):
-    """A run log that tells which blobs are live is not in the blob store: no blob of the project can be called old."""
+    pass
 
 
 async def _runs(conn: AsyncConnection, project_id: int) -> tuple[tuple, list, set[str]]:
-    """The fingerprint of the project's runs, its ingested runs by source and newest first, and the blobs of its
-    pending runs."""
     ingests, pending = tables.kg_ingests, tables.kg_pending_runs
     rows = (
         await conn.execute(
@@ -290,7 +266,6 @@ async def _runs(conn: AsyncConnection, project_id: int) -> tuple[tuple, list, se
 
 
 def _newest_runs(store: BlobStore, rows: list, scratch: Path) -> set[str]:
-    """The blobs of each source's newest full run and of the runs after it (``rows``: by source, newest first)."""
     live: set[str] = set()
     done: set[str] = set()
     scratch.mkdir(parents=True, exist_ok=True)
@@ -311,8 +286,6 @@ def _newest_runs(store: BlobStore, rows: list, scratch: Path) -> set[str]:
 
 
 async def live_blobs(conn: AsyncConnection, store: BlobStore, project_id: int, scratch: Path) -> frozenset[str]:
-    """The source blobs of the project that a run in use refers to (see the module), remembered until its runs
-    change."""
     fingerprint, rows, waiting = await _runs(conn, project_id)
     cached = _live_cache.get(project_id)
     if cached is not None and cached[0] == fingerprint:
@@ -333,7 +306,6 @@ _path_cache: dict[int, tuple[frozenset[str], dict[str, frozenset[str]]]] = {}
 
 
 async def _logs(engine, project_id: int) -> list:
-    """The run id and log (sha256, size) of every run of the project, ingested or pending."""
     ingests, pending = tables.kg_ingests, tables.kg_pending_runs
     rows = []
     async with engine.begin() as conn:
@@ -344,7 +316,6 @@ async def _logs(engine, project_id: int) -> list:
 
 
 def _log_paths(store: BlobStore, rows: list, scratch: Path, known: dict[str, frozenset[str]]) -> dict:
-    """``known`` with the paths the items of the logs of ``rows`` give each blob, read from the bucket."""
 
     def read(row) -> dict[str, set[str]]:
         with tempfile.TemporaryDirectory(dir=scratch) as tmp:
@@ -365,8 +336,6 @@ def _log_paths(store: BlobStore, rows: list, scratch: Path, known: dict[str, fro
 
 
 async def blob_paths(state, project_id: int) -> dict[str, frozenset[str]]:
-    """The paths the items of the project's run logs give each source blob, remembered until its runs change: only
-    the logs not read yet are read."""
     rows = await _logs(state.engine, project_id)
     read, known = _path_cache.get(project_id, (frozenset(), {}))
     if not read <= {row.log_sha256 for row in rows}:  # not the runs it was read from: another database
@@ -393,7 +362,6 @@ def _state(row, live: frozenset[str]) -> str:
 
 
 async def _found(conn: AsyncConnection, state, project_id: int, rows: list, read: list) -> list[ScrubFound]:
-    """The rows whose object holds a secret, with their state."""
     holding = [(row, secrets) for row, secrets in zip(rows, read, strict=True) if secrets]
     pointing = await _graphs(conn, project_id)
     live: frozenset[str] = frozenset()
@@ -424,7 +392,6 @@ def _scratch(state) -> Path:
 
 
 async def _read_rows(state, project: str, project_id: int, rows: list) -> list:
-    """The secrets of the objects of ``rows`` (``_read``), a source blob read as the files its run logs name."""
     try:
         read = await asyncio.to_thread(_read_all, state.blobs, rows, _scratch(state))
     except BlobStoreUnavailable:
@@ -443,7 +410,6 @@ async def _read_rows(state, project: str, project_id: int, rows: list) -> list:
 
 
 async def scan(state, project: str, after: str | None, limit: int) -> ScrubPage:
-    """Read one page of the project's graphs and source blobs, and say which hold a secret; changes nothing."""
     _store(state)
     async with state.engine.begin() as conn:
         project_id = await _project_id(conn, project)
@@ -469,8 +435,6 @@ async def scan(state, project: str, after: str | None, limit: int) -> ScrubPage:
 
 
 async def _drop(conn: AsyncConnection, project: str, project_id: int, doomed: list[ScrubFound], user: Principal) -> int:
-    """Drop the project's references to ``doomed``, record the objects left unreferenced and the audit row, in
-    ``conn``'s transaction, which holds the blob lock exclusively; the builds whose graph went."""
     builds, blobs = tables.kg_builds, tables.blobs
     graphs = sorted(f.sha256 for f in doomed if f.kind == ARTIFACT_KIND)
     dropped = 0
@@ -500,7 +464,6 @@ async def _drop(conn: AsyncConnection, project: str, project_id: int, doomed: li
 
 
 async def purge(state, project: str, hashes: list[str], user: Principal) -> ScrubPurged:
-    """Delete the old graphs and source blobs of ``hashes`` that hold a secret; keep the others and say why."""
     store = _store(state)
     requested = sorted(set(hashes))
     async with state.engine.begin() as conn:
@@ -540,7 +503,6 @@ async def purge(state, project: str, hashes: list[str], user: Principal) -> Scru
 
 
 def _report(project: str, doomed: list[ScrubFound], builds: int, deleted: blob_gc.Deleted) -> None:
-    """A log line counting what a purge deleted, never a hash."""
     if not doomed:
         return
     kinds = Counter(f.kind for f in doomed)

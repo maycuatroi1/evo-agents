@@ -41,7 +41,6 @@ NOTHING = "nothing was dispatched"
 
 
 def _declared_by(rows) -> dict[str, ContainerEnvironment]:
-    """The environments the plugins of ``rows`` (of ``enabled_query``) declare, by name, each once."""
     found: dict[str, ContainerEnvironment] = {}
     for row in rows:
         try:
@@ -55,20 +54,16 @@ def _declared_by(rows) -> dict[str, ContainerEnvironment]:
 
 
 async def registered(conn: AsyncConnection, project_id: int) -> dict[str, ContainerEnvironment | None]:
-    """The environments project ``project_id`` registers: host (None), then its plugins' in plugin order."""
     found: dict[str, ContainerEnvironment | None] = {HOST: None}
     found.update(_declared_by(await enabled_plugins(conn, project_id)))
     return found
 
 
 def allowlist(permissions: dict | None) -> list[str] | None:
-    """The environment axis of ``permissions`` as an allowlist, in its order; None when it allows all (host)."""
     return profiles.allowed(permissions, "environment")
 
 
 async def check(conn: AsyncConnection, project_id: int, project: str, handle: str, permissions: dict) -> list[str]:
-    """The environments of profile ``handle``'s allowlist that project ``project`` registers, in order; empty for a
-    profile whose axis allows all. 422 when the allowlist names none it registers."""
     allow = allowlist(permissions)
     if allow is None:
         return []
@@ -88,8 +83,6 @@ async def check(conn: AsyncConnection, project_id: int, project: str, handle: st
 async def offered(
     conn: AsyncConnection, worker_id: int, plugins: Iterable[str] | None, features: Iterable[str] | None
 ) -> list[str]:
-    """The names of the plugins' environments worker ``worker_id`` takes: of ``plugins`` (its owner's choice), enabled
-    in a project it serves, when its daemon says ``runs.ENVIRONMENTS``; sorted."""
     plugins = list(plugins or ())
     if runs.ENVIRONMENTS not in (features or ()) or not plugins:
         return []
@@ -106,10 +99,6 @@ async def offered(
 async def picked(
     conn: AsyncConnection, project_id: int, rule: dict | None, offered_names: Iterable[str]
 ) -> tuple[str, ContainerEnvironment | None] | None:
-    """The environment a claim picks in project ``project_id`` for a run whose profile's environment axis is ``rule``,
-    with its declaration as the project has it now: the first of the allowlist that is host, or one of
-    ``offered_names`` the project registers; host for an axis that allows all, or a run without a profile. None when
-    the allowlist names no such one: what the worker takes is no longer registered in the project."""
     allow = allowlist({"environment": rule} if rule else None)
     if allow is None:
         return HOST, None
@@ -124,8 +113,6 @@ async def picked(
 
 
 def unfit(usable: list[str], *, worker_id: int, agent_version: str | None, features, plugins) -> str | None:
-    """What keeps a worker (as its last heartbeat reported it, and its owner set it) from ever claiming a run whose
-    profile allows the environments ``usable`` (those its project registers); None when nothing does."""
     if not usable or HOST in usable:
         return None
     if runs.ENVIRONMENTS not in set(features or ()):

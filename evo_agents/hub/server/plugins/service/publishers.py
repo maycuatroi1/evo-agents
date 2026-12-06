@@ -22,7 +22,6 @@ from evo_agents.plugins.market import merge_publishers, signer_identity, signer_
 
 
 def check_may_trust(config: HubConfig, publisher: str) -> None:
-    """409 when hub admins may not trust a signer for ``publisher`` on this hub."""
     if config.plugin_publishers_locked:
         raise HTTPException(409, LOCKED.format(publisher=publisher))
     if publisher in config.plugin_core_publishers:
@@ -32,7 +31,6 @@ def check_may_trust(config: HubConfig, publisher: str) -> None:
 async def trust(
     conn: AsyncConnection, user: Principal, config: HubConfig, publisher: str, signer: str, note: str | None = None
 ) -> bool:
-    """Trust ``signer`` for ``publisher``, with its audit row; False when the hub trusted it already."""
     check_may_trust(config, publisher)
     try:
         signer_publisher(publisher, signer)
@@ -48,7 +46,6 @@ async def trust(
 
 
 async def remove(conn: AsyncConnection, user: Principal, entry_id: int) -> None:
-    """Stop trusting signer ``entry_id``, with its audit row; 404 when there is no such live row."""
     row = await repository.remove_signer(conn, entry_id, user.user_id)
     if row is None:
         raise HTTPException(404, f"no trusted signer {entry_id}: see `evo-agents hub plugin publisher list`")
@@ -89,7 +86,6 @@ async def list_publishers(conn: AsyncConnection, config: HubConfig) -> list[Plug
 
 
 async def all_publishers(engine: AsyncEngine, config: HubConfig) -> list[PluginPublisher]:
-    """``list_publishers``, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await list_publishers(conn, config)
 
@@ -97,7 +93,6 @@ async def all_publishers(engine: AsyncEngine, config: HubConfig) -> list[PluginP
 async def trust_and_list(
     engine: AsyncEngine, user: Principal, config: HubConfig, publisher: str, signer: str, note: str | None
 ) -> list[PluginPublisher]:
-    """``trust`` ``signer`` for ``publisher``, then the publishers, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         await trust(conn, user, config, publisher, signer, note)
         return await list_publishers(conn, config)
@@ -106,7 +101,6 @@ async def trust_and_list(
 async def remove_and_list(
     engine: AsyncEngine, user: Principal, config: HubConfig, entry_id: int
 ) -> list[PluginPublisher]:
-    """``remove`` signer ``entry_id``, then the publishers, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         await remove(conn, user, entry_id)
         return await list_publishers(conn, config)

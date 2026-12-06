@@ -87,9 +87,6 @@ async def remove_plugin(request: Request, name: PluginName, user: AdminUser) -> 
     return await actions.remove(request.app.state.engine, user, name, request.app.state.hub_version)
 
 
-# The hub's own layer of a plugin's config
-
-
 @router.get("/{name}/backend", response_model=BackendStatus, responses=READ_REFUSALS)  # pyright: ignore[reportArgumentType]
 async def plugin_backend(request: Request, name: PluginName) -> BackendStatus:
     """The state of the plugin's backend as the plugin host last reported it: running, restarting, or in backoff with

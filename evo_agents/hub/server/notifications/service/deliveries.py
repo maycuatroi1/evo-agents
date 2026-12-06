@@ -115,13 +115,10 @@ log = logging.getLogger(__name__)
 
 
 def backoff(attempts: int) -> timedelta:
-    """How long a delivery waits after its ``attempts``-th failed try."""
     return timedelta(seconds=min(BACKOFF_SECONDS * 2 ** max(0, attempts - 1), BACKOFF_MAX_SECONDS))
 
 
 def _target(row) -> tuple[str, dict]:
-    """The kind of the class a locked delivery goes to, and the config its ``send`` gets: the device's address and
-    params for a device, the channel's config for a channel, nothing for the web."""
     if row.device_id is not None:
         return row.device_kind, {**(row.device_params or {}), "address": row.device_address}
     if row.has_channel:
@@ -130,8 +127,6 @@ def _target(row) -> tuple[str, dict]:
 
 
 def _refused(row, cls: type[Channel] | None, missing: str) -> str | None:
-    """Why a locked delivery fails before its class is tried, or None: no class, a channel turned off, no grant on the
-    project now, or the web session of its channel, or the token of its device, ended."""
     if cls is None:
         return missing
     if row.has_channel and not row.enabled:
@@ -146,7 +141,6 @@ def _refused(row, cls: type[Channel] | None, missing: str) -> str | None:
 
 
 async def _gone(conn: AsyncConnection, row, reason: str) -> None:
-    """The channel of a delivery turned off, or its device removed with its deliveries, for ``reason``."""
     if row.device_id is not None:
         removed = await push_repository.remove_device(conn, row.device_id)
         if removed is not None:
@@ -162,7 +156,6 @@ async def _gone(conn: AsyncConnection, row, reason: str) -> None:
 
 
 async def _instance(conn: AsyncConnection, delivery_id: int, kind: str, cls, instances: dict, config):
-    """The pass's instance of ``cls`` for ``kind``, made once; None when it cannot be made (the delivery failed)."""
     channel = instances.get(kind)
     if channel is None:
         try:
@@ -174,8 +167,6 @@ async def _instance(conn: AsyncConnection, delivery_id: int, kind: str, cls, ins
 
 
 async def _not_sent(conn: AsyncConnection, delivery_id: int, row, kind: str, exc: Exception) -> str:
-    """What becomes of a delivery whose class raised ``exc``: tried later, or failed (and its channel or device gone
-    for ChannelGone)."""
     where = {"delivery_id": delivery_id, "channel": kind}
     windowed = _windowed(row)
     if windowed and row.past_window:  # tried DECISION_WINDOW since its first try: it fails with this error
@@ -203,12 +194,10 @@ async def _not_sent(conn: AsyncConnection, delivery_id: int, row, kind: str, exc
 
 
 def _windowed(row) -> bool:
-    """Whether a locked delivery is tried within DECISION_WINDOW: a decision's, on a channel."""
     return bool(row.has_channel) and row.decision_id is not None
 
 
 def _withheld(row, notification: Outgoing) -> str | None:
-    """Why a channel's delivery went without the notification's content, as its ``prepare`` said, or None."""
     extra = notification.extra or {}
     if not row.has_channel or extra.get("restricted") is not True:
         return None
@@ -217,8 +206,6 @@ def _withheld(row, notification: Outgoing) -> str | None:
 
 
 async def _deliver_one(conn: AsyncConnection, delivery_id: int, instances: dict, config) -> str | None:
-    """Try delivery ``delivery_id`` once, in the caller's transaction; delivered, retried or failed, or None when it
-    is no longer due (taken by another pass, or done meanwhile) or quiet hours hold it."""
     row = await outbox.lock_due(conn, delivery_id)
     if row is None:
         return None
@@ -266,10 +253,6 @@ async def _deliver_one(conn: AsyncConnection, delivery_id: int, instances: dict,
 
 
 async def queue_edits(conn: AsyncConnection, batch: int = EDIT_BATCH) -> int:
-    """Give each channel's message of a decision that is no longer open (answered, cancelled or expired) its edit, in
-    the caller's transaction: a delivery of the same notification on the same channel whose ``edit_of`` names the
-    first, due now, and the first marked settled. The first deliveries are those delivered with the message's id and
-    not settled; how many got an edit."""
     queued = await outbox.queue_edits(conn, batch)
     if queued:
         log.info("edits of channel messages queued", extra={"count": queued})
@@ -277,14 +260,10 @@ async def queue_edits(conn: AsyncConnection, batch: int = EDIT_BATCH) -> int:
 
 
 async def decision_settled(conn: AsyncConnection) -> None:
-    """Once ``conn``'s transaction, which answered or closed a decision, commits, a pass of the job runs, whose
-    sweep queues the edits of the messages channels sent of it (``queue_edits``)."""
     await bus.soon(jobs.DELIVER_NOTIFICATIONS, conn)
 
 
 async def _database_failed(engine, delivery_id: int, exc: SQLAlchemyError) -> str:
-    """What becomes of delivery ``delivery_id`` whose transaction a database error ended: a failed try, in a
-    transaction of its own, as a channel's failure is; failed when even that does not write."""
     where = {"delivery_id": delivery_id}
     log.warning("notification delivery hit a database error", extra=where, exc_info=exc)
     error = error_text(exc)
@@ -306,9 +285,6 @@ async def _database_failed(engine, delivery_id: int, exc: SQLAlchemyError) -> st
 async def deliver_notifications(
     engine, *, config=None, batch: int = DELIVERY_BATCH, blobs: BlobStore | None = None
 ) -> dict:
-    """One pass of the job hub.deliver_notifications: each pending delivery that is due, tried once in a transaction
-    of its own, with ``blobs`` the store the files of notifications are presigned from (PASS_BLOBS). Returns how many
-    were delivered, are to be tried again, and failed."""
     report = {"delivered": 0, "retried": 0, "failed": 0}
     async with engine.begin() as conn:
         await queue_edits(conn)

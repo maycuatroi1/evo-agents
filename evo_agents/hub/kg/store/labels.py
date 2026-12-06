@@ -33,7 +33,6 @@ KEY = "kg_labels"  # the facet's field that holds them, which facet_job does not
 
 
 def split(body: Mapping) -> tuple[dict, list[dict]]:
-    """(the facet's body without its labels, the labels)."""
     found = body.get(KEY) if isinstance(body, Mapping) else None
     kept = {key: value for key, value in (body or {}).items() if key != KEY}
     return kept, [item for item in found or [] if isinstance(item, Mapping)][: facets.MAX_LABELS]
@@ -46,7 +45,6 @@ def _owner(t, kind: str, project_id: int, session_id: str | None, run_id: int | 
 
 
 async def run_label(conn: AsyncConnection, run_id: int) -> dict | None:
-    """The label of a run's searches: its plan's label, else its project's default label."""
     r, p, pr = tables.runs, tables.plans, tables.projects
     query = (
         select(p.c.label, pr.c.default_label)
@@ -98,7 +96,6 @@ async def replace(
     labels: list[Mapping],
     label: Mapping | None,
 ) -> int:
-    """Put ``labels`` in place of the searches the session's or the run's facet had before; how many rows."""
     t = tables.kg_query_labels
     await conn.execute(delete(t).where(_owner(t, kind, project_id, session_id, run_id)))
     rows = _rows(labels)
@@ -112,8 +109,6 @@ async def replace(
     return len(rows)
 
 
-# The night's signal
-
 SIGNAL_KEY = "kg.query.grep_after_rate"  # of the night's chains of kg lookups, the percent a grep followed right away
 SIGNAL_SOURCE = "hub.collect"
 SIGNAL_WORDS = (
@@ -124,8 +119,6 @@ SIGNAL_WORDS = (
 
 @dataclass(frozen=True)
 class _Item:
-    """One item of a batch, as ``signals.push`` reads it."""
-
     key: str
     value: float
     external_id: str
@@ -138,8 +131,6 @@ class _Item:
 
 
 def grep_after_percent(figures: Mapping | None) -> float | None:
-    """The night's grep_after_rate in percent, from its figures' ``kg_health.retrieval``; None when no chain of
-    lookups came in the span, or the facets are older than the labels."""
     health = figures.get("kg_health") if isinstance(figures, Mapping) else None
     found = health.get("retrieval") if isinstance(health, Mapping) else None
     if not isinstance(found, Mapping) or not facets.count(found.get("chains")):
@@ -158,9 +149,6 @@ async def push_number(
     value: float,
     external_id: str,
 ) -> bool:
-    """Push the number ``value`` as signal ``key`` of the project, as ``owner_id`` (a member), the key added to the
-    registry with ``unit`` and ``words`` the first time; idempotent per ``external_id``. In a savepoint of ``conn``: a
-    signal refused or past the day's cap leaves the rest of the transaction as it is. Whether a signal was stored."""
     sk = tables.signal_keys
     row = {"project_id": project_id, "name": key, "kind": "number", "unit": unit}
     row |= {"description": words, "source": SIGNAL_SOURCE, "created_by": owner_id}
@@ -181,7 +169,6 @@ async def push_number(
 
 
 async def push_grep_after(conn: AsyncConnection, project_id: int, owner_id: int | None, night: date, figures) -> bool:
-    """Push the night's SIGNAL_KEY for the project as the night shift's owner (``push_number``), once per night."""
     value = grep_after_percent(figures)
     if value is None or owner_id is None:
         return False

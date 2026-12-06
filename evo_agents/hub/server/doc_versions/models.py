@@ -57,6 +57,5 @@ class DocVersions(BaseModel):
 
 
 def doc_key(name: str) -> str:
-    """The key of the document ``name`` is a version of, as the web's ``docKey`` has it."""
     name = name.strip()
     return (name[name.rfind("/") + 1 :] or name).lower()

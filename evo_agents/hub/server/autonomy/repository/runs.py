@@ -22,26 +22,22 @@ async def project_name(conn: AsyncConnection, project_id: int) -> str:
 
 
 async def profile_handle(conn: AsyncConnection, profile_id: int) -> str | None:
-    """The handle of the agent profile; None when there is no such one."""
     ap = tables.agent_profiles
     return (await conn.execute(select(ap.c.handle).where(ap.c.id == profile_id))).scalar_one_or_none()
 
 
 async def message_author(conn: AsyncConnection, message_id: int):
-    """(author_user_id, author_profile_id, run_id) of the chat message; None when there is no such one."""
     m = tables.chat_messages
     query = select(m.c.author_user_id, m.c.author_profile_id, m.c.run_id).where(m.c.id == message_id)
     return (await conn.execute(query)).one_or_none()
 
 
 async def principal_and_snapshot(conn: AsyncConnection, run_id: int):
-    """(principal_id, autonomy) of the run; None when there is no such one."""
     r = tables.runs
     return (await conn.execute(select(r.c.principal_id, r.c.autonomy).where(r.c.id == run_id))).one_or_none()
 
 
 async def snapshot_row(conn: AsyncConnection, run_id: int):
-    """(principal_id, autonomy, project_id, repo, repos, profile_id) of the run; None when there is no such one."""
     r = tables.runs
     columns = (r.c.principal_id, r.c.autonomy, r.c.project_id, r.c.repo, r.c.repos, r.c.profile_id)
     return (await conn.execute(select(*columns).where(r.c.id == run_id))).one_or_none()
@@ -53,8 +49,6 @@ async def write_snapshot(conn: AsyncConnection, run_id: int, written: dict) -> N
 
 
 async def share_levels(conn: AsyncConnection, run_id: int, lending: Iterable[int] = ()) -> list[tuple[int, str | None]]:
-    """(share id, level) of each credential share run ``run_id`` holds a live lease under, and of the shares
-    ``lending``."""
     cl, cs = tables.credential_leases, tables.credential_shares
     held = select(cl.c.share_id).where(cl.c.run_id == run_id, cl.c.share_id.is_not(None), cl.c.revoked_at.is_(None))
     ids = {*(await conn.execute(held)).scalars(), *lending}

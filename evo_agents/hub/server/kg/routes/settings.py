@@ -63,14 +63,11 @@ async def undo_settings(request: Request, project: ProjectName, body: UndoBody, 
 
 
 def _by_type(found: dict) -> dict:
-    """The kg_search figures of each question type of an eval's ``found``: aggregates only, never a question."""
     rows = found.get("by_type") or {}
     return {t: fig for t, row in rows.items() if (fig := model.figures((row or {}).get("kg_search")))}
 
 
 def _measure(project, access, sink, audience, graphs, found_set, current, candidate, split, limit, snapshot=None):
-    """The split of ``found_set`` asked of the newest graph with ``current`` and with ``candidate``: ``snapshot``, the
-    snapshot of the hub's tables, when given, else the graph file (``kg_graph.reading``). Blocking."""
     from evo_agents.kg.eval.core import HOLDOUT, TUNE
 
     question_set = found_set[0] if found_set else None

@@ -15,9 +15,6 @@ from evo_agents.clikit import NOTHING, Result, Stderr, Text, View
 
 @dataclass(frozen=True)
 class Reported(Result):
-    """A :class:`Result` whose ``after`` is written after the rest, with ``--json`` too; ``printed`` False writes
-    nothing but ``after``."""
-
     after: View = NOTHING
     printed: bool = True
 
@@ -28,5 +25,4 @@ class Reported(Result):
 
 
 def to_stderr(*lines: str) -> View:
-    """``lines`` written to stderr; nothing for none."""
     return Stderr(Text(*lines)) if lines else NOTHING

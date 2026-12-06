@@ -23,7 +23,6 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 
 def plugin_notice_tables(metadata: MetaData) -> Table:
-    """plugin_notice_keys (0097), added to ``metadata``."""
     return Table(
         "plugin_notice_keys",
         metadata,

@@ -67,9 +67,6 @@ async def queue_run(
     fixes: int | None = None,
     branch: str | None = None,
 ) -> int | None:
-    """Queue the next run of open cycle ``cycle_id`` in ``mode``, a fix of ``red_tag``, or of ``branch``, the release
-    branch run ``fixes`` pushed whose CI before the tag failed (see the module); its id, or None when another release
-    run of the project is active."""
     found = await cycle_of(conn, cycle_id)
     budget = releases.run_budget()
     if mode == "fix" and fixes is not None:
@@ -110,11 +107,7 @@ async def queue_run(
     return run_id
 
 
-# Going on
-
-
 async def newest_tag(conn: AsyncConnection, found):
-    """The tag of highest version cycle ``found`` (``cycle_of``) follows, or None."""
     prefix = releases.tag_prefix(found.tag_pattern) + "*"
     rows = await tags_repo.tags_of(conn, found.id)
     versioned = [(releases.tag_version(row.tag, prefix) or (-1, -1, -1), row.id, row) for row in rows]
@@ -122,11 +115,6 @@ async def newest_tag(conn: AsyncConnection, found):
 
 
 async def left_behind(conn: AsyncConnection, cycle_id: int):
-    """The newest release run of cycle ``cycle_id`` when its landing left its branch release/<version> on origin:
-    refused or failed, no tag made; None otherwise. The next run of the cycle would push that same branch (a fix takes
-    the next patch of its red tag), so it waits for ``releases.service.settle``, which tags a merge of it a person made, or
-    deletes the branch and then queues that run (2026-11-25, run #12580: a person merged release/0.73.4 as they answered
-    continue, the run that answer queued pushed release/0.73.4 again and failed push_conflict)."""
     newest = await runs_repo.newest_run(conn, cycle_id)
     if newest is None or newest.branch is None or newest.tagged is not None:
         return None
@@ -134,8 +122,6 @@ async def left_behind(conn: AsyncConnection, cycle_id: int):
 
 
 async def held_by(conn: AsyncConnection, found):
-    """The run (``left_behind``) whose branch holds the next move of cycle ``found``, when that move queues a run: its
-    newest tag is red or it has none; None when nothing holds it."""
     tag = await newest_tag(conn, found)
     if tag is not None and tag.ci_state in (*release_ci.WATCHED, "timeout"):
         return None
@@ -143,8 +129,6 @@ async def held_by(conn: AsyncConnection, found):
 
 
 async def _go_on_candidate(conn: AsyncConnection, found, candidate) -> str:
-    """The next move of open cycle ``found`` whose run ``candidate`` waits behind the CI before its tag: a fix run of
-    its branch when that CI failed with a failed job; else the CI followed, or the workflow dispatched, again."""
     if candidate.ci_state == "failed" and (candidate.ci_failures or {}).get("jobs"):
         run_id = await queue_run(conn, found.id, "fix", fixes=candidate.run_id, branch=candidate.branch)
         if run_id is None:
@@ -157,10 +141,6 @@ async def _go_on_candidate(conn: AsyncConnection, found, candidate) -> str:
 
 
 async def go_on(conn: AsyncConnection, found) -> str:
-    """The next move of open cycle ``found`` (``cycle_of``) that nothing holds, in words: for a run whose branch waits
-    behind the CI before its tag (``runs_repo.candidate``), that CI's next move (``_go_on_candidate``); else the CI of
-    its newest tag followed again from now when it was pending, running or overdue; else the fix of its red newest tag,
-    or a new cut when it has no tag of its own yet, queued."""
     candidate = await runs_repo.candidate(conn, found.id)
     if candidate is not None:
         return await _go_on_candidate(conn, found, candidate)
@@ -175,13 +155,7 @@ async def go_on(conn: AsyncConnection, found) -> str:
     return f"run #{run_id} " + (f"fixes {red} forward" if red else f"cuts {found.target_ref} again")
 
 
-# Retrying
-
-
 async def retry(conn: AsyncConnection, cycle_id: int, kind: str, text: str) -> bool:
-    """Count a retry of ``kind`` (``release_ci.RETRY_KINDS``) on open cycle ``cycle_id`` and say ``text``, what the
-    hub does again, in the cycle's thread; whether one was left. The thread is written in a savepoint: one that
-    cannot be written leaves the retry counted, saying so in the log."""
     made = await cycles_repo.count_retry(conn, cycle_id, kind, release_ci.AUTO_RETRIES)
     if made is None:
         return False
@@ -207,19 +181,12 @@ async def _say(conn: AsyncConnection, cycle_id: int, text: str) -> None:
 
 
 async def queue_again(conn: AsyncConnection, row) -> int | None:
-    """Queue release run ``row`` (``runs_repo.release_run``) of an open cycle once more, in its mode, of its red tag
-    or of the branch it fixes; the new run's id, or None when another release run of the project is active."""
     if row.fixes_run is not None:
         return await queue_run(conn, row.cycle_id, "fix", fixes=row.fixes_run, branch=row.fixed_branch)
     return await queue_run(conn, row.cycle_id, row.mode, red_tag=row.red_tag)
 
 
-# Stopping
-
-
 async def stop_cycle(conn: AsyncConnection, cycle_id: int, reason: str, cause: str) -> bool:
-    """Stop cycle ``cycle_id`` while it is open, keeping ``cause`` and ``reason``, and ask its owner what next;
-    whether it stopped now."""
     stopped = await cycles_repo.stop(conn, cycle_id, reason, cause)
     if not stopped:
         return False
@@ -241,7 +208,6 @@ def _tag_line(row) -> str:
 
 
 async def _facts(conn: AsyncConnection, found) -> tuple[list[str], int]:
-    """The lines that say where stopped cycle ``found`` stands, and its last run."""
     tags = await tags_repo.tags_of(conn, found.id)
     items = await runs_repo.cycle_runs(conn, found.id)
     lines = [
@@ -267,7 +233,6 @@ async def _facts(conn: AsyncConnection, found) -> tuple[list[str], int]:
 
 
 async def ask_owner(conn: AsyncConnection, cycle_id: int) -> int:
-    """Ask the owner of stopped cycle ``cycle_id`` what next (see the module); the decision's id."""
     found = await cycle_of(conn, cycle_id)
     lines, last_run = await _facts(conn, found)
     question = runs.clip(
@@ -313,13 +278,9 @@ async def ask_owner(conn: AsyncConnection, cycle_id: int) -> int:
     return decision_id
 
 
-# Notices
-
-
 async def notify_release(
     conn: AsyncConnection, found, *, event: str, title: str, body: str, run_id: int | None, details: dict
 ) -> int:
-    """Send the owner of cycle ``found`` (``cycle_of``) a notice of kind release about ``event``."""
     return await NOTIFIER.notify(
         conn,
         user_id=found.owner_id,

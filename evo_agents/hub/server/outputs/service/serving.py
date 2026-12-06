@@ -51,8 +51,6 @@ def _headers(row, download: bool, cdn: bool) -> dict[str, str]:
 async def serve(
     request: Request, row, download: bool, asked: str | None, if_none_match: str | None, *, cdn: bool = False
 ) -> Response:
-    """The answer of output ``row``'s bytes (see the module), for a caller who may read them; ``cdn`` serves an
-    interactive answer under INTERACTIVE_POLICY, which only the chat's route asks, for a chat that is not restricted."""
     headers = _headers(row, download, cdn)
     if _matches(if_none_match, headers["ETag"]):
         return Response(status_code=304, headers=headers)

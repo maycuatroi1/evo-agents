@@ -46,8 +46,6 @@ async def hold(
     goal_id: int | None,
     evidence: Mapping | None = None,
 ) -> int:
-    """Put use cases ``codes`` of document ``document_id`` in ``delivering``, held by work item ``item_id``; how many
-    rows changed."""
     codes = list(codes)
     s = tables.srs_delivery
     query = select(s.c.code_key, s.c.evidence).where(
@@ -71,7 +69,6 @@ async def hold(
 
 
 async def _merges(conn: AsyncConnection, project_id: int, plan_id: str | None) -> tuple[list[int], list[str]]:
-    """The ids of the merge requests of the queue for ``plan_id``, and the commits they merged."""
     if not plan_id:
         return [], []
     q = tables.merge_queue
@@ -81,8 +78,6 @@ async def _merges(conn: AsyncConnection, project_id: int, plan_id: str | None) -
 
 
 async def held(conn: AsyncConnection, project_id: int) -> list[tuple]:
-    """The ``delivering`` rows of the project's ledger held by a work item, each with the item and the deliver it
-    waits on (None for a build whose deliver is not made yet): (row, item, deliver)."""
     s, i = tables.srs_delivery, tables.loop_items
     rows = (
         await conn.execute(
@@ -117,7 +112,6 @@ async def held(conn: AsyncConnection, project_id: int) -> list[tuple]:
 
 
 async def _criteria(conn: AsyncConnection, project_id: int, rows, qa: str) -> dict[tuple[int, str], object]:
-    """The criteria of the use cases of ``rows`` by (document, ``ref_key``)."""
     by_document: dict[int, list[str]] = {}
     for row in rows:
         by_document.setdefault(row.document_id, []).append(row.code)
@@ -143,8 +137,6 @@ async def _record(conn: AsyncConnection, project_id: int, row, state: str, evide
 
 
 async def sync(conn: AsyncConnection, project_id: int) -> int:
-    """Settle the ``delivering`` rows of the project's ledger by the state of their work items and the gate of
-    delivery, and send back the use cases delivered that a criterion failed after; how many rows changed."""
     from evo_agents.hub.server.autonomy.service.policies import effective_policy  # it imports the Loop's state
 
     found = await held(conn, project_id)

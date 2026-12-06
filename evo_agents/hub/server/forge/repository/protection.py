@@ -20,7 +20,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def repo_origins(conn: AsyncConnection, project_id: int) -> dict[str, str | None]:
-    """The project's repos, each with its origin, by name."""
     pr = tables.project_repos
     rows = await conn.execute(select(pr.c.name, pr.c.origin).where(pr.c.project_id == project_id).order_by(pr.c.name))
     return {row.name: row.origin for row in rows}
@@ -36,25 +35,20 @@ def _checks(project_id: int):
 
 
 async def checks(conn: AsyncConnection, project_id: int) -> dict:
-    """The last check of each repo of the project that has one, by repo, with the login of who asked."""
     return {row.repo: row for row in await conn.execute(_checks(project_id))}
 
 
 async def check_of(conn: AsyncConnection, project_id: int, repo: str):
-    """The last check of ``repo`` of the project, with the login of who asked; it must be there."""
     return (await conn.execute(_checks(project_id).where(tables.curator_repo_checks.c.repo == repo))).one()
 
 
 async def put_check(conn: AsyncConnection, project_id: int, repo: str, values: dict) -> None:
-    """Keep ``values`` as the last check of ``repo`` of the project, in place of the one before."""
     rc = tables.curator_repo_checks
     statement = pg_insert(rc).values(project_id=project_id, repo=repo, **values)
     await conn.execute(statement.on_conflict_do_update(constraint="curator_repo_checks_pkey", set_=values))
 
 
 async def fresh_check(conn: AsyncConnection, project_id: int, repo: str):
-    """The last check of ``repo``: its owner/name, whether it passed, its reason and whether it is within
-    PROTECTION_DAYS (``fresh``); None when it has none."""
     rc = tables.curator_repo_checks
     fresh = (rc.c.checked_at > func.now() - timedelta(days=PROTECTION_DAYS)).label("fresh")
     query = select(rc.c.github_repo, rc.c.protected, rc.c.reason, fresh).where(
@@ -64,8 +58,6 @@ async def fresh_check(conn: AsyncConnection, project_id: int, repo: str):
 
 
 async def waited_for(conn: AsyncConnection) -> list:
-    """The repos of GitHub a planned change waits for (each repo of a change in several) whose ruleset is due a check:
-    none within PROTECTION_DAYS, or a last check that did not pass, WAITING_RECHECK ago or more."""
     c, pr, rc = tables.curator_changes, tables.project_repos, tables.curator_repo_checks
     cr = tables.curator_change_repos
     repo = func.coalesce(cr.c.repo, c.c.repo)
@@ -88,7 +80,6 @@ async def waited_for(conn: AsyncConnection) -> list:
 
 
 async def stale(conn: AsyncConnection) -> list:
-    """The rulesets checked more than RECHECK_HOURS ago, oldest first."""
     rc, pr = tables.curator_repo_checks, tables.project_repos
     query = (
         select(rc.c.project_id, rc.c.repo, pr.c.origin)

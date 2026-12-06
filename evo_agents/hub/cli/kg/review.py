@@ -34,9 +34,6 @@ FINGERPRINT_SAFE = ":"  # a fingerprint's ':' stays as it is in the path
 
 
 class KgReview(KgResource):
-    """The review queue of a project's graph: GET /v1/kg/{p}/review, POST and DELETE .../review/{fp}/dismiss, POST
-    .../review/apply."""
-
     collection = "review"
 
     def queue(self, state: str, rule: str | None = None, cluster: str | None = None) -> dict:
@@ -54,8 +51,6 @@ class KgReview(KgResource):
 
 @dataclass(frozen=True)
 class ReviewApply:
-    """What ``review apply`` asks: the most decisions, of which rule, by which loop and run, and whether to decide."""
-
     origin: str
     max_decisions: int
     dry_run: bool
@@ -80,7 +75,6 @@ def names(nodes: list[dict]) -> str:
 
 
 def item_what(item: dict) -> str:
-    """The nodes of a queue item, and the mentions, samples or path its rule found."""
     detail = item["detail"]
     more = f" (+{len(item['nodes']) - NODES_SHOWN})" if len(item["nodes"]) > NODES_SHOWN else ""
     extra = []

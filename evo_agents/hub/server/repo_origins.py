@@ -31,8 +31,6 @@ class RepoOrigin:
 async def repo_origins(
     conn: AsyncConnection, project_id: int, owner_id: int, names: Iterable[str]
 ) -> dict[str, RepoOrigin]:
-    """The origin of each of ``names`` that has one (see the module's docstring), for a run of project ``project_id``
-    dispatched by ``owner_id``; a repo without one is left out."""
     wanted = list(dict.fromkeys(name for name in names if isinstance(name, str) and name))
     if not wanted:
         return {}

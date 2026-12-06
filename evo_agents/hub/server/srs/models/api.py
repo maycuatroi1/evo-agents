@@ -506,9 +506,6 @@ class SrsSettleIn(StrictModel):
     )
 
 
-# Acceptance criteria of use cases
-
-
 class SrsEvidenceIn(StrictModel):
     kind: Literal[EVIDENCE_KINDS] = Field(
         description="url: a link (http or https); file: a file you uploaded to the hub, by its attachment id; output: "

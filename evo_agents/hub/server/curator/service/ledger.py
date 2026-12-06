@@ -15,8 +15,6 @@ from evo_agents.hub.server.curator.repository import ledger as repo
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal
 
-# Writing
-
 
 def _what(text: str) -> str:
     flat = " ".join(str(text or "").split()) or "-"
@@ -53,8 +51,6 @@ async def append(
     outcome: str | None = None,
     details: dict | None = None,
 ) -> int:
-    """Add a line to proposal ``proposal_id``'s ledger, in the caller's transaction; its id. The one write of
-    curator_ledger: lines are never changed or deleted."""
     if action not in ledger.ACTIONS or actor not in ledger.ACTORS:
         raise ValueError(f"no ledger line is {action!r} by {actor!r}")
     if actor == "agent" and run_id is None:
@@ -83,7 +79,6 @@ async def append(
 
 
 async def _evidence_texts(conn: AsyncConnection, proposal) -> list[str]:
-    """The evidence of a proposal (a row with ``evidence`` and ``finding_ids``) and of its findings, as text."""
     items = [item for item in proposal.evidence or [] if isinstance(item, dict)]
     ids = list(proposal.finding_ids or [])
     if ids:
@@ -93,8 +88,6 @@ async def _evidence_texts(conn: AsyncConnection, proposal) -> list[str]:
 
 
 async def trigger_for(conn: AsyncConnection, proposal) -> dict:
-    """The figures that set off ``proposal`` (a row with ``run_id``, ``lens``, ``evidence`` and ``finding_ids``):
-    ``ledger.trigger_of`` over the night's figures of the review run that wrote it."""
     row = await repo.run_figures(conn, proposal.run_id)
     figures = row.figures if row is not None else None
     texts = await _evidence_texts(conn, proposal)
@@ -102,8 +95,6 @@ async def trigger_for(conn: AsyncConnection, proposal) -> dict:
 
 
 async def cites_corrections(conn: AsyncConnection, proposal) -> bool:
-    """Whether the evidence of ``proposal`` (a row with ``run_id``, ``evidence`` and ``finding_ids``, its findings'
-    included) points at an entry of ``corrections`` in the night's figures of the review run that wrote it."""
     row = await repo.run_figures(conn, proposal.run_id)
     if row is None or not isinstance(row.figures, dict):
         return False
@@ -111,8 +102,6 @@ async def cites_corrections(conn: AsyncConnection, proposal) -> bool:
 
 
 async def proposal_recorded(conn: AsyncConnection, project_id: int, proposal_id: int) -> None:
-    """The first line of a proposal a review run recorded: ``proposed``, or ``dropped`` as a repeat, by the run's
-    agent, with the figures that set it off."""
     row = await repo.recorded_proposal(conn, proposal_id)
     dropped = row.state == "dropped"
     what = (
@@ -153,8 +142,6 @@ async def proposal_answered(
     agent: str | None = None,
     chat_run_id: int | None = None,
 ) -> None:
-    """The line of an admin's answer: accepted, rejected or deferred, by them, or by the project's ``agent`` for them in
-    chat run ``chat_run_id`` (``curator.service.threads``), which ``details`` names."""
     state = review.ANSWERED[action]
     what = f"{login} {state} it"
     if action == "defer" and days:
@@ -181,7 +168,6 @@ async def proposal_answered(
 
 
 async def change_recorded(conn: AsyncConnection, change_id: int) -> None:
-    """The line of what an accepted proposal became: the Curator's plan on its branch, or a change left open."""
     row = await repo.change(conn, change_id)
     if row.plan_id is None:
         await append(
@@ -220,18 +206,12 @@ def _verdict(row) -> dict:
 
 
 async def _builder_commit(conn: AsyncConnection, run_id: int | None) -> str | None:
-    """The commit the Builder's last step report named, else the run's own."""
     if run_id is None:
         return None
     return await repo.builder_commit(conn, run_id)
 
 
 async def change_moved(conn: AsyncConnection, change_id: int, old: str, new: str, extra: dict | None = None) -> None:
-    """The lines a move of change ``change_id`` from ``old`` to ``new`` adds, from the change as it is now and
-    ``extra`` (``actor``, ``actor_id``, ``login``, ``before_sha`` of a merge, and ``agent`` and ``chat_run`` of one the
-    agent of a proposal's thread made for ``login``; ``run_id`` and ``note`` of a Builder that dropped it, ``actor``
-    ``curator`` of the hub's close of a branch that changes nothing; ``merge_request`` and ``into``, its iid and
-    target branch, of a merge of the queue on GitLab)."""
     extra = extra or {}
     row = await repo.change(conn, change_id)
     line = {"project_id": row.project_id, "proposal_id": row.proposal_id, "change_id": row.id}
@@ -325,8 +305,6 @@ async def change_moved(conn: AsyncConnection, change_id: int, old: str, new: str
 
 
 async def _merged(conn: AsyncConnection, row, line: dict, pull: dict, extra: dict) -> None:
-    """The line of a merge of change ``row``, by the hub, a member or the agent of its proposal's thread, after the
-    playbook entries that held until its proposal landed are retired."""
     actor = extra.get("actor") or "curator"
     who = "The hub" if actor == "curator" else (extra.get("login") or "A member")
     what = f"{who} merged pull request #{row.pr_number} into {row.base_branch} as {row.merge_sha}"
@@ -360,9 +338,6 @@ async def _merged(conn: AsyncConnection, row, line: dict, pull: dict, extra: dic
 
 
 async def _replayed_merge(conn: AsyncConnection, row, details: dict, what: str) -> tuple[dict, str]:
-    """The details and the words of the hub's merge of change ``row`` once its replays won at the head it merged
-    (``change_tiers.replay_verdict``): the verdict under ``replay`` and, when the merge releases a global skill
-    (``skill_release.wanted``), the skill under ``release``; as they were otherwise."""
     from evo_agents.hub.server.changes.service import tiers as change_tiers
     from evo_agents.hub.server.releases.service import skill_release  # skill_release writes through this module
 
@@ -379,7 +354,6 @@ async def _replayed_merge(conn: AsyncConnection, row, details: dict, what: str) 
 
 
 async def build_failed(conn: AsyncConnection, change, run_id: int, state: str, why: str) -> None:
-    """The line of a Builder of ``change`` (a row of curator_changes) that ended ``state`` without its plan done."""
     await append(
         conn,
         project_id=change.project_id,
@@ -392,12 +366,7 @@ async def build_failed(conn: AsyncConnection, change, run_id: int, state: str, w
     )
 
 
-# Reading
-
-
 async def outcome_due_at(conn: AsyncConnection, proposal_id: int, project_id: int):
-    """When the hub counts the figures of proposal ``proposal_id``'s merged change again; None when it is not merged
-    or its outcome is in."""
     row = await repo.merged_change(conn, proposal_id)
     if row is None:
         return None
@@ -410,8 +379,6 @@ async def outcome_due_at(conn: AsyncConnection, proposal_id: int, project_id: in
 
 
 async def show_ledger(engine: AsyncEngine, user: Principal, project: str, proposal_id: int, sink: str | None) -> Ledger:
-    """The ledger of proposal ``proposal_id`` of ``project`` for ``user`` (with the hub sink header ``sink``), as GET
-    .../proposals/{id}/ledger answers."""
     from evo_agents.hub.server.proposals.service.reads import readable_proposal  # it writes lines through this module
     from evo_agents.hub.server.proposals.service.record import require_reader
 

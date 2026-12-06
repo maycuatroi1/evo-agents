@@ -56,21 +56,16 @@ REVIEWED_STATES = ("draft", "in_review")  # a version in another state lists no 
 
 
 def owners_of(settings: Settings, code: str | None) -> tuple[str, ...]:
-    """The owners the config's ``owners`` names for the group of use case code ``code``; empty for none."""
     group = code_group(code)
     return settings.owners.get(group, ()) if group else ()
 
 
 def may_decide(owners: Sequence[str], login: str, admin: bool) -> bool:
-    """Whether member ``login`` (an admin of the project or not) may review a use case whose owners are ``owners``:
-    anyone when it has none, else one of them (logins are case-insensitive) or an admin."""
     return not owners or admin or login.lower() in {owner.lower() for owner in owners}
 
 
 @dataclass(frozen=True)
 class CaseReview:
-    """One review of a use case that counts, with the number of the version it was recorded on."""
-
     reviewer: str
     reviewer_id: int
     role: str | None
@@ -82,8 +77,6 @@ class CaseReview:
 
 @dataclass(frozen=True)
 class Case:
-    """A use case a version needs reviewed, and why."""
-
     key: str
     code: str | None
     title: str
@@ -92,10 +85,6 @@ class Case:
 
 @dataclass(frozen=True)
 class CaseState:
-    """A use case to review, its state and the reviews that count; its revision in the version (``rev``), the one the
-    approved baseline holds (``released``), whether the revision was sent to review on its own (``submitted``) with
-    @ba's review of that round, the revision's author, and who may not review it (``authors``, never answered)."""
-
     key: str
     code: str | None
     title: str
@@ -115,15 +104,12 @@ class CaseState:
 
 
 def case_name(case: Case | CaseState) -> str:
-    """A use case and its revision as members read them: ``UC ORD-1 r3``."""
     name = case.code or case.title
     rev = getattr(case, "rev", None)
     return f"{name} r{rev}" if rev else name
 
 
 def approved_by(policy: dict | None, approvals: Iterable[ReviewRow | CaseReview]) -> bool:
-    """Whether ``approvals`` approve under ``policy`` (that of the document's kind): each role it requires approved,
-    or one approval when it requires none."""
     approvals = list(approvals)
     required = (policy or {}).get("required") or []
     if not required:
@@ -132,18 +118,12 @@ def approved_by(policy: dict | None, approvals: Iterable[ReviewRow | CaseReview]
 
 
 def round_approvals(held: VersionRow) -> list[ReviewRow]:
-    """The version-wide approvals of the current round of ``held``, which count for every use case of it."""
     if held.state != "in_review":
         return []
     return [r for r in held.reviews if r.round == held.round and r.decision == APPROVE]
 
 
-# What a version changes
-
-
 def needed(old: Document | None, new: Document) -> list[Case]:
-    """The use cases of ``new`` to review against ``old``, the version approved last (None: none yet): those of ``new``
-    in its order, then those ``new`` dropped in the order of ``old``."""
     now = fingerprints(new)
     before = fingerprints(old) if old is not None else {}
     found = []
@@ -160,24 +140,16 @@ def needed(old: Document | None, new: Document) -> list[Case]:
     return found
 
 
-# What was reviewed
-
-
 async def authors_since(conn: AsyncConnection, doc: DocumentRow, number: int) -> set[int]:
-    """The authors of the versions of ``doc`` after the one approved last, up to ``number``."""
     return await rows.authors_between(conn, doc, doc.approved_version or 0, number)
 
 
 async def _approved_before(conn: AsyncConnection, doc: DocumentRow, held: VersionRow) -> int | None:
-    """The version approved before ``held`` when it was approved, as its event ``srs.version.approved`` says; None
-    when none was, or the event is not there."""
     found = await rows.approved_before(conn, doc.id, held.number)
     return int(found) if found and found.isdigit() else None
 
 
 async def _rows(conn: AsyncConnection, doc: DocumentRow, number: int) -> list[tuple[str, CaseReview]]:
-    """(key of the use case, review) recorded on the versions after the one approved last, up to ``number``, oldest
-    first."""
     return [
         (row.key, CaseReview(**{k: val for k, val in row._mapping.items() if k != "key"}))
         for row in await rows.reviews(conn, doc, number)
@@ -185,12 +157,10 @@ async def _rows(conn: AsyncConnection, doc: DocumentRow, number: int) -> list[tu
 
 
 async def _roles(conn: AsyncConnection, project_id: int, ids: set[int]) -> dict[int, str]:
-    """The role on project ``project_id`` of each of the members ``ids`` who has a grant on it."""
     return await people.roles(conn, project_id, ids)
 
 
 def _decides(owners: Sequence[str], admins: set[int], review: CaseReview | ReviewRow) -> bool:
-    """Whether ``review`` counts for a use case whose owners are ``owners`` (``may_decide``)."""
     return may_decide(owners, review.reviewer, review.reviewer_id in admins)
 
 
@@ -206,8 +176,6 @@ def _state(policy: dict | None, counted: Sequence[CaseReview], version_wide: Seq
 
 
 def _case_state(known: History, key: str, revision: Revision | None, reviewed: str) -> str:
-    """``reviewed`` (what the counted reviews make of the use case), unless the baseline decides: approved when it
-    holds this revision, superseded when it holds a newer one."""
     release = known.release(key)
     if release is not None and revision is not None:
         if release.rev == revision.rev:
@@ -220,8 +188,6 @@ def _case_state(known: History, key: str, revision: Revision | None, reviewed: s
 async def _dropped_since_release(
     conn: AsyncConnection, known: History, old: Document | None, new: Document, number: int
 ) -> list[Case]:
-    """The use cases the approved baseline holds that version ``number`` (``new``) dropped, and the version approved
-    last (``old``) does not hold either: removals to review, which ``needed`` cannot see."""
     have = {item.key for item in new.items} | ({item.key for item in old.items} if old is not None else set())
     found = []
     for key in known.releases:
@@ -243,11 +209,6 @@ async def states(
     version_wide: Sequence[ReviewRow],
     known: History | None = None,
 ) -> list[CaseState]:
-    """The use cases version ``held`` of ``doc`` (whose content is ``new``) needs reviewed, each with its state, its
-    revisions and the reviews that count; ``version_wide`` are the version-wide approvals that count for each, ``known``
-    the document's revisions when the caller read them. Empty for a version that is neither a draft, in review nor the
-    version approved last, or has no use case to review; the last one is read against the version approved before
-    it."""
     if held.state == "approved" and held.number == doc.approved_version:
         doc = replace(doc, approved_version=await _approved_before(conn, doc, held))  # what it was approved against
     elif held.state not in REVIEWED_STATES or held.number <= (doc.approved_version or 0):
@@ -309,8 +270,6 @@ async def states(
 
 
 def ready(cases: Sequence[CaseState]) -> bool:
-    """Whether every use case to review is approved, or superseded by a newer approved revision (none is, when there is
-    none)."""
     return bool(cases) and all(case.state in DONE for case in cases)
 
 
@@ -321,7 +280,6 @@ async def key_of(conn: AsyncConnection, item_id: int) -> str:
 async def record(
     conn: AsyncConnection, held: VersionRow, item_id: int, reviewer_id: int, role: str | None, decision: str, body: str
 ) -> None:
-    """Keep a review of use case ``item_id`` on version ``held``."""
     values = {
         "version_id": held.id,
         "item_id": item_id,

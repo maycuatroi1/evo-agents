@@ -45,7 +45,6 @@ log = logging.getLogger(__name__)
 
 
 def _asker(run) -> Asker:
-    """What the account rules read of the run the credential survey found (``credentials._Run``)."""
     return Asker(
         run.id,
         run.owner_id,
@@ -59,7 +58,6 @@ def _asker(run) -> Asker:
 
 
 async def _connections(client: GatewayClient, accounts, reasons: list[str]) -> dict[int, str]:
-    """The gateway's active connection of each account, by secret id; the reason of each account without one."""
     found = {}
     for connection in await client.connections():
         match = NAME.fullmatch(connection.name)
@@ -72,8 +70,6 @@ async def _connections(client: GatewayClient, accounts, reasons: list[str]) -> d
 
 
 async def prepare(app, engine: AsyncEngine, run, worker_id: int, base_url: str) -> Prepared | None:
-    """What the run ``run`` (the credential survey's) on worker ``worker_id`` is leased of the gateway, the key made
-    when it needs a new one; None for a run that does not go through the gateway."""
     async with engine.connect() as conn:
         row = await repo.gateway_run(conn, run.id)
         if row.gateway_provider is None:
@@ -120,7 +116,6 @@ async def _opened(conn: AsyncConnection, sealer: Sealer, lease_id: int) -> str |
 
 
 async def _record_key(conn: AsyncConnection, found: Prepared, run, worker_id: int, sealer: Sealer) -> int:
-    """Write the key made now and the accounts it reaches; the run's earlier keys are marked revoked."""
     await repo.revoke_earlier(conn, run.id)
     common = {
         "run_id": run.id,
@@ -144,8 +139,6 @@ async def _record_key(conn: AsyncConnection, found: Prepared, run, worker_id: in
 
 
 async def record(conn: AsyncConnection, found: Prepared | None, run, worker_id: int, sealer: Sealer) -> list[Lease]:
-    """The gateway lease of ``found``, written in the ask's transaction; none, with an event of the run saying why,
-    when the run may use no account."""
     if found is None:
         return []
     if not found.accounts:
@@ -180,7 +173,6 @@ async def record(conn: AsyncConnection, found: Prepared | None, run, worker_id: 
 
 
 async def undo(app, found: Prepared | None) -> None:
-    """Revoke a key made for an ask that then failed; the gateway failing leaves it to its end."""
     if found is None or found.key_id is None:
         return
     try:
@@ -189,13 +181,7 @@ async def undo(app, found: Prepared | None) -> None:
         log.warning("a gateway key made for a failed ask is left to its end", extra={"why": str(exc)})
 
 
-# Taking keys back
-
-
 def used_with(usage, used: dict) -> dict:
-    """runs.usage ``usage`` with what the gateway counted for one more key of the run added: under ``gateway``, and
-    its cost as total_cost_usd, the figure the run's budget, its page and the account figures read
-    (``curator.run_cost``), for the gateway priced what the run's runtime cannot."""
     usage = dict(usage) if isinstance(usage, dict) else {}
     before = usage.get("gateway") if isinstance(usage.get("gateway"), dict) else {}
     merged = {key: (before.get(key) or 0) + value for key, value in used.items()}  # pyright: ignore[reportOptionalMemberAccess]
@@ -204,8 +190,6 @@ def used_with(usage, used: dict) -> dict:
 
 
 async def _take(engine: AsyncEngine, row, used: dict) -> bool:
-    """Drop the key of lease ``row``, end the leases of its accounts and add its usage to the run's; False when another
-    sweep took it first."""
     async with engine.begin() as conn:
         if not await repo.drop_key(conn, row):
             return False
@@ -215,8 +199,6 @@ async def _take(engine: AsyncEngine, row, used: dict) -> bool:
 
 
 async def sweep(client: GatewayClient, engine: AsyncEngine, batch: int = SWEEP_BATCH) -> int:
-    """Take back the keys of the runs that ended, as the module says; how many. A key the gateway fails on stays for
-    the next sweep."""
     async with engine.connect() as conn:
         rows = await repo.ended_keys(conn, batch)
     done = 0

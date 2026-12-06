@@ -62,7 +62,6 @@ col = sa.column
 
 
 def _queue_check(sources) -> None:
-    """The check of merge_queue as 0081 wrote it, its source one of ``sources``."""
     op.drop_constraint(CHECK, "merge_queue", type_="check")
     op.create_check_constraint(
         CHECK,

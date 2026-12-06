@@ -76,7 +76,6 @@ def _licence() -> list[Column]:
 
 
 def seller_tables(metadata: MetaData) -> tuple[Table, ...]:
-    """hub_identity, market_listings, market_bundles, market_orders, market_payouts and market_purchases (0159)."""
     identity = Table(
         "hub_identity",
         metadata,
@@ -151,7 +150,7 @@ def seller_tables(metadata: MetaData) -> tuple[Table, ...]:
         UniqueConstraint("number", name="market_orders_number_key"),
         UniqueConstraint("license_id", name="market_orders_license_id_key"),
         Index("market_orders_hub_idx", "buyer_hub", "listing_id"),
-        Index("market_orders_address_idx", "buyer_address", "state"),  # 0203
+        Index("market_orders_address_idx", "buyer_address", "state"),
     )
     payouts = Table(
         "market_payouts",

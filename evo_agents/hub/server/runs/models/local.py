@@ -18,7 +18,6 @@ MAX_TITLE_CHARS = 200  # runs.title
 
 
 def one_line(value: str | None) -> str | None:
-    """``value`` as one trimmed line: 422 for a blank one or one with a control character."""
     if value is None:
         return None
     value = value.strip()

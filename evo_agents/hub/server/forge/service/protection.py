@@ -71,7 +71,6 @@ def _repo_check(name: str, origin: str | None, row) -> RepoCheck:
 
 
 async def protection(engine: AsyncEngine, user: Principal, project: str) -> Protection:
-    """The project's repos, each with the last check of its ruleset, for a reader of the project."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         need_reader(access)
@@ -83,7 +82,6 @@ async def protection(engine: AsyncEngine, user: Principal, project: str) -> Prot
 
 
 async def store_check(conn: AsyncConnection, project_id: int, repo: str, owner_repo: str, found, by: int | None):
-    """Keep ``found``, a ``pulls.RulesetCheck`` of ``repo``, as its last check, asked by user ``by`` (None: the hub)."""
     values = {
         "github_repo": owner_repo,
         "default_branch": found.default_branch,
@@ -99,8 +97,6 @@ async def store_check(conn: AsyncConnection, project_id: int, repo: str, owner_r
 async def check_now(
     engine: AsyncEngine, app: GitHubApp | None, config: HubConfig, user: Principal, project: str, repo: str
 ) -> RepoCheck:
-    """Check ``repo`` of ``project`` now with the Curator's App ``app``, for an admin of the project, keep the check
-    and audit it; GitHub is asked outside any transaction."""
     async with engine.begin() as conn:
         access = await project_access(conn, user, project)
         need_reader(access)
@@ -134,12 +130,7 @@ async def check_now(
     return _repo_check(repo, origins[repo], row)
 
 
-# Why a Builder waits, and the job's checks
-
-
 async def ruleset_wait(conn: AsyncConnection, project_id: int, repo: str, *, curator_app: bool) -> str | None:
-    """Why a Builder may not run on ``repo``, a repo of GitHub, for its ruleset yet; None once the hub checked it within
-    PROTECTION_DAYS and found it keeps the Curator's App off. ``curator_app``: whether this hub has that App."""
     check = await store.fresh_check(conn, project_id, repo)
     if check is not None and check.protected and check.fresh:
         return None
@@ -169,9 +160,6 @@ async def ruleset_wait(conn: AsyncConnection, project_id: int, repo: str, *, cur
 
 
 async def check_rulesets(engine: AsyncEngine, curator_app: GitHubApp | None, outcomes: Counter) -> None:
-    """The job's own checks of rulesets, with the Curator's App, each asked of GitHub outside any transaction: first
-    the repos a planned change waits for (``ruleset_checked``), then the checks older than RECHECK_HOURS
-    (``rechecked``). Nothing without the Curator's App; GitHub failing leaves the rest for a later pass."""
     if curator_app is None:
         return
     for word, due in (("ruleset_checked", store.waited_for), ("rechecked", store.stale)):

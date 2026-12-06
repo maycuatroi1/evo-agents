@@ -60,9 +60,6 @@ AGAIN = ("cancelled", "expired")  # a decision in one of these is asked again
 
 @dataclass(frozen=True)
 class Verdict:
-    """What a gate does: act or not; the mode it read (None for a run without a snapshot); why it does not act; whether
-    it waits for an answer; the principal and the project it tells."""
-
     act: bool
     mode: str | None = None
     reason: str | None = None
@@ -78,8 +75,6 @@ class Verdict:
 
 
 def mode_of(choice: Choice, klass: str, risk: bool) -> str:
-    """The mode a gate of ``klass`` acts on: an ask of a project policy acts as before, ``notify:ask_on_risk_paths``
-    asks on a risk path."""
     if choice.mode == ASK and choice.source.startswith(POLICY):
         return autonomy_levels.AUTO
     if klass == "K5" and choice.mode in ACTING and choice.condition == ASK_ON_RISK_PATHS and risk:
@@ -98,9 +93,6 @@ async def check(
     risk=False,
     approval: dict | None = None,
 ) -> Verdict:
-    """The verdict of the gate of ``klass`` on run ``run_id`` for the act ``what`` (a sentence: "merge !4 of api into
-    dev"), named ``key`` among the run's acts, at the head and scope of ``approval`` when it has one; a run of None
-    acts as before."""
     if run_id is None:
         return Verdict(True)
     found = await run_autonomy.recheck(conn, run_id, repo=repo)
@@ -122,7 +114,6 @@ async def check(
 
 
 async def _refuse(conn: AsyncConnection, said: Verdict, reason: str, key: str) -> Verdict:
-    """The refusal ``reason``, audited once for the act ``key``."""
     target = f"run:{said.run_id} {said.klass} {key} mode={said.mode}"
     if not await store.refused_before(conn, target):
         await audit.record(
@@ -139,8 +130,6 @@ async def _refuse(conn: AsyncConnection, said: Verdict, reason: str, key: str) -
 async def _ask(
     conn: AsyncConnection, said: Verdict, choice: Choice, key: str, what: str, approval: dict | None = None
 ) -> Verdict:
-    """Ask the principal, or read the answer of the decision asked before; one asked for another head or scope than
-    ``approval``'s is left behind, cancelled while open, and the question asked again."""
     found = await store.last_decision(conn, said.run_id, key)
     head, scope = (approval or {}).get("head"), (approval or {}).get("scope")
     if found is not None and approval is not None and not approval_heads.holds(found.approval, head, scope):
@@ -199,8 +188,6 @@ async def _open(
 
 
 async def told(conn: AsyncConnection, said: Verdict, key: str, title: str, body: str | None = None) -> None:
-    """Tell the principal of a class in notify what the hub did for the run (the notice ``autonomy``), and the person
-    they report to when they are an intern (``principals.told_to``), audited."""
     if not said.tells:
         return
     for user_id in await principals.told_to(conn, said.principal_id):  # pyright: ignore[reportArgumentType]
@@ -229,7 +216,6 @@ async def told(conn: AsyncConnection, said: Verdict, key: str, title: str, body:
 async def tell_after(
     conn: AsyncConnection, run_id: int | None, klass: str, *, key: str, title: str, repo=None, risk=False
 ) -> None:
-    """After the hub acted for run ``run_id``: tell its principal when ``klass`` is notify for them now."""
     if run_id is None:
         return
     found = await run_autonomy.recheck(conn, run_id, repo=repo)
@@ -240,8 +226,6 @@ async def tell_after(
 
 
 def pull_act(repo: str, number: int, base: str, head: str | None = None, scope: str | None = None) -> dict:
-    """The act of merging pull request ``number`` of ``repo`` on GitHub at ``head`` with ``scope``, as the gates name
-    it."""
     return {
         "key": f"merge {repo}#{number}",
         "what": f"merge pull request #{number} of {repo} into {base}",

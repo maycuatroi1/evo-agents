@@ -39,8 +39,6 @@ REATTACH_KINDS = ("step", "plan", "author", "chat", "task", "release", "history"
 
 
 def _lost_here(worker_id: int, run_ids: list[int]):
-    """The runs of ``run_ids`` worker ``worker_id`` lost within REATTACH, of REATTACH_KINDS and with no cancel asked,
-    each with the id of its next attempt still queued, both rows locked; one a claim holds is left out."""
     r, n = tables.runs, tables.runs.alias("n")
     return (
         select(r.c.id, n.c.id.label("next_id"))
@@ -60,7 +58,6 @@ def _lost_here(worker_id: int, run_ids: list[int]):
 
 
 def _lost_from(run_id: int):
-    """The state run ``run_id`` was in when it was lost, as the event of that move says."""
     e = tables.run_events
     return (
         select(e.c.body["from"].astext)
@@ -73,9 +70,6 @@ def _lost_from(run_id: int):
 async def reattach_lost(
     conn: AsyncConnection, worker_id: int, worker: str, run_ids: list[int], lease: timedelta
 ) -> set[int]:
-    """Re-attach to worker ``worker_id``, named ``worker``, each run of ``run_ids`` it lost a short while ago whose next
-    attempt waits unclaimed (see the module's docstring), its lease ``lease`` from now, in the caller's transaction;
-    the ids of the runs re-attached."""
     back: set[int] = set()
     if not run_ids:
         return back

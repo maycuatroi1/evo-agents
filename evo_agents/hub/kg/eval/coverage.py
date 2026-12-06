@@ -31,15 +31,10 @@ LABEL_KEYS = (
 
 
 def lag_hours(oldest_unread: str | None, now: datetime) -> float | None:
-    """Hours from the oldest commit of the default branch the graph has not read (its committer time, ISO 8601) to
-    ``now``; None when that time does not read."""
     when = instant(oldest_unread) if isinstance(oldest_unread, str) else None
     if when is None or when.tzinfo is None:
         return None
     return round(max((now - when).total_seconds(), 0.0) / 3600, 2)
-
-
-# What agents got from the graph
 
 
 def _lookups(kg: Mapping) -> int:
@@ -51,7 +46,6 @@ def _lookups(kg: Mapping) -> int:
 
 
 def percentile(values: list[int], share: float) -> int:
-    """The nearest-rank percentile ``share`` (0.5, 0.9) of ``values``; 0 for none."""
     if not values:
         return 0
     ordered = sorted(values)
@@ -63,25 +57,6 @@ def _spread(values: list[int]) -> dict:
 
 
 def retrieval(bodies: Iterable[tuple[str, Mapping | None]]) -> dict:
-    """What the facets' ``kg`` (``evo_agents.hub.sessions.facets.core.KgTrail``) of sessions and runs add up to, each given with the
-    evidence that names it (``session:ID``, ``run:ID:SEQ``): those that called the graph, its calls and lookups, the
-    lookups that came back empty, the searches after a call and the first after an empty one (a fall back to grep),
-    the files edited after the first lookup, those a result named and those among its top 5; the shares of empty
-    lookups, of empty ones followed by a search, and of edited files in the top 5; ``misses``, the edited files
-    outside it; and the evidence of those with the most empty lookups and fall backs.
-
-    From the facets of version 3 on: ``tokens_per_lookup``, the p50 and p90 of the tokens of one lookup's result;
-    ``tokens_to_answer`` and ``lookups_to_answer``, of the sessions and runs that read or edited a file a result named
-    (``answered``), the p50 and p90 of the tokens and the lookups until the first such read; ``chains``, the runs of
-    lookups with no other call between them, ``grep_after`` those a grep, rg or find followed right away, and
-    ``grep_after_rate`` their share; ``queries``, the kg_search calls with a result, ``clicked`` those with a file of
-    their results read or edited within ``facets.KG_WINDOW`` calls, ``click_rate`` their share, and ``click_ranks``,
-    per rank, the searches whose best clicked result had it.
-
-    ``grep_after_uncovered`` and ``grep_after_covered``: the chains a grep followed right away, split by whether a
-    kg_search of the chain named words no shown result holds (``chains_uncovered``, ``chains_covered`` count each kind;
-    a facet made before the split counts in neither), and their rates ``grep_after_uncovered_rate`` and
-    ``grep_after_covered_rate``."""
     sums = dict.fromkeys(RETRIEVAL_KEYS, 0)
     more = dict.fromkeys(LABEL_KEYS, 0)
     used, worst = 0, []
@@ -130,16 +105,11 @@ def retrieval(bodies: Iterable[tuple[str, Mapping | None]]) -> dict:
     }
 
 
-# Metrics of the ledger
-
-
 def behind(figure: Mapping | None) -> int:
-    """The commits of the default branches the graph lacks, over its git sources (``kg_health.sources``)."""
     return sum(positive_int(item.get("behind")) for item in _sources(figure))
 
 
 def files_off(figure: Mapping | None) -> int:
-    """The files the graph lacks, holds stale or holds deleted, over its git sources."""
     return sum(positive_int(item.get(key)) for item in _sources(figure) for key in ("missing", "stale", "deleted"))
 
 
@@ -164,13 +134,11 @@ def _spread_of(figure: Mapping | None, key: str, share: str) -> int:
 
 
 def grep_after_percent(figure: Mapping | None) -> int:
-    """Of the chains of kg lookups, the percent a grep, rg or find followed right away."""
     found = _figure(figure).get("grep_after_rate")
     return round(found * 100) if isinstance(found, (int, float)) and not isinstance(found, bool) else 0
 
 
 def unclicked_percent(figure: Mapping | None) -> int:
-    """Of the kg_search calls with a result, the percent whose result files the agent did not read or edit after."""
     found = _figure(figure)
     if not positive_int(found.get("queries")):
         return 0
@@ -180,7 +148,6 @@ def unclicked_percent(figure: Mapping | None) -> int:
 
 
 def review_open(figure: Mapping | None, rule: str) -> int:
-    """The items of the review queue of ``rule`` open to the owner (``kg_health.review``)."""
     found = figure.get("review") if isinstance(figure, Mapping) else None
     counts = found.get("open") if isinstance(found, Mapping) else None
     return positive_int(counts.get(rule)) if isinstance(counts, Mapping) else 0

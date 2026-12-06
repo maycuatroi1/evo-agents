@@ -49,7 +49,6 @@ from evo_agents.hub.tasks import runs as task_runs
 
 
 def contributed(manifest: dict, name: str) -> dict | None:
-    """The agent type ``name`` of ``manifest`` (as stored), or None."""
     return next((item for item in (manifest.get("contributes") or {}).get(POINT, ()) if item["name"] == name), None)
 
 
@@ -60,14 +59,10 @@ def _admin(access: ProjectAccess, doing: str) -> None:
 
 
 async def type_spend(conn: AsyncConnection, agent_type_id: int) -> float:
-    """What the task runs of agent type ``agent_type_id`` queued in the last BUDGET_HOURS cost, as their usage says."""
     return round(sum(curator.run_cost(usage) for usage in await repository.recent_usages(conn, agent_type_id)), 4)
 
 
 async def type_hold(conn: AsyncConnection, agent_type_id: int, daily_usd: float) -> tuple[float, float, float]:
-    """(spent, held, floor) of agent type ``agent_type_id`` whose cap is ``daily_usd``: what its ended runs queued in
-    the last BUDGET_HOURS cost, what each run not ended holds (the floor of the type, or the cap of the run when that
-    is less, and never less than the run spent already), and the floor in effect (``task_runs.run_floor``)."""
     floor = task_runs.run_floor(await repository.set_floor(conn, agent_type_id), daily_usd)
     spent = held = 0.0
     for usage, budget, over in await repository.held_runs(conn, agent_type_id):
@@ -82,16 +77,12 @@ async def type_hold(conn: AsyncConnection, agent_type_id: int, daily_usd: float)
 
 
 async def type_left(conn: AsyncConnection, row, *, waits: str = "the task") -> tuple[float, str | None]:
-    """(what is left of the cap of agent type ``row`` for the next run, why that run may not be handed or None): the
-    one rule of every dispatch (``task_runs.left_problem``). The caller holds the row's lock."""
     spent, held, floor = await type_hold(conn, row.id, row.daily_usd)
     problem = task_runs.left_problem(spent, held, floor, row.daily_usd, row.name, waits=waits)
     return task_runs.run_left(spent, held, row.daily_usd), problem
 
 
 async def enabled_type(conn: AsyncConnection, project_id: int, plugin_id: int, name: str, *, lock: bool = False):
-    """The row of ``repository.rows`` of agent type ``name`` of plugin ``plugin_id`` in project ``project_id``, or
-    None."""
     return await repository.enabled_type(conn, project_id, plugin_id, name, lock=lock)
 
 
@@ -122,7 +113,6 @@ def _view(plugin: str, item: dict, row, spent: float) -> AgentType:
 
 
 async def list_types(engine: AsyncEngine, user: Principal, project: str) -> list[AgentType]:
-    """The agent types of the plugins the project enabled, by plugin, then in its manifest's order."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         if access.role is None:
@@ -137,11 +127,7 @@ async def list_types(engine: AsyncEngine, user: Principal, project: str) -> list
         return found
 
 
-# Enabling
-
-
 async def _contribution(conn: AsyncConnection, access: ProjectAccess, plugin: str, name: str):
-    """(the row of ``plugin_calls.enabled_query`` of ``plugin`` in the project, its agent type ``name``)."""
     enabled = await enabled_in(conn, plugin, access.project_id)
     if enabled is None:
         raise Conflict(
@@ -158,7 +144,6 @@ async def _contribution(conn: AsyncConnection, access: ProjectAccess, plugin: st
 
 
 async def _member(conn: AsyncConnection, access: ProjectAccess, login: str) -> int:
-    """The id of ``login``, a writer or an admin of the project; 422 otherwise."""
     row = await repository.member_role(conn, access.project_id, login)
     if row is None or not holds(row.role, "writer"):
         held = "is no member of the hub" if row is None else f"holds {row.role or 'no grant'} there"
@@ -169,8 +154,6 @@ async def _member(conn: AsyncConnection, access: ProjectAccess, login: str) -> i
 
 
 def _permissions(plugin: str, item: dict) -> dict:
-    """The permissions of the profile of agent type ``item`` of ``plugin``, as stored: its template's, with its
-    environment the only one its runs take; 422 for a template a profile cannot have."""
     try:
         stored = AgentPermissions.model_validate(item["profile"].get("permissions") or {}).stored()
     except ValidationError as exc:
@@ -184,10 +167,6 @@ def _permissions(plugin: str, item: dict) -> dict:
 
 
 async def _handle(conn: AsyncConnection, access: ProjectAccess, plugin: str, item: dict, wanted: str | None) -> str:
-    """The handle of the profile agent type ``item`` of ``plugin`` gets in the project: ``wanted`` when the admin names
-    one; else its template's, or ``<template's>-<project>`` when another agent of the hub (deleted ones included) or a
-    project holds the template's, since a handle is unique on the hub and a core plugin's type is enabled in many
-    projects. 409 when none of them is free."""
     own = item["profile"]["handle"]
     candidates = [wanted] if wanted else [own, f"{own}-{access.name}"[:MAX_HANDLE].rstrip("-")]
     held = await repository.taken_handles(conn, candidates)
@@ -205,8 +184,6 @@ async def _handle(conn: AsyncConnection, access: ProjectAccess, plugin: str, ite
 async def _create_profile(
     conn: AsyncConnection, user, access: ProjectAccess, plugin: str, item: dict, hub: str, wanted: str | None
 ) -> int:
-    """Create the profile of agent type ``item`` of ``plugin`` in the project from its template, at version 1, under
-    the handle ``_handle`` picks."""
     template = item["profile"]
     handle = await _handle(conn, access, plugin, item, wanted)
     name = (template.get("name") or item.get("title") or item["name"])[: profiles.MAX_NAME_CHARS]
@@ -241,7 +218,6 @@ def _target(access: ProjectAccess, plugin: str, name: str) -> str:
 
 
 def _kept_profile(row, body: AgentTypeIn, plugin: str, name: str, project: str) -> None:
-    """409 when the profile of agent type ``row`` was deleted, or ``body`` names another handle than its."""
     if row is not None and row.profile_deleted_at is not None:
         raise Conflict(
             f"@{row.handle}, the profile of agent type {name}, was deleted, and a handle is never taken again: "
@@ -257,7 +233,6 @@ def _kept_profile(row, body: AgentTypeIn, plugin: str, name: str, project: str) 
 async def enable(
     engine: AsyncEngine, request: Request, user: Principal, project: str, plugin: str, name: str, body: AgentTypeIn
 ) -> AgentType:
-    """Enable agent type ``name`` of ``plugin`` in the project, creating its profile the first time, or change how."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         _admin(access, "enabling an agent type")
@@ -290,7 +265,6 @@ async def enable(
 
 
 async def disable(engine: AsyncEngine, user: Principal, project: str, plugin: str, name: str) -> AgentType:
-    """Turn agent type ``name`` of ``plugin`` off in the project: the plugin's tasks are refused; its profile stays."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         _admin(access, "turning off an agent type")

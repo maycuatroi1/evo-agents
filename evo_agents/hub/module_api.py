@@ -18,8 +18,6 @@ from pathlib import PurePosixPath
 
 
 def module_of(path: str) -> str | None:
-    """The dotted name of the module of the Python file ``path`` (within its repo; a leading ``src/`` left out, a
-    package's ``__init__.py`` its package); None for a file that is not Python."""
     parts = list(PurePosixPath(path).parts)
     if not parts or not parts[-1].endswith(".py"):
         return None
@@ -60,8 +58,6 @@ def _bound(node: ast.AST) -> list[str]:
 
 
 def module_api(source: str) -> dict[str, str]:
-    """name -> signature of each name ``source`` binds at its top level (see the module's docstring); SyntaxError
-    when it is no Python."""
     found: dict[str, str] = {}
     for node in ast.parse(source).body:
         signature = _signature(node)
@@ -78,16 +74,12 @@ def module_api(source: str) -> dict[str, str]:
 
 
 def changed_api(before: str | None, after: str | None) -> list[str]:
-    """The top-level names of a module that a change from ``before`` to ``after`` (its source at each end, None for no
-    file) removes or whose signature it changes, sorted."""
     old = module_api(before) if before else {}
     new = module_api(after) if after else {}
     return sorted(name for name, signature in old.items() if new.get(name) != signature)
 
 
 def used_names(source: str, module: str) -> set[str]:
-    """The names of ``module`` (dotted) the Python ``source`` uses: those it imports from it, and those it reads as
-    attributes of it when it imports the module itself."""
     package, _, leaf = module.rpartition(".")
     found: set[str] = set()
     aliases: set[str] = set()
@@ -111,14 +103,10 @@ def used_names(source: str, module: str) -> set[str]:
 
 
 def api_hits(changed: Iterable[str], used: Iterable[str]) -> list[str]:
-    """The names both ``changed`` and ``used`` name, sorted: what a change breaks for the file that uses them."""
     return sorted(set(changed) & set(used))
 
 
 def reached_api(changes: Mapping[str, tuple[str | None, str | None]], source: str) -> list[str]:
-    """The names a change breaks for the Python file ``source``: of each module the change edits (``changes``, path ->
-    (its source before, after)), those ``changed_api`` gives that ``source`` uses (``used_names``), as
-    ``module.name``, sorted. A file the change edits that is no Python, or does not parse, breaks nothing here."""
     hits = []
     for path, (before, after) in changes.items():
         module = module_of(path)

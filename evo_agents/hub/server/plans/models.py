@@ -35,8 +35,6 @@ NO_PROBLEMS = (
 
 
 class PlanError(Exception):
-    """A refusal with more than a message: problems as ``detail``, or the held plan with a revision conflict."""
-
     def __init__(self, status: int, message: str, *, code=None, detail=None, current=None):
         super().__init__(message)
         self.status, self.message, self.code, self.detail, self.current = status, message, code, detail, current
@@ -96,7 +94,6 @@ class PlanSummary(BaseModel):
     @field_validator("problems", mode="before")
     @classmethod
     def _named(cls, value) -> list:
-        """The codes a body's problems hold; none when the body has no such list."""
         return [code for code in value if isinstance(code, str)] if isinstance(value, list) else []
 
 
@@ -115,8 +112,6 @@ class Plan(BaseModel):
 
 @dataclass(frozen=True)
 class Held:
-    """A plan as the hub holds it: its row of ``plans`` with the login of its last writer."""
-
     plan_id: str
     area: str
     label: dict

@@ -43,8 +43,6 @@ MAX_TITLE = 200  # of the task's title a notice quotes
 
 @dataclass
 class Assigned:
-    """The slots one write gave members of one task: user id -> the slots each got, in the order written."""
-
     task_id: int
     number: int
     title: str
@@ -59,8 +57,6 @@ class Assigned:
 
 @dataclass
 class Batch:
-    """The tasks of an import that gave members slots, told once per member at the end (``tell_batch``)."""
-
     items: list[Assigned] = field(default_factory=list)
 
 
@@ -79,7 +75,6 @@ async def _actor(conn: AsyncConnection, plugin: hub.Plugin, user_id: int) -> str
 
 
 async def _send(conn: AsyncConnection, writer: Writer, plugin: hub.Plugin, users: list[int], **notice) -> int:
-    """One notice of ``ASSIGNED`` to ``users``; the number sent. A refusal of the hub is logged and sends nothing."""
     if not users:
         return 0
     try:
@@ -94,13 +89,10 @@ async def _send(conn: AsyncConnection, writer: Writer, plugin: hub.Plugin, users
 
 
 def _told(writer: Writer, user_ids: Iterable[int]) -> list[int]:
-    """``user_ids`` without the member who made the write, each once."""
     return [user_id for user_id in dict.fromkeys(user_ids) if user_id != writer.user_id]
 
 
 async def tell(conn: AsyncConnection, writer: Writer, assigned: Assigned) -> int:
-    """Tell each member ``assigned`` names, but the writer, the slots they got on its task; the notices sent. Members
-    who got the same slots and may read the title alike share one call."""
     users = _told(writer, assigned.slots)
     if not users:
         return 0
@@ -125,8 +117,6 @@ async def tell(conn: AsyncConnection, writer: Writer, assigned: Assigned) -> int
 
 
 async def tell_batch(conn: AsyncConnection, writer: Writer, batch: Batch) -> int:
-    """Tell each member the tasks of ``batch`` name, but the writer, once: how many tasks, the first refs; the notices
-    sent."""
     refs: dict[int, list[str]] = {}
     for assigned in batch.items:
         for user_id in _told(writer, assigned.slots):

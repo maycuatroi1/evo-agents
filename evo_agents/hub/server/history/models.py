@@ -34,9 +34,6 @@ Item = Annotated[str, Field(pattern=history.ITEM.pattern, description="session:I
 GroupKey = Annotated[str, Field(pattern=history.KEY.pattern, description="<task_type>/<failure mode or none>")]
 
 
-# The night's history run
-
-
 class HistoryNext(StrictModel):
     clusters: bool = Field(False, description="group the facets again and add the groups that have no name yet")
 
@@ -110,9 +107,6 @@ class HistoryReported(BaseModel):
     waiting: int = Field(description="the items without a facet of the model now")
 
 
-# Where the history run stands, and the clusters
-
-
 class LlmCoverage(BaseModel):
     version: int
     items: int = Field(description="sessions and runs the model reads, as the reader may read them")
@@ -169,9 +163,6 @@ class FacetClusterList(BaseModel):
     counted_at: datetime | None
 
 
-# The sessions and runs, a search, the lines of a transcript
-
-
 class HistorySessionItem(BaseModel):
     kind: Literal[KINDS]  # pyright: ignore[reportInvalidTypeForm]
     session_id: str | None = Field(description="a session's id; for a run, the session its agent ran in, if known")
@@ -221,8 +212,6 @@ class HistoryHit(BaseModel):
     _gate: tuple | None = PrivateAttr(default=None)  # what tells whether a sink may read it (``gated``); not served
 
     def gated(self, gate: tuple) -> HistoryHit:
-        """The hit with what tells whether a sink may read it: ("label", a label as stored), ("chat", the label of a
-        chat message) or ("run", kind, plan id, dispatcher)."""
         self._gate = gate
         return self
 

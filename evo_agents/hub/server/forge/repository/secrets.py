@@ -13,7 +13,6 @@ FORGE_ROLE = "admin"  # the role on a project a forge secret's owner holds, when
 
 
 def _usable(project_id: int):
-    """The forge secrets bound to ``project_id``, live, not past their end, of an owner who holds FORGE_ROLE on it."""
     s, b, g = tables.secrets, tables.secret_bindings, tables.grants
     bound = exists().where(b.c.secret_id == s.c.id, b.c.project_id == project_id)
     admin = exists().where(g.c.user_id == s.c.owner_id, g.c.project_id == project_id, g.c.role == FORGE_ROLE)
@@ -37,5 +36,4 @@ def _usable(project_id: int):
 
 
 async def usable_secrets(conn: AsyncConnection, project_id: int) -> list:
-    """The forge secrets of project ``project_id`` the hub may open, sealed, each with its url_prefix and its end."""
     return list(await conn.execute(_usable(project_id)))

@@ -21,8 +21,6 @@ from evo_agents.hub.server.core_plugin_api.service.handles import own_plugin
 from evo_agents.hub.server.core_plugin_api.service.reads import enabled_project
 from evo_agents.hub.server.plugins.service.extension import not_enabled
 
-# PROJECT_NAME: the pattern of a project's name, as the hub's routes take it in a path.
-
 
 async def read_project(conn: AsyncConnection, plugin: Plugin, project: str | int) -> EnabledProject:
     """``project``, by name or by the id the plugin's own rows keep, which must enable the plugin: 404 otherwise."""

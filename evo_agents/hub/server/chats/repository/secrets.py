@@ -15,7 +15,6 @@ async def set_body(conn: AsyncConnection, message_id: int, body: str) -> None:
 
 
 async def live_ids(conn: AsyncConnection, owner_id: int, names: list[str]) -> list[int]:
-    """The ids of the live secrets of kind env of ``owner_id`` named ``names`` (not deleted, not expired)."""
     if not names:
         return []
     s = tables.secrets
@@ -30,7 +29,6 @@ async def live_ids(conn: AsyncConnection, owner_id: int, names: list[str]) -> li
 
 
 async def run_projects(conn: AsyncConnection, run_ids: list[int], owner_id: int) -> list[int]:
-    """The projects of runs ``run_ids`` that ``owner_id`` dispatched, once each."""
     if not run_ids:
         return []
     r = tables.runs

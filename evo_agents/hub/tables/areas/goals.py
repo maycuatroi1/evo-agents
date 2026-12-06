@@ -36,7 +36,6 @@ from evo_agents.hub.tables.columns import fkey, stamp
 
 
 def goal_tables(metadata: MetaData) -> tuple[Table, Table]:
-    """(goals, goal_revisions), added to ``metadata``."""
     goals = Table(
         "goals",
         metadata,
@@ -61,9 +60,9 @@ def goal_tables(metadata: MetaData) -> tuple[Table, Table]:
         Column("metric", JSONB(none_as_null=True)),  # None is SQL NULL: no metric
         Column("deadline", Date),
         Column("canvas_id", BigInteger),
-        Column("problem_id", BigInteger),  # 0134
+        Column("problem_id", BigInteger),
         Column("opportunity_id", BigInteger),  # 0145, never with a problem
-        Column("srs_document_id", BigInteger),  # 0172
+        Column("srs_document_id", BigInteger),
         Column("srs_heading", Text),  # 0172, the code or title of a heading of that document; never without it
         Column("rank", Integer, nullable=False),
         Column("owner_id", BigInteger, nullable=False),

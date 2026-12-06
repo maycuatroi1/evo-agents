@@ -69,18 +69,14 @@ class ItemRow:
 
     @property
     def waiting(self) -> bool:
-        """Whether a member has still to decide it."""
         return self.decision is None and bool(DECIDES[self.kind])
 
     def barred(self, self_approval: bool) -> list[int]:
-        """The members who may not decide it: its proposers, or nobody while the config's self_approval is on."""
         return [] if self_approval else list(self.proposers)
 
 
 @dataclass(frozen=True)
 class Item:
-    """An item to propose: what it asks of ``claim``."""
-
     claim: ClaimRow
     kind: str
     from_status: str

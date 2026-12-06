@@ -138,7 +138,6 @@ def _id() -> sa.Column:
 
 
 def _text(name: str, limit: int):
-    """``name`` is NULL, or a text of 1 to ``limit`` characters without a control character."""
     value = col(name)
     return sa.or_(value.is_(None), sa.and_(sa.func.char_length(value).between(1, limit), ~value.op("~")(CONTROL)))
 
@@ -148,7 +147,6 @@ def _commit(name: str):
 
 
 def _paths(name: str, *, least: int, nullable: bool):
-    """``name`` is a JSON array of ``least`` to MAX_PATHS texts, or NULL when it may be."""
     value = col(name)
     texts_only = sa.cast(sa.literal(NOT_A_TEXT), postgresql.JSONPATH)
     shape = sa.case(
@@ -301,8 +299,6 @@ def _create_cycles() -> None:
 
 
 def _run_rule():
-    """What a row of release_runs holds: its mode and red tag; a version X.Y.Z with its branch release/<version> and
-    the commit pushed, all three or none; the pull request, merge commit and tag the hub made; and how it landed."""
     version, tagged = col("version"), col("tagged")
     return sa.and_(
         col("mode").in_(RUN_MODES),
@@ -356,8 +352,6 @@ def _create_runs() -> None:
 
 
 def _tag_rule():
-    """What a row of release_tags holds: a tag and its commit, the state of its CI, the workflow run and its attempt,
-    the hub's runs again, the failures as a JSON object and the problem it last met."""
     return sa.and_(
         _text("tag", MAX_TAG_CHARS),
         col("commit").regexp_match(OBJECT_NAME),

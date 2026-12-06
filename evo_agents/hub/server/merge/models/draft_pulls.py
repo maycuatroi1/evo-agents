@@ -16,9 +16,6 @@ MAX_PULLS = 50  # the pull requests a run keeps (runs.pulls), one for each repo 
 
 @dataclass(frozen=True)
 class Made:
-    """What ``open_for`` did with the push of a branch: the pull request opened (``opened``) or found, the base, and
-    when it opened none, why (``nothing``) and the one of the branch it closed for that (``closed``)."""
-
     pull: dict | None
     opened: bool
     base: str | None
@@ -28,9 +25,6 @@ class Made:
 
 @dataclass(frozen=True)
 class Draft:
-    """A draft kept on a run: the run, its project, kind and branch, and the pull request (repo of the project, owner
-    and name on GitHub, number, base, url) with what the hub noted of it."""
-
     run_id: int
     project_id: int
     branch: str
@@ -45,9 +39,6 @@ class Draft:
 
 @dataclass(frozen=True)
 class Verdict:
-    """What GitHub says of a draft: ``merged``, ``closed``, ``close`` (with the comment and the pull request that
-    replaced it) or ``open`` (its base, head and paths)."""
-
     state: str
     comment: str | None = None
     replaced_by: int | None = None

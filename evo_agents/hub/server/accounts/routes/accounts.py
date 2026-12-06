@@ -34,12 +34,8 @@ router = APIRouter(
 
 
 def _seen(request: Request) -> dict | None:
-    """The gateway's connections of the last round, by secret id; None when the hub runs no gateway."""
     found = getattr(request.app.state, "gateway_sync", None)
     return None if found is None else found.status
-
-
-# Accounts
 
 
 @router.get("/accounts", response_model=list[Account])
@@ -82,9 +78,6 @@ async def change_account(
     log.info("account changed", extra={"secret": name, "login": user.login, "state": found.state})
     response.headers.update(NO_STORE)
     return found
-
-
-# Policies
 
 
 @router.get("/account-policies", response_model=list[AccountPolicy])

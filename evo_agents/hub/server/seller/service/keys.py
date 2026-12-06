@@ -45,7 +45,6 @@ def selling(config: HubConfig) -> bool:
 
 
 def seller_key(config: HubConfig) -> tuple[str, str]:
-    """(key id, public key) of the key that signs the licences; 503 when the hub does not sell."""
     if not selling(config):
         raise HTTPException(503, NOT_SELLING)
     public = lic.public_key_of(config.seller_key)  # pyright: ignore[reportArgumentType]
@@ -53,13 +52,11 @@ def seller_key(config: HubConfig) -> tuple[str, str]:
 
 
 def own_keys(config: HubConfig) -> dict[str, bytes]:
-    """The seller's own key, as ``evo_agents.plugins.license.read_license`` takes the keys of an index."""
     found, public = seller_key(config)
     return {found: base64.b64decode(public)}
 
 
 def seller_info(config: HubConfig) -> SellerInfo:
-    """The seller's id and public key, and whether the hub can sell."""
     found, public = seller_key(config) if selling(config) else (None, None)
     return SellerInfo(
         seller=config.seller_id,

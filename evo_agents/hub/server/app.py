@@ -85,8 +85,6 @@ _REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
 
 
 class ApiGZip:
-    """GZip responses of at least 1,000 bytes on the hub's JSON and UI routes, leaving streaming and binary paths untouched."""
-
     def __init__(self, app):
         self.app = app
         self._gzip = GZipMiddleware(app, minimum_size=1000, compresslevel=6, exclude_content_types=GZIP_EXCLUDED_TYPES)
@@ -100,11 +98,6 @@ class ApiGZip:
 
 
 class RequestContext:
-    """Pure ASGI middleware: an X-Request-ID for every request (the caller's when well formed), echoed in
-    the response and in error bodies, and one access log line per request. It names the request's method and path
-    as the ``holder`` of the pooled connections it takes (``evo_agents.hub.db.TimedPool``), and the app's sealer as the
-    one of the request (``sealing.CURRENT``)."""
-
     def __init__(self, app):
         self.app = app
 
@@ -147,7 +140,6 @@ class RequestContext:
 
 
 def create_app(config: HubConfig) -> FastAPI:
-    """The hub over the Postgres at ``config.dsn``. Nothing connects until the lifespan starts."""
     app = FastAPI(
         title="evo-agents hub",
         version=__version__,
@@ -189,7 +181,6 @@ def create_app(config: HubConfig) -> FastAPI:
 
 
 def _lifespan(config: HubConfig):
-    """The lifespan of the app: it opens what the hub serves with, runs the MCP session manager, and closes it all."""
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -204,8 +195,6 @@ def _lifespan(config: HubConfig):
 
 
 async def _open(app: FastAPI, config: HubConfig):
-    """Migrate, open the pool, the engine and the clients on ``app.state``, and return the pool; a failure stops the
-    start."""
     target = redact_dsn(config.dsn)
     log.info(
         "hub starting",
@@ -282,10 +271,6 @@ async def _open(app: FastAPI, config: HubConfig):
 
 
 def serve(config) -> None:
-    """Run the api under uvicorn with ``config`` (a ``uvicorn.Config``), as ``uvicorn.run`` does, exiting 3 when it
-    does not start. At SIGTERM the waiting claims of workers end without a run before uvicorn stops listening
-    (``RunWakeups.drain``): no run is leased in a process that stops, and the workers claim again from the api that
-    takes over."""
     import sys
 
     import uvicorn
@@ -311,8 +296,6 @@ def serve(config) -> None:
 
 
 async def _watch_loop(tick: float = 0.5) -> None:
-    """Log ``event loop stalled`` when a sleep of ``tick`` ends STALL_LOG_SECONDS or more late: the loop ran something
-    that did not give it back, and every request, the pool's waiters among them, waited meanwhile."""
     loop = asyncio.get_running_loop()
     while True:
         started = loop.time()
@@ -323,7 +306,6 @@ async def _watch_loop(tick: float = 0.5) -> None:
 
 
 async def _close(app: FastAPI, pool) -> None:
-    """Close what ``_open`` opened, the engine before the pool."""
     await app.state.readiness.close()  # /v1/health/ready answers 503 from here on
     app.state.loop_watch.cancel()
     await app.state.terminals.close_all()
@@ -346,15 +328,12 @@ async def _close(app: FastAPI, pool) -> None:
 
 
 def _include(app: FastAPI, groups) -> None:
-    """Include the routers of each group of ``routers``, in its order."""
     for group in groups:
         for router in group():
             app.include_router(router)
 
 
 def _run_state(app: FastAPI, config: HubConfig) -> None:
-    """The listener of the process and what waits on it: the claims of runs, the event streams, the snapshots of
-    graphs, the cache, and the limits on pairing codes."""
     from evo_agents.hub.server import listen
     from evo_agents.hub.server.chats.service.events import ChatStreams
     from evo_agents.hub.server.runs.service.claims import RunWakeups
@@ -384,7 +363,6 @@ def _run_state(app: FastAPI, config: HubConfig) -> None:
 
 
 def _websocket_state(app: FastAPI) -> None:
-    """The registry of what each websocket has open in this process."""
     from evo_agents.hub.server.browser.service.view import BrowserViews
     from evo_agents.hub.server.runs.routes import terminal
 
@@ -393,8 +371,6 @@ def _websocket_state(app: FastAPI) -> None:
 
 
 async def _check_plugins(app: FastAPI, config: HubConfig) -> None:
-    """Record the core plugins of the image in the store, then turn off the installed plugins that do not run on this
-    release (``plugin_store``); a failure is logged and the hub serves on."""
     from evo_agents.hub.server.plugins.service.startup import disable_incompatible, register_core_plugins
 
     try:
@@ -418,9 +394,6 @@ def _scrub_event(event, hint):
 
 
 def init_sentry(config: HubConfig) -> bool:
-    """Report errors to Sentry when EVO_HUB_SENTRY_DSN is set; otherwise do nothing. Events carry no PII, no
-    local variables (a frame can hold the DSN), no request body or query string, and pass through the same secret
-    filter as the logs."""
     if not config.sentry_dsn:
         return False
     import sentry_sdk

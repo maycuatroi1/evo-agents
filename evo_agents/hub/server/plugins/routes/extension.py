@@ -43,8 +43,6 @@ log = logging.getLogger(__name__)
 
 
 def _gate(plugin: str):
-    """The dependency of every route of a core plugin's router under /v1/x/<plugin>: the project of its path enables
-    the plugin, and the caller holds a grant there."""
 
     async def gate(request: Request, user: CurrentUser) -> None:
         project = request.path_params.get("project")
@@ -56,7 +54,6 @@ def _gate(plugin: str):
 
 
 def include(app: FastAPI, registry: CoreRegistry | None = None) -> CoreRegistry:
-    """Include the routers of the core plugins, then the proxy to isolated plugins' routes; the core plugins."""
     registry = core_registry() if registry is None else registry
     for manifest, item in registry.contributions("routes"):
         contribution = f"{manifest.id}:{item['name']}"
@@ -76,8 +73,6 @@ def include(app: FastAPI, registry: CoreRegistry | None = None) -> CoreRegistry:
     app.include_router(proxy)
     return registry
 
-
-# Isolated plugins
 
 proxy = APIRouter(prefix=MOUNT, tags=["plugins"], include_in_schema=False)
 

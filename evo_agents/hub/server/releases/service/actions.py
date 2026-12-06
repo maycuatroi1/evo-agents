@@ -46,8 +46,6 @@ T = TypeVar("T")
 
 
 async def with_actions(app: GitHubApp, owner: str, repo: str, use: str, call: Callable[[str], Awaitable[T]]) -> T:
-    """``pulls.with_token`` for a use of SERVER_PERMISSIONS that needs actions: ``NoActions`` when the installation
-    does not grant it at that level."""
     installation = await app.installation(owner, repo)
     if installation is None:
         raise GitHubRefused(not_installed(owner, repo))
@@ -94,7 +92,6 @@ def _run(data: dict) -> WorkflowRun | None:
 
 
 async def run_by_id(app: GitHubApp, token: str, owner: str, repo: str, run_id: int) -> dict | None:
-    """GitHub's answer for workflow run ``run_id`` (GET .../actions/runs/{id}), or None when GitHub knows no such run."""
     doing = f"reading run {run_id} on {owner}/{repo}"
     response = await _call(app, token, "GET", _path("repos", owner, repo, "actions", "runs", run_id), doing)
     if response.status_code == 404:
@@ -117,9 +114,6 @@ async def tag_run(
     run_id: int | None,
     event: str = "push",
 ) -> WorkflowRun | None:
-    """The run of ``workflow`` for ``tag`` at ``commit`` (see the module), or None before there is one. ``tag`` is
-    the ref the run names as its head_branch: a release branch, with ``event`` workflow_dispatch, for the CI the hub
-    dispatched there before the tag."""
     if run_id is not None and (data := await run_by_id(app, token, owner, repo, run_id)) is not None:
         return _run(data)
     doing = f"listing the runs of {workflow} for {tag} on {owner}/{repo}"
@@ -139,8 +133,6 @@ async def tag_run(
 async def recent_successes(
     app: GitHubApp, token: str, owner: str, repo: str, workflow: str | int, count: int
 ) -> list[dict]:
-    """The latest ``count`` runs of ``workflow`` (its file name or id) that succeeded, as GitHub lists them; none when
-    GitHub knows no such workflow."""
     doing = f"listing the runs of {workflow} that succeeded on {owner}/{repo}"
     path = _path("repos", owner, repo, "actions", "workflows", workflow, "runs")
     params = {"status": "success", "per_page": count}
@@ -154,7 +146,6 @@ async def recent_successes(
 
 
 async def run_jobs(app: GitHubApp, token: str, owner: str, repo: str, run_id: int) -> list[dict]:
-    """The jobs of the latest attempt of run ``run_id``, as GitHub lists them."""
     doing = f"listing the jobs of run {run_id} on {owner}/{repo}"
     path = _path("repos", owner, repo, "actions", "runs", run_id, "jobs")
     found: list[dict] = []
@@ -172,13 +163,11 @@ async def run_jobs(app: GitHubApp, token: str, owner: str, repo: str, run_id: in
 
 
 def _trusted(app: GitHubApp, location: str) -> bool:
-    """Whether a log's link may be followed: https, or the host of the API the hub is set to (a GitHub of tests)."""
     found, api = urlsplit(location), urlsplit(app.config.github_api_url)
     return found.scheme == "https" or (found.scheme, found.netloc) == (api.scheme, api.netloc)
 
 
 async def job_log(app: GitHubApp, token: str, owner: str, repo: str, job_id: int) -> str | None:
-    """The end of the log of job ``job_id``, or None when GitHub keeps none or it cannot be read."""
     doing = f"reading the log of job {job_id} on {owner}/{repo}"
     path = _path("repos", owner, repo, "actions", "jobs", job_id, "logs")
     response = await _call(app, token, "GET", path, doing, redirect=True)
@@ -197,7 +186,6 @@ async def job_log(app: GitHubApp, token: str, owner: str, repo: str, job_id: int
 
 
 async def failures(app: GitHubApp, token: str, owner: str, repo: str, jobs: list[dict]) -> dict:
-    """``release_ci.summary`` of the failed jobs among ``jobs``, each with the end of its log."""
     found = []
     for job in release_ci.failed_jobs(jobs):
         job_id = job.get("id")
@@ -207,7 +195,6 @@ async def failures(app: GitHubApp, token: str, owner: str, repo: str, jobs: list
 
 
 async def rerun_failed(app: GitHubApp, owner: str, repo: str, run_id: int) -> None:
-    """Run the failed jobs of run ``run_id`` again."""
 
     async def rerun(token: str) -> None:
         doing = f"running the failed jobs of run {run_id} on {owner}/{repo} again"
@@ -220,9 +207,6 @@ async def rerun_failed(app: GitHubApp, owner: str, repo: str, run_id: int) -> No
 
 
 async def dispatch(app: GitHubApp, owner: str, repo: str, workflow: str, ref: str) -> None:
-    """Run ``workflow`` (its file name) on branch ``ref`` (POST .../actions/workflows/{workflow}/dispatches), with
-    the token of use ``rerun``, actions write. GitHub answers 204 and makes the run later: ``tag_run`` with event
-    workflow_dispatch finds it."""
 
     async def run(token: str) -> None:
         doing = f"dispatching {workflow} on {ref} of {owner}/{repo}"

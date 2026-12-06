@@ -17,17 +17,12 @@ PENDING = "pending"
 
 
 async def now(conn: AsyncConnection) -> datetime:
-    """The database's now."""
     return (await conn.execute(select(func.now()))).scalar_one()
 
 
 async def local_time(conn: AsyncConnection, zone: str, at: datetime) -> datetime:
-    """The local time at ``at`` in ``zone``, which Postgres knows, without a zone."""
     moment = literal(at, DateTime(timezone=True))
     return (await conn.execute(select(func.timezone(zone, moment)))).scalar_one()
-
-
-# The digests
 
 
 def _waiting_channels():
@@ -57,14 +52,10 @@ def _waiting_channels():
 
 
 async def waiting_channels(conn: AsyncConnection) -> list:
-    """The chat channels that hold deliveries kept for their digest: the channel's id, kind, whether it is on and the
-    slot it was last claimed for, its member's id and login, and their time zone, digest times and whether they skip
-    the weekend."""
     return list((await conn.execute(_waiting_channels())).all())
 
 
 async def claim(conn: AsyncConnection, channel_id: int, slot: datetime) -> bool:
-    """Take the local digest slot ``slot`` for channel ``channel_id``; False when it, or a later one, was taken."""
     c = tables.notification_channels
     claimed = (
         update(c)
@@ -106,17 +97,12 @@ def _taken(channel_id: int, limit: int):
 
 
 async def take(conn: AsyncConnection, channel_id: int, limit: int) -> list:
-    """The first ``limit`` deliveries kept for channel ``channel_id``'s digest, oldest first, locked (none another pass
-    holds): each with its notification's kind, notice kind, project, run, decision, proposal and details, whether
-    its member holds a grant on its project now, and whether its decision or proposal is no longer open."""
     return list((await conn.execute(_taken(channel_id, limit))).all())
 
 
 async def stored(
     conn: AsyncConnection, *, user_id: int, channel_id: int, title: str, body: str, details: dict, link: str
 ) -> int:
-    """The notification of a channel's digest to member ``user_id``, read already (the Inbox holds what it gathers),
-    and its one delivery, on channel ``channel_id``, due now; the delivery's id."""
     n, d = tables.notifications, tables.notification_deliveries
     notification = insert(n).values(
         user_id=user_id,
@@ -134,7 +120,6 @@ async def stored(
 
 
 async def carry(conn: AsyncConnection, delivery_ids: list[int], carrier_id: int) -> None:
-    """Deliveries ``delivery_ids`` carried by delivery ``carrier_id``'s message."""
     if not delivery_ids:
         return
     d = tables.notification_deliveries
@@ -147,7 +132,6 @@ async def carry(conn: AsyncConnection, delivery_ids: list[int], carrier_id: int)
 
 
 async def fail(conn: AsyncConnection, delivery_ids: list[int], reason: str) -> None:
-    """Deliveries ``delivery_ids`` failed for ``reason``, never sent."""
     if not delivery_ids:
         return
     d = tables.notification_deliveries
@@ -155,7 +139,6 @@ async def fail(conn: AsyncConnection, delivery_ids: list[int], reason: str) -> N
 
 
 async def fail_waiting(conn: AsyncConnection, channel_id: int, reason: str) -> int:
-    """Every delivery kept for channel ``channel_id``'s digest failed for ``reason``; how many."""
     d = tables.notification_deliveries
     failed = (
         update(d)
@@ -166,15 +149,9 @@ async def fail_waiting(conn: AsyncConnection, channel_id: int, reason: str) -> i
     return len((await conn.execute(failed)).all())
 
 
-# The notices gathered into one message
-
-
 async def gather(
     conn: AsyncConnection, *, delivery_id: int, channel_id: int, user_id: int, project_id: int | None, group: str
 ) -> int:
-    """The pending deliveries on channel ``channel_id`` of member ``user_id``'s notices of project ``project_id`` whose
-    details name ``group``, but delivery ``delivery_id`` and those another pass holds, carried by ``delivery_id``; how
-    many."""
     d, n = tables.notification_deliveries, tables.notifications
     found = (
         select(d.c.id)
@@ -197,8 +174,6 @@ async def gather(
 
 
 async def carried(conn: AsyncConnection, delivery_id: int) -> list:
-    """The notifications whose deliveries delivery ``delivery_id`` carries, oldest first: id, title, notice kind and
-    link."""
     d, n = tables.notification_deliveries, tables.notifications
     query = (
         select(n.c.id, n.c.title, n.c.notice_kind, n.c.link)

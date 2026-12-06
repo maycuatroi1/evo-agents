@@ -23,7 +23,6 @@ log = logging.getLogger(__name__)
 
 
 async def writing(conn: AsyncConnection, plugin_id: int, project: str) -> Acting:
-    """The plugin acting in ``project`` with ``docs:write``, in the name of a writer of the project."""
     enabled = await granted(conn, plugin_id, project, PERMISSION)
     await feature_on(conn, FEATURE, enabled)
     who = await acting(conn, enabled)
@@ -32,14 +31,11 @@ async def writing(conn: AsyncConnection, plugin_id: int, project: str) -> Acting
 
 
 async def acting_writer(engine: AsyncEngine, request: Request, project: str) -> Acting:
-    """The plugin whose token ``request`` carries, acting in ``project`` as ``writing`` checks, in a transaction of its
-    own."""
     async with UnitOfWork(engine) as conn:
         return await writing(conn, await plugin_of_request(request, conn), project)
 
 
 async def save(engine: AsyncEngine, request: Request, project: str, slug: str, body: DocsSave) -> DocsSaved:
-    """Save the next version of document ``slug`` of the plugin, or create it at version 1."""
     async with UnitOfWork(engine) as conn:
         plugin_id = await plugin_of_request(request, conn)
         who = await writing(conn, plugin_id, project)

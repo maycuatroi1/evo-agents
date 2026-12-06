@@ -67,8 +67,6 @@ CLOSING = ("answer", "reassign")  # the outcomes that close a thread
 
 @dataclass(frozen=True)
 class Frame:
-    """What an action acts on: the Orchestrator's run, the thread's row, its lead and its system's spec."""
-
     run: AgentRun
     thread: Any  # the row of orchestrator_threads, locked
     lead: str
@@ -76,9 +74,6 @@ class Frame:
 
 
 async def frame_of(conn: AsyncConnection, run: AgentRun) -> Frame:
-    """The frame of chat run ``run`` in a thread opened to an Orchestrator: 404 for a run in no such thread, 403 for an
-    agent that is not the Orchestrator the thread's agent escalates to, 409 for a thread an answer or a reassign
-    closed."""
     found = await chat_run(conn, run.run_id) if run.kind == "chat" else None
     if found is None:
         raise NotFound(f"run {run.run_id} is a {run.kind} run: only the agent of a chat run acts in a thread")
@@ -100,8 +95,6 @@ async def frame_of(conn: AsyncConnection, run: AgentRun) -> Frame:
 
 
 async def _ops_frame(conn: AsyncConnection, run: AgentRun, thread) -> Frame:
-    """The frame of an ops thread (``ops_threads``): it is about the Orchestrator of the project's default system, the
-    agent it names, which alone acts in it (403); a thread whose batch the hub settled takes no action (409)."""
     if run.profile.handle != thread.subject:
         raise Forbidden(
             f"@{run.profile.handle} is not the Orchestrator of ops thread #{thread.id}: only @{thread.subject} acts",
@@ -114,7 +107,6 @@ async def _ops_frame(conn: AsyncConnection, run: AgentRun, thread) -> Frame:
 
 
 async def said(conn: AsyncConnection, frame: Frame, text: str) -> int:
-    """The ``Decision:`` line of the thread, in the Orchestrator's name; the ops actions' too (``ops_actions``)."""
     run, thread = frame.run, frame.thread
     chat = await agent_access(conn, thread.chat_id, run.profile, run.principal.user_id)
     if chat is None:
@@ -124,7 +116,6 @@ async def said(conn: AsyncConnection, frame: Frame, text: str) -> int:
 
 
 async def audited(conn: AsyncConnection, frame: Frame, action: str, tail: str) -> None:
-    """The audit row of an action of ``frame``; the ops actions' too (``ops_actions``)."""
     run, thread = frame.run, frame.thread
     target = (
         f"system:{thread.system_id} thread:{thread.id} rule:{thread.rule} subject:@{thread.subject} "
@@ -134,7 +125,6 @@ async def audited(conn: AsyncConnection, frame: Frame, action: str, tail: str) -
 
 
 async def _close(conn: AsyncConnection, frame: Frame, outcome: str) -> None:
-    """Record ``outcome``; an answer or a reassign closes the thread, but an ops thread closes with its batch."""
     if frame.thread.rule == triage_rules.OPS and frame.thread.outcome == "ask_owner":
         outcome = "ask_owner"  # the decision of the batch stays recorded: one a batch
     close = outcome in CLOSING and frame.thread.rule != triage_rules.OPS
@@ -142,7 +132,6 @@ async def _close(conn: AsyncConnection, frame: Frame, outcome: str) -> None:
 
 
 async def _open_wait(conn: AsyncConnection, wait_id: int | None):
-    """The open wait ``wait_id`` (state, project, plan); None when there is none or it was answered."""
     if wait_id is None:
         return None
     row = await rows.wait(conn, wait_id)
@@ -155,9 +144,6 @@ async def _masked(conn: AsyncConnection, sealer, run: AgentRun, text: str) -> st
 
 
 async def _give(conn: AsyncConnection, frame: Frame, handle: str, text: str) -> tuple[int | None, str | None]:
-    """(the run of agent ``handle`` the work went to, None), or (None, why none): a message of the Orchestrator handed
-    at the hop of the work, in the work chat of the trace when it has one (``work_chats.hand_over``), else in the
-    direct chat of the person at the origin with that agent, in a savepoint."""
     run = frame.run
     target = await by_handle(conn, handle)
     if target is None or target.deleted_at is not None:
@@ -176,8 +162,6 @@ def _work_text(frame: Frame, text: str) -> str:
 
 
 async def answer(conn: AsyncConnection, sealer, run: AgentRun, body: OrchestratorAnswerIn) -> OrchestratorActed:
-    """Answer the thread of Orchestrator run ``run``: wake the escalation's wait with the text, or, with no wait, hand
-    the text to the agent the thread is about; 409 when neither takes it."""
     frame = await frame_of(conn, run)
     thread = frame.thread
     if thread.rule == triage_rules.OPS:
@@ -210,8 +194,6 @@ async def answer(conn: AsyncConnection, sealer, run: AgentRun, body: Orchestrato
 
 
 async def reassign(conn: AsyncConnection, sealer, run: AgentRun, body: OrchestratorReassignIn) -> OrchestratorActed:
-    """Give the work of the thread of Orchestrator run ``run`` to agent ``body.handle`` of the system, at the hop of
-    the work, with the escalation's wait when there is one; 409 for an agent the frame refuses."""
     frame = await frame_of(conn, run)
     thread = frame.thread
     asker, waiting = thread.asker_run_id, set()
@@ -248,9 +230,6 @@ async def reassign(conn: AsyncConnection, sealer, run: AgentRun, body: Orchestra
 
 
 async def ask_owner(conn: AsyncConnection, run: AgentRun, body: OrchestratorAskOwnerIn, row) -> OrchestratorActed:
-    """Ask the person at the origin of the work of the thread of Orchestrator run ``run`` (its locked ``row``, as
-    ``held_plan_run`` reads it) a decision of category triage; the thread stays open for the answer or reassign that
-    follows the owner's answer."""
     frame = await frame_of(conn, run)
     if frame.thread.rule == triage_rules.OPS and frame.thread.outcome == "ask_owner":
         raise Conflict(f"ops thread #{frame.thread.id} asked the owner its one decision of the batch already")
@@ -269,7 +248,6 @@ async def ask_owner(conn: AsyncConnection, run: AgentRun, body: OrchestratorAskO
 async def answer_in_run(
     engine: AsyncEngine, sealer, user: Principal, run_id: int, body: OrchestratorAnswerIn
 ) -> OrchestratorActed:
-    """``answer`` as the chat run ``run_id`` the caller's worker holds, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         run = await agent_run(conn, user, run_id)
         return await answer(conn, sealer, run, body)
@@ -278,7 +256,6 @@ async def answer_in_run(
 async def reassign_in_run(
     engine: AsyncEngine, sealer, user: Principal, run_id: int, body: OrchestratorReassignIn
 ) -> OrchestratorActed:
-    """``reassign`` as the chat run ``run_id`` the caller's worker holds, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         run = await agent_run(conn, user, run_id)
         return await reassign(conn, sealer, run, body)
@@ -287,8 +264,6 @@ async def reassign_in_run(
 async def ask_owner_in_run(
     engine: AsyncEngine, user: Principal, run_id: int, body: OrchestratorAskOwnerIn
 ) -> OrchestratorActed:
-    """``ask_owner`` as the chat run ``run_id`` the caller's worker holds, its row locked, in a transaction of its
-    own."""
     async with UnitOfWork(engine) as conn:
         run = await agent_run(conn, user, run_id)
         _, row = await held_plan_run(conn, user, run_id, lock=True, kinds=("chat",))
@@ -296,8 +271,6 @@ async def ask_owner_in_run(
 
 
 async def escalate_in_run(engine: AsyncEngine, sealer, user: Principal, run_id: int, body: EscalateIn) -> Escalated:
-    """``threads.escalate`` as the chat run ``run_id`` the caller's worker holds, its row locked, in a transaction of
-    its own; 422 for a run of another kind."""
     async with UnitOfWork(engine) as conn:
         run = await agent_run(conn, user, run_id)
         if run.kind != "chat":

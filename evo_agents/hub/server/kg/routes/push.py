@@ -115,9 +115,6 @@ SourceId = Annotated[
 router = APIRouter(prefix="/v1/kg", tags=["kg"], responses={401: {"model": ErrorBody}, 404: {"model": ErrorBody}})
 
 
-# Runs
-
-
 @router.get("/{project}/runs", response_model=Runs)
 async def list_runs(request: Request, project: ProjectName, user: CurrentUser) -> Runs:
     return await service.list_runs(request.app.state.engine, user, project)
@@ -156,8 +153,6 @@ def _tmp_dir(request: Request) -> Path:
 def _read_log(
     store: BlobStore, key: str, sha256: str, size: int, tmp_dir: Path, project: str, run_id: str, policy, cleared
 ) -> RunLog:
-    """Fetch the object at ``key`` (blob ``sha256`` of ``size`` bytes) and read it as the log of ``run_id``. Raises
-    LogProblem, BlobStoreUnavailable."""
     fd, name = tempfile.mkstemp(dir=tmp_dir, prefix="run-", suffix=".jsonl.gz")
     os.close(fd)
     path = Path(name)
@@ -174,7 +169,6 @@ def _read_log(
 
 
 async def _discard_upload(request: Request, user, project_id: int, upload_id: uuid.UUID | None) -> str | None:
-    """Delete an upload the caller asked for and no longer needs, row and objects; its declared SHA-256."""
     if upload_id is None:
         return None
     declared = await service.drop_upload(request.app.state.engine, user, project_id, upload_id)
@@ -187,8 +181,6 @@ async def _discard_upload(request: Request, user, project_id: int, upload_id: uu
 
 
 async def _pushed_before(request: Request, user, project_id: int, body: RunPush, ingested, pending) -> RunState:
-    """The state of a run the hub holds already, once the upload it no longer needs is deleted. Raises 409 for another
-    log than the one held."""
     run_id = str(body.run_id)
     declared = await _discard_upload(request, user, project_id, body.log_upload_id) or body.log_sha256
     held = (ingested or pending)[0]
@@ -260,11 +252,7 @@ async def push_run(request: Request, project: ProjectName, body: RunPush, user: 
     return await service.keep_pending(engine, user, project, access.project_id, body.run_id, found)
 
 
-# Builds
-
-
 async def queue(request: Request, conn, project_id: int, project: str, requested_by: int | None):
-    """``service.queue`` through the app's jobs, in the caller's transaction ``conn``."""
     return await service.queue(request.app.state.jobs, conn, project_id, project, requested_by)
 
 
@@ -305,9 +293,6 @@ async def request_build(request: Request, project: ProjectName, user: CurrentUse
     """Queue a build of the project's graph from the runs the hub holds."""
     state = request.app.state
     return await service.request_build(state.engine, state.jobs, user, project)
-
-
-# The tools
 
 
 @router.post("/{project}/tools/{tool}", response_model=ToolResult, responses=REFUSALS | {502: {"model": ErrorBody}})

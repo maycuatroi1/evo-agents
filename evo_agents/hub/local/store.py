@@ -32,8 +32,6 @@ def read_record(path: Path) -> dict | None:
 
 @contextlib.contextmanager
 def locked(path: Path, wait: float) -> Iterator[bool]:
-    """True when this process holds the lock of ``path`` (waiting up to ``wait`` seconds for it); False when another
-    does, or when the file cannot be made."""
     lock = FileLock(path, mode=FILE_MODE)
     try:
         fd = lock.open()
@@ -46,8 +44,6 @@ def locked(path: Path, wait: float) -> Iterator[bool]:
 
 
 class Store:
-    """The file of one session for one hub."""
-
     def __init__(self, session_id: str, url: str):
         self.url = url
         self.path = directory() / f"{session_id}.json"
@@ -84,7 +80,6 @@ class Store:
 
 
 def prune(now: float) -> None:
-    """Delete the files of sessions untouched for KEEP_DAYS days."""
     with contextlib.suppress(OSError):
         for path in directory().iterdir():
             with contextlib.suppress(OSError):

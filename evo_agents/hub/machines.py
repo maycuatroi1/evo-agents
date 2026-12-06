@@ -76,25 +76,16 @@ MAX_GAPS = 20  # the newest runs of missed minutes it names
 
 
 def disk_reserve(health: dict | None) -> float:
-    """The gigabytes a worker keeps free on its worktrees' drive, as its stored health report says (``reserve_gb``,
-    its config's ``disk_reserve_gb``); ``DISK_LOW_GB`` when it says none."""
     found = _size(((health or {}).get("disk") or {}).get("reserve_gb"))
     return DISK_LOW_GB if found is None else found
 
 
 def disk_headroom(health: dict | None) -> float:
-    """The gigabytes over its reserve a worker's free disk passes for its band to be ok again, as its stored health
-    report says (``headroom_gb``, its config's ``disk_headroom_gb``); when it says none, the larger of
-    ``DISK_HEADROOM_GB`` and ``DISK_HEADROOM_SHARE`` of the reserve (``disk_reserve``)."""
     found = _size(((health or {}).get("disk") or {}).get("headroom_gb"))
     return max(DISK_HEADROOM_GB, DISK_HEADROOM_SHARE * disk_reserve(health)) if found is None else found
 
 
 def disk_band(health: dict | None, previous: str | None = None) -> str | None:
-    """``low`` or ``ok`` for the free disk a health report says; None when it says nothing of it. Low under the
-    worker's reserve (``disk_reserve``), ok over the reserve and its headroom (``disk_headroom``); in between, the band
-    it had: ``previous``, else the band the stored report keeps (``with_band``), else ok. The claim gives a worker
-    whose disk is low no run (``claim_rules.Claimer.stops``)."""
     disk = (health or {}).get("disk") or {}
     free = _size(disk.get("free_gb"))
     if free is None:
@@ -109,7 +100,6 @@ def disk_band(health: dict | None, previous: str | None = None) -> str | None:
 
 
 def key(workers):
-    """The key of the machine of a row of ``workers`` (a table or an alias of it), as SQL."""
     return func.coalesce(workers.c.machine, workers.c.hostname)
 
 
@@ -124,20 +114,17 @@ def _pct(part: float | None, whole: float | None) -> float | None:
 
 
 def cpu_pct(cpu: dict | None) -> float | None:
-    """The share of the machine's processors in use: the load over 5 minutes against its cores, at most 100."""
     cpu = cpu or {}
     return _pct(_size(cpu.get("load5")), _size(cpu.get("cores")))
 
 
 def memory_used_pct(memory: dict | None) -> float | None:
-    """The share of the machine's memory in use, without what it could free: total less available."""
     memory = memory or {}
     total, available = _size(memory.get("total_mb")), _size(memory.get("available_mb"))
     return None if total is None or available is None else _pct(total - available, total)
 
 
 def sample_figures(health: dict | None) -> dict:
-    """The figures of one sample (``machine_samples``) a stored health report gives; None for those it lacks."""
     health = health or {}
     cpu, memory, disk = health.get("cpu") or {}, health.get("memory") or {}, health.get("disk") or {}
     return {
@@ -152,8 +139,6 @@ def sample_figures(health: dict | None) -> dict:
 
 @dataclass(frozen=True)
 class WorkerFacts:
-    """What the states of a machine read of one of its workers."""
-
     id: int
     status: str  # runs.worker_status: online, draining or offline (a revoked worker is no machine's)
     last_heartbeat_at: datetime | None
@@ -167,8 +152,6 @@ class WorkerFacts:
 
 @dataclass(frozen=True)
 class Sample:
-    """The pressure of one minute of a machine, as its sample keeps it."""
-
     minute: datetime
     pressure_pct: float | None
 
@@ -195,8 +178,6 @@ def _low_soon(health: dict | None) -> bool:
 
 
 def cpu_saturated(samples: Sequence[Sample], now: datetime) -> bool:
-    """Whether every sample of the last CPU_SATURATED_FOR says a pressure of CPU_SATURATED_PCT or more, and the samples
-    reach back that far."""
     start = (now - CPU_SATURATED_FOR).replace(second=0, microsecond=0)
     recent = sorted((s for s in samples if s.minute >= start), key=lambda s: s.minute)
     if not recent or recent[0].minute > now - CPU_SATURATED_FOR:
@@ -222,8 +203,6 @@ def _live_states(live: list[WorkerFacts], samples: Sequence[Sample], now: dateti
 
 
 def states(workers: Iterable[WorkerFacts], samples: Sequence[Sample], now: datetime) -> Verdict:
-    """The states of the machine of ``workers`` at ``now``, in the order of STATES, and those of them a person acts
-    on; ``samples`` are its pressures of the last CPU_SATURATED_FOR or more."""
     workers = list(workers)
     beats = [w.last_heartbeat_at for w in workers if w.last_heartbeat_at is not None]
     if not beats:
@@ -244,8 +223,6 @@ def states(workers: Iterable[WorkerFacts], samples: Sequence[Sample], now: datet
 
 @dataclass
 class Heartbeat:
-    """The heartbeat of a machine, or of one of its workers, over the HEARTBEAT_MINUTES before ``until``."""
-
     since: datetime
     until: datetime
     received: int = 0
@@ -256,9 +233,6 @@ class Heartbeat:
 
 
 def heartbeat(minutes: Iterable[datetime], first: datetime | None, now: datetime) -> Heartbeat:
-    """The heartbeat over the HEARTBEAT_MINUTES minutes up to the one holding ``now``, from the ``minutes`` that have a
-    sample; ``first`` is the first minute with one, before which nothing was recorded (None: never). The minute holding
-    ``now`` counts once it has a sample, and is never missed: it is not over."""
     current = now.replace(second=0, microsecond=0)
     until = current + timedelta(minutes=1)
     since = until - timedelta(minutes=HEARTBEAT_MINUTES)
@@ -287,19 +261,14 @@ def heartbeat(minutes: Iterable[datetime], first: datetime | None, now: datetime
 
 
 def stop(verdict: Verdict) -> str | None:
-    """The state for which a stop of the machine of ``verdict`` opens: the first of STOPPED among its needs; None when
-    none is."""
     return next((state for state in verdict.needs_you if state in STOPPED), None)
 
 
 def stopping(verdict: Verdict) -> bool:
-    """Whether a stop of the machine of ``verdict`` goes on: a state of STOPPED, or offline_long, is among its states."""
     return any(state in STOPPED or state == "offline_long" for state in verdict.states)
 
 
 def stuck(worker: WorkerFacts) -> str | None:
-    """Why a worker needs a person whatever its machine: its daemon cannot update itself, or its last update failed;
-    None when neither."""
     report = worker.self_update or {}
     if report.get("state") == UNSUPPORTED:
         return "self_update_unsupported"

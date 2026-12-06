@@ -38,8 +38,6 @@ async def _entry_usable(conn: AsyncConnection, project_id: int, slug: str) -> bo
 
 
 async def checked(conn: AsyncConnection, user: Principal, access: ProjectAccess, row) -> PlanRunChoice:
-    """The choice ``row`` of plan_run_choices (None: no choice), each field that names what can no longer be used
-    back to its default and listed."""
     if row is None:
         return PlanRunChoice(saved=False, defaulted=[], updated_at=None)  # pyright: ignore[reportCallIssue]  # each field has its default
     values = {name: getattr(row, name) for name in FIELDS}
@@ -79,14 +77,12 @@ async def checked(conn: AsyncConnection, user: Principal, access: ProjectAccess,
 
 
 async def read(engine: AsyncEngine, user: Principal, project: str) -> PlanRunChoice:
-    """The caller's last choice in the project, checked against the project now; the defaults when they saved none."""
     async with engine.connect() as conn:
         access = await project_access(conn, user, project)
         return await checked(conn, user, access, await STORE.row(conn, user.user_id, access.project_id))
 
 
 async def keep(engine: AsyncEngine, user: Principal, project: str, body: PlanRunChoiceIn) -> PlanRunChoice:
-    """Keep the caller's choice in the project, in place of the one before; the choice as ``read`` reads it."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         check_dispatcher(access)

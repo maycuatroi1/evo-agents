@@ -37,8 +37,6 @@ def _number(value) -> int:
 
 
 def _files(transcript: Path) -> list[Path]:
-    """The session's subagents' transcripts (``<session id>/subagents/agent-*.jsonl``, the latest first), then its
-    own: a ``cost-state`` of the session's holds the calls of its subagents before it."""
     found = []
     with contextlib.suppress(OSError):
         found = sorted(
@@ -50,7 +48,6 @@ def _files(transcript: Path) -> list[Path]:
 
 
 def _new_lines(path: Path, offset: int) -> tuple[list[bytes], int]:
-    """The whole lines of ``path`` after ``offset``, at most MAX_READ bytes, and the offset after them."""
     try:
         size = path.stat().st_size
         if size < offset:
@@ -89,10 +86,6 @@ def _cost_state(item: dict, session_id: str) -> dict | None:
 
 
 class UsageReader:
-    """The ``usage_update`` bodies of a session's transcript lines, read a file at a time (see the module): the calls
-    of each model added up until a ``cost-state`` of the session's own file (``main``), which comes after them. ``last``
-    holds the message id each file counted last, so a message whose blocks two reads split counts once."""
-
     def __init__(self, session_id: str, last: dict | None = None):
         self.session_id = session_id
         self.last = last if last is not None else {}
@@ -100,7 +93,6 @@ class UsageReader:
         self.bodies: list[dict] = []
 
     def line(self, key: str, item) -> None:
-        """Take in line ``item`` (its JSON value) of the file ``key`` (``main``, or a subagent's file name)."""
         if not isinstance(item, dict):
             return
         if item.get("type") == "cost-state" and key == "main":
@@ -127,14 +119,11 @@ class UsageReader:
             self.models = {}
 
     def done(self) -> list[dict]:
-        """The bodies read, the calls since the last cost-state last."""
         self._flush()
         return self.bodies
 
 
 def usage_events(rec: dict, transcript: Path, session_id: str) -> list[tuple[str, dict]]:
-    """The ``usage_update`` events of what the session spent since the last hook (see the module), moving the offsets
-    of ``rec`` on."""
     offsets = _dict(rec.get("usage_at"))
     reader = UsageReader(session_id, _dict(rec.get("usage_last")))
     for path in _files(transcript):

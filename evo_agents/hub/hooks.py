@@ -141,14 +141,11 @@ WORKER_HOME_VARIABLE = "EVO_WORKER_HOME"  # the worker's state directory (``evo_
 
 
 class OutOfTime(BaseException):
-    """The run used its budget. A BaseException, so no ``except Exception`` on the way swallows it."""
+    pass
 
 
 @contextlib.contextmanager
 def budget(seconds: float):
-    """Raise OutOfTime in this thread after ``seconds``. Off the main thread nothing happens and the request timeouts
-    and Claude Code's hook timeout bound the run. Without SIGALRM (Windows), a timer interrupts the main thread, which
-    sees it once the request it waits on returns, at most REQUEST_TIMEOUT seconds later."""
     if threading.current_thread() is not threading.main_thread():
         yield
         return
@@ -177,8 +174,6 @@ def budget(seconds: float):
 
 
 def read_payload(stream=None, limit: int = MAX_PAYLOAD) -> dict:
-    """The JSON object Claude Code writes to a hook's stdin, read up to ``limit`` characters; {} when there is none or
-    it cannot be read."""
     stream = sys.stdin if stream is None else stream
     try:
         if stream is None or stream.isatty():
@@ -190,8 +185,6 @@ def read_payload(stream=None, limit: int = MAX_PAYLOAD) -> dict:
 
 
 def session_dir(payload: dict) -> Path:
-    """The session's directory: CLAUDE_PROJECT_DIR, where Claude Code started, which names its memory directory; else
-    the cwd Claude Code handed the hook; else the hook's own."""
     for value in (os.environ.get("CLAUDE_PROJECT_DIR"), payload.get("cwd")):
         if isinstance(value, str) and value and os.path.isabs(value):
             return Path(value)
@@ -203,13 +196,11 @@ def _now() -> float:
 
 
 def worker_run() -> int | None:
-    """The run of an evo-agents worker this session is the agent of (EVO_RUN_ID), or None."""
     value = os.environ.get(RUN_VARIABLE, "").strip()
     return int(value) if value.isascii() and value.isdigit() else None
 
 
 def run_note(run_id: int) -> str:
-    """What SessionStart says in a worker run, and why."""
     return (
         f"run #{run_id} on an evo-agents worker: no plan copy exported (the worker commits what the run leaves, and a "
         "run's commits hold only its own work) and no memory pushed at Stop (nobody reviews this unattended session), "
@@ -226,13 +217,7 @@ def _plural(count: int, one: str, many: str | None = None) -> str:
     return f"{count} {one if count == 1 else (many or one + 's')}"
 
 
-# When a hub last failed to answer
-
-
 class HookState:
-    """~/.evo/hub/hook-state.json: per hub URL, when a hook last found it not answering. Advisory: a file that
-    cannot be read counts as empty, and two hooks writing it at once leave one of their versions, whole."""
-
     def __init__(self, directory: Path):
         self.path = directory / STATE_FILE
 
@@ -250,7 +235,6 @@ class HookState:
             write_atomic(self.path, text.encode(), FILE_MODE)
 
     def down_since(self, url: str, now: float, cooldown: float | None = None) -> float | None:
-        """When ``url`` last did not answer, if that is less than ``cooldown`` (default COOLDOWN) seconds ago."""
         at = self._read().get(url)
         limit = COOLDOWN if cooldown is None else cooldown
         return at if at is not None and 0 <= now - at < limit else None
@@ -266,13 +250,8 @@ class HookState:
             self._write(down)
 
 
-# SessionStart
-
-
 @dataclass
 class Line:
-    """The one line a hook prints, built as the run goes."""
-
     hub: str | None = None
     project: str | None = None
     parts: list[str] = field(default_factory=list)
@@ -290,23 +269,19 @@ class Line:
         return one_line(f"{head}: {'; '.join(self.parts)}." if self.parts else f"{head}.")
 
     def context(self) -> str:
-        """What the session starts with: the line, and the block of rules below it when there is one."""
         return self.text() + (f"\n\n{self.rules}" if self.rules else "")
 
 
 def _ends_the_run(exc: BaseException) -> bool:
-    """A failure every later request would meet too: the hub did not answer, or it refused the token."""
     return isinstance(exc, Unreachable) or (isinstance(exc, HubError) and exc.status == 401)
 
 
 def failure(what: str, exc: BaseException) -> str:
-    """``what`` failed: the sentence of a HubError, which names no secret; the type of anything else."""
     reason = str(exc) if isinstance(exc, HubError) else f"unexpected {type(exc).__name__}"
     return f"{what}: {reason}"
 
 
 def _memory_place(sync, where: Path) -> str | None:
-    """The hub project the memories of ``where`` belong to; None for personal ones or when it is unknown."""
     try:
         place = sync.places.candidates(sync.target(where))[0]
     except (AttributeError, HubError):  # the places were never loaded, or two projects claim the directory
@@ -315,7 +290,6 @@ def _memory_place(sync, where: Path) -> str | None:
 
 
 def _pull_memories(hub: Hub, login: str, where: Path, line: Line):
-    """Pull the memories of ``where``; the MemorySync that did it, whose ``places`` the sweep of digests reuses."""
     from evo_agents.hub.memory.core import MemorySync
 
     sync = MemorySync(hub, login, prune=True, keep_changed=True, lock_timeout=LOCK_WAIT)
@@ -347,8 +321,6 @@ def _pull_memories(hub: Hub, login: str, where: Path, line: Line):
 
 
 def _harness(where: Path, line: Line) -> tuple[Path, str] | None:
-    """The harness around ``where`` and its hub.project, when it names one; read before any request, so the line
-    names the project even when the hub does not answer."""
     from evo_agents.harness import find_manifest, hub_project, load_manifest
 
     try:
@@ -413,9 +385,6 @@ RULES_INTRO = (
 
 
 def _load_rules(hub: Hub, project: str | None, line: Line) -> None:
-    """Put in ``line`` the block of the active personal rules of the signed-in person and, when ``project`` is
-    named, the active rules of that project of scope project; a project the person has no grant on gives the personal
-    ones alone."""
     from evo_agents.hub import rules
     from evo_agents.hub.api.routes import query_string
 
@@ -442,7 +411,6 @@ def _load_rules(hub: Hub, project: str | None, line: Line) -> None:
 
 
 def session_start(payload: dict, line: Line) -> None:
-    """The SessionStart hook's work, its outcome told in ``line``."""
     started = time.monotonic()
     run_id = worker_run()
     if run_id is not None:
@@ -497,8 +465,6 @@ def session_start(payload: dict, line: Line) -> None:
 
 
 def worker_worktrees(env=None) -> Path:
-    """Where a worker of this machine makes its runs' directories: ``$EVO_WORKER_HOME/worktrees``, else
-    ``~/.evo/worker/worktrees`` (``evo_agents.worker.home``)."""
     env = os.environ if env is None else env
     return Path(env.get(WORKER_HOME_VARIABLE) or "~/.evo/worker").expanduser() / "worktrees"
 
@@ -511,9 +477,6 @@ def _entries(directory: Path) -> list:
 
 
 def _unpushed(places, known: dict, swept: dict, skip, since: float, settled: float) -> list[tuple]:
-    """``(mtime, session id, transcript, project, [size, mtime])`` of each session's own transcript under the
-    projects directories of Claude Code changed in [since, settled), in a directory of a hub project that is not a
-    worker's run, with no entry in ``known`` and not noted in ``swept`` as it is now; the newest first."""
     from evo_agents.hub.memory.places import SLUG, slug
     from evo_agents.hub.sessions.transcripts import claude_roots
 
@@ -551,8 +514,6 @@ def _unpushed(places, known: dict, swept: dict, skip, since: float, settled: flo
 
 
 def _sweep_digests(url: str, places, skip, line: Line, now: float, deadline: float) -> int:
-    """Mark waiting in digest-state.json the digests of the sessions no hook pushed (see the module), until
-    ``deadline`` (``time.monotonic``); how many it marked. It sends nothing: the next Stop or SessionEnd does."""
     digests = digest.DigestState(hub_dir(), url)
     since, settled = now - digest.SWEEP_DAYS * 86400, now - SWEEP_SETTLE
     try:
@@ -580,14 +541,8 @@ def _sweep_digests(url: str, places, skip, line: Line, now: float, deadline: flo
     return marked
 
 
-# Stop
-
-
 @dataclass
 class Outcome:
-    """What Stop says: ``loud`` for the person (systemMessage), ``quiet`` for the transcript view (stderr), the first
-    of each that was met."""
-
     loud: str | None = None
     quiet: str | None = None
 
@@ -596,8 +551,6 @@ class Outcome:
 
 
 def stop(payload: dict, outcome: Outcome) -> None:
-    """The Stop hook's work: push the memory files of the session's directory that changed, then the session's digest;
-    nothing in a worker run, whose SessionStart line says so."""
     if worker_run() is not None:
         return
     queue_transcript(payload)
@@ -618,9 +571,6 @@ def stop(payload: dict, outcome: Outcome) -> None:
 
 
 def session_end(payload: dict, outcome: Outcome) -> None:
-    """The SessionEnd hook's work: queue the session's transcript, push its digest and those that waited (Claude Code
-    ran no Stop for a turn the person interrupted), then report the session's local run ended (``local.sync``);
-    nothing in a worker run."""
     if worker_run() is not None:
         return
     queue_transcript(payload, ended=True)  # the transcripts' own switch, EVO_HUB_TRANSCRIPTS, decides
@@ -638,7 +588,6 @@ def session_end(payload: dict, outcome: Outcome) -> None:
 
 
 def queue_transcript(payload: dict, ended: bool = False) -> None:
-    """Queue the session's transcript and start a sync in the background (``transcripts.on_turn``); never raises."""
     from evo_agents.hub.sessions import transcripts
 
     with contextlib.suppress(Exception):
@@ -653,14 +602,12 @@ def _start_transcripts() -> None:
 
 
 def _local_stop(payload: dict) -> None:
-    """The session's share of Stop on the hub, as a local run: its last words, and idle (``local.sync``)."""
     from evo_agents.hub.local import sync as local_sync
 
     local_sync.on_stop(payload)
 
 
 def _local_end(payload: dict) -> None:
-    """The session's share of SessionEnd on the hub, as a local run: ``ended`` (``local.sync``)."""
     from evo_agents.hub.local import sync as local_sync
 
     local_sync.on_session_end(payload)
@@ -712,7 +659,6 @@ def _absolute(value) -> str | None:
 
 
 def _push_digests(hub: Hub, login: str, payload: dict, where: Path, state: HookState, outcome: Outcome) -> None:
-    """Push the digest of this session when it changed, then, if the hub took it, the digests that waited."""
     session_id, transcript = payload.get("session_id"), _absolute(payload.get("transcript_path"))
     if not isinstance(session_id, str) or not digest.SESSION_ID.fullmatch(session_id) or transcript is None:
         return
@@ -738,8 +684,6 @@ def _push_digest(
     cwd: str,
     where: Path,
 ) -> bool:
-    """Push the digest of session ``session_id`` unless the hub has it already; False when the hub did not answer or
-    refused this machine's token, so nothing more is sent in this Stop."""
     from evo_agents.hub.memory.core import MemorySync
     from evo_agents.hub.prompt_secrets import held as typed_secrets
     from evo_agents.hub.redact import redact_data

@@ -52,13 +52,10 @@ _KIND_WORDS = {
 
 
 def origin_host(origin):
-    """The host of the origin column ``origin``, lowercased, as SQL: what ``remote_failures.host_of`` reads of it."""
     return func.lower(func.substring(origin, remote_failures.HOST_OF_URL))
 
 
 def _of_run(r):
-    """A select of the open outages of a host of a repo of the run of row ``r``, with the repo's name, for a query of
-    its own or an exists."""
     o, pr = tables.remote_outages, tables.project_repos
     return (
         select(o.c.id, o.c.host, o.c.kind, o.c.since, pr.c.name.label("repo"))
@@ -68,18 +65,15 @@ def _of_run(r):
 
 
 def _names_repo(r, pr):
-    """Whether the run of row ``r`` names the repo of row ``pr`` of project_repos, as its repo or among its repos."""
     entry = func.jsonb_build_array(func.jsonb_build_object("repo", pr.c.name))
     return or_(pr.c.name == r.c.repo, r.c.repos.op("@>")(entry))
 
 
 def held(r):
-    """Whether an open outage holds the run of row ``r``: a repo of it is on a host no worker reaches now, as SQL."""
     return exists(_of_run(r))
 
 
 async def held_reasons(conn: AsyncConnection, run_id: int) -> list[str]:
-    """Why run ``run_id`` waits for the outages of its remotes, one line each; empty when none holds it."""
     r = tables.runs
     query = _of_run(r).where(r.c.id == run_id).order_by(tables.remote_outages.c.id)
     rows = (await conn.execute(query)).all()
@@ -92,9 +86,6 @@ async def held_reasons(conn: AsyncConnection, run_id: int) -> list[str]:
 
 
 def reported(cause: str | None, error: str | None) -> tuple[str | None, str | None]:
-    """The cause and the error a failure report of ``cause`` and ``error`` is kept with: the cause read again from the
-    error (``remote_failures.refine``), and the error of a remote naming its host and kind, as an older daemon's does
-    not."""
     cause = remote_failures.refine(cause, error)
     found = remote_failures.remote_failure(error or "") if cause == remote_failures.REMOTE_UNAVAILABLE else None
     if found is not None and error:
@@ -113,10 +104,6 @@ async def hold_failed(
     columns: dict,
     token_id: int | None,
 ) -> int | None:
-    """For a run ``run_id``, ``state`` now on worker ``worker_id``, that failed with ``cause`` and ``error`` (as
-    ``reported`` read them): open the outage of its remote when the rule of the module's docstring says so, and end the
-    run ``lost`` with its next attempt queued; the id of that attempt, None when the run fails instead (another cause,
-    a run the hub does not retry, one cancelled, its last attempt). The caller holds the run's row locked."""
     if cause != remote_failures.REMOTE_UNAVAILABLE:
         return None
     found = remote_failures.remote_failure(error)
@@ -146,9 +133,6 @@ async def hold_failed(
 
 
 async def _open(conn: AsyncConnection, run_id: int, worker_id: int, host: str, kind: str, error: str) -> int | None:
-    """The open outage of ``host``, opened now when none is and the failure of run ``run_id`` on worker ``worker_id``
-    (``kind``, ``error``) opens one; None while none is open. The outage that opens tells the owner of the run's
-    project."""
     o = tables.remote_outages
     open_one = select(o.c.id).where(o.c.host == host, o.c.ended_at.is_(None))
     found = (await conn.execute(open_one)).scalar_one_or_none()
@@ -173,8 +157,6 @@ async def _open(conn: AsyncConnection, run_id: int, worker_id: int, host: str, k
 
 
 async def _failed_elsewhere(conn: AsyncConnection, run_id: int, worker_id: int, host: str) -> bool:
-    """Whether a run other than ``run_id``, on another machine than worker ``worker_id``'s, failed to reach ``host``
-    within ``REMOTE_PAIR_SECONDS``."""
     r, w, me = tables.runs, tables.workers, tables.workers.alias("me")
     mark = f"remote {host} unavailable ("
     query = select(
@@ -192,7 +174,6 @@ async def _failed_elsewhere(conn: AsyncConnection, run_id: int, worker_id: int, 
 
 
 async def _tell_owner(conn: AsyncConnection, outage_id: int, run_id: int, host: str, kind: str, error: str) -> None:
-    """Send the owner of the project of run ``run_id`` the one notice of outage ``outage_id``, and mark it sent."""
     from evo_agents.hub.server.notifications.service.notifier import (
         NOTIFIER,  # it reads runs through the routes that import this module
     )
@@ -224,9 +205,6 @@ async def _tell_owner(conn: AsyncConnection, outage_id: int, run_id: int, host: 
 
 
 async def probes_for(conn: AsyncConnection, worker_id: int) -> list[dict]:
-    """The outages worker ``worker_id`` probes now: those of a host of a repo of a project it serves that no worker
-    probed within ``REMOTE_PROBE_SECONDS``, each with the origin to probe; each is marked probed now, so one
-    worker at a time probes it."""
     o, pr, wp = tables.remote_outages, tables.project_repos, tables.worker_projects
     due = or_(o.c.last_probe_at.is_(None), o.c.last_probe_at < func.now() - timedelta(seconds=REMOTE_PROBE_SECONDS))
     query = (
@@ -248,9 +226,6 @@ async def probes_for(conn: AsyncConnection, worker_id: int) -> list[dict]:
 
 
 async def probed(conn: AsyncConnection, worker_id: int, reports: list) -> list[int]:
-    """Take the probes worker ``worker_id`` reports (``id``, ``ok``, ``error``): one that reached its remote ends the
-    open outage and wakes the claims of the runs it held; another keeps the outage and what it said. The outages
-    ended."""
     o, r = tables.remote_outages, tables.runs
     ended = []
     for report in reports:
@@ -280,8 +255,6 @@ async def probed(conn: AsyncConnection, worker_id: int, reports: list) -> list[i
 
 
 def _served(worker_id: int):
-    """Whether the outage of a row of remote_outages is one worker ``worker_id`` may probe: a repo of a project it
-    serves is on its host, as SQL. A worker's report of any other is left."""
     o, pr, wp = tables.remote_outages, tables.project_repos, tables.worker_projects
     return exists().where(
         wp.c.worker_id == worker_id, pr.c.project_id == wp.c.project_id, origin_host(pr.c.origin) == o.c.host
@@ -289,6 +262,5 @@ def _served(worker_id: int):
 
 
 def held_by(r, host: str):
-    """Whether a repo of the run of row ``r`` is on ``host``, as SQL."""
     pr = tables.project_repos
     return exists().where(pr.c.project_id == r.c.project_id, origin_host(pr.c.origin) == host, _names_repo(r, pr))

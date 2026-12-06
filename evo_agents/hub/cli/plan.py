@@ -83,9 +83,6 @@ HANDOFF_KEYS = (
 
 
 class Plans(ProjectResource):
-    """The plans of a project the commands read: GET /v1/projects/{p}/plans and the routes below it. The writes go
-    through ``evo_agents.hub.plans.writes``, which retries them on a revision conflict."""
-
     collection = "plans"
 
     def list(self, area: str | None = None) -> list[dict]:
@@ -104,7 +101,6 @@ class Plans(ProjectResource):
 
 
 def warning_lines(result: dict) -> list[str]:
-    """The first warnings the hub gave with a plan it took, and how many more there are."""
     warnings = result.get("warnings") or []
     lines = [f"warning: {warning['path'] or '<root>'}: {warning['message']}" for warning in warnings[:SHOWN_WARNINGS]]
     if len(warnings) > SHOWN_WARNINGS:
@@ -115,7 +111,6 @@ def warning_lines(result: dict) -> list[str]:
 
 
 def written_lines(result: dict, what: str) -> list[str]:
-    """What a write to one plan did: ``what`` it at a new revision, or nothing."""
     plan = f"plan {result['plan_id']}"
     if result["changed"]:
         said = f"{what} {plan}: revision {result['revision']}. `evo-agents hub plan export` updates its copy."
@@ -130,9 +125,6 @@ IF_REVISION_OR_RETRY = Arg(
     "--if-revision", type=int, help="fail on a conflict instead of retrying on the latest revision"
 )
 ROOT = Arg("root", metavar="HARNESS_ROOT", nargs="?", help="the harness (default: the cwd)")
-
-
-# The harness
 
 
 class PlanImport(HubCommand):
@@ -198,9 +190,6 @@ class PlanExport(HubCommand):
         return lines
 
 
-# Reading
-
-
 class PlanList(HubCommand):
     name = "list"
     help = "the plans of a project you can see, with revision and progress"
@@ -240,7 +229,6 @@ class PlanShow(HubCommand):
 
 
 def by(revision: dict) -> str:
-    """Who wrote a revision: the member, and the run that wrote it as them (an author run, or a local session's)."""
     run_id = revision.get("run_id")
     return revision["actor"] + (f" (run #{run_id})" if run_id else "")
 
@@ -284,9 +272,6 @@ class PlanHandoff(HubCommand):
         return Result(handoff, Verbatim(handoff["text"] + routing_line(handoff)))
 
 
-# Writing
-
-
 class PlanPut(HubCommand):
     name = "put"
     help = "create a plan from a file, or replace it with --if-revision; the file becomes the hub's copy"
@@ -312,13 +297,9 @@ class PlanPut(HubCommand):
 
 @dataclass(frozen=True)
 class ItemChange:
-    """The keys the options of ``patch`` or ``step`` set on one item of a plan (Value Object). Raises HubError for
-    options that name no item or no key."""
-
     args: argparse.Namespace
 
     def section(self) -> str:
-        """The section of the item ``patch`` names, checked against how it names the item."""
         args = self.args
         if (args.index is None) == (args.step is None):
             raise HubError("name the item with exactly one of --index and --step")
@@ -328,7 +309,6 @@ class ItemChange:
         return section
 
     def pairs(self) -> dict:
-        """The ``--set KEY=VALUE`` of ``patch``, each key once and one an item takes."""
         updates = {}
         for pair in self.args.set:
             key, equals, value = pair.partition("=")
@@ -342,7 +322,6 @@ class ItemChange:
         return updates
 
     def status(self, today: str) -> dict:
-        """The keys ``step`` sets: its status, the date it was done or descoped on (``today``) and what is said."""
         args = self.args
         updates = {"status": args.status}
         if args.status in ("done", "descoped") and not args.no_date:
@@ -434,7 +413,6 @@ class PlanComplete(HubCommand):
 
 
 def closed_row(plan: dict) -> dict:
-    """What ``close-finished --json`` prints of a plan of the list, before it tries to complete it."""
     return {key: plan.get(key) for key in ("plan_id", "title", "steps_total", "revision")} | {
         "closed": False,
         "error": None,

@@ -26,8 +26,6 @@ CHANGE_REPLAY_KEYS = ("project", "change_id", "tasks", "replays", "arms", "verdi
 
 
 class Replays(ProjectResource):
-    """The replays of the Curator: GET /v1/projects/{p}/curator/replay/tasks and .../curator/changes/{id}/replay."""
-
     collection = "curator"
 
     def tasks(self, limit: int, split: str | None = None) -> dict:
@@ -38,7 +36,6 @@ class Replays(ProjectResource):
 
 
 def arm_text(item: dict | None) -> str:
-    """One arm of a replay: pass or fail, and its cost."""
     if not item:
         return "-"
     cost = money(item["cost_usd"]) if item.get("cost_usd") is not None else "-"
@@ -46,7 +43,6 @@ def arm_text(item: dict | None) -> str:
 
 
 def replay_lines(found: dict, project: str) -> list[str]:
-    """What ``replay show`` says under its table: the count, both arms added up, the verdict, each replay's reason."""
     change = found["change_id"]
     lines = [f"{len(found['replays'])} of {found['tasks']} replay(s) of the Curator's change #{change} in {project}"]
     for arm in ARMS:

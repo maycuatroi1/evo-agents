@@ -52,7 +52,6 @@ def clip(text: str, limit: int) -> str:
 
 
 def clock(value) -> str:
-    """An event's time as HH:MM:SS UTC."""
     try:
         moment = datetime.fromisoformat(value)
     except (TypeError, ValueError):
@@ -63,7 +62,6 @@ def clock(value) -> str:
 
 
 def event_text(event: dict) -> str:
-    """What an event says, in words: the agent's text, a move between states, a tool's name, else its body as JSON."""
     body = event.get("body")
     body = body if isinstance(body, dict) else {}
     kind = event.get("kind")
@@ -84,7 +82,6 @@ def event_text(event: dict) -> str:
 
 
 def format_event(event: dict) -> str:
-    """One event as ``SEQ HH:MM:SS KIND text``; the text's further lines are indented under its first."""
     kind = str(event.get("kind"))
     prefix = f"{event.get('seq', '?'):>5} {clock(event.get('at'))} {KIND_LABELS.get(kind, kind):<{LABEL_WIDTH}} "
     lines = event_text(event).splitlines() or [""]
@@ -97,8 +94,6 @@ def print_event(event: dict) -> None:
 
 
 def read_events(hub, project: str, run_id: int, after: int = 0, kinds: Iterable[str] = ()) -> dict:
-    """Every event of the run after ``after`` (of ``kinds`` only, when given), read a page at a time: the hub's
-    answer to a page, holding them all."""
     runs = Runs(hub, project)
     events: list[dict] = []
     while True:
@@ -110,7 +105,6 @@ def read_events(hub, project: str, run_id: int, after: int = 0, kinds: Iterable[
 
 
 def _refusal(hub, status: int, payload) -> HubError:
-    """The HubError ``Hub.call`` raises for the same answer."""
     if 300 <= status < 400:
         return HubError(f"the hub at {hub.url} answered {status} with a redirect, which is not followed", status)
     message = payload.get("message") if isinstance(payload, dict) else None
@@ -120,8 +114,6 @@ def _refusal(hub, status: int, payload) -> HubError:
 
 @contextmanager
 def open_stream(hub, path: str, last_event_id: int | None = None) -> Iterator[Iterable[bytes]]:
-    """The lines of the server-sent events at ``path``; ``last_event_id`` resumes after that event. HubError for a
-    refusal, Unreachable for a hub that does not answer."""
     headers = {"Accept": "text/event-stream", "Cache-Control": "no-cache", "User-Agent": f"evo-agents/{__version__}"}
     if hub.token:
         headers["Authorization"] = f"Bearer {hub.token}"
@@ -161,9 +153,6 @@ def follow(
     sleep: Callable[[float], None] = time.sleep,
     warn: Callable[[str], None] | None = None,
 ) -> dict:
-    """Hand each event of the run after ``after`` to ``on_event`` (those of ``kinds``, when given) as the hub streams
-    them, until the stream's ``end``; what ``end`` says, ``{state, last_seq}``. A stream that stops before ``end`` is
-    opened again after the last event read."""
     warn = warn or (lambda line: print(line, file=sys.stderr, flush=True))
     runs = Runs(hub, project)
     path, first_path = runs.stream_path(run_id), runs.stream_path(run_id, after)

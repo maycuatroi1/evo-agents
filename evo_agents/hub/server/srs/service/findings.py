@@ -86,20 +86,13 @@ class Source:
         return f"{self.kind} {self.ref}"
 
 
-# Reading
-
-
 async def findings(conn: AsyncConnection, doc: DocumentRow, status: str | None = None) -> list[FindingRow]:
-    """The findings of ``doc``, oldest first; those in ``status`` only when given."""
     return await repo.findings(conn, doc, status)
 
 
 async def code_documents(
     conn: AsyncConnection, access: ProjectAccess, sink: str | None, rows: list[FindingRow]
 ) -> dict[str, str]:
-    """The slug of the document whose item holds each code the sources of ``rows`` name, by the code's key, for the
-    documents the member sees through ``sink`` as ``store.document`` reads them; a code of another document is left
-    out, so its slug is not told."""
     named = [source for row in rows for source in (*row.sources, *row.resolution_sources)]
     keys = sorted({code_key(source["ref"]) for source in named if source.get("kind") == "code"})
     through = store.sink_of(access, sink)
@@ -110,15 +103,10 @@ async def code_documents(
 
 
 async def finding(conn: AsyncConnection, doc: DocumentRow, finding_id: int) -> FindingRow:
-    """Finding ``finding_id`` of ``doc``; 404 when the document has none such."""
     return await repo.finding(conn, doc, finding_id)
 
 
-# What srs__finding takes
-
-
 def checked_args(action: str, args: dict) -> None:
-    """422 when ``args`` lack what ``action`` needs or name what it does not take."""
     required, allowed = ACTIONS[action]
     missing = [name for name in required if args.get(name) in (None, "", [])]
     if missing:
@@ -129,8 +117,6 @@ def checked_args(action: str, args: dict) -> None:
 
 
 def use_case_of(doc: Document) -> dict[str, str]:
-    """The key of the use case each item of ``doc`` sits under (itself for a use case), for the items under one: what a
-    finding about a business rule is about for the review of its use case."""
     found = {}
     for index, item in enumerate(doc.items):
         for at in (index, *doc.ancestors(index)):
@@ -142,7 +128,6 @@ def use_case_of(doc: Document) -> dict[str, str]:
 
 
 def checked_options(raw) -> list[str]:
-    """The choices of a finding as stored: none, or MIN_OPTIONS to MAX_OPTIONS distinct short sentences; 422 else."""
     options = [str(option).strip() for option in raw or ()]
     if not options:
         return []
@@ -154,8 +139,6 @@ def checked_options(raw) -> list[str]:
 
 
 def chosen(row: FindingRow, option: int | None, note: str) -> str:
-    """The resolution of ``row`` when a member picks choice ``option`` (0 for A) with ``note``; 422 for a choice it does
-    not offer, or none of a finding that offers some, or a finding with no choice and no note."""
     note = note.strip()
     if row.options:
         if option is None or not 0 <= option < len(row.options):
@@ -171,8 +154,6 @@ def chosen(row: FindingRow, option: int | None, note: str) -> str:
 
 
 def sources_of(raw: list[dict] | None, *, settling: bool = False) -> list[Source]:
-    """The sources ``raw`` names, each once in the order given; 422 for one of a kind this use does not take: a
-    version of the document settles a finding and never shows one."""
     kinds = SOURCE_KINDS if settling else SHOWS
     found: dict[tuple[str, str], Source] = {}
     for entry in raw or []:
@@ -189,7 +170,6 @@ def sources_of(raw: list[dict] | None, *, settling: bool = False) -> list[Source
 
 
 def chat_link(link: str | None) -> str | None:
-    """``link`` when it is a link a message can have (a path of the hub's web or an http(s) URL); 422 otherwise."""
     if link is None:
         return None
     if len(link) > MAX_CHAT_LINK_CHARS or not LINK.match(link):
@@ -198,9 +178,6 @@ def chat_link(link: str | None) -> str | None:
 
 
 async def looked_up(project: str, sources: list[Source], graph_refs) -> tuple[list[str], tuple[str, ...]]:
-    """(why each node and path of ``sources`` is not in the project's knowledge graph on the hub, the author emails of
-    the newest commits of the files they name); ``graph_refs`` is ``CoreContext.graph_refs``, awaited before the
-    document is locked, since it may fetch the graph."""
     ids = [source.ref for source in sources if source.kind == "node"]
     paths = [source.ref for source in sources if source.kind == "path"]
     if not ids and not paths:
@@ -220,15 +197,12 @@ async def looked_up(project: str, sources: list[Source], graph_refs) -> tuple[li
 
 
 async def graph_problems(project: str, sources: list[Source], graph_refs) -> list[str]:
-    """Why each node and path of ``sources`` is not in the project's knowledge graph on the hub (``looked_up``)."""
     return (await looked_up(project, sources, graph_refs))[0]
 
 
 async def held_problems(
     conn: AsyncConnection, access: ProjectAccess, doc: DocumentRow, found_on: int, sources: list[Source]
 ) -> list[str]:
-    """Why each code and version of ``sources`` is not held: a code no item of the project holds, a version of ``doc``
-    that is not after ``found_on``, the version a finding was found on."""
     problems = []
     codes = {code_key(source.ref): source.ref for source in sources if source.kind == "code"}
     if codes:
@@ -246,9 +220,6 @@ async def held_problems(
 
 def refused(problems: list[str]) -> SrsError:
     return SrsError(422, f"a source cannot be looked up, so nothing was written: {problems[0]}", detail=problems)
-
-
-# Writing
 
 
 @dataclass(frozen=True)
@@ -270,9 +241,6 @@ async def record(
     run_id: int | None,
     commit_authors: tuple[str, ...] = (),
 ) -> FindingRow:
-    """Write ``new`` on ``doc``, whose row lock the caller holds, with the label of the document and the authors of
-    the newest commits of its sources' files; the codes and versions of its sources are checked here, its nodes and
-    paths by the caller first (``looked_up``, which gives ``commit_authors``)."""
     if new.kind not in FINDING_KINDS or new.level not in FINDING_LEVELS:
         raise SrsError(
             422, f"a finding's kind is one of {', '.join(FINDING_KINDS)}, its level one of {', '.join(FINDING_LEVELS)}"
@@ -303,8 +271,6 @@ async def record(
 
 @dataclass(frozen=True)
 class Settling:
-    """How an open finding is settled: resolved or waived, with what and by whom."""
-
     status: str
     resolution: str
     settled_by: int | None = None  # a member; None when settled from the graph, or waived by @ba
@@ -315,9 +281,6 @@ class Settling:
 async def settle(
     conn: AsyncConnection, access: ProjectAccess, doc: DocumentRow, finding_id: int, settling: Settling
 ) -> FindingRow:
-    """Resolve or waive open finding ``finding_id`` of ``doc``, whose row lock the caller holds; the finding after. A
-    resolution names the member who settled it, or the sources that settled it; the nodes and paths among them the
-    caller looked up (``graph_problems``)."""
     held = await finding(conn, doc, finding_id)
     if held.status != OPEN:
         raise SrsError(409, f"finding {finding_id} of {doc.slug} is {held.status}: only an open finding is settled")
@@ -343,8 +306,6 @@ async def settle(
 
 
 async def reopen(conn: AsyncConnection, doc: DocumentRow, finding_id: int) -> FindingRow:
-    """Open settled finding ``finding_id`` of ``doc`` again, at most REOPEN_HOURS after it was settled; it keeps its
-    chat link. The caller holds the document's row lock."""
     held = await finding(conn, doc, finding_id)
     if held.status == OPEN:
         raise SrsError(409, f"finding {finding_id} of {doc.slug} is open already")
@@ -357,9 +318,6 @@ async def reopen(conn: AsyncConnection, doc: DocumentRow, finding_id: int) -> Fi
     return await finding(conn, doc, finding_id)
 
 
-# The gate of an approval
-
-
 def _named(row: FindingRow) -> str:
     about = f", {row.item_code or row.item}" if row.item else ""
     chat = f", chat {row.chat_link}" if row.chat_link else ""
@@ -367,15 +325,11 @@ def _named(row: FindingRow) -> str:
 
 
 async def review_run(conn: AsyncConnection, held: VersionRow):
-    """@ba's review of the round of version ``held`` (its id and state), or None when the hub handed none."""
     return await repo.version_review_run(conn, held.id)
 
 
 @dataclass(frozen=True)
 class Case:
-    """The use case an approval is of: its key, its name (``UC ORD-1 r3``), the version's content it is read in, and
-    @ba's review of the round of its revision sent on its own, when one was handed."""
-
     key: str
     name: str
     content: Document
@@ -383,9 +337,6 @@ class Case:
 
 
 async def holds(conn: AsyncConnection, doc: DocumentRow, held: VersionRow, case: Case | None = None):
-    """What holds an approval of version ``held`` of ``doc`` now: the open findings of level decide of the document, and
-    @ba's review of the version's round (its id and state) while it is queued or running, else None. With ``case``,
-    of that use case alone (see the module)."""
     deciding = [row for row in await findings(conn, doc, OPEN) if row.level == DECIDE]
     run = await repo.version_review_run(conn, held.id)
     run = run if run is not None and run.state in ACTIVE_STATES else None
@@ -400,8 +351,6 @@ async def holds(conn: AsyncConnection, doc: DocumentRow, held: VersionRow, case:
 async def approval_hold(
     conn: AsyncConnection, access: ProjectAccess, doc: DocumentRow, held: VersionRow, case: Case | None = None
 ) -> None:
-    """409 when version ``held`` of ``doc``, or use case ``case`` of it, may not be approved now (see the module),
-    naming each open finding of level decide with its chat link, or the review run that is still to end."""
     deciding, run = await holds(conn, doc, held, case)
     what = f"{case.name} of version {held.number} of {doc.slug}" if case else f"version {held.number} of {doc.slug}"
     if deciding:
@@ -426,7 +375,6 @@ async def approval_hold(
 
 
 async def held_now(conn: AsyncConnection, doc: DocumentRow, held: VersionRow) -> bool:
-    """Whether the gate of a version's approval holds version ``held`` of ``doc`` now."""
     deciding, run = await holds(conn, doc, held)
     return bool(deciding) or run is not None
 

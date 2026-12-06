@@ -115,15 +115,12 @@ class Live(BaseModel):
 
 
 async def nightly_state(conn: AsyncConnection):
-    """The row of hub_nightly, or None before the first read of nightly."""
     n = tables.hub_nightly
     query = select(n.c.commit_sha, n.c.read_at, n.c.version, n.c.behind_since, n.c.behind_told_at)
     return (await conn.execute(query)).one_or_none()
 
 
 def build_fields(row) -> dict:
-    """The fields of Health that say which build the hub runs and whether it runs behind nightly, from the row of
-    hub_nightly (None before the first read)."""
     commit = nightly_read.build_commit()
     if row is None:
         return {"commit": commit, "nightly": None, "behind_nightly": None, "behind_nightly_since": None}
@@ -149,8 +146,6 @@ def _words(row) -> tuple[str, str]:
 
 
 async def tell_behind(engine: AsyncEngine, admins: frozenset[str], now: datetime | None = None) -> dict:
-    """One pass of the notice hub_behind at ``now`` (the database's clock by default): tell each hub admin once when
-    the hub has run behind nightly for HUB_BEHIND_AFTER, close the notices once it caught up; how many of each."""
     n, notes = tables.hub_nightly, tables.notifications
     async with UnitOfWork(engine) as conn:
         row = await nightly_state(conn)

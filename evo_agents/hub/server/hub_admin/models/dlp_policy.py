@@ -56,13 +56,10 @@ class DlpInspection(BaseModel):
 
 
 class Blocked(Exception):
-    """A model call the policy blocked; ``kinds`` counts its matches by rule kind."""
-
     def __init__(self, counts):
         self.counts = dict(counts)
         super().__init__(BLOCKED.format(what=what(self.counts)))
 
 
 def what(counts) -> str:
-    """``counts`` as words: kinds and numbers, never a value."""
     return ", ".join(f"{count} {kind}" for kind, count in sorted(dict(counts).items()))

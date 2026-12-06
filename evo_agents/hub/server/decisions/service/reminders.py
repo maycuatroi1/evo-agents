@@ -30,14 +30,10 @@ EXPIRY_NOTICE = timedelta(days=1)  # how long before the reaper's expiry of a pa
 
 
 def section(policy: dict) -> dict:
-    """The ``decisions`` section of an effective policy."""
     return policy.get("decisions") or {}
 
 
 async def backup_may_answer(conn: AsyncConnection, user: Principal, project_id: int, decision_id: int) -> bool:
-    """Whether ``user`` may answer decision ``decision_id`` as a backup answerer of the project: the hub reminded it,
-    the policy names their login in ``decisions.backup_answerers``, and it is no credential request nor a decision of
-    a local session."""
     row = await repository.reminded_project(conn, decision_id)
     if row is None or row.project_id != project_id or row.reminded_at is None:
         return False
@@ -48,10 +44,6 @@ async def backup_may_answer(conn: AsyncConnection, user: Principal, project_id: 
 
 
 async def remind_pass(engine: AsyncEngine, batch: int, parked_for: timedelta) -> int:
-    """Remind every open decision due (``repository.remind_due``), at most ``batch`` of each project, each in a
-    transaction of its own; how many were reminded. ``parked_for`` is how long the reaper keeps a parked run before it
-    expires it and its decisions: a decision of a run parked within EXPIRY_NOTICE of that is reminded now, whatever
-    the policy's hours, so no decision expires unreminded."""
     async with UnitOfWork(engine) as conn:
         projects = await repository.projects_with_open(conn, NOT_REMINDED, unreminded=True)
     reminded = 0
@@ -69,10 +61,6 @@ async def remind_pass(engine: AsyncEngine, batch: int, parked_for: timedelta) ->
 
 
 async def remind(conn: AsyncConnection, decision_id: int, hours: int, backups: list[str]) -> bool:
-    """Remind decision ``decision_id`` in the caller's transaction: it is marked reminded, the person asked is told
-    again, and each of ``backups`` with a grant on the project, but the person asked, is asked to answer in their place;
-    the run's log and the audit row decision.remind say so. False when it is no longer open, already reminded, or
-    another pass holds it."""
     row = await repository.lock_to_remind(conn, decision_id)
     if row is None:
         return False

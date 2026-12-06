@@ -28,7 +28,6 @@ HUB = Place(FEATURES)
 
 
 async def list_features(engine: AsyncEngine, user) -> Features:
-    """The features of the hub, whether each is on for the hub, and what each project's layer sets."""
     async with UnitOfWork(engine) as conn:
         instance, _ = await feature_values(conn)
         rows = await repository.project_layers(conn, project_layers_query(user))
@@ -45,7 +44,6 @@ async def list_features(engine: AsyncEngine, user) -> Features:
 
 
 def check(layer: str):
-    """The check of a write to a layer of features on ``layer``."""
 
     def problems(sets: dict, after: dict) -> list[str]:
         return features.problems(sets, layer)

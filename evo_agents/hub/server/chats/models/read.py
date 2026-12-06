@@ -67,9 +67,6 @@ class ChatReading(BaseModel):
 
 @dataclass(frozen=True)
 class Readers:
-    """Who a read is for: the people who must each be allowed it, the project a run's agent reaches (None for a
-    person's session), and the chat of a chat run (None otherwise)."""
-
     people: tuple[int, ...]
     project: str | None = None
     chat_id: int | None = None

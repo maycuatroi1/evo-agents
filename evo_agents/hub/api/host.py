@@ -13,5 +13,4 @@ PLUGIN_CALL_ROUTE = f"{V1}/host/plugins/{{name}}/call"  # the host's route, as F
 
 
 def plugin_call(name: Any) -> str:
-    """``/v1/host/plugins/<name>/call``: one plugin/1 call on the backend of plugin ``name``."""
     return route("host/plugins", name, "call")

@@ -38,11 +38,7 @@ from evo_agents.hub.server.security import Principal, holds
 log = logging.getLogger(__name__)
 
 
-# Reading
-
-
 async def _at(conn: AsyncConnection, access: ProjectAccess, revision: int):
-    """Revision ``revision`` of the project's policy; None for revision 0; 404 when it has no such revision."""
     if revision == 0:
         return None
     row = await store.revision(conn, access.project_id, revision)
@@ -52,7 +48,6 @@ async def _at(conn: AsyncConnection, access: ProjectAccess, revision: int):
 
 
 async def effective_policy(conn: AsyncConnection, project_id: int) -> dict:
-    """The project's policy now, every key at its value or its default (``autonomy.effective``)."""
     row = await store.newest(conn, project_id)
     return autonomy.effective(None if row is None else row.body, await store.project_repos(conn, project_id))
 
@@ -75,13 +70,11 @@ def _view(project: str, row, repos: dict[str, autonomy.RepoFacts]) -> AutonomyPo
 
 
 async def view_at(conn: AsyncConnection, access: ProjectAccess, revision: int | None = None) -> AutonomyPolicy:
-    """The project's policy at ``revision``, the newest when None."""
     row = await store.newest(conn, access.project_id) if revision is None else await _at(conn, access, revision)
     return _view(access.name, row, await store.project_repos(conn, access.project_id))
 
 
 async def reader(conn: AsyncConnection, user: Principal, project: str) -> ProjectAccess:
-    """The access of ``user`` to ``project``; 403 without a grant on it."""
     access = await project_access(conn, user, project)
     if access.role is None:
         raise Forbidden(f"reading the policy of project {access.name} needs a grant on it")
@@ -89,7 +82,6 @@ async def reader(conn: AsyncConnection, user: Principal, project: str) -> Projec
 
 
 async def revisions(conn: AsyncConnection, access: ProjectAccess) -> list[PolicyRevision]:
-    """Every revision of the project's policy, the newest first, each with the keys whose value it changed."""
     rows = await store.revisions(conn, access.project_id)
     repos = await store.project_repos(conn, access.project_id)
     listed, before = [], autonomy.effective(None, repos)
@@ -112,7 +104,6 @@ async def revisions(conn: AsyncConnection, access: ProjectAccess) -> list[Policy
 async def compare(
     conn: AsyncConnection, access: ProjectAccess, from_revision: int, to_revision: int | None
 ) -> PolicyComparison:
-    """The keys whose value differs between two revisions of the project's policy, each as it reads now."""
     before = await view_at(conn, access, from_revision)
     after = await view_at(conn, access, to_revision)
     changes = [
@@ -124,11 +115,7 @@ async def compare(
     )
 
 
-# Writing
-
-
 def refusal(user: Principal, access: ProjectAccess) -> str | None:
-    """Why ``user`` may not write the project's policy; None when they may."""
     if user.acts_for_run is not None:
         return "the agent of a run never writes the policy: @builder proposes a change, which an admin approves"
     if holds(access.role, "admin"):
@@ -138,7 +125,6 @@ def refusal(user: Principal, access: ProjectAccess) -> str | None:
 
 
 def refuse_writer(user: Principal, access: ProjectAccess) -> None:
-    """403 with ``refusal`` when ``user`` may not write the project's policy."""
     refused = refusal(user, access)
     if refused is not None:
         raise Forbidden(refused)
@@ -159,9 +145,6 @@ async def write(
     if_revision: int | None = None,
     via: str = "",
 ) -> tuple[int, bool]:
-    """Write ``body`` as the next revision of the project's policy, once it is right (422 naming each problem
-    otherwise) and while the policy is at ``if_revision`` (409 otherwise); (the revision now, whether one was
-    written). ``via`` ends the audit target (`` proposal=<id>``). The caller checked ``refusal``."""
     await store.lock(conn, access.project_id)
     held = await store.newest(conn, access.project_id)
     now = 0 if held is None else held.revision
@@ -188,19 +171,14 @@ async def write(
     return now + 1, True
 
 
-# The routes, each in a transaction of its own
-
-
 async def read_policy(
     engine: AsyncEngine, user: Principal, project: str, revision: int | None = None
 ) -> AutonomyPolicy:
-    """The project's policy at ``revision`` (``view_at``) for a reader, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await view_at(conn, await reader(conn, user, project), revision)
 
 
 async def read_revisions(engine: AsyncEngine, user: Principal, project: str) -> list[PolicyRevision]:
-    """``revisions`` for a reader, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await revisions(conn, await reader(conn, user, project))
 
@@ -208,14 +186,11 @@ async def read_revisions(engine: AsyncEngine, user: Principal, project: str) -> 
 async def read_comparison(
     engine: AsyncEngine, user: Principal, project: str, from_revision: int, to_revision: int | None
 ) -> PolicyComparison:
-    """``compare`` for a reader, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await compare(conn, await reader(conn, user, project), from_revision, to_revision)
 
 
 async def write_policy(engine: AsyncEngine, user: Principal, project: str, body: PolicyWrite) -> PolicyWritten:
-    """Write the project's policy whole as its next revision (``write``) for an admin of the project, in a transaction
-    of its own: the policy as that revision reads."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         refuse_writer(user, access)

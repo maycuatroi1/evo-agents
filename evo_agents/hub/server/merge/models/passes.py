@@ -12,8 +12,6 @@ PERSON = "person"  # the key of the detail of a ledger line that is an admin's p
 
 @dataclass(frozen=True)
 class Pass:
-    """An admin's pass of a hold that still holds: its ledger line, the head it was given at, who and why."""
-
     id: int
     sha: str | None
     login: str

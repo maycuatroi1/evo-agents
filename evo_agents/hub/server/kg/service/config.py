@@ -22,11 +22,8 @@ from evo_agents.hub.server.kg.service.graph import hub_ceiling, queue, writer
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.schema.policy import Policy
 
-# The config
-
 
 def forget_command(project: str, sources: list[str]) -> str:
-    """The command that takes every run of ``sources`` off the hub (``forget``)."""
     return f"`evo-agents hub kg forget-source --project {project} " + " ".join(f"--source {s}" for s in sources) + "`"
 
 
@@ -35,8 +32,6 @@ def _declared(knowledge: dict) -> set:
 
 
 def _uncleared_message(project: str, knowledge: dict, uncleared: list[str]) -> str:
-    """Why a config is refused whose ``uncleared`` sources the hub holds runs of: a source the config no longer
-    declares takes the highest label, so dropping one needs its runs taken off the hub first."""
     declared = _declared(knowledge)
     dropped = [source for source in uncleared if source not in declared]
     raised = [source for source in uncleared if source in declared]
@@ -56,8 +51,6 @@ def _uncleared_message(project: str, knowledge: dict, uncleared: list[str]) -> s
 
 
 async def save_config(engine: AsyncEngine, user, project: str, body: KgConfig) -> ConfigSaved:
-    """Save ``body`` as the config the project's graph is built with; 422 for one a build cannot use or one that
-    leaves runs the hub holds above the hub sink."""
     config = body.model_dump()
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
@@ -81,13 +74,7 @@ async def save_config(engine: AsyncEngine, user, project: str, body: KgConfig) -
     return ConfigSaved(digest=digest, changed=True)
 
 
-# Forgetting a source
-
-
 async def _drop_source(conn: AsyncConnection, project_id: int, source: str) -> tuple[int, int, int]:
-    """Delete the project's runs of ``source`` and the project's rows of their logs; record the logs nothing else
-    refers to for deletion. In ``conn``'s transaction, which holds the blob lock exclusively. (ingested, pending, logs
-    recorded)."""
     ingested, pending, logs = await repository.drop_runs(conn, project_id, source)
     if logs:  # a log names its run, so no other run of the project refers to it
         hashes = sorted(logs)
@@ -99,15 +86,11 @@ async def _drop_source(conn: AsyncConnection, project_id: int, source: str) -> t
 
 
 class Dropped(NamedTuple):
-    """What ``forget`` answers, and the uploads whose objects the caller releases from the blob store after it."""
-
     out: SourceForgotten
     uploads: kg_upload_sources.Forgotten
 
 
 async def forget(engine: AsyncEngine, jobs, user, project: str, source: str) -> Dropped:
-    """Take every run of ``source`` off the hub, ingested or pending, with its uploads, and queue a build without them
-    through the app's ``jobs``, for a writer."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         writer(access, "forgetting a source of")

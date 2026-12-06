@@ -37,8 +37,6 @@ STOP_KEYS = (
 
 
 class AutonomyStops(HubRoutes):
-    """The stops of the hub: POST /v1/autonomy/stops and POST /v1/autonomy/stops/lift (Gateway)."""
-
     base = "autonomy/stops"
 
     def stop(self, body: dict) -> dict:
@@ -49,7 +47,6 @@ class AutonomyStops(HubRoutes):
 
 
 def stop_body(args) -> dict:
-    """The body of POST /v1/autonomy/stops or .../lift for the command line ``args``."""
     if args.login is not None:
         body: dict = {"scope": "login", "login": args.login}
     elif args.unit is not None:
@@ -62,7 +59,6 @@ def stop_body(args) -> dict:
 
 
 def stop_lines(view: dict) -> list[str]:
-    """What the terminal prints of a stop or a lift."""
     if view["lifted_at"]:
         lines = [f"Stop #{view['id']} of {view['target']} lifted by {view['lifted_by']}: runs are queued again."]
     else:

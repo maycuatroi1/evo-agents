@@ -25,7 +25,6 @@ SETTINGS = ("slots", "labels", "taints", "name", "plugins", "version_locked", "s
 
 
 def listed(*where):
-    """The workers that match ``where``, newest first, with what a Worker shows of each and the database's now."""
     w, users, wp, projects = tables.workers, tables.users, tables.worker_projects, tables.projects
     names = (
         select(projects.c.name)
@@ -94,9 +93,6 @@ async def paged(conn: AsyncConnection, page: Paging, *where) -> list:
 
 
 def shared_with(user_id: int):
-    """Whether the worker of the row is one another member shares with ``user_id``: shared, serving a project on which
-    both its owner and ``user_id`` hold writer now, and, when narrowed to units, one ``user_id`` is seated in
-    (``worker_fit.unit_admits``; ``docs/workers.md``, Shared workers)."""
     w, wp = tables.workers, tables.worker_projects
     both = exists().where(
         wp.c.worker_id == w.c.id, writes(user_id, wp.c.project_id), writes(w.c.owner_id, wp.c.project_id)
@@ -105,15 +101,12 @@ def shared_with(user_id: int):
 
 
 def visible_to(user_id: int, *, revoked: bool) -> list:
-    """The conditions of the workers member ``user_id`` lists: their own, and the live ones shared with them; with
-    ``revoked`` false, none that is revoked."""
     w = tables.workers
     where = [or_(w.c.owner_id == user_id, shared_with(user_id) & w.c.revoked_at.is_(None))]
     return where if revoked else [*where, w.c.revoked_at.is_(None)]
 
 
 def live(revoked: bool) -> list:
-    """The conditions of every worker a hub admin lists: with ``revoked`` false, none that is revoked."""
     return [] if revoked else [tables.workers.c.revoked_at.is_(None)]
 
 
@@ -122,22 +115,18 @@ def by_id(worker_id: int):
 
 
 async def is_shared_with(conn: AsyncConnection, worker_id: int, user_id: int) -> bool:
-    """Whether worker ``worker_id`` is live and shared with ``user_id`` by another member (``shared_with``)."""
     w = tables.workers
     shared = select(exists().where(w.c.id == worker_id, w.c.revoked_at.is_(None), shared_with(user_id)))
     return (await conn.execute(shared)).scalar_one()
 
 
 async def granted_names(conn: AsyncConnection, user_id: int) -> set[str]:
-    """The names of the projects on which ``user_id`` holds a grant."""
     p, g = tables.projects, tables.grants
     names = select(p.c.name).join_from(g, p, p.c.id == g.c.project_id).where(g.c.user_id == user_id)
     return set((await conn.execute(names)).scalars())
 
 
 async def owner_row(conn: AsyncConnection, worker_id: int, *, lock: bool = False):
-    """(owner_id, owner login, name, token_id, drained_at, revoked_at) of worker ``worker_id``, its row locked with
-    ``lock``; None for none."""
     w, users = tables.workers, tables.users
     statement = (
         select(w.c.owner_id, users.c.login, w.c.name, w.c.token_id, w.c.drained_at, w.c.revoked_at)
@@ -150,8 +139,6 @@ async def owner_row(conn: AsyncConnection, worker_id: int, *, lock: bool = False
 
 
 async def name_taken(conn: AsyncConnection, owner_id: int, name: str, *, besides: int | None = None) -> bool:
-    """Whether a worker of ``owner_id`` that is not revoked, other than worker ``besides``, is named ``name`` in any
-    case."""
     w = tables.workers
     taken = exists().where(w.c.owner_id == owner_id, func.lower(w.c.name) == func.lower(name), w.c.revoked_at.is_(None))
     if besides is not None:
@@ -164,8 +151,6 @@ def _unique_violation(exc: sa_exc.IntegrityError) -> bool:
 
 
 async def insert_worker(conn: AsyncConnection, values: dict[str, Any], project_ids) -> int | None:
-    """A new worker of ``values`` serving ``project_ids``; its id, or None when another worker took its name
-    meanwhile."""
     w, wp = tables.workers, tables.worker_projects
     try:
         worker_id = (await conn.execute(insert(w).values(**values).returning(w.c.id))).scalar_one()
@@ -198,7 +183,6 @@ async def set_dispatch_from(conn: AsyncConnection, worker_id: int, value: str) -
 
 
 async def settings(conn: AsyncConnection, worker_id: int) -> dict[str, Any]:
-    """The settings of ``SETTINGS`` the worker has now, lists as lists."""
     w = tables.workers
     row = (await conn.execute(select(*(w.c[name] for name in SETTINGS)).where(w.c.id == worker_id))).one()
     return {
@@ -207,7 +191,6 @@ async def settings(conn: AsyncConnection, worker_id: int) -> dict[str, Any]:
 
 
 async def set_settings(conn: AsyncConnection, worker_id: int, columns: dict[str, Any]) -> bool:
-    """Write ``columns`` on the worker's row; False when another worker took the name it gives meanwhile."""
     w = tables.workers
     try:
         await conn.execute(update(w).values(**columns).where(w.c.id == worker_id))
@@ -221,9 +204,6 @@ async def set_settings(conn: AsyncConnection, worker_id: int, columns: dict[str,
 async def lock_worker_of_token(
     conn: AsyncConnection, token_id: int, owner_id: int | None = None
 ) -> tuple[int, str, str] | None:
-    """(id, name, owner login) of the live worker whose token is ``token_id``, of ``owner_id`` when given, with its
-    row locked; None for any other token. Called before the token's row is changed, so a token revocation locks the
-    two rows in the order POST /v1/workers/{id}/revoke does, and neither waits on the other in the opposite order."""
     w, users = tables.workers, tables.users
     statement = (
         select(w.c.id, w.c.name, users.c.login)
@@ -237,7 +217,6 @@ async def lock_worker_of_token(
 
 
 async def revoke(conn: AsyncConnection, worker_id: int, token_id: int) -> None:
-    """Mark the worker revoked, and its token unless it is revoked already."""
     w, tokens = tables.workers, tables.tokens
     await conn.execute(update(w).values(revoked_at=func.now()).where(w.c.id == worker_id))
     await conn.execute(

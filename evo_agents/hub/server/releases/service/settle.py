@@ -69,7 +69,6 @@ PUSHED_TO = re.compile(r"\bto (" + re.escape(release_runs.BRANCH_PREFIX) + r"\d+
 
 
 async def _adopt(engine: AsyncEngine, app: GitHubApp, token: str, where: tuple[str, str], row: Landing, merged: dict):
-    """Tag the merge commit of ``merged``, the pull request a person merged, and keep it; ``tagged``."""
     merge = merged["merge_commit_sha"]
     await save_run(engine, row.run_id, pull_number=merged["number"])
     await ensure_tag(app, token, where, row.tag, merge)
@@ -78,8 +77,6 @@ async def _adopt(engine: AsyncEngine, app: GitHubApp, token: str, where: tuple[s
 
 
 async def _clear(engine: AsyncEngine, app: GitHubApp, token: str, where: tuple[str, str], row: Landing, found: list):
-    """Close the open pull requests of the run's branch and delete the branch, while it holds the commit the run
-    pushed; ``cleared`` when something was done, else ``clean``."""
     try:
         head = (await pulls.branch_head(app, token, *where, row.branch))["sha"]
     except pulls.Refused as exc:
@@ -127,8 +124,6 @@ async def _settle(engine: AsyncEngine, app: GitHubApp, token: str, where: tuple[
 
 
 async def settle(engine: AsyncEngine, app: GitHubApp | None, row: Landing) -> str:
-    """Settle the branch of release run ``row`` (see the module): adopted, cleared, clean, kept, held (the principal
-    is asked first), or skipped when the hub cannot reach GitHub for it."""
     where = github_repo(row.origin) if row.origin else None
     if app is None or where is None:
         return "skipped"
@@ -146,8 +141,6 @@ async def settle(engine: AsyncEngine, app: GitHubApp | None, row: Landing) -> st
 
 
 async def _after(engine: AsyncEngine, row: Landing, found: str) -> None:
-    """Once ``row``'s branch is settled (``found``) and still holds its open cycle's next move (``held_by``): that move
-    made when the branch is free, or the cycle stopped when a person moved the branch."""
     async with engine.begin() as conn:
         if await cycles_repo.lock_state(conn, row.cycle_id) != "open":
             return
@@ -170,8 +163,6 @@ async def _after(engine: AsyncEngine, row: Landing, found: str) -> None:
 
 
 async def _free(app: GitHubApp, token: str, where: tuple[str, str], engine: AsyncEngine, row, branch: str) -> str:
-    """Free ``branch`` for conflicted run ``row``: ``free`` once it is gone or the hub deleted it, ``moved`` when it
-    holds a commit no release run of the project left there."""
     try:
         head = (await pulls.branch_head(app, token, *where, branch))["sha"]
     except pulls.Refused as exc:
@@ -200,8 +191,6 @@ async def _free(app: GitHubApp, token: str, where: tuple[str, str], engine: Asyn
 
 
 async def unconflict(engine: AsyncEngine, app: GitHubApp | None, row) -> str:
-    """Free the branch conflicted run ``row`` (``runs_repo.conflicted``) found taken, and queue it again (see the
-    module): requeued, stopped, or skipped when the hub cannot reach GitHub for it or another release run is active."""
     branch = PUSHED_TO.search(row.error or "")
     where = github_repo(row.origin) if row.origin else None
     if app is None or where is None:
@@ -243,8 +232,6 @@ async def unconflict(engine: AsyncEngine, app: GitHubApp | None, row) -> str:
 
 
 async def settle_releases(engine: AsyncEngine, app: GitHubApp | None) -> dict:
-    """One pass of settling: each release run a landing left behind gets ``settle``, and each whose push found its
-    branch taken ``unconflict``, one failing leaving the others their turn; how many ended each way."""
     async with engine.connect() as conn:
         rows = [Landing(**row._mapping) for row in await runs_repo.left_behind(conn)]
         conflicts = await runs_repo.conflicted(conn)

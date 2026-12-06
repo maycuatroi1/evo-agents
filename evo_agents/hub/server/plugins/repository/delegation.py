@@ -12,14 +12,12 @@ from evo_agents.hub.tables import core as tables
 
 
 async def add_lease(conn: AsyncConnection, values: dict, lasts: timedelta) -> None:
-    """Write a lease that runs out ``lasts`` from now, the leases that ran out deleted first."""
     leases = tables.plugin_record_leases
     await conn.execute(delete(leases).where(leases.c.expires_at < func.now()))
     await conn.execute(insert(leases).values(**values, expires_at=func.now() + lasts))
 
 
 async def live_lease(conn: AsyncConnection, token_hash: str, plugin_id: int, project_id: int):
-    """The live lease whose hash is ``token_hash`` of the plugin in the project, or None."""
     lease = tables.plugin_record_leases.c
     query = select(tables.plugin_record_leases).where(
         lease.token_hash == token_hash,

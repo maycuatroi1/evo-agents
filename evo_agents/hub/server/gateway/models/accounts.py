@@ -12,8 +12,6 @@ NOTHING = "nothing was dispatched"
 
 @dataclass(frozen=True)
 class Asker:
-    """What the rules read of a run, or of a dispatch before its run exists (id 0)."""
-
     id: int
     owner_id: int  # who dispatched it
     principal: int  # who it acts for

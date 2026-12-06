@@ -44,9 +44,6 @@ from evo_agents.hub.server.security import holds
 log = logging.getLogger("evo_agents.hub.server.runs.routes.today")
 
 
-# The items
-
-
 def _line(text: str | None, limit: int) -> str | None:
     return NOTIFIER.one_line(text, limit) if text and text.strip() else None
 
@@ -126,9 +123,6 @@ def _report(row) -> Found:
 
 
 def _first_done(revisions: list, since: datetime) -> tuple[set[str], dict[str, datetime]]:
-    """Of a plan's ``revisions`` (oldest first): the steps done at the start of the window, and when each step done
-    since was first done. A plan written first in the window starts from its first revision: the steps that one has
-    done were done elsewhere, as when a plan is pushed from a file, and are none of the window's news."""
     before: set[str] | None = None
     first: dict[str, datetime] = {}
     for revision in revisions:
@@ -165,7 +159,6 @@ def _steps_of(plan, revisions: list, since: datetime) -> list[Found]:
 
 
 async def _steps(conn: AsyncConnection, bound: dict) -> list[Found]:
-    """The steps done in the window, of the visible plans changed in it."""
     changed = await repository.changed_plans(conn, bound)
     if not changed:
         return []
@@ -184,7 +177,6 @@ def _figure(value: float | None) -> str:
 
 
 async def _problems(conn: AsyncConnection, bound: dict) -> list[Found]:
-    """The problems the caller owns whose metric moved over METRIC_DAYS, measured last in the window."""
     now, found = bound["now"], []
     for row in await repository.owned_problems(conn, bound):
         metric = row.metric if isinstance(row.metric, dict) else None
@@ -212,7 +204,6 @@ async def _problems(conn: AsyncConnection, bound: dict) -> list[Found]:
 
 
 async def _proposals(conn: AsyncConnection, accesses: list[ProjectAccess], bound: dict) -> list[Found]:
-    """The open proposals of the window in the projects the caller is an admin of, whose label their grant reaches."""
     admins = {access.project_id: access for access in accesses if holds(access.role, "admin")}
     if not admins:
         return []
@@ -232,9 +223,6 @@ async def _proposals(conn: AsyncConnection, accesses: list[ProjectAccess], bound
         )
         found.append(Found(item))
     return found
-
-
-# The summary
 
 
 def _count(number: int, word: str) -> str:
@@ -257,8 +245,6 @@ def _and(parts: list[str]) -> str:
 
 
 def summary(waiting: int, found: list[Found], caught_up: bool, window: str) -> str:
-    """One sentence from templates: how many questions wait for the caller, then what the items ``found`` are, by
-    kind, ``window`` naming when they happened; "and more" when the items are not all there is."""
     if not waiting:
         asks = "Nothing waits for your answer"
     else:
@@ -277,11 +263,7 @@ def summary(waiting: int, found: list[Found], caught_up: bool, window: str) -> s
     return f"{asks}. {window[0].upper()}{window[1:]}: {listed}."
 
 
-# Today
-
-
 def window_of(seen_at: datetime | None, now: datetime) -> tuple[datetime, str]:
-    """(the start of the window, in words) for a member whose seen mark is ``seen_at``, at ``now`` (the module)."""
     if seen_at is None:
         return now - DEFAULT_WINDOW, NO_MARK
     if seen_at < now - MAX_WINDOW:
@@ -298,7 +280,6 @@ def _decision(row, wait: timedelta) -> TodayDecision:
 
 
 async def _found(conn: AsyncConnection, accesses: list[ProjectAccess], bound: dict) -> list[Found]:
-    """Every item of the window, the first in the order they happened, at most MAX_ITEMS + 1 of each source."""
     found = [_release(row) for row in await repository.source(conn, "release", bound)]
     found += await _steps(conn, bound)
     found += [_run(row) for row in await repository.source(conn, "run", bound)]
@@ -310,8 +291,6 @@ async def _found(conn: AsyncConnection, accesses: list[ProjectAccess], bound: di
 
 
 async def compute(conn: AsyncConnection, user, wait: timedelta, *, now: datetime | None = None) -> Today:
-    """Today of ``user`` (a Principal) at ``now`` (the database's now when None), on a hub whose decisions park after
-    ``wait``, in the caller's transaction (the module)."""
     if now is None:
         now = await repository.now(conn)
     seen_at = await repository.seen_mark(conn, user.user_id)
@@ -334,7 +313,6 @@ async def compute(conn: AsyncConnection, user, wait: timedelta, *, now: datetime
 
 
 async def today(engine: AsyncEngine, user, wait: timedelta) -> Today:
-    """Today of ``user`` now, in one transaction of its own."""
     async with UnitOfWork(engine) as conn:
         found = await compute(conn, user, wait)
     log.debug("today", extra={"login": user.login, "items": len(found.items), "needs_you": found.needs_you_count})
@@ -342,6 +320,5 @@ async def today(engine: AsyncEngine, user, wait: timedelta) -> Today:
 
 
 async def today_seen(engine: AsyncEngine, user_id: int, seen_at: datetime | None) -> datetime:
-    """Move member ``user_id``'s seen mark forward to ``seen_at`` (``repository.mark_seen``); the mark now."""
     async with UnitOfWork(engine) as conn:
         return await repository.mark_seen(conn, user_id, seen_at)

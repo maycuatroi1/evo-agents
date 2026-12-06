@@ -72,9 +72,6 @@ GITLAB_PAGES = 3  # of a GitLab project's merge requests by update: 300 at most
 
 @dataclass(frozen=True)
 class Wanted:
-    """A repo of a deliver's plan a person merges, which its plan does not mark merged, with the branch its plan run
-    worked in."""
-
     item_id: int
     plan_id: str
     run_id: int  # the newest run of the deliver, which is done
@@ -90,8 +87,6 @@ class Wanted:
 
 @dataclass(frozen=True)
 class Change:
-    """A pull request on GitHub or a merge request on GitLab of the repo itself, as ``settled`` reads it."""
-
     number: int  # GitHub's number, GitLab's iid
     branch: str  # its head
     state: str  # OPEN, MERGED or CLOSED
@@ -124,13 +119,11 @@ def _released(body) -> set[str]:
 
 
 def _looked_up(repo: str, origin: str, by_hand: frozenset[str]) -> bool:
-    """Whether the Loop reads what ``repo`` at ``origin`` merged: on GitHub, or on GitLab in a mode a person merges."""
     forge = forge_of(origin)
     return forge is not None and forge.loop_reads(origin, repo, by_hand)
 
 
 async def wanted(conn: AsyncConnection, project_id: int) -> list[Wanted]:
-    """The repos to look up on their forge for the delivers of project ``project_id`` whose plan run is done."""
     i, r, p, u, pj = tables.loop_items, tables.runs, tables.plans, tables.users, tables.projects
     query = select(i.c.id, i.c.plan_id, i.c.run_id).where(
         i.c.project_id == project_id,
@@ -189,20 +182,16 @@ async def wanted(conn: AsyncConnection, project_id: int) -> list[Wanted]:
 
 
 def is_step(head: str, branch: str) -> bool:
-    """Whether ``head`` is the branch of a step of a run on ``branch``: ``<branch>-<n>`` or ``<branch>-s<n>``."""
     prefix = f"{branch}-"
     return head.startswith(prefix) and STEP.fullmatch(head[len(prefix) :]) is not None
 
 
 def _newest(changes: Iterable[Change], since: datetime) -> list[tuple[datetime, Change]]:
-    """The changes of ``changes`` merged at or after ``since``, each with when, the newest first."""
     merged = [(change.merged_at, change) for change in changes if change.state == MERGED and change.merged_at]
     return sorted(((at, change) for at, change in merged if at >= since), key=lambda pair: pair[0], reverse=True)
 
 
 def settled(changes: Sequence[Change], branch: str, since: datetime) -> Merged | None:
-    """The newest merge of ``changes`` that says the run on ``branch`` merged since ``since`` (see the module): the
-    change of ``branch`` itself, else those of its steps; None when they do not."""
     own = _newest((change for change in changes if change.branch == branch), since)
     if own:
         at, change = own[0]
@@ -221,7 +210,6 @@ def settled(changes: Sequence[Change], branch: str, since: datetime) -> Merged |
 
 
 def github_change(pull: dict, target: Target) -> Change | None:
-    """``pull`` as GitHub lists it, unless its head is a fork's (as ``merge_check.pull_refusal`` reads it)."""
     head = pull.get("head")
     head = head if isinstance(head, dict) else {}
     ref, number, repo = head.get("ref"), pull.get("number"), head.get("repo")
@@ -240,7 +228,6 @@ def github_change(pull: dict, target: Target) -> Change | None:
 
 
 def gitlab_change(mr: MergeRequest) -> Change | None:
-    """``mr`` as GitLab lists it, when its source branch is of its project itself."""
     if mr.source_project_id not in (None, mr.project_id):
         return None  # a fork's
     state = MERGED if mr.state == "merged" else CLOSED if mr.state == "closed" else OPEN  # opened, locked
@@ -253,8 +240,6 @@ def _github_changes(listed: list[dict], target: Target) -> list[Change]:
 
 
 async def merged_pull(app: GitHubApp, want: Wanted) -> Merged | None:
-    """What GitHub says the run of ``want`` merged since its run was queued (``settled``); None when nothing, or
-    GitHub cannot tell now."""
     target = want.target
     if target is None:
         return None
@@ -285,9 +270,6 @@ async def merged_requests(
     found: Sequence[Wanted],
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> list[tuple[Wanted, Merged]]:
-    """What GitLab says the runs of ``found`` (repos on GitLab) merged since their runs were queued (``settled``), read
-    with project ``project_id``'s forge secret for each origin; a repo no secret covers, or GitLab cannot tell now
-    about, is left out."""
     by_origin: dict[str, list[Wanted]] = {}
     for want in found:
         by_origin.setdefault(want.origin, []).append(want)
@@ -337,8 +319,6 @@ def note(want: Wanted, pull: Merged) -> str:
 
 
 async def mark(conn: AsyncConnection, want: Wanted, pull: Merged) -> bool:
-    """Mark ``want``'s repo merged in its plan as the run's dispatcher, in a savepoint of the caller's transaction;
-    whether the plan changed. A write the plan refuses is logged and skipped."""
     from evo_agents.hub.server.plans.models import PlanError
     from evo_agents.hub.server.plans.service import core as plan_service
     from evo_agents.hub.server.project_registry.service.access import project_access
@@ -388,9 +368,6 @@ async def settle(
     sealer: Sealer | None = None,
     gitlab_transport: httpx.AsyncBaseTransport | None = None,
 ) -> int:
-    """Mark merged in their plans the repos of project ``project_id``'s delivers whose plan runs merged (see the
-    module); how many. GitHub is read with the workers' App ``app``, GitLab with the forge secrets ``sealer`` opens;
-    nothing without either."""
     if app is None and sealer is None:
         return 0
     async with engine.connect() as conn:

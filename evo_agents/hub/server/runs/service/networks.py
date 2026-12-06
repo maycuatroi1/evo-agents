@@ -39,7 +39,6 @@ def label(name: str) -> str:
 
 
 def names_of(selector) -> list[str]:
-    """The networks a selector asks, by their labels net=<name>, in its order."""
     return [value[len(PREFIX) :] for value in normalized(selector) if value.startswith(PREFIX)]
 
 
@@ -57,7 +56,6 @@ def _open(step) -> bool:
 
 
 def step_networks(body: dict, key: str) -> list[str]:
-    """The networks step ``key`` of the plan ``body`` names."""
     for index, step in enumerate(_steps(body)):
         if isinstance(step, dict) and step_key(step, index) == key:
             return _names(step.get("networks"))
@@ -65,7 +63,6 @@ def step_networks(body: dict, key: str) -> list[str]:
 
 
 def open_step_networks(body: dict) -> dict[str, list[str]]:
-    """The networks of each step of the plan ``body`` not done, by step key, the steps that name none left out."""
     found = {}
     for index, step in enumerate(_steps(body)):
         if _open(step) and _names(step.get("networks")):
@@ -74,7 +71,6 @@ def open_step_networks(body: dict) -> dict[str, list[str]]:
 
 
 def plan_networks(body: dict) -> list[str]:
-    """What a plan run of ``body`` asks: the plan's networks and those of its steps not done."""
     names = _names(body.get("networks"))
     for wanted in open_step_networks(body).values():
         names += wanted
@@ -82,7 +78,6 @@ def plan_networks(body: dict) -> list[str]:
 
 
 def named(body: dict) -> list[str]:
-    """Every network the plan ``body`` names, at its level or a step's, once each."""
     names = _names(body.get("networks"))
     for step in _steps(body):
         if isinstance(step, dict):
@@ -91,19 +86,16 @@ def named(body: dict) -> list[str]:
 
 
 def worker_labels(body: dict) -> list[str]:
-    """The plan's ``worker_labels``, which every plan run and step run of it asks."""
     return normalized(_names(body.get("worker_labels")))
 
 
 async def defaults(conn: AsyncConnection, project_id: int) -> list[str]:
-    """The names of the default networks of the project, which every run of it asks."""
     n = tables.project_networks
     query = select(n.c.name).where(n.c.project_id == project_id, n.c.is_default.is_(True)).order_by(n.c.name)
     return list(await conn.scalars(query))
 
 
 async def known(conn: AsyncConnection, project_id: int) -> set[str]:
-    """The names of the networks of the project."""
     n = tables.project_networks
     return set(await conn.scalars(select(n.c.name).where(n.c.project_id == project_id)))
 
@@ -115,7 +107,6 @@ async def _plan_body(conn: AsyncConnection, project_id: int, plan_id: str) -> di
 
 
 async def asked(conn: AsyncConnection, values: dict) -> dict:
-    """``values`` of a run to insert, its selector with the labels the module says it asks."""
     if values.get("resume_of_run_id") is not None:
         return values
     labels = [label(name) for name in await defaults(conn, values["project_id"])]
@@ -132,22 +123,16 @@ async def asked(conn: AsyncConnection, values: dict) -> dict:
     return {**values, "selector": normalized([*(values.get("selector") or ()), *labels])}
 
 
-# The nodes that reach a network
-
-
 async def _home(conn: AsyncConnection, profile_id: int | None) -> Home | None:
     return await agent_placement.home_of(conn, profile_id)
 
 
 def reach(rows, names: list[str]) -> dict[str, list[str]]:
-    """The names of the nodes of ``rows`` (ready ones, with the placement columns) that hold net=<name>, by network."""
     held = [(row.name, set(worker_placement.Placement.of(row).labels)) for row in rows]
     return {name: [node for node, labels in held if label(name) in labels] for name in names}
 
 
 async def reaching(conn: AsyncConnection, profile_id: int | None, selector) -> dict[str, list[str]]:
-    """Each network ``selector`` asks with the nodes of the pool of agent ``profile_id`` that are ready and reach it
-    now; {} for a selector that asks none."""
     names = names_of(selector)
     if not names:
         return {}
@@ -157,8 +142,6 @@ async def reaching(conn: AsyncConnection, profile_id: int | None, selector) -> d
 
 
 def reached(networks, name: str, since: datetime, now: datetime | None = None) -> bool:
-    """Whether the worker of ``networks`` (``workers.networks``) reaches network ``name`` (it holds net=<name>) in
-    probes made after ``since``: a wait for it asked then wakes on a probe that came after it, not one before."""
     if label(name) not in worker_placement.network_labels(networks, now):
         return False
     probes = [n for n in networks or () if isinstance(n, dict) and n.get("name") == name]
@@ -166,8 +149,6 @@ def reached(networks, name: str, since: datetime, now: datetime | None = None) -
 
 
 def wait_text(found: dict[str, list[str]]) -> str | None:
-    """One line for the networks of ``found`` (``reaching``): which no node reaches, and which nodes reach the others;
-    None when it is empty."""
     parts = []
     for name, nodes in found.items():
         if nodes:
@@ -178,8 +159,6 @@ def wait_text(found: dict[str, list[str]]) -> str | None:
 
 
 async def uncovered(conn: AsyncConnection, profile_id: int | None, body: dict, also=()) -> bool:
-    """Whether no ready node of the pool of agent ``profile_id`` reaches at once every network the steps of the plan
-    ``body`` not done name, when they name two or more; the networks ``also`` are those every run of it asks."""
     names = list(dict.fromkeys([*also, *_names(body.get("networks")), *plan_networks(body)]))
     if len({name for wanted in open_step_networks(body).values() for name in wanted}) < 2:
         return False
@@ -191,12 +170,7 @@ async def uncovered(conn: AsyncConnection, profile_id: int | None, body: dict, a
     return not any(wanted <= set(worker_placement.Placement.of(row).labels) for row in rows)
 
 
-# The notice of an outage
-
-
 async def watch(conn: AsyncConnection, values: dict) -> None:
-    """For each network the run of ``values`` asks: clear the outage when a ready node of its pool reaches it, else
-    tell the project's admins once (``_notify``)."""
     found = await reaching(conn, values.get("profile_id"), values.get("selector"))
     if not found:
         return

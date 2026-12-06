@@ -172,20 +172,12 @@ PATH = re.compile(r"^[^\x00-\x1f\x7f\\]+$")
 
 @dataclass(frozen=True)
 class Tier:
-    """The tier ``tier_of`` gave, and why: one line per rule that raised it, the first naming the kind;
-    ``evolvable``, whether tier 3 came from evolvable harness paths alone (``replay_tier`` may lower it)."""
-
     tier: int
     reasons: list[str] = field(default_factory=list)
     evolvable: bool = False
 
 
-# Paths
-
-
 def normalize_path(path: str) -> str | None:
-    """``path`` as a repo-relative POSIX path: no leading ``./`` or ``/``, no empty, ``.`` or ``..`` part, no
-    backslash or control character; None when it cannot be one."""
     if not isinstance(path, str) or not path or len(path) > MAX_PATH_CHARS or not PATH.match(path):
         return None
     parts = [part for part in path.strip().lstrip("/").split("/")]
@@ -198,8 +190,6 @@ def normalize_path(path: str) -> str | None:
 
 @lru_cache(maxsize=1024)
 def _pattern(glob: str) -> re.Pattern:
-    """The regular expression of a glob: ``**/`` any directories or none, ``**`` anything, ``*`` within a
-    directory, ``?`` one character."""
     out, index = [], 0
     while index < len(glob):
         if glob.startswith("**/", index):
@@ -221,7 +211,6 @@ def _pattern(glob: str) -> re.Pattern:
 
 
 def matches(glob: str, repo: str, path: str) -> bool:
-    """Whether ``repo``'s ``path`` matches ``glob``, a glob of the charter (``repo:glob`` for one repo only)."""
     scope, sep, rest = glob.partition(":")
     if sep and rest and "/" not in scope and "*" not in scope:
         if scope != repo:
@@ -236,20 +225,16 @@ def _first(globs, repo: str, path: str) -> str | None:
 
 
 def reach_glob(protected, repo: str, path: str) -> str | None:
-    """The glob that makes ``repo:path`` a file whose reach raises a change (``tier_of``'s ``impacted``): a protected
-    glob of the charter, or one of HARD_PATHS; None for any other file."""
     return _first(protected, repo, path) or _first(HARD_PATHS, repo, path)
 
 
 def evolvable_paths(charter: Mapping) -> list[str]:
-    """The charter's ``evolve.evolvable_paths``, ``tier_of``'s ``evolvable``: its strings, none when it names none."""
     evolve = charter.get("evolve") if isinstance(charter, Mapping) else None
     found = evolve.get("evolvable_paths") if isinstance(evolve, Mapping) else None
     return [item for item in found if isinstance(item, str)] if isinstance(found, (list, tuple)) else []
 
 
 def split_target(text: str) -> tuple[str, str] | None:
-    """``("repo", "path")`` of ``repo:path``; None when either part is missing or the path is not a repo path."""
     repo, sep, path = (text or "").partition(":")
     found = normalize_path(path) if sep else None
     if not repo.strip() or found is None:
@@ -257,12 +242,7 @@ def split_target(text: str) -> tuple[str, str] | None:
     return repo.strip(), found
 
 
-# The rules
-
-
 def _knowledge_raises(repo: str, path: str, knowledge) -> list[tuple[int, str]]:
-    """The raises of knowledge.yaml under kind kg_source: a note before the pull request's diff is known (``knowledge``
-    None), at least tier 1 for a file the hub could not read at both ends or one that changes more than SOURCE_KEYS."""
     keys = ", ".join(SOURCE_KEYS)
     if knowledge is None:
         return [
@@ -286,7 +266,6 @@ def _knowledge_raises(repo: str, path: str, knowledge) -> list[tuple[int, str]]:
 
 
 def _path_raises(kind: str, repo: str, path: str, protected, unknown, knowledge) -> list[tuple[int, str]]:
-    """(level, why) of each rule a path raises the tier by, in the order the reasons name them; level 0 is a note."""
     found = _first(protected, repo, path)
     if found is not None:
         return [(3, f"{repo}:{path} is protected by the charter ({found}): tier 3")]
@@ -314,16 +293,10 @@ def _path_raises(kind: str, repo: str, path: str, protected, unknown, knowledge)
 
 
 def path_raises(repo: str, path: str, protected=()) -> list[tuple[int, str]]:
-    """(level, why) of each path rule of ``tier_of`` that ``repo:path`` raises a change by, whatever its kind: a
-    protected path or one of HARD_PATHS 3, a schema or a migration 2, code 1; nothing for documentation or a test. The
-    risk score of the merge queue reads it (``evo_agents.hub.merge.gate``), as a merge request names no kind."""
     return _path_raises("", repo, path, protected, {}, None)
 
 
 def _reach_raises(repo: str, path: str, found: str, api) -> list[tuple[int, str]]:
-    """The raise of a protected path ``repo:path`` (glob ``found``) a change reaches in the knowledge graph: tier 3 when
-    the diff breaks names it uses (``api``) or the hub could not read them (its entry None), at least tier 2 before the
-    diff is known (``api`` None), a note else."""
     where = f"the change reaches {repo}:{path} in the knowledge graph, which is protected ({found})"
     if api is None:
         return [(2, f"{where}; until the pull request's diff shows which names it breaks there: at least tier 2")]
@@ -356,13 +329,6 @@ def tier_of(
     api: Mapping[tuple[str, str], Sequence[str]] | None = None,
     evolvable: Sequence[str] = (),
 ) -> Tier:
-    """The tier of a change of ``kind`` to ``paths`` ((repo, path) each), under the charter's ``protected`` globs,
-    whose edits reach ``impacted`` ((repo, path) each, from the knowledge graph); ``unknown`` says, of a path, why the
-    graph cannot tell what it reaches, and ``knowledge``, of a knowledge.yaml the pull request changes, what it changes
-    besides SOURCE_KEYS (None: it could not be read), None before the diff is known; ``fix_of``, the change a fix
-    proposal fixes; ``api``, of a protected path reached, the module-level names it uses that the diff removes or
-    changes (an entry None: they could not be read, tier 3; ``api`` None before the diff is known); ``evolvable``, the
-    charter's ``evolve.evolvable_paths``. See the module's docstring. ValueError for a kind not in CHANGE_KINDS."""
     if kind not in CHANGE_KINDS:
         raise ValueError(f"{kind!r} is not a kind of change; the kinds are {', '.join(CHANGE_KINDS)}")
     tier, what = CHANGE_KINDS[kind]
@@ -400,11 +366,6 @@ def tier_of(
 def replay_tier(
     kind: str, found: Tier, *, harness: str | None, won: str | None, fix: bool = False, judged: bool = False
 ) -> Tier:
-    """The tier a change of ``kind`` merges with, the rules having given it ``found``: tier 0 when its pull request
-    edits ``harness`` alone (what it edits, ``replay.harness_only``; None when it edits more) and its replays won
-    (``won``, why; None when they did not), its kind is one of REPLAY_KINDS, no rule made it tier 3 and it is no fix
-    proposal (``fix``); tier 0 too when tier 3 came from evolvable harness paths alone (``found.evolvable``) and the
-    Judge passed it (``judged``); ``found`` otherwise."""
     if fix or kind not in REPLAY_KINDS or not harness or not won:
         return found
     if found.tier == 3 and found.evolvable and judged:
@@ -418,8 +379,6 @@ def replay_tier(
 
 
 def fingerprint(kind: str, paths: list[tuple[str, str]], title: str) -> str:
-    """What makes two proposals the same for the rule of rejected ones: the kind and the paths, or the kind and the
-    title (case and blanks folded) when it names no path; as a hex sha256."""
     if paths:
         key = [kind, sorted({f"{repo}:{path}" for repo, path in paths})]
     else:
@@ -428,6 +387,4 @@ def fingerprint(kind: str, paths: list[tuple[str, str]], title: str) -> str:
 
 
 def drops(new_evidence: int, rejected_evidence: int) -> bool:
-    """Whether a proposal with ``new_evidence`` items is dropped as the rejected one with ``rejected_evidence``:
-    unless it has at least EVIDENCE_FACTOR times as many."""
     return new_evidence < EVIDENCE_FACTOR * max(rejected_evidence, 1)

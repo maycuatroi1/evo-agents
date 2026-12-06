@@ -41,20 +41,14 @@ from evo_agents.hub.server.plugin_api.service.access import acting, granted
 from evo_agents.hub.server.runs.service.task_dispatch import plugin_of_request
 from evo_agents.hub.server.security import MACHINE, Principal
 
-# Who acts, and in which chat
-
 
 def _author(who: Acting) -> Principal:
-    """The admin who granted the plugin its permissions as the chat's checks take a member: a token of no kind of the
-    web, never a hub admin."""
     return Principal(
         user_id=who.user_id, login=who.login, admin=False, token_id=cast(int, None), kind=MACHINE, token_hash=""
     )
 
 
 async def _chat_grants(conn: AsyncConnection, who: Acting, chat: ChatAccess, permission: str) -> None:
-    """403 unless the chat holds an agent of the plugin's project and every project of its agents grants the plugin
-    ``permission``."""
     if who.access.project_id not in {project.id for project in chat.projects}:
         raise HTTPException(403, NOT_OURS.format(chat=chat.chat_id, project=who.access.name, plugin=who.plugin))
     for project in chat.projects:
@@ -69,7 +63,6 @@ async def _chat_grants(conn: AsyncConnection, who: Acting, chat: ChatAccess, per
 async def _in_chat(
     conn: AsyncConnection, plugin_id: int, project: str, chat_id: int, permission: str
 ) -> tuple[Acting, Principal, ChatAccess]:
-    """(the plugin acting, its author, the author's access to the chat), once every check of the module passes."""
     enabled = await granted(conn, plugin_id, project, permission)
     who = await acting(conn, enabled, writes=permission == WRITES)
     author = _author(who)
@@ -81,14 +74,9 @@ async def _in_chat(
     return who, author, chat
 
 
-# What each route does
-
-
 async def post(
     engine: AsyncEngine, request: Request, project: str, chat_id: int, body: PluginMessageIn
 ) -> tuple[str, PluginChatMessage]:
-    """(the plugin's name, its message as its author reads it), posted in the name of the admin who granted it its
-    permissions, in the thread of ``reply_to`` when given."""
     async with UnitOfWork(engine) as conn:
         plugin_id = await plugin_of_request(request, conn)
         who, author, chat = await _in_chat(conn, plugin_id, project, chat_id, WRITES)
@@ -103,7 +91,6 @@ async def post(
 async def thread(
     engine: AsyncEngine, request: Request, project: str, chat_id: int, of: int, before: int | None, limit: int
 ) -> PluginThread:
-    """The latest ``limit`` messages of the thread of message ``of`` before ``before``, oldest first."""
     async with UnitOfWork(engine) as conn:
         plugin_id = await plugin_of_request(request, conn)
         _, author, chat = await _in_chat(conn, plugin_id, project, chat_id, READS)

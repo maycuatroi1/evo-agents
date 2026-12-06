@@ -61,16 +61,11 @@ from evo_agents.plugins import config as plugin_config
 PLUGIN = MANIFEST["id"]  # acting.PLUGIN, not imported here: it loads the server's agent types
 
 
-# Reading
-
-
 async def baselines(conn: AsyncConnection, canvas: CanvasRow, limit: int = MAX_LISTED) -> list[BaselineRow]:
-    """The baselines of ``canvas``, newest first."""
     return await rows.baselines_of(conn, canvas.id, limit)
 
 
 async def baseline(conn: AsyncConnection, canvas: CanvasRow, number: int, *, lock: bool = False) -> BaselineRow:
-    """Baseline ``number`` of ``canvas``; 404 when it has none. ``lock`` takes its row lock."""
     row = await rows.baseline_of(conn, canvas.id, number, lock=lock)
     if row is None:
         raise CanvasError(404, f"canvas {canvas.slug} has no baseline {number}")
@@ -78,7 +73,6 @@ async def baseline(conn: AsyncConnection, canvas: CanvasRow, number: int, *, loc
 
 
 async def items(conn: AsyncConnection, baseline_id: int) -> list[ItemRow]:
-    """The items of a baseline, by claim number."""
     return await rows.items(conn, baseline_id)
 
 
@@ -87,20 +81,15 @@ async def logins(conn: AsyncConnection, user_ids) -> dict[int, str]:
 
 
 async def effective(conn: AsyncConnection, canvas_id: int) -> dict[int, dict]:
-    """claim id -> its entry in the latest approved snapshot of canvas ``canvas_id`` (status, rev); none before the
-    first approval."""
     snapshot = await rows.latest_snapshot(conn, canvas_id)
     return {entry["claim_id"]: entry for entry in snapshot or []}
 
 
 async def today(conn: AsyncConnection) -> date:
-    """The day it is in UTC by Postgres's clock: a test card's deadline passes after it."""
     return await rows.today(conn)
 
 
 async def config_value(conn: AsyncConnection, project_id: int, name: str):
-    """The effective value of field ``name`` of the plugin's config in project ``project_id``, as its layers set it;
-    None when canvas is not enabled there."""
     row = await enabled_in(conn, PLUGIN, project_id)
     if row is None:
         return None
@@ -110,17 +99,10 @@ async def config_value(conn: AsyncConnection, project_id: int, name: str):
 
 
 async def self_approval(conn: AsyncConnection, project_id: int) -> bool:
-    """Whether the config's ``self_approval`` lets a proposer decide an item in project ``project_id``: off unless an
-    admin of the project turned it on."""
     return await config_value(conn, project_id, SELF_APPROVAL) is True
 
 
-# What a baseline asks
-
-
 async def proposers(conn: AsyncConnection, claim_id: int, since_rev: int) -> list[int]:
-    """The members who wrote a rev of claim ``claim_id`` from ``since_rev`` on that changed its status, a rev a
-    baseline's decision wrote aside."""
     found, before = set(), DEFAULT_STATUS if since_rev <= 1 else None
     for rev, status, change, user_id in await rows.status_revs(conn, claim_id, max(1, since_rev - 1)):
         moved = before is not None and status != before
@@ -131,7 +113,6 @@ async def proposers(conn: AsyncConnection, claim_id: int, since_rev: int) -> lis
 
 
 def overdue(claim: ClaimRow, evidence: list[EvidenceRow], today: date) -> date | None:
-    """The deadline of ``claim``'s test card when it passed with no real evidence of the claim; None otherwise."""
     deadline = (claim.test_card or {}).get("deadline")
     if claim.status not in OVERDUE_STATUSES or not deadline or date.fromisoformat(str(deadline)) >= today:
         return None
@@ -141,8 +122,6 @@ def overdue(claim: ClaimRow, evidence: list[EvidenceRow], today: date) -> date |
 
 
 async def _item(conn, claim: ClaimRow, held: dict | None, checked, evidence: list[EvidenceRow], today: date):
-    """The item ``claim`` asks of a baseline, or None. ``held`` is its entry in the latest snapshot, ``checked`` the
-    open proposal of the value check."""
     from_status = held["status"] if held else DEFAULT_STATUS
     pieces = [piece.id for piece in evidence if piece.withdrawn_at is None]
     found = {"claim": claim, "from_status": from_status, "evidence_ids": pieces}
@@ -162,7 +141,6 @@ async def _item(conn, claim: ClaimRow, held: dict | None, checked, evidence: lis
 
 
 async def items_for(conn: AsyncConnection, canvas: CanvasRow, today: date, only: ClaimRow | None = None) -> list[Item]:
-    """What a baseline of ``canvas`` proposed now asks, of every claim not archived, or of ``only``."""
     held = await effective(conn, canvas.id)
     checked = await rows.value_checks(conn, canvas.id)
     claims = [only] if only is not None else await store.claims(conn, canvas.id)
@@ -175,11 +153,7 @@ async def items_for(conn: AsyncConnection, canvas: CanvasRow, today: date, only:
     return found
 
 
-# Proposing
-
-
 async def expire_open(conn: AsyncConnection, canvas: CanvasRow) -> int:
-    """Expire every baseline of ``canvas`` still proposed; how many."""
     return await rows.expire_open(conn, canvas.id)
 
 
@@ -221,8 +195,6 @@ async def propose(
     time_zone: str | None = None,
     opener: int | None = None,
 ) -> BaselineRow:
-    """A new baseline of ``canvas`` asking ``found``: weekly (``week``, ``due_at``, ``time_zone``) or opened at once
-    by member ``opener``. Approved at once when no item waits for a member."""
     values = {
         "canvas_id": canvas.id,
         "number": await rows.next_number(conn, canvas.id),
@@ -243,15 +215,12 @@ async def propose(
 
 
 async def waiting_in_open(conn: AsyncConnection, claim: ClaimRow) -> int | None:
-    """The number of a baseline still proposed that holds an item of ``claim``, or None."""
     return await rows.waiting_in_open(conn, claim.id)
 
 
 async def open_now(
     conn: AsyncConnection, project_id: int, canvas: CanvasRow, claim: ClaimRow, opener: int, today: date
 ) -> BaselineRow:
-    """A baseline of ``claim`` alone, opened at once by member ``opener``, whom another writer approves; 409 when the
-    claim asks nothing of a baseline or one still proposed holds it."""
     if claim.archived_at is not None:
         raise CanvasError(409, f"{claim.code} is archived: a baseline holds the claims that are not")
     held = await waiting_in_open(conn, claim)
@@ -265,17 +234,12 @@ async def open_now(
     return await propose(conn, project_id, canvas, found, opener=opener)
 
 
-# Approving
-
-
 def content_sha256(claim: ClaimRow) -> str:
-    """The SHA-256 of a claim's content, as canonical JSON."""
     text = json.dumps(claim.content().as_json(), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(text.encode()).hexdigest()
 
 
 def result(item: ItemRow) -> str:
-    """The status ``item`` leaves in effect once decided."""
     if item.decision in ("accepted", "included"):
         return item.to_status
     if item.decision == "retired":
@@ -284,7 +248,6 @@ def result(item: ItemRow) -> str:
 
 
 def _transitions(found: list[ItemRow]) -> list[dict]:
-    """The changes of status the decided ``found`` make take effect; a new claim's from none."""
     moved = []
     for item in found:
         to = result(item)
@@ -297,7 +260,6 @@ def _transitions(found: list[ItemRow]) -> list[dict]:
 
 
 async def approve(conn: AsyncConnection, project_id: int, canvas: CanvasRow, row: BaselineRow) -> None:
-    """Approve baseline ``row``, every item of which has a decision: its snapshot, and the event ``canvas.baseline``."""
     held = await effective(conn, canvas.id)
     found = await items(conn, row.id)
     decided = {item.claim_id: result(item) for item in found}

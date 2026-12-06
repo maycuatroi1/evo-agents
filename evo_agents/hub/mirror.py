@@ -86,7 +86,6 @@ def _ordered(mapping: dict, order: tuple[str, ...]) -> dict:
 
 
 def _sorted_value(value, order: tuple[str, ...] = ()):
-    """``value`` with every mapping in its written order: ``order`` for this one, alphabetical below it."""
     if isinstance(value, dict):
         return {key: _sorted_value(item) for key, item in _ordered(value, order).items()}
     if isinstance(value, list):
@@ -95,7 +94,6 @@ def _sorted_value(value, order: tuple[str, ...] = ()):
 
 
 def ordered_plan(body: dict, hub: dict | None = None) -> dict:
-    """The plan (and its hub key last) in the order a copy writes it."""
     plan = {}
     for key, value in _ordered(body, _ORDER[None]).items():
         plan[key] = _sorted_value(value, _ORDER.get(key, ()))
@@ -163,7 +161,6 @@ def _reads_back(text: str, plan: dict) -> bool:
 
 
 def render(body: dict, project: str, revision: int, digest: str) -> str:
-    """The text of the copy of revision ``revision`` of a plan of ``project`` whose digest is ``digest``."""
     if not PLAN_ID.fullmatch(str(body.get("id"))):
         raise HubError(f"the hub sent a plan whose id {body.get('id')!r} is not a plan id")
     plan = ordered_plan(body, {"project": project, "revision": revision, "digest": digest})
@@ -176,17 +173,12 @@ def render(body: dict, project: str, revision: int, digest: str) -> str:
 
 
 def plan_text(body: dict) -> str:
-    """The plan as its copy writes it, without the header line and the hub key: the text two revisions of a plan are
-    compared on (``evo_agents.hub.plans.diff``), so a diff shows the lines a person sees change in git."""
     plan = ordered_plan(body)
     for dumper in (_BlockDumper, _QuotedDumper):
         text = _dump(plan, dumper)
         if _reads_back(text, plan):
             return text
     raise HubError(f"plan {body.get('id')} cannot be written as YAML that reads back the same")
-
-
-# Reading plan files
 
 
 @dataclass(frozen=True)
@@ -206,7 +198,6 @@ class PlanFile:
 
 
 def read_plan(path: Path) -> PlanFile:
-    """A plan file; HubError naming the file when it is not YAML holding a mapping."""
     try:
         data = load_yaml(path)
     except (OSError, yaml.YAMLError) as exc:
@@ -215,7 +206,6 @@ def read_plan(path: Path) -> PlanFile:
 
 
 def _plan_file(path: Path, data) -> PlanFile:
-    """The PlanFile of ``data``, the YAML read from ``path``; HubError when it is no mapping."""
     if not isinstance(data, dict):
         raise HubError(f"{path} does not hold a plan (a YAML mapping with an id)")
     area = path.parent.name if path.parent.name in AREAS and path.parent.parent.name == "plans" else None
@@ -224,8 +214,6 @@ def _plan_file(path: Path, data) -> PlanFile:
 
 
 def harness_project(root: Path, project: str | None = None) -> str:
-    """The hub project of the harness at ``root``: ``project`` when given (it must agree with harness.yaml), else
-    harness.yaml's hub.project, else the project of knowledge.yaml, else the harness name."""
     harness = load_manifest(root)
     hub = harness.manifest.get(HUB_KEY)
     named = hub.get("project") if isinstance(hub, dict) else None
@@ -245,9 +233,6 @@ def harness_root(start: Path | str | None) -> Path:
     if root is None:
         raise HubError(f"no harness.yaml at or above {where}")
     return root
-
-
-# Export
 
 
 def plans_path(project: str, plan_id: str | None = None) -> str:
@@ -300,7 +285,6 @@ def _is_copy(path: Path, project: str) -> bool:
 
 
 def write_copy(path: Path, text: str) -> None:
-    """Replace ``path`` with ``text`` atomically, keeping the mode of the file it replaces."""
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         mode = os.stat(path).st_mode & 0o777 if path.exists() else FILE_MODE
@@ -310,8 +294,6 @@ def write_copy(path: Path, text: str) -> None:
 
 
 def _intact_copy(path: Path, project: str) -> bool:
-    """Whether ``path`` holds a copy of a plan of ``project`` exactly as the hub wrote it: its digest is the digest
-    of what it holds now."""
     try:
         found = read_plan(path)
     except HubError:
@@ -320,14 +302,11 @@ def _intact_copy(path: Path, project: str) -> bool:
 
 
 def _intact(found: PlanFile | None, project: str) -> bool:
-    """``_intact_copy`` for a plan file already read."""
     hub = (found.hub if found is not None else None) or {}
     return hub.get("project") == project and hub.get("digest") == found.digest
 
 
 def _held(path: Path) -> tuple[bytes | None, PlanFile | None]:
-    """The bytes at ``path`` and the plan they hold, read once: (None, None) when no file can be read there, and a
-    plan of None when the bytes are not a plan file."""
     try:
         raw = path.read_bytes()
     except OSError:
@@ -339,9 +318,6 @@ def _held(path: Path) -> tuple[bytes | None, PlanFile | None]:
 
 
 def _at_revision(raw: bytes, found: PlanFile, summary: dict, project: str) -> bool:
-    """Whether a copy, ``raw`` as read and ``found`` as parsed, is the hub's copy of the plan ``summary`` describes:
-    its first line is MIRROR_HEADER for that plan and revision, its hub key is (project, revision, digest) of the
-    summary, and its body's digest is that digest, so nobody edited it since the hub wrote it."""
     first = raw.split(b"\n", 1)[0].rstrip(b"\r").decode("utf-8", "replace")
     match = HEADER_LINE.fullmatch(first)
     hub = found.hub or {}
@@ -356,11 +332,6 @@ def _at_revision(raw: bytes, found: PlanFile, summary: dict, project: str) -> bo
 
 
 def hub_copy(path: Path) -> bool:
-    """Whether ``path`` holds a copy of a hub plan exactly as the hub wrote it, of any project: a regular file whose
-    first line is MIRROR_HEADER for the plan it holds at the revision of its hub key, and whose hub key's digest is
-    the digest of what it holds now, so a copy edited by hand is not one. The first line is read before the YAML, so
-    any other file costs one line. A worker leaves such a file out of a run's commits (``worker.gitops.commit_run``):
-    the export wrote it, not the run's agent."""
     try:
         if path.is_symlink() or not path.is_file():
             return False
@@ -384,7 +355,6 @@ def hub_copy(path: Path) -> bool:
 
 
 def _edited_note(relative: str, path: Path, project: str, found: PlanFile | None = None, *, read: bool = True) -> str:
-    """Why ``path`` was left as it is, with the two ways out, as ``harness validate`` words them."""
     if found is None and read:
         try:
             found = read_plan(path)
@@ -405,8 +375,6 @@ def _edited_note(relative: str, path: Path, project: str, found: PlanFile | None
 
 
 def current_copy(path: Path, summary: dict, project: str) -> str | None:
-    """The text a copy at ``path`` would get, when the file already holds the plan ``summary`` describes, so the
-    plan need not be fetched; None when it must be."""
     try:
         found = read_plan(path)
     except HubError:
@@ -415,7 +383,6 @@ def current_copy(path: Path, summary: dict, project: str) -> str | None:
 
 
 def _current_text(found: PlanFile | None, summary: dict, project: str) -> str | None:
-    """``current_copy`` for a plan file already read."""
     if found is None:
         return None
     hub = found.hub or {}
@@ -430,7 +397,6 @@ def _current_text(found: PlanFile | None, summary: dict, project: str) -> str | 
 
 
 def _drop_other_copy(result: ExportResult, plan_id, area, *, keep_edited: bool) -> None:
-    """Remove the copy of plan ``plan_id`` in the other area than ``area``, once the hub wrote it, else note it."""
     root, project = result.root, result.project
     other = mirror_path(root, "completed" if area == "active" else "active", plan_id)
     if not other.exists():
@@ -449,7 +415,6 @@ def _drop_other_copy(result: ExportResult, plan_id, area, *, keep_edited: bool) 
 
 
 def _note_strays(result: ExportResult, on_hub: set) -> None:
-    """A note for each plan file under plans/ that the hub does not list for the caller."""
     root, project = result.root, result.project
     for path in sorted((root / "plans").glob("*/*.yaml")):
         if path.stem in on_hub or path.parent.name not in AREAS:
@@ -464,10 +429,6 @@ def _note_strays(result: ExportResult, on_hub: set) -> None:
 def export(
     hub, root: Path | None, project: str | None = None, *, commit: bool = False, keep_edited: bool = False
 ) -> ExportResult:
-    """Write the copy of every plan of the project that the caller sees into the harness at ``root``. With
-    ``keep_edited``, a file at a copy's path that is not that copy as the hub wrote it stays as it is (status
-    ``kept``, and a note), and a copy the hub wrote at the revision and digest it lists now is ``unchanged`` without
-    being written again, so a SessionStart export of plans nobody changed reads each file once and renders none."""
     root = harness_root(root)
     project = harness_project(root, project)
     result = ExportResult(root, project)
@@ -512,12 +473,7 @@ def export(
     return result
 
 
-# Committing the copies
-
-
 class _Checkout(Git):
-    """Git in the checkout the copies are committed in: HubError, naming the checkout, when it fails."""
-
     def __init__(self, root: Path):
         super().__init__(root, timeout=GIT_TIMEOUT)
 
@@ -546,8 +502,6 @@ def _differs_from_head(root: Path, paths: list[str]) -> list[str]:
 
 
 def commit_copies(root: Path, result: ExportResult) -> str | None:
-    """Commit the copies of the project that differ from HEAD, and nothing else; the new commit, or None when
-    every copy already matches HEAD."""
     git = _Checkout(root)
     inside = git.run("rev-parse", "--is-inside-work-tree", check=False)
     if not inside.ok or inside.stdout.strip() != "true":

@@ -52,17 +52,12 @@ log = logging.getLogger("evo_agents.hub.server.runs")  # the package's one logge
 
 
 def _steady_since():
-    """What a heartbeat sets workers.steady_since to: now for the worker's first heartbeat, or one that came more
-    than STEADY_GAP after the one before (which the SET reads as the row was), else what it was."""
     w = tables.workers
     late = or_(w.c.steady_since.is_(None), w.c.last_heartbeat_at.is_(None), ~beating(w))
     return case((late, func.now()), else_=w.c.steady_since)
 
 
 def _self_update(body: HeartbeatRequest) -> dict:
-    """What a heartbeat sets of the daemon's install: the commit it runs and what it found of updating itself, each as
-    this heartbeat says, none clearing it; self_update_since moves to now when the state differs from the one before
-    (which the SET reads as the row was), and stays otherwise."""
     w = tables.workers
     report = body.self_update
     if report is None:
@@ -76,14 +71,10 @@ def _self_update(body: HeartbeatRequest) -> dict:
 
 
 def _kg_sync(body: HeartbeatRequest):
-    """What a heartbeat sets workers.kg_sync to: the report it carries, or SQL NULL when it carries none."""
     return null() if body.kg_sync is None else body.kg_sync.model_dump(mode="json", exclude_none=True)
 
 
 def _health(body: HeartbeatRequest) -> dict | None:
-    """What a heartbeat sets workers.health to: the report it carries, or None (SQL NULL) when it carries none. A disk
-    without a reserve, a headroom, what its container engine holds or its size, and a report without cpu or memory, are
-    kept without the key, as an older daemon sent them."""
     if body.health is None:
         return None
     found = body.health.model_dump(mode="json")
@@ -97,22 +88,12 @@ def _health(body: HeartbeatRequest) -> dict | None:
 
 
 def _browser(body: HeartbeatRequest):
-    """What a heartbeat sets workers.browser to: the report it carries with the feature browser, else SQL NULL, so a
-    worker whose daemon lost its Chromium takes no more browser runs."""
     if body.browser is None or runs.BROWSER not in (body.features or ()):
         return null()
     return body.browser.model_dump(mode="json")
 
 
 def _extend(worker_id: int, run_ids: list[int], lease: timedelta):
-    """Extend the leases of the runs of ``run_ids`` the worker holds and settle their agent time; per run, its id,
-    state, whether a cancel was asked, the new lease, whether a takeover and a handback were asked, and whether the
-    owner ended the chat of an author run.
-
-    The rows are locked first, in the order of their ids (``locked``), the worker's row already locked by the
-    heartbeat: every path that locks both takes ``workers`` before ``runs`` and runs in id order, so two heartbeats, or
-    a heartbeat and a record of spend (``spend_store``), never wait on each other in a ring. The locks are FOR NO KEY
-    UPDATE, which an INSERT of a row that points at the run (its events, its next attempt) does not wait for."""
     r = tables.runs
     held = (r.c.worker_id == worker_id, r.c.id.in_(run_ids), r.c.state.in_(runs.HELD_STATES))
     locked = select(r.c.id).where(*held).order_by(r.c.id).with_for_update(key_share=True).cte("locked")
@@ -133,8 +114,6 @@ def _extend(worker_id: int, run_ids: list[int], lease: timedelta):
 
 
 def _parked_here(worker_id: int, run_ids: list[int]):
-    """Runs of ``run_ids`` the worker should let go of without cancelling: parked, or done because a new run resumes
-    them, which needs their session and worktrees on this worker."""
     r, resumed_by = tables.runs, tables.runs.alias("n")
     resumed = exists().where(resumed_by.c.resume_of_run_id == r.c.id)
     return select(r.c.id, r.c.state).where(
@@ -145,14 +124,10 @@ def _parked_here(worker_id: int, run_ids: list[int]):
 
 
 def _per_run(run_id, *conditions):
-    """How many rows match ``conditions`` for each run (``run_id``, a run_id column), runs without one left out."""
     return select(run_id, func.count().label("rows")).where(*conditions).group_by(run_id)
 
 
 async def _optional(conn, part: str, worker_id: int, read, default):
-    """``read()``, a part of the heartbeat answer that extends no lease, inside a savepoint: when it fails it is logged
-    and answered with ``default``, and the heartbeat still extends the leases. One failing part once turned every
-    heartbeat into a 500 for twenty minutes, and the hub reaped runs whose agents were still working (#1440, #1471)."""
     try:
         async with conn.begin_nested():
             return await read()
@@ -162,8 +137,6 @@ async def _optional(conn, part: str, worker_id: int, read, default):
 
 
 async def _extras(conn, worker_id: int, body: HeartbeatRequest, settings: WorkerSettings):
-    """The parts of the heartbeat answer beside the runs: the nightly tag, an update or browser install the owner asked
-    for, the plugin runtimes and the graph duties, each one ``_optional``."""
     features = body.features or ()
 
     async def declared():
@@ -190,8 +163,6 @@ async def _extras(conn, worker_id: int, body: HeartbeatRequest, settings: Worker
 
 
 async def _remote_probes(conn, worker_id: int, body: HeartbeatRequest) -> list[RemoteProbe] | None:
-    """For a daemon of feature remote_probes: take the probes it reports, then the outages it probes now
-    (``remote_outages``), inside a savepoint as ``_optional``; None for any other, and when there is none."""
     if runs.REMOTE_PROBES not in (body.features or ()):
         return None
 
@@ -205,10 +176,6 @@ async def _remote_probes(conn, worker_id: int, body: HeartbeatRequest) -> list[R
 
 
 async def _networks(conn, worker_id: int, body: HeartbeatRequest) -> list[NetworkToProbe] | None:
-    """Keep what the hub takes of the network probes the heartbeat reports (``worker_networks.judged``), none when it
-    reports none, and answer the networks the worker probes now (``worker_networks.to_probe``), None when there is
-    none; inside a savepoint, as ``_optional``. A daemon that does not probe ignores the answer and reports none, so its
-    worker has no label net=<name>."""
 
     async def read():
         asked = await worker_networks.to_probe(conn, worker_id, runs.MAX_PROBED_NETWORKS)
@@ -223,9 +190,6 @@ async def _networks(conn, worker_id: int, body: HeartbeatRequest) -> list[Networ
 async def _reattached(
     conn, worker_id: int, name: str, body: HeartbeatRequest, reported: list[int], lease: timedelta
 ) -> set[int]:
-    """The runs of ``reported`` the worker lost while it was silent that the hub gives back to it
-    (``runs.service.reattach.reattach_lost``), for a daemon that says it re-attaches, the orphans it names left out; inside a
-    savepoint, as ``_optional``, so a failure here never keeps the heartbeat from extending the leases."""
     if runs.REATTACH not in (body.features or ()):
         return set()
     orphans = set(body.orphans)
@@ -238,10 +202,6 @@ async def _reattached(
 async def record_heartbeat(
     engine, user: Principal, body: HeartbeatRequest, lease: timedelta, terminals, cache=None
 ) -> HeartbeatAnswer:
-    """Record the machine (its health among it, writing ``worker.health`` for the projects it serves when that changed,
-    ``ops_events.worker_health``, and the sample of its machine's minute, ``machine_samples``), extend the leases of the
-    runs it holds by ``lease``, and say what it should do with them; ``terminals`` says which runs a browser waits to drive (``terminal.Terminals.waiting``), and the guard's
-    policy is read through ``cache`` (``evo_agents.hub.cache``) when there is one."""
     reported = list(dict.fromkeys(body.runs))
     runtimes, checkouts = body.stored()
     async with engine.begin() as conn:
@@ -370,8 +330,6 @@ SAME_COLUMNS = ("session_id", "commit_sha", "diffstat", "verify", "usage", "mode
 
 
 def _waits_for(run_id: int):
-    """Whether run ``run_id`` has something to wait for: a decision still open, or an answer the worker has not taken
-    for the agent yet."""
     decisions, inbox = tables.decisions, tables.run_inbox
     open_decision = exists().where(decisions.c.run_id == run_id, decisions.c.state == "open")
     answer = exists().where(inbox.c.run_id == run_id, inbox.c.decision_id.is_not(None), inbox.c.delivered_at.is_(None))
@@ -392,15 +350,11 @@ def _reported_columns(body: StateReport) -> dict:
 
 
 async def _spent(conn, run_id: int, columns: dict) -> None:
-    """Take in what run ``run_id`` spent when a report gave its usage or its session (``spend_store``): a run whose
-    usage reports were not kept counts its usage."""
     if "usage" in columns or "session_id" in columns:
         await spend_store.record_safely(conn, run_id)
 
 
 async def apply_state_report(app_state, user: Principal, run_id: int, body: StateReport) -> Run:
-    """Move a run this worker holds, as the transition table lets a worker. Once a move out of the held states
-    commits, the GitHub tokens of the leases it gave back are revoked, before the answer."""
     async with app_state.engine.begin() as conn:
         worker_id, _, name, *_ = await worker_of(conn, user)
         row = await _reported_run(conn, run_id, worker_id)
@@ -469,9 +423,6 @@ async def apply_state_report(app_state, user: Principal, run_id: int, body: Stat
 
 
 async def _reported_run(conn, run_id: int, worker_id: int):
-    """The row of run ``run_id``, locked, when worker ``worker_id`` claimed it: state, approval, worker_id,
-    cancel_requested_at, kind and finish_requested_at. 404 for a run the worker never claimed. The lock is FOR NO KEY
-    UPDATE: a run or an event that points at this one goes in meanwhile (``_extend`` says why)."""
     r = tables.runs
     reported_run = (
         select(r.c.state, r.c.approval, r.c.worker_id, r.c.cancel_requested_at, r.c.kind, r.c.finish_requested_at)
@@ -485,9 +436,6 @@ async def _reported_run(conn, run_id: int, worker_id: int):
 
 
 async def _check_move(conn, run_id: int, row, body: StateReport) -> None:
-    """Refuse a move the worker may not make from where run ``run_id`` (``row``, as ``_reported_run`` reads it) is:
-    404 for a run it no longer holds, 409 for a move the transition table, the run's approval or its kind does not
-    allow, and for a wait with nothing to wait for."""
     state, approval, _, _, kind, finish_requested_at = row
     if body.from_state is not None and body.from_state != state:
         raise HTTPException(409, f"run {run_id} is {state}, not {body.from_state}")
@@ -510,9 +458,6 @@ async def _check_move(conn, run_id: int, row, body: StateReport) -> None:
 
 
 async def _moved_columns(conn, run_id: int, name: str, body: StateReport, columns: dict) -> str | None:
-    """The error the move of run ``run_id`` records (one for a failure the worker ``name`` gave none for), and what
-    else it sets, added to ``columns``: the cause of a failure, and the evidence of a run that ends done or in
-    review."""
     error = body.error
     if body.state == "failed" and error is None:
         error = f"worker {name} reported that the run failed"
@@ -533,8 +478,6 @@ async def _moved_columns(conn, run_id: int, name: str, body: StateReport, column
 
 
 async def _check_answer(conn, run_id: int, kind: str, body: StateReport) -> None:
-    """422 for an answer in a report of another kind of run than question or another state than done, and for a
-    question run done without one; a question run's answer is kept with its question for the end of the run."""
     question = kind == "question" and body.state == "done"
     if body.answer is not None and not question:
         raise HTTPException(422, f"run {run_id}: only the report of done of a question run carries an answer")
@@ -547,8 +490,6 @@ async def _check_answer(conn, run_id: int, kind: str, body: StateReport) -> None
 
 
 def _move_reason(body: StateReport, name: str, error: str | None, cancel_requested_at) -> str:
-    """Why the run moved, as its state event says: the owner's cancel or the worker ``name`` stopping it, the
-    error, or the state the worker reported."""
     if body.state == "cancelled":
         return "its owner asked to cancel it" if cancel_requested_at else f"worker {name} stopped it"
     if error:
@@ -557,9 +498,6 @@ def _move_reason(body: StateReport, name: str, error: str | None, cancel_request
 
 
 def _check_verdict(run_id: int, kind: str, approval: str, body: StateReport) -> None:
-    """409 for a verdict the run's approval, or its kind, does not allow. A plan run ends done without verify
-    results, since each of its steps was verified when it was reported, and never waits in review; a command run
-    (``command_runs``) has no verify command either: its command's exit 0 is what ends it done."""
     if kind in (
         "command",
         "plan",

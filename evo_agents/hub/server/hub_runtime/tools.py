@@ -281,14 +281,11 @@ TASK_NAMES = ("kg_search", "memory_write")  # the tools of a task run's turn: no
 
 
 def offered(names: tuple[str, ...]) -> list[dict]:
-    """The definitions of TOOLS a turn offered ``names`` sends the model."""
     return [tool for tool in TOOLS if tool["function"]["name"] in names]
 
 
 @dataclass(frozen=True)
 class AllowedSkill:
-    """A skill a turn lists: its latest version, as ``skills._skills`` reads it."""
-
     name: str
     scope: str  # global or project
     version: int
@@ -299,8 +296,6 @@ class AllowedSkill:
 
 @dataclass
 class Turn:
-    """What the tools of one turn of chat run ``run_id`` of ``project`` reach."""
-
     engine: AsyncEngine
     config: HubConfig
     blobs: BlobStore
@@ -314,7 +309,6 @@ class Turn:
     bundles: dict[str, Any] = field(default_factory=dict)  # the bundles skill_read read this turn, by SHA-256
 
     def app_state(self) -> SimpleNamespace:
-        """What ``kg`` and ``memories`` read of the app's state, made once a turn."""
         if self.state is None:
             data_dir = Path(self.config.data_dir)
             if data_dir not in _GRAPHS:
@@ -338,9 +332,6 @@ class Turn:
 async def allowed_skills(
     conn, config: HubConfig, run_id: int, project_id: int, permissions: dict | None
 ) -> tuple[AllowedSkill, ...]:
-    """The skills a turn of run ``run_id`` lists: those its owner reads, the global ones of an audience the owner is in
-    and those of project ``project_id``, that the skill axis of ``permissions`` allows; a project skill in place of a
-    global one of the same name, ignoring case. Nothing when the owner holds no grant on the project any more."""
     try:
         user = await hub_principal(conn, run_id, WORKER)
     except HTTPException:
@@ -358,7 +349,6 @@ async def allowed_skills(
 
 
 def skills_prompt(listed: tuple[AllowedSkill, ...]) -> str:
-    """The section of a turn's system prompt naming the skills it lists; empty without one."""
     if not listed:
         return ""
     lines = [
@@ -544,7 +534,6 @@ async def agent_forward(turn: Turn, arguments: dict) -> str:
 
 
 def _request(turn: Turn) -> Request:
-    """The request ``memories.put`` reads the app's state of."""
     app = SimpleNamespace(state=turn.app_state())
     return Request({"type": "http", "app": app, "state": {}, "headers": [], "method": "POST", "path": "/"})
 
@@ -572,7 +561,6 @@ async def memory_write(turn: Turn, arguments: dict) -> str:
 
 
 def _fetched(store, skill: AllowedSkill):
-    """The files of ``skill``'s bundle, read from the blob store and checked (blocking: run it in a thread)."""
     data = io.BytesIO()
     if store.fetch(blob_key(skill.sha256), data, MAX_BUNDLE) != (skill.sha256, skill.size):
         raise BundleError("the blob store does not hold its bundle as published")
@@ -651,7 +639,6 @@ HANDLERS = {
 
 
 async def call(turn: Turn, name: str, raw: str) -> str:
-    """The result of tool ``name`` with the JSON arguments ``raw``, for the model: a refusal or an error included."""
     handler = HANDLERS.get(name) if name in turn.names else None
     if handler is None:
         return f"error: no tool {name}; the tools are {', '.join(turn.names)}"

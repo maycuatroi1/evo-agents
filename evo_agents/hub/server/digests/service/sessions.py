@@ -32,8 +32,6 @@ log = logging.getLogger(__name__)
 async def put(
     engine: AsyncEngine, user: Principal, project: str, session_id: str, body: SessionDigest
 ) -> DigestSummary:
-    """Write the digest of session ``session_id``, replacing the one this member pushed before; 403 when another
-    member pushed the session first."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         label = access.push_label()
@@ -54,7 +52,6 @@ async def listed(
     offset: int,
     sink: str | None,
 ) -> DigestList:
-    """The digests of the project the caller may read through ``sink``, the latest pushed first."""
     access = await project_access(conn, user, project)
     plan_service.reader(access)
     rows = await repository.listed(conn, access.project_id, since, login)
@@ -65,7 +62,6 @@ async def listed(
 async def shown(
     conn: AsyncConnection, user: Principal, project: str, session_id: str, sink: str | None
 ) -> DigestRecord:
-    """The digest of session ``session_id``, when the caller may read it through ``sink``; 404 otherwise."""
     access = await project_access(conn, user, project)
     plan_service.reader(access)
     row = await repository.one(conn, access.project_id, session_id)
@@ -87,7 +83,6 @@ async def list_digests(
     offset: int,
     sink: str | None,
 ) -> DigestList:
-    """``listed``, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await listed(conn, user, project, since=since, login=login, limit=limit, offset=offset, sink=sink)
 
@@ -95,16 +90,11 @@ async def list_digests(
 async def show_digest(
     engine: AsyncEngine, user: Principal, project: str, session_id: str, sink: str | None
 ) -> DigestRecord:
-    """``shown``, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await shown(conn, user, project, session_id, sink)
 
 
-# Retention
-
-
 async def prune_digests(engine: AsyncEngine, days: int = DIGEST_DAYS) -> dict:
-    """Delete the digests not pushed again for ``days`` days."""
     async with engine.begin() as conn:
         deleted = await repository.pruned(conn, days)
     log.info("session digests pruned", extra={"deleted": deleted, "days": days})

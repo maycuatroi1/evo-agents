@@ -42,8 +42,6 @@ def _plugins(name: str | None) -> bool:
 
 
 def include_name(name, type_, parent_names) -> bool:
-    """procrastinate's tables are its own (migration 0004 installs its schema): not in the metadata, not compared;
-    nor are the tables of core plugins, which their own chains migrate."""
     if type_ == "table":
         return not (name.startswith("procrastinate_") or _plugins(name))
     return not _plugins(parent_names.get("table_name"))

@@ -91,9 +91,6 @@ PATH = re.compile(r"(?<![\w/.\-])(?:([A-Za-z0-9][\w.\-]*):)?((?:[\w.\-]+/)*[\w\-
 
 @dataclass(frozen=True)
 class Skipped:
-    """A question that asks nothing: ``step`` (plan#step, or the id of a stored question), ``reason`` (SKIP_REASONS),
-    why, and its ``type``."""
-
     step: str
     reason: str
     why: str
@@ -104,11 +101,6 @@ class Skipped:
 
 
 class GraphCommits:
-    """The commits a graph's git sources, and a harness source with ``history: true``, read, by the first SHA_PREFIX
-    digits of their SHA: each with its node, its repo, its SHA and how many paths it changed; the files it changed
-    are its ``changes`` edges. Also the graph's pull requests, with their branch and the commit each merged as, and
-    whether a path is a file of the graph."""
-
     def __init__(self, store):
         self.store = store
         self.found: dict[str, list[dict]] = defaultdict(list)
@@ -128,8 +120,6 @@ class GraphCommits:
                 self.pulls.append({key: props.get(key) for key in keep})
 
     def changed(self, sha: str, repo: str) -> tuple[list[str], int] | None:
-        """(the files of the graph the one commit of ``repo`` whose SHA starts with ``sha`` changed, by path, and how
-        many paths it changed, deleted ones included); None when the graph has no such commit, or two."""
         found = [e for e in self.found.get(sha[:SHA_PREFIX], []) if e["sha"].startswith(sha) and e["repo"] == repo]
         if len({e["sha"] for e in found}) != 1:
             return None
@@ -138,7 +128,6 @@ class GraphCommits:
         return sorted({file[1] for file in named if file is not None}), found[0]["files"]
 
     def merged(self, repo: str, branch: str | None, numbers: Iterable[int]) -> list[str]:
-        """The commits the merged pull requests of ``repo`` from ``branch``, or numbered ``numbers``, merged as."""
         wanted = set(numbers)
         return [
             p["merge_commit"]
@@ -147,14 +136,12 @@ class GraphCommits:
         ]
 
     def files(self, repo: str, paths: Iterable[str]) -> list[str]:
-        """Those of ``paths`` that are files of the graph in ``repo``, in order."""
         wanted = list(dict.fromkeys(paths))
         held = self.store.nodes([f"{repo}:file:{path}" for path in wanted])
         return [path for path in wanted if f"{repo}:file:{path}" in held]
 
 
 def evidence_branch(evidence: str) -> str | None:
-    """The branch ``evidence`` says its commits are on (``repo@sha on feat/x``), if it names one."""
     found = BRANCH.search(evidence)
     return found.group(1) if found else None
 
@@ -164,7 +151,6 @@ def evidence_pulls(evidence: str) -> list[int]:
 
 
 def evidence_paths(evidence: str, repo: str) -> list[str]:
-    """The paths ``evidence`` names, of ``repo`` or of no repo, at most MAX_EVIDENCE_PATHS."""
     found = [path.removeprefix("./") for named, path in PATH.findall(evidence) if named in ("", repo)]
     return list(dict.fromkeys(found))[:MAX_EVIDENCE_PATHS]
 
@@ -181,8 +167,6 @@ def _commit_files(commits: GraphCommits, shas: Iterable[str], repo: str) -> tupl
 
 
 def step_answers(commits: GraphCommits, evidence: str, repo: str) -> tuple[list[str], str | None, int]:
-    """(the files a step's work changed, where they came from, how many of its commits the graph holds), by the
-    order of the module: its commits, the pull requests that merged it, the paths its evidence names."""
     shas = commits_of(evidence)
     files, named = _commit_files(commits, shas, repo)
     if files:
@@ -196,9 +180,6 @@ def step_answers(commits: GraphCommits, evidence: str, repo: str) -> tuple[list[
 
 
 class CommitFiles:
-    """The answers of a step from the graph the hub built (``step_answers``): a step asks when its evidence names
-    commits or a pull request; a question is a ``Question``, a reason to skip one a ``Skipped``."""
-
     def __init__(self, commits: GraphCommits) -> None:
         self.commits = commits
 
@@ -227,9 +208,6 @@ class CommitFiles:
 def plan_questions(
     project: str, plans: Iterable[tuple[str, dict]], commits: GraphCommits, leave_out: Iterable[str] = ()
 ) -> tuple[list[Question], list[Skipped], int, Counter]:
-    """The questions of ``plans`` ((plan id, body) each) but those whose id is in ``leave_out``, at most
-    MAX_QUESTIONS of them by the hash of their id; why each step with commits gave none; how many questions there
-    were before the cut; and how many of them each source of answers gave."""
     questions: list[Question] = []
     skipped: list[Skipped] = []
     sources: Counter = Counter()
@@ -247,16 +225,12 @@ def plan_questions(
 
 
 def holdout_questions(question_set: QuestionSet | None, project: str) -> list[Question]:
-    """The holdout questions of ``question_set`` asked of ``project``'s graph: those of the project or of none."""
     if question_set is None:
         return []
     return [q for q in question_set.part(HOLDOUT) if q.project in (None, project)]
 
 
 def drop_stale(questions: list[Question], commits: GraphCommits, project: str) -> tuple[list[Question], list[Skipped]]:
-    """``questions`` (stored ones) with only the answer files the graph holds: a file of ``(repo, path)`` is read in its
-    repo, else the question's, else ``project``'s. A question left with no answer (no file, no node) is skipped as
-    STALE_ANSWERS; one that keeps some is asked on those. A question with no file is kept as it is."""
     kept: list[Question] = []
     skipped: list[Skipped] = []
     for q in questions:
@@ -281,7 +255,6 @@ def drop_stale(questions: list[Question], commits: GraphCommits, project: str) -
 
 
 def questions_digest(questions: list[Question]) -> str:
-    """A digest of what ``questions`` ask and answer: the same set asked of the same graph scores the same."""
     data = [[q.id, q.text, q.type, q.repo, [list(a) for a in q.files], list(q.nodes)] for q in questions]
     return hashlib.sha256(json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
 
@@ -299,13 +272,6 @@ def score(
     holdout: Iterable[str] = (),
     series: bool = False,
 ) -> dict:
-    """The score of ``questions`` asked through ``session`` (a ``evo_agents.kg.serve.core.Session``): {types, questions,
-    plan_steps, available (plan-step questions before the cut), skipped, skipped_by {reason: n}, skipped_by_type
-    {type: {reason: n}}, dropped (the share of the plan steps with commits that ask nothing), reasons, answers_from, limit, sink, set, methods: {method: {n,
-    hit@5, recall@1, recall@5, capped_recall@5, mrr, empty, errors, correct_per_1k_tokens, mean_tokens,
-    tokens_per_hit, tokens_per_file, p95_ms}}, by_type: {type: {method: the same}}, holdout: {method: the same} over
-    the questions whose ids ``holdout`` names (the holdout part of the set), None when it names none, digest; with
-    ``series``, series: {method: question_series}}."""
     methods: dict = {}
     per_question: dict = {}
     by_type: dict = {}
@@ -356,10 +322,6 @@ def score(
 
 
 def question_series(outcomes: Iterable) -> dict:
-    """The per-question figures of ``outcomes`` of one method, in question order, the series the Pareto choice of the
-    optimize loop pairs between configurations: {ids, hit@5 (1.0 when an answer is in the first 5), tokens_per_file
-    (the tokens the question's answer cost), p95_ms (its time, whose p95 the loop reads)}. A question the method
-    skipped is left out; one that failed counts as a miss."""
     ran = [o for o in outcomes if o.skipped is None]
     return {
         "ids": [o.question.id for o in ran],
@@ -370,8 +332,6 @@ def question_series(outcomes: Iterable) -> dict:
 
 
 def signal_row(found) -> dict | None:
-    """The kg_search row of an eval its signals read: that of the holdout part of the set (the questions the plan's
-    thresholds name, docs/kg-eval.md), else that of all its questions when it asked no holdout question."""
     if not isinstance(found, dict):
         return None
     row = (found.get("holdout") or {}).get("kg_search") or (found.get("methods") or {}).get("kg_search")
@@ -379,15 +339,12 @@ def signal_row(found) -> dict | None:
 
 
 def hit_percent(found) -> float | None:
-    """kg_search's hit@5 of an eval (``signal_row``), in percent; None without one."""
     row = signal_row(found)
     value = row.get("hit@5") if isinstance(row, dict) else None
     return round(float(value) * 100, 2) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
 
 def tokens_per_file(found) -> float | None:
-    """kg_search's tokens per answer file found (mean tokens over Recall@5) of an eval (``signal_row``); None without
-    one."""
     row = signal_row(found)
     value = row.get("tokens_per_file") if isinstance(row, dict) else None
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None

@@ -61,8 +61,6 @@ def confirmed(question: str) -> bool:
 
 
 def trusting(post: Callable[[bool], dict], args: argparse.Namespace, doing: str = "install") -> dict:
-    """``post(trust_publisher)`` for an install (or an order, ``doing``); asked once at a terminal when the hub does not
-    trust the signer yet and --trust is not given."""
     try:
         return post(bool(args.trust))
     except HubError as exc:
@@ -75,7 +73,6 @@ def trusting(post: Callable[[bool], dict], args: argparse.Namespace, doing: str 
 
 
 def installed_lines(done: dict) -> list[str]:
-    """What the terminal prints of an install."""
     plugin = done["plugin"]
     lines = []
     if done["trusted_publisher"]:
@@ -100,7 +97,6 @@ def plugin_row(item: dict) -> tuple:
 
 
 def detail_lines(item: dict) -> list[str]:
-    """What ``market show`` prints of one plugin."""
     publisher = item["publisher"]
     lines = [
         f"{item['name']} ({item['id']}), {item['market']}: {STATUS_TEXT[item['status']]}",
@@ -181,7 +177,6 @@ class MarketInstall(HubCommand):
 
 
 def install_github(args: argparse.Namespace) -> int:
-    """``hub plugin install --github OWNER/REPO[@TAG]``: prints what was installed; a HubError goes to the caller."""
     ctx = HubContext(args)
     repo, _, tag = args.github.partition("@")
     body = {"repo": repo, "tag": tag or None, "signer": args.signer}

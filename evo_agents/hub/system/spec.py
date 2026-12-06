@@ -106,9 +106,6 @@ _GRAPH = re.compile(GRAPH_PATTERN)
 
 @dataclass(frozen=True)
 class Problem:
-    """What is wrong in a spec: ``level`` (error or warning), ``path`` into the spec, the ``node`` id or the ``edge``
-    index it is about when there is one, and a sentence."""
-
     level: str
     path: str
     message: str
@@ -121,14 +118,11 @@ class Problem:
 
 @dataclass(frozen=True)
 class ProfileRef:
-    """A profile of the project as ``check_refs`` needs it: its latest version, and whether it was deleted."""
-
     latest: int
     deleted: bool = False
 
 
 def check_slug(slug: str) -> str | None:
-    """Why ``slug`` cannot name a system, or None."""
     if not isinstance(slug, str) or not _SLUG.match(slug):
         return f"a system's slug is 1 to 63 of a-z, 0-9 and '-', starting with a letter or a digit: {slug!r}"
     if slug in RESERVED_SLUGS:
@@ -222,7 +216,6 @@ def _ops(c: _Checker, given) -> dict:
 
 
 def _worker_ids(c: _Checker, path: str, value) -> list[int] | None:
-    """A list of worker ids (whole numbers from 1), each once, at most MAX_QUIET_WORKERS; None, with a problem, else."""
     if (
         not isinstance(value, list)
         or len(value) > MAX_QUIET_WORKERS
@@ -234,15 +227,12 @@ def _worker_ids(c: _Checker, path: str, value) -> list[int] | None:
 
 
 def ops_of(spec) -> dict:
-    """The ``ops`` of a spec with its defaults filled in: ``enabled`` false for a spec that has none, as one written
-    before the key, and the defaults in place of a value out of bounds or a key the spec lacks."""
     given = spec.get("ops") if isinstance(spec, dict) else None
     defaults = {name: default for name, (default, _, _) in OPS.items()} | {QUIET_WORKERS: []}
     return {**defaults, **_ops(_Checker(), given if isinstance(given, dict) else {})}
 
 
 def limit_of(spec, name: str) -> float | int:
-    """Limit ``name`` of a spec, its default when the spec has none or one out of bounds."""
     default, low, high = LIMITS[name]
     limits = spec.get("limits") if isinstance(spec, dict) else None
     value = limits.get(name, default) if isinstance(limits, dict) else default
@@ -252,7 +242,6 @@ def limit_of(spec, name: str) -> float | int:
 
 
 def over_usd(spent: float, limit: float) -> bool:
-    """Whether ``spent`` USD reached ``limit``, a limit in USD of LIMITS; never for UNLIMITED_USD."""
     return limit != UNLIMITED_USD and spent >= limit
 
 
@@ -276,7 +265,6 @@ def _position(c: _Checker, given, path: str, node: str | None) -> dict:
 
 
 def _ref_fields(c: _Checker, given: dict, kind: str, path: str, node: str | None) -> dict:
-    """The profile and version of a pinned node, the graph of a kg node; nothing for the others."""
     found: dict = {}
     if kind in PINNED_KINDS:
         handle = given.get("profile")
@@ -417,8 +405,6 @@ def _edges(c: _Checker, given, nodes: list[dict]) -> list[dict]:
 
 
 def check(spec) -> tuple[dict, list[Problem]]:
-    """``spec`` whole, as the hub keeps it (defaults filled in, text stripped, ``slug`` left out), and what is wrong
-    in it. Nothing here needs the hub; ``check_refs`` adds what does."""
     c = _Checker()
     if not isinstance(spec, dict):
         c.add("", "a system's spec is a mapping")
@@ -440,7 +426,6 @@ def check(spec) -> tuple[dict, list[Problem]]:
 
 
 def entry_agent(spec: dict) -> str | None:
-    """The handle of the entry agent of a checked spec: the agent its entry interacts with; None for none."""
     nodes = {n["id"]: n for n in spec.get("nodes") or ()}
     entry = next((n["id"] for n in nodes.values() if n["kind"] == "entry"), None)
     for edge in spec.get("edges") or ():
@@ -450,7 +435,6 @@ def entry_agent(spec: dict) -> str | None:
 
 
 def pins(spec: dict) -> list[dict]:
-    """The pinned nodes of a checked spec: ``{node, kind, profile, version}`` each, in the order of its nodes."""
     return [
         {"node": n["id"], "kind": n["kind"], "profile": n["profile"], "version": n.get("version")}
         for n in spec.get("nodes") or ()
@@ -459,7 +443,6 @@ def pins(spec: dict) -> list[dict]:
 
 
 def pin(spec: dict, profiles: dict[str, ProfileRef]) -> dict:
-    """``spec`` with every pinned node that names no version pinned at its profile's latest (one the project has)."""
     nodes = []
     for node in spec.get("nodes") or ():
         ref = profiles.get(node.get("profile") or "")
@@ -472,8 +455,6 @@ def pin(spec: dict, profiles: dict[str, ProfileRef]) -> dict:
 def check_refs(
     spec: dict, profiles: dict[str, ProfileRef], graphs: set[str], entries: dict[str, str] | None = None
 ) -> list[Problem]:
-    """What is wrong in a checked spec against the project: ``profiles`` its profiles by handle, ``graphs`` the names
-    of its named graphs, ``entries`` the profiles that are the entry agent of another system, with its slug."""
     c = _Checker()
     for index, node in enumerate(spec.get("nodes") or ()):
         path, node_id = f"nodes[{index}]", node["id"]
@@ -502,14 +483,12 @@ def check_refs(
 
 
 def to_yaml(slug: str, spec: dict) -> str:
-    """The YAML of a system, its slug first, as ``hub system export`` writes it and ``put`` reads it back."""
     ordered = {"schema": spec.get("schema", SCHEMA), "slug": slug}
     ordered.update({k: spec[k] for k in TOP_KEYS if k in spec and k not in ordered})
     return yaml.safe_dump(ordered, sort_keys=False, allow_unicode=True, width=120)
 
 
 def from_yaml(text: str) -> dict:
-    """The spec a YAML text holds; ValueError when it is not YAML of a mapping."""
     try:
         found = yaml.safe_load(text)
     except yaml.YAMLError as exc:

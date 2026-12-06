@@ -26,8 +26,6 @@ REAP_BATCH = 200  # nodes one pass revokes at most; the next pass takes the rest
 
 
 async def reap_pool_nodes(engine: AsyncEngine, sealer, github_app, batch: int = REAP_BATCH) -> dict:
-    """One pass: every pool node offline past its pool's ``reap_after_days`` revoked. Returns {revoked, released}:
-    how many nodes it revoked and how many of their runs it moved."""
     async with engine.connect() as conn:
         found = await store.stale_nodes(conn, batch)
     revoked = released = 0

@@ -29,8 +29,6 @@ log = logging.getLogger(__name__)
 
 
 async def tried_on(conn: AsyncConnection, run_id: int) -> tuple[list[int], bool]:
-    """(the workers run ``run_id`` and the attempts this module moved it from were on, the latest first; whether a
-    person pinned the first of them). A run this module did not move is one attempt alone."""
     r = tables.runs
     workers: list[int] = []
     current = run_id
@@ -51,8 +49,6 @@ async def tried_on(conn: AsyncConnection, run_id: int) -> tuple[list[int], bool]
 async def next_worker(
     conn: AsyncConnection, run_id: int, state: str, cause: str | None, error: str | None
 ) -> WorkerCandidate | None:
-    """The worker run ``run_id``, ``state`` now, goes to instead of failing with ``cause`` and ``error``; None when it
-    fails (see the module's docstring). The caller holds the run's row locked."""
     if state != "leased" or not triage_rules.lacks_program(cause, error):
         return None
     r, p, g = tables.runs, tables.projects, tables.grants
@@ -96,7 +92,6 @@ async def move_on(
     columns: dict,
     token_id: int | None,
 ) -> int:
-    """End run ``run_id`` ``lost`` and queue its next attempt, pinned to ``worker``; the id of that attempt."""
     reason = f"{error}; the hub moved the run to worker {worker.worker}"
     await move_run(
         conn, run_id, state, "lost", "reaper", reason=reason, error=error, columns=columns, token_id=token_id

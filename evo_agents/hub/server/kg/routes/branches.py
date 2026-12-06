@@ -40,7 +40,6 @@ BranchName = Annotated[str, PathParam(min_length=1, max_length=63)]
 
 
 def _refused(request: Request, exc: store.BranchError) -> JSONResponse:
-    """The error a refused branch operation answers, with what it conflicts with or the hard violations as detail."""
     detail = [item for items in exc.detail.values() for item in items] or None
     return error_response(request, exc.status, str(exc), detail=detail)
 

@@ -92,8 +92,6 @@ class SettingsRollback(StrictModel):
 
 @dataclass(frozen=True)
 class Place:
-    """Where a layer lives: its kind, and the project of a project's layer (None for the hub's own)."""
-
     kind: str
     project_id: int | None = None
     project: str | None = None
@@ -109,9 +107,6 @@ class Place:
         if self.kind == BRANDING:
             return "the hub's branding"
         return f"the layer of features of project {self.project}" if self.project else "the hub's layer of features"
-
-
-# Reading a layer
 
 
 def _versions_query(place: Place):
@@ -145,7 +140,6 @@ def layer_model(place: Place, row) -> SettingsLayer:
 
 
 async def current(conn: AsyncConnection, place: Place):
-    """The current version of the layer at ``place`` (version, plain, ...); None when it was never written."""
     return (await conn.execute(_versions_query(place).limit(1))).first()
 
 
@@ -154,15 +148,10 @@ async def read_layer(conn: AsyncConnection, place: Place) -> SettingsLayer:
 
 
 async def layer_versions(conn: AsyncConnection, place: Place) -> list[SettingsLayer]:
-    """Every version of the layer, the newest first."""
     return [layer_model(place, row) for row in await conn.execute(_versions_query(place))]
 
 
-# Writing a layer
-
-
 async def _lock(conn: AsyncConnection, place: Place) -> None:
-    """Hold, until the transaction ends, the lock that serialises the writes of the layer at ``place``."""
     key = f"hub_settings:{place.kind}:{place.project_id or ''}"
     await conn.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0))))
 
@@ -216,8 +205,6 @@ async def apply(
     if_version: int | None,
     check: Check,
 ) -> SettingsLayer:
-    """Write the fields ``sets`` sets and those ``unset`` clears as the next version of the layer at ``place``, once
-    ``check`` finds nothing wrong (422 naming each problem otherwise); the layer as it is now."""
     await _lock(conn, place)
     held = await current(conn, place)
     now = 0 if held is None else held.version
@@ -243,7 +230,6 @@ async def write_layer(
 
 
 async def rollback_layer(conn: AsyncConnection, user: Principal, place: Place, body: SettingsRollback) -> SettingsLayer:
-    """Copy version ``body.version`` of the layer at ``place`` as its next version; the layer as it is now."""
     await _lock(conn, place)
     held = await current(conn, place)
     now = 0 if held is None else held.version
@@ -260,7 +246,6 @@ async def rollback_layer(conn: AsyncConnection, user: Principal, place: Place, b
 
 
 async def project_place(conn: AsyncConnection, kind: str, project: str) -> Place:
-    """The place of ``project``'s layer of ``kind``; 404 when no project of that name is registered."""
     p = tables.projects
     project_id = (await conn.execute(select(p.c.id).where(p.c.name == project))).scalar_one_or_none()
     if project_id is None:
@@ -268,11 +253,7 @@ async def project_place(conn: AsyncConnection, kind: str, project: str) -> Place
     return Place(kind, project_id, project)
 
 
-# Features
-
-
 def _features_query(project: str | None):
-    """The current values of the hub's own layer of features and, when ``project`` is given, of that project's."""
     s, p = tables.hub_settings.c, tables.projects.c
     scope = s.project_id.is_(None)
     if project is not None:
@@ -286,7 +267,6 @@ def _features_query(project: str | None):
 
 
 async def feature_values(conn: AsyncConnection, project: str | None = None) -> tuple[dict, dict | None]:
-    """(what the hub's own layer of features sets, what ``project``'s sets or None without one)."""
     instance, own = {}, None
     for row in await conn.execute(_features_query(project)):
         if row.project_id is None:
@@ -297,8 +277,6 @@ async def feature_values(conn: AsyncConnection, project: str | None = None) -> t
 
 
 def project_layers_query(user: Principal):
-    """The project, and the values, of the current version of each project's layer of features, for the projects
-    ``user`` holds a grant on (every one for a hub admin)."""
     s, p, g = tables.hub_settings, tables.projects, tables.grants
     query = (
         select(p.c.name, s.c["values"].label("plain"))
@@ -323,8 +301,6 @@ def off_message(feature: features.Feature, project: str | None) -> str:
 
 
 async def refusal(conn: AsyncConnection, user: Principal, feature: features.Feature, project: str | None) -> str | None:
-    """The message of the 404 that a request of ``user`` for ``feature`` (in ``project``, None for the whole hub)
-    gets; None while the feature is on there."""
     project = project if feature.per_project() else None
     instance, own = await feature_values(conn, project)
     if features.enabled(feature, instance, own):
@@ -338,7 +314,6 @@ async def refusal(conn: AsyncConnection, user: Principal, feature: features.Feat
 
 
 async def require_tool(engine: AsyncEngine, user: Principal, tool: str, project: str | None) -> None:
-    """404 when ``tool`` of the hub's /mcp belongs to a feature that is off in ``project`` (or for the hub)."""
     feature = features.tool_owner(tool)
     if feature is None:
         return
@@ -350,9 +325,6 @@ async def require_tool(engine: AsyncEngine, user: Principal, tool: str, project:
 
 
 class FeatureGate:
-    """Pure ASGI middleware, after Authenticate: a request for a route of a feature that is off where it asks gets
-    404, in the shape of every error of the API."""
-
     def __init__(self, app):
         self.app = app
 
@@ -381,8 +353,6 @@ class FeatureGate:
 
 
 async def _held_on(state, feature: features.Feature, project: str | None) -> bool:
-    """Whether ``feature`` is on in ``project`` (None for the whole hub) by ``feature_values`` as the process keeps them
-    (AREA_FEATURES); False when it is off, or the app keeps nothing, which ``refusal`` then reads anew."""
     kept = getattr(state, "held_reads", None)
     if kept is None:
         return False

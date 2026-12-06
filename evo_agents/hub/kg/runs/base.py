@@ -17,20 +17,16 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 
 class RunStore:
-    """The rows of one kind of run in ``table``, in flight while their state is one of ``active``."""
-
     def __init__(self, table: Table, active: tuple[str, ...]) -> None:
         self.table = table
         self.active = active
 
     async def active_of(self, conn: AsyncConnection, project_id: int):
-        """The project's run in flight, None when none is."""
         t = self.table
         query = select(t).where(t.c.project_id == project_id, t.c.state.in_(self.active))
         return (await conn.execute(query)).one_or_none()
 
     async def of_agent_run(self, conn: AsyncConnection, run_id: int):
-        """The run whose review run ``run_id`` is, None when none is."""
         t = self.table
         query = select(t).where(t.c.agent_run_id == run_id).order_by(t.c.id.desc()).limit(1)
         return (await conn.execute(query)).first()
@@ -46,8 +42,6 @@ class RunStore:
         build_id: int | None = None,
         **row: Any,
     ):
-        """Queue a run of ``project_id``: (the row, True), or (the run in flight, False): one runs at a time. ``row``
-        holds the values of the kind's own columns."""
         t = self.table
         values = {
             "project_id": project_id,
@@ -70,37 +64,27 @@ class RunStore:
 
 
 class KgRun(ABC):
-    """One kind of run a build may ask for: when it does (``wants_run`` over the ``facts`` it reads), the text the run
-    starts with (``prompt``), and the frame of ``on_build``."""
-
     store: ClassVar[RunStore]
     queued: ClassVar[str]  # the line logged when a build queued one
     log: ClassVar[logging.Logger]
 
     @abstractmethod
-    def wants_run(self, **facts: Any) -> tuple[str, list[str]] | None:
-        """(via, why) when a build with ``facts`` asks for a run; None otherwise."""
+    def wants_run(self, **facts: Any) -> tuple[str, list[str]] | None: ...
 
     @abstractmethod
-    def prompt(self, **facts: Any) -> str:
-        """The text the run's review run starts with."""
+    def prompt(self, **facts: Any) -> str: ...
 
     @abstractmethod
     async def facts(
         self, conn: AsyncConnection, project_id: int, build_id: int, coverage: Mapping | None
-    ) -> dict[str, Any] | None:
-        """What ``wants_run`` reads of build ``build_id`` of the project with ``coverage``; None when the build says
-        nothing of this kind."""
+    ) -> dict[str, Any] | None: ...
 
     def row(self, facts: Mapping[str, Any]) -> dict[str, Any]:
-        """The values of the kind's own columns of a run a build with ``facts`` queues."""
         return {}
 
     async def on_build(
         self, conn: AsyncConnection, project_id: int, build_id: int, coverage: Mapping | None
     ) -> int | None:
-        """Queue a run after build ``build_id`` of the project succeeded with ``coverage``, when ``wants_run`` says so
-        and no run is in flight. Its id, or None."""
         facts = await self.facts(conn, project_id, build_id, coverage)
         if facts is None:
             return None

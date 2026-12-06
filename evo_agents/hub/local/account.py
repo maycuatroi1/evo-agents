@@ -74,8 +74,6 @@ def _first(item: Mapping, keys: tuple[str, ...]) -> str | None:
 
 
 def _profile_entries(data, depth: int = 0):
-    """(name, folder) of every object in the profile list that gives a folder, found at any depth up to 3; folder
-    None for a named profile in a list that gives none, Desktop's own (claude-profiles' default has no folder)."""
     if isinstance(data, list):
         for item in data:
             if (
@@ -98,7 +96,6 @@ def _profile_entries(data, depth: int = 0):
 
 
 def data_folders(env: Mapping[str, str], home: Path) -> list[tuple[str | None, Path]]:
-    """(profile name or None, data folder) to look for session records in, the named ones first."""
     given = env.get(FOLDERS_VARIABLE)
     if given:
         folders = []
@@ -149,7 +146,6 @@ def _records(folder: Path) -> list[Path]:
 
 
 def desktop_account(session_id: str, folders: list[tuple[str | None, Path]]) -> Account | None:
-    """The account the Desktop record of ``session_id`` gives, None when no record names the session."""
     for name, folder in folders:
         for path in _records(folder):
             try:
@@ -171,16 +167,12 @@ def _inside(path: str, folder: Path) -> bool:
 
 
 def _accounts(folder: Path) -> set[str]:
-    """The accounts whose session records the data folder keeps."""
     with contextlib.suppress(OSError):
         return {path.name for path in (folder / SESSIONS).iterdir() if path.is_dir()}
     return set()
 
 
 def running_profile(env: Mapping[str, str], folders: list[tuple[str | None, Path]]) -> str | None:
-    """The profile whose Desktop runs this session: the only data folder with records of the session's account, else
-    the one holding the claude binary in the environment unless it keeps records of another account; None when
-    neither says."""
     account = env.get(ACCOUNT_VARIABLE, "").strip()
     if "/" in account or account in (".", ".."):
         account = ""
@@ -197,7 +189,6 @@ def running_profile(env: Mapping[str, str], folders: list[tuple[str | None, Path
 
 
 def cli_email(env: Mapping[str, str], home: Path) -> str | None:
-    """``oauthAccount.emailAddress`` of the configuration this Claude Code reads."""
     base = env.get("CLAUDE_CONFIG_DIR")
     for path in ((Path(base) / ".claude.json",) if base else ()) + (home / ".claude.json",):
         data = _json(path, 4 << 20)
@@ -211,13 +202,11 @@ def cli_email(env: Mapping[str, str], home: Path) -> str | None:
 
 
 def desktop_email(env: Mapping[str, str]) -> str | None:
-    """The account Desktop names in the environment of a session of its Code tab, None for any other session."""
     email = env.get(EMAIL_VARIABLE, "").strip()
     return email if "@" in email and len(email) <= 320 else None
 
 
 def read_account(session_id: str, env: Mapping[str, str] | None = None, home: Path | None = None) -> Account:
-    """The account of the session, ``Account('unknown')`` when nothing says; never raises."""
     env = os.environ if env is None else env
     home = Path.home() if home is None else home
     try:

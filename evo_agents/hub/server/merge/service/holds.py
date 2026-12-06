@@ -66,8 +66,6 @@ log = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class Frame:
-    """What the agent of a held check's thread acts on: its chat run, the thread, the check and the owner."""
-
     agent: chat_agents.AgentRun
     chat_run_id: int
     chat_id: int
@@ -76,17 +74,12 @@ class Frame:
     owner: Principal
 
 
-# The hold in the check's verdict
-
-
 def state_of(verdict) -> dict:
-    """The hold and the thread ``verdict`` keeps; empty when it keeps none."""
     found = verdict.get(KEY) if isinstance(verdict, dict) else None
     return dict(found) if isinstance(found, dict) else {}
 
 
 def held_at(row) -> datetime | None:
-    """When check ``row`` was held for the triage, None when it is not held."""
     at = state_of(row.verdict).get("held_at")
     try:
         return datetime.fromisoformat(at) if isinstance(at, str) else None
@@ -95,19 +88,16 @@ def held_at(row) -> datetime | None:
 
 
 def expired(row, now: datetime) -> bool:
-    """Whether the hold of check ``row`` is older than HOLD_HOURS at ``now``."""
     at = held_at(row)
     return at is not None and now - at >= timedelta(hours=merge_infra.HOLD_HOURS)
 
 
 def failed_by(row) -> list[str]:
-    """The hub's own causes of the failure of settled check ``row``, which went back to its plan run unheld."""
     causes = state_of(row.verdict).get("failed_by")
     return [cause for cause in causes if isinstance(cause, str)] if isinstance(causes, list) else []
 
 
 def thread_of(row) -> Thread | None:
-    """The thread of the check's triage, when it had one."""
     state = state_of(row.verdict)
     chat_id, root_id = state.get("chat_id"), state.get("root_id")
     if not isinstance(chat_id, int) or not isinstance(root_id, int):
@@ -116,15 +106,12 @@ def thread_of(row) -> Thread | None:
 
 
 def at_new_head(verdict) -> dict | None:
-    """What a verdict hands a new head: the findings (``findings.carried``) and the thread, with no round held yet."""
     carried = findings.carried(verdict) or {}
     state = {key: value for key, value in state_of(verdict).items() if key in ("chat_id", "root_id")}
     return {**carried, KEY: state} if state else carried or None
 
 
 def settled(verdict, causes: list[str]) -> dict | None:
-    """``verdict`` once its check settles: its hold ended, and the hub's own causes of a failure kept as ``failed_by``
-    (none for a pass, or a failure of the pull request); a verdict that never had a hold stays as it was."""
     state = {key: value for key, value in state_of(verdict).items() if key not in ("held_at", "failed_by")}
     if causes:
         state["failed_by"] = list(causes)
@@ -134,8 +121,6 @@ def settled(verdict, causes: list[str]) -> dict | None:
 
 
 def released(row, why: str) -> dict:
-    """The values that judge check ``row`` again from its first Judge: the hold ended, the judging of this head gone,
-    the findings, the rounds and the thread kept."""
     verdict = settled({key: value for key, value in (row.verdict or {}).items() if key not in ROUND_KEYS}, [])
     return {
         "state": "judging",
@@ -150,18 +135,13 @@ def released(row, why: str) -> dict:
 
 
 def held_reason(causes: list[str], reason: str) -> str:
-    """The reason a held check shows, to the plan run that asks again and on the web."""
     return runs.clip(
         f"held for the hub's triage, since its own machinery failed it ({merge_infra.said(causes)}): {reason}",
         REASON_CHARS,
     )
 
 
-# The thread
-
-
 def _facts(row, project: str, owner: str, state: dict, judge_run: int | None) -> list[str]:
-    """The message of the thread when the hub holds check ``row``, as hold ``state`` says."""
     what = f"pull request #{row.number} of {row.repo} at {row.head_sha[:12]}"
     plan = f" (plan {row.plan_id})" if row.plan_id else ""
     lines = [
@@ -220,9 +200,6 @@ async def _ask(conn: AsyncConnection, row, reason: str, causes: list[str], judge
 
 
 async def hold(conn: AsyncConnection, row, reason: str, causes: list[str], judge_run: int | None) -> dict | None:
-    """The hold of check ``row``, which failed with ``reason`` for the hub's own ``causes``, once its thread asks the
-    project's agent; None when the hub holds nothing (see the module), in a savepoint: the failure then goes back to
-    the plan run."""
     try:
         async with conn.begin_nested():
             state = await _ask(conn, row, reason, causes, judge_run)
@@ -245,9 +222,6 @@ async def hold(conn: AsyncConnection, row, reason: str, causes: list[str], judge
 
 
 async def ask_again(conn: AsyncConnection, row, now: datetime) -> dict | None:
-    """The hold of check ``row`` once the hub mentioned the project's agent again in its thread, when no mention made
-    a chat run yet (none of the pool's nodes had a slot free: the judge run that failed the check held one), ASK_EVERY
-    apart and ASKS times in all; None when it is not due."""
     state = state_of(row.verdict)
     asks = int(state.get("asks") or 1)
     if state.get("agent_run_id") is not None or asks >= ASKS or held_at(row) is None:
@@ -279,7 +253,6 @@ async def ask_again(conn: AsyncConnection, row, now: datetime) -> dict | None:
 
 
 async def tell(conn: AsyncConnection, row, text: str) -> None:
-    """A message of the hub in the thread of the check's triage, when it has one, in a savepoint."""
     thread = thread_of(row)
     if thread is None:
         return
@@ -290,11 +263,7 @@ async def tell(conn: AsyncConnection, row, text: str) -> None:
         log.warning("merge check thread not told", extra={"check_id": row.id, "error": f"{type(exc).__name__}: {exc}"})
 
 
-# The agent's route
-
-
 async def frame(conn: AsyncConnection, user: Principal, run_id: int) -> Frame:
-    """The frame of chat run ``run_id`` in the thread of a held check, the check locked (see the module)."""
     agent = await chat_agents.agent_run(conn, user, run_id)
     found = await chat_run(conn, run_id) if agent.kind == "chat" else None
     if found is None:
@@ -324,7 +293,6 @@ async def frame(conn: AsyncConnection, user: Principal, run_id: int) -> Frame:
 
 
 async def said(conn: AsyncConnection, frame: Frame, text: str) -> int:
-    """The ``Decision:`` line of the thread, in the agent's name."""
     chat = await agent_access(conn, frame.chat_id, frame.agent.profile, frame.owner.user_id)
     if chat is None:
         raise HTTPException(409, f"@{frame.agent.profile.handle} is not in chat {frame.chat_id} any more")

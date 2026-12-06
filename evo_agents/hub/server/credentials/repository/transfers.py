@@ -16,7 +16,6 @@ WIPED = {"sealed_key": None, "nonce": None, "key_id": None}
 
 
 async def wipe_expired(conn: AsyncConnection) -> int:
-    """Drop the private key of every request that expired unused; how many."""
     t = tables.secret_transfers
     wiped = update(t).where(t.c.expires_at <= func.now(), t.c.sealed_key.is_not(None)).values(**WIPED)
     return (await conn.execute(wiped)).rowcount
@@ -55,7 +54,6 @@ async def add(
 
 
 async def open_key(conn: AsyncConnection, token: str):
-    """(id, name, public_key, expires_at) of request ``token`` while it is open: unused, not expired, its key kept."""
     t = tables.secret_transfers
     found = select(t.c.id, t.c.name, t.c.public_key, t.c.expires_at).where(
         t.c.token == token, t.c.used_at.is_(None), t.c.expires_at > func.now(), t.c.sealed_key.is_not(None)
@@ -64,8 +62,6 @@ async def open_key(conn: AsyncConnection, token: str):
 
 
 async def claim(conn: AsyncConnection, token: str, owner_id: int):
-    """Request ``token`` of ``owner_id``, its row locked, with whether it expired and its project's name; None for
-    none."""
     t, p = tables.secret_transfers, tables.projects
     found = (
         select(
@@ -87,7 +83,6 @@ async def claim(conn: AsyncConnection, token: str, owner_id: int):
 
 
 async def use(conn: AsyncConnection, transfer_id: int) -> None:
-    """Mark request ``transfer_id`` used and drop its private key: it opens one value, once."""
     t = tables.secret_transfers
     await conn.execute(update(t).where(t.c.id == transfer_id).values(used_at=func.now(), **WIPED))
 
@@ -98,8 +93,6 @@ async def wrote(conn: AsyncConnection, transfer_id: int, secret_id: int) -> None
 
 
 async def sealed_secret(conn: AsyncConnection, owner_id: int, name: str):
-    """The live secret ``name`` of ``owner_id`` with its sealed value, kind and target; None for none, and for the key
-    of a provider account."""
     s = tables.secrets
     found = select(
         s.c.id,

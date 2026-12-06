@@ -48,7 +48,6 @@ col = sa.column
 
 
 def _whole(prefix: str):
-    """The five columns of one version, all set or all null, a set hash in hex and a set size positive."""
     first = col(f"{prefix}sha256").is_(None)
     return sa.and_(
         *(first == col(f"{prefix}{name}").is_(None) for name in VERSION_COLUMNS[1:]),

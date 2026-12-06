@@ -39,16 +39,11 @@ log = logging.getLogger(__name__)
 
 
 def settings_of(charter: dict) -> EvolveSettings:
-    """The charter's ``evolve`` block, its defaults for a charter written before it had one."""
     found = charter.get("evolve") if isinstance(charter.get("evolve"), dict) else {}
     return EvolveSettings.model_validate(found)
 
 
-# The tasks
-
-
 def _probe_paths(arms) -> list[str]:
-    """The files the arms of a probe place, which say which paths it measures."""
     found: list[str] = []
     for side in (arms or {}).values() if isinstance(arms, dict) else ():
         found += [path for path in side or {} if isinstance(path, str)]
@@ -56,8 +51,6 @@ def _probe_paths(arms) -> list[str]:
 
 
 async def pick_tasks(conn: AsyncConnection, project_id: int, repo: str | None, paths: list[str], settings) -> list:
-    """The light tasks of an evolution of ``paths`` in ``repo`` (None: every repo, an agent's configuration): the
-    select split of the project's replay tasks alone, read so, and its active probes (``evolve.light_tasks``)."""
     rows = await tasks.select_replays(conn, project_id)
     replays = [{**row._asdict(), "commits": list(row.commits or [])} for row in rows]
     rows = await tasks.active_probes(conn, project_id)
@@ -69,8 +62,6 @@ async def pick_tasks(conn: AsyncConnection, project_id: int, repo: str | None, p
 
 
 async def task_inputs(conn: AsyncConnection, project_id: int, picked: list[dict]) -> list[dict]:
-    """The tasks of an evolution as its trusted daemon gets them: each with its prompt, base commit, paths and verify,
-    read again now; a replay task that left the select split, or a probe no longer active, is left out."""
     ids = {kind: [task["id"] for task in picked if task.get("kind") == kind] for kind in evolve.TASK_KINDS}
     replays = await tasks.replays_of(conn, project_id, ids["replay"])
     probes = await tasks.probes_of(conn, project_id, ids["probe"])
@@ -101,16 +92,11 @@ def _task(task: dict, ref: str, base_sha, prompt: str, paths: list[str], verify:
 
 
 async def cached_arms(conn: AsyncConnection, row) -> dict:
-    """arm_key -> result of each baseline arm the project's cache holds for a task of evolution ``row``, on its
-    runtime and model: the worker reads the one its own baseline's key names, and runs the rest."""
     pairs = {(task.get("kind"), task.get("id")) for task in row.tasks or []}
     if not pairs:
         return {}
     rows = await candidates.cached_arms(conn, row, [task_id for _, task_id in pairs])
     return {item.key: item.result for item in rows if (item.task_kind, item.task_id) in pairs}
-
-
-# The run
 
 
 def _values(due, gate, row, runtime: str, model: str | None, budget: dict) -> dict:
@@ -146,8 +132,6 @@ def _budget(gate, row) -> dict:
 
 
 async def queue_run(conn: AsyncConnection, due, gate, row, *, asked_by: str | None = None) -> int | None:
-    """Queue the run of queued evolution ``row`` as the night shift's other runs; its id, or None with why kept as
-    the evolution's reason (no worker on duty fits it, or another evolve run of the project is active)."""
     runtime, model = row.runtime or curator.DEFAULT_RUNTIME, row.model
     problems = gate.duty.unfit(due.project, "evolve", [row.repo] if row.repo else [], runtime)
     if problems:
@@ -183,8 +167,6 @@ async def queue_run(conn: AsyncConnection, due, gate, row, *, asked_by: str | No
 
 
 async def queue_evolve(conn: AsyncConnection, due, gate) -> int | None:
-    """The night shift's turn: the run of the oldest evolution an owner started that still waits for one, when the
-    charter's ``evolve.enabled``; None when there is none or it waits."""
     if not settings_of(due.body).enabled:
         return None
     row = await evolutions.oldest_queued(conn, due.project_id)
@@ -194,8 +176,6 @@ async def queue_evolve(conn: AsyncConnection, due, gate) -> int | None:
 
 
 async def evolve_claim(conn: AsyncConnection, run_id: int) -> dict:
-    """What the claim of evolve run ``run_id`` adds for its worker: the evolution and a new key of the run
-    (``evolve_key``), whose SHA-256 alone the hub keeps; nothing when the run evolves nothing now."""
     row = await evolutions.running_of_run(conn, run_id)
     if row is None:
         return {}
@@ -205,7 +185,6 @@ async def evolve_claim(conn: AsyncConnection, run_id: int) -> dict:
 
 
 async def run_prompt(conn: AsyncConnection, view) -> str:
-    """The prompt of evolve run ``view``: its worker builds the prompt of each task and of the proposer itself."""
     row = await evolutions.target_of_run(conn, view.id)
     if row is None:
         return "This evolve run evolves nothing: end it."
@@ -213,7 +192,6 @@ async def run_prompt(conn: AsyncConnection, view) -> str:
 
 
 async def evolve_ended(conn: AsyncConnection, found: RunStep, new: str, *, reason: str) -> None:
-    """What the end of evolve run ``found`` does: an evolution it left open fails, with why."""
     if new not in runs.TERMINAL_STATES:
         return
     row = await evolutions.state_of_run(conn, found.run_id)

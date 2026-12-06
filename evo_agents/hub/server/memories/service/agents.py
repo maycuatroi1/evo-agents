@@ -38,17 +38,12 @@ def _chat(scope: RunScope | None) -> bool:
 
 
 def readable(profile_id: int | None, kind: str, user: Principal) -> bool:
-    """The part of the read rule that namespaces and chats add: a run's agent reads no other namespace than its own
-    (none for a default profile) and, in a chat run, no memory of type user."""
     scope = user.scope
     if scope is None:
         return True
     if profile_id is not None and profile_id != scope.namespace:
         return False
     return not (_chat(scope) and kind == "user")
-
-
-# What a listing or a search reaches: the namespaces, then the conditions on memories (``repository.reach``).
 
 
 def _no_agent(handle: str) -> NotFound:
@@ -58,9 +53,6 @@ def _no_agent(handle: str) -> NotFound:
 async def reach(
     conn: AsyncConnection, user: Principal, agent: str | None, project: str | None
 ) -> tuple[str, int | None, str | None]:
-    """The namespaces a listing or a search of ``user`` reaches, the profile id they name, and the project to narrow
-    to (the agent's, when one is named). 404 when ``agent`` is no agent of a project the caller could read, a default
-    profile, or another profile than a run's own."""
     scope = user.scope
     if agent is None:
         return (BOTH if scope is not None and scope.namespace else NONE), scope and scope.namespace, project
@@ -70,9 +62,6 @@ async def reach(
     if scope is not None and found[0] != scope.namespace:
         raise _no_agent(agent)
     return (OWN if scope is None else LIVE), found[0], found[1]
-
-
-# Writes
 
 
 def _refused(message: str) -> Forbidden:
@@ -87,9 +76,6 @@ def promotion(scope: RunScope, project: str) -> str:
 
 
 async def namespace(conn: AsyncConnection, user: Principal, project_id: int, project: str, agent: str | None):
-    """The namespace a write of ``user`` naming ``agent`` (a handle, or None) goes into: the profile id, or None for
-    the shared memories and one's own. A run's agent under a profile that is not its project's default writes into its
-    own alone, one under the default into none; a member names the agent. 403 or 422 when that cannot be."""
     scope = user.scope
     if scope is not None and scope.agent is not None:
         if agent not in (None, scope.agent):
@@ -110,8 +96,6 @@ async def namespace(conn: AsyncConnection, user: Principal, project_id: int, pro
 async def check_write(
     conn: AsyncConnection, user: Principal, kind: str, memory_id: int | None, profile_id: int | None, project: str
 ) -> None:
-    """The fences of a run on a write of memory ``memory_id`` (None for a new one) of type ``kind`` in namespace
-    ``profile_id``: 403 with what the agent reads when it may not. Nothing for a principal of no run."""
     scope = user.scope
     if scope is None:
         return
@@ -138,7 +122,6 @@ async def check_write(
 
 
 def provenance(user: Principal) -> dict:
-    """The provenance columns of a revision ``user`` writes, as the parameters of the revision row (``prov_*``)."""
     scope = user.scope
     if scope is None:
         return dict.fromkeys(repository.PARAMETERS)
@@ -156,8 +139,6 @@ def provenance(user: Principal) -> dict:
 
 
 def provenance_of(values) -> Provenance | None:
-    """The provenance of a revision row of ``repository.provenance_columns``; None when neither a run nor a promotion
-    wrote it."""
     v = values._mapping
     if v["prov_run"] is None and v["prov_proposal"] is None:
         return None

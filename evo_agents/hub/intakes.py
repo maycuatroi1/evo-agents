@@ -41,17 +41,14 @@ SOURCE_KINDS = problems.SOURCE_KINDS
 
 
 def code(number: int) -> str:
-    """The code of intake ``number``: I-<number>."""
     return f"I-{number}"
 
 
 def number_of(ref: str) -> int | None:
-    """The number ``ref`` names when it is a code (I-<number>); None otherwise."""
     found = CODE.fullmatch(ref)
     return int(found[1]) if found else None
 
 
 def source_text(source: Mapping) -> str:
-    """How a source reads: ``messenger (internal) Group of the shop``."""
     name = f" {source['name']}" if source.get("name") else ""
     return f"{source['kind']} ({source['label']}){name}"

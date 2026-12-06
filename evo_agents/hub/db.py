@@ -82,11 +82,6 @@ _WRAPPERS = frozenset({"__aenter__", "__aexit__"})  # a context manager that beg
 
 
 def _call_site() -> str:
-    """Where the code that takes a connection now is, as ``path:line in function``: the first frame up the stack of the
-    hub's code (``evo_agents``) but this module and a context manager's ``__aenter__`` (``UnitOfWork``), or else of
-    no library (the standard library, SQLAlchemy, psycopg). SQLAlchemy's async engine awaits ``getconn`` on the
-    caller's own stack (``greenlet_spawn``), so the frame is the code that began the transaction. "-" when every frame
-    is a library's."""
     frame = sys._getframe(1)
     while frame is not None:
         path = frame.f_code.co_filename
@@ -100,8 +95,6 @@ def _call_site() -> str:
 
 
 def _holder() -> str:
-    """Who takes a connection now: ``holder``, and the name of the running task unless asyncio named it Task-<n>. A
-    task inherits the ``holder`` of the request that started it, so a background load names the path it came from."""
     try:
         task = asyncio.current_task()
     except RuntimeError:
@@ -111,10 +104,6 @@ def _holder() -> str:
 
 
 class PooledConnection(psycopg.AsyncConnection):
-    """A connection of the hub's pools. Closed by the engine, it goes back to its pool even when it broke while out:
-    ``psycopg.AsyncConnection.close()`` returns at once on a closed connection, before ``close_returns`` gives it
-    back, so the pool counted it as out for good. Given back, the pool sees it broken and connects a new one."""
-
     async def close(self) -> None:
         pool = getattr(self, "_pool", None)
         if self.closed and pool is not None and getattr(pool, "close_returns", False):
@@ -124,11 +113,6 @@ class PooledConnection(psycopg.AsyncConnection):
 
 
 class TimedPool(AsyncConnectionPool):
-    """An ``AsyncConnectionPool`` that knows, for each connection out, who took it and when: it logs a connection
-    held ``HOLD_LOG_SECONDS`` or longer as it comes back, and on a ``PoolTimeout`` the connections out then, the
-    longest held first. ``connection()`` and a connection closed with ``close_returns`` go through ``getconn`` and
-    ``putconn`` too."""
-
     def __init__(self, *args, **kwargs):
         self._out: dict[int, tuple[float, str]] = {}  # id of a connection out: (when it was taken, who took it)
         self._sites: dict[int, str] = {}  # id of a connection out: the call site that took it (``_call_site``)
@@ -155,22 +139,16 @@ class TimedPool(AsyncConnectionPool):
         await super().putconn(conn)
 
     def serving(self, within: float, but: str = "") -> bool:
-        """Whether a connection taken ``within`` seconds ago or later is out, a request in the middle of its
-        transaction, not counting the ones of a holder that names ``but``: what a build's thread running beside the
-        loop (``evo_agents.hub.kg.serve.snapshots``) lets go ahead of itself."""
         since = monotonic() - within
         return any(taken >= since and not (but and but in who) for taken, who in list(self._out.values()))
 
     def holders(self) -> list[dict]:
-        """The connections out now, the longest held first: each one's holder and how long it has held it."""
         now = monotonic()
         out = sorted(self._out.values())[:HOLDERS_LOGGED]
         return [{"holder": who, "held_ms": _ms(now - taken)} for taken, who in out]
 
 
 async def check_connection(conn) -> None:
-    """The pool's check of a connection before it hands it out, bounded by ``CHECK_TIMEOUT``: a connection to a
-    server that is gone raises instead of hanging, and the pool drops it and connects again."""
     await asyncio.wait_for(AsyncConnectionPool.check_connection(conn), CHECK_TIMEOUT)
 
 
@@ -179,8 +157,6 @@ def _ms(seconds: float) -> float:
 
 
 def create_pool(config: HubConfig, *, heartbeat: bool = False) -> AsyncConnectionPool:
-    """The process's pool, or with ``heartbeat`` the api's pool of the heartbeats and claims (``HEARTBEAT_PATHS``),
-    of ``config.heartbeat_pool_size`` connections: its size is all that differs."""
     size = (1, config.heartbeat_pool_size) if heartbeat else (config.pool_min_size, config.pool_max_size)
     pool = TimedPool(
         config.dsn,
@@ -209,8 +185,6 @@ HEARTBEAT_PATHS = frozenset({route("worker/heartbeat"), route("worker/claim")})
 
 
 def engine_for(state, path: str) -> AsyncEngine:
-    """The engine a request to ``path`` takes its connections from: the heartbeat pool's for HEARTBEAT_PATHS, when
-    the app opened one, else the main pool's."""
     if path in HEARTBEAT_PATHS:
         engine = getattr(state, "heartbeat_engine", None)
         if engine is not None:
@@ -219,7 +193,6 @@ def engine_for(state, path: str) -> AsyncEngine:
 
 
 async def open_pool(config: HubConfig, *, heartbeat: bool = False) -> AsyncConnectionPool:
-    """An open pool holding its minimum of connections; raises PoolTimeout when Postgres does not answer."""
     pool = create_pool(config, heartbeat=heartbeat)
     try:
         await pool.open(wait=True, timeout=config.pool_timeout)
@@ -230,46 +203,27 @@ async def open_pool(config: HubConfig, *, heartbeat: bool = False) -> AsyncConne
 
 
 def make_engine(pool: AsyncConnectionPool) -> AsyncEngine:
-    """A SQLAlchemy engine whose connections are ``pool``'s, made with ``close_returns=True`` (``create_pool``).
-    Nothing connects until the first ``begin()``; dispose of it before closing the pool.
-
-    The psycopg dialect's connect hook adds a notice handler, which logs what the server sends as NOTICE, to the
-    connection it is given. To ``NullPool`` each checkout is a new connection, so the hook runs on every checkout of
-    the same pooled connection, and its handlers would pile up: unbounded memory, and each notice logged once per
-    handler. The engine takes the handler off as it closes the connection, which gives it back to the pool, so a
-    pooled connection holds it only while the engine does."""
     engine = create_async_engine("postgresql+psycopg://", poolclass=NullPool, async_creator=pool.getconn)
     event.listen(engine.sync_engine.pool, "close", _undo_connect_hook)  # kept by dispose(), which recreates the pool
     return engine
 
 
 def _undo_connect_hook(dbapi_connection, connection_record) -> None:
-    """Undo, on a connection the engine is about to close, what the dialect's connect hook did to it. Runs on every
-    close, an invalidated connection's included. An error here would keep the connection from going back to the
-    pool, so a handler already gone is no error."""
     with suppress(ValueError):
         dbapi_connection.driver_connection.remove_notice_handler(_log_notices)
 
 
 def one_of(target: ColumnElement, values=None, *, name: str | None = None) -> ColumnElement[bool]:
-    """``target = ANY(array)``: true when ``target`` is one of ``values``, or of the list bound as ``name`` when
-    the statement is built once and run with that list. An IN list is expanded into one parameter per value at
-    each execution, which costs more than the query's round trip on the hot paths; an array is one parameter."""
     array = ARRAY(target.type)
     bound = bindparam(name, type_=array) if name is not None else literal(list(values), array)
     return target == any_(bound)
 
 
 async def driver(conn: AsyncConnection) -> psycopg.AsyncConnection:
-    """The psycopg connection under ``conn``, in the same transaction: what ``conn`` wrote, it sees, and what it
-    writes commits or rolls back with ``conn``. Never commit, roll back or close it directly."""
     return (await conn.get_raw_connection()).driver_connection
 
 
 async def schema_revision(engine: AsyncEngine, timeout: float) -> str | None:
-    """The Alembic revision recorded in the database. ``timeout`` bounds the wait for a connection and the
-    query together, so a health check cannot hang on a database that stopped answering; the statement gets
-    ``timeout`` too, in its transaction only."""
     version = table("alembic_version", column("version_num")).c.version_num  # Alembic's table, not in tables.py
 
     async def query() -> str | None:

@@ -24,9 +24,6 @@ IdentityId = Annotated[int, Path(ge=1, le=MAX_ID, description="one of the run's 
 
 
 class ProfileRoute(APIRoute):
-    """Reads at most MAX_ARCHIVE_BYTES of a request before FastAPI parses it: a larger one gets 413, whether it says
-    its length or not, and is never held in memory whole."""
-
     def get_route_handler(self):
         handler = super().get_route_handler()
 
@@ -87,8 +84,6 @@ class BrowserIdentityState(BaseModel):
 
 @dataclass(frozen=True)
 class Found:
-    """A browser identity of a run that the run's worker may open (``service.leases.usable_identity``)."""
-
     run_id: int
     project_id: int
     project: str
@@ -99,6 +94,4 @@ class Found:
 
     @property
     def moves(self) -> bool:
-        """A login session on another worker than the identity's: it starts on an empty profile and, saved, takes the
-        identity to its worker."""
         return self.login and self.identity.worker_id != self.worker_id

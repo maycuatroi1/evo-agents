@@ -36,9 +36,6 @@ router = APIRouter(
 )
 
 
-# Reading
-
-
 @router.get("", response_model=list[ProviderAccount])
 async def list_provider_accounts(request: Request, user: CurrentUser, response: Response) -> list[ProviderAccount]:
     """The caller's provider accounts, by name, without their keys; a hub admin's own too."""
@@ -53,9 +50,6 @@ async def get_provider_account(request: Request, name: AccountName, user: Curren
     found = await service.read(request, user, name)
     response.headers.update(NO_STORE)
     return found
-
-
-# Writing
 
 
 @router.put("/{name}", response_model=ProviderAccountWritten, responses=REFUSALS)
@@ -93,9 +87,6 @@ async def delete_provider_account(request: Request, name: AccountName, user: Cur
     log.info("provider account deleted", extra={"login": user.login, "provider": provider})
     gateway_sync.poke(request.app)  # the gateway follows the write
     return Response(status_code=204)
-
-
-# Test connection and Fetch models
 
 
 @router.post("/probe", response_model=ProviderProbe, responses=REFUSALS)

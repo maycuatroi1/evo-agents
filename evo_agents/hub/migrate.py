@@ -53,13 +53,11 @@ APPLICATION_NAME = "evo-agents-hub-migrate"
 
 
 class MigrationError(RuntimeError):
-    """The database cannot be brought to this package's schema; nothing was changed."""
+    pass
 
 
 @dataclass(frozen=True)
 class PluginMigration:
-    """What migrating did to the chain of one core plugin; ``error`` says why it was left as it was."""
-
     plugin_id: str
     before: tuple[str, ...]
     after: tuple[str, ...]
@@ -76,7 +74,6 @@ class MigrationResult:
 
 
 def script_location() -> Path:
-    """The migration scripts inside the installed package."""
     return Path(str(resources.files("evo_agents.hub") / "migrations"))
 
 
@@ -94,7 +91,6 @@ def head_revision() -> str:
 
 
 def revisions() -> tuple[str, ...]:
-    """Every revision of the hub migrations, oldest first; the last one is ``head_revision()``."""
     script = ScriptDirectory.from_config(alembic_config())
     return tuple(reversed([revision.revision for revision in script.walk_revisions(head=head_revision())]))
 
@@ -112,7 +108,6 @@ ALEMBIC_VERSION = table("alembic_version", column("version_num"))
 
 
 def plugin_script_location() -> Path:
-    """The environment every core plugin's chain runs in."""
     return Path(str(resources.files("evo_agents.hub") / "plugin_migrations"))
 
 
@@ -127,8 +122,6 @@ def plugin_alembic_config(chain: PluginChain, metadata) -> Config:
 
 
 def plugin_script(chain: PluginChain, config: Config) -> tuple[ScriptDirectory, str]:
-    """The revisions of a plugin's chain and its head; PluginSchemaError unless they form one chain of revisions
-    named with the plugin's prefix."""
     script = ScriptDirectory.from_config(config)
     try:
         heads = script.get_heads()
@@ -146,10 +139,6 @@ def plugin_script(chain: PluginChain, config: Config) -> tuple[ScriptDirectory, 
 
 
 def limit_revision(conn: Connection) -> None:
-    """Set REVISION_TIMEOUTS on ``conn`` for its session, so they hold across the transactions of a chain run one
-    revision at a time and a revision that changed them hands the next one the same limits. The Alembic environments
-    call it before the first revision and after each (``on_version_apply``); the connection is the migration's own and
-    closes after it. Outside a transaction, it commits the settings at once."""
     outside = not conn.in_transaction()
     for name, seconds in REVISION_TIMEOUTS.items():
         conn.execute(select(func.set_config(name, f"{int(seconds * 1000)}ms", False)))
@@ -162,10 +151,6 @@ def _key():
 
 
 def _lock(conn: Connection, timeout: float) -> None:
-    """Take the migration lock for the session, trying again every LOCK_POLL seconds for up to ``timeout``. Between
-    two tries no transaction stays open: a CREATE INDEX CONCURRENTLY of the process migrating (0298) waits for every
-    transaction older than it in the database, a wait on ``pg_advisory_lock`` too, which waits for that process: a
-    deadlock."""
     if _try_lock(conn):
         return
     log.info("waiting for the migration lock held by another hub process", extra={"timeout_s": timeout})
@@ -184,7 +169,6 @@ def _try_lock(conn: Connection) -> bool:
 
 
 def _recorded(conn: Connection, name: str = "alembic_version") -> tuple[str, ...]:
-    """The revisions in version table ``name`` (the hub's, alembic_version), empty before the first migration."""
     if conn.execute(select(func.to_regclass(name))).scalar() is None:
         return ()
     version = (
@@ -194,8 +178,6 @@ def _recorded(conn: Connection, name: str = "alembic_version") -> tuple[str, ...
 
 
 def _plugin_chain(conn: Connection, chain: PluginChain) -> PluginMigration:
-    """Bring the chain of one core plugin to its head, in a transaction of its own; PluginSchemaError, and nothing
-    changed, when it cannot."""
     metadata = plugin_schema.load_metadata(chain)
     config = plugin_alembic_config(chain, metadata)
     script, head = plugin_script(chain, config)
@@ -247,10 +229,6 @@ def _unlock(conn: Connection) -> None:
 
 @contextmanager
 def _chain_transaction(conn: Connection) -> Iterator[None]:
-    """The transaction of the hub's chain: committed when it ends, rolled back on an error. A revision whose
-    statements Postgres runs outside a transaction (CREATE INDEX CONCURRENTLY, in Alembic's autocommit block, as 0298
-    does) commits what came before it and leaves a new transaction open for the rest, which this commits or rolls back
-    in turn; ``with conn.begin()`` refuses a transaction committed inside it."""
     conn.begin()
     try:
         yield
@@ -261,9 +239,6 @@ def _chain_transaction(conn: Connection) -> Iterator[None]:
 
 
 def migrate(dsn: str, *, lock_timeout: float = LOCK_TIMEOUT, plugins=None, only: str | None = None) -> MigrationResult:
-    """Bring the database at ``dsn`` to head, then the chain of each installed core plugin (``plugins``: the core
-    plugins to read the chains of, those installed when None). With ``only``, the chain of that plugin alone, on a
-    hub already at head, and a failure of it is a MigrationError. Safe to run from several processes at once."""
     chains = plugin_schema.chains(plugins)
     if only is not None:
         chains = [chain for chain in chains if chain.plugin_id == only]
@@ -311,8 +286,6 @@ def migrate(dsn: str, *, lock_timeout: float = LOCK_TIMEOUT, plugins=None, only:
 
 @dataclass(frozen=True)
 class ChainStatus:
-    """Where one chain stands: the hub's (``chain`` "hub") or a core plugin's."""
-
     chain: str
     version_table: str
     recorded: tuple[str, ...]
@@ -321,7 +294,6 @@ class ChainStatus:
 
 
 def status(dsn: str, plugins=None) -> list[ChainStatus]:
-    """The revision each chain is at and its head, the hub's first, read without the lock."""
     engine = _engine(dsn)
     found = []
     try:

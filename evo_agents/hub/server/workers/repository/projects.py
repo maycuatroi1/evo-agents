@@ -18,7 +18,6 @@ WRITER_ROLES = [role for role in ROLES if holds(role, "writer")]
 
 
 async def served(conn: AsyncConnection, worker_id: int) -> dict[str, int]:
-    """The projects the worker serves, name -> id, by name."""
     wp, projects = tables.worker_projects, tables.projects
     names = (
         select(projects.c.name, projects.c.id)
@@ -30,8 +29,6 @@ async def served(conn: AsyncConnection, worker_id: int) -> dict[str, int]:
 
 
 async def active_runs(conn: AsyncConnection, worker_id: int, project_ids: list[int]) -> list[tuple[int, int]]:
-    """(project id, run id) of each run of ``project_ids`` in an active state held by or pinned to the worker, by
-    id."""
     r = tables.runs
     active = (
         select(r.c.project_id, r.c.id)
@@ -46,7 +43,6 @@ async def active_runs(conn: AsyncConnection, worker_id: int, project_ids: list[i
 
 
 async def night_shifts(conn: AsyncConnection, worker_id: int, project_ids: list[int]) -> list[int]:
-    """The projects of ``project_ids`` whose night shift the worker keeps."""
     s = tables.schedules
     duty = select(s.c.project_id).where(s.c.project_id.in_(project_ids), s.c.kind == NIGHT_SHIFT, kept_by(s, worker_id))
     return list((await conn.execute(duty)).scalars())
@@ -63,7 +59,6 @@ async def add(conn: AsyncConnection, worker_id: int, project_ids: list[int]) -> 
 
 
 async def writer_count(conn: AsyncConnection, owner_id: int, project_ids) -> int:
-    """On how many of ``project_ids`` ``owner_id`` holds the writer role now."""
     grants = tables.grants
     owner_writes = (
         select(func.count())

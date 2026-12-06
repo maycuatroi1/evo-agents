@@ -22,8 +22,6 @@ INBOX_HEAD_CHARS = 200  # what is read of a message of the inbox: its first line
 
 
 def _on_their_way(chat_id: int):
-    """The chat runs of chat ``chat_id`` on their way, oldest first: their project, agent, worker (the one that holds
-    it, else the one it is pinned to) and the thread of the message that started each."""
     r, p, ap, cm = tables.runs, tables.projects, tables.agent_profiles, tables.chat_messages
     held, pinned = tables.workers.alias("held"), tables.workers.alias("pinned")
     return (
@@ -55,13 +53,10 @@ def _on_their_way(chat_id: int):
 
 
 async def on_their_way(conn: AsyncConnection, chat_id: int) -> list:
-    """The rows of ``_on_their_way``."""
     return list((await conn.execute(_on_their_way(chat_id))).all())
 
 
 async def notes(conn: AsyncConnection, ids: list[int]) -> dict[int, tuple[list[dict], datetime | None]]:
-    """(the notes of its worker since its last move that name a step, oldest first, when that move was; None when its
-    last RECENT_EVENTS events hold no move) of each run of ``ids``, which ``progress_step`` reads its step from."""
     e, r = tables.run_events, tables.runs
     recent = (
         select(
@@ -90,8 +85,6 @@ INPUT_CHARS = 300  # of each value of a tool call's input the activity is read f
 
 
 async def latest_calls(conn: AsyncConnection, ids: list[int]) -> dict[int, dict | None]:
-    """What the agent of each run of ``ids`` that made a tool call among its last RECENT_EVENTS events does in the
-    latest (``chat_runs.activity``), by run id."""
     e, r = tables.run_events, tables.runs
     raw = e.c.body["rawInput"]
     inputs = [func.left(raw[key].astext, INPUT_CHARS).label(key) for key in chat_runs.ACTIVITY_KEYS]
@@ -115,8 +108,6 @@ async def latest_calls(conn: AsyncConnection, ids: list[int]) -> dict[int, dict 
 
 
 async def inbox(conn: AsyncConnection, ids: list[int]) -> dict[int, list[tuple[int, datetime | None]]]:
-    """The chat messages that wait, or waited, in the inbox of each run of ``ids``: (message id, when the worker
-    handed it to the agent or None), oldest first."""
     i = tables.run_inbox
     query = (
         select(i.c.run_id, func.left(i.c.body, INBOX_HEAD_CHARS).label("head"), i.c.delivered_at)
@@ -132,8 +123,6 @@ async def inbox(conn: AsyncConnection, ids: list[int]) -> dict[int, list[tuple[i
 
 
 async def answered(conn: AsyncConnection, chat_id: int, sessions: list) -> dict[str, tuple[int, datetime]]:
-    """The latest message a run of each session of ``sessions`` (its runs on their way) wrote in its thread: (its id,
-    when), by the session's branch."""
     cm, by = tables.chat_messages, tables.runs.alias("by")
     branches = sorted({run.branch for run in sessions if run.branch})
     if not branches:

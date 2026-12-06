@@ -55,9 +55,6 @@ log = logging.getLogger(__name__)
 
 
 def checked(decision_id: int, request: dict | None, body: AnswerIn) -> Asked:
-    """The option and value of ``body``, an answer to decision ``decision_id``, whose credential request is
-    ``request`` (None for any other decision); 422 for a value where none goes and for an option that gives one
-    without it. No message holds the value."""
     value = None if body.secret is None else body.secret.get_secret_value()
     option = body.option
     env_var = None if request is None else request.get("env_var")
@@ -90,8 +87,6 @@ def checked(decision_id: int, request: dict | None, body: AnswerIn) -> Asked:
 
 
 def acts(request: dict | None, asked: Asked) -> bool:
-    """Whether the answer gives the run something: a value, the owner's secret the hub found (FOUND), or the owner's
-    account on the hub."""
     return request is not None and (
         asked.value is not None
         or credential_requests.grants_account(asked.option)
@@ -100,7 +95,6 @@ def acts(request: dict | None, asked: Asked) -> bool:
 
 
 def with_sentence(words: str | None, sentence: str) -> str:
-    """The decision's answer text: the owner's words, then the hub's sentence; 422 past MAX_ANSWER_BYTES."""
     text = sentence if words is None else f"{words.strip()}\n\n{sentence}"
     if len(text.encode()) > runs.MAX_ANSWER_BYTES:
         room = runs.MAX_ANSWER_BYTES - len(sentence.encode()) - 2
@@ -111,7 +105,6 @@ def with_sentence(words: str | None, sentence: str) -> str:
 
 
 async def _owner(conn: AsyncConnection, user: Principal, run_id: int, decision_id: int) -> None:
-    """403 unless ``user`` dispatched run ``run_id``: a credential is the owner's to give, and so is their account."""
     owner_id, login = await repository.run_owner(conn, run_id)
     if owner_id != user.user_id:
         raise HTTPException(
@@ -122,7 +115,6 @@ async def _owner(conn: AsyncConnection, user: Principal, run_id: int, decision_i
 
 
 async def _own_worker(conn: AsyncConnection, user: Principal, run_id: int) -> int | None:
-    """The worker run ``run_id`` is on (or was parked on), when it is one of ``user``'s that is not revoked."""
     return await repository.own_worker(conn, user.user_id, run_id)
 
 
@@ -136,8 +128,6 @@ async def keep_value(
     request: dict,
     value: str,
 ) -> Kept:
-    """Keep ``value`` as ``user``'s secret of kind env for the request's variable, bound to the run's project (see the
-    module's docstring for which one); one audit row secret.put."""
     env_var = request["env_var"]
     proposed = request.get("secret_name") or credential_requests.default_secret_name(env_var)
     # One write of a member's secrets at a time, as PUT /v1/secrets takes them.
@@ -160,8 +150,6 @@ async def keep_value(
 
 
 async def _named(conn: AsyncConnection, user: Principal, name: str, env_var: str, decision_id: int):
-    """``user``'s live secret ``name`` (its kind, variable and environment), None for none; 409 when it is for
-    something else than ``env_var``, or when there is none and they keep MAX_SECRETS_PER_OWNER already."""
     held = await repository.named_secret(conn, user.user_id, name)
     if held is not None and (held.kind != KIND or held.env_var != env_var):
         raise HTTPException(
@@ -184,8 +172,6 @@ async def _write_value(
     value: str,
     decision_id: int,
 ) -> tuple[int, bool]:
-    """Seal ``value`` into ``user``'s secret ``name`` of kind env for ``env_var``, made or replaced whole; (its id,
-    whether it was made). One audit row secret.put, which names the decision."""
     sealed = sealer.seal(value, secret_aad(user.user_id, name, KIND))
     secret_id, created = await upsert(
         conn,
@@ -222,9 +208,6 @@ async def give(
     *,
     behalf: OnBehalf | None = None,
 ) -> str:
-    """Do what ``asked`` chose of credential request ``request`` of decision ``decision_id``, in the caller's
-    transaction, for the owner of run ``run_id``, or for an admin of the project acting on another member's run
-    (``behalf``: ``give_for_run``); the sentence the decision's answer carries, without the value."""
     if behalf is not None:
         return await give_for_run(conn, user, sealer, access, decision_id, run_id, request, asked, behalf)
     await _owner(conn, user, run_id, decision_id)
@@ -261,9 +244,6 @@ async def give(
     return " ".join(said)
 
 
-# An admin's answer to another member's run
-
-
 async def give_for_run(
     conn: AsyncConnection,
     user: Principal,
@@ -275,11 +255,6 @@ async def give_for_run(
     asked: Asked,
     behalf: OnBehalf,
 ) -> str:
-    """The answer of ``user``, an admin of the project, to credential request ``request`` of run ``run_id``, which
-    another member dispatched (``behalf``): the value alone, kept as the admin's own new secret of the name the request
-    proposes and lent to that run alone under a share to its principal (``share_leases.for_run``), never written as the
-    dispatcher's; 403 for the options that lend the dispatcher's own secret or account, which are theirs to give, and
-    409 when the admin keeps a secret of that name already (``_refuse_held``)."""
     env_var = request.get("env_var")
     if credential_requests.grants_account(asked.option) or credential_requests.binds_found(asked.option):
         raise HTTPException(
@@ -313,9 +288,6 @@ async def give_for_run(
 async def _refuse_held(
     conn: AsyncConnection, user: Principal, access, name: str, decision_id: int, run_id: int
 ) -> None:
-    """409, with nothing written, when ``user`` keeps a live secret ``name`` already, whatever it is for: an admin's
-    answer to another member's run never replaces a secret of theirs, whose value the runs that lease it use and which
-    would be lost."""
     if not await repository.holds_secret(conn, user.user_id, name):
         return
     project = access.name
@@ -330,8 +302,6 @@ async def _refuse_held(
 
 
 async def _lend_for_run(conn: AsyncConnection, user: Principal, access, run_id: int, secret_id: int) -> int:
-    """The share of ``user``'s secret ``secret_id`` for run ``run_id`` alone, to the run's principal for its project:
-    the live one there is, else a new one with no limits, audited share.create; its id."""
     grantee_id, grantee = await repository.run_principal(conn, run_id)
     found = await repository.live_run_share(conn, secret_id, run_id)
     if found is not None:

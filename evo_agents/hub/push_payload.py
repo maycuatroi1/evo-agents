@@ -35,7 +35,6 @@ ELLIPSIS = "..."
 
 
 def kind_words(kind: str, notice_kind: str | None) -> str:
-    """The kind of thing a notification is, in a few words: "Decision needed", "Run failed"..."""
     if kind in KIND_WORDS:
         return KIND_WORDS[kind]
     return telegram.NOTICE_WORDS.get(notice_kind or "", NOTICE)
@@ -46,7 +45,6 @@ def tag(notification_id: int) -> str:
 
 
 def _clip(text: str, limit: int) -> str:
-    """``text`` as at most ``limit`` bytes of UTF-8, ending with "..." when it was longer."""
     if len(text.encode()) <= limit:
         return text
     room = max(0, limit - len(ELLIPSIS))
@@ -54,7 +52,6 @@ def _clip(text: str, limit: int) -> str:
 
 
 def size(payload: dict) -> int:
-    """The bytes of ``payload`` as the senders write it: compact JSON in UTF-8."""
     return len(encoded(payload))
 
 
@@ -63,7 +60,6 @@ def encoded(payload: dict) -> bytes:
 
 
 def fit(payload: dict, limit: int = MAX_PAYLOAD_BYTES) -> dict:
-    """``payload`` within ``limit`` bytes: its body cut first, then its title."""
     fitted = dict(payload)
     for key in ("body", "title"):
         over = size(fitted) - limit
@@ -91,9 +87,6 @@ def _details(notification, words: str, decision) -> str:
 
 
 def payload(notification, public_url: str | None) -> dict:
-    """The push of ``notification`` (an ``Outgoing`` whose ``extra`` a sender's prepare filled: ``restricted``,
-    ``hide_details`` and ``decision``), linking to the hub at ``public_url``. It fails closed: a notification whose
-    extra does not say it is unrestricted carries nothing of what it is about."""
     extra = notification.extra or {}
     words = kind_words(notification.kind, notification.notice_kind)
     project = notification.project
@@ -113,7 +106,6 @@ def payload(notification, public_url: str | None) -> dict:
 
 
 def trial_payload(public_url: str | None) -> dict:
-    """The push ``POST /v1/me/push/devices/{id}/test`` sends: it says push works, and opens the settings."""
     shown = {
         "title": TEST_TITLE,
         "body": TEST_BODY,

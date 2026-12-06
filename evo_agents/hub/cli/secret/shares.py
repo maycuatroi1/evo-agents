@@ -53,7 +53,6 @@ SHARE_KEYS = (
 
 
 def share_expires_at(day: str) -> str | None:
-    """``YYYY-MM-DD`` as the moment the share ends, 00:00 UTC of that day in ISO 8601; None when it is no day."""
     try:
         moment = datetime.strptime(day, "%Y-%m-%d") if DAY.fullmatch(day) else None
     except ValueError:
@@ -62,7 +61,6 @@ def share_expires_at(day: str) -> str | None:
 
 
 def share_body(args) -> dict:
-    """The body of POST /v1/secrets/{name}/shares from ``args``; UsageError saying what is wrong instead."""
     body: dict = {"projects": list(dict.fromkeys(args.project)), "terms_ack": bool(args.ack_terms)}
     if args.login is not None:
         body.update(grantee_kind="user", login=args.login)
@@ -99,8 +97,6 @@ def _grantee_text(share: dict) -> str:
 
 
 class NotShared(Exception):
-    """The hub refused to share a personal Claude subscription token without ``--ack-terms``."""
-
     def __init__(self, name: str):
         super().__init__(name)
         self.name = name
@@ -129,8 +125,6 @@ SHARE_OUTPUT = returns_object(*SHARE_KEYS, schema="CredentialShare")
 
 
 class Share(HubCommand):
-    """``share`` under ``hub secret`` or ``hub account``, the noun it is made for."""
-
     name = "share"
     output = SHARE_OUTPUT
 
@@ -182,8 +176,6 @@ class Share(HubCommand):
 
 
 class Unshare(HubCommand):
-    """``unshare`` under ``hub secret`` or ``hub account``."""
-
     name = "unshare"
     arguments = (Arg("--share", required=True, type=int, metavar="ID", help="the id of the share"),)
     output = SHARE_OUTPUT

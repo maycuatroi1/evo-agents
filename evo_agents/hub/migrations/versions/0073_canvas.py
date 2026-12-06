@@ -75,8 +75,6 @@ def _object(name: str):
 
 
 def _provenance() -> list:
-    """The columns of who wrote a rev or evidence: a person, an agent or the hub; the member it was for, the run with
-    its runtime and model, and the chat message that asked for it."""
     return [
         sa.Column("actor", sa.Text(), nullable=False),
         sa.Column("user_id", sa.BigInteger(), nullable=True),

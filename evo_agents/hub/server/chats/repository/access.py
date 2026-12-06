@@ -17,7 +17,6 @@ from evo_agents.hub.tables import core as tables
 
 
 def _channels():
-    """The clearances of a project's sinks of kind channel, as one JSONB object by id; {} without one."""
     p, cs = tables.projects, tables.project_sinks.alias("channel_sinks")
     found = func.jsonb_object_agg(cs.c.sink_id, cs.c.clearance, type_=JSONB)
     query = select(func.coalesce(found, literal({}, JSONB), type_=JSONB))
@@ -51,7 +50,6 @@ def _project(row) -> LabelProject:
 
 
 async def projects_named(conn: AsyncConnection, names: Iterable[str]) -> dict[str, LabelProject]:
-    """The projects named ``names``, by name; a name with no project is left out."""
     wanted = sorted(set(names))
     if not wanted:
         return {}
@@ -68,14 +66,11 @@ async def projects_by_id(conn: AsyncConnection, ids: Iterable[int]) -> list[Labe
 
 
 async def label_override(conn: AsyncConnection, chat_id: int) -> dict | None:
-    """The level set for chat ``chat_id`` and the projects it lowers (chats.label_override); None when unset."""
     c = tables.chats
     return (await conn.execute(select(c.c.label_override).where(c.c.id == chat_id))).scalar_one_or_none()
 
 
 async def label_shares(conn: AsyncConnection, chat_ids: Iterable[int]) -> list:
-    """The shares of chats ``chat_ids`` (chat_label_shares) with the role and max level the writer who shared each holds
-    on its project now, None for none: rows (chat_id, project_id, user_id, role, max_level)."""
     wanted = sorted(set(chat_ids))
     if not wanted:
         return []
@@ -118,8 +113,6 @@ def _membership(chat_id: int, user_id: int):
 
 
 async def membership(conn: AsyncConnection, chat_id: int, user_id: int, *, lock: bool = False):
-    """The row of chat ``chat_id`` with person ``user_id``'s membership of it, None when they are not in it; with
-    ``lock`` the chat's row is locked, as a change of its members needs."""
     query = _membership(chat_id, user_id)
     if lock:
         query = query.with_for_update(of=tables.chats)
@@ -127,7 +120,6 @@ async def membership(conn: AsyncConnection, chat_id: int, user_id: int, *, lock:
 
 
 async def agent_project_ids(conn: AsyncConnection, chat_id: int) -> list[int]:
-    """The project of each agent in chat ``chat_id`` now, one per agent."""
     m, ap = tables.chat_members, tables.agent_profiles
     query = select(ap.c.project_id).join_from(m, ap, ap.c.id == m.c.profile_id)
     query = query.where(m.c.chat_id == chat_id, m.c.removed_at.is_(None))
@@ -135,14 +127,12 @@ async def agent_project_ids(conn: AsyncConnection, chat_id: int) -> list[int]:
 
 
 async def member_chats(conn: AsyncConnection, user_id: int) -> list[int]:
-    """The chats person ``user_id`` is in now, by id."""
     m = tables.chat_members
     query = select(m.c.chat_id).where(m.c.user_id == user_id, m.c.removed_at.is_(None))
     return sorted((await conn.execute(query)).scalars().all())
 
 
 async def chat_agent_projects(conn: AsyncConnection, chat_ids: list[int]) -> list:
-    """Rows (chat_id, project_id): the project of each agent in each chat of ``chat_ids`` now."""
     m, ap = tables.chat_members, tables.agent_profiles
     query = select(m.c.chat_id, ap.c.project_id).join_from(m, ap, ap.c.id == m.c.profile_id)
     query = query.where(one_of(m.c.chat_id, chat_ids), m.c.removed_at.is_(None))
@@ -150,7 +140,6 @@ async def chat_agent_projects(conn: AsyncConnection, chat_ids: list[int]) -> lis
 
 
 async def label_overrides(conn: AsyncConnection, chat_ids: list[int]) -> dict[int, dict]:
-    """The level set for each chat of ``chat_ids`` that has one (chats.label_override), by chat id."""
     c = tables.chats
     query = select(c.c.id, c.c.label_override).where(one_of(c.c.id, chat_ids), c.c.label_override.is_not(None))
     return {row.id: row.label_override for row in await conn.execute(query)}

@@ -91,7 +91,6 @@ REF = Arg("ref", metavar="REF", help="the task's number, as T-42 or 42")
 
 
 def task_options(*, new: bool) -> tuple[Arg, ...]:
-    """The options of a task that ``create`` and ``edit`` share; ``--title`` is required of a new one."""
     return (
         Arg("--title", required=new, metavar="TEXT"),
         Arg("--description", metavar="MARKDOWN"),
@@ -116,13 +115,9 @@ def task_options(*, new: bool) -> tuple[Arg, ...]:
 
 
 class Tasks(FeatureResource):
-    """The routes of the plugin tasks for one project, under /v1/x/tasks/<project>/ (Gateway). A refusal prints each
-    problem the hub listed on stderr, then raises."""
-
     feature = "tasks"
 
     def path(self, *parts: Any, **query: Any) -> str:
-        """The path of ``parts``; a query value of None or False is left out."""
         return super().path(*parts, query={key: value for key, value in query.items() if value not in (None, False)})
 
     def call(self, method: str, *parts: Any, body: dict | None = None, **query: Any) -> Any:
@@ -162,7 +157,6 @@ class Tasks(FeatureResource):
 
 
 def problem_lines(exc: HubError) -> list[str]:
-    """Each problem a refusal of the hub listed, one line each."""
     detail = exc.payload.get("detail") if isinstance(exc.payload, dict) else None
     lines = []
     for problem in detail or []:
@@ -170,9 +164,6 @@ def problem_lines(exc: HubError) -> list[str]:
             task = f" {problem['task']}" if problem.get("task") else ""
             lines.append(f"  {problem['level']}{task}: {problem['message']}")
     return lines
-
-
-# What a person reads
 
 
 def people_text(task: dict) -> str:
@@ -204,7 +195,6 @@ def blocker_line(blocker: dict) -> str:
 
 
 def task_head(task: dict) -> list[str]:
-    """The lines of a task above its links: its title, its facts, its people, its description and outcome."""
     facts = [f"status {task['status']}" + (f" ({task['status_group']})" if task["status_group"] else "")]
     facts.append(f"priority {task['priority']}")
     facts += [f"due {task['due_on']}"] if task["due_on"] else []
@@ -222,7 +212,6 @@ def task_head(task: dict) -> list[str]:
 
 
 def task_lines(task: dict) -> list[str]:
-    """A task whole, as ``show`` prints it."""
     lines = task_head(task)
     lines += [f"  {blocker_line(blocker)}" for blocker in task["blockers"]]
     if task["links"]:
@@ -250,11 +239,7 @@ def import_lines(done: dict) -> list[str]:
     return lines
 
 
-# What the options say
-
-
 def roles_of(given: list[str]) -> dict[str, list[str]]:
-    """``--role ROLE=LOGIN`` given as many times as wanted: role -> its logins; ``qa=`` empties qa."""
     roles: dict[str, list[str]] = {}
     for item in given:
         role, sep, login = item.partition("=")
@@ -284,8 +269,6 @@ def fields_of(args: argparse.Namespace) -> dict:
 
 
 def waiting_of(args: argparse.Namespace, tasks: Tasks) -> dict:
-    """The body fields for what ``--waiting-on`` names: a task of the project when it has the shape of its refs, a
-    member when it is the login of someone with a grant on it, else a text; ``--text`` makes it a text."""
     given = args.waiting_on.strip()
     if args.text:
         return {"waiting_text": given}
@@ -305,9 +288,6 @@ def read_json(file: str) -> Any:
         raise HubError(f"cannot read {file}: {exc}") from None
     except ValueError as exc:
         raise HubError(f"{file} is no JSON: {exc}") from None
-
-
-# The commands
 
 
 class TaskList(HubCommand):

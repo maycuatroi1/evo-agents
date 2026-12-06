@@ -82,21 +82,13 @@ _ITEM_NODE = re.compile(rf"^({'|'.join(sorted({kind.lower() for kind in KG_NODE_
 
 @dataclass(frozen=True)
 class Opened:
-    """The settle chat of a version: its chat, its first message and where the web shows it, the run it started."""
-
     chat_id: int
     root_id: int
     link: str
     agent_run_id: int | None
 
 
-# Opening the chat
-
-
 async def tell_reviewers(conn: AsyncConnection, project_id: int, review_run_id: int) -> None:
-    """The reviewers of the version whose current round's review was run ``review_run_id`` learn that it waits for them,
-    unless an open finding of level decide still holds it (``notices``); a second delivery tells nobody again. For the
-    review of a use case sent on its own, the reviewers of that use case, in the latest version."""
     version = await rows.reviewed_version(conn, project_id, review_run_id)
     if version is None:
         reviewed = await revisions.reviewed_by(conn, review_run_id)
@@ -113,7 +105,6 @@ async def tell_reviewers(conn: AsyncConnection, project_id: int, review_run_id: 
 
 
 async def opened(conn: AsyncConnection, version_id: int) -> Opened | None:
-    """The settle chat of version ``version_id``, or None."""
     row = await rows.settle_chat(conn, version_id)
     if row is None:
         return None
@@ -121,9 +112,6 @@ async def opened(conn: AsyncConnection, version_id: int) -> Opened | None:
 
 
 async def _agent(conn: AsyncConnection, project_id: int):
-    """(@ba's profile, the agent type's run_as) while the type is on in the project; (None, None) otherwise. Read
-    here rather than through ``hub.server.agent_types``, which the job worker that delivers events cannot import
-    first."""
     row = await rows.ba_type(conn, project_id)
     return (None, None) if row is None else (await by_id(conn, row.profile_id), row.run_as)
 
@@ -134,9 +122,6 @@ async def _chats_on(conn: AsyncConnection) -> bool:
 
 
 async def open_chat(conn: AsyncConnection, project_id: int, review_run_id: int) -> Opened | None:
-    """Open the settle chat of the version whose current round's review is task run ``review_run_id`` of project
-    ``project_id``, in the caller's transaction: the chat it has already, the one made now, or None when none is due
-    (see the module)."""
     version = await rows.reviewed_version(conn, project_id, review_run_id)
     if version is None:
         return None
@@ -173,7 +158,6 @@ async def _principal(conn: AsyncConnection, user_id: int) -> Principal:
 
 
 async def _creator(conn: AsyncConnection, profile: Profile, candidates: list[int]) -> Principal | None:
-    """The first of ``candidates`` who clears the label the chat has with ``profile`` in it; None for none."""
     projects = await projects_by_id(conn, [profile.project_id])
     for user_id in dict.fromkeys(candidates):
         person = await _principal(conn, user_id)
@@ -183,7 +167,6 @@ async def _creator(conn: AsyncConnection, profile: Profile, candidates: list[int
 
 
 async def _make(conn: AsyncConnection, version: SettleVersion, profile: Profile, creator: Principal) -> ChatAccess:
-    """The settle chat of ``version``, made now with its creator and @ba in it; the creator's access to it."""
     title = f"Conflicts of {version.slug} v{version.number}"[: chats.MAX_TITLE_CHARS]
     values = {"title": title, "created_by": creator.user_id, "kind": chats.SETTLE, "direct_profile_id": profile.id}
     chat_id = await rows.insert_chat(conn, values)
@@ -205,13 +188,8 @@ async def _make(conn: AsyncConnection, version: SettleVersion, profile: Profile,
     return chat
 
 
-# Whom it invites
-
-
 @dataclass
 class _Invitees:
-    """Who the rules name, each once, with why: by login, and by an email no login was found for."""
-
     logins: dict[str, str]
     emails: dict[str, str]
 
@@ -221,7 +199,6 @@ class _Invitees:
 
 
 async def _invited(conn: AsyncConnection, version: SettleVersion, deciding: list) -> _Invitees:
-    """The people the rules of the module name for the chat of ``version``, whose open findings are ``deciding``."""
     found = _Invitees({}, {})
     found.add(await _login(conn, version.author_id), f"the author of version {version.number}")
     try:
@@ -255,7 +232,6 @@ async def _login(conn: AsyncConnection, user_id: int | None) -> str | None:
 
 
 async def _source_people(conn: AsyncConnection, version: SettleVersion, source: dict, found: _Invitees) -> set[int]:
-    """Add the person behind ``source`` to ``found``; the item it names, as a set, when it names one."""
     kind, ref = source.get("kind"), str(source.get("ref") or "")
     plan = _PLAN_NODE.match(ref) if kind == "node" else None
     if plan is not None:
@@ -277,8 +253,6 @@ async def _source_people(conn: AsyncConnection, version: SettleVersion, source: 
 async def _invite(
     conn: AsyncConnection, chat: ChatAccess, creator: Principal, named: _Invitees
 ) -> tuple[list[str], list[str]]:
-    """(the lines of who was added, the lines of who was not and why): each person ``named`` names who has an account,
-    a grant and clears the chat's label, while the chat has room."""
     invited, left = [f"{creator.login} ({named.logins.get(creator.login) or 'who the chat is opened for'})"], []
     room = chats.MAX_PEOPLE - 1
     by_hub = replace(chat, login=HUB)
@@ -304,9 +278,6 @@ async def _invite(
             room -= 1
     left += [f"{email} ({why}): no member of this hub lists this address" for email, why in named.emails.items()]
     return invited, left
-
-
-# The first message
 
 
 def _source_text(source: dict) -> str:
@@ -343,9 +314,6 @@ def _first_message(
 async def _ask(
     conn: AsyncConnection, chat: ChatAccess, profile: Profile, run_as: Principal, message_id: int, body: str
 ) -> int | None:
-    """Hand the first message, the hub's, to @ba for the type's run_as (hop 1), whom a run woken by a message of the
-    hub acts for (``chats.service.runs.chat_run``); the chat run it made, if any. A refusal (the budget, a worker) is said in
-    the thread."""
     kept, _, _ = await resolve_mentions(conn, chat, run_as, [profile.handle])
     hand = Hand(chat, message_id, message_id, profile, run_as.user_id, run_as.login, MACHINE, 1, HUB, body)
     await hand_mentions(conn, hand, kept)

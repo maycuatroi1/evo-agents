@@ -39,9 +39,6 @@ def _error_code(value) -> str:
 
 
 class GitHubClient:
-    """HTTP to GitHub as the hub calls it: a timeout per call, no redirect followed, one log line per call, and
-    GitHub failing, rate limiting or not answering as ``GitHubUnavailable``."""
-
     def __init__(self, config: HubConfig, transport: httpx.AsyncBaseTransport | None = None):
         self.config = config
         self._http = httpx.AsyncClient(
@@ -55,7 +52,6 @@ class GitHubClient:
         await self._http.aclose()
 
     async def _call(self, method: str, url: str, doing: str, *, redirect: bool = False, **kwargs) -> httpx.Response:
-        """One call; with ``redirect`` a 3xx is answered, not raised, for a caller that reads its Location."""
         path = urlsplit(url).path
         started = time.perf_counter()
         try:
@@ -80,9 +76,6 @@ class GitHubClient:
         return response
 
     async def tail_of(self, url: str, doing: str, *, keep: int, most: int) -> bytes:
-        """The last ``keep`` bytes of what ``url`` answers, asked without any credential of the hub (a link GitHub
-        signed, such as a job's log); ``GitHubUnavailable`` when it fails, answers anything but 200, or is longer than
-        ``most`` bytes."""
         path, tail, read = urlsplit(url).path, b"", 0
         try:
             async with self._http.stream("GET", url) as response:
@@ -111,10 +104,7 @@ class GitHubClient:
 
 
 class GitHub(GitHubClient):
-    """The hub's OAuth App: whose a token is, whether this app issued it, and the web flow's code exchange."""
-
     async def user(self, token: str) -> GitHubUser:
-        """The account behind ``token`` (GET /user)."""
         doing = "reading the signed-in user"
         headers = {**API_HEADERS, "Authorization": f"Bearer {token}"}
         response = await self._call("GET", f"{self.config.github_api_url}/user", doing, headers=headers)
@@ -129,8 +119,6 @@ class GitHub(GitHubClient):
         return GitHubUser(login, user_id)
 
     async def issued_to_app(self, token: str) -> bool:
-        """Whether ``token`` was issued to this hub's OAuth App (POST /applications/{client_id}/token, which needs
-        the client secret). False for a token of another app, a personal token, or one GitHub does not know."""
         client_id, secret = self.config.github_client_id, self.config.github_client_secret
         doing = "checking which app the token belongs to"
         response = await self._call(
@@ -150,7 +138,6 @@ class GitHub(GitHubClient):
         raise GitHubUnavailable(f"GitHub answered {response.status_code} while {doing}")
 
     async def exchange_code(self, code: str, verifier: str, redirect_uri: str) -> str:
-        """The user token for a web flow ``code``, proven by the PKCE ``verifier`` and the client secret."""
         doing = "exchanging the sign-in code"
         response = await self._call(
             "POST",

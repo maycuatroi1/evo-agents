@@ -36,9 +36,6 @@ SLUG_CHARS = 100
 
 @dataclass(frozen=True)
 class ImportRequest:
-    """What to import: the Markdown, the document it continues (or the slug and title of a new one), its kind, the
-    summary of the version, the label of a new document, and whether to stop at the preview."""
-
     markdown: str
     document: str | None = None
     slug: str | None = None
@@ -51,8 +48,6 @@ class ImportRequest:
 
 @dataclass
 class Preview:
-    """What an import holds and would do."""
-
     items: list[dict] = field(default_factory=list)
     counts: dict[str, int] = field(default_factory=dict)
     problems: list[Problem] = field(default_factory=list)
@@ -63,8 +58,6 @@ class Preview:
 
 @dataclass
 class Imported:
-    """The outcome of an import: the document's slug, whether it was created, the version saved, and the preview."""
-
     document: str
     created: bool
     version: int | None
@@ -72,7 +65,6 @@ class Imported:
 
 
 def slug_of(title: str) -> str:
-    """A slug made of ``title``: lowercase letters and digits, runs of anything else as one hyphen."""
     slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:SLUG_CHARS].strip("-")
     return slug or "document"
 
@@ -137,7 +129,6 @@ def _writer_check(access: ProjectAccess, request: ImportRequest) -> None:
 async def import_markdown(
     conn: AsyncConnection, access: ProjectAccess, user_id: int, request: ImportRequest, sink: str | None
 ) -> Imported:
-    """Import ``request`` into the project as ``user_id``; the preview, and the version saved unless a dry run."""
     _writer_check(access, request)
     settings = await store.settings(conn, access)
     doc = markdown.parse(request.markdown, settings.template)

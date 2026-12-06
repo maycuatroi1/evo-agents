@@ -17,9 +17,6 @@ from evo_agents.hub.user_emails import MAX_EMAILS, email_key, email_problem, log
 
 
 async def member(conn: AsyncConnection, caller: Principal, login: str | None, *, lock: bool = False):
-    """(id, login) of the member ``login`` names, the caller's own without it; 403 for another's unless the caller
-    is a hub admin, 404 for a login the hub has no row of. ``lock`` holds the member's row until the transaction
-    ends, so two adds count the member's addresses one after the other."""
     own = login is None or login.lower() == caller.login.lower()
     if not own and not caller.admin:
         raise HTTPException(403, "only a hub admin lists, adds or removes the emails of another member")
@@ -48,15 +45,12 @@ def refuse_address(email: str, login: str) -> None:
 
 
 async def list_emails(engine: AsyncEngine, user: Principal, login: str | None) -> list[UserEmail]:
-    """The emails of ``user``, or of the member ``login`` names, in the order of their addresses."""
     async with UnitOfWork(engine) as conn:
         member_id, _ = await member(conn, user, login)
         return [row(found) for found in await repository.emails_of(conn, member_id)]
 
 
 async def add_email(engine: AsyncEngine, user: Principal, login: str | None, email: str) -> tuple[UserEmail, bool]:
-    """Give ``user``, or the member ``login`` names, the address ``email``: the row, and whether it is new (False for
-    the row they had); 409 when another member holds it."""
     async with UnitOfWork(engine) as conn:
         member_id, name = await member(conn, user, login, lock=True)
         refuse_address(email, name)
@@ -76,7 +70,6 @@ async def add_email(engine: AsyncEngine, user: Principal, login: str | None, ema
 
 
 async def remove_email(engine: AsyncEngine, user: Principal, email_id: int) -> UserEmail:
-    """Remove the email ``email_id`` of ``user``, or of anyone for a hub admin; the row it removed."""
     async with UnitOfWork(engine) as conn:
         found = await repository.locked(conn, email_id)
         if found is None:
@@ -89,8 +82,6 @@ async def remove_email(engine: AsyncEngine, user: Principal, email_id: int) -> U
 
 
 async def logins_of_emails(conn: AsyncConnection, emails: Iterable[str]) -> dict[str, str | None]:
-    """Each of ``emails``, as given, to the login of its member: its row in user_emails, else the login its GitHub
-    noreply form names, else None."""
     given = list(dict.fromkeys(emails))
     keys = {email_key(email) for email in given}
     known = await repository.logins_of_keys(conn, keys)

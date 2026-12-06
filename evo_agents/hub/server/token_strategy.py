@@ -102,9 +102,6 @@ def _asker(row) -> Asker:
     )
 
 
-# Rating
-
-
 def _step_of(plan: Mapping | None, step_key: str | None) -> dict | None:
     if not isinstance(plan, Mapping) or step_key is None:
         return None
@@ -116,7 +113,6 @@ def _step_of(plan: Mapping | None, step_key: str | None) -> dict | None:
 
 
 async def _text_of(conn: AsyncConnection, row) -> str:
-    """What the rules read of a run that is not a plan's step: its chat message, else its request."""
     if row.kind == "chat" and row.chat_message_id is not None:
         m = tables.chat_messages
         found = (await conn.execute(select(m.c.body).where(m.c.id == row.chat_message_id))).scalar_one_or_none()
@@ -131,9 +127,6 @@ def _role(row) -> str | None:
 
 
 async def _steps_worked(conn: AsyncConnection, row) -> list[tuple[str, Rating]]:
-    """(key, rating) of each plan step chat run ``row`` works on (``system_traces.plan_work``): the steps its ask
-    names, or every open step of the plan handed to the system whose coordinator it is; a plan or step the hub lacks
-    counts for none."""
     found, bodies = [], {}
     for project_id, plan_id, key in await system_traces.plan_work(conn, row.id):
         if (project_id, plan_id) not in bodies:
@@ -163,8 +156,6 @@ async def _rating(conn: AsyncConnection, row, plan: Mapping | None) -> Rating:
 
 
 async def _failed_before(conn: AsyncConnection, row) -> str | None:
-    """The difficulty of the run before run ``row`` when it failed: the run it retries, reruns or goes on from, else
-    the last run of the same step and kind; None when there is none, it did not fail, or it was not rated."""
     r = tables.runs
     earlier = [run_id for run_id in (row.parent_run_id, row.resume_of_run_id) if run_id is not None]
     if earlier:
@@ -187,12 +178,7 @@ async def _failed_before(conn: AsyncConnection, row) -> str | None:
     return level if level in model_router.LEVELS else None
 
 
-# The subscription's quota
-
-
 async def native_quota(conn: AsyncConnection, owner_id: int, pooled: bool, pool_id: int | None) -> Quota:
-    """What the subscription of a run has left (see the module): the env accounts of a model of account pool
-    ``pool_id`` for a run under an agent (``pooled``), else those of member ``owner_id``."""
     s, a, m = tables.secrets, tables.accounts, tables.account_pool_members
     if pooled and pool_id is None:
         return Quota()
@@ -227,11 +213,7 @@ async def _quota_of(conn: AsyncConnection, row) -> Quota:
     return await native_quota(conn, row.dispatched_by, row.profile_id is not None, row.account_pool_id)
 
 
-# Placing the model
-
-
 async def _gateway_refusal(conn: AsyncConnection, row, model: str, agent_version: str | None) -> tuple[str | None, str]:
-    """(the gateway prefix ``model`` goes through, or None, and why not)."""
     asker = _asker(row)
     prefix = await gateway_accounts.prefix_for(conn, asker, row.runtime, model)
     if prefix is None:
@@ -245,7 +227,6 @@ async def _gateway_refusal(conn: AsyncConnection, row, model: str, agent_version
 
 
 async def _placed(conn: AsyncConnection, row, model: str | None, agent_version: str | None):
-    """(model, gateway prefix, why the model was not taken) of ``model`` for run ``row``."""
     if model is None:
         return None, None, ""
     if model_router.is_gateway_model(model):
@@ -259,8 +240,6 @@ async def _placed(conn: AsyncConnection, row, model: str | None, agent_version: 
 
 
 async def _taken(conn: AsyncConnection, row, routing: Mapping, difficulty: str, choice: Choice, agent_version):
-    """(model, prefix, branch, reason) the run takes of ``choice``: the ladder's model when the run cannot take it, and
-    no model when it can take neither or its profile does not allow it."""
     model, prefix, why = await _placed(conn, row, choice.model, agent_version)
     branch, reason = choice.branch, choice.reason
     if model is None and why and choice.branch == model_router.OVERFLOW:
@@ -274,9 +253,6 @@ async def _taken(conn: AsyncConnection, row, routing: Mapping, difficulty: str, 
     if model is not None and allowed is not None and model not in allowed:
         model, prefix, reason = None, None, f"{reason}; the run's agent profile does not allow {model}"
     return model, prefix, branch, reason
-
-
-# The decision
 
 
 async def _agent_version(conn: AsyncConnection, worker_id: int | None) -> str | None:
@@ -299,7 +275,6 @@ async def _routing_of(conn: AsyncConnection, row) -> dict | None:
 
 
 async def _pending(conn: AsyncConnection, row, routing: Mapping, prior: str | None, quota: Quota, version) -> dict:
-    """The record of a run the worker's scorer rates: the model of each difficulty, the medium one leased first."""
     floor = model_router.escalate(prior) if prior is not None else None
     choices, prefixes = {}, {}
     for level in model_router.LEVELS:
@@ -326,8 +301,6 @@ async def _pending(conn: AsyncConnection, row, routing: Mapping, prior: str | No
 
 
 async def decide(conn: AsyncConnection, run_id: int, plan: Mapping | None) -> dict | None:
-    """Rate leased run ``run_id`` of ``plan`` (the plan's body it was dispatched at) and give it the strategy's model,
-    as the module says: the routing its claim carries, None when it is not routed or takes no model of the strategy."""
     row = (await conn.execute(_run_query(run_id))).one()
     routing = await _routing_of(conn, row)
     if routing is None:
@@ -362,8 +335,6 @@ async def decide(conn: AsyncConnection, run_id: int, plan: Mapping | None) -> di
 
 
 def claim_of(found: Mapping) -> dict | None:
-    """The routing a claim carries of the hub's record ``found``: every rung the chosen model, or the choices while the
-    scorer rates the run; None when the run takes no model of the strategy."""
     hub = {key: found.get(key) for key in ("source", "reason", "strategy", "branch", "escalated_from")}
     if found.get("pending"):
         choices = found.get("choices") or {}
@@ -377,12 +348,7 @@ def claim_of(found: Mapping) -> dict | None:
     return {"scorer": found["scorer"], "ladder": ladder, "difficulty": found["difficulty"], **hub}
 
 
-# The worker's reports
-
-
 async def reported(conn: AsyncConnection, run_id: int, routing: dict) -> dict:
-    """``routing``, as the worker of run ``run_id`` reported it, with what the hub rated kept; when the hub left the
-    rating to the scorer and the worker took another of its choices, the run's gateway prefix becomes that model's."""
     r = tables.runs
     row = (await conn.execute(select(r.c.routing).where(r.c.id == run_id))).first()
     stored = row.routing if row is not None and isinstance(row.routing, Mapping) else None
@@ -405,12 +371,7 @@ async def reported(conn: AsyncConnection, run_id: int, routing: dict) -> dict:
     return {key: value for key, value in merged.items() if key not in model_router.HUB_KEYS or value is not None}
 
 
-# The handoff
-
-
 async def recommend(conn: AsyncConnection, project_id: int, owner_id: int, plan: Mapping, step_key: str) -> dict:
-    """The difficulty of step ``step_key`` of ``plan`` and the model the project's Token strategy gives it now, for
-    its handoff (``plans.handoff``): the ladder's while routing is off; the quota is member ``owner_id``'s."""
     step = _step_of(plan, step_key)
     if step is None:
         return {"difficulty": None, "recommended_model": None, "routing_reason": None}

@@ -59,8 +59,6 @@ def _drop_kinds() -> None:
 
 
 def _create_kinds(kinds) -> None:
-    """chats_kind_check and chats_direct_check for ``kinds``: a group chat names neither person nor agent, a direct
-    chat both, a settle chat its agent alone."""
     op.create_check_constraint("chats_kind_check", "chats", col("kind").in_(kinds))
     user, profile = col("direct_user_id"), col("direct_profile_id")
     pairs = [

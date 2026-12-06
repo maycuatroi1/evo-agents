@@ -51,20 +51,16 @@ def tool_name(plugin: str, tool: str) -> str:
 
 
 def split(name: str) -> tuple[str, str] | None:
-    """(plugin, tool) of a plugin's tool name, or None for a name of the hub's own."""
     plugin, found, tool = name.partition(NAMESPACE)
     return (plugin, tool) if found and plugin and tool else None
 
 
 def profile_allows(permissions: dict | None, plugin: str) -> bool:
-    """Whether an agent profile's tool axis lets the tools of ``plugin`` through: mode all, or an allowlist naming
-    ``mcp:<plugin>``; None (no profile) lets them through."""
     rule = (permissions or {}).get("tool") or {"mode": "all"}
     return rule.get("mode") != "allowlist" or f"{MCP_PREFIX}{plugin}" in (rule.get("allow") or [])
 
 
 def described(plugin: str, item: dict) -> dict:
-    """The tool as tools/list gives it, from the installed version's manifest."""
     return {
         "name": tool_name(plugin, item["name"]),
         "description": item.get("description") or item.get("title") or item["name"],
@@ -73,8 +69,6 @@ def described(plugin: str, item: dict) -> dict:
 
 
 async def visible(state, user: Principal, project: str | None) -> tuple[str | None, list[tuple[object, dict]]]:
-    """The caller's role in ``project`` and the plugins' tools it may see there, as (row of ``enabled_query``,
-    contribution); none without a project or a grant, or for the agent of a judge run or a replay run."""
     scope = user.scope
     if project is None or (scope is not None and scope.kind in RUN_TOOLS):
         return None, []
@@ -98,13 +92,11 @@ async def visible(state, user: Principal, project: str | None) -> tuple[str | No
 
 
 async def listed(state, user: Principal, project: str | None) -> list[dict]:
-    """The plugins' tools tools/list gives the caller in ``project``."""
     _, found = await visible(state, user, project)
     return [described(row.name, item) for row, item in found]  # pyright: ignore[reportAttributeAccessIssue]
 
 
 def graph_refs(state, user: Principal, project: str, sink: str | None):
-    """``CoreContext.graph_refs`` of a call of ``user`` in ``project`` through ``sink``."""
 
     async def lookup(ids: list[str], paths: list[str]):
         from evo_agents.hub.server import kg  # its routes import the plans and runs modules
@@ -119,7 +111,6 @@ def _error(message: str) -> dict:
 
 
 async def _delegation(state, user: Principal, project: str | None, row, sink: str | None) -> str | None:
-    """The delegation of the call (``service.delegation``) when the project granted the plugin ``records:use``."""
     if project is None or row.tier != "isolated" or PERMISSION not in effective_grant(row):
         return None
     async with state.engine.begin() as conn:
@@ -132,8 +123,6 @@ async def _delegation(state, user: Principal, project: str | None, row, sink: st
 async def answer(
     state, user: Principal, project: str | None, name: str, arguments: dict, sink: str | None = None
 ) -> dict:
-    """The result of a call to the plugin's tool ``name``, as MCP's tools/call gives it; ``sink`` is the session's,
-    which a core plugin's tool reads through (``CoreContext.sink``)."""
     plugin, tool = split(name)  # pyright: ignore[reportGeneralTypeIssues]
     role, found = await visible(state, user, project)
     hit = next(((row, item) for row, item in found if row.name == plugin and item["name"] == tool), None)  # pyright: ignore[reportAttributeAccessIssue]

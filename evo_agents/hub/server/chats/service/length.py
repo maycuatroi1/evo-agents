@@ -22,7 +22,6 @@ LONG = "long"
 
 
 async def _pending(conn: AsyncConnection, run_id: int) -> bool:
-    """Whether the run's latest send-back event is one no message has passed since."""
     e = tables.run_events
     mark = e.c.body["chat"].as_string()
     stmt = (
@@ -35,8 +34,6 @@ async def _pending(conn: AsyncConnection, run_id: int) -> bool:
 
 
 async def sent_back(conn: AsyncConnection, run_id: int, text: str, *, long: bool = False) -> str | None:
-    """The instruction that sends ``text`` back to the agent of run ``run_id``, the event written; None when the message
-    posts: it is fine, ``long`` overrides, or the run's one send-back is not spent yet."""
     problem = chat_runs.length_problem(text)
     if problem is None or long or await _pending(conn, run_id):
         return None
@@ -45,13 +42,10 @@ async def sent_back(conn: AsyncConnection, run_id: int, text: str, *, long: bool
 
 
 async def last_seq(conn: AsyncConnection, run_id: int) -> int:
-    """The seq of the latest event of run ``run_id``'s log, the one ``sent_back`` wrote."""
     return (await conn.execute(select(tables.runs.c.event_seq).where(tables.runs.c.id == run_id))).scalar_one()
 
 
 async def posted(conn: AsyncConnection, run_id: int, message_id: int | None, text: str, *, long: bool = False) -> None:
-    """Record message ``message_id`` of the agent of run ``run_id``, which posted: it spends the run's send-back, and
-    ``long`` over the limits is recorded in its event."""
     problem = chat_runs.length_problem(text)
     body = {"chat_message_id": message_id, "chars": len(text), "ids": len(chat_runs.bare_ids(text))}
     if long and problem is not None:

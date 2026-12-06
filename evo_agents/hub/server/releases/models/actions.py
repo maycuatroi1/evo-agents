@@ -15,13 +15,11 @@ INSTALLATIONS_PAGE = "https://github.com/settings/installations"
 
 
 class NoActions(GitHubRefused):
-    """The App's installation does not grant actions at the level a call needs."""
+    pass
 
 
 @dataclass(frozen=True)
 class WorkflowRun:
-    """The run of a tag's workflow, as the hub keeps it."""
-
     id: int
     status: str | None
     conclusion: str | None

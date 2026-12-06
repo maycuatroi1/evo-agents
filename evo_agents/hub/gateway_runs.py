@@ -26,8 +26,6 @@ ROUTE = "/v1"  # where the hub serves the gateway's client endpoints to runs
 
 
 def takes_gateway_runs(agent_version: str | None) -> bool:
-    """Whether a daemon of ``agent_version`` runs a gateway run: GATEWAY_RUN_AGENT or later; a version that cannot be
-    read does not."""
     match = re.match(r"(\d+)\.(\d+)(?:\.(\d+))?", (agent_version or "").strip())
     if match is None:
         return False
@@ -35,8 +33,6 @@ def takes_gateway_runs(agent_version: str | None) -> bool:
 
 
 def prefix_of(provider: str, secret_id: int) -> str | None:
-    """The prefix of the models of a provider account, as the gateway reads it; None for a provider the gateway does
-    not serve (the Claude subscription signs in on the worker)."""
     if provider in CUSTOM_PROVIDERS:
         return f"evo-{secret_id}"
     entry = model_catalog.find(provider)
@@ -50,8 +46,6 @@ def model_name(prefix: str, model: str) -> str:
 
 
 def split(model: str | None) -> tuple[str, str] | None:
-    """(prefix, the provider's model) of ``model`` when its prefix is one the gateway serves: a catalog alias of a
-    gateway provider, or evo-<id>; None for any other model."""
     if not model or "/" not in model:
         return None
     prefix, _, rest = model.partition("/")
@@ -63,14 +57,12 @@ def split(model: str | None) -> tuple[str, str] | None:
 
 
 def providers_of(prefix: str) -> tuple[str, ...]:
-    """The catalog ids whose models ``prefix`` names: the provider of that alias, or both custom kinds for evo-<id>."""
     if CUSTOM_PREFIX.fullmatch(prefix):
         return CUSTOM_PROVIDERS
     return tuple(entry["id"] for entry in model_catalog.providers() if entry["alias"] == prefix)
 
 
 def custom_id(prefix: str) -> int | None:
-    """The secret id of an endpoint's prefix evo-<id>; None for a catalog alias."""
     match = CUSTOM_PREFIX.fullmatch(prefix)
     return int(match.group(1)) if match else None
 

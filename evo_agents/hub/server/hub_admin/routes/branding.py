@@ -46,9 +46,6 @@ admin_router = APIRouter(
 )
 
 
-# What everyone reads
-
-
 @router.get("", response_model=Branding)
 async def show_branding(request: Request) -> Branding:
     """The hub's branding, for the web to apply; it needs no credential."""
@@ -68,9 +65,6 @@ async def branding_image(request: Request, asset: Asset) -> Response:
     if data is None:
         data = await service.fetch_image(blob_store(request), asset, sha256)
     return Response(content=data, media_type=image["type"], headers=service.image_headers(sha256))
-
-
-# What hub admins change
 
 
 @admin_router.get("", response_model=SettingsLayer)

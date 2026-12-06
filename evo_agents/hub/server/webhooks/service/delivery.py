@@ -62,8 +62,6 @@ def _body(row) -> bytes:
 
 
 async def _post(client: httpx.AsyncClient, url: str, body: bytes, headers: dict, resolver: Resolver | None) -> int:
-    """The HTTP status of a POST of ``body`` to ``url``, at the address checked; EndpointRefused when the host is not
-    public."""
     parts = urlsplit(url)
     host = (parts.hostname or "").lower().rstrip(".")
     refusal = host_refusal(host)
@@ -82,8 +80,6 @@ async def _post(client: httpx.AsyncClient, url: str, body: bytes, headers: dict,
 async def _try(
     client: httpx.AsyncClient, sealer, row, resolver: Resolver | None
 ) -> tuple[int | None, str | None, bool]:
-    """(the HTTP status of one try of ``row``, the kind of error when it was not delivered, whether no later try can
-    do better)."""
     if not row.active:
         return None, "the webhook is turned off", True
     if sealer is None:
@@ -136,7 +132,6 @@ async def deliver(
     transport: httpx.AsyncBaseTransport | None = None,
     resolver: Resolver | None = None,
 ) -> dict:
-    """One pass of the due deliveries of every webhook (see the module); how many came to what."""
     done = {"delivered": 0, "retry": 0, "failed": 0}
     started = time.monotonic()
     async with httpx.AsyncClient(timeout=TIMEOUT, transport=transport, follow_redirects=False) as client:

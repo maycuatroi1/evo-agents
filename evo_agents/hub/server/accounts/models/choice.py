@@ -15,8 +15,6 @@ RELOGIN_SPAN = timedelta(days=3650)  # a cooldown only a new sign-in ends
 
 
 class Secret(Protocol):
-    """What ``choose_accounts`` reads of a secret (``credentials._Secret``)."""
-
     id: int
     name: str
     kind: str
@@ -55,8 +53,6 @@ class Choice:
 
 @dataclass(frozen=True)
 class Failover:
-    """What ``fail_over`` decided: the account the run moves to, or why it stays and when one is ready first."""
-
     secret: Secret | None  # None: the run cannot move
     failovers: int  # the times the run moved, this one included
     cooling_until: datetime  # until when the limited account cools down

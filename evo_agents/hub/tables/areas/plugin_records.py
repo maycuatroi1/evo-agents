@@ -30,7 +30,6 @@ from evo_agents.hub.tables.columns import stamp
 
 
 def plugin_record_tables(metadata: MetaData) -> tuple[Table, Table]:
-    """(plugin_records, plugin_record_leases), added to ``metadata``."""
     records = Table(
         "plugin_records",
         metadata,

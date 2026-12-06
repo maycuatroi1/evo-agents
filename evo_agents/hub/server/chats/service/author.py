@@ -50,13 +50,8 @@ from evo_agents.hub.server.runs.service.state import move_run, write_event
 from evo_agents.hub.server.runs.service.views import readable_run, run_view
 from evo_agents.hub.server.security import Principal
 
-# The worker's side
-
 
 async def post_chat(engine: AsyncEngine, user: Principal, run_id: int, text: str) -> tuple[int, str | None]:
-    """Keep ``text``, the last message of a turn of the agent of run ``run_id`` the worker ``user`` holds, as a message
-    of its chat (of a chat run, its reply in its thread); its event's seq, and why the reply of a chat run was sent
-    back instead, once (``length``): the agent writes it again, and the seq is the send-back's."""
     async with UnitOfWork(engine) as conn:
         _, row = await held_plan_run(conn, user, run_id, lock=True, kinds=runs.RUN_KINDS)
         if row.kind == "chat":  # its reply in the thread of its group chat
@@ -75,9 +70,6 @@ async def post_chat(engine: AsyncEngine, user: Principal, run_id: int, text: str
 
 
 async def notify_waiting(conn: AsyncConnection, run_id: int) -> int | None:
-    """Send the owner of author run ``run_id``, which has just moved to waiting, the notice author_waiting with the
-    agent's last message of the chat, and read the run's earlier ones the owner has not read; its id. None, and no
-    notice, while a decision of the run is open: the owner has its notification already."""
     from evo_agents.hub.server.notifications.service.notifier import (
         NOTIFIER,  # it reads runs through the routes that import this module
     )
@@ -102,11 +94,7 @@ async def notify_waiting(conn: AsyncConnection, run_id: int) -> int | None:
     )
 
 
-# The owner's side
-
-
 async def read_chat(engine: AsyncEngine, user: Principal, project: str, run_id: int, sink: str | None) -> RunChat:
-    """The chat of author run ``run_id`` of ``project`` as ``user`` reads it through ``sink``."""
     async with UnitOfWork(engine) as conn:
         await readable_run(conn, user, project, run_id, sink)
         kind = await store.kind_of(conn, run_id)
@@ -132,8 +120,6 @@ async def read_chat(engine: AsyncEngine, user: Principal, project: str, run_id: 
 
 
 async def finish(engine: AsyncEngine, user: Principal, project: str, run_id: int) -> tuple[Run, bool]:
-    """End the chat of author run ``run_id`` of ``project`` that ``user`` dispatched: the run as it reads now, and
-    whether this asked it (False when it was asked already: nothing changed, nothing is audited)."""
     async with UnitOfWork(engine) as conn:
         access, row = await owned_run(conn, user, project, run_id, "end the chat of")
         state, kind = row[2], row[11]

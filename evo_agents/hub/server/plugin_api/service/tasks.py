@@ -38,9 +38,6 @@ from evo_agents.hub.server.tasks.service.project import writer as writer_role
 log = logging.getLogger(__name__)
 
 
-# Who acts, and on which task
-
-
 async def _acting(conn: AsyncConnection, plugin_id: int, project: str) -> tuple[Acting, Settings]:
     enabled = await granted(conn, plugin_id, project, PERMISSION)
     await feature_on(conn, FEATURE, enabled)
@@ -58,7 +55,6 @@ def _writer(who: Acting, config: Settings) -> Writer:
 
 
 async def _own(conn: AsyncConnection, who: Acting, ref: str) -> tuple[int, str]:
-    """(number, key) of task ``ref`` when the plugin made it; 404 for any other task of the project, or none."""
     number = number_of(ref)
     stored = await store.external_key(conn, who.access.project_id, number)
     prefix = _stored(who, "")
@@ -76,11 +72,7 @@ async def _graph_changed(jobs, conn: AsyncConnection, who: Acting) -> None:
     await queue_if_configured(jobs, conn, who.access.project_id, who.access.name)
 
 
-# What each route does
-
-
 async def create(engine: AsyncEngine, request: Request, jobs, project: str, body: PluginTaskIn) -> PluginTask:
-    """A new task of the plugin under ``body.key``; ``TasksError`` 409 when the plugin made one under it already."""
     async with UnitOfWork(engine) as conn:
         plugin_id = await plugin_of_request(request, conn)
         who, config = await _acting(conn, plugin_id, project)
@@ -108,7 +100,6 @@ async def create(engine: AsyncEngine, request: Request, jobs, project: str, body
 
 
 async def find(engine: AsyncEngine, request: Request, project: str, key: str) -> list[PluginTask]:
-    """The task the plugin made under ``key``: a list of one, or empty."""
     async with UnitOfWork(engine) as conn:
         plugin_id = await plugin_of_request(request, conn)
         who, config = await _acting(conn, plugin_id, project)
@@ -117,7 +108,6 @@ async def find(engine: AsyncEngine, request: Request, project: str, key: str) ->
 
 
 async def edit(engine: AsyncEngine, request: Request, jobs, project: str, ref: str, body: TasksItemEdit) -> PluginTask:
-    """Change a task the plugin made: its fields, its status, its people, its links."""
     async with UnitOfWork(engine) as conn:
         plugin_id = await plugin_of_request(request, conn)
         who, config = await _acting(conn, plugin_id, project)
@@ -137,7 +127,6 @@ async def edit(engine: AsyncEngine, request: Request, jobs, project: str, ref: s
 
 
 async def comment(engine: AsyncEngine, request: Request, project: str, ref: str, body: TasksCommentIn) -> TasksComment:
-    """Comment on a task the plugin made."""
     async with UnitOfWork(engine) as conn:
         plugin_id = await plugin_of_request(request, conn)
         who, config = await _acting(conn, plugin_id, project)

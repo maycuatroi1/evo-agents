@@ -61,7 +61,6 @@ def _last(row, profiles: dict[int, Profile], reader: LabelReader) -> ChatLastMes
 
 
 async def _work(conn: AsyncConnection, chat_ids: list[int]) -> dict[int, WorkBrief]:
-    """The work of each work chat of ``chat_ids`` (``work_status.briefs``), by chat id."""
     if not chat_ids:
         return {}
     traces = await store.work_traces(conn, chat_ids)
@@ -70,7 +69,6 @@ async def _work(conn: AsyncConnection, chat_ids: list[int]) -> dict[int, WorkBri
 
 
 async def chat_summaries(conn: AsyncConnection, user_id: int) -> list[ChatSummary]:
-    """The chats person ``user_id`` is in, the latest active first, each as ``ChatSummary`` shows it to them."""
     rows = await store.chats_of(conn, user_id)
     chat_ids = [row.id for row in rows]
     if not chat_ids:
@@ -112,6 +110,5 @@ async def chat_summaries(conn: AsyncConnection, user_id: int) -> list[ChatSummar
 
 
 async def list_chats(engine: AsyncEngine, user: Principal) -> list[ChatSummary]:
-    """The chats ``user`` is in, as ``chat_summaries`` reads them, in a transaction of their own."""
     async with UnitOfWork(engine) as conn:
         return await chat_summaries(conn, user.user_id)

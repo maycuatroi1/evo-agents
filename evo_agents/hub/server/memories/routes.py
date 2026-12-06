@@ -73,9 +73,6 @@ RevisionNumber = Annotated[int, Path(ge=1, le=MAX_REVISION)]
 
 
 class BoundedRoute(APIRoute):
-    """Reads at most MAX_REQUEST bytes of a request before FastAPI parses it: a larger one is a 413, whether it says
-    its length or not, and is never held in memory whole."""
-
     def get_route_handler(self):
         handler = super().get_route_handler()
 

@@ -59,7 +59,6 @@ log = logging.getLogger(__name__)
 
 
 def kinds() -> dict[str, str]:
-    """The kinds of channel the core plugins of this process contribute, each with the id of its plugin."""
     return {item["name"]: manifest.id for manifest, item in core_registry().contributions("channels")}
 
 
@@ -69,7 +68,6 @@ async def _granted(conn: AsyncConnection, plugin: str, project_id: int) -> bool:
 
 
 async def _bridgeable(conn: AsyncConnection, user: Principal, chat: ChatAccess, kind: str) -> str:
-    """The plugin of ``kind``, once ``user`` may bridge ``chat`` to a group of it; the refusal otherwise."""
     if chat.kind not in (chats.GROUP, chats.WORK):  # a work chat is a group chat the hub opened
         raise HTTPException(409, f"chat {chat.chat_id} is not a group chat: only a group chat is bridged")
     if not chat.projects:
@@ -86,10 +84,6 @@ async def _bridgeable(conn: AsyncConnection, user: Principal, chat: ChatAccess, 
 
 
 async def new_code(conn: AsyncConnection, user: Principal, chat_id: int, kind: str) -> tuple[str, datetime]:
-    """A one-time code that bridges chat ``chat_id`` to a group of ``kind``, made by ``user``'s web session, and when it
-    expires: 403 for any other credential, a session that ended or someone who is not a chat admin; it lives
-    ``telegram.LINK_SECONDS``, the hub keeps its SHA-256 alone, and it replaces the codes ``user`` made for the chat and
-    the kind that were not used."""
     if user.kind != WEB or user.scope is not None:
         raise HTTPException(403, FROM_SESSION)
     if not await session_live(conn, user.user_id, user.token_id):
@@ -105,16 +99,11 @@ async def new_code(conn: AsyncConnection, user: Principal, chat_id: int, kind: s
 
 
 async def make_code(engine: AsyncEngine, user: Principal, chat_id: int, kind: str) -> tuple[str, datetime]:
-    """``new_code`` in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await new_code(conn, user, chat_id, kind)
 
 
 async def redeem(conn: AsyncConnection, plugin: str, kind: str, code: str, group: str, config: dict):
-    """Bridge the chat code ``code`` of ``kind`` was made for to group ``group``, with the plugin's ``config``: the
-    bridge's row; None when the code is not one of the kind, was used, expired, or the session that made it ended.
-    403 when its maker is no longer a chat admin or a project no longer grants the plugin, 409 when the group is
-    bridged already. Audited as chat.bridge, as its maker."""
     if not isinstance(code, str) or not telegram.LINK_CODE.fullmatch(code):
         return None
     row = await store.live_code(conn, kind, telegram.code_hash(code))
@@ -137,8 +126,6 @@ async def redeem(conn: AsyncConnection, plugin: str, kind: str, code: str, group
 async def unlink(
     conn: AsyncConnection, bridge_id: int, via: str, *, actor_id: int | None = None, token_id: int | None = None
 ) -> bool:
-    """Take bridge ``bridge_id`` off, from ``via`` (web, cli, bot or admin); whether it was linked. Audited as
-    chat.unbridge."""
     if via not in UNLINKED_VIA:
         raise ValueError(f"a bridge is unlinked from {', '.join(UNLINKED_VIA)}")
     gone = await store.unlink_bridge(conn, bridge_id, via, actor_id)
@@ -151,16 +138,12 @@ async def unlink(
 
 
 async def move(conn: AsyncConnection, bridge_id: int, kind: str, group: str) -> bool:
-    """Bridge ``bridge_id`` follows its group to id ``group`` (a group the channel gave a new id); whether it moved.
-    409 when another bridge has that group."""
     if await store.group_taken(conn, bridge_id, kind, group):
         raise HTTPException(409, GROUP_TAKEN)
     return await store.move_bridge(conn, bridge_id, group)
 
 
 async def remove_bridge(engine: AsyncEngine, user: Principal, chat_id: int, bridge_id: int) -> Chat:
-    """Take bridge ``bridge_id`` of chat ``chat_id`` off for ``user``, a chat admin (from the web or the CLI) or a hub
-    admin: the chat as it reads now; 404 for a bridge the chat does not have, 403 for anyone else."""
     async with UnitOfWork(engine) as conn:
         chat = await chat_access(conn, user, chat_id, lock=True)
         if not await store.has_bridge(conn, chat_id, bridge_id):
@@ -179,9 +162,6 @@ async def remove_bridge(engine: AsyncEngine, user: Principal, chat_id: int, brid
 async def change_bridge(
     engine: AsyncEngine, user: Principal, chat_id: int, bridge_id: int, change: ChatBridgeChange
 ) -> Chat:
-    """Pause bridge ``bridge_id`` of chat ``chat_id``, make it active again or set the bound on the turns of its bots,
-    for a chat admin (from the web or the CLI) or a hub admin, as ``remove_bridge`` checks: the chat as it reads now;
-    404 for a bridge the chat does not have, 403 for anyone else. What changes nothing is not audited."""
     async with UnitOfWork(engine) as conn:
         chat = await chat_access(conn, user, chat_id, lock=True)
         row = await store.locked_bridge(conn, chat_id, bridge_id)

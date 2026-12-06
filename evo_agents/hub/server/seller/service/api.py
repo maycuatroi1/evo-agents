@@ -61,7 +61,6 @@ log = logging.getLogger(__name__)
 
 
 async def check_selling(request: Request, conn: AsyncConnection) -> None:
-    """404 while the feature seller is off, 503 while the hub cannot sell."""
     instance, _ = await hub_settings.feature_values(conn)
     if not features.enabled(features.BY_ID["seller"], instance):
         raise NotFound("this hub sells no plugins")
@@ -74,7 +73,6 @@ def _newest(versions: list[str]) -> str | None:
 
 
 async def info(request: Request) -> SellerApiInfo:
-    """The seller's id and key, and what it sells with its newest version."""
     async with request.app.state.engine.begin() as conn:
         await check_selling(request, conn)
         rows, versions = await repository.listed(conn)
@@ -97,7 +95,6 @@ async def info(request: Request) -> SellerApiInfo:
 
 
 async def _room(conn: AsyncConnection, address: str) -> None:
-    """429 when ``address`` or the seller has as many orders open as it may."""
     from_address, in_all = await repository.open_counts(conn, address)
     if from_address >= MAX_OPEN_PER_BUYER:
         raise HTTPException(
@@ -108,7 +105,6 @@ async def _room(conn: AsyncConnection, address: str) -> None:
 
 
 async def place_order(request: Request, body: OrderIn) -> OrderPlaced:
-    """Place order ``body`` of a listed plugin from the request's address; its secret is shown once."""
     config = request.app.state.config
     address = client_address(request)
     async with request.app.state.engine.begin() as conn:
@@ -157,7 +153,6 @@ async def place_order(request: Request, body: OrderIn) -> OrderPlaced:
 
 
 async def order_state(request: Request, number: str, secret: str) -> OrderState:
-    """Order ``number``, read with its secret, and its licence once paid; 404 for a wrong secret too."""
     async with request.app.state.engine.begin() as conn:
         await check_selling(request, conn)
         await expire_orders(conn)
@@ -197,7 +192,6 @@ def _licence(request: Request, authorization: str | None, hub: str, plugin: str)
 
 
 async def bundle(request: Request, plugin: str, version: str | None, authorization: str | None, hub: str):
-    """Version ``version`` of ``plugin`` (its newest when None), for a licence of hub ``hub`` that covers today."""
     async with request.app.state.engine.begin() as conn:
         await check_selling(request, conn)
         granted = _licence(request, authorization, hub, plugin)

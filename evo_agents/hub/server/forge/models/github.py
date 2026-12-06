@@ -18,11 +18,11 @@ CONFIG_ERRORS = {
 
 
 class GitHubRefused(Exception):
-    """GitHub turned down a token or a code; the message is safe to show."""
+    pass
 
 
 class GitHubUnavailable(Exception):
-    """GitHub did not answer in time, failed, or answered in a way the hub cannot use; safe to show."""
+    pass
 
 
 @dataclass(frozen=True)
@@ -33,7 +33,5 @@ class GitHubUser:
 
 @dataclass(frozen=True)
 class Target:
-    """A repo on GitHub, by owner and name."""
-
     owner: str
     name: str

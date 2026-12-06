@@ -38,8 +38,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub import jobs
 from evo_agents.hub.tables import core as tables
 
-EVENTS = ("run.state", "task.result", "chat.message", "curator.proposal")  # project_webhooks.events (0263)
-STATES = ("pending", "delivered", "failed")  # webhook_deliveries.state (0263)
+EVENTS = ("run.state", "task.result", "chat.message", "curator.proposal")  # project_webhooks.events
+STATES = ("pending", "delivered", "failed")  # webhook_deliveries.state
 MAX_URL_CHARS = 2048
 MAX_ERROR_CHARS = 2000
 MAX_ATTEMPTS = 8
@@ -54,18 +54,14 @@ USER_AGENT = "evo-agents-hub-webhooks"
 
 
 def webhook_aad(webhook_id: int) -> bytes:
-    """The associated data of the secret of webhook ``webhook_id``: it opens only as that webhook's."""
     return f"project-webhook:{webhook_id}".encode()
 
 
 def signature(secret: str, timestamp: str, body: bytes) -> str:
-    """``sha256=`` and the hex HMAC-SHA256 under ``secret`` of ``timestamp``, a dot and ``body``."""
     return "sha256=" + hmac.new(secret.encode(), timestamp.encode() + b"." + body, hashlib.sha256).hexdigest()
 
 
 async def enqueue(conn: AsyncConnection, event: str, project_id: int | None, payload: dict) -> int:
-    """Store a delivery of ``event`` of project ``project_id`` for each active webhook there that takes it, in the
-    caller's transaction; how many."""
     if project_id is None or event not in EVENTS:
         return 0
     h = tables.project_webhooks
@@ -80,5 +76,4 @@ async def enqueue(conn: AsyncConnection, event: str, project_id: int | None, pay
 
 
 def backoff(attempts: int) -> timedelta:
-    """How long a delivery waits after its ``attempts``-th failed try."""
     return timedelta(seconds=min(BACKOFF_SECONDS * 2 ** max(0, attempts - 1), BACKOFF_MAX_SECONDS))

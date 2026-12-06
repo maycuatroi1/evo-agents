@@ -36,8 +36,6 @@ router = APIRouter(prefix="/v1/plugin-api", tags=["plugin api"], responses={401:
 
 
 async def _answer(request: Request, work: Awaitable):
-    """What ``work``, a call of ``service.tasks`` in a transaction of its own, answers; a refusal of the feature tasks
-    as the hub's error body, nothing written."""
     try:
         return await work
     except TasksError as exc:

@@ -191,9 +191,6 @@ class GraphShape(BaseModel):
     shape: list[ShapeRow] = Field(description="visible edges by source kind, edge type and target kind, most first")
 
 
-# Reading
-
-
 def _hidden(project: str) -> HTTPException:
     return HTTPException(404, f"no node with that id is visible to you in project {project}")
 
@@ -324,8 +321,6 @@ async def show_neighbourhood(
         truncated=data["truncated"],
     )
 
-
-# The entity graph (``evo_agents.kg.views.entities``)
 
 EntityId = Annotated[str, Query(alias="id", min_length=1, max_length=1000, description="an entity's id or alias")]
 EntityLimit = Annotated[

@@ -14,7 +14,6 @@ async def login_of(conn: AsyncConnection, user_id: int) -> str:
 
 
 async def judged_entry(conn: AsyncConnection, run_id: int, *, lock: bool = False):
-    """The merge request of the queue judge run ``run_id`` judges; None for any other run."""
     q = tables.merge_queue
     query = select(q).where(q.c.judge_run_id == run_id)
     return (await conn.execute(query.with_for_update() if lock else query)).one_or_none()
@@ -26,7 +25,6 @@ async def run_request(conn: AsyncConnection, run_id: int):
 
 
 async def judge_run(conn: AsyncConnection, run_id: int):
-    """The row of run ``run_id`` a judge run's routes read, locked; None when it is gone."""
     r = tables.runs
     return (
         await conn.execute(

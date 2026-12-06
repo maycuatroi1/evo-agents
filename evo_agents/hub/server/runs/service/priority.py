@@ -29,24 +29,20 @@ RANKS = {level: rank for rank, level in enumerate(runs.PRIORITIES)}  # urgent 0,
 
 
 def rank(column):
-    """The rank of the priority in ``column``, 0 for urgent; a value no level names counts as the default."""
     return case(RANKS, value=column, else_=RANKS[runs.DEFAULT_PRIORITY])
 
 
 def claim_order(r=None) -> tuple:
-    """The order a worker claims the queued runs of ``r`` (tables.runs by default) in: priority, then id."""
     r = tables.runs if r is None else r
     return rank(r.c.priority), r.c.id
 
 
 def before(r, priority: str, run_id: int):
-    """Whether the run of ``r`` comes before a queued run of ``priority`` and id ``run_id`` in the claim's order."""
     mine = RANKS.get(priority, RANKS[runs.DEFAULT_PRIORITY])
     return or_(rank(r.c.priority) < mine, and_(rank(r.c.priority) == mine, r.c.id < run_id))
 
 
 async def ahead(conn: AsyncConnection, run_id: int, worker_id: int) -> int:
-    """How many runs queued for worker ``worker_id`` (pinned to it) its claim takes before queued run ``run_id``."""
     r = tables.runs
     priority = (await conn.execute(select(r.c.priority).where(r.c.id == run_id))).scalar_one()
     query = select(func.count()).where(
@@ -56,8 +52,6 @@ async def ahead(conn: AsyncConnection, run_id: int, worker_id: int) -> int:
 
 
 async def set_priority(conn: AsyncConnection, run_id: int, level: str, by: str) -> str:
-    """Give queued run ``run_id``, its row locked here, the priority ``level``, which a member or an agent ``by`` set;
-    the level it had. 409 for a run that is not queued; its log says who changed it."""
     if level not in RANKS:
         raise HTTPException(422, f"a priority is one of {', '.join(runs.PRIORITIES)}, not {level}")
     r = tables.runs
@@ -74,8 +68,6 @@ async def set_priority(conn: AsyncConnection, run_id: int, level: str, by: str) 
 
 
 async def change_priority(engine, user: Principal, project: str, run_id: int, level: str) -> Run:
-    """Give a queued run of ``project`` the priority ``level``, for a writer of the project: 404 for a run of another
-    project or one the caller cannot see, 403 below writer, 409 for a run that is not queued."""
     async with engine.begin() as conn:
         access = await project_access(conn, user, project)
         r = tables.runs

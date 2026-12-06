@@ -31,7 +31,6 @@ def _old_phrases(node):
 
 
 def document() -> dict:
-    """The OpenAPI document of the hub API as a dict, the same on every supported Python."""
     from evo_agents.hub.config.core import HubConfig
     from evo_agents.hub.server.app import create_app
 

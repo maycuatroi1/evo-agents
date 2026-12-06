@@ -50,8 +50,6 @@ WHOAMI_KEYS = ("login", "admin", "token", "grants")
 
 
 def last_url() -> str:
-    """The hub signed in to last, else the ``hub.url`` of the harness around the current directory; HubError asking
-    for --url when there is neither."""
     try:
         return load_credentials().url
     except HubError:
@@ -62,8 +60,6 @@ def last_url() -> str:
 
 
 def sign_out(account: Account, force: bool) -> str:
-    """Revoke the token of this machine on the hub, and say what became of it; HubError when the hub refused and
-    ``force`` was not given, so the token stays."""
     try:
         account.logout()
     except HubError as exc:
@@ -141,9 +137,6 @@ class Whoami(HubCommand):
 
 @dataclass(frozen=True)
 class Commands:
-    """Nodes attached one after the other under the same parser, in their order: words of ``hub`` itself, with no
-    group of their own."""
-
     nodes: tuple[Node, ...]
 
     def attach(self, subparsers: argparse._SubParsersAction) -> None:

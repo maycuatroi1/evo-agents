@@ -23,8 +23,6 @@ from evo_agents.hub.tables import core as tables
 
 @dataclass(frozen=True)
 class Delivery:
-    """A use case of a document in the ledger."""
-
     code: str
     state: str
     source: str
@@ -48,8 +46,6 @@ async def record(
     item_id: int | None = None,
     user_id: int | None = None,
 ) -> bool:
-    """Put use case ``code`` (its ref: the code, else the key) of document ``document_id`` in ``state`` from ``source``
-    with ``evidence``; whether the row was made or changed."""
     if state not in STATES or source not in SOURCES:
         raise ValueError(f"a ledger row has a state of {STATES} and a source of {SOURCES}, not {state} from {source}")
     s = tables.srs_delivery
@@ -78,7 +74,6 @@ async def record(
 
 
 async def read(conn: AsyncConnection, document_id: int) -> dict[str, Delivery]:
-    """The ledger of document ``document_id`` by ``ref_key`` of the use case's code."""
     s = tables.srs_delivery
     query = select(s).where(s.c.document_id == document_id).order_by(s.c.code_key)
     return {
@@ -97,7 +92,6 @@ async def read(conn: AsyncConnection, document_id: int) -> dict[str, Delivery]:
 
 
 async def states(conn: AsyncConnection, document_id: int) -> dict[str, str]:
-    """The state of each use case of document ``document_id`` the ledger knows, by ``ref_key``."""
     return {key: row.state for key, row in (await read(conn, document_id)).items()}
 
 

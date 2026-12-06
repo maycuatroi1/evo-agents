@@ -82,19 +82,14 @@ MAX_REPORT_WEEKS = 52
 
 
 def week_of(day: date) -> date:
-    """The Monday of the ISO week of ``day``: what a probe run's week is named by."""
     return day - timedelta(days=day.weekday())
 
 
 def placed_paths(paths: Iterable[str], runtime: str) -> list[str]:
-    """The paths among ``paths`` the arms of a probe run on ``runtime`` place: a harness file always, the repo's
-    .claude/settings.json and .claude/hooks/ on claude-code alone."""
     return [path for path in probe_paths(paths) if replay.harness_path(path) or runtime == CLAUDE_CODE]
 
 
 def probe_prompt(task: str, *, folder: str, harness_folder: str | None = None) -> str:
-    """The prompt of a session of a probe run: the probe's task alone, after the line that says where its repo is, and
-    where the files of the change's repo are when that is another repo (``harness_folder``); the same in both arms."""
     where = f"The repository is in the folder {folder}/ of your working directory."
     if harness_folder:
         where += f" {harness_folder}/ holds files of another repository of the project that this work follows."
@@ -102,9 +97,6 @@ def probe_prompt(task: str, *, folder: str, harness_folder: str | None = None) -
 
 
 def probe_path(path: str) -> bool:
-    """Whether a probe arm can place ``path`` (within its repo): a harness file (``replay.harness_path``: AGENTS.md or
-    CLAUDE.md anywhere, a file of a skill), the repo's ``.claude/settings.json``, or a file under its ``.claude/hooks/``.
-    """
     if not isinstance(path, str) or not path:
         return False
     parts = PurePosixPath(path).parts
@@ -117,13 +109,10 @@ def probe_path(path: str) -> bool:
 
 
 def probe_paths(paths: Iterable[str]) -> list[str]:
-    """The paths among ``paths`` a probe arm can place, each once, sorted."""
     return sorted({path for path in paths if isinstance(path, str) and probe_path(path)})
 
 
 def ref_problem(ref: object) -> str | None:
-    """Why ``ref`` cannot be a plugin probe's ref, or None: 1 to MAX_REF_CHARS characters of letters, digits and
-    ``._:/@-``, starting with a letter or a digit. The phrase goes after "the probe's ref"."""
     if not isinstance(ref, str) or not ref:
         return "is empty"
     if len(ref) > MAX_REF_CHARS:
@@ -134,9 +123,6 @@ def ref_problem(ref: object) -> str | None:
 
 
 def arms_problem(on: object, off: object) -> str | None:
-    """Why ``on`` and ``off`` ({path: text} each) cannot be the arms of a plugin probe, or None: every path one a
-    probe arm can place (``probe_path``), every content text, at least one file, the two arms not the same, at most
-    MAX_ARM_FILES paths and MAX_ARMS_BYTES bytes together. A path one arm lacks is absent in that arm's sessions."""
     if not isinstance(on, Mapping) or not isinstance(off, Mapping):
         return "each arm is a mapping of a path to the file's text"
     paths = set(on) | set(off)
@@ -162,9 +148,6 @@ def arms_problem(on: object, off: object) -> str | None:
 
 
 def verify_problem(verify: str) -> str | None:
-    """Why ``verify`` cannot be a probe's verify, or None: one shell line of at most MAX_VERIFY_CHARS characters that
-    the shell reads (``shell_problem``) and whose first program is a real command (``programs``: not a builtin such as
-    ``true`` or ``exit 0`` alone, which would pass every arm). The phrase goes after "the probe's verify"."""
     if not isinstance(verify, str) or not verify.strip():
         return "is empty"
     if "\n" in verify or "\r" in verify:
@@ -180,15 +163,11 @@ def verify_problem(verify: str) -> str | None:
 
 
 def arm_counts(sessions: Iterable[dict], arm: str) -> tuple[int, int]:
-    """(sessions, failed sessions) of ``arm`` among the sessions a probe run reported."""
     found = [item for item in sessions if isinstance(item, dict) and item.get("arm") == arm]
     return len(found), sum(not item.get("passed") for item in found)
 
 
 def recurrence(runs: int, failed: int, k: int) -> float | None:
-    """1 - pass^k of an arm whose ``runs`` sessions failed ``failed`` times: the chance that k sessions in a row do not
-    all pass, by the unbiased estimate of tau-bench (C(c, k) / C(n, k) for c passes in n sessions); with fewer than k
-    sessions, 1 - (c / n)^k. With n = k it is 1 as soon as one session failed, else 0. None without a session."""
     if runs <= 0:
         return None
     passed = runs - failed
@@ -197,9 +176,6 @@ def recurrence(runs: int, failed: int, k: int) -> float | None:
 
 
 def status_of(state: str | None, on_failed: int, off_runs: int, off_failed: int) -> str:
-    """The status a probe run's row of ``state`` (None: the week has none) gives its probe, runtime and model: a row
-    done is recurring when arm on failed, not_reproduced when arm off did not fail either, holds otherwise; a stale row
-    is stale; any other, or none, is unmeasured."""
     if state == "stale":
         return "stale"
     if state != "done":
@@ -223,8 +199,6 @@ MAX_ASSIGNED_TASK_BYTES = 2 * 1024  # the task of a probe to replace, in the pro
 
 
 def repeated(weeks: list[dict], status: str) -> list:
-    """The keys ((probe, runtime, model) each) whose status is ``status`` in every one of ``weeks`` ({key: status}
-    each, as many as REPEAT_WEEKS), in the order of the first; none without weeks."""
     if not weeks:
         return []
     return [key for key, found in weeks[0].items() if found == status and all(w.get(key) == status for w in weeks[1:])]

@@ -8,7 +8,6 @@ from __future__ import annotations
 
 
 def record_rule(key: str, which: str) -> str:
-    """How the agent of a plan run records step ``key`` (KEY: any), its verify run once as a job of the worker."""
     return (
         f"- Record progress only with `evo-agents worker step`: `evo-agents worker step {key} in_progress --repo REPO` "
         f"when you start {which}, and `evo-agents worker step {key} done --repo REPO --evidence TEXT --verify COMMAND` "

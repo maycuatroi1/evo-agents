@@ -73,15 +73,12 @@ RUN_ONLY = (
 
 @dataclass(frozen=True)
 class McpSession:
-    """What the request says about the session: its project (None without X-Evo-Project) and its sink."""
-
     project: str | None
     sink: str
     local_run: int | None = None  # X-Evo-Local-Run: the local run of the session, for plan_step
 
 
 def transport_security(config: HubConfig) -> TransportSecuritySettings:
-    """The hosts and origins /mcp answers: loopback, the public URL, and the address the server listens on."""
     hosts, origins = [], []
     for name in LOOPBACK:
         hosts += [name, f"{name}:*"]
@@ -104,14 +101,10 @@ def transport_security(config: HubConfig) -> TransportSecuritySettings:
 
 
 def allowed(value: str, patterns: list[str]) -> bool:
-    """``value`` matches one of ``patterns``: exactly, or ``base:*`` with any port, as the SDK matches them."""
     return any(value == pattern or (pattern.endswith(":*") and value.startswith(pattern[:-1])) for pattern in patterns)
 
 
 class McpGate:
-    """Pure ASGI middleware in front of /mcp (see the module): it refuses what must not reach the SDK, and hands
-    the rest on at the mounted endpoint with the caller and the session in ``request.state``."""
-
     def __init__(self, app, security: TransportSecuritySettings):
         self.app = app
         self.security = security
@@ -221,5 +214,4 @@ def _unauthorized(request: Request, message: str):
 
 
 def http_detail(exc: HTTPException) -> str:
-    """The message of a refusal of the hub's routes."""
     return exc.detail if isinstance(exc.detail, str) else f"the hub refused the call (HTTP {exc.status_code})"

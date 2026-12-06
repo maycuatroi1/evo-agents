@@ -78,9 +78,6 @@ CARD_FIELDS = (
 
 
 class CanvasError(Exception):
-    """Why the hub refuses a request about canvases, with the HTTP status a route answers and any detail (the claims
-    of a conflict, the problems of an import); nothing was written."""
-
     def __init__(self, status: int, message: str, detail: list | None = None):
         super().__init__(message)
         self.status = status
@@ -89,12 +86,10 @@ class CanvasError(Exception):
 
 
 def code(number: int) -> str:
-    """The code a claim is shown and named by: CL-<number>."""
     return f"CL-{number}"
 
 
 def number_of(ref: str) -> int:
-    """The number ``ref`` (CL-3, or 3) names; 422 when it names none."""
     matched = CODE.match(ref.strip())
     if matched is None:
         raise CanvasError(422, f"{ref!r} names no claim: a claim is named CL-<number>, as CL-3")
@@ -103,9 +98,6 @@ def number_of(ref: str) -> int:
 
 @dataclass(frozen=True)
 class Content:
-    """A claim at one rev: its cell, its place in the cell, its text, status, confidence, test card, and whether it is
-    archived."""
-
     cell: str
     position: int
     text: str
@@ -168,7 +160,6 @@ def _deadline(value) -> str:
 
 
 def _links(name: str, value, one) -> tuple[str, ...]:
-    """The links ``value`` gives, each checked by ``one``, without repeats (as ``code_key`` compares them), sorted."""
     if not isinstance(value, list | tuple) or len(value) > MAX_LINKS:
         raise CanvasError(422, f"{name} takes a list of at most {MAX_LINKS}")
     found: dict[str, str] = {}
@@ -209,17 +200,14 @@ def _opportunity(value) -> str:
 
 
 def checked_use_cases(value) -> tuple[str, ...]:
-    """The use case codes ``value`` gives, each with its whitespace runs as one space, sorted, without repeats."""
     return _links("use_cases", value, _use_case)
 
 
 def checked_signal_keys(value) -> tuple[str, ...]:
-    """The signal keys ``value`` gives, sorted, without repeats."""
     return _links("signal_keys", value, _signal_key)
 
 
 def checked_problems(value) -> tuple[str, ...]:
-    """The problem codes ``value`` gives, by number, without repeats."""
     if not isinstance(value, list | tuple) or len(value) > MAX_LINKS:
         raise CanvasError(422, f"problems takes a list of at most {MAX_LINKS}")
     found = {_problem(item) for item in value}
@@ -227,7 +215,6 @@ def checked_problems(value) -> tuple[str, ...]:
 
 
 def checked_opportunities(value) -> tuple[str, ...]:
-    """The opportunity codes ``value`` gives, by number, without repeats."""
     if not isinstance(value, list | tuple) or len(value) > MAX_LINKS:
         raise CanvasError(422, f"opportunities takes a list of at most {MAX_LINKS}")
     found = {_opportunity(item) for item in value}
@@ -249,7 +236,6 @@ CARD_CHECKS = {  # field of a test card -> what checks it and gives the value ke
 
 
 def checked_card(value) -> dict | None:
-    """The test card ``value`` gives, its fields checked and in their order; None for none, or one with no field."""
     if value is None:
         return None
     if not isinstance(value, dict):
@@ -279,7 +265,6 @@ CHECKS = {  # field of a claim -> what checks it and gives the value kept
 
 
 def changed(content: Content, values: dict) -> Content:
-    """``content`` with the fields ``values`` sets, each checked; 422 for a field a claim does not have."""
     unknown = sorted(set(values) - set(FIELDS))
     if unknown:
         raise CanvasError(422, f"a claim has no field {', '.join(unknown)}; its fields are {', '.join(FIELDS)}")
@@ -309,8 +294,6 @@ def _flat(content: Content | None) -> dict:
 
 
 def diff(before: Content | None, after: Content | None) -> list[dict]:
-    """The fields that differ from ``before`` to ``after``, a test card's field by field (``test_card.deadline``),
-    each as ``{field, before, after}``; every field of ``after`` when there is no ``before``."""
     old, new = _flat(before), _flat(after)
     names = [name for name in (*FIELDS, *(f"test_card.{n}" for n in CARD_FIELDS)) if name != "test_card"]
     return [

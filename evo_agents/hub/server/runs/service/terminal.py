@@ -21,15 +21,11 @@ from evo_agents.hub.server.security import Principal
 
 
 async def open_session(engine: AsyncEngine, session: TerminalSession, project: str) -> None:
-    """Check the run and the session's age, reserve the run's terminal for ``session`` and audit it, in one
-    transaction: the reservation stands only once it committed (the caller drops it when this raises)."""
     async with UnitOfWork(engine) as conn:
         await _open_session(conn, session, project)
 
 
 def _check_run(run, user: Principal, run_id: int) -> None:
-    """Refusal unless ``user`` dispatched run ``run_id``, which is open on a worker of theirs that allows the web
-    terminal."""
     if run.dispatched_by != user.user_id:
         raise Refusal(frames.CLOSE_FORBIDDEN, f"only {run.owner}, who dispatched run {run_id}, may open its terminal")
     if run.state not in OPEN_STATES or run.worker_id is None:
@@ -72,12 +68,10 @@ async def _audit(conn: AsyncConnection, user: Principal, project_id: int, action
 
 
 async def record_close(engine: AsyncEngine, user: Principal, project_id: int, target: str) -> None:
-    """Audit a terminal session that closed (terminal.close), ``target`` naming the run and how it ended."""
     async with UnitOfWork(engine) as conn:
         await _audit(conn, user, project_id, audit.TERMINAL_CLOSE, target)
 
 
 async def worker_and_run(engine: AsyncEngine, token_id: int, run_id: int) -> tuple[Row | None, Row | None]:
-    """The worker of token ``token_id`` (id, name, revoked_at) and who holds run ``run_id`` (worker_id, state)."""
     async with UnitOfWork(engine) as conn:
         return await repository.worker_of_token(conn, token_id), await repository.held_run(conn, run_id)

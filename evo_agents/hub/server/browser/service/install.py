@@ -42,7 +42,6 @@ log = logging.getLogger(__name__)
 
 
 def shown(fields: dict) -> None:
-    """Fold a listed worker's columns of the request into browser_install, in place."""
     requested_at, ended_at, outcome, reason = (fields.pop(column.name) for column in repository.columns())
     fields["browser_install"] = (
         None
@@ -57,7 +56,6 @@ async def _end(conn: AsyncConnection, worker_id: int, outcome: str, reason: str 
 
 
 def _ending(body: HeartbeatRequest, requested_at: datetime):
-    """(outcome, reason) when this heartbeat shows the open request ended, else None."""
     features = body.features or ()
     if runs.BROWSER in features and body.browser is not None:
         return "installed", None
@@ -70,8 +68,6 @@ def _ending(body: HeartbeatRequest, requested_at: datetime):
 
 
 async def settle(conn: AsyncConnection, worker_id: int, body: HeartbeatRequest) -> BrowserInstallRequest | None:
-    """The worker's open request as the heartbeat answer carries it, once this heartbeat's ending of it, if any, is
-    recorded; None when none is open."""
     requested_at = await repository.open_since(conn, worker_id)
     if requested_at is None:
         return None
@@ -95,13 +91,10 @@ def _refusal(worker_id: int, row) -> str | None:
 
 
 def is_open(row) -> bool:
-    """Whether the worker ``row`` (with ``columns``) has a request no heartbeat ended yet."""
     return row.browser_install_requested_at is not None and row.browser_install_ended_at is None
 
 
 def held_back(row, now: datetime | None = None) -> bool:
-    """Whether the last request of the worker ``row`` (with ``columns``) ended without Chromium (cancelled, failed or
-    impossible) less than REASK_AFTER before ``now``: the hub opens none over it before."""
     ended_at = row.browser_install_ended_at
     if ended_at is None or row.browser_install_outcome not in WITHOUT_CHROMIUM:
         return False
@@ -109,9 +102,6 @@ def held_back(row, now: datetime | None = None) -> bool:
 
 
 def askable(row, owner_id: int, now: datetime | None = None) -> bool:
-    """Whether the hub asks the worker ``row`` (``queue_fit``'s, with ``columns``) to install Chromium for a run of
-    ``owner_id``: online and its owner's, its daemon says browser_install and not browser, with no request open or
-    held back."""
     features = row.features or ()
     return (
         bool(row.online)
@@ -124,8 +114,6 @@ def askable(row, owner_id: int, now: datetime | None = None) -> bool:
 
 
 async def set_request(conn: AsyncConnection, user: Principal, worker_id: int, target: str, *, open_it: bool) -> None:
-    """Open the worker's request (``open_it``) or cancel it, audited when it changes; the caller checked the worker
-    is one ``user`` may drain and not revoked, and holds its row locked."""
     row = await repository.state(conn, worker_id)
     if open_it:
         refusal = _refusal(worker_id, row)
@@ -145,8 +133,6 @@ async def set_request(conn: AsyncConnection, user: Principal, worker_id: int, ta
 
 
 async def _ask(conn: AsyncConnection, worker_id: int, run) -> bool:
-    """Open a request on the worker ``worker_id`` for the queued ``run``, audited with no actor; False when another
-    pass holds its row, or it was revoked, has Chromium, says no browser_install or has a request open since."""
     row = await repository.locked_state(conn, worker_id)
     if row is None or row.revoked_at is not None or _refusal(worker_id, row) is not None or is_open(row):
         return False
@@ -160,9 +146,6 @@ async def _ask(conn: AsyncConnection, worker_id: int, run) -> bool:
 
 
 async def ask_for_queued(engine: AsyncEngine, batch: int = ASK_BATCH) -> int:
-    """For each queued run dispatched with browser (the oldest ``batch``) that no worker can take, open a request on
-    the nearest worker of the run's owner that lacks nothing but Chromium and can install it from the hub
-    (``askable``), each in a transaction of its own. Returns how many requests it opened."""
     from evo_agents.hub.server.runs.service import queue_fit  # it reads this module's columns
 
     async with engine.begin() as conn:

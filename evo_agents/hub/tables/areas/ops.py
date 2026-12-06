@@ -61,8 +61,8 @@ def _batches(metadata: MetaData) -> Table:
         Column("closes_at", DateTime(timezone=True), nullable=False),
         when("closed_at"),
         Column("run_id", BigInteger),
-        Column("thread_id", BigInteger),  # the ops thread opened for it (0241)
-        Column("recurring", Boolean, nullable=False, server_default=false()),  # its cause key came back often (0241)
+        Column("thread_id", BigInteger),  # the ops thread opened for it
+        Column("recurring", Boolean, nullable=False, server_default=false()),  # its cause key came back often
         fkey(name, "project_id", "projects", ondelete="CASCADE"),
         fkey(name, "run_id", "runs", ondelete="SET NULL"),
         fkey(name, "thread_id", "orchestrator_threads", ondelete="SET NULL"),
@@ -106,5 +106,4 @@ def _items(metadata: MetaData) -> Table:
 
 
 def ops_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
-    """ops_cursors, ops_batches and ops_items, added to ``metadata``."""
     return _cursors(metadata), _batches(metadata), _items(metadata)

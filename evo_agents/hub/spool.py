@@ -105,8 +105,6 @@ def spool_root() -> Path:
 
 
 def threshold(env: Mapping[str, str], variable: str = THRESHOLD_VARIABLE, default: int = THRESHOLD) -> int | None:
-    """The threshold in characters, or None when ``variable`` (EVO_SPOOL_THRESHOLD) turns the hook off; a value that
-    is not a whole number counts as unset."""
     value = env.get(variable, "").strip().lower()
     if value in ("0", "off"):
         return None
@@ -114,8 +112,6 @@ def threshold(env: Mapping[str, str], variable: str = THRESHOLD_VARIABLE, defaul
 
 
 def read_threshold(env: Mapping[str, str]) -> int | None:
-    """The threshold of a Read without offset or limit, or None when EVO_SPOOL_READ_THRESHOLD leaves every Read
-    whole."""
     return threshold(env, READ_THRESHOLD_VARIABLE, READ_THRESHOLD)
 
 
@@ -127,12 +123,7 @@ def keep_days(env: Mapping[str, str]) -> float:
     return days if days > 0 else DAYS
 
 
-# The view the model gets
-
-
 def excerpt(text: str, note: str, head: int, tail: int) -> str:
-    """The first ``head`` and last ``tail`` characters of ``text`` around ``note``, cut at a line end when one is
-    near, so no line shows half."""
     if len(text) <= head + tail:
         return f"{text}\n\n{note}"
     start, end = text[:head], text[-tail:]
@@ -146,7 +137,6 @@ def excerpt(text: str, note: str, head: int, tail: int) -> str:
 
 
 def head_lines(lines: list[str], head: int) -> list[str]:
-    """The first of ``lines`` that fit in ``head`` characters, at least the first, cut to ``head``."""
     kept, used = [], 0
     for line in lines:
         if kept and used + len(line) + 1 > head:
@@ -158,9 +148,6 @@ def head_lines(lines: list[str], head: int) -> list[str]:
 
 @dataclass
 class Long:
-    """One result the hook may spool: the whole text for the file, its size as the tool gave it, and ``render``,
-    which builds the tool's output for the model from the note and the head and tail sizes."""
-
     text: str
     size: int
     render: Callable[[str, int, int], object]
@@ -168,15 +155,11 @@ class Long:
     first_line: int = 1
 
 
-# Each tool's output
-
-
 def _string(value) -> str:
     return value if isinstance(value, str) else ""
 
 
 def _saved_copy(response: dict) -> str | None:
-    """The whole output of a long command from the file Claude Code saved it in; None when that cannot be read."""
     path = response.get("persistedOutputPath")
     if not isinstance(path, str) or not os.path.isabs(path):
         return None
@@ -265,13 +248,9 @@ HANDLERS: dict[str, Callable[..., Long | None]] = {"Bash": bash, "Read": read, "
 
 
 def handler(tool_name) -> Callable[..., Long | None] | None:
-    """How to read a tool's output; None for a tool the hook leaves alone, those of evo-hub and evo-kg among them."""
     if not isinstance(tool_name, str) or tool_name.startswith(SELF_LIMITED):
         return None
     return mcp if tool_name.startswith("mcp__") else HANDLERS.get(tool_name)
-
-
-# The spool file
 
 
 def _name(value, fallback: str) -> str:
@@ -279,7 +258,6 @@ def _name(value, fallback: str) -> str:
 
 
 def write_spool(root: Path, session: str, call: str, text: str) -> Path:
-    """Write ``text`` to ``root/session/call.txt``, the directories 0700 and the file 0600 whatever the umask."""
     directory = root / session
     for path in (root, directory):
         path.mkdir(mode=DIR_MODE, parents=True, exist_ok=True)
@@ -294,8 +272,6 @@ def write_spool(root: Path, session: str, call: str, text: str) -> Path:
 
 
 def prune(root: Path, keep_seconds: float, now: float) -> int:
-    """Delete the spool files older than ``keep_seconds`` and the session directories left empty, at most once every
-    PRUNE_EVERY seconds; how many files went."""
     stamp = root / STAMP
     with contextlib.suppress(OSError):
         if 0 <= now - stamp.stat().st_mtime < PRUNE_EVERY:
@@ -324,11 +300,7 @@ def _entries(directory: Path) -> list[Path]:
         return []
 
 
-# The hook
-
-
 def note(long: Long, path: Path, head: int, days: float) -> str:
-    """The line that tells the model what was left out and where the whole result is."""
     kept = f"kept {days:g} days"
     if long.lines is None:
         return (
@@ -348,14 +320,11 @@ def note(long: Long, path: Path, head: int, days: float) -> str:
 
 
 def prints_handoff(tool_name, tool_input) -> bool:
-    """Whether the call is a Bash command that prints a plan's handoff, which the hub sized to a budget and which a
-    step's agent must read whole."""
     command = tool_input.get("command") if isinstance(tool_input, dict) else None
     return tool_name == "Bash" and isinstance(command, str) and HANDOFF_COMMAND.search(command) is not None
 
 
 def mentions_spool(tool_input) -> bool:
-    """Whether the call names the spool directory, as when the agent reads a spool file."""
     try:
         text = json.dumps(tool_input, ensure_ascii=False)
     except (TypeError, ValueError):
@@ -364,7 +333,6 @@ def mentions_spool(tool_input) -> bool:
 
 
 def post_tool_use(payload: dict, env: Mapping[str, str], now: float) -> dict | None:
-    """The hook's answer to one PostToolUse payload, after writing its spool file; None leaves the result as it is."""
     if payload.get("hook_event_name") != "PostToolUse" or "turn_id" in payload:  # Codex sends a turn_id
         return None
     name, given = payload.get("tool_name"), payload.get("tool_input")

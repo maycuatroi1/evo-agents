@@ -22,9 +22,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def _last_review(conn: AsyncConnection, project_id: int) -> datetime | None:
-    """When the project's previous review of a night was queued: the moment review.trigger counted it from
-    (figures.trigger.at), else when its figures were counted; a review run that was cancelled is none. None: no
-    review yet."""
     cf, r = tables.curator_figures, tables.runs
     query = (
         select(cf.c.until, cf.c.figures["trigger"]["at"].astext.label("at"))
@@ -40,9 +37,6 @@ async def _last_review(conn: AsyncConnection, project_id: int) -> datetime | Non
 
 
 async def _failed_of_the_agent(conn: AsyncConnection, access: ProjectAccess, since: datetime, until: datetime) -> int:
-    """The runs of the project that failed or were lost in [since, until) of a cause of the agent's
-    (``curator.is_agents``): never a local run, nor a review or history run of the Curator, nor one of a plan the
-    owner may not read."""
     r = tables.runs
     plans = await visible_plans(conn, access, None)
     query = select(r.c.failure_cause, r.c.error, r.c.state).where(
@@ -58,8 +52,6 @@ async def _failed_of_the_agent(conn: AsyncConnection, access: ProjectAccess, sin
 
 
 async def _corrections(conn: AsyncConnection, access: ProjectAccess, since: datetime, until: datetime, owner_id) -> int:
-    """The turns of a person in the sessions of [since, until) that correct the agent (``review.is_correction``), as
-    the figures count them."""
     held = await facet_figures.sessions_of(conn, access, since, until, owner_id)
     return sum(
         1
@@ -70,10 +62,6 @@ async def _corrections(conn: AsyncConnection, access: ProjectAccess, since: date
 
 
 async def review_due(conn: AsyncConnection, due, access: ProjectAccess, until: datetime) -> dict | None:
-    """Under the charter's review.trigger, what makes the review of schedule ``due`` due now (``curator.review_wait``),
-    kept as the figures' ``trigger``: ``at`` (now), ``since`` (the previous review, null for the first), ``why``
-    (first, max_gap or min_new) and the new evidence counted (failed_runs, traces, corrections); None when it is not
-    due yet. The counts stop as soon as they reach min_new."""
     trigger = curator.review_trigger_of(due.body)
     last = await _last_review(conn, due.project_id)
     wait = curator.review_wait(trigger, last, due.now)

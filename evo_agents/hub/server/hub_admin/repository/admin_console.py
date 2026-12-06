@@ -13,12 +13,10 @@ from evo_agents.hub.tables import core as tables
 
 
 def _key(after: tuple[datetime, int], at, row_id):
-    """The sort key of a cursor, bound with the types of its columns (an id may need all of bigint)."""
     return tuple_(literal(after[0], at.type), literal(after[1], row_id.type))
 
 
 def _trail(actor, action, project, since, until, after: tuple[datetime, int] | None, limit: int):
-    """The audit rows the filters leave, newest first, at most ``limit``; only those after the sort key ``after``."""
     trail, users, projects = tables.audit, tables.users, tables.projects
     query = select(
         trail.c.id,
@@ -51,8 +49,6 @@ def _trail(actor, action, project, since, until, after: tuple[datetime, int] | N
 
 
 def _actions():
-    """Every distinct action without reading the whole table: one index probe per action (audit_action_idx, schema
-    0007). A recursive CTE starts from the first action and each step takes the next one after it."""
     trail = tables.audit
     first = select(trail.c.action).order_by(trail.c.action).limit(1)
     found = first.cte("found", recursive=True)
@@ -80,7 +76,6 @@ TOKEN_FILTERS = {
 
 
 def _listed(login, kind, state: str, after: tuple[datetime, int] | None, limit: int):
-    """The tokens of every user the filters leave, newest first, at most ``limit``; only those after ``after``."""
     tokens, users = tables.tokens, tables.users
     token_state = case(
         (tokens.c.revoked_at.is_not(None), "revoked"),
@@ -110,22 +105,18 @@ def _listed(login, kind, state: str, after: tuple[datetime, int] | None, limit: 
 
 
 async def trail_rows(conn: AsyncConnection, actor, action, project, since, until, after, limit: int):
-    """The rows of ``_trail``."""
     return (await conn.execute(_trail(actor, action, project, since, until, after, limit))).all()
 
 
 async def actions(conn: AsyncConnection) -> list[str]:
-    """Every distinct action of the trail, in alphabetical order."""
     return list((await conn.execute(_actions())).scalars())
 
 
 async def token_rows(conn: AsyncConnection, login, kind, state: str, after, limit: int):
-    """The rows of ``_listed``."""
     return (await conn.execute(_listed(login, kind, state, after, limit))).all()
 
 
 async def revoke_token(conn: AsyncConnection, token_id: int) -> str | None:
-    """Revoke token ``token_id`` unless it was; the login of its owner, or None when nothing was revoked."""
     tokens, users = tables.tokens, tables.users
     revoked = await conn.execute(
         update(tokens)
@@ -137,7 +128,6 @@ async def revoke_token(conn: AsyncConnection, token_id: int) -> str | None:
 
 
 async def token_revoked_at(conn: AsyncConnection, token_id: int):
-    """(revoked_at,) of token ``token_id``, or None when the hub never issued it."""
     tokens = tables.tokens
     found = await conn.execute(select(tokens.c.revoked_at).where(tokens.c.id == token_id))
     return found.first()

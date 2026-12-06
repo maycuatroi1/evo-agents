@@ -39,9 +39,6 @@ PAGED: dict[int | str, dict[str, Any]] = {
 
 @dataclass(frozen=True)
 class Page:
-    """The slice of a list a request asked for: at most ``limit`` items (None: no limit) after the first ``offset``.
-    ``response`` carries X-Total-Count; a handler called as a function, as the MCP tools call it, has none."""
-
     limit: int | None = None
     offset: int = 0
     response: Response | None = None
@@ -51,14 +48,11 @@ class Page:
         return self.limit is None and self.offset == 0
 
     def of(self, items: list) -> list:
-        """The page of ``items``, the whole list in its order, with X-Total-Count set to the length of ``items``."""
         self._total(len(items))
         end = None if self.limit is None else self.offset + self.limit
         return items[self.offset : end]
 
     async def rows(self, conn: AsyncConnection, query: Select) -> Sequence[Row]:
-        """The rows of ``query`` on the page, cut in SQL, with X-Total-Count set to the number of rows of the whole
-        query. Only a paged request runs the count."""
         if self.whole:
             rows = (await conn.execute(query)).all()
             self._total(len(rows))

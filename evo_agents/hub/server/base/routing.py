@@ -10,8 +10,6 @@ STREAM_CACHE_CONTROL = "no-cache, no-transform"  # FastAPI's own is no-cache
 
 
 class StreamRoute(APIRoute):
-    """Answers a stream of server-sent events with STREAM_CACHE_CONTROL in place of FastAPI's Cache-Control."""
-
     def get_route_handler(self):
         handler = super().get_route_handler()
 

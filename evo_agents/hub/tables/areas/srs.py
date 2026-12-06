@@ -132,30 +132,20 @@ KG_NODE_KINDS = {"use_case": "UseCase", "business_rule": "Requirement", "nfr": "
 
 
 def kg_node_id(kind: str, code: str | None) -> str | None:
-    """The id of the node of the knowledge graph an item of ``kind`` with ``code`` is: the id the link stage gives a
-    mention of the code, ``<kind>:<code>`` with whitespace runs as one space (``usecase:UC ORD-1``,
-    ``requirement:BR ORD1-2``); None for a kind that is no node, or an item without a code."""
     node = KG_NODE_KINDS.get(kind)
     return f"{node.lower()}:{' '.join(code.split())}" if node and code and code.strip() else None
 
 
 def frame_task_key(slug: str, version: int, code: str) -> str:
-    """The external_key of the frame task of use case ``code``, new in version ``version`` of document ``slug``:
-    ``srs:order-flow:3:UC ORD-1``, whitespace runs of the code as one space. A second approval of the same version
-    finds the task by it, and the plugin tasks knows a frame task by its prefix (FRAME_TASK_PREFIX)."""
     return f"{FRAME_TASK_PREFIX}{slug}:{version}:{' '.join(code.split())}"
 
 
 def code_key(code: str) -> str:
-    """The form two codes are compared in, as srs_codes.code_key holds it: whitespace runs as one space, case folded.
-    The plugin tasks finds an item by code in this form too."""
     return " ".join(code.split()).casefold()
 
 
 @dataclass(frozen=True)
 class SrsTables:
-    """The tables of the core plugin srs, by what each holds."""
-
     documents: Table
     texts: Table
     versions: Table
@@ -392,7 +382,7 @@ def _findings(metadata: MetaData) -> Table:
         Column("run_id", BigInteger),
         Column("label", JSONB, nullable=False),
         Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
-        Column("commit_authors", JSONB, nullable=False, server_default="[]"),  # 0070
+        Column("commit_authors", JSONB, nullable=False, server_default="[]"),
         Column("options", JSONB, nullable=False, server_default="[]"),  # 0225: the choices members pick from
         fkey(name, "document_id", "srs_documents", ondelete="CASCADE"),
         fkey(name, "version_id", "srs_versions", ondelete="CASCADE"),
@@ -555,8 +545,6 @@ def _acceptance_results(metadata: MetaData) -> Table:
 
 
 def srs_tables(metadata: MetaData) -> SrsTables:
-    """The tables of the core plugin srs, added to ``metadata`` (which holds projects, users, runs and chats
-    already)."""
     return SrsTables(
         documents=_documents(metadata),
         texts=_texts(metadata),

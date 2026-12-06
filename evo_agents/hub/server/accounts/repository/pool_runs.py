@@ -13,8 +13,6 @@ from evo_agents.hub.tables import core as tables
 
 
 def pool_env_accounts(pool_id: int, *, lock: bool):
-    """The live env accounts of account pool ``pool_id``, past their end or not, by name. With ``lock`` their rows are
-    shared-locked. Each row carries its owner (a member) or its profile (an agent's account), which its sealing names."""
     s, m = tables.secrets, tables.account_pool_members
     statement = (
         select(
@@ -39,10 +37,6 @@ def pool_env_accounts(pool_id: int, *, lock: bool):
 
 
 def usable_member(env_vars: tuple[str, ...] = MODEL_ENV_VARS, *, providers: bool = True):
-    """A member of the account pool of the run being claimed (``tables.runs``, correlated) a run can take now: its
-    secret live, not past its end (an OAuth account whose access token ended is, as the lease refreshes it first:
-    ``refresh``; one whose refresh the endpoint refused is cooling), not paused and not cooling, an env account
-    of a model variable (of ``env_vars`` when named) or, with ``providers``, a provider account."""
     m, s, a, ap, r = (
         tables.account_pool_members,
         tables.secrets,
@@ -70,8 +64,6 @@ def usable_member(env_vars: tuple[str, ...] = MODEL_ENV_VARS, *, providers: bool
 
 
 def picked_cooling():
-    """The run being claimed (``tables.runs``, correlated) was given an account by hand that is paused or cools now: it
-    cannot fail over, so it would only hit the account's limit again."""
     ra, a, r = tables.run_accounts, tables.accounts, tables.runs
     return exists().where(
         ra.c.run_id == r.c.id,
@@ -82,11 +74,6 @@ def picked_cooling():
 
 
 def claim_gate():
-    """The condition on the run being claimed that account pools hold: a run of an agent in pool mode is taken only
-    while the agent's account pool has an account the run can use, or when the run took an account already (a resumed
-    run, a run that failed over), and never while an account picked for it by hand is paused or cools down
-    (``picked_cooling``): it waits in the queue for the account rather than start and stop on its limit. The Curator's
-    runs and a browser login take their accounts as before, and a command run, whose shell calls no model, none."""
     from evo_agents.hub.server.agents.repository import (
         placement as agent_placement,  # it reads this module's neighbours: imported when used
     )
@@ -101,8 +88,6 @@ def claim_gate():
 
 
 async def is_pooled(conn: AsyncConnection, run_id: int) -> bool:
-    """Whether run ``run_id`` is one of an agent in pool mode whose model account is its account pool's alone: not a run
-    of the Curator, a browser login nor a command run (``claim_gate``)."""
     r, ap = tables.runs, tables.agent_profiles
     query = (
         select(ap.c.id)

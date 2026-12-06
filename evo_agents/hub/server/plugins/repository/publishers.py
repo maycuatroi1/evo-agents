@@ -10,14 +10,12 @@ from evo_agents.hub.tables import core as tables
 
 
 async def signers(conn: AsyncConnection) -> list[tuple[str, str]]:
-    """(publisher, signer) of each signer hub admins trusted and did not remove, as they trusted them."""
     p = tables.plugin_publishers.c
     query = select(p.publisher, p.signer).where(p.removed_at.is_(None)).order_by(p.id)
     return [(row.publisher, row.signer) for row in await conn.execute(query)]
 
 
 async def trusted_rows(conn: AsyncConnection) -> list:
-    """The signers hub admins trusted and did not remove, with the login of who did."""
     p, users = tables.plugin_publishers, tables.users
     query = (
         select(p, users.c.login)
@@ -29,7 +27,6 @@ async def trusted_rows(conn: AsyncConnection) -> list:
 
 
 async def add_signer(conn: AsyncConnection, publisher: str, signer: str, user_id: int | None, note: str | None) -> bool:
-    """Write the trust of ``signer`` for ``publisher``; False when the hub trusted it already."""
     p = tables.plugin_publishers
     inserted = await conn.execute(
         pg_insert(p)
@@ -41,7 +38,6 @@ async def add_signer(conn: AsyncConnection, publisher: str, signer: str, user_id
 
 
 async def remove_signer(conn: AsyncConnection, entry_id: int, user_id: int | None):
-    """Mark trusted signer ``entry_id`` removed; its (publisher, signer), or None when there is no such live row."""
     p = tables.plugin_publishers
     removed = await conn.execute(
         update(p)

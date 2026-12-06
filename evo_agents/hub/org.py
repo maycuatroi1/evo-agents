@@ -87,8 +87,6 @@ class Effective:
 
 @dataclass
 class Chart:
-    """The org chart as the tables hold it now: units and seats by id."""
-
     units: dict[int, Unit]
     seats: dict[int, Seat] = field(default_factory=dict)
 
@@ -103,7 +101,6 @@ class Chart:
         return next((unit for unit in self.units.values() if unit.slug == slug), None)
 
     def ancestors(self, unit_id: int) -> Iterator[Unit]:
-        """The unit and every unit above it, up to the root; stops at a unit seen twice, which no write lets in."""
         seen: set[int] = set()
         current = self.units.get(unit_id)
         while current is not None and current.id not in seen:
@@ -112,11 +109,9 @@ class Chart:
             current = None if current.parent_id is None else self.units.get(current.parent_id)
 
     def is_below(self, unit_id: int, above_id: int) -> bool:
-        """Whether ``unit_id`` lies strictly below ``above_id``."""
         return any(unit.id == above_id for unit in self.ancestors(unit_id) if unit.id != unit_id)
 
     def within(self, unit_id: int, top_id: int) -> bool:
-        """Whether ``unit_id`` is ``top_id`` or lies below it."""
         return unit_id == top_id or self.is_below(unit_id, top_id)
 
     def children(self, unit_id: int) -> list[Unit]:
@@ -126,8 +121,6 @@ class Chart:
         return [seat for seat in self.seats.values() if seat.user_id == user_id]
 
     def primary_seat(self, user_id: int, today: date) -> Seat | None:
-        """The seat that decides the person's ceiling: their live primary seat, else the primary seat that ended last;
-        None when they never held one."""
         primaries = [seat for seat in self.seats_of_user(user_id) if seat.primary]
         live = [seat for seat in primaries if not self.ended(seat, today)]
         if live:
@@ -135,7 +128,6 @@ class Chart:
         return max(primaries, key=lambda seat: (seat.ended_at or datetime.min, seat.id), default=None)
 
     def ended(self, seat: Seat, today: date) -> bool:
-        """Whether the seat ended: ended_at set, or its own end date or that of a cohort holding it passed."""
         if seat.ended_at is not None or (seat.ends_on is not None and seat.ends_on < today):
             return True
         return any(
@@ -144,23 +136,16 @@ class Chart:
         )
 
     def live_leads(self, user_id: int, today: date) -> list[int]:
-        """The units the person leads: those holding a live seat of role lead of theirs."""
         return [
             seat.unit_id for seat in self.seats_of_user(user_id) if seat.role == LEAD and not self.ended(seat, today)
         ]
 
 
-# The effective ceiling
-
-
 def lowest(chain: Iterable[tuple[str, str | None]]) -> Effective:
-    """The lowest level of ``chain``, (source, level or None) from the seat up to the root, with its source; the
-    nearest of those that set the same level. A chain that sets none is A5, its source the last of it."""
     return level_of([Source(name, level) for name, level in chain])
 
 
 def level_of(sources: list[Source]) -> Effective:
-    """The level of the effective autonomy of ``sources`` (``autonomy_levels.effective``), with its source."""
     reached = autonomy_levels.effective(sources)
     return Effective(reached.level, reached.level_source)
 
@@ -170,19 +155,16 @@ def _source(name: str, holder: Unit | Seat, detail: str) -> Source:
 
 
 def unit_sources(chart: Chart, unit_id: int) -> list[Source]:
-    """The ceilings of the unit and every unit above it, nearest first."""
     return [_source(f"unit:{unit.slug}", unit, f"{unit.kind} {unit.name}") for unit in chart.ancestors(unit_id)]
 
 
 def seat_sources(chart: Chart, seat: Seat, today: date) -> list[Source]:
-    """The ceiling of the seat and those of its units; the seat alone at A0 once it ended."""
     if chart.ended(seat, today):
         return [Source(f"seat:{seat.id}", LOWEST, detail="the seat ended")]
     return [_source(f"seat:{seat.id}", seat, f"{seat.role} seat"), *unit_sources(chart, seat.unit_id)]
 
 
 def person_sources(chart: Chart, user_id: int, today: date) -> list[Source]:
-    """Sources 2 and 3 of a person: their primary seat and its units, those of the root without one."""
     seat = chart.primary_seat(user_id, today)
     if seat is None:
         return unit_sources(chart, chart.root.id)
@@ -190,7 +172,6 @@ def person_sources(chart: Chart, user_id: int, today: date) -> list[Source]:
 
 
 def profile_sources(chart: Chart, profile_id: int, today: date) -> list[Source] | None:
-    """Source 5: the live seat of an agent profile and its units; None when it holds none."""
     for seat in chart.seats.values():
         if seat.profile_id == profile_id and not chart.ended(seat, today):
             return seat_sources(chart, seat, today)
@@ -207,10 +188,6 @@ def autonomy_sources(
     profile: tuple[str, int] | None = None,
     shares: Iterable[tuple[int, str | None]] = (),
 ) -> list[Source]:
-    """The seven sources of a principal's effective autonomy (``autonomy_levels.effective``), in order: their
-    preference, their primary seat, its units up to the root, the project policy of the repo (when one is named), the
-    seat of the agent profile (handle, id) and its units (when one is named), the credentials shared with the run (the
-    (share id, level) of each share it is leased under), the instance."""
     sources = [pref, *person_sources(chart, user_id, today)]
     if policy is not None:
         sources.append(policy)
@@ -222,32 +199,23 @@ def autonomy_sources(
 
 
 def unit_effective(chart: Chart, unit_id: int) -> Effective:
-    """The lowest ceiling of the unit and the units above it."""
     return level_of(unit_sources(chart, unit_id))
 
 
 def seat_effective(chart: Chart, seat: Seat, today: date) -> Effective:
-    """The level a seat gives: A0 once it ended, else the lowest ceiling of it and its units."""
     return level_of(seat_sources(chart, seat, today))
 
 
 def effective(chart: Chart, user_id: int, today: date) -> Effective:
-    """The effective ceiling of a person: that of their primary seat, A0 when it ended, the root's without one."""
     return level_of(person_sources(chart, user_id, today))
 
 
 def profile_effective(chart: Chart, profile_id: int, today: date) -> Effective | None:
-    """The effective ceiling of an agent profile's live seat; None when it holds none (it acts for whoever runs it)."""
     sources = profile_sources(chart, profile_id, today)
     return None if sources is None else level_of(sources)
 
 
-# Seats that ended (criterion a5)
-
-
 def end_day(chart: Chart, seat: Seat, today: date) -> date | None:
-    """The day the seat ended: the earliest of the day of its ended_at and of the end dates, its own and those of the
-    cohorts holding it, that passed; None while it is live."""
     days = [seat.ends_on] if seat.ends_on is not None and seat.ends_on < today else []
     days += [
         unit.ends_on
@@ -260,25 +228,20 @@ def end_day(chart: Chart, seat: Seat, today: date) -> date | None:
 
 
 def overdue(chart: Chart, today: date) -> list[Seat]:
-    """The seats past their end date or that of a cohort holding them whose ended_at is not set yet."""
     return [seat for seat in chart.seats.values() if seat.ended_at is None and chart.ended(seat, today)]
 
 
 def ended_primary(chart: Chart, user_id: int, today: date) -> Seat | None:
-    """The person's primary seat when it ended, which puts them at A0; None while they hold a live one or none."""
     seat = chart.primary_seat(user_id, today)
     return seat if seat is not None and chart.ended(seat, today) else None
 
 
 def out_of_office(chart: Chart, today: date) -> list[int]:
-    """The people whose primary seat ended."""
     people = {seat.user_id for seat in chart.seats.values() if seat.user_id is not None}
     return sorted(user_id for user_id in people if ended_primary(chart, user_id, today) is not None)
 
 
 def ended_refusal(chart: Chart, user_id: int, login: str, today: date, *, what: str) -> str | None:
-    """Why ``login`` may not start ``what`` (a run they dispatch or ask of an agent): their primary seat ended, naming
-    its unit and the day it ended; None while it is live, or they hold none."""
     seat = ended_primary(chart, user_id, today)
     if seat is None:
         return None
@@ -289,11 +252,7 @@ def ended_refusal(chart: Chart, user_id: int, login: str, today: date, *, what: 
     )
 
 
-# Who answers for a person (plan autonomy-levels, criterion a12)
-
-
 def placement(chart: Chart, user_id: int, today: date) -> tuple[str, str]:
-    """The role and the unit slug of the person's primary seat; a person holding none is a member of the root."""
     seat = chart.primary_seat(user_id, today)
     if seat is None:
         return MEMBER, chart.root.slug
@@ -301,8 +260,6 @@ def placement(chart: Chart, user_id: int, today: date) -> tuple[str, str]:
 
 
 def mentor(chart: Chart, user_id: int, today: date) -> int | None:
-    """The person an intern reports to: who holds the live seat their primary seat's reports_to names; None for
-    anyone who is not an intern, or when that seat ended."""
     seat = chart.primary_seat(user_id, today)
     if seat is None or seat.role != INTERN or seat.reports_to is None:
         return None
@@ -313,8 +270,6 @@ def mentor(chart: Chart, user_id: int, today: date) -> int | None:
 
 
 def unit_leads(chart: Chart, user_id: int, today: date) -> list[int]:
-    """The people who hold a live seat of role lead in the unit of the person's primary seat, the person aside, or in
-    the nearest unit above it that has one (a cohort has its team's)."""
     seat = chart.primary_seat(user_id, today)
     unit_id = None if seat is None else seat.unit_id
     while unit_id is not None:
@@ -328,9 +283,6 @@ def unit_leads(chart: Chart, user_id: int, today: date) -> list[int]:
             return sorted(leads)
         unit_id = chart.units[unit_id].parent_id
     return []
-
-
-# Who may change what
 
 
 @dataclass(frozen=True)
@@ -349,7 +301,6 @@ def _lead_note(actor: Actor, what: str) -> str:
 
 
 def unit_refusal(chart: Chart, actor: Actor, unit: Unit, today: date, *, what: str) -> str | None:
-    """Why ``actor`` may not edit or archive ``unit`` (it must lie below a unit they lead); None when they may."""
     if actor.admin:
         return None
     if any(chart.is_below(unit.id, led.id) for led in _led(chart, actor, today)):
@@ -360,14 +311,12 @@ def unit_refusal(chart: Chart, actor: Actor, unit: Unit, today: date, *, what: s
 
 
 def create_refusal(chart: Chart, actor: Actor, parent: Unit, today: date) -> str | None:
-    """Why ``actor`` may not create a unit below ``parent``; None when they may."""
     if actor.admin or any(chart.within(parent.id, led.id) for led in _led(chart, actor, today)):
         return None
     return f"creating a unit below {parent.slug} needs a hub admin or a lead of {parent.slug} or a unit above it"
 
 
 def seat_refusal(chart: Chart, actor: Actor, unit: Unit, role: str, today: date, *, what: str) -> str | None:
-    """Why ``actor`` may not add, edit or end a seat of ``role`` in ``unit``; None when they may."""
     if actor.admin:
         return None
     led = _led(chart, actor, today)
@@ -386,8 +335,6 @@ def seat_refusal(chart: Chart, actor: Actor, unit: Unit, role: str, today: date,
 def ceiling_refusal(
     chart: Chart, actor: Actor, scope: str, target, level: str, today: date, overrides: dict[str, str] | None = None
 ) -> str | None:
-    """Why ``actor`` may not set ``level``, with its class ``overrides``, as the ceiling of ``target`` (a Unit or a
-    Seat); None when they may."""
     if actor.admin:
         return None
     if scope == UNIT:
@@ -403,7 +350,6 @@ def ceiling_refusal(
 
 
 def level_refusal(chart: Chart, actor: Actor, level: str, today: date) -> str | None:
-    """Why ``actor`` may not set a ceiling of ``level`` anywhere: it lies above their own effective level."""
     if actor.admin:
         return None
     own = effective(chart, actor.user_id, today)
@@ -416,8 +362,6 @@ def level_refusal(chart: Chart, actor: Actor, level: str, today: date) -> str | 
 
 
 def view_refusal(chart: Chart, actor: Actor, user_id: int, login: str, today: date) -> str | None:
-    """Why ``actor`` may not see the autonomy of ``login``: they are neither that person, nor a hub admin, nor the lead
-    of the unit of that person's primary seat (the root's without one) or of a unit above it; None when they may."""
     if actor.admin or actor.user_id == user_id:
         return None
     seat = chart.primary_seat(user_id, today)
@@ -430,10 +374,6 @@ def view_refusal(chart: Chart, actor: Actor, user_id: int, login: str, today: da
 
 
 def stop_refusal(chart: Chart, actor: Actor, today: date, *, user_id=None, login=None, unit=None) -> str | None:
-    """Why ``actor`` may not stop, or lift the stop of, autonomy S4 for the person ``user_id`` (``login``), for
-    ``unit`` and every unit below it, or for the whole hub (neither): a person their own runs, a lead those of the units
-    they lead and below (a person's primary seat decides, the root's without one), a hub admin anyone and the hub;
-    None when they may."""
     if actor.admin or (user_id is not None and actor.user_id == user_id):
         return None
     led = _led(chart, actor, today)
@@ -453,8 +393,6 @@ def stop_refusal(chart: Chart, actor: Actor, today: date, *, user_id=None, login
 
 
 def class_refusal(chart: Chart, actor: Actor, level: str, overrides: dict[str, str], today: date) -> str | None:
-    """Why ``actor`` may not set a ceiling of ``level`` with ``overrides``: a class it allows lies above the mode the
-    actor's own ceilings and the instance give them on that class (the rule without escalation, by class)."""
     if actor.admin:
         return None
     own = autonomy_levels.effective([*person_sources(chart, actor.user_id, today), autonomy_levels.instance_source()])
@@ -462,11 +400,7 @@ def class_refusal(chart: Chart, actor: Actor, level: str, overrides: dict[str, s
     return None if found is None else f"{actor.login} may not set a ceiling where {found}"
 
 
-# Checks of the shape of the tree
-
-
 def parent_problem(chart: Chart, unit: Unit, parent: Unit) -> str | None:
-    """Why ``unit`` may not move below ``parent``; None when it may."""
     if unit.parent_id is None:
         return "the root has no parent"
     if parent.archived_at is not None:
@@ -477,7 +411,6 @@ def parent_problem(chart: Chart, unit: Unit, parent: Unit) -> str | None:
 
 
 def archive_problem(chart: Chart, unit: Unit, today: date) -> str | None:
-    """Why ``unit`` may not be archived; None when it may."""
     if unit.parent_id is None:
         return "the root is never archived"
     if unit.archived_at is not None:
@@ -490,7 +423,6 @@ def archive_problem(chart: Chart, unit: Unit, today: date) -> str | None:
 
 
 def reports_to_problem(chart: Chart, seat_user_id: int | None, target: Seat | None, today: date) -> str | None:
-    """Why ``target`` may not be the seat a seat of ``seat_user_id`` reports to; None when it may."""
     if target is None:
         return None
     if target.user_id is None:

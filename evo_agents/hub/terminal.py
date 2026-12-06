@@ -39,7 +39,7 @@ MAX_REASON_BYTES = 123  # a websocket close reason, as UTF-8 (RFC 6455)
 
 
 class FrameError(ValueError):
-    """A frame or a resize that is not one this format allows; the message says why."""
+    pass
 
 
 def frame(kind: int, payload: bytes = b"") -> bytes:
@@ -63,7 +63,6 @@ def check_size(cols, rows) -> None:
 
 
 def parse(data: bytes) -> tuple[int, bytes]:
-    """(type, payload) of a frame as it arrived."""
     if not data:
         raise FrameError("an empty frame has no type")
     if len(data) > MAX_FRAME_BYTES:
@@ -74,7 +73,6 @@ def parse(data: bytes) -> tuple[int, bytes]:
 
 
 def parse_resize(payload: bytes) -> tuple[int, int]:
-    """(cols, rows) of a RESIZE frame's payload."""
     if len(payload) != _SIZE.size:
         raise FrameError("a resize is the columns and the rows, two unsigned 16-bit big-endian integers")
     cols, rows = _SIZE.unpack(payload)
@@ -83,7 +81,6 @@ def parse_resize(payload: bytes) -> tuple[int, int]:
 
 
 def close_reason(text: str) -> str:
-    """``text`` cut on a character boundary to what a close frame carries."""
     encoded = text.encode()
     if len(encoded) <= MAX_REASON_BYTES:
         return text

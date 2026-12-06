@@ -44,9 +44,6 @@ from evo_agents.hub.server.security import Principal, holds
 log = logging.getLogger(__name__)
 
 
-# Reading
-
-
 def require_admin(access: ProjectAccess, doing: str) -> None:
     if not holds(access.role, "admin"):
         held = access.role or "no grant"
@@ -131,8 +128,6 @@ def _cycle_model(found, items: list[ReleaseCycleRun], tags: list[ReleaseTag]) ->
 
 
 async def cycle_views(conn: AsyncConnection, found: list) -> list[ReleaseCycle]:
-    """The cycle rows ``found`` (of ``repository.cycles``) as the API shows them, in their order, with their runs and tags read
-    in one query each whatever their number."""
     ids = [row.id for row in found]
     if not ids:
         return []
@@ -170,8 +165,6 @@ def _tag_view(row) -> ReleaseTag:
 
 
 async def release_stats(conn: AsyncConnection, project_id: int) -> ReleaseStats:
-    """The tags the hub made, how many of them were green at the first attempt and the release decisions asked, over
-    the last STATS_DAYS days of the project's cycles."""
     days = release_ci.STATS_DAYS
     found = await tags_repo.stats(conn, project_id, days)
     rate = round(found.green_first / found.settled, 3) if found.settled else None
@@ -214,7 +207,6 @@ async def release_status(conn: AsyncConnection, access: ProjectAccess) -> Releas
 
 
 async def status(engine: AsyncEngine, user: Principal, project: str) -> ReleaseStatus:
-    """Where the project's daily release stands, for a reader of it."""
     async with engine.connect() as conn:
         access = await project_access(conn, user, project)
         require_reader(access)
@@ -222,16 +214,12 @@ async def status(engine: AsyncEngine, user: Principal, project: str) -> ReleaseS
 
 
 async def ended(engine: AsyncEngine, user: Principal, project: str, limit: int, offset: int) -> ReleaseCycleList:
-    """A page of the project's release cycles that ended, for a reader of it."""
     async with engine.connect() as conn:
         access = await project_access(conn, user, project)
         require_reader(access)
         total, found = await cycles_repo.ended_cycles(conn, access.project_id, limit, offset)
         cycles = await cycle_views(conn, found)
     return ReleaseCycleList(project=access.name, cycles=cycles, total=total, limit=limit, offset=offset)
-
-
-# Writing
 
 
 async def _repo(conn: AsyncConnection, access: ProjectAccess, asked: str | None, current) -> str:
@@ -256,7 +244,6 @@ async def _time_zone(conn: AsyncConnection, name: str) -> str:
 
 
 async def _values(conn: AsyncConnection, access: ProjectAccess, body: ReleaseScheduleWrite, current) -> dict:
-    """The schedule's columns once ``body`` is set over ``current`` (None: the defaults)."""
 
     def kept(asked, column_name: str, default):
         if asked is not None:
@@ -279,7 +266,6 @@ async def _values(conn: AsyncConnection, access: ProjectAccess, body: ReleaseSch
 
 
 async def set_schedule(engine: AsyncEngine, user: Principal, project: str, body: ReleaseScheduleWrite) -> ReleaseStatus:
-    """Set the project's release schedule; the caller becomes its owner."""
     async with engine.begin() as conn:
         access = await project_access(conn, user, project)
         require_admin(access, "setting the release schedule")
@@ -310,7 +296,6 @@ async def admin_schedule(conn: AsyncConnection, user: Principal, project: str, d
 
 
 async def pause(engine: AsyncEngine, user: Principal, project: str) -> ReleaseStatus:
-    """Pause the release schedule, cancel the release runs still queued and close an open cycle left idle."""
     async with engine.begin() as conn:
         access, row = await admin_schedule(conn, user, project, "pausing")
         await schedules_repo.pause(conn, row.id, user.user_id)
@@ -333,7 +318,6 @@ async def pause(engine: AsyncEngine, user: Principal, project: str) -> ReleaseSt
 
 
 async def resume(engine: AsyncEngine, user: Principal, project: str) -> ReleaseStatus:
-    """Let the release schedule check again."""
     async with engine.begin() as conn:
         access, row = await admin_schedule(conn, user, project, "resuming")
         await schedules_repo.resume(conn, row.id)
@@ -351,7 +335,6 @@ async def resume(engine: AsyncEngine, user: Principal, project: str) -> ReleaseS
 
 
 async def run_now(engine: AsyncEngine, app, user: Principal, project: str) -> ReleaseCheck:
-    """Check now, through the gates of the daily check, and answer the check."""
     async with engine.begin() as conn:
         access, row = await admin_schedule(conn, user, project, "checking")
     with run_access_rules.release_dispatch():  # a run's token got here only with its owner's releases reach

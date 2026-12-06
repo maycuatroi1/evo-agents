@@ -20,7 +20,6 @@ USER_KEYS = ("login", "admin", "signed_in", "created_at", "last_seen_at", "activ
 
 
 def grants_text(grants: list[dict]) -> str:
-    """A user's grants on one line; ``none`` when there are none."""
     return ", ".join(f"{g['project']} {g['role']} up to {g['max_level']}" for g in grants) or "none"
 
 

@@ -42,7 +42,6 @@ class Protection(BaseModel):
 
 
 def reason_line(text: str | None) -> str | None:
-    """``text`` as the one line a change or a check keeps as its reason, at most 2000 characters; None when empty."""
     if not text:
         return None
     flat = " ".join(text.split())

@@ -31,7 +31,6 @@ from evo_agents.hub.tables.columns import stamp
 
 
 def account_pool_tables(metadata: MetaData) -> tuple[Table, Table]:
-    """(account_pools, account_pool_members), added to ``metadata``."""
     pools = Table(
         "account_pools",
         metadata,

@@ -86,8 +86,6 @@ from evo_agents.hub.server.security import Principal
 
 @dataclass(frozen=True)
 class AgentRun:
-    """A run whose agent acts in chats: the run, its profile, the person at the origin and the hop it is at."""
-
     run_id: int
     kind: str
     project_id: int
@@ -99,11 +97,7 @@ class AgentRun:
     repos: list
 
 
-# The run and its agent
-
-
 async def agent_run(conn: AsyncConnection, user: Principal, run_id: int) -> AgentRun:
-    """The run ``run_id`` the worker of ``user`` holds, of a kind whose agent uses chats; 404 or 409 otherwise."""
     worker_id = (await worker_of(conn, user))[0]
     return await held_run(conn, run_id, worker_id, user.token_id, user.kind)
 
@@ -111,8 +105,6 @@ async def agent_run(conn: AsyncConnection, user: Principal, run_id: int) -> Agen
 async def held_run(
     conn: AsyncConnection, run_id: int, worker_id: int | None, token_id: int | None, kind: str
 ) -> AgentRun:
-    """``agent_run`` of the run ``run_id`` that worker ``worker_id`` holds (None: the hub runtime's turn, which holds
-    a run of no worker, ``hub_runtime.core``), acting with token ``token_id`` of ``kind``; its row locked."""
     row = await store.held_row(conn, run_id)
     if row is None or row.worker_id != worker_id or row.state not in runs.HELD_STATES:
         raise HTTPException(404, NOT_HELD.format(id=run_id))
@@ -143,8 +135,6 @@ async def held_run(
 
 
 async def _chat_of(conn: AsyncConnection, run: AgentRun, chat_id: int | None) -> tuple[ChatAccess, int | None]:
-    """(the chat the agent writes in, the root of the run's thread in it, a chat run's): the chat of a chat run when
-    ``chat_id`` names none or it; 404 when the agent is not in the chat, 422 for a run that names none."""
     found = await chat_run(conn, run.run_id) if run.kind == "chat" else None
     if chat_id is not None:
         wanted = chat_id
@@ -157,8 +147,6 @@ async def _chat_of(conn: AsyncConnection, run: AgentRun, chat_id: int | None) ->
 
 
 async def _in_chat(conn: AsyncConnection, run: AgentRun, chat_id: int) -> ChatAccess:
-    """The agent's access to chat ``chat_id``, which both the agent and the run's dispatcher are in: the agent acts
-    for that person, and only where they talk too. 404 otherwise."""
     chat = await agent_access(conn, chat_id, run.profile, run.principal.user_id)
     if chat is None:
         raise HTTPException(404, f"@{run.profile.handle} is in no chat {chat_id}: create one, or ask to be added")
@@ -172,7 +160,6 @@ async def _in_chat(conn: AsyncConnection, run: AgentRun, chat_id: int) -> ChatAc
 
 
 async def _message(conn: AsyncConnection, chat: ChatAccess, message_id: int):
-    """The row of message ``message_id`` of ``chat`` when the run's dispatcher clears its label; 404 otherwise."""
     rows = await message_rows(conn, chat.chat_id, [message_id])
     reader = await label_reader(conn, chat.user_id, [row.label for row in rows])
     if not rows or not reader.sees(rows[0].label):
@@ -198,14 +185,9 @@ async def _audit(conn: AsyncConnection, run: AgentRun, action: str, target: str)
     await audit.record(conn, actor_id=who.user_id, token_id=who.token_id, action=action, target=target)
 
 
-# The commands
-
-
 async def post_message(
     engine: AsyncEngine, sealer, user: Principal, run_id: int, body: AgentMessageIn
 ) -> tuple[GroupMessage, int, int]:
-    """A message of the agent of run ``run_id``, which the worker of ``user`` holds, in a chat it is in: the run's
-    thread for a chat run. (The message as the run's dispatcher reads it, its chat's id, its id.)"""
     async with UnitOfWork(engine) as conn:
         run = await agent_run(conn, user, run_id)
         back = await length.sent_back(conn, run_id, body.body, long=body.long)
@@ -216,8 +198,6 @@ async def post_message(
 
 
 async def agent_message(conn: AsyncConnection, sealer, run: AgentRun, body: AgentMessageIn) -> tuple[ChatAccess, int]:
-    """Post ``body`` as the agent of ``run``, masked, and audit it: (the chat, the message's id). The route of
-    ``post_message`` and the hub runtime's post tool (``hub_runtime.tools``) share it."""
     chat, root = await _chat_of(conn, run, body.chat_id)
     root = await _thread(conn, chat, root, body.reply_to)
     text = await mask_values(conn, sealer, run.profile.id, body.body)
@@ -229,7 +209,6 @@ async def agent_message(conn: AsyncConnection, sealer, run: AgentRun, body: Agen
 
 
 async def react(engine: AsyncEngine, user: Principal, run_id: int, body: AgentReactionIn) -> GroupMessage:
-    """Put an emoji of the agent of run ``run_id`` on a message of a chat it is in, or take it off."""
     async with UnitOfWork(engine) as conn:
         run = await agent_run(conn, user, run_id)
         chat_id = await store.chat_of_message(conn, body.message_id)
@@ -249,8 +228,6 @@ async def react(engine: AsyncEngine, user: Principal, run_id: int, body: AgentRe
 
 
 async def _masked(conn: AsyncConnection, sealer, run: AgentRun, body: AgentMentionIn) -> str:
-    """The text of the mention ``body``, masked, that names ``body.handle``: with ``@handle`` in front when it names
-    it nowhere and still fits."""
     said = await mask_values(conn, sealer, run.profile.id, body.body)
     said = await mask_run(conn, sealer, run.run_id, said)
     text = said if body.handle in chats.mention_names(said) else f"@{body.handle} {said}"
@@ -258,8 +235,6 @@ async def _masked(conn: AsyncConnection, sealer, run: AgentRun, body: AgentMenti
 
 
 async def mention(engine: AsyncEngine, sealer, user: Principal, run_id: int, body: AgentMentionIn) -> AgentHanded:
-    """A message of the agent of run ``run_id`` that hands the work to agent ``body.handle`` of the chat (see the
-    module's docstring)."""
     async with UnitOfWork(engine) as conn:
         run = await agent_run(conn, user, run_id)
         chat, root = await _chat_of(conn, run, body.chat_id)
@@ -296,8 +271,6 @@ async def mention(engine: AsyncEngine, sealer, user: Principal, run_id: int, bod
 async def create_chat(
     engine: AsyncEngine, user: Principal, run_id: int, body: AgentChatIn
 ) -> tuple[Chat, int, int, int]:
-    """A new chat of the agent of run ``run_id`` and the person at the origin of the chain, with the people named:
-    (the chat as that person reads it, its id, how many people and agents it starts with)."""
     async with UnitOfWork(engine) as conn:
         run = await agent_run(conn, user, run_id)
         profile, origin = run.profile, run.principal

@@ -61,11 +61,10 @@ MISSING = object()
 
 
 class RedisUrlError(ValueError):
-    """EVO_HUB_REDIS_URL is set and is not a redis URL."""
+    pass
 
 
 def redis_url(env: Mapping[str, str] | None = None) -> str | None:
-    """Redis's URL, or None while the cache is in memory. The URL may hold a password: never log it."""
     env = os.environ if env is None else env
     raw = (env.get(REDIS_VARIABLE) or "").strip()
     if not raw:
@@ -82,8 +81,6 @@ def area_of(key: str) -> str:
     return key.split(":", 1)[0]
 
 
-# What writes drop
-
 _WATCHED: dict[str, dict[str, Rule]] = {}  # table name -> the areas read from it, each with what of it they read
 _CASCADED: dict[str, set[str]] | None = None  # table name -> the areas a DELETE of its rows reaches
 _TOUCHED = "hub_cache_touched"  # the connection's info: the areas its open transaction wrote
@@ -91,8 +88,6 @@ _caches: weakref.WeakSet[Cache] = weakref.WeakSet()
 
 
 class Rule:
-    """What an area reads of a table: ``columns`` (None for every one) and whether a row inserted can change it."""
-
     __slots__ = ("columns", "inserts")
 
     def __init__(self, columns: frozenset[str] | None, inserts: bool):
@@ -105,10 +100,6 @@ class Rule:
 
 
 def watch(area: str, *watched, inserts: bool = True) -> None:
-    """Drop the values of ``area`` whenever a transaction that wrote one of ``watched`` commits: a table (any write
-    of it), or a column of a table (an UPDATE that sets it, and any INSERT or DELETE of the table). With ``inserts``
-    False an INSERT of these tables drops nothing, an upsert excepted: for an area that reads rows by keys a reader
-    holds only once the rows exist."""
     global _CASCADED
     from sqlalchemy import Table
 
@@ -123,7 +114,6 @@ def watch(area: str, *watched, inserts: bool = True) -> None:
 
 
 def _cascaded() -> dict[str, set[str]]:
-    """For each table, the areas a DELETE of its rows reaches through ON DELETE CASCADE or SET NULL, transitively."""
     global _CASCADED
     if _CASCADED is not None:
         return _CASCADED
@@ -167,7 +157,6 @@ def _table_name(target) -> str | None:
 
 
 def _written(statement, compiled) -> set[str]:
-    """The areas ``statement`` (with its CTEs, as compiled) may change."""
     from sqlalchemy.sql.dml import Delete, Insert, UpdateBase
 
     writes = [(statement, compiled)] if isinstance(statement, UpdateBase) else []
@@ -192,8 +181,6 @@ def _written(statement, compiled) -> set[str]:
 
 
 def _set_columns(update, compiled) -> set[str]:
-    """The names of the columns ``update`` sets, by its values and the parameters it was compiled for; empty when it
-    names none, which a caller takes as any."""
     keys = list(getattr(update, "_values", None) or ())
     keys += list(getattr(compiled, "column_keys", None) or ()) if compiled is not None else []
     return {key if isinstance(key, str) else getattr(key, "name", None) or getattr(key, "key", "") for key in keys}
@@ -225,13 +212,7 @@ def _rolled_back(conn) -> None:
     conn.info.pop(_TOUCHED, None)
 
 
-# The cache
-
-
 class Cache:
-    """The process's cache: on Redis at ``url``, else in memory. ``listener`` is the api process's
-    ``server.listen.Listener``, None where no other process writes what the cache keeps (a test of the cache alone)."""
-
     def __init__(self, url: str | None = None, *, listener=None, clock: Callable[[], float] = time.monotonic):
         self.url, self.listener, self.clock = url, listener, clock
         self._values: OrderedDict[str, tuple[float, tuple, Any]] = OrderedDict()  # key -> (expiry, tag, value)
@@ -249,21 +230,15 @@ class Cache:
     def shared(self) -> bool:
         return self.url is not None
 
-    # The calls
-
     async def get(self, namespace: str, key: str, default=None):
-        """The value kept for ``key`` of ``namespace``, or ``default``."""
         found, _ = await self._read(namespace, key)
         return default if found is MISSING else found
 
     async def set(self, namespace: str, key: str, value, ttl: float) -> None:
-        """Keep ``value`` (JSON) for ``key`` of ``namespace`` for ``ttl`` seconds."""
         _, tag = await self._read(namespace, key)
         await self._write(namespace, key, value, ttl, tag)
 
     async def fetch(self, namespace: str, key: str, ttl: float, load: Callable[[], Awaitable[Any]]):
-        """The value kept for ``key``, else ``await load()``, kept for ``ttl`` seconds unless a write dropped its area
-        while it loaded."""
         if not self._usable(area_of(key)):
             return await load()
         found, tag = await self._read(namespace, key)
@@ -274,8 +249,6 @@ class Cache:
         return value
 
     async def drop(self, namespace: str, prefix: str = "") -> None:
-        """Drop the values of ``namespace`` whose key starts with ``prefix``: all of the namespace's for none. The area
-        of a prefix that names one is dropped in every namespace, so a value being loaded is not kept either."""
         bumped = f"area:{area_of(prefix)}" if prefix else f"ns:{namespace}"
         self._drop_local(namespace, prefix, bumped)
         if not self.shared:
@@ -290,17 +263,13 @@ class Cache:
         except Exception as exc:
             self._failed(exc)
 
-    # What writes say
-
     def wrote(self, area: str) -> None:
-        """A transaction of this process that wrote ``area`` committed."""
         if self.shared:
             self._dirty[area] = self.clock() + DIRTY_SECONDS
         else:
             self._bump(f"area:{area}")
 
     def heard(self, payload: str | None) -> None:
-        """The listener's handler: an area some process wrote, or None when the listener (re)connected."""
         bumped = "~epoch" if payload is None else f"area:{payload}"
         self._bump(bumped)
         if not self.shared:
@@ -323,10 +292,7 @@ class Cache:
         if area is not None:
             self._dirty.pop(area, None)
 
-    # Health
-
     async def check(self) -> str:
-        """``off`` in memory, else ``ok`` when Redis answers a PING and ``error`` when not; kept CHECK_EVERY s."""
         if not self.shared:
             return "off"
         now = self.clock()
@@ -345,7 +311,6 @@ class Cache:
         return status
 
     async def close(self) -> None:
-        """Close the Redis client of the running event loop, when there is one."""
         try:
             client = self._clients.pop(asyncio.get_running_loop(), None)
         except RuntimeError:
@@ -355,8 +320,6 @@ class Cache:
                 await client.aclose()
             except Exception:  # closing what may have failed
                 pass
-
-    # Inside
 
     def _usable(self, area: str) -> bool:
         if self.listener is not None:
@@ -371,7 +334,6 @@ class Cache:
         return not self.shared or self.clock() >= self._down_until
 
     async def _read(self, namespace: str, key: str) -> tuple[Any, tuple | None]:
-        """The value kept and the tag a value read now is to carry; (MISSING, None) when Redis failed."""
         names = ("~epoch", f"ns:{namespace}", f"area:{area_of(key)}")
         if not self.shared:
             tag = tuple(self._gens.get(name, 0) for name in names)
@@ -444,7 +406,6 @@ class Cache:
         self._missed = True
 
     async def _recovered(self, client) -> None:
-        """After a failure, bump the epoch once Redis answers: a drop may have been missed meanwhile."""
         if not self._missed:
             return
         try:
@@ -455,18 +416,10 @@ class Cache:
 
 
 def _glob(text: str) -> str:
-    """``text`` with the special characters of a Redis MATCH pattern escaped."""
     return "".join("\\" + c if c in "*?[]\\" else c for c in text)
 
 
-# Rate limits
-
-
 class LocalWindow:
-    """Hits per key in a sliding window, in this process's memory: a key hit ``limit`` times within ``window`` seconds
-    waits until the oldest of those hits leaves the window. At most ``max_keys`` keys are tracked; past that the one
-    hit least recently is forgotten."""
-
     def __init__(
         self, limit: int, window: float, max_keys: int = MAX_WINDOW_KEYS, clock: Callable[[], float] = time.monotonic
     ):
@@ -483,7 +436,6 @@ class LocalWindow:
         return times
 
     def retry_after(self, key: str) -> int | None:
-        """Whole seconds until ``key`` may go on; None while it is under the limit."""
         now = self.clock()
         times = self._recent(key, now)
         if times is None or len(times) < self.limit:
@@ -491,7 +443,6 @@ class LocalWindow:
         return max(1, math.ceil(times[0] + self.window - now))
 
     def hit(self, key: str) -> None:
-        """Count one hit of ``key``."""
         now = self.clock()
         times = self._recent(key, now) or deque(maxlen=self.limit)
         self._hits.pop(key, None)
@@ -520,9 +471,6 @@ return math.max(1, tonumber(oldest[2]) + window - now)
 
 
 class Window:
-    """A sliding window named ``name`` shared by the hub's processes on ``cache``'s Redis; ``local`` counts while the
-    cache is in memory or Redis fails."""
-
     def __init__(self, cache: Cache, name: str, local: LocalWindow):
         self.cache, self.name, self.local = cache, name, local
         self._serial = 0
@@ -536,11 +484,9 @@ class Window:
         return self.local.window
 
     async def retry_after(self, key: str) -> int | None:
-        """Whole seconds until ``key`` may go on; None while it is under the limit."""
         return await self._run(key, hit=False)
 
     async def hit(self, key: str) -> None:
-        """Count one hit of ``key``."""
         await self._run(key, hit=True)
 
     async def _run(self, key: str, *, hit: bool) -> int | None:

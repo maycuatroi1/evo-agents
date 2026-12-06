@@ -33,7 +33,6 @@ from evo_agents.hub.server.project_registry.service.access import project_access
 
 
 def default_source(name: str) -> str:
-    """The source an archive becomes without --source: its name without the suffix, in letters, digits and ``._-``."""
     stem = name
     for suffix in SUFFIXES:
         if stem.lower().endswith(suffix):
@@ -43,13 +42,11 @@ def default_source(name: str) -> str:
 
 
 def part_size(size: int) -> int:
-    """The size of each part but the last: PART_SIZE, or more when the archive would need more than MAX_PARTS."""
     base = blob_store_module.PART_SIZE
     return max(base, -(-size // MAX_PARTS))
 
 
 def part_sizes(size: int, each: int) -> dict[int, int]:
-    """{part number: its size}, numbered from 1."""
     count = -(-size // each)
     return {n: min(each, size - (n - 1) * each) for n in range(1, count + 1)}
 
@@ -62,7 +59,6 @@ async def _in_thread(operation: str, func, *args):
 
 
 def _held(listed: dict[int, tuple[int, str]] | None, sizes: dict[int, int]) -> dict[int, str]:
-    """{number: ETag} of the parts the store holds at the size expected."""
     return {n: etag for n, (size, etag) in (listed or {}).items() if sizes.get(n) == size}
 
 
@@ -76,7 +72,6 @@ def _ask_checks(ask: KgUploadAsk, limit: int) -> None:
 
 
 async def _resume(conn: AsyncConnection, store: BlobStore, row, label: dict) -> tuple[list[int], bool]:
-    """The parts of the upload in flight ``row`` the store holds; a multipart upload the store lost starts again."""
     sizes = part_sizes(row.size, row.part_size)
     listed = await _in_thread("ListParts", store.list_parts, row.object_key, row.multipart_id)
     values: dict = {"label": label}
@@ -89,7 +84,6 @@ async def _resume(conn: AsyncConnection, store: BlobStore, row, label: dict) -> 
 async def _begin(
     conn: AsyncConnection, store: BlobStore, user, access: ProjectAccess, ask: KgUploadAsk, source: str, label: dict
 ) -> int:
-    """A new upload of the archive, with a multipart upload of its own in the store; its id."""
     key = archive_key(new_upload_id())
     multipart = await _in_thread("CreateMultipartUpload", store.create_multipart, key)
     row = {
@@ -109,8 +103,6 @@ async def _begin(
 
 
 async def start(engine: AsyncEngine, store: BlobStore, user, project: str, ask: KgUploadAsk, limit: int):
-    """Start an archive's upload, or resume the one in flight for the same archive, every check before any byte;
-    ``limit`` is the largest archive the hub takes."""
     _ask_checks(ask, limit)
     source = ask.source or default_source(ask.name)
     try:
@@ -146,7 +138,6 @@ async def start(engine: AsyncEngine, store: BlobStore, user, project: str, ask: 
 
 
 async def _own(conn: AsyncConnection, access: ProjectAccess, user, upload_id: int):
-    """The upload ``upload_id`` of the project, locked, which ``user`` sends and which is still uploading."""
     row = await repository.find(conn, access.project_id, upload_id, lock=True)
     if row is None or row.created_by != user.user_id:
         raise HTTPException(404, f"no upload {upload_id} of yours in project {access.name}")
@@ -158,7 +149,6 @@ async def _own(conn: AsyncConnection, access: ProjectAccess, user, upload_id: in
 async def part_urls(
     engine: AsyncEngine, store: BlobStore, user, project: str, upload_id: int, numbers: list[int]
 ) -> KgPartUrls:
-    """A presigned PUT for each part asked for, of exactly its size."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         row = await _own(conn, access, user, upload_id)
@@ -175,7 +165,6 @@ async def part_urls(
 
 
 async def complete(engine: AsyncEngine, store: BlobStore, user, project: str, upload_id: int) -> KgUpload:
-    """Join the parts once the store holds each at its size; the upload is then ``extracting``."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         row = await _own(conn, access, user, upload_id)
@@ -237,7 +226,6 @@ async def _items(conn: AsyncConnection, access: ProjectAccess, *, upload_id: int
 
 
 async def listing(engine: AsyncEngine, user, project: str, limit: int) -> KgUploadList:
-    """The project's uploads the caller's grant sees, newest first."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         if access.role is None:

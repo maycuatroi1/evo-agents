@@ -37,9 +37,6 @@ from evo_agents.hub.tables import core as tables
 
 
 def step_counts(body: ColumnElement) -> tuple[Label, Label]:
-    """Two columns over ``body``, the JSONB expression of a plan body: how many steps it has (``steps_total``), and
-    how many of them are done (``steps_done``), as GET .../plans and GET /v1/me/overview count them. Steps that are
-    not an array count as none."""
     steps = body["steps"]
     listed = func.jsonb_typeof(steps) == "array"
     step = func.jsonb_array_elements(steps, type_=JSONB).column_valued("s")
@@ -60,9 +57,6 @@ REPO_NAMES = "$.repos[*].repo"  # the names of a plan's repos, those that are ob
 
 
 def step_glances(body: ColumnElement) -> Label:
-    """A column over ``body``, the JSONB expression of a plan body: each step's id, order, status, title and the start
-    of its what, in order, for ``plans.glance``, so a list never reads a step's evidence or verify. None when the steps
-    are not an array; a step that is not an object gives nulls."""
     steps = body["steps"]
     each = func.jsonb_array_elements(steps).table_valued(column("value", JSONB), with_ordinality="n").render_derived()
     step = each.c.value
@@ -85,9 +79,6 @@ def step_glances(body: ColumnElement) -> Label:
 
 
 def listed(project_id, area) -> Select:
-    """The plans of project ``project_id`` with what PlanSummary shows, column by field name (goal, steps and repos
-    the way ``plans.glance`` reads them), and their label; those of ``area`` alone when given. Built once per
-    shape (LISTED) with bind parameters for both."""
     plans, users = tables.plans, tables.users
     query = (
         select(
@@ -118,13 +109,7 @@ LISTED = {False: listed(bindparam("project_id"), bindparam("area")), True: liste
 
 
 class PlanStore:
-    """Reads and writes of the rows of a project's plans and their revisions."""
-
     async def held(self, conn: AsyncConnection, project_id: int, plan_id: str, *, lock: bool = False) -> Held | None:
-        """The plan as held, its row locked until the transaction ends with ``lock``. The lock is taken on the plan
-        alone: a locking query joined to users would, after waiting for another writer, recheck the join against the
-        old updater and lose the row. The read after it sees the other writer's commit (a new snapshot per
-        statement)."""
         plans, users = tables.plans, tables.users
         this = (plans.c.project_id == project_id, plans.c.plan_id == plan_id)
         if lock:
@@ -146,12 +131,9 @@ class PlanStore:
         return Held(**row._mapping) if row else None
 
     async def listed(self, conn: AsyncConnection, project_id: int, area: str | None) -> list:
-        """The rows of ``LISTED``: the project's plans, those of ``area`` alone when given."""
         return list((await conn.execute(LISTED[area is None], {"project_id": project_id, "area": area})).all())
 
     async def revisions(self, conn: AsyncConnection, project_id: int, plan_id: str, revision: int | None = None):
-        """The revisions of the plan with what RevisionBody shows by column name, and their label, the latest first;
-        revision ``revision`` alone when given."""
         revisions, users = tables.plan_revisions, tables.users
         query = (
             select(
@@ -175,9 +157,6 @@ class PlanStore:
     async def write(
         self, conn: AsyncConnection, project_id: int, plan_id: str, held: Held | None, values: dict, user_id: int
     ):
-        """Write the plan's row with ``values``: a new one when ``held`` is None (nothing when another request created
-        it first), else the next revision of ``held``. (the body as stored, created_at, updated_at); None when nothing
-        was written."""
         plans = tables.plans
         if held is None:
             row = {"project_id": project_id, "plan_id": plan_id, **values, "updated_by": user_id}
@@ -191,17 +170,14 @@ class PlanStore:
         return (await conn.execute(written.returning(plans.c.body, plans.c.created_at, plans.c.updated_at))).first()
 
     async def add_revision(self, conn: AsyncConnection, project_id: int, values: dict) -> None:
-        """Append a row of plan_revisions to the plan's."""
         await conn.execute(insert(tables.plan_revisions).values(project_id=project_id, **values))
 
     async def problem_numbers(self, conn: AsyncConnection, project_id: int, numbers: list[int]) -> set[int]:
-        """Those of ``numbers`` that are problems of the project."""
         p = tables.problems
         query = select(p.c.number).where(p.c.project_id == project_id, p.c.number.in_(numbers))
         return set((await conn.execute(query)).scalars())
 
     async def known_repos(self, conn: AsyncConnection, project_id: int) -> set[str]:
-        """The repos registered for the project, and its harness repo by its directory name."""
         repos, projects = tables.project_repos, tables.projects
         names = set((await conn.execute(select(repos.c.name).where(repos.c.project_id == project_id))).scalars())
         harness = select(projects.c.harness_path).where(projects.c.id == project_id)

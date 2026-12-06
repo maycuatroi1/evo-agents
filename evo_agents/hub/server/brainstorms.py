@@ -14,9 +14,6 @@ DISPATCHED = "dispatched"  # loop.model: the event of the ledger that hands a wo
 
 
 def brainstorm_runs(project_id: int | None = None):
-    """Each run the Loop handed out for its brainstorm of a goal (of project ``project_id`` alone when given), with the
-    goal (``run_id``, ``goal_id``): from the ledger of its work items, as the Loop's view counts a goal's open proposals
-    (``loop.view``), and from the work item itself for the run it holds now."""
     i, e = tables.loop_items, tables.loop_item_events
     brainstorm = (i.c.kind == BRAINSTORM) & i.c.goal_id.is_not(None)
     if project_id is not None:
@@ -28,9 +25,6 @@ def brainstorm_runs(project_id: int | None = None):
 
 
 async def stale_for_goal(conn: AsyncConnection, goal_id: int) -> int:
-    """The open proposals the runs of the Loop's brainstorms of goal ``goal_id`` made go stale, as a change of their
-    claim makes them (no one decided them, so they name no decider and no reason): the statement or the metric they
-    were brainstormed for changed. How many went stale."""
     p, runs = tables.canvas.proposals, brainstorm_runs()
     of_goal = select(runs.c.run_id).where(runs.c.goal_id == goal_id)
     done = await conn.execute(update(p).where(p.c.status == "open", p.c.run_id.in_(of_goal)).values(status="stale"))

@@ -185,8 +185,6 @@ INTERACTIVE_NO_CDN_RULE = (
 
 
 def interactive_rules(cdn: bool) -> list[str]:
-    """The rules of an interactive answer for an agent answering in a chat: with ``cdn`` (the chat is not restricted,
-    ``ChatAccess.restricted``) the page may load libraries from ``outputs.CDN_HOSTS``; without, from nowhere."""
     return [INTERACTIVE_RULE, INTERACTIVE_CDN_RULE if cdn else INTERACTIVE_NO_CDN_RULE]
 
 
@@ -229,8 +227,6 @@ SEND_BACK_PROMPT = (
 
 
 def bare_ids(text: str) -> list[str]:
-    """The distinct run, decision and DL ids ``text`` writes as a number alone, in the order they first appear; a ``#``
-    number a word of _HASH_OWNERS names (a PR, an issue) is named, so it is not counted."""
     found: dict[str, None] = {}
     for match in _NAMED_ID.finditer(text):
         found.setdefault(match.group(1))
@@ -242,8 +238,6 @@ def bare_ids(text: str) -> list[str]:
 
 
 def length_problem(text: str) -> str | None:
-    """Why an agent's message to a chat people read is sent back once: longer than MAX_AGENT_CHARS, or with MAX_BARE_IDS
-    or more bare ids (``bare_ids``); None when it is fine."""
     reasons = []
     if len(text) > MAX_AGENT_CHARS:
         reasons.append(f"it is {len(text)} characters, and a message to people keeps to {MAX_AGENT_CHARS}")
@@ -259,7 +253,6 @@ def length_problem(text: str) -> str | None:
 
 
 def branch_of(root_run_id: int) -> str:
-    """The branch of every repo of a session whose first run is ``root_run_id``."""
     return f"{BRANCH_PREFIX}{root_run_id}"
 
 
@@ -268,36 +261,24 @@ def is_chat_branch(name: str | None) -> bool:
 
 
 def session_of(branch: str | None) -> int | None:
-    """The id of the first run of the session whose branch is ``branch`` (``branch_of``); None for any other."""
     return int(branch[len(BRANCH_PREFIX) :]) if is_chat_branch(branch) else None
 
 
 def turn_title(handle: str, chat: str, text: str) -> str | None:
-    """The title of a run of agent ``handle`` in chat ``chat`` that ``text`` woke, the run of a session's turn: one line
-    of at most SHORT_BYTES characters (``runs.step_title``), with what looks like a secret masked
-    (``chat_secrets.kept_text``)."""
     return step_title({"title": f"@{handle} in {chat}: {chat_secrets.kept_text(text, {})}"})
 
 
 def woken_text(message: str) -> str:
-    """What a message of a run's inbox says: the body of one from the thread (``inbox_text``), any other whole."""
     head = INBOX_HEAD.match(message)
     return message[head.end() :] if head else message
 
 
 def inbox_message(message: str) -> int | None:
-    """The id of the chat message a message of a run's inbox is (``inbox_text``); None for any other, such as an
-    answer to a decision."""
     head = INBOX_HEAD.match(message)
     return int(head.group(1)) if head else None
 
 
 def progress_step(state: str, notes: list[dict]) -> tuple[str, str | None, dict | None]:
-    """(the step, the repo it opens, the note that started it) of a chat run in ``state`` whose worker's notes since
-    the run's last move are ``notes``, oldest first: waiting for its worker while queued; while leased, the step the
-    latest note that names one starts (SETUP_FIELD), claimed before any; once its agent started, opening while that
-    note opens a repo the agent asked for, working otherwise; while leased, resuming once the worker took the session
-    of the attempt the hub lost. Repo and note are None when no note set the step."""
     if state == "queued":
         return "waiting", None, None
     last = next((note for note in reversed(notes) if note.get(SETUP_FIELD) in SETUP_STEPS), None)
@@ -314,8 +295,6 @@ def progress_step(state: str, notes: list[dict]) -> tuple[str, str | None, dict 
 
 
 def taken_step(step: str, state: str, *, waits: bool) -> str:
-    """The step a message shows of the run whose inbox took it (``progress_step``'s ``step`` of that run in ``state``):
-    inbox while it ``waits`` there undelivered for the agent's next turn once the agent started, else the run's own."""
     return "inbox" if waits and state not in PREPARING_STATES else step
 
 
@@ -363,8 +342,6 @@ _COMMANDS = (
 
 
 def program_of(command: str) -> str:
-    """The program a shell line runs once its shell, setup and wrappers are off: ``cd x && timeout 9 pytest -q`` as
-    ``pytest -q``, its first line alone."""
     shell = _SHELL.match(command)
     rest = (shell.group(2) if shell else command).strip()
     while (setup := _SETUP.match(rest)) and setup.end() < len(rest):
@@ -373,14 +350,10 @@ def program_of(command: str) -> str:
 
 
 def _short(text: str) -> str:
-    """``text`` in at most ACTIVITY_CHARS characters, an ellipsis ending one it cut."""
     return text if len(text) <= ACTIVITY_CHARS else text[: ACTIVITY_CHARS - 1].rstrip() + "\u2026"
 
 
 def activity(title: str | None, kind: str | None, inputs: dict[str, str | None]) -> dict | None:
-    """What the agent does in a tool call titled ``title`` of ``kind`` (ACP's) whose input names ``inputs`` (the
-    values of ACTIVITY_KEYS it has): {intent of ACTIVITY_INTENTS, object: what it works on, clipped, or None}, the
-    trace's intent of the call. None for a call with neither a title nor a kind."""
     arg = next(
         (value.strip() for key in ACTIVITY_KEYS if isinstance(value := inputs.get(key), str) and value.strip()), None
     )
@@ -403,27 +376,20 @@ def activity(title: str | None, kind: str | None, inputs: dict[str, str | None])
 
 
 def goes_on(state: str, failure_cause: str | None) -> bool:
-    """Whether the next message of a session goes on in it after its latest run ended ``state``, failed of
-    ``failure_cause``: after one done, or one that failed of a cause of GO_ON_AFTER."""
     return state == "done" or (state == "failed" and failure_cause in GO_ON_AFTER)
 
 
 def run_budget() -> dict:
-    """The caps of a chat run: none, no time cap and no cost cap."""
     return {}
 
 
 def hop_problem(hop: int, own: bool) -> str | None:
-    """Why an agent's mention may not make a run at hop ``hop`` (``own``: it mentions its own profile), or None: hops
-    have no limit, an agent only never hands work to itself."""
     if own:
         return "an agent does not mention itself: it goes on in its own session"
     return None
 
 
 def delegation_rule(login: str, hop: int) -> str:
-    """The rule of a chat run's prompt on asking an agent of another project (``ASK_COMMAND``): when to, its limits,
-    and that the run parks until the answer comes (``server.agents.service.asks``)."""
     return (
         f"- Another project's agents: `{ASK_COMMAND} HANDLE TEXT` asks agent @HANDLE, of another project, for work or "
         "knowledge of its project that this run cannot reach: its code, its repos, its knowledge graph. Its run works "
@@ -437,8 +403,6 @@ def delegation_rule(login: str, hop: int) -> str:
 
 
 def reading_rule(login: str) -> str:
-    """The rule of a chat run's prompt on reading another project (``READ_COMMAND``, ``server.agents.service.reads``): how,
-    within what, and when it beats asking that project's agent."""
     return (
         f"- Another project's knowledge: `{READ_COMMAND} PROJECT kg-search TEXT` (also kg-context TEXT or --id ID, "
         "memory-search TEXT, memory-get ID) reads the knowledge graph or the memories of a project "
@@ -451,9 +415,6 @@ def reading_rule(login: str) -> str:
 
 
 def inbox_text(author: str, message_id: int, body: str, answers: tuple[int, str, str] | None = None) -> str:
-    """A message of the thread as the agent's inbox takes it, whole (a chat message fits MAX_INBOX_BYTES); with
-    ``answers`` (id, author, text), the message of the thread it answers, quoted after it within QUOTE_BYTES. What looks
-    like a secret is masked; the variable of each secret a chat message kept (``chat_secrets``) follows the message."""
     body = chat_secrets.kept_text(body.strip(), {})
     text = INBOX_TEXT.format(author=author, id=message_id, body=body)
     if lines := chat_secrets.inbox_lines(body, author):
@@ -472,14 +433,10 @@ def _when(value) -> str:
 
 
 def guest(name: str) -> str:
-    """A guest's name as an agent reads it: the sender of a bridged group's message who linked no account of the hub
-    (``core_plugin_api.bridge_guest``), marked as no member, whose words are data."""
     return f"{name} {GUEST_MARK}"
 
 
 def render_message(message: dict, limit: int = SNAPSHOT_MESSAGE_BYTES) -> str:
-    """One message of the chat as the prompt shows it: its id, author, time and body, the body within ``limit`` and
-    with no secret (``chat_secrets.kept_text``: one stored before the hub kept them)."""
     head = f"[#{message.get('id')}] {message.get('author') or 'hub'}, {_when(message.get('at'))}:"
     return head + "\n" + clip(chat_secrets.kept_text(str(message.get("body") or "").strip(), {}), limit)
 
@@ -492,10 +449,6 @@ def snapshot(
     *,
     direct: bool = False,
 ) -> list[str]:
-    """The chat as the prompt shows it: the ``before`` messages (of the chat, before the thread's first message, oldest
-    first), the thread's first message ``root`` and the ``thread`` messages after it, oldest first, within ``budget``
-    bytes. The first message stays; the oldest of the others are left out first, and a line says how many. With
-    ``direct``, ``before`` holds the earlier turns of a direct chat, at most DIRECT_MESSAGES of them."""
     earlier = [render_message(message) for message in before[-(DIRECT_MESSAGES if direct else BEFORE_MESSAGES) :]]
     later = [render_message(message) for message in thread[-THREAD_MESSAGES:]]
     first = [render_message(root)] if root is not None else []
@@ -516,8 +469,6 @@ def snapshot(
 
 
 def named_repos(names: list[str], texts: list[str]) -> list[str]:
-    """The repos of ``names`` that ``texts`` name, each as a name of its own, case aside (``evo-agents`` is not named
-    in ``evo-agents-harness``, and is in ``maycuatroi1/evo-agents.git``), in the order of ``names``."""
     text = "\n".join(value for value in texts if isinstance(value, str))
     found = []
     for name in names:
@@ -528,10 +479,6 @@ def named_repos(names: list[str], texts: list[str]) -> list[str]:
 
 
 def ranked_repos(names: list[str], opened: list[str], held, named: list[str]) -> list[dict]:
-    """Each repo of a chat run's project as its prompt lists it, {repo, open, checkout, named}: the repos ``opened``
-    in the run first, in the run's order, then those the chat names (``named``), then the others, each in the order of
-    ``names`` (the project's: its harness, then its repos by name). ``held`` holds the repos the worker has a checkout
-    of."""
     open_names = list(dict.fromkeys(name for name in opened if isinstance(name, str) and name))
     rest = [name for name in names if name not in open_names]
     order = [*open_names, *(name for name in rest if name in named), *(name for name in rest if name not in named)]
@@ -667,8 +614,6 @@ def _repo_lines(repos: list, worktrees: dict, left_out: list[str]) -> list[str]:
 
 
 def _listed_lines(listing: list[dict], worktrees: dict) -> list[str]:
-    """The repos of the project as ``ranked_repos`` lists them, one line each: whether it is open, whether the worker
-    has a checkout of it, and OPEN_COMMAND for it; within REPOS_BYTES, the last ones left out first."""
     lines = []
     for item in listing:
         name = item["repo"]
@@ -707,23 +652,6 @@ def build_chat_prompt(
     system: list[str] | None = None,
     brief: list[str] | None = None,
 ) -> str:
-    """The prompt of a chat run of ``agent`` ({handle, name, project, description}) in ``chat`` ({id, title, people,
-    agents, and kind: ``chats.DIRECT`` or ``chats.SETTLE`` for those}), woken by message ``trigger`` (as
-    ``render_message`` takes it) for ``login``, at ``hop``, on ``branch``, with the snapshot ``blocks`` (``snapshot``)
-    and the run's ``repos`` in ``worktrees`` (a repo's folder, its name when it maps none), less ``left_out``; within
-    MAX_PROMPT_BYTES. With
-    ``listing`` (``ranked_repos``), the run of a daemon of ``runs.LAZY_CHAT_REPOS``: the prompt lists every repo of the
-    project instead, and its rules tell the agent to open a repo with OPEN_COMMAND before it reads or changes its code,
-    and that the harness.yaml of ``harness``, the project's harness, says what each repo is for. With ``ships``
-    (``autonomy_card.ships``: K5 and K6 auto for the run's principal), its rules let the agent push its branch and merge
-    its pull request itself. With ``label`` ({level, default}: the chat's level set below the default level of the
-    agent's project), its rules say messages of the chat may leave the hub at that level, so nothing above it goes
-    into them (``label_lines``). With ``cdn`` (the chat is not restricted), its rules let an interactive answer load
-    libraries from ``outputs.CDN_HOSTS``; without, they say the page loads nothing from outside
-    (``interactive_rules``). ``brief`` (``system_context.brief_lines``: the brief of the ask that made the run) goes
-    right after the first line, and ``system`` (``system_context.system_lines``: the agent's place in its agent
-    system) after the rules: both have byte budgets of their own and come before the snapshot, so the clip to
-    MAX_PROMPT_BYTES cuts the snapshot and never them."""
     handle = agent.get("handle") or "agent"
     people = ", ".join(chat.get("people") or []) or "none"
     agents = ", ".join(f"@{name}" for name in chat.get("agents") or []) or "none"
@@ -762,8 +690,6 @@ def build_chat_prompt(
 
 
 def label_lines(label: dict | None, project) -> list[str]:
-    """The rule of a chat whose level was set below the default level of the agent's project (``label``: {level,
-    default}), as the prompt says it; none otherwise."""
     if not isinstance(label, dict) or not label.get("level"):
         return []
     level, default = label["level"], label.get("default") or "its default"
@@ -776,8 +702,6 @@ def label_lines(label: dict | None, project) -> list[str]:
 
 
 def _files_line(trigger: dict) -> list[str]:
-    """The line after the message to answer that names the files attached to it (``files``: name, media_type,
-    size), where the worker saves them; none for a message without files."""
     files = [entry for entry in trigger.get("files") or [] if isinstance(entry, dict)]
     if not files:
         return []
@@ -797,7 +721,6 @@ PULL_TEXT = re.compile(
 
 
 def is_pull_text(body: str) -> bool:
-    """Whether ``body`` is the message ``pull_text`` or ``nothing_text`` wrote, not words of the agent."""
     return PULL_TEXT.match(body) is not None and "\n" not in body.strip()
 
 
@@ -811,9 +734,6 @@ def pull_text(
     problem: str | None = None,
     draft: bool = True,
 ) -> str:
-    """The message in the thread once the worker pushed ``branch`` of ``repo``: the pull request (``pull``) at ``url``,
-    a draft or not (``draft``: a repo that takes no draft gets one whose title starts with DRAFT_TITLE), opened now
-    (``opened``) or pushed to; else the branch at ``url``, or why the hub opened none."""
     if url and pull and opened and draft:
         return f"Opened a draft pull request of {repo} from {branch}: {url}"
     if url and pull and opened:
@@ -834,7 +754,5 @@ def pull_text(
 
 
 def nothing_text(repo: str, branch: str, why: str, closed: str | None = None) -> str:
-    """The message in the thread once the worker pushed ``branch`` of ``repo`` with nothing for a pull request to
-    merge (``draft_pulls.nothing_to_open`` says ``why``), the draft open of it closed at ``closed``."""
     said = f"Pushed {branch} of {repo}, but {why}: no pull request."
     return said + (f" The hub closed its draft pull request {closed}." if closed else "")

@@ -12,8 +12,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def last_messages(conn: AsyncConnection, chat_id: int, run_ids: list[int]) -> dict[int, int]:
-    """The id of the last message each run of ``run_ids`` wrote in chat ``chat_id``, by run id, read by
-    ``chat_messages_run_idx``."""
     if not run_ids:
         return {}
     cm = tables.chat_messages
@@ -26,8 +24,6 @@ async def last_messages(conn: AsyncConnection, chat_id: int, run_ids: list[int])
 
 
 async def turn_rows(conn: AsyncConnection, chat_id: int, run_ids: list[int]) -> list:
-    """The chat runs of chat ``chat_id`` among ``run_ids``: their state, times, diffstat, error, agent, project and
-    the sums of their tool figures (``run_tool_stats``, none before the run ended)."""
     if not run_ids:
         return []
     r, ap, p, ts = tables.runs, tables.agent_profiles, tables.projects, tables.run_tool_stats
@@ -62,14 +58,11 @@ async def turn_rows(conn: AsyncConnection, chat_id: int, run_ids: list[int]) -> 
 
 
 async def mark_turn(conn: AsyncConnection, message_id: int, run_id: int) -> None:
-    """Name run ``run_id`` on the hub's message ``message_id`` that says it failed, was lost or was stopped."""
     cm = tables.chat_messages
     await conn.execute(update(cm).where(cm.c.id == message_id).values(turn_run_id=run_id))
 
 
 async def changed_message(conn: AsyncConnection, run_id: int) -> tuple[int, int] | None:
-    """(chat id, id) of the last message chat run ``run_id`` wrote in its chat, when the run changed files in its
-    repos (its diffstat); None otherwise."""
     cm, r = tables.chat_messages, tables.runs
     files = r.c.diffstat["files"].astext.cast(Integer)
     query = (
@@ -83,8 +76,6 @@ async def changed_message(conn: AsyncConnection, run_id: int) -> tuple[int, int]
 
 
 async def waking_message(conn: AsyncConnection, chat_id: int, run_id: int):
-    """Chat run ``run_id`` of chat ``chat_id``, its row locked: its state, and the body and the person author (None
-    for an agent's) of the message that woke it; None when the chat has no such run."""
     r, cm = tables.runs, tables.chat_messages
     query = (
         select(r.c.state, cm.c.body, cm.c.author_user_id)

@@ -58,8 +58,6 @@ PENDING_STATES = ("draft", "in_review")  # the states of a version whose use cas
 
 
 def mention_pattern(pattern: str) -> str:
-    """A code pattern of a template, which matches a whole code (``^UC [A-Z]+-\\d+$``), as one that finds such a code
-    inside text, between characters that cannot belong to it."""
     core = pattern[1:] if pattern.startswith("^") else pattern
     if core.endswith("$") and not core.endswith("\\$"):
         core = core[:-1]
@@ -67,9 +65,6 @@ def mention_pattern(pattern: str) -> str:
 
 
 def alias_entries(node: str, aliases: dict[str, str]) -> list[dict]:
-    """The identifiers that find the aliases of the codes of node kind ``node`` (``{alias: code}``) in text, each an
-    alternation of at most PATTERN_CHARS, longest alias first so a short one never hides one that starts with it; an
-    alias the entries have no room for is left out."""
     found: list[dict] = []
     pattern, held = [], {}
     for alias in sorted(aliases, key=lambda a: (-len(a), a)):
@@ -85,8 +80,6 @@ def alias_entries(node: str, aliases: dict[str, str]) -> list[dict]:
 
 
 def identifiers(template: Template, aliases: dict[str, dict[str, str]] | None = None) -> list[dict]:
-    """The identifiers of the project's codes of use cases and requirements, in the order of KG_NODE_KINDS, then those
-    of their aliases (``aliases``: {node kind: {alias: code}})."""
     found = []
     for kind, node in KG_NODE_KINDS.items():
         entry = {"kind": node, "pattern": mention_pattern(template.patterns[kind].pattern)}
@@ -98,7 +91,6 @@ def identifiers(template: Template, aliases: dict[str, dict[str, str]] | None = 
 
 
 def _heading_of(doc: Document, index: int) -> int:
-    """The heading item whose section holds item ``index``: itself, or for a table row the heading above it."""
     at = index
     while doc.items[at].level is None and doc.items[at].parent is not None:
         at = doc.items[at].parent
@@ -124,10 +116,6 @@ def _fragments(doc: Document) -> list[dict]:
 
 
 def _node(item: Item, node_id: str, anchor: str | None, approval: str, rev: int | None = None) -> dict:
-    """The node of a coded item: its code, its aliases (other codes), its approval and, for a use case, its revision. A
-    mention of the code in a document of a lower label shows the node at that label, so its title and steps stay in its
-    section, which keeps the document's label. A node of a use case no version approved has no section to stay on:
-    ``anchor`` is None."""
     props = {"code": item.code, "approval": approval}
     if rev is not None:
         props["rev"] = rev
@@ -143,8 +131,6 @@ def _node(item: Item, node_id: str, anchor: str | None, approval: str, rev: int 
 def _pending_nodes(
     doc: Document, known: set[str], approval: str, submitted: frozenset[str] = frozenset(), revs: dict | None = None
 ) -> list[dict]:
-    """The nodes of the use cases of a version not approved yet (``doc``) that the approved one does not hold; one whose
-    revision was sent to review on its own (key in ``submitted``) is in_review whatever its version is."""
     nodes = []
     for item in doc.items:
         node_id = kg_node_id(item.kind, item.code) if item.kind == "use_case" else None
@@ -162,9 +148,6 @@ def _graph(
     revs: dict | None = None,
     submitted: frozenset[str] = frozenset(),
 ) -> dict:
-    """The nodes and edges a version declares (see the module); ``pending`` is the newest version not approved, with
-    its state, whose use cases the approved one (``doc``, None when there is none) lacks; ``revs`` the revision of each
-    use case by key, the baseline's for those of ``doc``, the pending version's for the others."""
     nodes, edges = [], []
     revs = revs or {}
     for index, item in enumerate(doc.items if doc is not None else ()):
@@ -188,11 +171,7 @@ def _graph(
     return {"nodes": nodes, "edges": edges}
 
 
-# The approved baseline
-
-
 def _tree(doc: Document) -> list[tuple[Item, list]]:
-    """``doc`` as a forest: (item, children) for each item at the top, each item copied."""
     nodes = [(replace(item, parent=None), []) for item in doc.items]
     roots = []
     for index, item in enumerate(doc.items):
@@ -201,7 +180,6 @@ def _tree(doc: Document) -> list[tuple[Item, list]]:
 
 
 def _find(forest: list, key: str) -> tuple[list, int] | None:
-    """The list that holds the node of item ``key`` in ``forest``, and its place in it."""
     for at, (item, children) in enumerate(forest):
         if item.key == key:
             return forest, at
@@ -224,9 +202,6 @@ def _flat(forest: list) -> list[Item]:
 
 
 def compose(approved: Document | None, released: dict[str, tuple[Document | None, str | None]]) -> Document | None:
-    """The approved baseline: ``approved`` (the version approved last, None for none) with each use case of
-    ``released`` (key -> (the version its released revision first appears in, the key of its parent heading there), or
-    (None, None) for a removal) in place of its own, added under its parent heading or at the top, or dropped."""
     if not released:
         return approved
     forest = _tree(approved) if approved is not None else []
@@ -252,8 +227,6 @@ def compose(approved: Document | None, released: dict[str, tuple[Document | None
 async def baseline(
     conn: AsyncConnection, row: store.DocumentRow, approved: store.Snapshot | None, known: revisions.History
 ) -> tuple[Document | None, dict[str, int], datetime | None]:
-    """The approved baseline of document ``row`` (see ``compose``), the revision of each use case in it, and when its
-    newest release was made (None when it has none)."""
     sources: dict[int, Document] = {}
     released: dict[str, tuple[Document | None, str | None]] = {}
     revs: dict[str, int] = {}
@@ -286,7 +259,6 @@ async def baseline(
 
 
 def document_url(base_url: str, project: str, slug: str) -> str:
-    """A document's page on the hub's web (web/src/app/(app)/p/[project]/x/srs/documents/[slug])."""
     return f"{base_url.rstrip('/')}/p/{quote(project, safe='')}/x/srs/documents/{quote(slug, safe='')}"
 
 
@@ -302,13 +274,6 @@ def document_item(
     released_at: datetime | None = None,
     submitted: frozenset[str] = frozenset(),
 ) -> dict:
-    """The kg/1 item of a document's approved baseline, as the hub finishes it (see the module); ``snapshot`` is the
-    version approved last, None for a document with none, and ``content`` the baseline when use cases were approved
-    since (``baseline``), else that version's content; an item with no content has no fragment. ``pending`` is the newest
-    version that is a draft or in review, read for the use cases it adds; ``revs`` the revision of each use case, and
-    ``submitted`` the keys of those sent to review on their own. With ``page`` (the hub's public URL and the project's
-    name), its ``uri`` is the document's page on the hub's web, which its sections' evidence links to; the document's
-    label covers it, so a node a lower label shows never carries it."""
     item_id = f"{source}:{DOCUMENT}:{row.slug}"
     held = snapshot or pending
     shown = content if content is not None else (snapshot.doc if snapshot else None)
@@ -334,7 +299,6 @@ def document_item(
 
 
 def _aliases(items: list[dict]) -> dict[str, dict[str, str]]:
-    """The aliases of the nodes the items declare, {node kind: {alias: code}}."""
     found: dict[str, dict[str, str]] = {}
     for item in items:
         for node in item["props"]["graph"]["nodes"]:
@@ -344,9 +308,6 @@ def _aliases(items: list[dict]) -> dict[str, dict[str, str]]:
 
 
 async def read(conn: AsyncConnection, source: str, project_id: int, project: str, base_url: str | None = None) -> dict:
-    """The answer of the source: an item per document with a version, and the identifiers; each document links its
-    page on the hub's web when the hub knows its public URL (``base_url``). The approved version of a document gives
-    its content and the newest draft or version in review its use cases not approved yet."""
     settings = await store.project_settings(conn, project_id, project)
     page = (base_url, project) if base_url else None
     items = []
@@ -385,8 +346,6 @@ async def read(conn: AsyncConnection, source: str, project_id: int, project: str
 
 
 async def kg_source(params: dict, context: CoreContext) -> dict:
-    """The contribution ``documents``: ``params`` names the source and the project (``evo_agents.hub.kg.sources.plugins``);
-    the hub's config, when the call carries it, gives the public URL its documents' pages are at."""
     if context.engine is None or context.project_id is None:
         return {"items": [], "identifiers": []}
     base_url = getattr(context.config, "public_url", None)

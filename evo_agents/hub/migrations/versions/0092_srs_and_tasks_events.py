@@ -63,7 +63,6 @@ def _replace(table: str, name: str, rule) -> None:
 
 
 def _checks(delivery_kinds, permissions) -> None:
-    """The checks that name the kinds of deliveries and the permissions."""
     _replace(
         "plugin_deliveries",
         "plugin_deliveries_check",

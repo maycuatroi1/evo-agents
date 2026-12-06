@@ -34,7 +34,6 @@ col = sa.column
 
 
 def _check(states: tuple[str, ...]) -> None:
-    """srs_versions_check of 0046 over ``states``; a withdrawn version, where ``states`` holds it, has decided_at."""
     state = col("state")
     conditions = [
         col("number") >= 1,

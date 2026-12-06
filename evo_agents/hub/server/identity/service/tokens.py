@@ -27,8 +27,6 @@ async def list_tokens(engine: AsyncEngine, user: Principal, include_inactive: bo
 
 
 async def revoke(engine: AsyncEngine, state, user: Principal, token_id: int) -> None:
-    """Revoke token ``token_id`` of ``user``, and the worker it is the token of; 404 for no such unrevoked token.
-    ``state`` is the app's state, whose leases of the worker end too."""
     async with UnitOfWork(engine) as conn:
         worker = await lock_worker_of_token(conn, token_id, user.user_id)  # before the token's row
         if not await revoke_token(conn, token_id, user.user_id):

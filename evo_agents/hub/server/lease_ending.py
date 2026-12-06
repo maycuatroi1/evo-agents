@@ -37,10 +37,6 @@ def _ids(values) -> str:
 
 
 def _end_leases(run_id: int | None, worker_id: int | None):
-    """One statement: mark revoked the leases not given back yet of run ``run_id`` and of worker ``worker_id`` (either
-    may be None), in a data-modifying CTE that drops the sealed token of a run-access lease, revoke the tokens of those
-    in another, and per run they were of, its project, plan and step, how many leases ended, the secrets among them, how
-    many GitHub tokens and how many tokens of the run's own."""
     cl, r, projects, tokens = tables.credential_leases, tables.runs, tables.projects, tables.tokens
     own = cl.c.provider == RUN_ACCESS
     sealed = {name: case((own, null()), else_=cl.c[name]) for name in ("sealed_value", "nonce", "key_id")}
@@ -91,10 +87,6 @@ async def end_leases(
     token_id: int | None = None,
     by: str,
 ) -> int:
-    """Mark revoked, in the caller's transaction, the leases not given back yet of run ``run_id``, of worker
-    ``worker_id``, or of that worker's run, and add a credential.revoke audit row per run naming ``by``; the actor is
-    None for the hub itself. Their GitHub tokens keep their sealed values for ``revoke_tokens``, which revokes them at
-    GitHub once the transaction commits. Returns how many leases were marked."""
     if run_id is None and worker_id is None:
         raise ValueError("end_leases needs a run, a worker or both")
     rows = (await conn.execute(_end_leases(run_id, worker_id))).all()
@@ -119,9 +111,6 @@ async def end_leases(
 async def end_member_leases(
     conn: AsyncConnection, *, user_id: int, project_id: int, actor_id: int | None, token_id: int | None, by: str
 ) -> list[int]:
-    """Mark revoked, in the caller's transaction, every lease still out of the runs member ``user_id`` dispatched in
-    project ``project_id``, as ``end_leases`` does for each run: the member no longer holds writer there. Returns the
-    runs, whose GitHub tokens the caller revokes once the transaction commits (``revoke_tokens``)."""
     cl, r = tables.credential_leases, tables.runs
     leased = (
         select(cl.c.run_id)
@@ -137,8 +126,6 @@ async def end_member_leases(
 
 
 def _pending_tokens(run_id: int | None, worker_id: int | None, batch: int):
-    """The first ``batch`` leases marked revoked that still hold a sealed GitHub token that has not expired, of run
-    ``run_id`` and of worker ``worker_id`` when given."""
     cl = tables.credential_leases
     statement = select(cl.c.id).where(
         cl.c.provider == "github-app",  # a gateway key is the gateway's to revoke (``gateway.service.leases.sweep``)
@@ -154,7 +141,6 @@ def _pending_tokens(run_id: int | None, worker_id: int | None, batch: int):
 
 
 def _take_token(lease_id: int):
-    """The sealed token of lease ``lease_id``, its row locked, unless another pass holds it or dropped it."""
     cl = tables.credential_leases
     return (
         select(cl.c.sealed_value, cl.c.nonce, cl.c.key_id)
@@ -169,7 +155,6 @@ def _drop_sealed(*where):
 
 
 def revoker(state) -> GitHubApp | None:
-    """The client that revokes the leased GitHub tokens: either App's, since a token is revoked with itself."""
     return state.github_app or getattr(state, "curator_app", None)
 
 
@@ -182,11 +167,6 @@ async def revoke_tokens(
     worker_id: int | None = None,
     batch: int = REVOKE_BATCH,
 ) -> dict:
-    """Revoke at GitHub the tokens of leases marked revoked that still hold their sealed value and have not expired,
-    of run ``run_id`` or worker ``worker_id`` when given, each in a transaction of its own that holds its row: the
-    sealed value is dropped once GitHub revoked the token or no longer takes it. GitHub failing stops the pass and
-    leaves the rest to the next one; a value that does not open is dropped, and its token ends at its expiry. Returns
-    how many tokens were revoked, already gone, left for later and dropped unopened."""
     counts: Counter[str] = Counter()
     if sealer is None or app is None:
         return {"revoked": 0, "gone": 0, "left": 0, "unopened": 0}
@@ -221,7 +201,6 @@ async def revoke_tokens(
 
 
 async def drop_expired(conn: AsyncConnection) -> int:
-    """Drop the sealed values of the GitHub tokens past their end, which GitHub no longer takes; how many."""
     cl = tables.credential_leases
     ended = (cl.c.provider == "github-app", cl.c.sealed_value.is_not(None), cl.c.expires_at <= func.now())
     return (await conn.execute(_drop_sealed(*ended))).rowcount

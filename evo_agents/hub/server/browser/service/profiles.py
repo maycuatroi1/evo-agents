@@ -55,13 +55,10 @@ log = logging.getLogger(__name__)
 
 
 def blob_aad(identity_id: int, version: int) -> bytes:
-    """The associated data of the archive inside a sealed profile: it opens only as that identity's version."""
     return f"browser-profile:{identity_id}:{version}".encode()
 
 
 def seal_profile(sealer: Sealer, identity_id: int, version: int, archive: bytes) -> SealedProfile:
-    """``archive`` encrypted under a fresh data key as version ``version`` of identity ``identity_id``, and the data
-    key sealed by ``sealer``. ``ProfileTooLarge`` over MAX_ARCHIVE_BYTES. CPU-bound: run it in a thread."""
     if len(archive) > MAX_ARCHIVE_BYTES:
         raise ProfileTooLarge(f"a browser profile is at most {MAX_ARCHIVE_BYTES} bytes, not {len(archive)}")
     data_key = os.urandom(KEY_BYTES)
@@ -72,8 +69,6 @@ def seal_profile(sealer: Sealer, identity_id: int, version: int, archive: bytes)
 
 
 def open_profile_blob(sealer: Sealer, identity_id: int, version: int, blob: bytes, key: Sealed) -> bytes:
-    """The archive ``blob`` holds, as version ``version`` of identity ``identity_id``; ``Unsealable`` when the key or
-    the blob belongs elsewhere or was altered."""
     data_key = sealer.open_bytes(key, browser_identity_aad(identity_id, version))
     if len(blob) < OVERHEAD or not blob.startswith(FORMAT):
         raise Unsealable(f"version {version} of browser identity {identity_id} is not a sealed profile")
@@ -119,11 +114,6 @@ async def save_profile(
     login_worker_id: int | None = None,
     unheld: bool = False,
 ) -> int:
-    """Seal ``archive`` as the version after ``base_version`` of identity ``identity_id`` and make it current; the
-    new version. ``ProfileTooLarge``, or ``ProfileConflict`` when the identity is deleted, at another version, or not
-    held by ``run_id`` when one is given; the version it has stays. A login session (``login_worker_id``, the worker it ran
-    on) also sets the identity active and on that worker. ``unheld``: a save outside any run (a login on the worker's own
-    machine), refused while a run holds the identity."""
     version = base_version + 1
     profile = await asyncio.to_thread(seal_profile, sealer, identity_id, version, archive)
     await asyncio.to_thread(put_bytes, store, profile.sha256, profile.blob)
@@ -164,9 +154,6 @@ def _sealed(row, prefix: str) -> Sealed:
 
 
 async def open_profile(engine, store: BlobStore, sealer: Sealer, identity_id: int, *, previous: bool = False):
-    """(version, archive) of the current version of identity ``identity_id``, or of the one before it with
-    ``previous``; None when the identity is deleted or has no such version. ``Unsealable`` when it does not open,
-    ``ProfileConflict`` when its blob is missing from the bucket."""
     async with engine.connect() as conn:
         row = await repository.current(conn, identity_id)
     prefix = "previous_" if previous else ""
@@ -181,8 +168,6 @@ async def open_profile(engine, store: BlobStore, sealer: Sealer, identity_id: in
 
 
 async def retire_profiles(conn: AsyncConnection, row) -> None:
-    """Mark identity ``row`` (as ``locked`` read it, in this transaction) deleted: its data keys go from the row, and
-    both blobs are recorded for deletion."""
     gone = {"deleted_at": func.now(), "updated_at": func.now(), **_columns(""), **_columns("previous_")}
     await repository.write(conn, row.id, gone)
     await repository.forget(conn, (row.sha256, row.size), (row.previous_sha256, row.previous_size))

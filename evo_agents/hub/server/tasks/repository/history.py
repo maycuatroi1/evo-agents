@@ -33,7 +33,6 @@ async def record(
     cause: str = "",
     at: datetime | None = None,
 ) -> None:
-    """A row of the history of task ``task_id``: ``actor_id`` (None: the hub) changed ``name`` from ``old`` to ``new``."""
     values = {
         "task_id": task_id,
         "actor_id": actor_id,
@@ -50,7 +49,6 @@ async def record(
 async def record_delivered(
     conn: AsyncConnection, task_id: int, name: str, old, new, cause: str, delivery: int | None
 ) -> bool:
-    """Write a row of the hub into the history of task ``task_id``; False when this delivery wrote it already."""
     e = tables.tasks.events
     values = {"task_id": task_id, "field": name, "from_value": old, "to_value": new, "cause": cause}
     statement = pg_insert(e).values(**values, delivery_id=delivery).on_conflict_do_nothing().returning(e.c.id)
@@ -58,7 +56,6 @@ async def record_delivered(
 
 
 async def events(conn: AsyncConnection, task_id: int) -> list[EventRow]:
-    """The history of a task, oldest first."""
     e, u = tables.tasks.events, tables.users
     query = (
         select(u.c.login.label("actor"), e.c.field, e.c.from_value, e.c.to_value, e.c.cause, e.c.at)
@@ -70,7 +67,6 @@ async def events(conn: AsyncConnection, task_id: int) -> list[EventRow]:
 
 
 async def comments(conn: AsyncConnection, task_id: int) -> list[CommentRow]:
-    """The comments on a task, oldest first."""
     c, u = tables.tasks.comments, tables.users
     query = (
         select(c.c.id, u.c.login.label("author"), c.c.body, c.c.created_at)

@@ -38,15 +38,11 @@ class _Rev:
 
 @dataclass(frozen=True)
 class Undone:
-    """What an undo of a command did: the chat message it took back, and each claim with the rev it went back to
-    and the rev it wrote."""
-
     message_id: int
     claims: list[tuple[int, int, int]]  # (number, rev it went back to, rev written)
 
 
 async def _revs(conn: AsyncConnection, canvas_id: int, user_id: int | None) -> dict[int, list[_Rev]]:
-    """By claim number, every rev of each claim of the canvas an agent wrote for ``user_id`` in a chat command."""
     found: dict[int, list[_Rev]] = defaultdict(list)
     for row in await claims.command_revs(conn, canvas_id, user_id):
         found[row.number].append(_Rev(row.rev, row.change, row.undo_of, bool(row.mine), row.chat_message_id))
@@ -54,8 +50,6 @@ async def _revs(conn: AsyncConnection, canvas_id: int, user_id: int | None) -> d
 
 
 def _taken_back(rows: list[_Rev]) -> set[int]:
-    """The revs of a claim an undo took back: an undo rev takes back every rev from its ``undo_of`` to the one before
-    it, the API's undo of the current rev and the undo of a command alike."""
     gone: set[int] = set()
     for row in rows:
         if row.change == "undo" and row.undo_of is not None:
@@ -64,7 +58,6 @@ def _taken_back(rows: list[_Rev]) -> set[int]:
 
 
 def _last_command(revs: dict[int, list[_Rev]]) -> tuple[int, dict[int, list[int]]] | None:
-    """(the newest message with revs not taken back, {claim number: those revs})."""
     commands: dict[int, dict[int, list[int]]] = defaultdict(lambda: defaultdict(list))
     for number, rows in revs.items():
         gone = _taken_back(rows)
@@ -78,7 +71,6 @@ def _last_command(revs: dict[int, list[_Rev]]) -> tuple[int, dict[int, list[int]
 
 
 async def undo_command(conn: AsyncConnection, writer: Writer, canvas: CanvasRow, reason: str) -> Undone:
-    """Take back the last command of the member ``writer`` writes for (see the module)."""
     reads.writable(writer.access, canvas)
     found = _last_command(await _revs(conn, canvas.id, writer.author.user_id))
     if found is None:
@@ -113,7 +105,6 @@ async def undo_command(conn: AsyncConnection, writer: Writer, canvas: CanvasRow,
 
 
 def undone_text(done: Undone) -> list[str]:
-    """One line per claim an undo of a command took back."""
     return [
         f"- {code(number)}: {'archived' if back == 0 else f'back to rev {back}'}, as rev {rev}"
         for number, back, rev in done.claims

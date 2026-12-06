@@ -78,8 +78,6 @@ WebConfig = Annotated[HubConfig, Depends(web_config)]
 
 
 def return_path(value: object) -> str | None:
-    """``value`` when it is a path inside the hub to come back to after signing in: one "/" first and never "//", no
-    backslash, no scheme or host, printable ASCII, 2048 characters at most; None for anything else."""
     if not isinstance(value, str) or not _RETURN_PATH.fullmatch(value) or "\\" in value:
         return None
     parts = urlsplit(value)

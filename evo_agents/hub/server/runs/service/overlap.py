@@ -31,8 +31,6 @@ def _step(body, key: str | None):
 async def waits(
     conn: AsyncConnection, *, run_ids: list[int] | None = None, projects: list[int] | None = None
 ) -> dict[int, OverlapWait]:
-    """The queued step runs among ``run_ids`` (all queued ones of ``projects`` without them) that wait for a running
-    one, by run id."""
     r, rev, ev = tables.runs, tables.plan_revisions, tables.run_events
     waiting = select(r.c.id, r.c.project_id, r.c.plan_id, r.c.plan_revision, r.c.step_key, r.c.repo).where(
         r.c.kind == "step", r.c.state == "queued", r.c.plan_id.is_not(None), r.c.repo.is_not(None)
@@ -96,5 +94,4 @@ async def waits(
 
 
 async def blocked(conn: AsyncConnection, projects: list[int]) -> list[int]:
-    """The ids of the queued step runs of ``projects`` a claim passes over now."""
     return list(await waits(conn, projects=projects))

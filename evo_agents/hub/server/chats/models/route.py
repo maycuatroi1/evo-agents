@@ -13,16 +13,12 @@ CHAT_RUNS = (MENTIONER, RUN_AS)  # plugin.schema.json, $defs.agent_type.chat_run
 
 @dataclass(frozen=True)
 class Route:
-    """The member whose workers take the chat runs of a profile, ``run_as`` of agent type ``agent_type``: their id and
-    login."""
-
     agent_type: str
     user_id: int
     login: str
 
 
 def chat_runs_of(manifest: dict, name: str) -> str:
-    """Where the chat runs of agent type ``name`` of ``manifest`` (as stored) go: RUN_AS or MENTIONER."""
     for item in (manifest.get("contributes") or {}).get("agent_types") or ():
         if item.get("name") == name:
             return item.get("chat_runs") or MENTIONER

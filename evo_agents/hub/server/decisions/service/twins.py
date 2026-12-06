@@ -47,7 +47,6 @@ GIVES_SECRET = (credential_requests.VALUE, credential_requests.FOUND)  # answers
 
 
 def merges(kind: str, body: DecisionAsk) -> bool:
-    """Whether a decision ``body`` asks for a run of ``kind`` may be merged into an open one that asks the same."""
     if kind == "local" or body.approval is not None or body.category in runs.HUB_DECISION_CATEGORIES:
         return False
     request = body.credential_request
@@ -55,9 +54,6 @@ def merges(kind: str, body: DecisionAsk) -> bool:
 
 
 async def primary_for(conn: AsyncConnection, project_id: int, run_id: int, asked: int, body: DecisionAsk) -> int | None:
-    """The open decision of another run of the project than ``run_id`` that asks what ``body`` asks of ``asked`` (as
-    the module says), its row locked until the transaction ends; None for none. Takes the lock of the project's
-    questions first (``repository.lock_asks``), so two runs that ask at once find each other."""
     await repository.lock_asks(conn, project_id)
     request = body.credential_request
     rows = await repository.open_primaries(conn, project_id, run_id, body.category, request is not None, asked)
@@ -84,9 +80,6 @@ async def _try_lock_plan(conn: AsyncConnection, project_id: int, plan_id: str) -
 
 
 async def _locked(conn: AsyncConnection, twin_id: int, primary_id: int, row):
-    """(run id, its state, its kind) of decision ``twin_id`` once its plan's lock, its run's row and its own row are
-    held, as an answer takes them; None when another holds one of them or it is no longer merged into
-    ``primary_id``."""
     if row.plan_id is not None and not await _try_lock_plan(conn, row.project_id, row.plan_id):
         return None
     held = await repository.try_lock_run(conn, row.run_id)
@@ -98,9 +91,6 @@ async def _locked(conn: AsyncConnection, twin_id: int, primary_id: int, row):
 
 
 async def _bind_secret(conn: AsyncConnection, twin_id: int, run_id: int, row, source) -> str | None:
-    """Bind to the project on the run's worker the owner's secret for the variable a credential request asks, as the
-    answer of the one it is merged into gave the owner one (``GIVES_SECRET``, by the owner); the secret's name, None
-    when nothing was bound."""
     request = row.credential_request
     if request is None or source.answer_option not in GIVES_SECRET or source.answered_by != row.dispatched_by:
         return None
@@ -123,7 +113,6 @@ async def _bind_secret(conn: AsyncConnection, twin_id: int, run_id: int, row, so
 
 
 def _words(primary_id: int, source, chosen: dict | None, bound: str | None, env_var: str | None) -> str:
-    """The answer a merged decision takes: the words of the one it is merged into, saying which one."""
     said = [
         f"Decision #{primary_id} asked the same and was answered"
         + ("." if chosen else f": {source.answer_option or 'words alone'}.")
@@ -139,9 +128,6 @@ def _words(primary_id: int, source, chosen: dict | None, bound: str | None, env_
 
 
 async def answer_twin(conn: AsyncConnection, twin_id: int, primary_id: int, source) -> bool:
-    """Hand decision ``twin_id``, merged into ``primary_id``, the answer ``source`` of that one
-    (``repository.answer_source``), in the caller's transaction, as the module says; whether it did (not when a lock
-    it needs is held, or its run takes no answer)."""
     row = await repository.twin_row(conn, twin_id)
     locked = await _locked(conn, twin_id, primary_id, row)
     if locked is None:
@@ -183,8 +169,6 @@ async def answer_twin(conn: AsyncConnection, twin_id: int, primary_id: int, sour
 
 
 async def answer_twins(conn: AsyncConnection, primary_id: int) -> int:
-    """Hand each open decision merged into ``primary_id``, just answered in the caller's transaction, its answer;
-    how many took it (the others, the reaper hands it later)."""
     twins = await repository.open_twins(conn, primary_id)
     if not twins:
         return 0
@@ -195,8 +179,6 @@ async def answer_twins(conn: AsyncConnection, primary_id: int) -> int:
 
 
 async def _promote(conn: AsyncConnection, twin_id: int, primary_id: int) -> bool:
-    """Decision ``twin_id`` asks its person itself, as decision ``primary_id`` it was merged into ended unanswered;
-    the person asked is told of it as of a new decision. Whether it did."""
     if not await repository.try_lock_twin(conn, twin_id, primary_id):
         return False
     await repository.promote(conn, twin_id, primary_id)
@@ -220,8 +202,6 @@ async def _promote(conn: AsyncConnection, twin_id: int, primary_id: int) -> bool
 
 
 async def twins_pass(engine: AsyncEngine, batch: int) -> int:
-    """The reaper's pass over the open decisions merged into one no longer open: each takes its answer, or, when it
-    ended unanswered, the oldest asks the person itself; each in a transaction of its own. How many moved."""
     async with UnitOfWork(engine) as conn:
         orphans = await repository.orphan_twins(conn, batch)
     moved = 0

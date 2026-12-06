@@ -45,11 +45,10 @@ CHECK_EVERY = 15.0  # seconds a health check's answer is kept, so a busy probe d
 
 
 class BrokerUrlError(ValueError):
-    """EVO_HUB_BROKER_URL is set and is not an amqp(s) URL."""
+    pass
 
 
 def broker_url(env: Mapping[str, str] | None = None) -> str | None:
-    """The broker's URL, or None while the bus is off. The URL may hold a password: never log it."""
     env = os.environ if env is None else env
     raw = (env.get(BROKER_VARIABLE) or "").strip()
     if not raw:
@@ -61,29 +60,22 @@ def broker_url(env: Mapping[str, str] | None = None) -> str | None:
 
 
 def on() -> bool:
-    """Whether the bus is on in this process."""
     return broker_url() is not None
 
 
 def queue_name(plugin: str) -> str:
-    """The quorum queue of plugin ``plugin``'s deliveries."""
     return f"{QUEUE_PREFIX}{plugin}"
 
 
 def routing_key(plugin: str, kind: str) -> str:
-    """The routing key of a delivery of the event ``kind`` (or a notification) to plugin ``plugin``."""
     return f"plugin.{plugin}.{kind}"
 
 
 def binding(plugin: str) -> str:
-    """The binding of plugin ``plugin``'s queue to EXCHANGE: every kind."""
     return f"plugin.{plugin}.#"
 
 
 async def soon(task: str, conn: AsyncConnection) -> None:
-    """Have what ``conn``'s transaction stored delivered once it commits, by ``task``
-    (``jobs.DELIVER_PLUGIN_EVENTS`` or ``jobs.DELIVER_NOTIFICATIONS``): through the bus when it is on, else by queueing
-    a job of ``task`` (``jobs.soon``)."""
     if not on():
         from evo_agents.hub import jobs  # procrastinate is read only when a delivery is to go out at once
 
@@ -98,7 +90,6 @@ _checked: dict[str, tuple[float, str]] = {}
 
 
 async def check(url: str | None = None, *, timeout: float = CHECK_TIMEOUT) -> str:
-    """The bus's status for ``/v1/health``: ``off``, ``ok`` or ``error``, kept CHECK_EVERY seconds."""
     url = broker_url() if url is None else url
     if url is None:
         return "off"

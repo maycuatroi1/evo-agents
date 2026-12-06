@@ -33,7 +33,6 @@ CHAT_RUN = "chat"  # the kind of a chat run (``runs.kind``)
 
 
 async def person_audience(conn: AsyncConnection, user_id: int) -> frozenset[str]:
-    """The audience person ``user_id`` holds now (see the module)."""
     g, p = tables.grants, tables.projects
     query = select(p.c.name, p.c.levels, g.c.max_level).join_from(g, p, p.c.id == g.c.project_id)
     found = set()
@@ -46,15 +45,11 @@ async def person_audience(conn: AsyncConnection, user_id: int) -> frozenset[str]
 
 
 async def reader_audience(conn: AsyncConnection, user: Principal) -> frozenset[str]:
-    """The audience ``user`` reads a knowledge graph with now: its person's, or for the agent of a chat run, what both
-    people the run is cleared for hold."""
     scope = user.scope
     return await agent_audience(conn, user.user_id, scope.run_id if scope else None, scope.kind if scope else None)
 
 
 async def agent_audience(conn: AsyncConnection, owner_id: int, run_id: int | None, kind: str | None) -> frozenset[str]:
-    """The audience the agent of run ``run_id`` of ``kind``, owned by ``owner_id``, reads with now: what both people a
-    chat run is cleared for hold, else its owner's; the owner's alone without a run."""
     people = [owner_id]
     if run_id is not None and kind == CHAT_RUN:
         people = await run_clearers(conn, run_id) or people

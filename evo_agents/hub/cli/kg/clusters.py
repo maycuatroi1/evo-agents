@@ -24,10 +24,7 @@ SUMMARY_COLUMNS = ("CLUSTER", "SIZE", "SUBS", "LABEL", "KINDS")
 
 
 class KgClusters(KgResource):
-    """The cluster map of a project's graph: GET /v1/kg/{p}/clusters and GET /v1/kg/{p}/cluster?id=ID."""
-
     def summaries(self) -> dict:
-        """The clusters and the links between them, without their members."""
         return self.call("GET", "clusters", nodes="false")
 
     def get(self, cluster_id: str) -> dict:

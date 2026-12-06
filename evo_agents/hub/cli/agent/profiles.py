@@ -50,8 +50,6 @@ NOTHING_TO_CHANGE = (
 
 
 class Agents(ProjectResource):
-    """The agent profiles of a project: /v1/projects/{p}/agents and the routes below it (Gateway)."""
-
     collection = "agents"
 
     def list(self, deleted: bool) -> list[dict]:
@@ -76,9 +74,6 @@ class Agents(ProjectResource):
         return self.call("DELETE", handle.removeprefix("@"), "avatar")
 
 
-# Reading
-
-
 def axis_text(rule: dict) -> str:
     if rule.get("mode") != "allowlist":
         return "all"
@@ -86,7 +81,6 @@ def axis_text(rule: dict) -> str:
 
 
 def agent_lines(agent: dict) -> list[str]:
-    """A profile whole, as ``agent show`` prints it."""
     default = ", the project's default agent" if agent["is_default"] else ""
     lines = [f"@{agent['handle']} ({agent['name']}) of project {agent['project']}, version {agent['version']}{default}"]
     if agent.get("deleted_at"):
@@ -149,9 +143,6 @@ class AgentShow(HubCommand):
         return Result(agent, Text(*agent_lines(agent)))
 
 
-# Changing
-
-
 def instructions_of(args: argparse.Namespace) -> str | None:
     if args.instructions_file is None:
         return args.instructions
@@ -169,9 +160,6 @@ def avatar_of(path: str) -> dict:
 
 
 def permissions_from(args, current: dict | None = None) -> dict | None:
-    """The permissions to send: ``current`` (none when None) with the axes ``--allow``, ``--none`` and ``--all`` name
-    changed; None when none is named and there is nothing to send. An axis left out allows all, so a hub that does not
-    know one of AXES is never sent it unless the command names it."""
     named: dict[str, list[str]] = {}
     for entry in args.allow or ():
         axis, sep, item = entry.partition(":")
@@ -196,8 +184,6 @@ def permissions_from(args, current: dict | None = None) -> dict | None:
 
 
 def packs_from(args) -> list[dict] | None:
-    """The packs of ``--pack`` (``[]`` for ``--no-packs``), each ``{"plugin", "name"}`` with its ``version`` when
-    given; None when neither was given. ValueError for one that does not read."""
     if getattr(args, "no_packs", False):
         return []
     if not args.pack:
@@ -217,7 +203,6 @@ def done(agent: dict, verb: str) -> Result:
 
 
 def add_fields(parser: argparse.ArgumentParser, *, creating: bool) -> None:
-    """The fields of a profile ``create`` and ``edit`` take, in the order the parser has always had them."""
     parser.add_argument("--name", required=creating, help="the name shown for it, 1 to 80 characters")
     parser.add_argument("--description", help="what it is for, at most 1000 characters")
     text = parser.add_mutually_exclusive_group()
@@ -296,7 +281,6 @@ class AgentEdit(HubCommand):
 
     @staticmethod
     def fields(args: argparse.Namespace, current: dict) -> dict:
-        """What to change of ``current``; UsageError for an option or a file that does not read."""
         try:
             fields = {
                 "name": args.name,

@@ -57,9 +57,6 @@ from evo_agents.plugins.signing import SignatureError, SignatureUnavailable
 log = logging.getLogger(__name__)
 
 
-# Checks
-
-
 def check_bundle(
     data: bytes,
     signature: dict | None,
@@ -69,9 +66,6 @@ def check_bundle(
     doing: str,
     publishers: tuple[signing.Publisher, ...] | None = None,
 ) -> Checked:
-    """The manifest of bundle ``data`` and who signed it, or the HTTPException (422, or 503 when the signature cannot
-    be checked here) saying why the hub refuses it; ``doing`` ends the message ("nothing was published").
-    ``publishers`` are those the hub trusts (``trusted_publishers``), EVO_HUB_PLUGIN_PUBLISHERS alone when None."""
     try:
         manifest = read_bundle(data).manifest
     except BundleError as exc:
@@ -98,14 +92,10 @@ def check_bundle(
 
 
 async def trusted_publishers(conn: AsyncConnection, config: HubConfig) -> tuple[signing.Publisher, ...]:
-    """The publishers whose signatures the hub accepts: EVO_HUB_PLUGIN_PUBLISHERS with the signers hub admins trusted
-    and did not remove (``plugin_publishers``, 0154)."""
     return merge_publishers(config.plugin_publishers, await publisher_rows.signers(conn))
 
 
 async def fetch_bundle(store: BlobStore, sha256: str, size: int) -> bytes:
-    """The bytes of a bundle the hub holds, hashed as they are read; 422 (altered) when they are not the ones
-    recorded, 503 when the store does not answer or lost them."""
     sink = io.BytesIO()
     try:
         fetched = await asyncio.to_thread(store.fetch, blob_key(sha256), sink, MAX_BUNDLE)
@@ -122,9 +112,6 @@ async def fetch_bundle(store: BlobStore, sha256: str, size: int) -> bytes:
             f"{fetched[0][:16]}...); nothing changed, tell a hub admin",
         )
     return sink.getvalue()
-
-
-# Reading
 
 
 def version_model(row, hub_version: str) -> PluginVersion:
@@ -157,13 +144,10 @@ def _upgrade_to(installed: str | None, versions: list[PluginVersion]) -> str | N
 
 
 def shown_version(row, rows: list):
-    """The version row whose manifest speaks for plugin ``row``: the installed one, else the newest of ``rows``."""
     return next((v for v in rows if v.version == row.installed_version), rows[0])
 
 
 def plugin_model(row, versions: list[PluginVersion], manifest: dict) -> dict:
-    """The fields of Plugin for ``row`` of the plugins query, its versions, newest first, and the manifest of the
-    version shown (``shown_version``)."""
     state = "available" if row.installed_version is None else "disabled" if row.disabled_reason else "installed"
     return {
         "name": row.name,
@@ -185,7 +169,6 @@ def plugin_model(row, versions: list[PluginVersion], manifest: dict) -> dict:
 
 
 async def list_plugins(conn: AsyncConnection, hub_version: str) -> list[Plugin]:
-    """The plugins of the store; the features of the hub (``plugins.builtin``: canvas, srs, tasks) are none of them."""
     rows, by_plugin = await repository.store_rows(conn)
     found = []
     for row in rows:
@@ -215,11 +198,7 @@ async def plugin(conn: AsyncConnection, name: str, hub_version: str) -> Plugin:
     return Plugin(**found.model_dump(include=set(Plugin.model_fields)))
 
 
-# Publishing
-
-
 async def committed(conn: AsyncConnection, sha256: str, size: int) -> None:
-    """422 unless the hub itself holds the committed bundle with the declared size."""
     held = await repository.committed_size(conn, sha256)
     if held is None:
         raise HTTPException(
@@ -232,7 +211,6 @@ async def committed(conn: AsyncConnection, sha256: str, size: int) -> None:
 
 
 async def held_version(conn: AsyncConnection, name: str, sha256: str):
-    """The version of plugin ``name`` whose bundle is ``sha256``, or None."""
     row = await repository.find(conn, name)
     if row is None:
         return None
@@ -240,8 +218,6 @@ async def held_version(conn: AsyncConnection, name: str, sha256: str):
 
 
 async def record_version(conn: AsyncConnection, user: Principal, body: PluginPublishIn, checked: Checked) -> bool:
-    """Write the version ``checked`` describes, creating its plugin; False when it is there already. 409 for a
-    plugin of another publisher, or a version number published with other bytes."""
     manifest = checked.manifest
     await repository.add_plugin(conn, manifest.id, manifest.publisher)
     row = await repository.find(
@@ -287,16 +263,11 @@ async def record_version(conn: AsyncConnection, user: Principal, body: PluginPub
     return True
 
 
-# Installing
-
-
 def from_image(versions: list) -> bool:
-    """Whether a plugin, by its versions, is a core plugin of the hub's image, which the store does not install."""
     return any(version.signature_kind == IMAGE for version in versions)
 
 
 def pick_version(name: str, rows: list, wanted: str | None, floor: str | None, hub_version: str):
-    """The version row to install: ``wanted``, or the newest that runs on this hub (above ``floor`` when given)."""
     if wanted is not None:
         found = next((v for v in rows if v.version == wanted), None)
         if found is None:
@@ -312,7 +283,6 @@ def pick_version(name: str, rows: list, wanted: str | None, floor: str | None, h
 
 
 def check_state(row, *, upgrade: bool, target: str | None = None) -> None:
-    """409 when plugin ``row`` cannot be installed (or upgraded to ``target``) as it stands."""
     installed = row.installed_version
     if upgrade and installed is None:
         raise HTTPException(409, f"plugin {row.name} is not installed: install it with `evo-agents hub plugin install`")
@@ -325,9 +295,6 @@ def check_state(row, *, upgrade: bool, target: str | None = None) -> None:
 
 
 def check_placeable(row, version) -> None:
-    """409 when the plugin host could not run the backend of ``version`` of plugin ``row``: an isolated plugin with a
-    backend whose id on the hub is MAX_PLUGIN_ID or more, for which the host has no killer user of its own
-    (``evo_agents.plugins.environment.killer_uid``) and starts nothing."""
     if version.tier == "isolated" and (version.manifest or {}).get("backend") and row.id >= MAX_PLUGIN_ID:
         raise HTTPException(
             409,
@@ -339,8 +306,6 @@ def check_placeable(row, version) -> None:
 async def set_installed(
     conn: AsyncConnection, user: Principal, row, version: str, *, upgrade: bool, project_id: int | None = None
 ) -> None:
-    """Install ``version`` of plugin ``row``, turned on, with its audit row, in project ``project_id`` when an admin of
-    that self-managed project does it."""
     await repository.set_installed(conn, row.id, version, user.user_id)
     action = audit.PLUGIN_UPGRADE if upgrade else audit.PLUGIN_INSTALL
     target = f"plugin:{row.name}@{version}"
@@ -363,11 +328,7 @@ async def set_removed(conn: AsyncConnection, user: Principal, row, *, project_id
     )
 
 
-# The hub admins a notice goes to: the query reads ``security.hub_admins``, which the repository may not import
-
-
 async def hub_admin_ids(conn: AsyncConnection, admins: frozenset[str]) -> list[int]:
-    """The ids of the hub admins (EVO_HUB_ADMINS, and those a hub admin made one) who have signed in, by id."""
     users = tables.users
     query = select(users.c.id).where(hub_admins(users, admins)).order_by(users.c.id)
     return list((await conn.execute(query)).scalars())

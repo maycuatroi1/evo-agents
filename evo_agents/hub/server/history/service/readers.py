@@ -22,22 +22,16 @@ READERS = ProjectScope("reader", Noun("the Curator", "the Curator"))  # 403: "re
 
 
 async def history_access(conn: AsyncConnection, user: Principal, project: str, sink: str | None) -> ProjectAccess:
-    """The caller's access to ``project`` when it reads the Curator's history of it: a grant, and the project's default
-    label visible through ``sink`` (the project's hub sink when None); 404 otherwise. The routes and the MCP tool
-    history_clusters read the clusters through it."""
     return cleared(await READERS.check(conn, user, project), project, sink)
 
 
 def cleared(access: ProjectAccess, project: str, sink: str | None) -> ProjectAccess:
-    """``access``, once the project's default label is visible through ``sink``; 404 otherwise."""
     if not access.visible(access.rules.default_label, through(access, sink)):  # pyright: ignore[reportArgumentType]
         raise NotFound(f"project {project} has no history of the Curator you may read through this sink")
     return access
 
 
 async def owner_access(conn: AsyncConnection, user_id: int, project_id: int) -> ProjectAccess | None:
-    """The access of member ``user_id`` to project ``project_id``, as a request of theirs would get it; None without
-    one."""
     login, name = await repository.member_and_project(conn, user_id, project_id)
     member = Principal(user_id=user_id, login=login, admin=False, token_id=0, kind=MACHINE, token_hash="")
     try:
@@ -48,8 +42,6 @@ async def owner_access(conn: AsyncConnection, user_id: int, project_id: int) -> 
 
 @dataclass(frozen=True)
 class Reader:
-    """Whose facets count: an access, the hub sink it reads through and the plans whose runs it may read."""
-
     access: ProjectAccess
     plans: frozenset
 
@@ -68,8 +60,6 @@ async def reader_of(conn: AsyncConnection, access: ProjectAccess) -> Reader:
 
 
 class RunReader:
-    """Whether the caller reads a run: as ``readable_run`` decides it, for many runs at once."""
-
     def __init__(self, user: Principal, plans: list[str], unplanned: bool):
         self.user, self.plans, self.unplanned = user, frozenset(plans), unplanned
 
@@ -83,7 +73,6 @@ class RunReader:
         return plan_id in self.plans
 
     def clause(self):
-        """The same rule in SQL, on the runs table."""
         user = self.user
         mine, replays = agent_reads(user, "local"), agent_reads(user, "replay")
         return repository.runs_clause(user.user_id, mine, self.unplanned, self.plans, replays)

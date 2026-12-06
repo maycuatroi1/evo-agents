@@ -37,9 +37,6 @@ IngestId = Annotated[int, Path(ge=1, le=2**63 - 1)]
 Printable = Annotated[str, Field(pattern=PRINTABLE)]
 
 
-# Signals
-
-
 class SignalIn(BaseModel):
     key: str = Field(min_length=1, max_length=MAX_KEY_NAME_CHARS, description="a key of the project's registry")
     value: float | None = Field(default=None, allow_inf_nan=False, description="the number, for a key of kind number")
@@ -106,9 +103,6 @@ class Signal(BaseModel):
     received_at: datetime
 
 
-# The registry of keys
-
-
 class SignalKeyIn(BaseModel):
     name: str = Field(max_length=MAX_KEY_NAME_CHARS, pattern=KEY_NAME, description="two to six dotted parts")
     kind: Literal["number", "feedback"]
@@ -133,9 +127,6 @@ class SignalKey(BaseModel):
     created_by: str
     created_at: datetime
     archived_at: datetime | None
-
-
-# Ingest keys
 
 
 class SignalIngestKeyIn(BaseModel):

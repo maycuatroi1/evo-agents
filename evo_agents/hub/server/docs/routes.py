@@ -67,7 +67,6 @@ router = APIRouter(tags=["plugins"], responses={401: {"model": ErrorBody}, **REF
 
 
 async def _answer(request: Request, work):
-    """``work(conn)`` in one transaction; a refusal as the hub's error body, nothing written."""
     try:
         async with UnitOfWork(request.app.state.engine) as conn:
             return await work(conn)
@@ -75,9 +74,6 @@ async def _answer(request: Request, work):
         return error_response(request, exc.status, exc.message)
     except IntegrityError:
         return error_response(request, 409, RACE)
-
-
-# Reading
 
 
 @router.get("/{project}/documents", response_model=list[DocsDocumentSummary])
@@ -134,7 +130,6 @@ async def show_image(
 
 
 def page_headers(cdn: bool) -> dict[str, str]:
-    """The headers of an HTML version's page (see the module); ``cdn`` lets it load libraries from the CDNs."""
     return {
         "Content-Security-Policy": outputs.INTERACTIVE_POLICY if cdn else outputs.HTML_POLICY,
         "X-Content-Type-Options": "nosniff",
@@ -159,9 +154,6 @@ async def show_page(
         return found
     body, cdn = found
     return Response(body, media_type="text/html; charset=utf-8", headers=page_headers(cdn))
-
-
-# Writing
 
 
 @router.post(

@@ -33,9 +33,6 @@ from evo_agents.hub.server.plugins.repository.enabled import enabled_named
 
 @cache
 def bridge_reads() -> dict[Callable, str]:
-    """What the bridge reads with each permission (web/src/components/plugins/bridge.ts, METHODS): the route's
-    handler, and the permission it needs. Read when the first call with the header comes, once create_app has
-    imported every route; memories are read with scope=project&project=<project> only."""
     from evo_agents.hub.server.memories import routes as memories
     from evo_agents.hub.server.plans import routes as plans
     from evo_agents.hub.server.runs.routes import listing
@@ -51,7 +48,6 @@ def bridge_reads() -> dict[Callable, str]:
 
 @cache
 def bridge_records() -> dict[Callable, str]:
-    """The routes of a plugin's own records, which a page reads and writes with any method, and the permission they need."""
     from evo_agents.hub.server.plugin_api.routes import records as api
 
     handlers = (api.member_list, api.member_show, api.member_put, api.member_delete)
@@ -70,7 +66,6 @@ def _project_of(connection: HTTPConnection, needs: str) -> str | None:
 
 
 async def bridge_gate(connection: HTTPConnection) -> None:
-    """Refuse a call the web makes for a plugin's page (header PLUGIN_HEADER) that the plugin may not make now."""
     plugin = connection.headers.get(PLUGIN_HEADER)
     if plugin is None:
         return

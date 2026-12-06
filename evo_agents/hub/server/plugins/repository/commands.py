@@ -9,7 +9,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def installed_manifests(conn: AsyncConnection) -> list:
-    """(name, installed_version, manifest) of every plugin installed and turned on, by name."""
     p, v = tables.plugins, tables.plugin_versions
     query = (
         select(p.c.name, p.c.installed_version, v.c.manifest)

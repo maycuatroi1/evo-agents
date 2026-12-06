@@ -76,7 +76,6 @@ def _replace(name: str, rule) -> None:
 
 
 def _checks(kinds, states, finished, *, local: bool) -> None:
-    """The checks of runs that name its kinds or states: those of 0032 without ``local``, else with the local run."""
     kind, state = col("kind"), col("state")
     _replace("runs_kind_check", kind.in_(kinds))
     _replace("runs_state_check", state.in_(states))

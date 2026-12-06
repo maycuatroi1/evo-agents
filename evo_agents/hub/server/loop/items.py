@@ -128,7 +128,6 @@ def _picked(keys: tuple[str, ...], detail: Mapping) -> dict[str, Figure]:
 
 
 def figures(reason: str | None, detail: Mapping) -> dict[str, Figure]:
-    """The figures of ``reason`` among what a work item's ``detail`` holds: numbers, words and lists of words only."""
     found = _picked(FIGURES.get(reason or "", ()), detail)
     if reason == "merge_blocked" and isinstance(detail.get("merges"), list):
         found["merges"] = len(detail["merges"])
@@ -171,7 +170,6 @@ def _query():
 
 
 async def rows_of(conn: AsyncConnection, project_id: int, *where, limit: int | None = None) -> list:
-    """The project's work items matching ``where``, the newest first, with what their ancestors are named by."""
     i = tables.loop_items
     # the kinds of a core plugin's Loop rules (``model.PLUGIN_KINDS``) are not listed here: the routes name the core
     # kinds alone
@@ -180,7 +178,6 @@ async def rows_of(conn: AsyncConnection, project_id: int, *where, limit: int | N
 
 
 async def roots_of(conn: AsyncConnection, rows: Sequence) -> dict[int, int]:
-    """Each work item of ``rows`` -> the first of its chain, followed up its parents MAX_DEPTH deep at most."""
     i = tables.loop_items
     parents = {row.id: row.parent_id for row in rows}
     for _ in range(MAX_DEPTH):
@@ -201,7 +198,6 @@ async def roots_of(conn: AsyncConnection, rows: Sequence) -> dict[int, int]:
 
 
 async def _documents(conn: AsyncConnection, project_id: int, slugs: Iterable[str]) -> dict[str, Mapping]:
-    """The labels of the SRS documents of ``slugs`` (a use_case names its document in its detail)."""
     wanted = sorted(set(slugs))
     if not wanted:
         return {}
@@ -211,7 +207,6 @@ async def _documents(conn: AsyncConnection, project_id: int, slugs: Iterable[str
 
 
 def _drafted(row) -> tuple[str | None, int | None]:
-    """The document and version a use_case drafted, from its detail (``srs`` while it waits, then the approval's)."""
     detail = row.detail or {}
     srs = detail.get("srs") if isinstance(detail.get("srs"), dict) else {}
     document = row.document_slug or srs.get("document") or detail.get("document")
@@ -272,7 +267,6 @@ def _item(reading: Reading, row, root: int, labels: Mapping[str, Mapping]) -> Lo
 
 
 async def described(conn: AsyncConnection, reading: Reading, rows: Sequence) -> list[LoopItem]:
-    """``rows`` (of ``rows_of``) as ``reading`` reads them."""
     roots = await roots_of(conn, rows)
     named = [_drafted(row)[0] for row in rows if not row.document_slug]
     labels = await _documents(conn, reading.project_id, [slug for slug in named if slug])
@@ -291,8 +285,6 @@ async def listed(
     problem: str | None = None,
     opportunity: str | None = None,
 ) -> LoopItems:
-    """The project's work items of ``state``, ``kind``, goal code ``goal``, problem code ``problem`` and opportunity
-    code ``opportunity`` (each when given; only unfinished ones with ``open_only``), the newest ``limit``."""
     i, g, p, o = tables.loop_items, tables.goals, tables.problems, tables.opportunities
     where = []
     if opportunity is not None:
@@ -316,7 +308,6 @@ async def listed(
 
 
 async def goal_figures(conn: AsyncConnection, project_id: int) -> list[LoopGoal]:
-    """Every goal of the project, by rank then code, with its metric measured now and its work items by state."""
     g, r, i = tables.goals, tables.goal_revisions, tables.loop_items
     query = (
         select(g.c.id, g.c.number, r.c.metric, r.c.rank)

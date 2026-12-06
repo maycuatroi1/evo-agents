@@ -61,8 +61,6 @@ VERSION_LINE = re.compile(r'^__version__ = "([^"]+)"$', re.MULTILINE)
 
 
 def build_commit() -> str | None:
-    """The commit the hub's image was built from: EVO_HUB_COMMIT, else the file ``COMMIT_FILE`` the build wrote from
-    git's HEAD; None when neither holds a full commit."""
     commit = os.environ.get(COMMIT_ENV, "").strip().lower()
     if not commit:
         try:
@@ -78,8 +76,6 @@ def behind(
     commit: str | None = None,
     version: str | None = None,
 ) -> bool | None:
-    """Whether a hub of ``version`` (this package's by default) and ``commit`` when known runs behind nightly at
-    ``nightly_commit``, whose package version is ``nightly_version``; None while either is unknown."""
     if nightly_commit is None or nightly_version is None:
         return None
     version = version or __version__
@@ -93,7 +89,6 @@ def behind(
 
 
 def pkt_line(text: str) -> bytes:
-    """One pkt-line of git's protocol: its length in four hexadecimal digits, the 4 included, then the text."""
     data = text.encode()
     return f"{len(data) + 4:04x}".encode() + data
 
@@ -102,8 +97,6 @@ LS_REFS = pkt_line("command=ls-refs\n") + DELIM + pkt_line("peel\n") + pkt_line(
 
 
 def pkt_lines(body: bytes) -> list[str]:
-    """The texts of the pkt-lines of ``body``, flush and delimiter packets left out; ValueError when it is not
-    pkt-lines."""
     lines, at = [], 0
     while at < len(body):
         size = int(body[at : at + 4].decode("ascii"), 16)
@@ -118,7 +111,6 @@ def pkt_lines(body: bytes) -> list[str]:
 
 
 def parse_ls_refs(body: bytes) -> str | None:
-    """The commit of the tag in an answer to LS_REFS: what an annotated tag peels to, else what the tag names."""
     for line in pkt_lines(body):
         oid, _, rest = line.partition(" ")
         ref, *attributes = rest.split(" ")
@@ -131,7 +123,6 @@ def parse_ls_refs(body: bytes) -> str | None:
 
 
 async def read_commit(client: httpx.AsyncClient | None = None) -> str:
-    """The commit nightly points to now; LookupError says why it could not be read."""
     try:
         if client is None:
             async with httpx.AsyncClient(timeout=READ_TIMEOUT) as own:
@@ -148,7 +139,6 @@ async def read_commit(client: httpx.AsyncClient | None = None) -> str:
 
 
 async def read_version(commit: str, client: httpx.AsyncClient | None = None) -> str:
-    """The package version at ``commit``; LookupError says why it could not be read."""
     url = VERSION_URL.format(commit=commit)
     try:
         if client is None:
@@ -166,8 +156,6 @@ async def read_version(commit: str, client: httpx.AsyncClient | None = None) -> 
 
 
 async def refresh(engine: AsyncEngine, read=read_commit, read_at_commit=read_version) -> dict:
-    """Read where nightly points and keep it with the time of the read, the version at that commit (read once a
-    commit) and since when the hub runs behind it; a read that fails keeps what was there and logs one line."""
     nightly = tables.hub_nightly
     try:
         commit = await read()

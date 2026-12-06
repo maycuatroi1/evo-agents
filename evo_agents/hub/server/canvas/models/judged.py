@@ -17,8 +17,6 @@ FEEDBACK_KEY = "feedback"  # signal_keys.kind of the keys whose signals are judg
 
 @dataclass(frozen=True)
 class Item:
-    """An item to put before a judging run: a piece of feedback (``signal``) or a claim's evidence."""
-
     claim_id: int
     source: str
     kind: str
@@ -37,8 +35,6 @@ class Item:
 
 @dataclass(frozen=True)
 class JudgingRow:
-    """An item a judging run had for a claim, and its verdict once judged."""
-
     id: int
     run_id: int | None
     source: str

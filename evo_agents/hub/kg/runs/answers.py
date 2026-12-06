@@ -40,12 +40,10 @@ RUNNING, DONE, FAILED = "running", "done", "failed"  # the states of a job (``ta
 
 
 class Refused(ValueError):
-    """The file of questions cannot be asked; its message says why, never with a question's text."""
+    pass
 
 
 def questions(lines: list) -> list[tuple[str, str]]:
-    """(id, question) of each entry of ``lines``, in order: an id is a string or an integer (kept as its digits), unique
-    in the file; a question a string of 1 to MAX_QUESTION_CHARS characters. Raises Refused naming the lines."""
     if not lines:
         raise Refused("the file holds no question")
     if len(lines) > MAX_QUESTIONS:
@@ -74,7 +72,6 @@ def questions(lines: list) -> list[tuple[str, str]]:
 
 
 def digest(asked: list[tuple[str, str]]) -> str:
-    """The SHA-256 of the ids and questions in order: what finds the job of the same file sent again."""
     sha = hashlib.sha256()
     for qid, text in asked:
         sha.update(json.dumps([qid, text], ensure_ascii=False).encode())
@@ -83,8 +80,6 @@ def digest(asked: list[tuple[str, str]]) -> str:
 
 
 def batch(pending: list[tuple[str, str]], size: int) -> list[tuple[str, str]]:
-    """The first questions of ``pending`` a run asks: at most ``size``, ending before their JSON lines pass
-    BATCH_BYTES (one at least)."""
     taken: list[tuple[str, str]] = []
     used = 0
     for qid, text in pending[: max(size, 1)]:
@@ -101,8 +96,6 @@ def _line(qid: str, text: str) -> str:
 
 
 def prompt(*, project: str, job_id: int, asked: list[tuple[str, str]]) -> str:
-    """The text the run of a batch starts with: how to read the graph, how to answer, how to send, then the
-    questions as JSON lines."""
     return "\n".join(
         [
             f"You answer questions about the data of project {project} on the evo-agents hub (answer job #{job_id}): "
@@ -142,7 +135,6 @@ def _evidence(found) -> list[str] | None:
 
 
 def check_reply(entry) -> tuple[str | None, dict | None, str | None]:
-    """(id, {answer, evidence, error}, None) of one line of an agent's reply, or (id or None, None, why)."""
     if not isinstance(entry, Mapping):
         return None, None, "is not an object"
     qid = entry.get("id")
@@ -164,7 +156,6 @@ def check_reply(entry) -> tuple[str | None, dict | None, str | None]:
 
 
 def shares(total: int, n: int) -> list[int]:
-    """``total`` tokens split over ``n`` questions, the first ones taking the remainder."""
     if n <= 0:
         return []
     base, rest = divmod(max(int(total or 0), 0), n)
@@ -172,7 +163,6 @@ def shares(total: int, n: int) -> list[int]:
 
 
 def usage_tokens(usage: Mapping | None) -> tuple[int, int]:
-    """(input, output) tokens of a run's usage: its input counts what was written to and read from the cache too."""
     usage = usage if isinstance(usage, Mapping) else {}
 
     def n(key: str) -> int:
@@ -184,5 +174,4 @@ def usage_tokens(usage: Mapping | None) -> tuple[int, int]:
 
 
 def ended_error(run_id: int | None, state: str | None) -> str:
-    """The error of a question whose run ended without an answer to it."""
     return f"run #{run_id} ended {state or 'gone'} without an answer to this question"

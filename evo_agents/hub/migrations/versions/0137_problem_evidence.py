@@ -53,7 +53,6 @@ def _key(column: str, target: str, ondelete: str) -> sa.ForeignKeyConstraint:
 
 
 def _said(name: str, most: int, *, optional: bool = False):
-    """``name`` holds 1 to ``most`` characters, and not only blanks; an optional one may be NULL."""
     said = sa.func.char_length(sa.func.btrim(col(name))).between(1, most)
     return sa.or_(col(name).is_(None), said) if optional else said
 

@@ -84,7 +84,6 @@ from evo_agents.hub.server.accounts.service.budgets import budget_windows, with_
 
 
 def pacing_of(policy: dict) -> Pacing:
-    """The thresholds of quota-pacing ``policy`` holds."""
     return Pacing(
         policy.get("hard_reserve_pct", DEFAULT_POLICY["hard_reserve_pct"]),
         policy.get("five_hour_ceiling_pct", DEFAULT_POLICY["five_hour_ceiling_pct"]),
@@ -92,7 +91,6 @@ def pacing_of(policy: dict) -> Pacing:
 
 
 async def _lock_accounts(conn: AsyncConnection, ids: list[int]) -> dict[int, AccountState]:
-    """The accounts rows of ``ids``, made when missing and locked until the transaction ends, by secret id."""
     ordered = sorted(set(ids))
     rows = await repository.lock_accounts(conn, ordered)
     usages = with_budgets({row.secret_id: row.last_usage for row in rows}, await budget_windows(conn, ordered))
@@ -128,8 +126,6 @@ def _tiers(secrets: list[Secret], curator: bool) -> list[tuple[str, list[Secret]
 
 
 def _fallback(env_var: str, secrets: list[Secret], states: dict[int, AccountState], strategy: str) -> Choice:
-    """Nothing is ready: the owner's own account whose cooldown ends first, else none since every one is paused. An
-    account shared with the owner is never taken cooling: its owner's runs go first (``share_leases``)."""
     secrets = [s for s in secrets if s.share_id is None]
     if not secrets:
         return Choice(None, None, note=f"no account for {env_var} is ready: the run gets none")
@@ -144,7 +140,6 @@ def _fallback(env_var: str, secrets: list[Secret], states: dict[int, AccountStat
 
 
 def _given_for_run(secrets: list[Secret]) -> Secret | None:
-    """The secret a share for this run alone lends (the first by id), given for it in answer to its request."""
     given = [secret for secret in secrets if getattr(secret, "for_run", False)]
     return min(given, key=lambda secret: secret.id) if given else None
 
@@ -188,14 +183,10 @@ async def _ended_event(conn: AsyncConnection, run: Run, env_var: str) -> None:
 
 
 def follows_default(secret: Secret) -> bool:
-    """Whether the account is one of an agent or of an account pool: chosen by DEFAULT_POLICY or the pool's, never a
-    member's."""
     return secret.agent is not None or getattr(secret, "pool", None) is not None
 
 
 async def _policy_of(conn: AsyncConnection, run: Run, secret: Secret, member: dict | None = None) -> dict:
-    """The policy ``secret`` is chosen by for ``run``: its account pool's, DEFAULT_POLICY for an agent's own, else
-    the member's (``member`` when read already)."""
     if getattr(secret, "pool", None) is not None:
         return await repository.pool_policy(conn, getattr(run, "account_pool_id", None))
     if secret.agent is not None:
@@ -206,9 +197,6 @@ async def _policy_of(conn: AsyncConnection, run: Run, secret: Secret, member: di
 async def choose_accounts(
     conn: AsyncConnection, run: Run, secrets: list[Secret], held: set[int], ended: tuple[str, ...] = ()
 ) -> list[Secret]:
-    """One env secret of ``secrets`` for each variable, by the variable's name, as the module says; ``held`` holds the
-    ids of the env secrets the run holds a lease of, ``ended`` the variables whose accounts of the agent all ended.
-    Records each new choice and writes the run's events."""
     by_var: dict[str, list[Secret]] = {}
     for secret in sorted((s for s in secrets if s.kind == "env"), key=lambda s: s.name):
         by_var.setdefault(secret.env_var, []).append(secret)  # pyright: ignore[reportArgumentType]
@@ -246,9 +234,6 @@ def _id(choice: Choice) -> int | None:
     return choice.secret.id if choice.secret is not None else None
 
 
-# When a run's account hits its usage limit
-
-
 def _why_not(how: str | None, policy: dict, failovers: int, whose: str = "its owner's") -> str | None:
     if how == "manual":
         return "its account was picked by hand"
@@ -263,9 +248,6 @@ def _why_not(how: str | None, policy: dict, failovers: int, whose: str = "its ow
 async def fail_over(
     conn: AsyncConnection, run: Run, secrets: list[Secret], env_var: str, current: int, limit: tuple
 ) -> Failover:
-    """Cool account ``current`` down, which run ``run`` holds for ``env_var`` and which hit its usage limit, and move
-    the run to another one of ``secrets`` when it may, as the module says. ``limit`` is (the reset the runtime gave or
-    None, the cooldown's reason). A run that moved already answers the account it moved to, as a retry would."""
     resets_at, reason = limit
     own = [s for s in secrets if s.kind == "env" and s.env_var == env_var]
     held = next((s for s in own if s.id == current), None)
@@ -301,18 +283,11 @@ async def fail_over(
     return Failover(None, failovers, until, why, ready_at, may_move=why.startswith("no other account"))
 
 
-# An OAuth account whose refresh token is dead
-
-
 async def mark_relogin(conn: AsyncConnection, secret_id: int) -> None:
-    """Account ``secret_id`` needs a new sign-in: no run is given it until the member logs in again."""
     await repository.cool(conn, secret_id, datetime.now(UTC) + RELOGIN_SPAN, RELOGIN_REASON)
 
 
 async def fail_over_relogin(conn: AsyncConnection, run: Run, secrets: list[Secret], rejected: set[int]) -> None:
-    """Move run ``run`` off each account in ``rejected`` that it holds, as ``fail_over`` does for a usage limit; its
-    lease of that account is revoked. A run that cannot move (picked by hand, failover off, no other account ready)
-    keeps the account, whose token the lease leaves out once it has ended."""
     for secret in sorted((s for s in secrets if s.id in rejected and s.kind == "env"), key=lambda s: s.name):
         taken, _, _ = await repository.taken(conn, run.id, secret.env_var)  # pyright: ignore[reportArgumentType]
         if taken != secret.id:

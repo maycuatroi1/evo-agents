@@ -26,8 +26,6 @@ STATUSES = ("open", "proposed", "rejected", "merged", "kept", "reverted")  # ser
 
 
 class Memory(ProjectResource):
-    """What the review runs remember: GET /v1/projects/{p}/curator/playbook and .../curator/earlier."""
-
     collection = "curator"
 
     def playbook(self, lens: str | None, retired: bool) -> dict:

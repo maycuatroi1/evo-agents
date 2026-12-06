@@ -62,7 +62,6 @@ _ERROR_CODE = re.compile(r"[a-z_]{1,64}")
 
 
 def _said(response: httpx.Response) -> tuple[str | None, str | None]:
-    """GitLab's own message and error_code of a refusal, each when it is short printable text."""
     try:
         data = response.json()
     except ValueError:
@@ -91,8 +90,6 @@ def _refusal(status: int, doing: str, message: str | None) -> str:
 
 
 class GitLab:
-    """GitLab's API at ``api_url`` with one forge token, for the length of an ``async with`` block."""
-
     def __init__(
         self,
         api_url: str,
@@ -125,7 +122,6 @@ class GitLab:
         await self._http.aclose()
 
     async def _call(self, method: str, path: str, doing: str, *, ok=(200,), **kwargs) -> httpx.Response:
-        """``method`` on ``path`` of the API; the answer when its status is one of ``ok``."""
         url = f"{self.api_url}{path}"
         logged = urlsplit(url).path
         started = time.perf_counter()
@@ -165,8 +161,6 @@ class GitLab:
     async def _pages(
         self, path: str, doing: str, params: dict | None = None, *, pages: int | None = None
     ) -> list[Fields]:
-        """Every item of the list at ``path``, page by page as GitLab's x-next-page header leads, over at most
-        ``pages`` pages (MAX_PAGES when None)."""
         pages = MAX_PAGES if pages is None else pages
         items: list[Fields] = []
         page = "1"
@@ -187,14 +181,10 @@ class GitLab:
     def _project(project: str) -> str:
         return f"/projects/{quote(project, safe='')}"
 
-    # Reading
-
     async def project(self, project: str) -> ProjectSettings:
-        """How ``project`` merges (GET /projects/:id)."""
         return ProjectSettings.read(await self._object("GET", self._project(project), f"reading project {project}"))
 
     async def protected_branch(self, project: str, branch: str) -> ProtectedBranch | None:
-        """Who may push to and merge into ``branch``; None when it is not protected."""
         doing = f"reading the protection of branch {branch} of {project}"
         path = f"{self._project(project)}/protected_branches/{quote(branch, safe='')}"
         try:
@@ -205,7 +195,6 @@ class GitLab:
             raise
 
     async def merge_request(self, project: str, iid: int) -> MergeRequest:
-        """Merge request ``iid`` with its head, head pipeline and whether a rebase of it is running."""
         doing = f"reading merge request !{iid} of {project}"
         path = f"{self._project(project)}/merge_requests/{iid}"
         return MergeRequest.read(await self._object("GET", path, doing, params={"include_rebase_in_progress": "true"}))
@@ -213,7 +202,6 @@ class GitLab:
     async def merge_requests(
         self, project: str, *, target_branch: str | None = None, labels: tuple[str, ...] = (), state: str = "opened"
     ) -> list[MergeRequest]:
-        """The merge requests of ``project`` in ``state``, into ``target_branch`` and with every one of ``labels``."""
         params = {"state": state, "order_by": "created_at", "sort": "asc"}
         if target_branch is not None:
             params["target_branch"] = target_branch
@@ -225,8 +213,6 @@ class GitLab:
         return [MergeRequest.read(item) for item in found]
 
     async def updated_merge_requests(self, project: str, since: datetime, *, pages: int) -> list[MergeRequest]:
-        """The merge requests of ``project`` in any state updated at or after ``since``, the newest update first; a
-        list longer than ``pages`` pages is GitLabUnavailable."""
         after = since.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         params = {"state": "all", "updated_after": after, "order_by": "updated_at", "sort": "desc"}
         doing = f"listing the merge requests of {project} updated since {after}"
@@ -234,19 +220,15 @@ class GitLab:
         return [MergeRequest.read(item) for item in found]
 
     async def merge_request_diffs(self, project: str, iid: int) -> list[FileDiff]:
-        """Every file merge request ``iid`` changes, with its patch."""
         path = f"{self._project(project)}/merge_requests/{iid}/diffs"
         return [FileDiff.read(item) for item in await self._pages(path, f"reading the diff of !{iid} of {project}")]
 
     async def label_events(self, project: str, iid: int) -> list[LabelEvent]:
-        """Who added and removed each label of merge request ``iid``, the oldest first."""
         path = f"{self._project(project)}/merge_requests/{iid}/resource_label_events"
         items = await self._pages(path, f"reading the label events of !{iid} of {project}")
         return [LabelEvent.read(item) for item in items]
 
     async def access_level(self, project: str, user_id: int) -> int | None:
-        """The access level user ``user_id`` holds on ``project``, inherited ones included (10 Guest, 20 Reporter, 30
-        Developer, 40 Maintainer, 50 Owner); None when the user is not a member."""
         doing = f"reading the role of user {user_id} on {project}"
         path = f"{self._project(project)}/members/all/{int(user_id)}"
         try:
@@ -257,12 +239,10 @@ class GitLab:
             raise
 
     async def merge_request_commits(self, project: str, iid: int) -> list[Commit]:
-        """The commits of merge request ``iid``, in the order GitLab lists them."""
         path = f"{self._project(project)}/merge_requests/{iid}/commits"
         return [Commit.read(item) for item in await self._pages(path, f"reading the commits of !{iid} of {project}")]
 
     async def pipelines(self, project: str, sha: str, *, ref: str | None = None) -> list[Pipeline]:
-        """The pipelines of commit ``sha`` (on ``ref`` alone when given), the newest first."""
         params = {"sha": sha, "order_by": "id", "sort": "desc"}
         if ref is not None:
             params["ref"] = ref
@@ -280,12 +260,10 @@ class GitLab:
         return Pipeline.read(await self._object("GET", f"{self._project(project)}/pipelines/{pipeline_id}", doing))
 
     async def jobs(self, project: str, pipeline_id: int) -> list[Job]:
-        """The jobs of pipeline ``pipeline_id``, the last try of each."""
         path = f"{self._project(project)}/pipelines/{pipeline_id}/jobs"
         return [Job.read(item) for item in await self._pages(path, f"listing the jobs of pipeline {pipeline_id}")]
 
     async def branch_head(self, project: str, branch: str) -> str | None:
-        """The commit ``branch`` of ``project`` is at (GET .../repository/branches/:branch); None when it has none."""
         doing = f"reading branch {branch} of {project}"
         path = f"{self._project(project)}/repository/branches/{quote(branch, safe='')}"
         try:
@@ -300,9 +278,6 @@ class GitLab:
         return commit.word("id")
 
     async def merge_base(self, project: str, first: str, second: str) -> str | None:
-        """The newest commit both ``first`` and ``second`` of ``project`` stem from (GET .../repository/merge_base):
-        ``second`` itself when ``first`` already holds it. None when GitLab does not know one of them, or they share
-        none."""
         doing = f"reading the merge base of {first[:12]} and {second[:12]} of {project}"
         path = f"{self._project(project)}/repository/merge_base"
         try:
@@ -313,16 +288,11 @@ class GitLab:
             raise
         return found.word("id")
 
-    # Acting
-
     async def rebase(self, project: str, iid: int) -> None:
-        """Ask GitLab to rebase merge request ``iid`` onto its target branch; it does so in the background, and
-        ``merge_request`` says when it is done (``rebase_in_progress``) and whether it failed (``merge_error``)."""
         path = f"{self._project(project)}/merge_requests/{iid}/rebase"
         await self._call("PUT", path, f"rebasing !{iid} of {project}", ok=(202,))
 
     async def merge(self, project: str, iid: int, sha: str, *, remove_source_branch: bool = True) -> MergeRequest:
-        """Merge ``iid`` if its head is still ``sha``, without squashing, so the commit merged is the one checked."""
         doing = f"merging !{iid} of {project} at {sha[:12]}"
         body = {"sha": sha, "squash": False, "should_remove_source_branch": remove_source_branch}
         path = f"{self._project(project)}/merge_requests/{iid}/merge"
@@ -336,36 +306,30 @@ class GitLab:
             raise
 
     async def comment(self, project: str, iid: int, body: str) -> int:
-        """Comment ``body`` on merge request ``iid``; the note's id."""
         path = f"{self._project(project)}/merge_requests/{iid}/notes"
         note = await self._object("POST", path, f"commenting on !{iid} of {project}", ok=(201,), json={"body": body})
         return note.number("id")
 
     async def play_job(self, project: str, job_id: int, variables: dict[str, str] | None = None) -> Job:
-        """Run manual job ``job_id``, with ``variables`` set for it."""
         body = {"job_variables_attributes": [{"key": key, "value": value} for key, value in (variables or {}).items()]}
         path = f"{self._project(project)}/jobs/{job_id}/play"
         return Job.read(await self._object("POST", path, f"playing job {job_id} of {project}", json=body))
 
     async def retry_job(self, project: str, job_id: int) -> Job:
-        """Run job ``job_id`` again; the new job."""
         path = f"{self._project(project)}/jobs/{job_id}/retry"
         return Job.read(await self._object("POST", path, f"retrying job {job_id} of {project}", ok=(200, 201)))
 
     async def retry_pipeline(self, project: str, pipeline_id: int) -> Pipeline:
-        """Run the failed and cancelled jobs of pipeline ``pipeline_id`` again; the pipeline."""
         path = f"{self._project(project)}/pipelines/{pipeline_id}/retry"
         doing = f"retrying pipeline {pipeline_id} of {project}"
         return Pipeline.read(await self._object("POST", path, doing, ok=(200, 201)))
 
     async def create_branch(self, project: str, branch: str, ref: str) -> None:
-        """Branch ``branch`` of ``project`` at ``ref``."""
         path = f"{self._project(project)}/repository/branches"
         doing = f"creating branch {branch} of {project}"
         await self._call("POST", path, doing, ok=(201,), json={"branch": branch, "ref": ref})
 
     async def revert_commit(self, project: str, sha: str, branch: str) -> Commit:
-        """A commit on ``branch`` that reverts ``sha``; RevertRefused when GitLab cannot make it."""
         doing = f"reverting {sha[:12]} onto {branch} of {project}"
         path = f"{self._project(project)}/repository/commits/{quote(sha, safe='')}/revert"
         try:
@@ -411,8 +375,6 @@ class GitLab:
         description: str,
         labels: tuple[str, ...] = (),
     ) -> MergeRequest:
-        """A merge request into ``target_branch`` that reverts ``shas`` one commit each, in the order given (the newest
-        first), on ``branch`` made from ``target_branch``."""
         await self.create_branch(project, branch, target_branch)
         for sha in shas:
             await self.revert_commit(project, sha, branch)

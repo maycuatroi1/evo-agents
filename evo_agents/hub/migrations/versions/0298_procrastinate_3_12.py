@@ -71,7 +71,6 @@ procrastinate_jobs = table(JOBS, column("id"))
 
 
 def migration_file(name: str) -> Path:
-    """The vendored copy of procrastinate's migration ``name``."""
     return SQL / f"procrastinate-migration-{name}"
 
 
@@ -89,8 +88,6 @@ def _found(statement) -> bool:
 
 @contextmanager
 def _outside_transaction():
-    """Alembic's autocommit block, around statements Postgres runs outside a transaction only. ``migrate`` began the
-    chain's transaction itself, which Alembic does not commit on its own: the block is handed it to commit."""
     context = op.get_context()
     bind = op.get_bind()
     if context._transaction is None and bind.in_transaction():

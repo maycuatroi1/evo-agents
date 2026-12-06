@@ -18,15 +18,12 @@ LAST_STATES = ("superseded", WITHDRAWN)  # a version in one never changes state 
 
 
 async def submit_version(conn: AsyncConnection, version_id: int) -> None:
-    """Put version ``version_id`` in review, its round one more, with no review run of @ba yet."""
     v = tables.srs.versions
     changed = {"state": "in_review", "round": v.c.round + 1, "submitted_at": func.now(), "review_run_id": None}
     await conn.execute(update(v).where(v.c.id == version_id).values(changed))
 
 
 async def approve_version(conn: AsyncConnection, doc: DocumentRow, held: VersionRow) -> None:
-    """Approve ``held``, supersede every older version of ``doc`` not in a last state, and make it ``doc``'s approved
-    one."""
     s = tables.srs
     v, d = s.versions, s.documents
     await conn.execute(update(v).where(v.c.id == held.id).values(state="approved", decided_at=func.now()))
@@ -52,9 +49,6 @@ async def insert_review(conn: AsyncConnection, values: dict) -> None:
 async def set_archived(conn: AsyncConnection, document_id: int, archived: bool) -> None:
     d = tables.srs.documents
     await conn.execute(update(d).where(d.c.id == document_id).values(archived_at=func.now() if archived else None))
-
-
-# Comments
 
 
 @dataclass(frozen=True)
@@ -115,19 +109,16 @@ def _comments_query(document_id: int):
 
 
 async def comments(conn: AsyncConnection, doc: DocumentRow) -> list[CommentRow]:
-    """The comments of ``doc``, oldest first."""
     query = _comments_query(doc.id).order_by(tables.srs.comments.c.id)
     return [CommentRow(**row._mapping) for row in await conn.execute(query)]
 
 
 async def comment_row(conn: AsyncConnection, doc: DocumentRow, comment_id: int) -> CommentRow | None:
-    """Comment ``comment_id`` of ``doc``, or None."""
     row = (await conn.execute(_comments_query(doc.id).where(tables.srs.comments.c.id == comment_id))).first()
     return CommentRow(**row._mapping) if row is not None else None
 
 
 async def thread_root(conn: AsyncConnection, doc: DocumentRow, parent_id: int) -> int | None:
-    """The root of the thread comment ``parent_id`` of ``doc`` is in, or None when ``doc`` has no such comment."""
     c = tables.srs.comments
     held = select(c.c.id, c.c.parent_id).where(c.c.id == parent_id, c.c.document_id == doc.id)
     row = (await conn.execute(held)).first()
@@ -135,20 +126,17 @@ async def thread_root(conn: AsyncConnection, doc: DocumentRow, parent_id: int) -
 
 
 async def insert_comment(conn: AsyncConnection, doc: DocumentRow, values: dict) -> CommentRow:
-    """Write a comment with ``values``; it as read back."""
     c = tables.srs.comments
     comment_id = (await conn.execute(insert(c).values(values).returning(c.c.id))).scalar_one()
     return CommentRow(**(await conn.execute(_comments_query(doc.id).where(c.c.id == comment_id))).one()._mapping)
 
 
 async def resolver(conn: AsyncConnection, comment_id: int) -> int | None:
-    """Who closed the thread of comment ``comment_id``, or None."""
     c = tables.srs.comments
     return await conn.scalar(select(c.c.resolved_by).where(c.c.id == comment_id))
 
 
 async def set_ask_run(conn: AsyncConnection, comment_id: int, run_id: int) -> None:
-    """Keep run ``run_id`` as the one asked to answer comment ``comment_id``."""
     c = tables.srs.comments
     await conn.execute(update(c).where(c.c.id == comment_id).values(ask_run_id=run_id))
 
@@ -156,8 +144,6 @@ async def set_ask_run(conn: AsyncConnection, comment_id: int, run_id: int) -> No
 async def resolve_thread(
     conn: AsyncConnection, doc: DocumentRow, comment_id: int, user_id: int, reopen: bool
 ) -> tuple[bool, CommentRow]:
-    """Close the thread of comment ``comment_id`` of ``doc`` as ``user_id``, or open it again (``reopen``): whether a
-    row changed, and the thread's root after; 404 when ``doc`` has no such comment."""
     c = tables.srs.comments
     held = and_(c.c.id == comment_id, c.c.document_id == doc.id)
     above = (await conn.execute(select(c.c.parent_id).where(held))).scalar()

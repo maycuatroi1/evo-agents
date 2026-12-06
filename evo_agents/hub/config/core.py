@@ -227,10 +227,6 @@ BUCKET = re.compile(r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]")  # an S3 bucket name, a
 
 @dataclass(frozen=True)
 class S3Provider:
-    """What the hub needs to know of a service behind an S3 API. ``region`` None: the region is the bucket's own,
-    read from the endpoint's host name by ``region_in_host`` (its group ``region``) when EVO_HUB_S3_REGION is unset.
-    ``batch_delete`` False: the service has no DeleteObjects, so keys are deleted one call each."""
-
     region: str | None
     addressing_style: str = "path"
     batch_delete: bool = True
@@ -364,8 +360,6 @@ class HubConfig:
         return f"HubConfig(data_dir={str(self.data_dir)!r}, host={self.host!r}, port={self.port})"
 
     def is_admin(self, login: str | None) -> bool:
-        """Whether ``login`` is listed; pass the login an account answers to as an admin (``security.admin_login``),
-        never the GitHub login it signed in with, which another account can take."""
         return login is not None and login.lower() in self.admins
 
     # The named sections of this configuration (``evo_agents.hub.config.sections``), each read off its fields.
@@ -386,52 +380,40 @@ class HubConfig:
     bus = sections.Part(sections.Bus)
 
     def web_login_missing(self) -> list[str]:
-        """The variables the web sign-in still needs; empty when it can run."""
         return self.web_login.missing()
 
     def blob_store_missing(self) -> list[str]:
-        """The EVO_HUB_S3_* variables the blob store still needs; empty when it is configured."""
         return self.blob_store.missing()
 
     def credentials_missing(self) -> list[str]:
-        """The variable the hub needs to keep secrets and lease credentials; empty when it can."""
         return self.credentials.missing()
 
     def plugin_host_missing(self) -> list[str]:
-        """The EVO_HUB_PLUGIN_HOST_* variables the backends of isolated plugins still need; empty when they run."""
         return self.plugins.missing()
 
     def gateway_missing(self) -> list[str]:
-        """The variable the model gateway still needs; empty when it is on."""
         return self.gateway.missing()
 
     def telegram_missing(self) -> list[str]:
-        """The EVO_HUB_TELEGRAM_* variables the Telegram channel still needs; empty when it is on."""
         return self.telegram.missing()
 
     @property
     def push_subject(self) -> str | None:
-        """The subject of the hub's VAPID JWTs: EVO_HUB_VAPID_SUBJECT, else the public URL."""
         return self.vapid_subject or self.public_url
 
     def webpush_missing(self) -> list[str]:
-        """The variables Web Push still needs, the key and a subject (or the public URL); empty when it is on."""
         return self.push.webpush_missing(self.push_subject)
 
     def apns_missing(self) -> list[str]:
-        """The EVO_HUB_APNS_* variables APNs still needs; empty when the hub sends to iPhones."""
         return self.push.apns_missing()
 
     def fcm_missing(self) -> list[str]:
-        """The variable FCM still needs; empty when the hub sends to Android phones."""
         return self.push.fcm_missing()
 
     def github_app_missing(self) -> list[str]:
-        """The EVO_HUB_GITHUB_APP_* variables the runs' GitHub tokens still need; empty when the App is configured."""
         return self.github_apps.missing()
 
     def curator_app_missing(self) -> list[str]:
-        """The EVO_HUB_CURATOR_APP_* variables the Curator's runs still need; empty when its App is configured."""
         return self.github_apps.curator_missing()
 
 
@@ -524,8 +506,6 @@ def _web_time_zone(env: Mapping[str, str]) -> str:
 
 
 def _forwarded_allow_ips(env: Mapping[str, str]) -> str | None:
-    """EVO_HUB_FORWARDED_ALLOW_IPS as uvicorn takes it: ``*``, or IP addresses and networks, comma-separated. uvicorn
-    reads anything else as a literal that never matches a TCP peer, so a typo would trust nobody without a word."""
     name = "EVO_HUB_FORWARDED_ALLOW_IPS"
     raw = _text(env, name)
     if raw is None:
@@ -554,8 +534,6 @@ def _admins(env: Mapping[str, str]) -> frozenset[str]:
 
 
 def _blob_store(env: Mapping[str, str]) -> dict:
-    """The S3 settings, all four or none, and the optional internal endpoint; the key pair is registered as secrets
-    before anything can fail."""
     endpoint_name, bucket_name, key_name, secret_name = S3_VARIABLES
     key_id, secret = _secret(env, key_name), _secret(env, secret_name)
     values = {
@@ -583,7 +561,6 @@ def _blob_store(env: Mapping[str, str]) -> dict:
 
 
 def _s3_provider(env: Mapping[str, str], endpoint: str | None) -> dict:
-    """The provider, region and addressing style of the store at ``endpoint``: the variables, else the provider's."""
     name = (_text(env, S3_PROVIDER) or DEFAULT_S3_PROVIDER).lower()
     provider = S3_PROVIDERS.get(name)
     if provider is None:
@@ -609,13 +586,10 @@ def _s3_provider(env: Mapping[str, str], endpoint: str | None) -> dict:
 
 
 def load_blob_store(env: Mapping[str, str]) -> dict:
-    """The blob store's HubConfig fields (BLOB_STORE_FIELDS) read from ``env`` alone, as load_config reads them, for
-    ``hub storage``, which may describe a second store in a file; ConfigError as load_config raises it."""
     return _blob_store(env)
 
 
 def _secrets_key(env: Mapping[str, str]) -> bytes | None:
-    """EVO_HUB_SECRETS_KEY as its 32 bytes, registered as a secret before anything can fail; no error shows it."""
     name = "EVO_HUB_SECRETS_KEY"
     raw = _secret(env, name)
     if raw is None:
@@ -632,8 +606,6 @@ def _secrets_key(env: Mapping[str, str]) -> bytes | None:
 
 
 def _github_app(env: Mapping[str, str], variables: tuple[str, str] = GITHUB_APP_VARIABLES) -> tuple:
-    """A GitHub App's ID and private key, both or neither, from ``variables``; the PEM and each of its lines are
-    registered as secrets."""
     id_name, key_name = variables
     app_id = _text(env, id_name)
     raw = _secret(env, key_name)
@@ -663,7 +635,6 @@ def _github_app(env: Mapping[str, str], variables: tuple[str, str] = GITHUB_APP_
 
 
 def _apps(env: Mapping[str, str]) -> dict:
-    """The two GitHub Apps: the workers' (EVO_HUB_GITHUB_APP_*) and the Curator's (EVO_HUB_CURATOR_APP_*)."""
     app_id, pem = _github_app(env)
     curator_id, curator_pem = _github_app(env, CURATOR_APP_VARIABLES)
     return {
@@ -675,8 +646,6 @@ def _apps(env: Mapping[str, str]) -> dict:
 
 
 def _telegram(env: Mapping[str, str]) -> dict:
-    """The bot's token and the webhook's secret, each registered as a secret before anything can fail; either may be
-    missing, which turns the channel off. No error shows a value."""
     token_name, secret_name = TELEGRAM_VARIABLES
     token, secret = _secret(env, token_name), _secret(env, secret_name)
     if token is not None and not TELEGRAM_BOT_TOKEN.fullmatch(token):
@@ -693,7 +662,6 @@ def _telegram(env: Mapping[str, str]) -> dict:
 
 
 def _vapid(env: Mapping[str, str]) -> dict:
-    """The VAPID key, registered as a secret before anything can fail, and the subject; no error shows the key."""
     key_name, subject_name = VAPID_VARIABLES
     key = _secret(env, key_name)
     if key is not None:
@@ -712,9 +680,6 @@ def _vapid(env: Mapping[str, str]) -> dict:
 
 
 def _pkcs8(pem: str) -> tuple[bytes, str] | None:
-    """The DER of the PKCS#8 key ``pem`` (with real line breaks), as Apple's .p8 file and a Google service account's
-    private_key hold one, with the key's canonical PEM; each are registered as secrets, the lines of its base64 too.
-    None when ``pem`` is no such key."""
     match = PRIVATE_KEY_PEM.fullmatch(pem.replace("\r\n", "\n").strip())
     if not match or match.group(1):  # PKCS#1 names its algorithm in the label; PKCS#8 names none
         return None
@@ -730,8 +695,6 @@ def _pkcs8(pem: str) -> tuple[bytes, str] | None:
 
 
 def _apns(env: Mapping[str, str]) -> dict:
-    """The APNs key's ID, its team and its .p8, the key registered as a secret before anything can fail; any of them
-    missing turns APNs off. No error shows the key."""
     id_name, team_name, key_name = APNS_VARIABLES
     raw = _secret(env, key_name)
     pem = None
@@ -754,7 +717,6 @@ def _apns(env: Mapping[str, str]) -> dict:
 
 
 def _service_account(raw: str) -> dict | None:
-    """The JSON object of a service account's key file, given as JSON or as base64 of it; None for anything else."""
     text = raw
     if not raw.startswith("{"):
         try:
@@ -770,8 +732,6 @@ def _service_account(raw: str) -> dict | None:
 
 
 def _fcm(env: Mapping[str, str]) -> dict:
-    """The project, the email and the private key of the service account in EVO_HUB_FCM_SERVICE_ACCOUNT, registered
-    as secrets with the key before anything can fail; unset turns FCM off. No error shows the key."""
     name = FCM_VARIABLE
     raw = _secret(env, name)
     if raw is None:
@@ -799,7 +759,6 @@ def _fcm(env: Mapping[str, str]) -> dict:
 
 
 def _plugins(env: Mapping[str, str]) -> dict:
-    """The publishers of plugins the hub trusts, and the ids among them whose plugins may be core plugins."""
     name, core_name = "EVO_HUB_PLUGIN_PUBLISHERS", "EVO_HUB_PLUGIN_CORE_PUBLISHERS"
     try:
         publishers = parse_publishers(_text(env, name))
@@ -838,8 +797,6 @@ def _plugins(env: Mapping[str, str]) -> dict:
 
 
 def _seller(env: Mapping[str, str]) -> dict:
-    """What a seller's hub needs: its id, the key of its licences (registered as a secret before anything can fail; no
-    error shows it), how buyers pay, and the project of its signals."""
     id_name, key_name, project_name = "EVO_HUB_SELLER_ID", "EVO_HUB_SELLER_KEY", "EVO_HUB_SELLER_SIGNAL_PROJECT"
     seller_id = _text(env, id_name)
     if seller_id is not None and not PUBLISHER_ID.fullmatch(seller_id):
@@ -870,7 +827,6 @@ def _seller(env: Mapping[str, str]) -> dict:
 
 
 def _gateway(env: Mapping[str, str]) -> dict:
-    """The model gateway's root secret, and where the api reaches it: the default address while the secret is set."""
     url_name, secret_name = GATEWAY_VARIABLES
     secret = _secret(env, secret_name, MIN_GATEWAY_SECRET)
     url = _url(env, url_name, None)
@@ -878,7 +834,6 @@ def _gateway(env: Mapping[str, str]) -> dict:
 
 
 def _redis(env: Mapping[str, str]) -> str | None:
-    """The shared cache's Redis (``evo_agents.hub.cache``), its password registered as a secret."""
     from evo_agents.hub import cache
 
     try:
@@ -891,7 +846,6 @@ def _redis(env: Mapping[str, str]) -> str | None:
 
 
 def _broker(env: Mapping[str, str]) -> str | None:
-    """The event bus's broker (``evo_agents.hub.bus``), its password registered as a secret."""
     from evo_agents.hub import bus
 
     try:
@@ -912,7 +866,6 @@ def load_log_level(env: Mapping[str, str] | None = None) -> str:
 
 
 def load_dsn(env: Mapping[str, str] | None = None, dsn: str | None = None) -> str:
-    """The Postgres DSN from ``dsn`` (the --dsn flag) or EVO_HUB_DSN, its password registered as a secret."""
     env = os.environ if env is None else env
     value = (dsn or "").strip() or _text(env, "EVO_HUB_DSN")
     if not value:
@@ -938,7 +891,6 @@ def load_config(
     host: str | None = None,
     port: int | None = None,
 ) -> HubConfig:
-    """The server configuration; keyword arguments are command line flags and win over the variables."""
     env = os.environ if env is None else env
     dsn = load_dsn(env, dsn)
     sentry_dsn = _text(env, "EVO_HUB_SENTRY_DSN")

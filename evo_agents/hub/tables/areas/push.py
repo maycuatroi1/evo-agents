@@ -66,11 +66,11 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 
 WEBPUSH, APNS, FCM = "webpush", "apns", "fcm"
-KINDS = (WEBPUSH, APNS, FCM)  # push_devices.kind (0156)
+KINDS = (WEBPUSH, APNS, FCM)  # push_devices.kind
 APNS_ENVIRONMENTS = ("sandbox", "production")  # the APNs servers a token belongs to
 MAX_ADDRESS_CHARS = 2048  # push_devices.address: an endpoint or a device token
 MAX_LABEL_CHARS = 100  # push_devices.label
-TIERS = INTERRUPT, BRIEF, OFF = ("interrupt", "brief", "off")  # the values of notification_preferences.tiers (0157)
+TIERS = INTERRUPT, BRIEF, OFF = ("interrupt", "brief", "off")  # the values of notification_preferences.tiers
 # The tiers of a kind of notification on a chat channel (notification_preferences.channel_tiers, 0300): now, sent at
 # once; digest, kept for the channel's digest; off, not sent there (the Inbox keeps it)
 NOW, DIGEST = "now", "digest"
@@ -78,18 +78,17 @@ CHANNEL_TIERS = (NOW, DIGEST, OFF)
 WATCHES = MINE, ALL = (
     "mine",
     "all",
-)  # notification_preferences.watch (0300); mine: no chat channel or push as a watcher
+)  # notification_preferences.watch; mine: no chat channel or push as a watcher
 DEFAULT_DIGEST_AT = "07:30"  # the local time of a member's summary push until they choose one
-# The local times a member's chat channels get their digests until they choose others (0301)
+# The local times a member's chat channels get their digests until they choose others
 DEFAULT_DIGEST_TIMES = ("08:30", "12:00", "17:30")
 MAX_DIGEST_TIMES = 6  # notification_preferences.digest_times
-PUSH = "push"  # what notification_preferences.quiet_channels names a member's push devices by (0301)
+PUSH = "push"  # what notification_preferences.quiet_channels names a member's push devices by
 MAX_QUIET_CHANNELS = 32  # notification_preferences.quiet_channels
-TARGETS = WORKER, SYSTEM = ("worker", "system")  # plan_run_choices.target (0238)
+TARGETS = WORKER, SYSTEM = ("worker", "system")  # plan_run_choices.target
 
 
 def push_tables(metadata: MetaData) -> tuple[Table, Table]:
-    """push_devices and notification_preferences (0156, 0157), added to ``metadata``."""
     devices = Table(
         "push_devices",
         metadata,
@@ -115,12 +114,12 @@ def push_tables(metadata: MetaData) -> tuple[Table, Table]:
         Column("user_id", BigInteger, nullable=False),
         Column("hide_details", Boolean, nullable=False, server_default=false()),
         Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
-        Column("tiers", JSONB, nullable=False, server_default="{}"),  # 0157
+        Column("tiers", JSONB, nullable=False, server_default="{}"),
         Column("quiet_start", Text),
         Column("quiet_end", Text),
         Column("time_zone", Text),
         Column("digest_at", Text),
-        Column("channel_tiers", JSONB, nullable=False, server_default="{}"),  # 0300
+        Column("channel_tiers", JSONB, nullable=False, server_default="{}"),
         Column("channel_off_projects", JSONB, nullable=False, server_default="[]"),
         Column("watch", Text, nullable=False, server_default=MINE),
         Column("digest_times", JSONB(none_as_null=True)),  # 0301; a Python None is SQL NULL, the default
@@ -136,7 +135,6 @@ def push_tables(metadata: MetaData) -> tuple[Table, Table]:
 
 
 def project_defaults_table(metadata: MetaData) -> Table:
-    """project_notification_defaults (0300), added to ``metadata``."""
     name = "project_notification_defaults"
     return Table(
         name,
@@ -152,7 +150,6 @@ def project_defaults_table(metadata: MetaData) -> Table:
 
 
 def today_table(metadata: MetaData) -> Table:
-    """today_marks (0158), added to ``metadata``."""
     return Table(
         "today_marks",
         metadata,
@@ -166,7 +163,6 @@ def today_table(metadata: MetaData) -> Table:
 
 
 def plan_run_choice_table(metadata: MetaData) -> Table:
-    """plan_run_choices (0238), added to ``metadata``."""
     name = "plan_run_choices"
     return Table(
         name,

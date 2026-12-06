@@ -39,15 +39,11 @@ _NOT_A_NAME = re.compile(r"[^a-z0-9._-]+")
 
 
 def default_secret_name(env_var: str) -> str:
-    """The name of the secret that keeps the value of ``env_var`` when the agent proposes none: the variable in lower
-    case with ``-`` for ``_``, as a secret's name may be (``credentials.SECRET_NAME``)."""
     name = _NOT_A_NAME.sub("-", env_var.lower().replace("_", "-")).strip("-._")[:MAX_SECRET_NAME_CHARS].rstrip("-._")
     return name or "secret"
 
 
 def request_refusal(env_var: str | None, secret_name: str | None, hub_account: bool) -> str | None:
-    """Why a request for ``env_var`` (kept as ``secret_name``) and, with ``hub_account``, the owner's account on the hub
-    cannot be asked; None when it can."""
     if env_var is None and not hub_account:
         return (
             "a credential request names the variable the run needs (env_var), the owner's hub account (hub_account), "
@@ -71,8 +67,6 @@ def request_refusal(env_var: str | None, secret_name: str | None, hub_account: b
 
 
 def options(env_var: str | None, secret_name: str | None, hub_account: bool) -> list[dict]:
-    """The options of a request, as a decision stores them (key, label, description): the ones that give what it asks
-    for, then REFUSE."""
     value = None
     if env_var is not None:
         name = secret_name or default_secret_name(env_var)
@@ -99,17 +93,14 @@ def options(env_var: str | None, secret_name: str | None, hub_account: bool) -> 
 
 
 def gives_value(option: str | None) -> bool:
-    """Whether choosing ``option`` gives the variable's value, which the answer carries."""
     return option in (VALUE, BOTH)
 
 
 def binds_found(option: str | None) -> bool:
-    """Whether choosing ``option`` binds the owner's secret the hub found for the variable (FOUND)."""
     return option == FOUND
 
 
 def grants_account(option: str | None) -> bool:
-    """Whether choosing ``option`` lets the run run as its owner on the hub (``evo_agents.hub.server.runs.service.access``)."""
     return option in (AS_ME, BOTH)
 
 
@@ -183,10 +174,6 @@ _SENTENCE_END = re.compile(r"(?<=[.!?;])\s+|\n+")
 
 
 def _asks_value(text: str) -> tuple[str, str] | None:
-    """The credential in words (_CREDENTIAL_WORDS, counted tokens aside) and the word of giving its value (_GIVES,
-    routes aside, and outside the credential's words, so "đăng nhập" alone gives nothing) that a sentence of ``text``
-    holds together, lower case; None when no sentence holds both. Both come from the two fixed vocabularies, never
-    from the rest of the text."""
     for sentence in _SENTENCE_END.split(text):
         words = _ROUTE.sub(" ", _COUNTED_TOKENS.sub(" ", sentence))
         credential, gives = _CREDENTIAL_WORDS.search(words), _GIVES.search(_CREDENTIAL_WORDS.sub(" ", words))
@@ -199,8 +186,6 @@ _SEPARATORS = re.compile(r"[\s_-]+")
 
 
 def _names_credential(name: str) -> bool:
-    """Whether the variable ``name`` says it holds a credential: one of its words is in _CREDENTIAL_PARTS, and a KEY
-    is not the key of a table or a cache."""
     parts = name.split("_")
     for at, part in enumerate(parts):
         if part in _CREDENTIAL_PARTS and not (part.startswith("KEY") and at and parts[at - 1] in _NOT_CREDENTIAL_KEYS):
@@ -212,12 +197,6 @@ ASK_COMMAND = "evo-agents worker ask --category credential --env-var NAME"
 
 
 def prose_credential(category: str, question: str, context: str | None) -> str | None:
-    """Why a decision of ``category`` with ``question`` and ``context`` cannot be asked, when it is in PROSE_CATEGORIES
-    and asks for a credential's value in words: a variable named as an environment names a credential, or a credential
-    in words next to giving its value. The reason names ASK_COMMAND, with the variable for NAME when the text names
-    one, or the two words it read together, so an agent whose question asks for no credential sees what to reword.
-    None for any other decision. The reason repeats the variable's name or those words alone, never the text they
-    were found in."""
     if category not in PROSE_CATEGORIES:
         return None
     text = f"{question}\n{context or ''}"

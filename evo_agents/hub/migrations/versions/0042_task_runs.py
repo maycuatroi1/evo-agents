@@ -54,7 +54,6 @@ def _replace(table: str, name: str, rule) -> None:
 
 
 def _checks(kinds, delivery_kinds, *, task: bool) -> None:
-    """The checks that name the kinds of runs and of deliveries: those of 0041 without ``task``, else with it."""
     kind = col("kind")
     _replace("runs", "runs_kind_check", kind.in_(kinds))
     no_plan = kind.in_(("review", "chat", "task") if task else ("review", "chat")) == col("plan_id").is_(None)

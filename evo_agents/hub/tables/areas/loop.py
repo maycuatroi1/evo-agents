@@ -93,8 +93,8 @@ def _items(metadata: MetaData) -> Table:
         stamp("created_at"),
         stamp("updated_at"),
         when("finished_at"),
-        Column("problem_id", BigInteger),  # 0136
-        Column("opportunity_id", BigInteger),  # 0145
+        Column("problem_id", BigInteger),
+        Column("opportunity_id", BigInteger),
         fkey(name, "project_id", "projects", ondelete="CASCADE"),
         fkey(name, "goal_id", "goals", ondelete="SET NULL"),
         fkey(name, "claim_id", "canvas_claims", ondelete="SET NULL"),
@@ -146,5 +146,4 @@ def _events(metadata: MetaData) -> Table:
 
 
 def loop_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
-    """(loop_states, loop_items, loop_item_events), added to ``metadata``."""
     return _states(metadata), _items(metadata), _events(metadata)

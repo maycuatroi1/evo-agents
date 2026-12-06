@@ -16,7 +16,6 @@ from evo_agents.hub.cli.run.resources import Runs
 
 
 def said(run: dict) -> str:
-    """What ``access`` prints of the run the hub answered."""
     if run.get("as_owner"):
         return (
             f"Run #{run['id']} runs as you: while a worker holds it, its agent calls the hub's API as you, secrets, "

@@ -30,14 +30,11 @@ def _member(project_id: int, user_id: int):
 
 
 async def graph_owner(conn: AsyncConnection, project_id: int, owner_id: int | None):
-    """(project, owner_id, owner) of the owner of the project's night shift, or of member ``owner_id``; None without
-    one."""
     query = _night_owner(project_id) if owner_id is None else _member(project_id, owner_id)
     return (await conn.execute(query)).one_or_none()
 
 
 async def latest_measure(conn: AsyncConnection, project_id: int):
-    """(measured_at, body) of the latest successful measure of the project's graph health, or None."""
     h = tables.kg_health
     return (
         await conn.execute(
@@ -55,14 +52,12 @@ async def proposal_kind(conn: AsyncConnection, proposal_id: int) -> str:
 
 
 async def charter_body(conn: AsyncConnection, project_id: int) -> dict:
-    """The body of the project's latest charter, or {}."""
     c = tables.charters
     query = select(c.c.body).where(c.c.project_id == project_id).order_by(c.c.revision.desc()).limit(1)
     return (await conn.execute(query)).scalar_one_or_none() or {}
 
 
 async def locked_tier(conn: AsyncConnection, proposal_id: int):
-    """(kind, tier, tier_reasons, fix_of) of proposal ``proposal_id``, locked for update."""
     pr = tables.proposals
     return (
         await conn.execute(
@@ -77,7 +72,6 @@ async def raise_proposal(conn: AsyncConnection, proposal_id: int, tier: int, rea
 
 
 async def replay_rows(conn: AsyncConnection, change_id: int) -> list[dict]:
-    """(split, state, result_a, result_b) of change ``change_id``'s replays, in order."""
     rp, t = tables.curator_replays, tables.replay_tasks
     query = (
         select(t.c.split, rp.c.state, rp.c.result_a, rp.c.result_b)
@@ -89,7 +83,6 @@ async def replay_rows(conn: AsyncConnection, change_id: int) -> list[dict]:
 
 
 async def merge_proposal(conn: AsyncConnection, proposal_id: int):
-    """(kind, tier, fix_of, paths) of proposal ``proposal_id``."""
     pr = tables.proposals
     query = select(pr.c.kind, pr.c.tier, pr.c.fix_of, pr.c.paths).where(pr.c.id == proposal_id)
     return (await conn.execute(query)).one()

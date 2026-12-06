@@ -10,7 +10,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def names(conn: AsyncConnection, run_id: int):
-    """(login, handle) of run ``run_id``, each None when it has none; None when the run is gone."""
     r, u, ap = tables.runs, tables.users, tables.agent_profiles
     query = (
         select(u.c.login, ap.c.handle)

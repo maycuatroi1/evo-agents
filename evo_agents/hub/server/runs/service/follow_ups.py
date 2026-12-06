@@ -30,8 +30,6 @@ KEEP_DAYS = runs.FOLLOW_UP_KEEP.days
 
 
 def follows_up(kind: str, state: str) -> bool:
-    """Whether a message to a run of ``kind`` in ``state`` is a follow-up's to weigh, not one for its inbox. A cancelled
-    run is not: the message is refused with the reason the run's kind gives (``run_events._check_messageable``)."""
     return kind in runs.FOLLOW_UP_KINDS and state in runs.FOLLOW_UP_STATES
 
 
@@ -40,8 +38,6 @@ def _refused(run_id: int, reason: str) -> FollowUpRefused:
 
 
 async def _refuse_busy(conn: AsyncConnection, old, kind: str) -> None:
-    """409 while a run of the old run's plan holds what its follow-up would: a plan run of the plan, a trace of a
-    system that runs it, the step's run, or for a plan run, any step's."""
     await lock_plan(conn, old.project_id, old.plan_id)
     activity = await plan_activity(conn, old.project_id, old.plan_id)
     if activity.plan_run is not None:
@@ -58,7 +54,6 @@ async def _refuse_busy(conn: AsyncConnection, old, kind: str) -> None:
 
 
 def _how(old) -> tuple[runs.FollowUp, str]:
-    """(reopened or fresh, why) for the follow-up of ``old`` (``repository.finished_run``)."""
     if old.worker_id is None:
         return "fresh", "no worker ran it"
     if not old.session_id:
@@ -75,9 +70,6 @@ def _how(old) -> tuple[runs.FollowUp, str]:
 async def follow_up(
     conn: AsyncConnection, run_id: int, kind: str, state: str
 ) -> tuple[int, FollowUp] | FollowUpRefused:
-    """Queue the follow-up of run ``run_id`` of ``kind`` in terminal ``state``, whose row the caller holds locked:
-    (the new run's id, how it goes on), or why it is refused. 409
-    (HTTPException) while another run holds the plan or the step (``_refuse_busy``)."""
     if state not in runs.FOLLOW_UP_STATES:
         return _refused(run_id, f"it is {state}; rerun it instead")
     old = await repository.finished_run(conn, run_id)
@@ -101,8 +93,6 @@ async def follow_up(
 
 
 async def send_stranded_fresh(conn: AsyncConnection, batch: int) -> list[int]:
-    """Send fresh at most ``batch`` queued reopened follow-ups whose pinned worker was revoked or stayed offline
-    ``runs.FOLLOW_UP_OFFLINE`` (``repository.stranded_follow_ups``), each with an event that says why; their ids."""
     stranded = await repository.stranded_follow_ups(conn, batch)
     minutes = int(runs.FOLLOW_UP_OFFLINE.total_seconds() // 60)
     for run_id in stranded:

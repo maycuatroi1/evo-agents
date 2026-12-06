@@ -9,9 +9,6 @@ from evo_agents.hub.client import HubError
 
 
 def worker_id(hub, login: str, worker: str) -> int:
-    """The id ``worker`` names: an id as given; ``owner/name``, a worker of that owner's, the caller's own or one shared
-    with them; else the caller's own worker of that name, then the one worker of that name another member shares with
-    them (several: name it ``owner/name``)."""
     if worker.isascii() and worker.isdigit():
         return int(worker)
     rows = [row for row in hub.call("GET", paths.WORKERS) if row.get("revoked_at") is None]

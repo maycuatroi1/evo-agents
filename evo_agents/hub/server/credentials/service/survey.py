@@ -42,8 +42,6 @@ if TYPE_CHECKING:
 
 CONTEXT_READS = "{repo} is one of the plan's context_repos, which the plan run only reads: a token that reads"
 
-# What a run may get
-
 
 @dataclass(frozen=True)
 class LeaseRun:
@@ -74,14 +72,10 @@ class LeaseRun:
 
     @property
     def agent_owned(self) -> bool:
-        """Whether the run goes under an agent with a name, whose accounts it is leased (see the module): not a run of
-        the Curator, not the project's default profile, which has none."""
         return self.profile_id is not None and not self.profile_default and self.curator is None
 
     @property
     def pooled(self) -> bool:
-        """Whether the run goes under an agent, whose account pool alone gives it model accounts (see the module): not
-        a run of the Curator, which has its charter's."""
         return self.profile_id is not None and self.curator is None
 
     @property
@@ -90,25 +84,20 @@ class LeaseRun:
 
     @property
     def release(self) -> bool:
-        """A release run: leased its runtime's login and a token of the workers' App alone (see the module)."""
         return self.kind == releases.RELEASE_KIND
 
     @property
     def command(self) -> bool:
-        """A command run (``evo_agents.hub.command_runs``): its shell calls no model, so no model account is leased."""
         return self.kind == command_runs.KIND
 
     def allows(self, name: str) -> bool:
-        """Whether the run's profile lets it be leased the credential ``name`` (a secret's, or github-app)."""
         return profiles.allows({"credential": self.credentials} if self.credentials else None, "credential", name)
 
     def lease_columns(self) -> dict:
-        """What each lease of the run records of it: its profile and the member it is made for."""
         return {"profile_id": self.profile_id, "profile_version": self.profile_version, "principal_id": self.principal}
 
     @property
     def principal(self) -> int:
-        """The member the run acts for (``run_autonomy``): its principal, else the member who dispatched it."""
         return self.owner_id if self.principal_id is None else self.principal_id
 
     def profile_text(self) -> str:
@@ -138,9 +127,6 @@ class LeaseSecret:
 
     @property
     def lease_name(self) -> str:
-        """The name its lease carries: the secret's, or ``@<handle>:<name>`` for an agent's account, or
-        ``@pool.<pool>:<name>`` for a member of an account pool, which no secret of a member can have, so no two leases
-        of an answer share a name."""
         if self.pool is not None:
             return f"@pool.{self.pool}:{self.name}"
         return self.name if self.agent is None else agent_lease_name(self.agent, self.name)
@@ -148,8 +134,6 @@ class LeaseSecret:
 
 @dataclass(frozen=True)
 class HeldToken:
-    """A GitHub token the run holds already, with GITHUB_TOKEN_REFRESH_SECONDS or more left."""
-
     id: int
     origins: frozenset[str]  # what it answers for, normalized
     expires_at: datetime
@@ -175,7 +159,6 @@ class Survey:
     leased: dict[int, LeaseSecret] = field(default_factory=dict)  # lease id -> the secret leased under it
 
     def reusable(self) -> bool:
-        """Whether the GitHub tokens the run holds cover every repo that needs one; never under a K7 that reads."""
         if self.read_only:
             return False
         held = set().union(*(token.origins for token in self.tokens)) if self.tokens else set()
@@ -191,9 +174,6 @@ def run_repos(kind: str, repo: str | None, repos) -> tuple[str, ...]:
 
 
 async def held_run(conn: AsyncConnection, worker_id: int, run_id: int, *, lock: bool) -> LeaseRun:
-    """The run ``run_id`` that worker ``worker_id`` holds, its row locked with ``lock``; 404 for any other. 403 when
-    the member who dispatched it no longer holds writer on its project; with ``lock`` their grant's row is held too,
-    so a grant taken away meanwhile waits for the leases of this ask, and takes them back (``end_member_leases``)."""
     row = await repository.run_row(conn, run_id, lock=lock)
     if row is None or row.worker_id != worker_id or row.state not in runs.HELD_STATES:
         raise NotFound(NOT_HELD.format(id=run_id))
@@ -239,7 +219,6 @@ async def held_run(conn: AsyncConnection, worker_id: int, run_id: int, *, lock: 
 
 
 def origins_text(origins) -> str:
-    """The origins a lease answers for, as credential_leases.target keeps them: space-separated, within its limit."""
     kept: list[str] = []
     for origin in sorted(set(origins)):
         if len(" ".join([*kept, origin])) > MAX_TARGET_CHARS:
@@ -251,9 +230,6 @@ def origins_text(origins) -> str:
 async def survey_run(
     conn: AsyncConnection, user: Principal, run_id: int, *, lock: bool, refreshable: bool = False
 ) -> tuple[int, Survey]:
-    """(worker id, what run ``run_id`` may get) for the worker of ``user``, which must hold the run. The worker's row
-    is locked, as on every worker route; with ``lock`` the run's and the secrets' rows are too, so the run cannot end
-    and a secret cannot be deleted until the leases are recorded."""
     worker_id = (await worker_of(conn, user))[0]
     run = await held_run(conn, worker_id, run_id, lock=lock)
     places = await repo_origins(conn, run.project_id, run.owner_id, run.repos)
@@ -352,14 +328,10 @@ async def survey_run(
 
 
 def row_k7(row) -> tuple[str, str | None, str | None]:
-    """(kind, env var, environment) of a secret's row, what K7 reads of it (``lease_autonomy.secret_allowed``)."""
     return row.kind, row.env_var, row.environment
 
 
 def allowed_secrets(policy: CuratorPolicy | None) -> set[tuple[str, str]] | None:
-    """(kind, name) of the secrets a run of the Curator may be leased: the charter's git secret, for a review or judge
-    run its read_git_secrets too (``CuratorPolicy.git_secrets``), and its env secrets; None for any other run, which
-    may be leased all its owner bound."""
     if policy is None:
         return None
     allowed = {("env", name) for name in policy.env_secrets}
@@ -368,8 +340,6 @@ def allowed_secrets(policy: CuratorPolicy | None) -> set[tuple[str, str]] | None
 
 
 def leasable(run: LeaseRun, allowed: set[tuple[str, str]] | None, row) -> bool:
-    """Whether ``run`` may be leased the secret ``row``: what its profile allows, and of that, for a release run an env
-    secret of its runtime's login alone, for a run of the Curator what its charter names (``allowed``)."""
     if not run.allows(row.name):
         return False
     if run.release:
@@ -378,8 +348,6 @@ def leasable(run: LeaseRun, allowed: set[tuple[str, str]] | None, row) -> bool:
 
 
 def choose(survey: Survey) -> None:
-    """Which git secret for each origin, and which repos need a GitHub token; the reason of each repo that nothing can
-    cover. The env secrets are chosen when they are leased (``account_choice``)."""
     by_preference = sorted(survey.secrets, key=lambda secret: (not secret.on_worker, secret.name))
     git = [secret for secret in by_preference if secret.kind == "git"]
     for repo, origin in survey.origins.items():
@@ -417,9 +385,6 @@ def choose(survey: Survey) -> None:
 
 
 def curator_git_missing(policy: CuratorPolicy, owner: str, project: str, origin: str) -> str:
-    """Why a run of the Curator gets no git secret for ``origin``: the charter names none that covers it, live and
-    bound to the project. A run of the Curator is leased only the git secrets its charter names
-    (``CuratorPolicy.git_secrets``), never the owner's others, so the reason says which ones it looked at."""
     named = ", ".join(policy.git_secrets)
     looked = (
         f"of the git secrets the charter names for a {policy.role} ({named})" if named else "the charter names none"

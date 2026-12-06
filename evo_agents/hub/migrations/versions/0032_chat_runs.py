@@ -47,7 +47,6 @@ def _replace(name: str, rule) -> None:
 
 
 def _kind_checks(kinds, resume, *, chat: bool) -> None:
-    """The checks of runs that name its kinds: those of 0031 without ``chat``, else with the chat run."""
     _replace("runs_kind_check", col("kind").in_(kinds))
     on_no_plan = col("kind").in_(("review", "chat")) if chat else col("kind") == "review"
     _replace("runs_kind_plan_check", sa.or_(col("kind") == "author", on_no_plan == col("plan_id").is_(None)))

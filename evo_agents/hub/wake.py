@@ -43,7 +43,6 @@ _DUE = "hub_wake_due"  # ...and those of a transaction that committed, to go out
 
 
 async def notify(conn: AsyncConnection, channel: str, payload: str) -> None:
-    """Wake whoever waits on ``channel`` with ``payload`` once ``conn``'s transaction commits."""
     if not bus.on():
         await conn.execute(_pg_notify(channel, payload))
         return
@@ -53,7 +52,6 @@ async def notify(conn: AsyncConnection, channel: str, payload: str) -> None:
 
 
 def notify_sync(connection: Connection, channel: str, payload: str) -> None:
-    """``notify`` on the sync side of a connection, for an engine event (``evo_agents.hub.cache``)."""
     if not bus.on():
         connection.execute(_pg_notify(channel, payload))
         return
@@ -75,7 +73,6 @@ def _keep(connection: Connection, channel: str, payload: str) -> None:
 
 
 def _watch(engine) -> None:
-    """Have ``engine``'s connections publish what their transactions kept after they commit; once per engine."""
     from sqlalchemy import event
 
     if event.contains(engine, "commit", _committed):
@@ -134,9 +131,6 @@ def _publish(wakes: set[tuple[str, str]]) -> None:
 
 
 class _Publisher:
-    """The process's connection to the broker for wake-ups, on one event loop: a task that publishes what ``send``
-    queued, in order, connecting on the first and again after a failure."""
-
     def __init__(self, url: str):
         self.url = url
         self._queue: asyncio.Queue[tuple[str, str]] = asyncio.Queue()
@@ -196,7 +190,6 @@ class _Publisher:
 
 
 async def close() -> None:
-    """End the publisher of the running event loop, when it has one."""
     publisher = _publishers.pop(asyncio.get_running_loop(), None)
     if publisher is not None:
         await publisher.close()

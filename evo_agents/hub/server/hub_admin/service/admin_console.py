@@ -24,7 +24,6 @@ def encode_cursor(at: datetime, row_id: int) -> str:
 
 
 def decode_cursor(value: str) -> tuple[datetime, int]:
-    """The sort key a cursor holds; 422 for anything ``encode_cursor`` did not write."""
     try:
         text = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4)).decode()
         at_text, _, id_text = text.partition("|")
@@ -42,7 +41,6 @@ def check_range(since: datetime | None, until: datetime | None) -> None:
 
 
 async def audit_page(engine: AsyncEngine, actor, action, project, since, until, cursor: str | None, limit: int):
-    """The audit trail, newest first, filtered and paged by cursor."""
     check_range(since, until)
     after = decode_cursor(cursor) if cursor else None
     async with UnitOfWork(engine) as conn:
@@ -53,13 +51,11 @@ async def audit_page(engine: AsyncEngine, actor, action, project, since, until, 
 
 
 async def audit_actions(engine: AsyncEngine) -> list[str]:
-    """Every action the trail holds at least one row of, in alphabetical order."""
     async with UnitOfWork(engine) as conn:
         return await repository.actions(conn)
 
 
 async def token_page(engine: AsyncEngine, user, login, kind, state: str, cursor: str | None, limit: int) -> TokenPage:
-    """The tokens and web sessions of every user, newest first, paged by cursor; ``current`` marks ``user``'s."""
     after = decode_cursor(cursor) if cursor else None
     async with UnitOfWork(engine) as conn:
         rows = await repository.token_rows(conn, login, kind, state, after, limit + 1)
@@ -69,8 +65,6 @@ async def token_page(engine: AsyncEngine, user, login, kind, state: str, cursor:
 
 
 async def revoke_any_token(engine: AsyncEngine, user, token_id: int):
-    """Revoke a token or web session of any user, with its audit row; a worker token's worker is revoked with it.
-    The worker (id and owner) or None, and the runs it released; 404 for a token never issued, 409 for one revoked."""
     async with UnitOfWork(engine) as conn:
         worker = await lock_worker_of_token(conn, token_id)  # before the token's row
         owner = await repository.revoke_token(conn, token_id)

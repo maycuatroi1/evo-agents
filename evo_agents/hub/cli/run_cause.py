@@ -16,8 +16,6 @@ CAUSE_RESTORED = ("run_id", "failure_cause", "was")
 
 
 class RunCauses(ProjectResource):
-    """The failure causes of a project's runs: POST /v1/projects/{p}/runs/{run}/cause/restore."""
-
     collection = "runs"
 
     def restore(self, run: int) -> dict:

@@ -27,8 +27,6 @@ READ_REFUSALS: dict[int | str, dict[str, Any]] = {403: {"model": ErrorBody}, 404
 
 @dataclass(frozen=True)
 class SystemRef:
-    """A system as a run sees it: its id (None once deleted), slug, project, the revision and spec it runs under."""
-
     id: int | None
     slug: str
     project_id: int

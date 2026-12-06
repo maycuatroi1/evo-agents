@@ -46,7 +46,6 @@ class Listener:
         self.up = False  # whether it listens now: from its (re)connection until the connection fails
 
     def on(self, channel: str, handler: Handler) -> None:
-        """Call ``handler`` with the payload of each notification on ``channel``; before the listener starts."""
         if self._task is not None:
             raise RuntimeError("the listener has started; subscribe before the first claim or stream")
         self._handlers.setdefault(channel, []).append(handler)

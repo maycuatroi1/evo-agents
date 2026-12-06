@@ -44,7 +44,6 @@ GATE_REFUSALS = {  # why the night shift's gate stays shut, by the word ``gate_o
 
 
 async def build_now(conn: AsyncConnection, user: Principal, project: str, plan_id: str, *, curator_app: bool) -> int:
-    """Queue the Builder of the Curator's plan ``plan_id`` now (see ``build_now``'s docstring); its run's id."""
     access = await project_access(conn, user, project)
     check_dispatcher(access)
     await check_seat(conn, user)
@@ -81,7 +80,6 @@ async def build_now(conn: AsyncConnection, user: Principal, project: str, plan_i
 
 
 async def build(engine: AsyncEngine, user: Principal, project: str, plan_id: str, *, curator_app: bool) -> Run:
-    """Queue the Builder of the Curator's plan ``plan_id`` now, in one transaction; the run it queued."""
     async with UnitOfWork(engine) as conn:
         run_id = await build_now(conn, user, project, plan_id, curator_app=curator_app)
         return await run_view(conn, run_id)

@@ -86,9 +86,6 @@ class Registered(Project):
 
 @dataclass(frozen=True)
 class ProjectAccess:
-    """One caller in one project: the project's rules and the caller's grant (role and max level are None
-    without one)."""
-
     project_id: int
     rules: ProjectRules
     role: str | None
@@ -99,12 +96,9 @@ class ProjectAccess:
         return self.rules.name
 
     def visible(self, label, sink: str) -> bool:
-        """The read rule for an object carrying ``label`` (as stored), read through ``sink`` of the project."""
         return self.rules.visible(label, self.max_level, sink)
 
     def push_label(self, label=None) -> dict:
-        """The label to store a pushed object with: ``label``, or the project's default without one. Raises the
-        403 or 422 of the write rule; call it before writing anything, in the transaction that writes."""
         try:
             return self.rules.check_push(label, self.role)
         except Refused as exc:
@@ -116,5 +110,4 @@ def not_found(name: str) -> str:
 
 
 def clearance_fields(clearance: dict) -> dict:
-    """The level and location of a sink's clearance, without the ones left out."""
     return {key: clearance[key] for key in ("level", "location") if clearance.get(key) is not None}

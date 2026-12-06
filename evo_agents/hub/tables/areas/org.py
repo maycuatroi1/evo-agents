@@ -182,14 +182,12 @@ def stops_table(metadata: MetaData) -> Table:
 
 
 def run_columns(runs: Table) -> None:
-    """The principal of a run and the snapshot of its autonomy (0113)."""
     runs.append_column(Column("principal_id", BigInteger))
     runs.append_column(Column("autonomy", JSONB))
     runs.append_constraint(fkey("runs", "principal_id", "users", "RESTRICT"))
 
 
 def secret_columns(secrets: Table) -> None:
-    """The environment an env secret is labelled for, test alone or none (0114)."""
     secrets.append_column(Column("environment", Text))
 
 
@@ -210,8 +208,6 @@ def worker_shares_table(metadata: MetaData) -> Table:
 
 
 def org_tables(metadata: MetaData, runs: Table, secrets: Table) -> tuple[Table, ...]:
-    """(org_units, org_seats, autonomy_ceilings, autonomy_prefs, autonomy_stops, worker_shares), added to ``metadata``,
-    the autonomy columns of ``runs`` and the environment label of ``secrets``."""
     run_columns(runs)
     secret_columns(secrets)
     units, seats = units_table(metadata), seats_table(metadata)

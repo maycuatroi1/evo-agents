@@ -40,7 +40,6 @@ SETTLE = facet_job.SETTLE  # a session this quiet is read; one that is still goi
 
 
 def _todo(now: datetime, limit: int):
-    """The local runs to read (see the module), the latest first: id, project, session and fingerprint."""
     r, e = tables.runs, tables.run_events
     live = facet_job._live_transcripts()
     told = exists().where(e.c.run_id == r.c.id, e.c.kind == "usage_update")
@@ -59,7 +58,6 @@ def _todo(now: datetime, limit: int):
 
 
 def _parts(project_id: int, session_id: str):
-    """The parts of the session's transcript files: the subagents' first, then the session's own, each in order."""
     t, p = tables.session_transcripts, tables.transcript_parts
     return (
         select(t.c.file, p.c.seq, p.c.first_line, p.c.sha256.label("blob"), p.c.size)
@@ -70,7 +68,6 @@ def _parts(project_id: int, session_id: str):
 
 
 def bodies_of(store, session_id: str, files: dict[str, list], scratch: Path | None) -> list[dict]:
-    """The usage_update bodies of a session's transcript ``files`` (file: its parts), as ``local.usage`` reads them."""
     reader = local_usage.UsageReader(session_id)
     for file, parts in files.items():
         key = "main" if file == local.MAIN else Path(file).name
@@ -107,7 +104,6 @@ async def local_spend(
     limit: int = PASS_ITEMS,
     seconds: float = PASS_SECONDS,
 ) -> dict:
-    """One pass (see the module): how many local runs it read."""
     if store is None:
         return {}
     async with engine.connect() as conn:

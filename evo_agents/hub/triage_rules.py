@@ -56,8 +56,6 @@ RERUN_CAUSES = {
 
 
 def named_in(text: str | None, names) -> dict[str, str]:
-    """Which of ``names`` the ``text`` of an error names, as whole words (a name is bounded by anything but a letter, a
-    digit, ``_``, ``-`` or ``.``): {name: the name}; the hub reads it as a pointer to that project, never as a fact."""
     found = {}
     for name in names:
         if name and re.search(rf"(?<![\w.-]){re.escape(name)}(?![\w-])", text or ""):
@@ -71,19 +69,15 @@ NEW_ACCOUNT = ("rate_limit", "account_auth")  # the rerun takes an account the r
 
 
 def lacks_program(cause: str | None, error: str | None) -> bool:
-    """Whether a worker failed a run for a program it does not have, which another worker or an install there mends,
-    as the preflight says it; a verify that is no command fails on every worker, so no move or install mends it."""
     text = error or ""
     return cause == MISSING_TOOL and OFF_PATH.search(text) is not None and NOT_A_COMMAND not in text
 
 
 def clauses(verify: str) -> list[str]:
-    """The commands of a ``verify``, split on ``&&``, ``;`` and line ends."""
     return [part.strip() for part in re.split(r"&&|;|\n", verify) if part.strip()]
 
 
 def rerun_problem(cause: str | None, *, inferred: bool, confirmed: bool, edited: bool) -> str | None:
-    """Why a run that failed of ``cause`` is not rerun by the agent, or None when it may be."""
     if cause == REFUSAL:
         return (
             "the model refused the request (model_refusal), and a rerun on the same model meets the same refusal: ask "
@@ -108,7 +102,6 @@ def rerun_problem(cause: str | None, *, inferred: bool, confirmed: bool, edited:
 
 
 def chain_problem(depth: int, causes: list[str], cause: str | None) -> str | None:
-    """Why the chain of reruns is full: ``depth`` automatic reruns made so far, ``causes`` the ones they were for."""
     if depth >= RERUN_CAP:
         return f"this chain of runs was rerun {depth} times already, the most ({RERUN_CAP}): ask the owner"
     if sum(1 for earlier in causes if earlier == cause) >= CAUSE_CAP:
@@ -154,8 +147,6 @@ def _step_problems(was: dict, now: dict, repos: set[str]) -> list[str]:
 
 
 def edit_problems(old: dict, new: dict, repos: set[str]) -> list[str]:
-    """What is wrong with the plan ``new`` as an edit of ``old`` by the agent of a triage thread, one line each; none
-    when it is allowed: nothing differs from ``old`` but ``EDITABLE`` keys of steps that are pending and of ``repos``."""
     problems = []
     for name in sorted((set(old) | set(new)) - {"steps"}):
         if old.get(name) != new.get(name):
@@ -205,16 +196,11 @@ _NOT_WORD = re.compile(r"[^\w@]+")
 
 
 def normalized(text: str | None) -> str:
-    """``text`` as the loop rule compares it: lower case, numbers (run and message ids, counts) and punctuation
-    dropped, white space collapsed."""
     found = _RUN_REF.sub(" ", (text or "").lower())
     return " ".join(_NOT_WORD.sub(" ", found).split())
 
 
 def loop_of(items: list[tuple[int, str | None, str | None]]) -> list[int]:
-    """The spans of a loop in ``items``, the work an agent received in one trace, oldest first, each (span id, its
-    text, its goal): the spans whose goal or normalized text is the last item's, when there are at least LOOP_COUNT of
-    them; none otherwise."""
     if not items:
         return []
     _, text, goal = items[-1]
@@ -228,8 +214,6 @@ def loop_of(items: list[tuple[int, str | None, str | None]]) -> list[int]:
 
 
 def idle_minutes(limits: dict | None, runtime: str) -> int:
-    """The minutes with no span after which a trace whose open runs are of ``runtime`` (``hub``, else a worker's) is
-    idle: the spec's limit, else IDLE_MINUTES."""
     kind = "hub" if runtime == "hub" else "worker"
     value = (limits or {}).get(IDLE_LIMITS[kind])
     return int(value) if isinstance(value, int) and not isinstance(value, bool) and value > 0 else IDLE_MINUTES[kind]
@@ -238,10 +222,6 @@ def idle_minutes(limits: dict | None, runtime: str) -> int:
 def reassign_problem(
     target_kind: str | None, target: str, subject: str | None, waiting: Collection[str] = ()
 ) -> str | None:
-    """Why the Orchestrator may not give the work of a thread to agent ``target`` (its node's kind, None when the
-    system lacks it); None when it may: an agent node of the same system, other than the Orchestrator, and none of
-    ``waiting``, the agents whose runs wait on the asking run while the thread's wait is open
-    (``server.wait_cycles.upstream_handles``): the wait would go to a run that waits on it, a cycle."""
     if target_kind is None:
         return f"@{target} is no agent of this system: give the work to an agent node of its spec"
     if target_kind != "agent":

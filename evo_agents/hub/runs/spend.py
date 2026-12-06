@@ -48,8 +48,6 @@ SYSTEM_KINDS = ("output", "system")  # the kinds of the events whose raw init me
 
 @dataclass(frozen=True)
 class Price:
-    """USD per million tokens. A cache write costs 1.25 times the input for five minutes, twice for an hour."""
-
     input: float
     output: float
     cache_read: float
@@ -84,13 +82,10 @@ _SUFFIX = re.compile(r"(?:\[[^\]]*\]|[-@]\d{8})$")  # [1m], a date
 
 
 def model_key(model) -> str:
-    """``model`` as the ledger keys it: stripped and lower case; UNKNOWN for no name."""
     return model.strip().lower() if isinstance(model, str) and model.strip() else UNKNOWN
 
 
 def price_of(model: str) -> Price | None:
-    """The list price of ``model``, its provider prefix, context suffix and date left out; None for a model not in
-    PRICES."""
     name = _PROVIDER.sub("", model_key(model))
     while (bare := _SUFFIX.sub("", name)) != name:
         name = bare
@@ -106,7 +101,6 @@ def _map(value) -> Mapping:
 
 
 def _usd(cost) -> float | None:
-    """The amount of a ``{"amount", "currency": "USD"}`` or of a bare number; None for any other."""
     if isinstance(cost, Mapping):
         if cost.get("currency") not in (None, "USD"):
             return None
@@ -121,7 +115,6 @@ def _clean(tokens: Mapping[str, float]) -> dict[str, float]:
 
 
 def claude_tokens(usage: Mapping) -> dict[str, float]:
-    """The tokens of a Claude usage (the API's, snake_case): the cache's apart, thinking a part of output."""
     written = _map(usage.get("cache_creation"))
     return _clean(
         {
@@ -136,7 +129,6 @@ def claude_tokens(usage: Mapping) -> dict[str, float]:
 
 
 def model_usage_tokens(usage: Mapping) -> dict[str, float]:
-    """The tokens of one model's ``modelUsage`` (Claude Code's, camelCase)."""
     return _clean(
         {
             "input": _number(usage.get("inputTokens")),
@@ -150,7 +142,6 @@ def model_usage_tokens(usage: Mapping) -> dict[str, float]:
 
 
 def codex_tokens(usage: Mapping) -> dict[str, float]:
-    """The tokens of Codex's usage, camelCase or snake_case: its input holds the cached input, its output reasoning."""
 
     def pick(camel: str, snake: str) -> float:
         return _number(usage.get(camel, usage.get(snake)))
@@ -163,7 +154,6 @@ def codex_tokens(usage: Mapping) -> dict[str, float]:
 
 
 def opencode_tokens(usage: Mapping) -> dict[str, float]:
-    """The tokens of an opencode step: reasoning apart from output there, a part of it here."""
     cache = _map(usage.get("cache"))
     reasoning = _number(usage.get("reasoning"))
     return _clean(
@@ -179,8 +169,6 @@ def opencode_tokens(usage: Mapping) -> dict[str, float]:
 
 @dataclass
 class Part:
-    """What one report says of one model: its tokens and its cost, each a delta or a total, or absent."""
-
     model: str
     tokens: dict[str, float] = field(default_factory=dict)
     tokens_total: bool = False
@@ -190,9 +178,6 @@ class Part:
 
 @dataclass
 class Report:
-    """One usage report of a session: its parts, and what tells whether it goes on from the one before (``gauge``,
-    the session's running total it reports, with ``expected``, what its own turn spent, in the gauge's unit)."""
-
     session: str
     parts: list[Part]
     gauge: float | None = None
@@ -263,8 +248,6 @@ def _local_report(body: Mapping, session: str) -> Report | None:
 
 
 def report_of(runtime: str | None, body, session: str, model: str) -> Report | None:
-    """The report of one ``usage_update`` event's ``body`` of a run of ``runtime``, of the run's ``session`` and
-    ``model`` unless the body names its own; None for a body that reports nothing."""
     if not isinstance(body, Mapping):
         return None
     session = body["session_id"] if isinstance(body.get("session_id"), str) and body["session_id"] else session
@@ -281,9 +264,6 @@ def report_of(runtime: str | None, body, session: str, model: str) -> Report | N
 
 
 def usage_report(runtime: str | None, usage, session: str, model: str) -> Report | None:
-    """The report of a run's ``usage`` as its worker reported it with the run's end, for a run whose usage reports
-    are not kept (their events pruned, or none sent): Claude Code's tokens of the run with the session's cost so far,
-    Codex's thread total, opencode's sum of steps, an ACP agent's session cost."""
     if not isinstance(usage, Mapping):
         return None
     if runtime == "claude-code":
@@ -298,7 +278,6 @@ def usage_report(runtime: str | None, usage, session: str, model: str) -> Report
 
 
 def init_model(body) -> str | None:
-    """The model a ``system`` init message of Claude Code names, from an event's body (``raw``); None for another."""
     raw = _map(_map(body).get("raw"))
     if raw.get("type") == "system" and raw.get("subtype") == "init":
         return model_key(raw.get("model")) or None
@@ -306,8 +285,6 @@ def init_model(body) -> str | None:
 
 
 def reports_of(runtime: str | None, events: Iterable[tuple[str, object]], session: str, model: str) -> list[Report]:
-    """The reports of a run's events (kind and body, in seq order): its ``usage_update`` events, each of the model
-    the latest init message before it named when it names none, else ``model``."""
     found = []
     for kind, body in events:
         if kind == "usage_update":
@@ -320,9 +297,6 @@ def reports_of(runtime: str | None, events: Iterable[tuple[str, object]], sessio
 
 
 def goes_on(before: float | None, now: float | None, expected: float | None) -> bool:
-    """Whether a total ``now`` goes on from ``before`` rather than starting from 0 again: when its step is nearer to
-    ``expected`` than ``now`` is, or, with no ``expected``, when it did not fall. True with nothing before (both read
-    the same then) and with no total now (nothing to tell)."""
     if before is None or before <= 0 or now is None:
         return True
     if now < before:
@@ -334,9 +308,6 @@ def goes_on(before: float | None, now: float | None, expected: float | None) -> 
 
 @dataclass
 class _Series:
-    """One figure of one model in a session: the total it stood at, what the run's totals added, and the deltas since
-    the latest total."""
-
     last: float | None = None
     gained: float = 0.0
     after: float = 0.0
@@ -355,8 +326,6 @@ class _Series:
 
 @dataclass
 class _Model:
-    """What a run spent on one model in one session, as its reports come."""
-
     tokens: dict[str, _Series] = field(default_factory=dict)
     cost: _Series = field(default_factory=_Series)
     priced: bool = False  # whether any report gave a cost
@@ -389,7 +358,6 @@ class _Model:
             self.cost.delta(part.cost)
 
     def restart(self) -> None:
-        """A new process of the session: every total of this model starts from 0."""
         for series in (*self.tokens.values(), self.cost):
             series.last = None if series.last is None else 0.0
 
@@ -400,8 +368,6 @@ class _Model:
 
 @dataclass(frozen=True)
 class Spend:
-    """What a run spent on one model in one session."""
-
     session: str
     model: str
     tokens: dict[str, int]
@@ -423,8 +389,6 @@ def _estimate(model: str, tokens: Mapping[str, float]) -> float | None:
 
 
 def ledger(reports: Iterable[Report], bases: Mapping[str, Mapping] | None = None) -> list[Spend]:
-    """What a run spent, by session and model, from its ``reports`` in order and the ``bases`` of its sessions (each
-    session's gauge and its models' totals where an earlier run of it left them, as its Spend ends say)."""
     bases = bases or {}
     sessions: dict[str, dict[str, _Model]] = {}
     gauges: dict[str, float | None] = {}
@@ -458,8 +422,6 @@ def ledger(reports: Iterable[Report], bases: Mapping[str, Mapping] | None = None
 
 
 def summary(spent: Iterable[Spend]) -> dict:
-    """A run's spend in one: its tokens and its cost (reported and estimated) added up, and each model's, the dearest
-    first."""
     by_model: dict[str, dict] = {}
     for item in spent:
         entry = by_model.setdefault(

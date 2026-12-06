@@ -48,7 +48,6 @@ def _released(body) -> dict[str, str]:
 
 
 def _run_repos(row) -> set[str]:
-    """The repos the run worked in: a plan run's context_repos, which it only read, never land."""
     found = {entry["repo"] for entry in work_repos(row.repos) if entry.get("repo")}
     return found or ({row.repo} if row.repo else set())
 
@@ -69,7 +68,6 @@ async def _plans_released(conn: AsyncConnection, rows: list) -> set[int]:
 
 
 async def _pull_merged(app: GitHubApp, url: str) -> bool | None:
-    """Whether GitHub says the pull request at ``url`` merged; None when it cannot tell now."""
     match = PULL_URL.match(url or "")
     if match is None:
         return None
@@ -98,8 +96,6 @@ async def _tasks_merged(app: GitHubApp | None, rows: list) -> set[int]:
 
 
 async def merged(engine: AsyncEngine, app: GitHubApp | None, token_id: int, ids: list[int]) -> MergedAnswer:
-    """Of the ended runs ``ids`` the worker of token ``token_id`` still keeps, those whose work the hub knows merged;
-    GitHub is read with the workers' App ``app``."""
     async with engine.connect() as conn:
         worker = await repository.worker_of_token(conn, token_id)
         if worker is None or worker.revoked_at is not None:

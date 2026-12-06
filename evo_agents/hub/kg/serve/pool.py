@@ -30,10 +30,6 @@ def _served(func: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs) -> T:
 
 
 async def run(func: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs) -> T:
-    """``func(*args, **kwargs)`` on the kg pool, in a copy of the current context. Within a call's timing
-    (``evo_agents.kg.call_timing``) it records the wait for a thread (``queue``), the time on it (``thread``) and the
-    wait for the loop to take the answer back (``resume``). While it runs, paced threads (a snapshot load, the freeing
-    of a replaced one) take their long pause (``pacing.serving``)."""
     timed = call_timing.current()
     if timed is None:
         call = functools.partial(contextvars.copy_context().run, _served, func, *args, **kwargs)

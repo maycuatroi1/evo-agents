@@ -38,7 +38,6 @@ def _runtime_checks(rule) -> None:
 
 
 def _claimed(holder) -> None:
-    """runs_check5: a run past queued is a local run, or one a holder took with a runtime and a lease time."""
     op.drop_constraint("runs_check5", "runs", type_="check")
     op.create_check_constraint(
         "runs_check5",

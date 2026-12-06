@@ -81,7 +81,6 @@ col = sa.column
 
 
 def _proposal_check(kinds) -> None:
-    """The check of builder_proposals as 0043 wrote it, its kind one of ``kinds``."""
     state = col("state")
     op.drop_constraint(PROPOSAL_CHECK, "builder_proposals", type_="check")
     op.create_check_constraint(
@@ -106,7 +105,6 @@ def _key(table: str, column: str, target: str, ondelete: str | None) -> sa.Forei
 
 
 def _said(name: str, most: int, *, optional: bool = False):
-    """``name`` holds 1 to ``most`` characters, and not only blanks; an optional one may be NULL."""
     said = sa.func.char_length(sa.func.btrim(col(name))).between(1, most)
     return sa.or_(col(name).is_(None), said) if optional else said
 

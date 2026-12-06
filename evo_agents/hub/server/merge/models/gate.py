@@ -14,8 +14,6 @@ MAX_REVISIONS = 500  # of a policy, read for when a repo went to mode auto
 
 @dataclass(frozen=True)
 class Project:
-    """What a pass reads of a project once."""
-
     id: int
     name: str
     policy: dict  # autonomy.effective
@@ -27,8 +25,6 @@ class Project:
 
 @dataclass
 class Candidate:
-    """A merge request the hub opens for a run's work."""
-
     source: str  # plan or task
     branch: str
     title: str

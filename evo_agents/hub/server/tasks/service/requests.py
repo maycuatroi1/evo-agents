@@ -44,8 +44,6 @@ from evo_agents.hub.server.tasks.repository import history
 from evo_agents.hub.server.tasks.service import blockers, imports, reads, writes
 from evo_agents.hub.server.tasks.service.project import graph_changed, opened, srs_enabled, writer_of
 
-# Reading
-
 
 async def show_settings(conn: AsyncConnection, user, project: str) -> TasksSettings:
     access, config = await opened(conn, user, project)
@@ -71,9 +69,6 @@ async def list_sprints(conn: AsyncConnection, user, project: str) -> list[TasksS
 async def list_people(conn: AsyncConnection, user, project: str) -> list[TasksPerson]:
     access, _ = await opened(conn, user, project)
     return [TasksPerson(login=row.login, role=row.role) for row in await reads.project_members(conn, access)]
-
-
-# Writing
 
 
 async def create_task(conn: AsyncConnection, jobs, user, project: str, body: TasksItemIn, sink) -> TasksItemDetail:

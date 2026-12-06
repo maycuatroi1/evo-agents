@@ -109,7 +109,6 @@ LEASE_JOBS = frozenset({RECOVER_RUNS, DELIVER_NOTIFICATIONS, RELEASE_SCHEDULES})
 
 
 def queue_of(task: str) -> str:
-    """The queue the jobs of ``task`` go to."""
     if task in LEASE_JOBS:
         return LEASE
     if task == HUB_TURN:
@@ -123,9 +122,6 @@ STALLED_AFTER = 120.0  # seconds without a heartbeat from its worker before a ru
 
 
 async def fail_stalled(manager: JobManager, *, but: frozenset[str] = frozenset()) -> dict[str, int]:
-    """Fail the running jobs whose worker stopped sending heartbeats (killed, out of memory, or its machine lost), the
-    jobs of the tasks in ``but`` aside, which their own recovery fails: procrastinate leaves them doing for ever, and
-    one with a lock holds back every later job of that lock. How many of each task failed."""
     from procrastinate.jobs import Status
 
     failed: dict[str, int] = {}
@@ -138,30 +134,22 @@ async def fail_stalled(manager: JobManager, *, but: frozenset[str] = frozenset()
 
 
 def at_lock(task: str, when: datetime) -> str:
-    """The queueing lock of a job of ``task`` scheduled for ``when``: one per second, apart from the task's own."""
     return f"{task}@{int(when.timestamp())}"
 
 
 def kg_lock(project: str) -> str:
-    """The lock and queueing lock of project ``project``'s kg builds."""
     return f"kg:{project}"
 
 
 def value_check_lock(project_id: int) -> str:
-    """The lock and queueing lock of project ``project_id``'s value checks: one runs at a time, and at most one
-    waits, which the batches that come meanwhile join."""
     return f"value-check:{project_id}"
 
 
 def loop_lock(project_id: int) -> str:
-    """The lock and queueing lock of project ``project_id``'s Loop ticks: one runs at a time, and at most one waits,
-    which the events that come meanwhile join."""
     return f"loop:{project_id}"
 
 
 class JobQueue:
-    """Defers jobs over an open pool that someone else owns and closes."""
-
     def __init__(self, manager: JobManager):
         self._manager = manager
 
@@ -173,9 +161,6 @@ class JobQueue:
 
     @classmethod
     def in_transaction(cls) -> JobQueue:
-        """A queue with no pool, which defers only on the caller's connection (``connection=``): for code handed a
-        transaction and nothing else, such as a chat message that queues builds of the graphs holding it, wherever it
-        is sent from. Deferring through it without a connection fails."""
         return cls(JobManager(PsycopgConnector()))
 
     async def defer(
@@ -189,9 +174,6 @@ class JobQueue:
         schedule_at: datetime | None = None,
         **kwargs,
     ) -> int | None:
-        """Queue a job of ``task`` with ``kwargs`` (JSON values); its id, or None when a job with the same
-        ``queueing_lock`` waits already, which counts as queued. With ``connection``, the job is queued in that
-        connection's transaction and exists only if it commits. With ``schedule_at``, no worker takes it before then."""
         if connection is None:
             deferrer = configure_task(
                 name=task,
@@ -225,14 +207,9 @@ class JobQueue:
     async def defer_kg(
         self, task: str, project: str, /, *, connection: AsyncConnection | None = None, **kwargs
     ) -> int | None:
-        """``defer`` on KG_QUEUE with lock and queueing lock ``kg:<project>``: one kg job of the project runs at a
-        time, and at most one waits. ``project`` is positional only, so the job's own arguments may hold a ``project``
-        too."""
         key = kg_lock(project)
         return await self.defer(task, lock=key, queueing_lock=key, queue=KG_QUEUE, connection=connection, **kwargs)
 
 
 async def soon(task: str, connection: AsyncConnection) -> None:
-    """Queue a job of ``task`` in ``connection``'s transaction under the task's own queueing lock, so it runs once that
-    commits; a job of it that waits already takes what the transaction stored."""
     await JobQueue.in_transaction().defer(task, queueing_lock=task, connection=connection)

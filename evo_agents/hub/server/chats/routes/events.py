@@ -69,8 +69,6 @@ async def list_events(
 
 
 async def _streamed_chat(request: Request, chat_id: ChatId, user: CurrentUser) -> tuple[int, Principal]:
-    """The chat a stream follows and its reader, checked before the stream starts so a refusal is an ordinary error
-    answer."""
     await check_access(request.app.state.engine, user, chat_id)
     return chat_id, user
 

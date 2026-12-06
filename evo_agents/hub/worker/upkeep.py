@@ -29,16 +29,12 @@ class Ping(Job):
     name = jobs.PING
 
     async def run(self, context: JobContext, seconds: float = 0.0, note: str = "") -> dict:
-        """Wait ``seconds`` (at most PING_MAX_SECONDS) and return; for checking that a worker runs jobs."""
         await asyncio.sleep(min(max(float(seconds), 0.0), PING_MAX_SECONDS))
         log.info("ping", extra={"job_id": context.job.id, "note": str(note)[:200]})
         return {"worker": context.worker_name, "job_id": context.job.id}
 
 
 async def remove_stale_uploads(store: BlobStore, engine: AsyncEngine, now: datetime | None = None) -> dict:
-    """Delete the objects under ``uploads/`` and the ``blob_uploads`` rows older than STALE_AFTER: uploads nobody
-    committed in time. The rows go first, so an upload whose row is gone can no longer be committed while its object
-    is being deleted."""
     cutoff = (now or datetime.now(UTC)) - STALE_AFTER
     async with engine.begin() as conn:
         uploads = tables.blob_uploads
@@ -49,8 +45,6 @@ async def remove_stale_uploads(store: BlobStore, engine: AsyncEngine, now: datet
 
 
 async def prune_audit(engine: AsyncEngine, days: int) -> dict:
-    """Delete the audit rows older than ``days`` days (EVO_HUB_AUDIT_DAYS), in one statement on audit_at_idx. Schema
-    0001 rejects an update of an audit row, not its deletion; nothing references the rows."""
     trail = tables.audit
     async with engine.begin() as conn:
         deleted = (await conn.execute(delete(trail).where(trail.c.at < func.now() - timedelta(days=days)))).rowcount

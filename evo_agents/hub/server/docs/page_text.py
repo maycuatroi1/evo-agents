@@ -77,7 +77,6 @@ class _Text(HTMLParser):
 
 
 def page_text(html: str) -> str:
-    """The text of HTML page ``html`` as Markdown (see the module); empty when it shows none without a script."""
     parser = _Text()
     parser.feed(html)
     parser.close()

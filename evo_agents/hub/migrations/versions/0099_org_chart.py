@@ -168,7 +168,6 @@ def _ceilings() -> None:
 
 
 def _seed() -> None:
-    """The root with its ceiling of A5, and a primary member seat at the root for every user."""
     units = sa.table("org_units", col("id"), col("parent_id"), col("slug"), col("name"), col("kind"))
     ceilings = sa.table("autonomy_ceilings", col("scope"), col("scope_id"), col("revision"), col("level"), col("note"))
     seats = sa.table("org_seats", col("unit_id"), col("user_id"), col("role"), col("is_primary"))

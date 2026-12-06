@@ -114,7 +114,6 @@ def _type(name: str, kind: str):
 
 
 def _line(name: str, most: int):
-    """1 to ``most`` characters of ``name``, without a control character."""
     return sa.and_(sa.func.char_length(col(name)).between(1, most), ~col(name).op("~")(r"[\x01-\x1f\x7f]"))
 
 
@@ -127,8 +126,6 @@ def _array(name: str, fewest: int, most: int):
 
 
 def _runs_checks(kinds, step_column: str) -> None:
-    """The checks of runs that name the kinds: the kinds themselves, and step_key, repo and repos tied to the kind
-    ``step_column`` says (0013: plan; 0014: step)."""
     op.create_check_constraint("runs_kind_check", "runs", col("kind").in_(kinds))
     if step_column == "plan":
         op.create_check_constraint(

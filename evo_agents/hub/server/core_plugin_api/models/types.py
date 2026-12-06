@@ -226,9 +226,6 @@ class KgSourceAnswer(_KgSourceItems, total=False):
     cursor: dict
 
 
-# API 1.3: access, the hub's data, the plugin's writes, agents, notices, configs and invites
-
-
 @dataclass(frozen=True)
 class ProjectRef:
     """A project as a caller reaches it: its id, its name, and the caller's role and highest level there (None for a

@@ -27,7 +27,6 @@ async def admins(conn: AsyncConnection, project_id: int) -> list[int]:
 
 
 async def later_merges(conn: AsyncConnection, culprit) -> list:
-    """The merges of the branch of ``culprit`` after it and not past PROD yet, locked."""
     q = tables.merge_queue
     later = select(q).where(
         _branch(culprit.project_id, culprit.repo, culprit.target_branch),
@@ -38,7 +37,6 @@ async def later_merges(conn: AsyncConnection, culprit) -> list:
 
 
 async def open_culprit(conn: AsyncConnection, row) -> int | None:
-    """The id of the oldest culprit of the branch of ``row`` that waits for its revert, or None."""
     q = tables.merge_queue
     branch = _branch(row.project_id, row.repo, row.target_branch)
     query = select(q.c.id).where(branch, q.c.state == "reverting").order_by(q.c.id).limit(1)
@@ -46,14 +44,12 @@ async def open_culprit(conn: AsyncConnection, row) -> int | None:
 
 
 async def branch_rows(conn: AsyncConnection, project_id: int, repo: str, target: str, states) -> list:
-    """The merges of the branch in ``states``, in merge order."""
     q = tables.merge_queue
     query = select(q).where(_branch(project_id, repo, target), q.c.state.in_(states)).order_by(q.c.merged_at, q.c.id)
     return list((await conn.execute(query)).all())
 
 
 async def revert_pending(conn: AsyncConnection, project_id: int, repo: str, target: str) -> bool:
-    """Whether a culprit of the branch waits for its revert, or a revert has no result of its own yet."""
     q = tables.merge_queue
     branch = _branch(project_id, repo, target)
     culprit = exists().where(branch, q.c.state == "reverting")
@@ -67,7 +63,6 @@ async def revert_pending(conn: AsyncConnection, project_id: int, repo: str, targ
 
 
 async def unreverted(conn: AsyncConnection, project_id: int, repo: str, target: str) -> list:
-    """The culprits of the branch with no revert yet, in merge order."""
     q = tables.merge_queue
     r = q.alias("revert")
     branch = _branch(project_id, repo, target)
@@ -76,7 +71,6 @@ async def unreverted(conn: AsyncConnection, project_id: int, repo: str, target: 
 
 
 async def last_passed(conn: AsyncConnection, project_id: int, repo: str, branch: str, target) -> str | None:
-    """The commit of the last merge of ``branch`` before ``target`` whose PROD check passed, or None."""
     q = tables.merge_queue
     query = (
         select(q.c.after_sha)
@@ -91,11 +85,7 @@ async def last_passed(conn: AsyncConnection, project_id: int, repo: str, branch:
     return (await conn.execute(query)).scalar_one_or_none()
 
 
-# The audit samples
-
-
 async def insert_sample(conn: AsyncConnection, row) -> int:
-    """A new audit sample of merge request ``row``; its id."""
     s = tables.merge_samples
     query = insert(s).values(project_id=row.project_id, queue_id=row.id).returning(s.c.id)
     return (await conn.execute(query)).scalar_one()
@@ -108,7 +98,6 @@ async def sample_of(conn: AsyncConnection, sample_id: int, *, lock: bool = False
 
 
 async def answer_sample(conn: AsyncConnection, sample_id: int, result: str, note: str | None, user_id: int) -> None:
-    """User ``user_id`` answered audit sample ``sample_id``; the notices about it are read."""
     s, n = tables.merge_samples, tables.notifications
     values = {"result": result, "note": note, "answered_by": user_id, "answered_at": func.now()}
     await conn.execute(update(s).values(values).where(s.c.id == sample_id))

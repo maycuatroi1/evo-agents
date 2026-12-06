@@ -67,8 +67,6 @@ log = logging.getLogger(__name__)
 
 
 async def _gate(conn: AsyncConnection, row, *, past_stopped: bool = False) -> tuple[str, str] | None:
-    """(outcome, reason) of a check of ``row`` that reads nothing, or None when it may read GitHub; ``past_stopped``
-    lets a stopped cycle through, for the read that may find it superseded."""
     if row.paused_at is not None:
         return "paused", f"the release schedule of {row.project} is paused, by {row.paused_by_login or 'the hub'}"
     cycle = await unfinished(conn, row.id)
@@ -83,13 +81,11 @@ async def _gate(conn: AsyncConnection, row, *, past_stopped: bool = False) -> tu
 
 
 async def _github_repo(conn: AsyncConnection, row) -> tuple[str, str] | None:
-    """(owner, name) on GitHub of the schedule's repo, as the project lists its origin; None off GitHub."""
     origin = await schedules_repo.origin(conn, row.project_id, row.repo)
     return github_repo(origin) if origin else None
 
 
 async def _record(conn: AsyncConnection, row, how: dict, outcome: str, **values) -> Checked:
-    """Record a check of ``row`` (``how``: trigger, local_day, requested_by) that ended ``outcome``."""
     if values.get("reason") is not None:
         values["reason"] = releases.clip_reason(values["reason"])
     check_values = {"project_id": row.project_id, "schedule_id": row.id, "outcome": outcome, **how, **values}
@@ -108,7 +104,6 @@ def _read_values(reading: Reading) -> dict:
 
 
 def _cut_run(row, reading: Reading, budget: dict) -> dict:
-    """The columns of the cut run of a cycle of ``row`` from ``reading``, with ``budget``."""
     title = releases.cut_title(row.repo, reading.base_tag, row.target_ref, reading.target_commit)
     return releases.run_values(
         project_id=row.project_id, owner_id=row.owner_id, repo=row.repo, title=title, budget=budget
@@ -116,8 +111,6 @@ def _cut_run(row, reading: Reading, budget: dict) -> dict:
 
 
 async def _open(conn: AsyncConnection, row, day: date, reading: Reading) -> tuple[int, int] | None:
-    """Open a cycle of ``row`` from ``reading`` and queue its cut run: (cycle id, run id); None when another cycle or
-    release run of the project got in first."""
     budget = releases.run_budget()
     cycle = {"project_id": row.project_id, "schedule_id": row.id, "start": "cut", "owner_id": row.owner_id}
     cycle |= {"local_day": day, "target_ref": row.target_ref, **_read_values(reading)}
@@ -148,11 +141,10 @@ async def _open(conn: AsyncConnection, row, day: date, reading: Reading) -> tupl
 
 
 class _Busy(Exception):
-    """Another release run of the project got in first: the cycle just made is rolled back."""
+    pass
 
 
 def _red_values(read: Reading, ci: Read) -> dict:
-    """The row of release_tags of the red newest tag a cycle opens on."""
     run = ci.run
     return {
         "tag": read.base_tag,
@@ -166,8 +158,6 @@ def _red_values(read: Reading, ci: Read) -> dict:
 
 
 async def _open_fix(conn: AsyncConnection, row, day: date, read: Reading, ci: Read) -> tuple[int, int] | None:
-    """Open a cycle of ``row`` that starts with the fix of the red newest tag of ``read``: (cycle id, run id); None
-    when another cycle or release run of the project got in first."""
     cycle = {"project_id": row.project_id, "schedule_id": row.id, "start": "fix", "owner_id": row.owner_id}
     cycle |= {"local_day": day, "target_ref": row.target_ref}
     cycle |= {**_read_values(read), "span": null() if read.span is None else read.span}  # SQL NULL, not JSON null
@@ -184,21 +174,18 @@ async def _open_fix(conn: AsyncConnection, row, day: date, read: Reading, ci: Re
 
 
 async def _ci(app: GitHubApp | None, where: tuple[str, str] | None, row, read: Reading | str) -> Read | None:
-    """What the check of ``row`` reads of the CI of the newest tag, once it read the tag."""
     if app is None or where is None or isinstance(read, str):
         return None
     return await red_tag(app, where, row.workflow, read.base_tag, read.base_commit)
 
 
 def _unread(ci: Read | None, read: Reading) -> str:
-    """What a check's reason adds when it could not read the CI of the newest tag."""
     if ci is None or not ci.problem:
         return ""
     return f"; the hub could not read the CI of {read.base_tag}: {ci.problem}"
 
 
 async def _read(app: GitHubApp | None, where: tuple[str, str] | None, row) -> Reading | str:
-    """What the check of ``row`` reads of GitHub, or why it could not."""
     if app is None:
         return NO_APP
     if where is None:
@@ -210,7 +197,6 @@ async def _read(app: GitHubApp | None, where: tuple[str, str] | None, row) -> Re
 
 
 async def _decide_red(conn: AsyncConnection, row, how: dict, read: Reading, ci: Read) -> Checked:
-    """Record the check of ``row`` whose newest tag is red: a cycle opened on its fix, or busy."""
     opened = await _open_fix(conn, row, how["local_day"], read, ci)
     if opened is None:
         cycle = await unfinished(conn, row.id)
@@ -226,7 +212,6 @@ async def _decide_red(conn: AsyncConnection, row, how: dict, read: Reading, ci: 
 
 
 async def _decide(conn: AsyncConnection, row, how: dict, read: Reading | str, ci: Read | None = None) -> Checked:
-    """Record the check of ``row`` once GitHub was read, under the schedule's row lock the caller holds."""
     if row.paused_at is None:
         if not isinstance(read, str):
             await supersede(conn, row, read.base_tag)
@@ -263,8 +248,6 @@ async def check(
     requested_by: int | None = None,
     now: datetime | None = None,
 ) -> Checked | None:
-    """One check of schedule ``schedule_id`` (see the module); None when the schedule is gone, or the scheduled check
-    of ``local_day`` is made already."""
     try:
         async with engine.begin() as conn:
             row = await schedules_repo.schedule_of(conn, schedule_id, now)
@@ -290,8 +273,6 @@ async def check(
 
 
 async def fire_release_schedules(engine: AsyncEngine, app: GitHubApp | None, *, now: datetime | None = None) -> dict:
-    """One pass of ``hub.release_schedules`` at ``now`` (the database's now when None): the check of each schedule
-    whose day is due; how many ended each outcome."""
     async with engine.connect() as conn:
         rows = await schedules_repo.every_schedule(conn, now)
     outcomes: Counter = Counter()
@@ -310,10 +291,6 @@ async def fire_release_schedules(engine: AsyncEngine, app: GitHubApp | None, *, 
 
 
 async def release_pass(engine: AsyncEngine, app: GitHubApp | None, *, now: datetime | None = None) -> dict:
-    """One pass of ``hub.release_schedules``: the branches a refused landing left (``service.settle``), the checks
-    that are due, the landing of the release runs done, then the watch of the open cycles' CI, which reads the clock
-    (``now`` is the checks'); how many of each ended each way, the settling under ``settled_<how>``, the landings
-    under ``landed_<how>`` and the watch's under ``watched_<how>``."""
     settled = await settle_releases(engine, app)
     found = await fire_release_schedules(engine, app, now=now)
     landed = await land_releases(engine, app)
@@ -326,12 +303,7 @@ async def release_pass(engine: AsyncEngine, app: GitHubApp | None, *, now: datet
     }
 
 
-# Superseding
-
-
 async def supersede(conn: AsyncConnection, row, newest: str) -> int | None:
-    """Close the stopped cycle of schedule ``row`` that tag ``newest`` supersedes (see the module), cancel its decision
-    and the decision's notifications, and say so in its thread; the cycle's id, or None when there is none to close."""
     cycle = await unfinished(conn, row.id)
     newer = releases.tag_version(newest, row.tag_pattern)
     if cycle is None or cycle.state != "stopped" or newer is None:
@@ -354,8 +326,6 @@ async def supersede(conn: AsyncConnection, row, newest: str) -> int | None:
 
 
 async def close_unanswerable(conn: AsyncConnection, row) -> int | None:
-    """Close the stopped cycle of schedule ``row`` that waits on no open decision (see the module) when no run of it is
-    active, and say so in its thread; the cycle's id, or None when there is none to close."""
     cycle = await unfinished(conn, row.id)
     if cycle is None or cycle.state != "stopped":
         return None
@@ -374,11 +344,7 @@ async def close_unanswerable(conn: AsyncConnection, row) -> int | None:
     return found.id
 
 
-# Pausing
-
-
 async def cancel_queued(conn: AsyncConnection, project_id: int, reason: str) -> list[int]:
-    """Cancel the release runs of the project still queued; their ids."""
     cancelled = []
     for run_id in await runs_repo.queued_release_runs(conn, project_id):
         await move_run(conn, run_id, "queued", "cancelled", "owner", reason=reason)
@@ -387,5 +353,4 @@ async def cancel_queued(conn: AsyncConnection, project_id: int, reason: str) -> 
 
 
 async def close_idle(conn: AsyncConnection, schedule_id: int, reason: str) -> int | None:
-    """Close the open cycle of ``schedule_id`` that has no run active; its id, or None."""
     return await cycles_repo.close_idle(conn, schedule_id, reason)

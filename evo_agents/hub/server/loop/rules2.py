@@ -83,11 +83,8 @@ from evo_agents.hub.server.loop.srs_rules import srs_builds
 STABLE = "stable"
 ACTION = "action"  # canvas_claims.delivery: the claim is delivered by a task, not by code
 
-# The problem or opportunity a work item goes from
-
 
 def _problem(spec: WorkSpec, view: View) -> int | None:
-    """The problem of the work item ``spec`` comes of when it has one, else the one its goal answers now."""
     if spec.parent_id is not None:
         parent = next((item for item in view.items if item.id == spec.parent_id), None)
         if parent is not None and parent.problem_id is not None:
@@ -97,7 +94,6 @@ def _problem(spec: WorkSpec, view: View) -> int | None:
 
 
 def _opportunity(spec: WorkSpec, view: View) -> int | None:
-    """The opportunity of the work item ``spec`` comes of when it has one, else the one its goal answers now."""
     if spec.parent_id is not None:
         parent = next((item for item in view.items if item.id == spec.parent_id), None)
         if parent is not None and parent.opportunity_id is not None:
@@ -117,8 +113,6 @@ def _stamped(spec: WorkSpec, view: View) -> WorkSpec:
 
 
 def stamp(effect: Effect, view: View) -> Effect:
-    """``effect`` with the problem or opportunity its work items go from: the one it makes, or those a transition
-    spawns."""
     if isinstance(effect, WorkSpec):
         return _stamped(effect, view)
     if isinstance(effect, Transition) and effect.spawn:
@@ -126,12 +120,7 @@ def stamp(effect: Effect, view: View) -> Effect:
     return effect
 
 
-# What an event makes
-
-
 def _testing(event: Event, view: View, moved: dict, kind: str, key: str, owner: str | None = None) -> list[Effect]:
-    """A work item of ``kind`` for a claim a baseline moved to testing, when it serves an active goal with a metric;
-    in watching until the baseline has been approved ``loop.stable_hours``."""
     payload = event.payload
     goal = view.goal_of_canvas(payload["canvas_id"])
     if goal is None:
@@ -147,7 +136,6 @@ def _testing(event: Event, view: View, moved: dict, kind: str, key: str, owner: 
 
 
 def _in_testing(event: Event, view: View, moved: dict) -> list[Effect]:
-    """A claim moved to testing, by its cell: a use case or a build of a solution, a discover of a problem."""
     claim = view.claims.get(moved["claim_id"])
     cell = None if claim is None else claim.cell
     at = f"{event.payload['canvas']}:{moved['claim']}:b{event.payload['baseline']}"
@@ -172,11 +160,7 @@ def _baseline(event: Event, view: View) -> list[Effect]:
     return effects
 
 
-# Where a work item moves
-
-
 def _stable(item: ItemView, view: View) -> Transition | None:
-    """A work item past the stable hours of its baseline, queued."""
     stable_at = item.detail.get("stable_at")
     if stable_at is None or view.now >= datetime.fromisoformat(stable_at):
         return Transition(item.id, QUEUED, READY)
@@ -184,15 +168,12 @@ def _stable(item: ItemView, view: View) -> Transition | None:
 
 
 def _built(item: ItemView, view: View) -> Transition | None:
-    """A build made straight from a claim waits out its stable hours; then, as every build, its author run writes a
-    plan and a deliver comes of it (rules/1, rows 9 to 11)."""
     if item.from_claim and item.state == WATCHING:
         return _stable(item, view) if item.reason == STABLE else None
     return move_build(item, view)
 
 
 def _discovered(item: ItemView, view: View) -> Transition | None:
-    """A discover past its stable hours; one whose task run is done, done with the proposals it made."""
     if item.state == WATCHING and item.reason == STABLE:
         return _stable(item, view)
     run = run_of(item, view)
@@ -202,9 +183,6 @@ def _discovered(item: ItemView, view: View) -> Transition | None:
 
 
 def _acted(item: ItemView, view: View) -> Transition | None:
-    """An act past its stable hours; one running with its task of the plugin tasks (``act.hand_out``): done once the
-    task is done, a failure (as for any kind: queued again, then triage, then a person) when it is cancelled or gone or
-    past its due day."""
     if item.state == WATCHING and item.reason == STABLE:
         return _stable(item, view)
     if item.state != RUNNING or item.task_id is None:
@@ -225,8 +203,6 @@ MOVES = {BUILD: _built, DISCOVER: _discovered, ACT: _acted}
 
 
 class Rules2(Rules):
-    """The engine of this release (``model.ENGINE``)."""
-
     name = ENGINE
 
     def rules(self, event: Event, view: View) -> list[Effect]:

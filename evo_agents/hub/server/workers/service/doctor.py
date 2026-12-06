@@ -39,8 +39,6 @@ log = logging.getLogger(__name__)
 
 
 def share_refusal(doctor_at: datetime | None, doctor_high: int | None, fresh: bool | None) -> str | None:
-    """Why a worker whose newest doctor report is (``doctor_at``, ``doctor_high``, ``doctor_fresh``) may not be
-    narrowed to a unit, or None when it may."""
     hours = runs.DOCTOR_FRESH_SECONDS // 3600
     if doctor_at is None:
         return (
@@ -61,8 +59,6 @@ LOGIN_SHARED = "codex-login-shared"
 
 
 def login_shared_finding(peers: list[str]) -> DoctorFinding | None:
-    """The medium finding for a worker whose Codex login another worker of its owner reports too (the same hash of
-    account id and last refresh): one login copied between machines, which breaks when one of them refreshes it."""
     if not peers:
         return None
     return DoctorFinding(
@@ -96,8 +92,6 @@ async def notify_owner(conn: AsyncConnection, row, findings: list[DoctorFinding]
 
 
 async def keep(engine: AsyncEngine, user: Principal, report: DoctorReport) -> DoctorAnswer:
-    """Keep ``report`` as the newest of the worker whose token ``user`` holds, each detail redacted; 403 for a token
-    of no live worker. Notify its owner when a high finding stops it taking the runs of the units it is shared with."""
     async with UnitOfWork(engine) as conn:
         row = await store.worker_of_token(conn, user.token_id)
         if row is None or row.revoked_at is not None:

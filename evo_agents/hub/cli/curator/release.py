@@ -61,9 +61,6 @@ SET_OPTIONS = {  # option, its key in the body
 
 
 class Releases(ProjectResource):
-    """The release of a project: GET /v1/projects/{p}/releases, PUT .../releases/schedule and POST
-    .../releases/{pause,resume,run}."""
-
     collection = "releases"
 
     def status(self) -> dict:
@@ -73,12 +70,10 @@ class Releases(ProjectResource):
         return self.call("PUT", "schedule", body=body)
 
     def act(self, action: str) -> dict:
-        """POST ``action`` (pause, resume or run) with no body."""
         return self.call("POST", action)
 
 
 def schedule_body(args: argparse.Namespace) -> dict:
-    """The body of ``release set``: each option given, under its key."""
     return {key: getattr(args, option) for option, key in SET_OPTIONS.items() if getattr(args, option) is not None}
 
 
@@ -92,7 +87,6 @@ def check_line(found: dict) -> str:
 
 
 def ci_text(tag: dict) -> str:
-    """The CI of a tag the cycle follows, for its line of `release status`."""
     said = f", {tag['workflow_url']}" if tag.get("workflow_url") else ""
     if tag.get("failed_tests"):
         shown = ", ".join(tag["failed_tests"][:3]) + (" and more" if len(tag["failed_tests"]) > 3 else "")
@@ -103,7 +97,6 @@ def ci_text(tag: dict) -> str:
 
 
 def landed_text(run: dict) -> str:
-    """What a cycle's run pushed and how the hub landed it, for its line of `release status`."""
     if not run.get("version"):
         return ""
     said = f", pushed {run['branch']}"
@@ -115,7 +108,6 @@ def landed_text(run: dict) -> str:
 
 
 def candidate_text(run: dict) -> str:
-    """The CI of the pre-tag workflow on the branch a cycle's run pushed, for its line of `release status`."""
     if not run.get("ci_state") and not run.get("ci_problem"):
         return ""
     found = {
@@ -128,7 +120,6 @@ def candidate_text(run: dict) -> str:
 
 
 def cycle_lines(cycle: dict) -> list[str]:
-    """The cycle open now, for `release status`: its state, why it stopped, its runs and its tags."""
     lines = [
         f"  cycle #{cycle['id']} {cycle['state']} since {when(cycle['opened_at'])} UTC: {cycle['target_ref']} at "
         f"{short(cycle['target_commit'])} since {cycle['base_tag'] or '-'}, {money(cycle['cost_usd'])}"
@@ -148,7 +139,6 @@ def cycle_lines(cycle: dict) -> list[str]:
 
 
 def stats_line(stats: dict | None) -> str | None:
-    """The tags, the first-time greens and the release decisions of the last days, on one line."""
     if not stats:
         return None
     rate = stats["green_first_rate"]
@@ -162,7 +152,6 @@ def stats_line(stats: dict | None) -> str | None:
 
 
 def status_lines(status: dict) -> list[str]:
-    """The release schedule of a project, its cycle open now, its last check and its figures of the last days."""
     schedule = status["schedule"]
     figures = stats_line(status.get("stats"))
     if schedule is None:
@@ -245,7 +234,6 @@ class ReleaseSet(HubCommand):
 
 
 def switched(ctx: HubContext, action: str, said: str) -> Result:
-    """``release pause`` or ``release resume``: what the hub answered, after what was done."""
     status = Releases.of(ctx).act(action)
     return Result(status, Text(said, *status_lines(status)))
 

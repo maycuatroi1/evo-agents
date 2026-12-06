@@ -37,8 +37,6 @@ PLAN = "curator.plan"  # an accepted proposal became a plan: "<project>/<plan> p
 
 
 class CuratorAdmins(ProjectScope):
-    """The project's admins, who alone make an accepted proposal the Curator's plan by hand."""
-
     def refusal(self, user: Principal, access: ProjectAccess) -> str | None:
         if holds(access.role, "admin"):
             return None
@@ -49,9 +47,6 @@ class CuratorAdmins(ProjectScope):
 
 
 ADMINS = CuratorAdmins("admin", Noun("a proposal's plan", "the proposals' plans"))
-
-
-# An accepted proposal becomes a plan
 
 
 async def _record(conn: AsyncConnection, access: ProjectAccess, user: Principal, proposal, values: dict) -> int:
@@ -65,8 +60,6 @@ async def _record(conn: AsyncConnection, access: ProjectAccess, user: Principal,
 
 
 def _named_repos(draft: dict, proposal, origins: dict) -> list[str]:
-    """The repos ``proposal`` names, each once: those of its draft's steps and repos in the draft's order, then those of
-    its paths; the project's one repo when it names none."""
     named = []
     for section in ("steps", "repos"):
         for item in draft.get(section) or []:
@@ -81,7 +74,6 @@ def _named_repos(draft: dict, proposal, origins: dict) -> list[str]:
 
 
 def _not_plannable(named: list[str], origins: dict) -> str | None:
-    """Why a plan cannot work in the several repos ``named``: each must be a repo of the project on GitHub."""
     away = [repo for repo in named if repo not in origins or judge.forge_of(origins[repo]) != GITHUB.name]
     if not away:
         return None
@@ -92,8 +84,6 @@ def _not_plannable(named: list[str], origins: dict) -> str | None:
 
 
 async def _plan_body(conn: AsyncConnection, access: ProjectAccess, proposal, draft: dict, named: list[str]):
-    """(the plan's body, its id, its branch, the rows of its repos: None for a plan in one repo) of ``proposal``'s
-    draft in the repos ``named``; ValueError for a step in none of them."""
     draft_id = str(draft.get("id") or proposal.title)
     plan_id = judge.curator_plan_id(proposal.id, draft_id)
     branch = judge.curator_branch(proposal.id, draft_id)
@@ -116,9 +106,6 @@ async def _plan_body(conn: AsyncConnection, access: ProjectAccess, proposal, dra
 
 
 async def _make_plan(conn: AsyncConnection, access: ProjectAccess, user: Principal, proposal) -> dict | str:
-    """The values of the change the draft of ``proposal`` becomes, its plan stored; or why it cannot become one. A
-    change in several repos has the rows of its repos too ("rows", ``change_repos.repo_rows``), its own repo the
-    first."""
     draft = proposal.plan if isinstance(proposal.plan, dict) else {}
     origins = await repo_origins(conn, access.project_id)
     named = _named_repos(draft, proposal, origins)
@@ -161,9 +148,6 @@ async def _make_plan(conn: AsyncConnection, access: ProjectAccess, user: Princip
 
 
 async def plan_from_proposal(conn: AsyncConnection, access: ProjectAccess, user: Principal, proposal) -> int:
-    """Make the draft of ``proposal`` (a row of proposals, as ``proposals.readable_proposal`` reads it) the Curator's
-    plan, as ``user``, and record its change; its id. A draft that cannot become one (see the module's docstring) is
-    recorded as a change left open, with why, and no plan: nothing of it runs."""
     made = await _make_plan(conn, access, user, proposal)
     if isinstance(made, str):
         why = reason_line(f"it cannot become the Curator's plan: {made}")
@@ -182,22 +166,14 @@ async def plan_from_proposal(conn: AsyncConnection, access: ProjectAccess, user:
     return change_id
 
 
-# A proposal accepted before it could become one
-
-
 STUCK_STATES = ("open", "closed")  # the states of a change with no plan that may be planned again
 
 
 def _stuck(found) -> bool:
-    """Whether change ``found`` never got a plan, a branch or a pull request: one ``plan_from_proposal`` left open,
-    or such a change closed by hand since."""
     return found.state in STUCK_STATES and found.plan_id is None and found.branch is None and found.pr_number is None
 
 
 async def _unplanned(conn: AsyncConnection, project_id: int, proposal, found) -> str | None:
-    """Why ``proposal`` does not become the Curator's plan now: it is not accepted, it promotes memories, its tier is
-    not one the charter plans (tier 3 unless the charter names it), or it has a change ``found`` already that is not
-    stuck (``_stuck``); None when it does."""
     if proposal.state != "accepted":
         return f"proposal {proposal.id} is {proposal.state}: only an accepted proposal becomes the Curator's plan"
     if proposal.promotion is not None:
@@ -221,9 +197,6 @@ async def _unplanned(conn: AsyncConnection, project_id: int, proposal, found) ->
 
 
 async def replan_stuck(conn: AsyncConnection, access: ProjectAccess, user: Principal, proposal, found) -> str | None:
-    """Make the draft of ``proposal`` the Curator's plan in its stuck change ``found`` (``_stuck``), as ``user``: the
-    row becomes ``planned`` with the plan, its reason cleared, audited as curator.plan and its ledger saying which
-    state the plan replaced. Why it still cannot become one, with nothing changed; None once it is planned."""
     made = await _make_plan(conn, access, user, proposal)
     if isinstance(made, str):
         return made
@@ -261,9 +234,6 @@ async def replan_stuck(conn: AsyncConnection, access: ProjectAccess, user: Princ
 
 
 async def plan_proposal(engine: AsyncEngine, user: Principal, project: str, proposal_id: int) -> Change:
-    """Make accepted proposal ``proposal_id`` that has no change yet, or a stuck one, the Curator's plan, as an admin
-    of the project; the change, planned or left open with why. 409 with why for a proposal that does not become one
-    (``_unplanned``), or whose stuck change still cannot."""
     async with UnitOfWork(engine) as conn:
         access = await ADMINS.check(conn, user, project)
         row = await readable_proposal(conn, access, proposal_id, None, user, lock=True)

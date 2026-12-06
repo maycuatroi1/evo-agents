@@ -67,7 +67,6 @@ SPOOL_KEYS = ("spool_results", "spool_original_chars", "spool_reads")  # of a se
 
 
 def tokens(chars: int) -> int:
-    """The tokens ``chars`` characters come to, by CHARS_PER_TOKEN."""
     return round(chars / CHARS_PER_TOKEN)
 
 
@@ -90,7 +89,6 @@ def _list(value) -> list:
 
 
 def quantile(values: list[int], q: float) -> int | None:
-    """The ``q`` quantile of ``values`` by nearest rank; None for none."""
     if not values:
         return None
     ordered = sorted(values)
@@ -98,8 +96,6 @@ def quantile(values: list[int], q: float) -> int | None:
 
 
 def bucket_quantile(buckets, q: float, longest: int | None = None) -> int | None:
-    """The ``q`` quantile of the times counted in ``buckets`` (``facets.BUCKETS_MS``, the last one open): the bound of
-    the bucket it falls in, at most ``longest`` when it is known; None when nothing was timed."""
     found = [count(n) or 0 for n in _list(buckets)]
     total = sum(found)
     if not total:
@@ -117,10 +113,6 @@ def bucket_quantile(buckets, q: float, longest: int | None = None) -> int | None
 
 @dataclass(frozen=True)
 class Item:
-    """One session or run the figures count: its evidence and name, and the parts of its facet they read (``usage``,
-    ``cost_usd``, ``context``, ``compactions``, ``compaction``, ``tools``, ``hooks``, ``sources``, ``loaded``); a run
-    also has its kind, its plan and its own usage, as its worker reported it."""
-
     evidence: str  # session:ID, or run:ID:1
     name: str  # a session's id, or run:ID
     body: Mapping
@@ -132,18 +124,12 @@ class Item:
 
 
 def run_cost(usage) -> float | None:
-    """What a run's usage says it cost; None when it names no cost (Codex reports tokens only)."""
     if not isinstance(usage, Mapping) or not any(key in usage for key in ("total_cost_usd", "cost")):
         return None
     return curator.run_cost(usage)
 
 
-# The runtime
-
-
 class _Spend:
-    """What the sessions or the runs add up to, one at a time."""
-
     def __init__(self):
         self.counted = 0
         self.sums: Counter = Counter()
@@ -355,8 +341,6 @@ def _timings(sessions: list[Item], runs: list[Item]) -> tuple[list[dict], list[d
 
 
 def merged_prs(merged: Iterable[Mapping], plan_costs: Mapping[str, Mapping]) -> dict:
-    """The pull requests that merged in the span (each ``{plan_id, repo, pr, merged_at}``) and the cost of the runs of
-    their plans (``plan_costs``: a plan's ``runs``, ``priced`` and ``cost_usd``): in all, and per pull request."""
     per_plan: dict[str, list] = defaultdict(list)
     for entry in merged:
         per_plan[str(entry["plan_id"])].append({key: entry.get(key) for key in ("repo", "pr", "merged_at")})
@@ -387,7 +371,6 @@ def merged_prs(merged: Iterable[Mapping], plan_costs: Mapping[str, Mapping]) -> 
 
 
 def runtime(sessions: list[Item], runs: list[Item], merged: Mapping) -> dict:
-    """The night's ``runtime`` (see the module): ``merged`` is what ``merged_prs`` says."""
     hooks, tools, hook_ms = _timings(sessions, runs)
     return {
         "sessions": _sessions(sessions),
@@ -399,15 +382,11 @@ def runtime(sessions: list[Item], runs: list[Item], merged: Mapping) -> dict:
     }
 
 
-# The harness
-
-
 def is_mcp(tool: str) -> bool:
     return tool.startswith("mcp__")
 
 
 def _repo_of(path: str, repos: set[str]) -> tuple[str | None, str]:
-    """(the repo of the project the path's last directory naming one is, the file's directory)."""
     folder = path.rsplit("/", 1)[0] if "/" in path else ""
     named = [part for part in folder.split("/") if part in repos]
     return (named[-1] if named else None), folder
@@ -449,8 +428,6 @@ def _output(item: Item) -> tuple[Counter, Counter]:
 
 
 def harness(sessions: list[Item], repos: Iterable[str], spool: Mapping | None) -> dict:
-    """The night's ``harness`` (see the module): ``repos`` are the names of the project's repos, ``spool`` the sums of
-    the digests' SPOOL_KEYS with how many digests said them (``digests``)."""
     known = [item for item in sessions if isinstance(item.body.get("sources"), Mapping)]
     chars, came, outputs, bodies, heavy = Counter(), Counter(), defaultdict(Counter), defaultdict(Counter), []
     for item in known:
@@ -521,9 +498,6 @@ def harness(sessions: list[Item], repos: Iterable[str], spool: Mapping | None) -
         ],
         "spool": dict(spool) if spool is not None else None,
     }
-
-
-# The metrics of the ledger
 
 
 def _at(figures: Mapping | None, *path: str):
@@ -609,8 +583,6 @@ USD = frozenset({"session_cost_usd"})
 
 
 def evidence(figures: Mapping | None, worse: set[str]) -> list[str]:
-    """The evidence ``figures`` hold for the metrics of ``worse`` among METRICS: the heaviest sessions and runs of the
-    runtime, and the sessions whose fixed sources weighed most for the harness."""
     found: list[str] = []
     paths = []
     if worse & set(LENS_METRICS["runtime"]):

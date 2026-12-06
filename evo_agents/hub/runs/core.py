@@ -361,7 +361,6 @@ CONTROLS = ("cancel", "takeover", "handback", "terminal_open", "park", "finish",
 
 
 def runtime_name(value: str) -> str:
-    """``value`` as ``--runtime`` takes it: any, a runtime of the core, or a plugin's ``<plugin>/<name>``."""
     if re.fullmatch(RUNTIME_NAME, value):
         return value
     raise argparse.ArgumentTypeError(f"{value!r} is not any, one of {', '.join(RUNTIMES)}, or <plugin>/<name>")
@@ -591,7 +590,6 @@ WATCHER = "watcher"
 
 
 def report_only(kind: str | None, notice_kind: str | None, details: dict | None) -> bool:
-    """Whether a notification of ``kind`` and ``notice_kind``, with ``details``, only reports (REPORT_NOTICE_KINDS)."""
     if kind != "notice" or notice_kind not in REPORT_NOTICE_KINDS:
         return False
     return not (isinstance(details, dict) and details.get(REPORT_ASK) is not None)
@@ -669,7 +667,6 @@ WORKER_MADE = (".venv",)
 
 
 def worker_made(path: str) -> bool:
-    """Whether ``path`` (relative to the work tree, with /) is, or lies under, a name of WORKER_MADE at any depth."""
     return any(part in WORKER_MADE for part in path.split("/"))
 
 
@@ -689,23 +686,18 @@ SHORT_BYTES = 200  # a plan id, step key, title, repo or branch in the prompt
 
 
 class RunProblem(ValueError):
-    """A move, a run or a plan the hub refuses; ``str`` says why for the person or worker who asked."""
+    pass
 
 
 class TransitionRefused(RunProblem):
     pass
 
 
-# States
-
-
 def can_transition(old: str, new: str, actor: str) -> bool:
-    """Whether ``actor`` may move a run from ``old`` to ``new``."""
     return actor in TRANSITIONS.get(old, {}).get(new, ())
 
 
 def check_transition(old: str, new: str, actor: str) -> None:
-    """Raise TransitionRefused unless TRANSITIONS lets ``actor`` move a run from ``old`` to ``new``."""
     for state in (old, new):
         if state not in TRANSITIONS:
             raise TransitionRefused(f"{state!r} is not a run state; the states are {', '.join(RUN_STATES)}")
@@ -724,32 +716,18 @@ def check_transition(old: str, new: str, actor: str) -> None:
 
 
 def check_reattach(old: str, new: str, actor: str) -> None:
-    """Raise TransitionRefused unless the move re-attaches a lost run: the reaper's, from lost back to a held state
-    (REATTACH_SECONDS, ``server.run_reattach``), the one move out of an end state."""
     if old != "lost" or new not in HELD_STATES or actor != "reaper":
         raise TransitionRefused(f"only the reaper re-attaches a run, from lost to a held state, not {old} to {new}")
 
 
-# Time toward the timeout
-
-
 def run_seconds(spent: int, state: str, since: datetime | None, now: datetime) -> int:
-    """The seconds of a run's timeout used by ``now``: ``spent``, those counted up to ``since``, plus the time from
-    ``since`` to ``now`` while the run is in one of CLOCK_STATES. A run waiting for its owner's answer, parked, queued
-    or in review adds nothing, and neither does a ``since`` after ``now`` (two clocks apart). The hub settles the count
-    at each move and heartbeat, so a run that ran an hour, waited a day for an answer and ran another hour has used two
-    hours of its timeout."""
     if since is None or state not in CLOCK_STATES:
         return spent
     return spent + max(0, int((now - since).total_seconds()))
 
 
 def past_timeout(spent: int, state: str, since: datetime | None, now: datetime, timeout_s: int) -> bool:
-    """Whether a run has used more than ``timeout_s`` seconds of agent time by ``now`` (see ``run_seconds``)."""
     return run_seconds(spent, state, since, now) > timeout_s
-
-
-# Events
 
 
 def _json_size(value) -> int:
@@ -757,8 +735,6 @@ def _json_size(value) -> int:
 
 
 def _longest_string(value) -> tuple[object, object, int] | None:
-    """(container, key, size) of the string in ``value`` whose JSON is the largest, among those longer than a cut mark;
-    None when there is none. A walk with a stack of its own, so a deeply nested body cannot exhaust the interpreter's."""
     best = None
     stack = [value]
     while stack:
@@ -775,7 +751,6 @@ def _longest_string(value) -> tuple[object, object, int] | None:
 
 
 def _cut_strings(body: dict, limit: int) -> bool:
-    """Cut the longest strings of ``body`` in place until its JSON takes at most ``limit`` bytes; whether it does."""
     mark = EVENT_CUT_MARK.format(limit=limit)
     mark_size = _json_size(mark) - 2  # in a JSON string, without its quotes
     for _ in range(MAX_CUT_PASSES):
@@ -801,14 +776,10 @@ _Event = TypeVar("_Event")
 
 
 def event_room(kind: str, last_seq: int) -> bool:
-    """Whether an event of ``kind`` fits in a run whose last event number is ``last_seq``: any kind up to
-    MAX_RUN_EVENTS, the reserved kinds up to RESERVED_RUN_EVENTS more."""
     return last_seq < MAX_RUN_EVENTS + (RESERVED_RUN_EVENTS if kind in RESERVED_EVENT_KINDS else 0)
 
 
 def fitting_events(events: Sequence[_Event], kind: Callable[[_Event], str], last_seq: int) -> list[_Event]:
-    """The ``events`` that fit, in order, in a run whose last event number is ``last_seq`` (``event_room``): past
-    MAX_RUN_EVENTS only those of the reserved kinds."""
     kept, count = [], last_seq
     for event in events:
         if event_room(kind(event), count):
@@ -818,11 +789,6 @@ def fitting_events(events: Sequence[_Event], kind: Callable[[_Event], str], last
 
 
 def fit_event_body(body: dict, limit: int = MAX_EVENT_BODY_BYTES) -> tuple[dict, bool]:
-    """``body`` and False when its JSON takes at most ``limit`` bytes of UTF-8. Otherwise a cut copy and True: its
-    longest strings end early with EVENT_CUT_MARK, so the keys of the body stay and the web shows the start of the
-    text; and when cutting strings is not enough (a body of many short values), ``{"cut": ...}`` with the start of
-    the body's JSON as text. A lone UTF-16 surrogate, which JSON's ``\\ud800`` escapes decode to and UTF-8 cannot
-    encode, comes back as U+FFFD first (``without_surrogates``)."""
     body = without_surrogates(body)
     if _json_size(body) <= limit:
         return body, False
@@ -836,8 +802,6 @@ def fit_event_body(body: dict, limit: int = MAX_EVENT_BODY_BYTES) -> tuple[dict,
 
 
 def _mended(body: dict, bad: re.Pattern, stand_in: str) -> dict:
-    """A copy of ``body`` with each match of ``bad`` in its keys and strings as ``stand_in``. A walk with a stack of
-    its own, as ``_longest_string``."""
     copy = json.loads(json.dumps(body))
     stack = [copy]
     while stack:
@@ -855,19 +819,12 @@ def _mended(body: dict, bad: re.Pattern, stand_in: str) -> dict:
 
 
 def without_nul(body: dict | list) -> dict | list:
-    """``body`` when none of its keys and strings holds a NUL character; else a copy with each NUL as NUL_STAND_IN.
-    Postgres refuses a jsonb value with a NUL in it, so one tool's binary output would fail its whole batch, again at
-    each resend. The rows of a knowledge graph go through it too (``kg_graph_rows``): one source file holding a NUL
-    byte failed every build of its project."""
     if "\\u0000" not in json.dumps(body):
         return body
     return _mended(body, NUL, NUL_STAND_IN)
 
 
 def without_surrogates(body: dict) -> dict:
-    """``body`` when its keys and strings encode to UTF-8; else a copy with each lone UTF-16 surrogate as U+FFFD. JSON
-    decodes a pair of surrogate escapes to the one character they make, so a surrogate left is a lone one, which
-    neither UTF-8 nor Postgres takes: one tool's broken output would fail its whole batch, again at each resend."""
     try:
         json.dumps(body, ensure_ascii=False).encode()
     except UnicodeEncodeError:
@@ -876,7 +833,6 @@ def without_surrogates(body: dict) -> dict:
 
 
 def step_title(step: dict) -> str | None:
-    """The title a run keeps of its step: one line of at most SHORT_BYTES characters, or None."""
     title = step.get("title") if isinstance(step, dict) else None
     if title is None:
         return None
@@ -884,15 +840,9 @@ def step_title(step: dict) -> str | None:
     return text[:SHORT_BYTES] or None
 
 
-# Workers
-
-
 def worker_status(
     *, last_heartbeat_at: datetime | None, drained_at: datetime | None, revoked_at: datetime | None, now: datetime
 ) -> str:
-    """``revoked`` once revoked; else ``offline`` when the last heartbeat is more than OFFLINE_AFTER_SECONDS old or
-    there was none; else ``draining`` once drained (it finishes its runs and claims no new one); else ``online``.
-    Offline wins over draining: a drained worker that is down finishes nothing."""
     if revoked_at is not None:
         return "revoked"
     if last_heartbeat_at is None or now - last_heartbeat_at > timedelta(seconds=OFFLINE_AFTER_SECONDS):
@@ -903,8 +853,6 @@ def worker_status(
 
 
 def takes_plan_runs(agent_version: str | None) -> bool:
-    """Whether a daemon of ``agent_version`` runs a plan run: PLAN_RUN_AGENT or later. A version whose release
-    cannot be read does not, as an older daemon would fail the run."""
     match = re.match(r"(\d+)\.(\d+)(?:\.(\d+))?", (agent_version or "").strip())
     if match is None:
         return False
@@ -915,23 +863,17 @@ def version_text(version: tuple[int, ...]) -> str:
     return ".".join(str(part) for part in version)
 
 
-# Which steps are ready
-
-
 def plan_steps(body: dict) -> list:
-    """The steps of the plan ``body``; none when it has no list of them."""
     steps = body.get("steps")
     return steps if isinstance(steps, list) else []
 
 
 def step_status(step: dict):
-    """The status of ``step``; pending when it has none."""
     status = step.get("status")
     return "pending" if status is None else status
 
 
 def unready_reason(body: dict, step) -> str | None:
-    """Why ``step``, one of the steps of ``body``, is not ready to run; None when it is."""
     if not isinstance(step, dict):
         return "it is a bare string, not a mapping, so it has no status"
     if step_status(step) != "pending":
@@ -956,15 +898,10 @@ def unready_reason(body: dict, step) -> str | None:
 
 
 def ready_steps(body: dict) -> list[dict]:
-    """The steps of the plan ``body`` that are ready to run, in plan order (see the module's docstring)."""
     return [step for step in plan_steps(body) if unready_reason(body, step) is None]
 
 
 def next_session_step(body: dict, skip: Collection[str] = ()) -> tuple[str, dict] | None:
-    """The step a plan run with a session per step gives the next session: the first, in plan order, whose key is not
-    in ``skip`` (the steps that had a session in the run already), whose status is pending or in_progress (a step an
-    earlier session or run left started, since the plan run alone works on the plan), and whose depends_on names only
-    steps done. Its key and the step; None when no step is left to start."""
     for index, step in enumerate(plan_steps(body)):
         if not isinstance(step, dict) or step_status(step) not in ("pending", "in_progress"):
             continue
@@ -975,9 +912,6 @@ def next_session_step(body: dict, skip: Collection[str] = ()) -> tuple[str, dict
 
 
 def steps_to_go(body: dict) -> list[str]:
-    """The keys of the steps of the plan ``body`` a plan run still has to do, in plan order: each pending or
-    in_progress one whose depends_on names only steps done. A blocked or descoped step, or one that waits for a step
-    not done, is not among them."""
     return [
         step_key(step, index)
         for index, step in enumerate(plan_steps(body))
@@ -988,16 +922,11 @@ def steps_to_go(body: dict) -> list[str]:
 
 
 def verify_of(step) -> list[str]:
-    """The verify of ``step`` as a list of commands: its verify, one shell command line as plan.schema.json has it, or
-    none when it has none."""
     verify = step.get("verify") if isinstance(step, dict) else None
     return [verify.strip()] if isinstance(verify, str) and verify.strip() else []
 
 
 def open_verify(body: dict) -> list[tuple[str, str]]:
-    """(step key, verify command) of every step of the plan ``body`` not closed yet (neither done nor descoped), in plan
-    order, each command once: what a plan run's worker checks before its agent starts, naming the step a problem comes
-    from."""
     found: list[tuple[str, str]] = []
     for index, step in enumerate(plan_steps(body)):
         if isinstance(step, dict) and step.get("status") not in CLOSED_STEP_STATUSES:
@@ -1007,8 +936,6 @@ def open_verify(body: dict) -> list[tuple[str, str]]:
 
 
 def plan_repo(plan: dict, step: dict) -> dict | None:
-    """The entry of the plan's ``repos`` for the repo ``step`` names; the plan's only repo when the step names none.
-    A repo the step names but the plan does not list gets an entry without a branch."""
     repos = [entry for entry in plan.get("repos") or [] if isinstance(entry, dict)]
     name = step.get("repo")
     if name is None:
@@ -1016,14 +943,10 @@ def plan_repo(plan: dict, step: dict) -> dict | None:
     return next((entry for entry in repos if entry.get("repo") == name), {"repo": name})
 
 
-# The repos a plan run reads as context
-
 READ_ONLY = "read_only"  # the key of an entry of a run's repos that the run reads and never pushes (CONTEXT_REPOS)
 
 
 def context_repos(plan: dict) -> list[str]:
-    """The names of the plan's ``context_repos``, each once, in order: repos its plan run checks out to read, and
-    never changes."""
     named = plan.get("context_repos") if isinstance(plan, dict) else None
     names = (
         [name.strip() for name in named if isinstance(name, str) and name.strip()] if isinstance(named, list) else []
@@ -1032,26 +955,18 @@ def context_repos(plan: dict) -> list[str]:
 
 
 def read_only(entry) -> bool:
-    """Whether ``entry``, one of a run's repos, is a repo the run only reads (``READ_ONLY``)."""
     return isinstance(entry, dict) and entry.get(READ_ONLY) is True
 
 
 def work_repos(repos) -> list[dict]:
-    """The entries of a run's ``repos`` the run works in, pushes and lands: every one but those it only reads."""
     return [entry for entry in repos or [] if isinstance(entry, dict) and not read_only(entry)]
 
 
 def read_only_names(repos) -> list[str]:
-    """The names of the entries of a run's ``repos`` the run only reads, in order."""
     return [entry["repo"] for entry in repos or [] if read_only(entry) and isinstance(entry.get("repo"), str)]
 
 
-# Texts cut to a budget
-
-
 def clip(text: str, limit: int, mark: str = TRUNCATION_MARK) -> str:
-    """``text`` in at most ``limit`` UTF-8 bytes: whole when it fits, else its start, cut on a character boundary,
-    and ``mark`` (fields ``omitted`` and ``total``) saying how much was left out and where the whole text is."""
     data = text.encode()
     if len(data) <= limit:
         return text
@@ -1063,7 +978,6 @@ def clip(text: str, limit: int, mark: str = TRUNCATION_MARK) -> str:
 
 
 def text_of(value) -> str:
-    """``value`` as text: a string stripped, nothing for None, anything else as JSON."""
     if value is None:
         return ""
     if isinstance(value, str):

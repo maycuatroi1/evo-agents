@@ -46,8 +46,6 @@ def key_of(project_id: int, item_id: int, attempt: int) -> str:
 
 
 async def _config(conn: AsyncConnection, project_id: int):
-    """(prefix, first status, type, status -> group) of the plugin tasks in the project; None when it is off or its
-    config names no status."""
     plugin = await enabled_in(conn, TASKS, project_id)
     if plugin is None:
         return None
@@ -74,8 +72,6 @@ async def _holds(conn: AsyncConnection, project_id: int, user_id: int | None) ->
 
 
 async def assignee(conn: AsyncConnection, project_id: int, item: ItemView, created_by: int | None) -> int | None:
-    """Who the task goes to: the claim's creator, the goal's owner, or the member with a writer or admin grant who was
-    granted first; None when the project has none."""
     for user_id in (created_by, await goal_owner(conn, item.goal_id)):
         if await _holds(conn, project_id, user_id):
             return user_id
@@ -94,7 +90,6 @@ def _due(card: dict | None, today: date) -> date | None:
 
 
 async def _earlier(conn: AsyncConnection, project_id: int, item: ItemView, groups: dict):
-    """The newest task of an earlier attempt of ``item`` while it is open, else None."""
     t = tables.tasks.items
     query = (
         select(t.c.id, t.c.status)
@@ -109,8 +104,6 @@ async def _earlier(conn: AsyncConnection, project_id: int, item: ItemView, group
 
 
 async def description(conn: AsyncConnection, project: str, item: ItemView) -> tuple[str, str]:
-    """(the task's description, its title) for act ``item``: the problem and goal it answers, the claim and its test
-    card, with what members wrote marked as data."""
     goal, claim = await texts.goal_of(conn, item.goal_id), await texts._claim(conn, item.claim_id)
     ref = f"CL-{claim.number}" if claim is not None else "a claim"
     lines = [
@@ -172,8 +165,6 @@ async def _make(conn: AsyncConnection, project_id: int, item: ItemView, config, 
 
 
 async def hand_out(conn: AsyncConnection, project_id: int, item: ItemView, now: datetime) -> Handed:
-    """The task of act ``item``: an open task of an earlier attempt again, else a new one; the work item takes it as its
-    frame task and goes to running with no run. ``type_refused`` with why when the project cannot take one."""
     config = await _config(conn, project_id)
     if config is None:
         return Handed(

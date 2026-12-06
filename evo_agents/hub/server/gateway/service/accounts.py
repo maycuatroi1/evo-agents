@@ -57,8 +57,6 @@ def _sort(asker: Asker, rows, usable: Usable, picked: int | None, agent: bool) -
 async def usable_accounts(
     conn: AsyncConnection, asker: Asker, worker_id: int | None, prefix: str, picked: int | None = None
 ) -> Usable:
-    """The provider accounts of ``prefix`` that ``asker`` may use on worker ``worker_id`` (None: any it may go to),
-    as the module says; only ``picked`` when one is."""
     usable = Usable()
     pooled, pool_id = await repo.account_pool(conn, asker.profile_id)
     if pooled:  # an agent: its account pool alone, no account of the dispatcher's or a share's
@@ -95,8 +93,6 @@ async def _policy(conn: AsyncConnection, asker: Asker, accounts: list[Account]) 
 
 
 async def paced_accounts(conn: AsyncConnection, asker: Asker, accounts: list[Account]) -> list[Account]:
-    """``accounts`` (``usable_accounts``), narrowed to the one quota-pacing gives when the policy says it, as the
-    module says; all of them under any other strategy."""
     if len(accounts) < 2:
         return accounts
     policy = await _policy(conn, asker, accounts)
@@ -121,7 +117,6 @@ def _candidate(account: Account, row, usage) -> Candidate:
 
 
 async def prefix_for(conn: AsyncConnection, asker: Asker, runtime: str, model: str | None) -> str | None:
-    """The prefix ``model`` goes through the gateway with on ``runtime``, as the module says; None when it does not."""
     split = gateway_runs.split(model)
     if split is None:
         return None
@@ -133,8 +128,6 @@ async def prefix_for(conn: AsyncConnection, asker: Asker, runtime: str, model: s
 
 
 def _picked(asked, prefix: str | None) -> int | None:
-    """The provider account picked by hand for the run; 422 for one of another prefix, or for a model the gateway does
-    not serve."""
     found = [picked for picked in asked.picked if picked.env_var.startswith(PICK_PREFIX)]
     if not found:
         return None
@@ -149,8 +142,6 @@ def _picked(asked, prefix: str | None) -> int | None:
 
 
 async def check_dispatch(conn: AsyncConnection, asker: Asker, asked, model: str | None) -> str | None:
-    """The prefix the run's ``model`` goes through the gateway with, or None, as the module says; the domain error
-    that says why the dispatch cannot go."""
     prefix = await prefix_for(conn, asker, asked.runtime, model)
     picked = _picked(asked, prefix)
     if prefix is None:

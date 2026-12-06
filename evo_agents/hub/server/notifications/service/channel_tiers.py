@@ -67,12 +67,7 @@ log = logging.getLogger(__name__)
 PENDING = "pending"  # the state of a delivery due at once
 
 
-# The kinds
-
-
 def plugin_kinds() -> dict[str, str]:
-    """Each kind of notice the core plugins of this process contribute (``notice_kinds``), with its ``default_tier``:
-    DIGEST when its manifest names none."""
     found = {}
     for _, item in core_registry().contributions("notice_kinds"):
         tier = item.get("default_tier")
@@ -81,22 +76,17 @@ def plugin_kinds() -> dict[str, str]:
 
 
 def notification_kinds() -> list[str]:
-    """The kinds of notification a chat channel's tiers hold: decision, proposal, the hub's notices but those of
-    NOT_ON_CHANNELS, then the core plugins'."""
     hub = [kind for kind in ("decision", "proposal", *runs.NOTICE_KINDS) if kind not in NOT_ON_CHANNELS]
     return list(dict.fromkeys([*hub, *plugin_kinds()]))
 
 
 def chat_kinds() -> list[str]:
-    """The kinds of chat channel the hub sends: those CHANNELS names but the web and the push devices, then those the
-    core plugins contribute to the channels."""
     own = [kind for kind in CHANNELS if kind != WEB and kind not in DEVICE_KINDS]
     contributed = [item["name"] for _, item in core_registry().contributions("channels")]
     return list(dict.fromkeys([*own, *contributed]))
 
 
 def hub_default(kind: str, *, asked_of_member: bool = False, event: str | None = None, asks: bool = False) -> str:
-    """The hub's tier of one notification of ``kind`` (a notice's kind for a notice) on a chat channel (the module)."""
     if kind == "decision":
         return NOW if asked_of_member else DIGEST
     if kind == "release":
@@ -109,14 +99,10 @@ def hub_default(kind: str, *, asked_of_member: bool = False, event: str | None =
 
 
 def kind_default(kind: str) -> str:
-    """The hub's tier of ``kind`` as the settings show it: now for a decision and a release, of which some
-    notifications are now, else ``hub_default``'s."""
     return NOW if kind in ("decision", "release") else hub_default(kind)
 
 
 def chosen(found) -> dict[str, dict[str, str]]:
-    """The tiers a JSON object of channel_tiers holds, each a kind of chat channel to a kind of notification to one of
-    CHANNEL_TIERS."""
     if not isinstance(found, dict):
         return {}
     return {
@@ -127,8 +113,6 @@ def chosen(found) -> dict[str, dict[str, str]]:
 
 
 def merged(tiers: dict[str, dict[str, str]], choices: list[ChannelTierChoice]) -> dict[str, dict[str, str]]:
-    """``tiers`` with ``choices`` set: a tier of None takes the kind back to the default, and a channel left without
-    any goes."""
     found = {channel: dict(kinds) for channel, kinds in tiers.items()}
     for choice in choices:
         kinds = found.setdefault(choice.channel, {})
@@ -140,7 +124,6 @@ def merged(tiers: dict[str, dict[str, str]], choices: list[ChannelTierChoice]) -
 
 
 def refused(choices: list[ChannelTierChoice]) -> str | None:
-    """Why ``choices`` name a kind of channel or of notification the hub does not have, or None."""
     channels, kinds = set(chat_kinds()), set(notification_kinds())
     wrong_channels = sorted({choice.channel for choice in choices} - channels)
     if wrong_channels:
@@ -155,7 +138,6 @@ def refused(choices: list[ChannelTierChoice]) -> str | None:
 
 
 def shown(channels: list[str], tiers: dict[str, dict[str, str]]) -> list[ChannelTier]:
-    """Each kind of notification on each of ``channels``, with the tier ``tiers`` chose or the hub's."""
     found = []
     for channel in channels:
         own = tiers.get(channel, {})
@@ -167,19 +149,11 @@ def shown(channels: list[str], tiers: dict[str, dict[str, str]]) -> list[Channel
 
 
 def described(choices: list[ChannelTierChoice]) -> str:
-    """What an audit row says of ``choices``."""
     return " ".join(f"channel:{c.channel}:{c.kind}={c.tier or 'default'}" for c in choices)
-
-
-# One notification
 
 
 @dataclass(frozen=True)
 class Routing:
-    """Where one notification goes besides the web: each chat channel's delivery (its id and the state it starts in,
-    pending or digest), whether its member's devices may get it by the push tiers, and how long its pending deliveries
-    on chat channels wait for the notices of its group (None: due at once)."""
-
     channels: tuple[tuple[int, str], ...]
     push: bool
     wait: timedelta | None = None
@@ -190,8 +164,6 @@ def _details(details, key: str):
 
 
 def group_of(details) -> str | None:
-    """The piece of work a notification's details name (``details.group``), by which notices are gathered; None
-    without one, or for a value that is not a short string."""
     found = _details(details, runs.NOTICE_GROUP)
     if isinstance(found, str) and found.strip() and len(found) <= MAX_GROUP_CHARS:
         return found
@@ -208,8 +180,6 @@ async def routing(
     decision_id: int | None,
     details: dict | None,
 ) -> Routing:
-    """Where a notification of ``kind`` (and ``notice_kind``) of ``project_id`` to member ``user_id`` goes (the
-    module)."""
     key = push_tiers.kind_of(kind, notice_kind)
     row = await push_tiers.preferences(conn, user_id)
     watch = row.watch if row is not None and row.watch in WATCHES else MINE
@@ -249,12 +219,7 @@ async def _hub_default(conn: AsyncConnection, key: str, user_id: int, decision_i
     return hub_default(key, asked_of_member=asked, event=event if isinstance(event, str) else None, asks=asks)
 
 
-# A member's settings
-
-
 async def member_settings(conn: AsyncConnection, user_id: int, row) -> tuple[list[ChannelTier], list[dict], str]:
-    """Member ``user_id``'s channel tiers on each chat channel they linked, each project they hold a grant on with
-    whether its notifications reach their chat channels, and their watch, from ``row`` (their preferences or None)."""
     sent = set(chat_kinds())
     linked = [channel.kind for channel in await repository.channels_of(conn, user_id) if channel.kind in sent]
     tiers = shown(linked, chosen(row.channel_tiers if row is not None else None))
@@ -268,8 +233,6 @@ async def member_settings(conn: AsyncConnection, user_id: int, row) -> tuple[lis
 
 
 async def off_projects(conn: AsyncConnection, user_id: int, row, choices: dict[str, bool]) -> list[int]:
-    """The ids of the projects member ``user_id``'s chat channels leave out once ``choices`` (a project's name to
-    whether it is on) are set on ``row``'s; Unprocessable for a project they hold no grant on."""
     granted = {project.name: project.id for project in await repository.granted_projects(conn, user_id)}
     unknown = sorted(set(choices) - set(granted))
     if unknown:
@@ -284,11 +247,7 @@ async def off_projects(conn: AsyncConnection, user_id: int, row, choices: dict[s
 
 
 async def recent_counts(conn: AsyncConnection, user_id: int, days: int) -> list[dict]:
-    """How many notifications member ``user_id`` got of each kind in the last ``days`` days, most first."""
     return [{"kind": row.kind, "count": row.count} for row in await repository.recent_counts(conn, user_id, days)]
-
-
-# A project's defaults
 
 
 def _defaults(project: str, row) -> ProjectNotificationDefaults:
@@ -302,7 +261,6 @@ def _defaults(project: str, row) -> ProjectNotificationDefaults:
 
 
 async def show_defaults(request: Request, user: Principal, project: str) -> ProjectNotificationDefaults:
-    """The tiers project ``project``'s members get on their chat channels until they choose one, for any member."""
     async with UnitOfWork(request.app.state.engine) as conn:
         access = await project_access(conn, user, project)
         return _defaults(access.name, await repository.project_defaults(conn, access.project_id))
@@ -311,8 +269,6 @@ async def show_defaults(request: Request, user: Principal, project: str) -> Proj
 async def set_defaults(
     request: Request, user: Principal, project: str, body: ProjectNotificationDefaultsIn
 ) -> ProjectNotificationDefaults:
-    """Set what ``body`` names of project ``project``'s channel tiers, an admin of it only, audited; the defaults as
-    they are then."""
     wrong = refused(body.channel_tiers)
     if wrong is not None:
         raise Unprocessable(wrong)

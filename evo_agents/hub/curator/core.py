@@ -186,7 +186,6 @@ _TIME = re.compile(TIME_OF_DAY)
 
 
 def parse_time(text: str) -> time:
-    """``time(22, 0)`` for ``"22:00"``; ValueError for anything that is not HH:MM."""
     if not isinstance(text, str) or not _TIME.match(text):
         raise ValueError(f"{text!r} is not a time of day as HH:MM, 00:00 to 23:59")
     hours, minutes = text.split(":")
@@ -194,37 +193,27 @@ def parse_time(text: str) -> time:
 
 
 def in_window(local: time, start: time, end: time) -> bool:
-    """Whether the local time ``local`` falls in the window from ``start`` (included) to ``end`` (left out), which runs
-    past midnight when ``end`` is not after ``start``."""
     if start < end:
         return start <= local < end
     return local >= start or local < end
 
 
 def night_of(local_now: datetime, start: time) -> date:
-    """The night ``local_now`` (a local time without zone) belongs to: the local date the window last opened on."""
     opened_today = local_now.time() >= start
     return local_now.date() if opened_today else local_now.date() - timedelta(days=1)
 
 
 def window_state(local_now: datetime, start: str, end: str) -> tuple[bool, date]:
-    """(whether ``local_now`` is inside the window, the night it belongs to) for a window from ``start`` to ``end``,
-    both HH:MM. Outside the window the night is the last one that opened."""
     opens, closes = parse_time(start), parse_time(end)
     return in_window(local_now.time(), opens, closes), night_of(local_now, opens)
 
 
-# Pacing: the period instead of the night
-
-
 def pacing_of(charter: Mapping | None) -> Mapping | None:
-    """The charter's ``pacing``, or None for a charter that runs in a window."""
     found = charter.get("pacing") if isinstance(charter, Mapping) else None
     return found if isinstance(found, Mapping) else None
 
 
 def zone_of(charter: Mapping | None) -> str:
-    """The charter's time zone: its window's, else its pacing's, else UTC."""
     for key in ("window", "pacing"):
         found = charter.get(key) if isinstance(charter, Mapping) else None
         if isinstance(found, Mapping) and isinstance(found.get("timezone"), str) and found["timezone"]:
@@ -233,58 +222,45 @@ def zone_of(charter: Mapping | None) -> str:
 
 
 def period_budget(charter: Mapping) -> float:
-    """What a night, or a period with pacing, may cost: ``pacing.budget_usd``, else ``night_budget_usd``; 0 for
-    neither."""
     pacing = pacing_of(charter)
     found = _number(pacing.get("budget_usd")) if pacing is not None else _number(charter.get("night_budget_usd"))
     return found or 0.0
 
 
 def period_of(local_now: datetime, period: str) -> date:
-    """The period ``local_now`` (a local time without zone) belongs to, by its first local date: the day itself, or the
-    Monday of its week."""
     day = local_now.date()
     return day - timedelta(days=day.weekday()) if period == "week" else day
 
 
 def period_bounds(first: date, period: str) -> tuple[datetime, datetime]:
-    """(start, end) as local times without zone of the period whose first date is ``first``."""
     start = datetime.combine(first, time())
     return start, start + timedelta(days=7 if period == "week" else 1)
 
 
 def period_elapsed(local_now: datetime, period: str) -> float:
-    """The share of its period ``local_now`` has gone through, 0 to 1."""
     start, end = period_bounds(period_of(local_now, period), period)
     return min(max((local_now - start) / (end - start), 0.0), 1.0)
 
 
 def pace_line(budget: float, elapsed: float, margin: float = PACING_MARGIN) -> float:
-    """The even-spend line: what a period of ``budget`` may have cost once ``elapsed`` of it went by, plus ``margin`` of
-    the budget, never more than the budget."""
     return budget * min(1.0, max(elapsed, 0.0) + margin)
 
 
 def on_pace(spent: float, budget: float, elapsed: float, margin: float = PACING_MARGIN) -> bool:
-    """Whether a period that cost ``spent`` of ``budget`` may queue a run: its cost does not exceed the line."""
     return spent <= pace_line(budget, elapsed, margin)
 
 
 def quiet(local: time, quiet_hours: Mapping | None) -> bool:
-    """Whether the local time ``local`` falls in ``quiet_hours`` ({start, end}, HH:MM); never without them."""
     if not isinstance(quiet_hours, Mapping):
         return False
     return in_window(local, parse_time(quiet_hours["start"]), parse_time(quiet_hours["end"]))
 
 
 def pacing_state(local_now: datetime, pacing: Mapping) -> tuple[bool, date]:
-    """(whether a run of the Curator may go at ``local_now``, outside the quiet hours; the period it belongs to)."""
     return not quiet(local_now.time(), pacing.get("quiet_hours")), period_of(local_now, pacing["period"])
 
 
 def shift_state(charter: Mapping, local_now: datetime) -> tuple[bool, date]:
-    """(whether the charter's Curator is on at ``local_now``, the night or period it belongs to): ``window_state`` for a
-    charter with a window, ``pacing_state`` for one with pacing."""
     pacing = pacing_of(charter)
     if pacing is not None:
         return pacing_state(local_now, pacing)
@@ -293,7 +269,6 @@ def shift_state(charter: Mapping, local_now: datetime) -> tuple[bool, date]:
 
 
 def night_bounds(charter: Mapping, night: date) -> tuple[datetime, datetime]:
-    """(start, end) as local times without zone of ``night``: from the window's start to the next one, or the period."""
     pacing = pacing_of(charter)
     if pacing is not None:
         return period_bounds(night, pacing["period"])
@@ -302,9 +277,6 @@ def night_bounds(charter: Mapping, night: date) -> tuple[datetime, datetime]:
 
 
 def brief_night(charter: Mapping, local_now: datetime) -> tuple[bool, date]:
-    """(whether the Curator is on now, the night or period the morning brief at ``local_now`` reports on): the night of
-    ``shift_state`` with a window; with pacing, the period of the day before, so a daily brief reports a whole day and
-    the brief of a Monday the week that just ended."""
     pacing = pacing_of(charter)
     if pacing is None:
         return shift_state(charter, local_now)
@@ -313,32 +285,21 @@ def brief_night(charter: Mapping, local_now: datetime) -> tuple[bool, date]:
 
 
 def brief_due(local_now: datetime, brief_at: str) -> bool:
-    """Whether the morning brief of the local day of ``local_now`` (a local time without zone) is due: from
-    ``brief_at`` (HH:MM) of that day until BRIEF_GRACE later, so a hub that was down at brief_at still sends it soon
-    after, and a charter written in the afternoon waits for the next morning."""
     opens = datetime.combine(local_now.date(), parse_time(brief_at))
     return opens <= local_now < opens + BRIEF_GRACE
 
 
-# The review's trigger
-
-
 def review_trigger_of(charter: Mapping | None) -> Mapping | None:
-    """The charter's ``review.trigger``, or None: a review every night or period."""
     settings = charter.get("review") if isinstance(charter, Mapping) else None
     found = settings.get("trigger") if isinstance(settings, Mapping) else None
     return found if isinstance(found, Mapping) else None
 
 
 def is_agents(cause: str | None) -> bool:
-    """Whether a run that failed of ``cause`` is new evidence for review.trigger: the cause is not the environment's."""
     return cause not in ENVIRONMENT_RUN_CAUSES
 
 
 def review_wait(trigger: Mapping, last: datetime | None, now: datetime) -> str:
-    """What the trigger says at ``now`` of a review whose previous one was at ``last`` (None: none yet), before any
-    evidence is counted: ``first`` (no review yet) and ``max_gap`` (``max_gap_days`` went by) queue it; ``gap`` (fewer
-    than ``min_gap_hours`` went by) does not; ``count`` asks whether the new evidence reaches ``min_new``."""
     if last is None:
         return "first"
     gone = now - last
@@ -356,8 +317,6 @@ def _number(value) -> float | None:
 
 
 def failed_in_a_row(bad: list[bool]) -> int:
-    """How many jobs at the end of ``bad`` (a night's jobs, oldest first, True for one that failed or was reverted)
-    failed one after the other."""
     count = 0
     for failed in reversed(bad):
         if not failed:
@@ -366,31 +325,21 @@ def failed_in_a_row(bad: list[bool]) -> int:
     return count
 
 
-# Infrastructure failures
-
-
 def is_infra(cause: str | None) -> bool:
-    """Whether a run that failed of ``cause`` failed for a dependency of it (INFRA_CAUSES), not for its agent."""
     return cause in INFRA_CAUSES
 
 
 def breaks_nothing(cause: str | None) -> bool:
-    """Whether a run that failed of ``cause`` stays out of a circuit breaker's count: a dependency failed
-    (INFRA_CAUSES) or its agent never started (UNSTARTED_CAUSES)."""
     return cause in INFRA_CAUSES or cause in UNSTARTED_CAUSES
 
 
 def dependency_of(cause: str | None, runtime: str) -> str | None:
-    """The dependency a run on ``runtime`` that failed of ``cause`` points at: HUB, ``runtime:<runtime>`` (the runtime
-    and the account it ran with), or None for a cause of the agent's and of a Git remote (``REMOTE_CAUSES``)."""
     if not is_infra(cause) or cause in REMOTE_CAUSES:
         return None
     return HUB if cause in HUB_CAUSES else f"runtime:{runtime}"
 
 
 def infra_settings(charter: Mapping | None) -> tuple[tuple[int, ...], int]:
-    """(backoff_minutes, max_probes_per_day) of the charter's ``circuit_breaker.infra``, the defaults for each one a
-    charter written before it lacks."""
     breaker = (charter or {}).get("circuit_breaker") if isinstance(charter, Mapping) else None
     infra = breaker.get("infra") if isinstance(breaker, Mapping) else None
     infra = infra if isinstance(infra, Mapping) else {}
@@ -408,9 +357,6 @@ def infra_settings(charter: Mapping | None) -> tuple[tuple[int, ...], int]:
 
 
 def backoff(failures: int, steps: tuple[int, ...], key: str) -> timedelta:
-    """How long a dependency that failed ``failures`` times in a row waits before its probe: the step of ``steps`` for
-    that failure (the last one past their end), times a jitter within INFRA_JITTER that ``key`` fixes, so the minute
-    the job runs again finds the same time."""
     minutes = steps[min(max(failures, 1), len(steps)) - 1]
     share = int.from_bytes(hashlib.sha256(key.encode()).digest()[:4], "big") / 2**32
     return timedelta(minutes=minutes * (1 - INFRA_JITTER + 2 * INFRA_JITTER * share))
@@ -418,8 +364,6 @@ def backoff(failures: int, steps: tuple[int, ...], key: str) -> timedelta:
 
 @dataclass(frozen=True)
 class Ended:
-    """A run of the schedule that ended done or failed, as ``outages`` reads it."""
-
     run_id: int
     queued_at: datetime
     finished_at: datetime
@@ -430,9 +374,6 @@ class Ended:
 
 @dataclass(frozen=True)
 class Outage:
-    """A dependency whose last runs failed of an infra cause: how often in a row, the last one, when its probe may go,
-    and the probes of the last day."""
-
     dependency: str
     cause: str  # the last failure's
     failures: int
@@ -443,14 +384,10 @@ class Outage:
     exhausted: bool  # probes reached max_probes_per_day: retry_at waits for the oldest to be a day old
 
     def held(self, now: datetime) -> bool:
-        """Whether the kinds of run that use the dependency wait at ``now``; once False, the next of them is a probe."""
         return now < self.retry_at
 
 
 def outages(ended: list[Ended], now: datetime, steps: tuple[int, ...], most: int, key: str = "") -> dict[str, Outage]:
-    """The dependencies whose runs in ``ended`` (oldest end first) failed of an infra cause since they last worked, by
-    name. A run that ended done, or failed of the agent's cause, reached the hub and its runtime: both work again. Of
-    the failures in a row of a dependency, each but the first is a probe; ``key`` (the schedule) seeds the jitter."""
     rows: dict[str, list[Ended]] = {}
     for run in sorted(ended, key=lambda r: (r.finished_at, r.run_id)):
         if run.failed and run.cause in REMOTE_CAUSES:  # neither the agent's failure nor a dependency's success
@@ -483,9 +420,6 @@ def outages(ended: list[Ended], now: datetime, steps: tuple[int, ...], most: int
 
 
 def kind_runtimes(charter: Mapping, kind: str) -> tuple[str, ...]:
-    """The runtimes the night shift runs ``kind`` on by the charter: the reviewer's for review and history, the
-    builder's for plan, replay and evolve, those of ``probes.models`` for probe. The judge's the hub picks itself
-    (empty)."""
 
     def role(name: str) -> str:
         found = charter.get(name) if isinstance(charter.get(name), Mapping) else {}
@@ -503,8 +437,6 @@ def kind_runtimes(charter: Mapping, kind: str) -> tuple[str, ...]:
 
 
 def run_cost(usage) -> float:
-    """What a run's usage says it cost in USD: Claude Code's ``total_cost_usd``, else opencode's ``cost``; 0 for usage
-    that names neither, such as Codex's, which reports tokens only."""
     if not isinstance(usage, Mapping):
         return 0.0
     for key in ("total_cost_usd", "cost"):
@@ -515,8 +447,6 @@ def run_cost(usage) -> float:
 
 
 def budget_of(run: Mapping) -> dict | None:
-    """The budget of a run as the claim answered it: its caps and what it spent already, numbers only; None for a run
-    without one."""
     found = run.get("budget") if isinstance(run, Mapping) else None
     if not isinstance(found, Mapping):
         return None
@@ -527,8 +457,6 @@ def budget_of(run: Mapping) -> dict | None:
 
 
 def usd_left(budget: Mapping, spent_usd: float) -> float | None:
-    """What is left of the budget's ``max_usd`` once ``spent_usd`` is spent, never below MIN_RUN_USD (a CLI given 0
-    may not stop at all); None without a cost cap."""
     cap = budget.get("max_usd")
     if cap is None:
         return None
@@ -536,8 +464,6 @@ def usd_left(budget: Mapping, spent_usd: float) -> float | None:
 
 
 def seconds_left(budget: Mapping, spent_seconds: float) -> float | None:
-    """What is left of the budget's ``max_seconds`` once ``spent_seconds`` of agent time are used, at least 0; None
-    without a time cap."""
     cap = budget.get("max_seconds")
     if cap is None:
         return None
@@ -545,5 +471,4 @@ def seconds_left(budget: Mapping, spent_seconds: float) -> float | None:
 
 
 def money(amount: float) -> str:
-    """``$0.05`` for 0.05: cents, or tenths of a cent below a cent."""
     return f"${amount:.2f}" if amount >= 0.01 or amount == 0 else f"${amount:.4f}"

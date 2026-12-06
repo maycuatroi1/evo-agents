@@ -79,8 +79,6 @@ class Checked(BaseModel):
 
 @dataclass(frozen=True)
 class Placer:
-    """The admin who ordered a plugin, as whom the hub installs it from the worker."""
-
     user_id: int
     login: str
     token_id: int | None = None

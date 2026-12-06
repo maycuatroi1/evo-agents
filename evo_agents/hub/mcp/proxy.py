@@ -104,16 +104,12 @@ _SENTINEL = re.compile(r"=\?base64\?.*\?=")
 
 
 def header_value(value: str) -> str:
-    """``value`` as an HTTP header carries it in the 2026-07-28 binding: verbatim when it is printable ASCII without
-    edge spaces, else UTF-8 in base64 between ``=?base64?`` and ``?=``."""
     if _HEADER_SAFE.fullmatch(value) and value == value.strip() and not _SENTINEL.fullmatch(value):
         return value
     return f"=?base64?{base64.b64encode(value.encode()).decode()}?="
 
 
 def envelope_version(message) -> str | None:
-    """The protocol version a message of the 2026-07-28 revision carries in its params._meta; None for a message of
-    the handshake revisions, which has no such envelope."""
     params = message.get("params") if isinstance(message, dict) else None
     meta = params.get("_meta") if isinstance(params, dict) else None
     version = meta.get(ENVELOPE_VERSION) if isinstance(meta, dict) else None
@@ -121,8 +117,6 @@ def envelope_version(message) -> str | None:
 
 
 def routing_headers(message) -> dict:
-    """The headers of the 2026-07-28 HTTP binding for a message carrying that revision's envelope in params._meta;
-    empty for any other message."""
     version = envelope_version(message)
     method = message.get("method") if isinstance(message, dict) else None
     if version is None or not isinstance(method, str):
@@ -136,10 +130,6 @@ def routing_headers(message) -> dict:
 
 
 class McpClient:
-    """JSON-RPC messages to the /mcp of the hub at ``url``, one POST each, as the holder of ``token``, over the
-    process's kept-alive connections (``connections``). With ``run``, ``token`` is a worker's, for the agent of that
-    run: the messages carry X-Evo-Run and no X-Evo-Project, since the hub binds the session to the run's project."""
-
     def __init__(
         self,
         url: str,
@@ -166,8 +156,6 @@ class McpClient:
         return f"McpClient({self.url!r}, project={self.project!r}, sink={self.sink!r}{run})"
 
     def post(self, message, protocol: str | None = None):
-        """The hub's answer to ``message``: a JSON-RPC response, or None when it has none (a notification). Raises
-        HubError when the hub gives no MCP answer: Unreachable when no answer came at all."""
         headers = {
             "Accept": "application/json",
             "Content-Type": "application/json",
@@ -197,9 +185,6 @@ class McpClient:
         return self._answer(status, raw)
 
     def _local_run(self, message) -> int | None:
-        """The local run of the session that calls plan_step or ask_member (``local.sync.run_for``), so the hub records
-        the step as that run's, or asks the question of that run; None for any other message, for a worker's run and
-        when the session has no local run."""
         params = message.get("params") if isinstance(message, dict) else None
         if self.run is not None or message.get("method") != "tools/call" or not isinstance(params, dict):
             return None
@@ -231,8 +216,6 @@ class McpClient:
         raise HubError(f"the hub at {self.url} answered HTTP {status}{what}", status, code)
 
     def call_tool(self, name: str, arguments: dict, meta: dict | None = None) -> dict:
-        """The result of one tools/call, whose params carry ``meta`` as their ``_meta``. Raises HubError when the hub
-        gives no result."""
         params = {"name": name, "arguments": arguments, **({"_meta": meta} if meta else {})}
         message = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}
         answer = self.post(message, PROTOCOL_VERSION)
@@ -245,14 +228,11 @@ class McpClient:
 
 
 def current_run() -> int | None:
-    """The run whose agent this process serves (EVO_RUN_ID, a positive integer), or None."""
     value = os.environ.get(RUN_VARIABLE, "").strip()
     return int(value) if value.isascii() and value.isdigit() and int(value) >= 1 else None
 
 
 def run_credentials() -> Credentials | None:
-    """Inside a run (``current_run``) of this machine's worker, the worker's token for that run and the hub the worker
-    joined; None outside a run, and when the worker's state holds no token (not a worker here)."""
     run = current_run()
     if run is None:
         return None
@@ -265,10 +245,6 @@ def run_credentials() -> Credentials | None:
 
 
 def session_credentials() -> Credentials:
-    """What a message goes with: ``run_credentials`` inside a run of this machine's worker; else the machine token of
-    ``evo-agents hub login``, or outside a run the token of EVO_HUB_TOKEN (``client.env_credentials``). Inside a run
-    that variable holds the run's own token of the hub, for its REST API alone: /mcp keeps the run's scope, so it is
-    never sent there. Read again for every message, never kept."""
     found = run_credentials()
     if found is not None:
         return found
@@ -280,9 +256,6 @@ MEMORY_WRITE = "memory_write"
 
 
 def note_read(message: dict, result: dict) -> None:
-    """Join the labels of a kg_* result, or of a chat reading, into the label of this process's Claude Code session,
-    as the evo-kg hook does for evo-kg's results: nothing for another tool, an error, a result that names no label, or
-    without a session."""
     params = message.get("params")
     if not isinstance(params, dict) or params.get("name") not in READ_TOOLS or result.get("isError"):
         return
@@ -295,9 +268,6 @@ def note_read(message: dict, result: dict) -> None:
 
 
 def with_session_audience(message):
-    """``message`` as it goes to the hub: a memory_write also names the audience of this process's Claude Code
-    session (``kg.sessions.session_audience``); any other message as it is. Raises ValueError when the session's label
-    cannot be read."""
     params = message.get("params") if isinstance(message, dict) else None
     if not isinstance(params, dict) or message.get("method") != "tools/call" or params.get("name") != MEMORY_WRITE:
         return message
@@ -313,9 +283,6 @@ def with_session_audience(message):
 
 
 def hub_project(project: str | None) -> str | None:
-    """The hub project of the session: ``project`` (a name or a harness path) as ``resolve_project`` reads it, else
-    the one the working directory belongs to; a name no project here has is taken as the hub's. None when there is
-    none."""
     from evo_agents.kg.project import ProjectError, resolve_project
 
     try:
@@ -325,8 +292,6 @@ def hub_project(project: str | None) -> str | None:
 
 
 class Proxy:
-    """The stdio side of ``evo-agents hub mcp`` (see the module)."""
-
     def __init__(
         self,
         project: str | None,
@@ -355,7 +320,6 @@ class Proxy:
         self._failing: str | None = None  # the hub's failure last reported on stderr
 
     def run(self, stdin, stdout) -> int:
-        """Answer the messages of ``stdin`` (bytes, one per line) on ``stdout`` (bytes) until stdin ends."""
         self._out = stdout
         with ThreadPoolExecutor(max_workers=self.workers, thread_name_prefix="hub-mcp") as pool:
             for raw in stdin:
@@ -381,8 +345,6 @@ class Proxy:
             self._write(self._for_session(message, reply))
 
     def _for_session(self, message, reply):
-        """``reply`` as this session takes it: the labels of a kg_* result added to the session label, whether or not
-        the session lists the kg_* tools, and without those tools when evo-kg serves them (see the module)."""
         result = reply.get("result") if isinstance(reply, dict) else None
         if not isinstance(message, dict) or not isinstance(result, dict):
             return reply
@@ -395,7 +357,6 @@ class Proxy:
         return reply if self.kg else {**reply, "result": without_kg(method, result)}
 
     def answer(self, message):
-        """The line to write for ``message``: the hub's answer, or the proxy's when the hub gives none."""
         try:
             message = with_session_audience(message)
         except ValueError as exc:  # the memory would leave without the audience of what the session read
@@ -430,7 +391,6 @@ class Proxy:
         return reply
 
     def _standing_in(self, message, reason: str):
-        """The proxy's own answer to ``message`` while the hub gives none."""
         if not isinstance(message, dict) or "id" not in message:
             return None
         method = message.get("method")
@@ -478,7 +438,6 @@ class Proxy:
             self.err.flush()
 
     def _report(self, failure: str | None, url: str | None = None) -> None:
-        """One stderr line when the hub stops answering, or answers again; nothing while that does not change."""
         with self._lock:
             if failure == self._failing:
                 return

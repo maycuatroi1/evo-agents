@@ -77,21 +77,16 @@ from evo_agents.hub.server.security import MACHINE, Principal
 log = logging.getLogger(__name__)
 
 
-# Reading
-
-
 def _arm(sessions, arm: str, k: int | None) -> ProbeArmCount:
     count, failed = probes.arm_counts(sessions or [], arm)
     return ProbeArmCount(runs=count, failed=failed, recurrence=probes.recurrence(count, failed, k or probes.DEFAULT_K))
 
 
 def _rule(row) -> dict:
-    """The plugin and rule a probe of ``row`` measures; none for the probe of a change."""
     return {"plugin": row.plugin, "ref": row.ref} if row.ref is not None else {}
 
 
 def _result(row, *, k: int | None = None, reason: str | None = None) -> dict:
-    """The week's result of a curator_probe_runs row (``k`` and ``reason`` alone for a pair the week has no row of)."""
     if row is None:
         none = ProbeArmCount(runs=0, failed=0, recurrence=None)
         return {
@@ -123,13 +118,10 @@ def _totals(results: list[ProbeWeekResult]) -> ProbeWeekTotals:
 
 
 async def local_today(conn: AsyncConnection, body: dict) -> date:
-    """Today in the charter's time zone (UTC without a charter)."""
     return (await repository.local_now(conn, curator.zone_of(body))).date()
 
 
 class _Reach:
-    """Whether a label reaches the caller through the sink of the read, each label read once."""
-
     def __init__(self, conn: AsyncConnection, access: ProjectAccess, user: Principal, sink: str | None):
         self.reader, self.access, self.through = Reader(conn, user), access, plan_service.read_sink(access, sink)
         self.seen: dict[str, bool] = {}
@@ -144,7 +136,6 @@ class _Reach:
 async def _week_results(
     conn: AsyncConnection, access: ProjectAccess, reach: _Reach, weeks: list[date], body: dict, current: date
 ):
-    """{week: {(probe, runtime, model): (change, result)}} of ``weeks`` (any order), the probes the caller reads."""
     rows = await repository.week_rows(conn, access.project_id, weeks)
     active = await repository.active_probes(conn, access.project_id)
     models = probe_models(body) if (body.get("probes") or {}).get("budget_usd") is not None else []
@@ -168,7 +159,6 @@ async def _week_results(
 
 
 async def _unprobed_reason(conn: AsyncConnection, row) -> str | None:
-    """Why merged change ``row`` has no probe, or None when it is not one the report names."""
     placed = probes.probe_paths(item.get("path") for item in row.paths or [] if isinstance(item, dict))  # pyright: ignore[reportArgumentType]
     born = await ledger_lines.cites_corrections(conn, row)
     if not placed and not born:
@@ -202,7 +192,6 @@ async def _unprobed(conn: AsyncConnection, access: ProjectAccess, reach: _Reach)
 
 
 async def _fixes(conn: AsyncConnection, access: ProjectAccess, reach: _Reach, since: date) -> list[ProbeFix]:
-    """The fix proposals of the project still open, or made since ``since``, the newest first."""
     return [
         ProbeFix(proposal_id=row.id, change_id=row.fix_of, title=row.title, state=row.state)
         for row in await repository.fixes(conn, access.project_id, since)
@@ -213,7 +202,6 @@ async def _fixes(conn: AsyncConnection, access: ProjectAccess, reach: _Reach, si
 async def _replacements(
     conn: AsyncConnection, access: ProjectAccess, reach: _Reach, since: date
 ) -> list[ProbeReplacement]:
-    """The probes of the project made since ``since`` in place of others, the newest first."""
     return [
         ProbeReplacement(
             probe_id=row.id, replaces=row.replaces, change_id=row.change_id, state=row.state, created_at=row.created_at
@@ -233,9 +221,6 @@ async def build(
     today: date | None = None,
     sink: str | None = None,
 ) -> ProbeWeekly:
-    """The report of the ``weeks`` ISO weeks up to the one of ``newest`` (the week in progress when None), newest
-    first, as ``user`` reads it through ``sink``; ``today`` is the local day (the database's today in the charter's time
-    zone when None)."""
     charter = await charter_row(conn, access.project_id)
     body = dict(charter.body) if charter is not None else {}
     settings = body.get("probes") or {}
@@ -291,15 +276,10 @@ async def build(
 async def weekly(
     engine: AsyncEngine, user: Principal, project: str, *, weeks: int, newest: date | None, sink: str | None
 ) -> ProbeWeekly:
-    """The report of the project's probes the route answers (``build``), in a transaction of its own; 403 without a
-    grant on the project."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         need_reader(access)
         return await build(conn, access, user, weeks=weeks, newest=newest, sink=sink)
-
-
-# Words
 
 
 def _who(item: ProbeWeekResult) -> str:
@@ -314,7 +294,6 @@ def _rate(arm: ProbeArmCount) -> str:
 
 
 def result_line(item: ProbeWeekResult) -> str:
-    """One probe's week, for a person or an agent."""
     words = f"{_who(item)}: {item.status.replace('_', ' ')}"
     if item.status in ("stale", "unmeasured"):
         words += f" ({item.reason})" if item.reason else ""
@@ -336,7 +315,6 @@ def _cost(week: ProbeWeek) -> str:
 
 
 def arms_at_counts(week: ProbeWeek) -> dict[str, int]:
-    """The results of ``week`` whose arms ran at the tip, and at the change's commits."""
     return {where: sum(item.arms_at == where for item in week.probes) for where in probes.ARMS_AT}
 
 
@@ -363,7 +341,6 @@ def week_lines(week: ProbeWeek, *, listed: int | None = None) -> list[str]:
 
 
 def answer_lines(found: ProbeWeekly, *, listed: int | None = None) -> list[str]:
-    """The fix proposals and the replacement probes of the report."""
     lines = []
     if found.fixes:
         shown = found.fixes if listed is None else found.fixes[:listed]
@@ -391,12 +368,7 @@ def unprobed_lines(found: ProbeWeekly, *, listed: int | None = None) -> list[str
     return lines
 
 
-# The weekly notice
-
-
 async def send(conn: AsyncConnection, due) -> str | None:
-    """The notice of last week's report of schedule ``due``'s project, in the caller's transaction (see the module's
-    docstring); a word for the brief job's summary, or None when the project runs no probe or it is not the time."""
     body = due.body
     if (body.get("probes") or {}).get("budget_usd") is None:
         return None

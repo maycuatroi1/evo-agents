@@ -23,7 +23,6 @@ from evo_agents.hub.server.security import holds
 
 
 def deleted_refusal(profile: Profile) -> str | None:
-    """Why agent ``profile`` takes no work because it was deleted; None while it was not."""
     if profile.deleted_at is not None:
         return f"@{profile.handle} was deleted: it takes no new work"
     return None
@@ -34,8 +33,6 @@ def no_pool_refusal(profile: Profile) -> str:
 
 
 async def work_home(conn: AsyncConnection, profile: Profile) -> tuple[Home | None, str | None]:
-    """(the pool agent ``profile`` works on, None), (None, None) for an agent that runs on the hub, or (None, why it
-    takes no work): it was deleted, or it has no pool of its own."""
     refusal = deleted_refusal(profile)
     if refusal is not None:
         return None, refusal
@@ -48,16 +45,12 @@ async def work_home(conn: AsyncConnection, profile: Profile) -> tuple[Home | Non
 
 
 async def takes_work(conn: AsyncConnection, profile_ids: list[int]) -> set[int]:
-    """Those of the agents ``profile_ids`` that take work now, as ``work_home`` reads it: not deleted, with a pool or
-    running on the hub."""
     if not profile_ids:
         return set()
     return await repository.takes_work(conn, profile_ids)
 
 
 async def admins_only(conn: AsyncConnection, profile_id: int) -> bool:
-    """Whether the profile ``profile_id`` is that of an agent type a version of its plugin says takes work from the
-    project's admins alone (``mentioned_by: admin``); any version the hub holds counts, so it never opens up."""
     for row in await repository.type_manifests(conn, profile_id):
         for item in (row.manifest.get("contributes") or {}).get("agent_types") or ():
             if item.get("name") == row.name and item.get("mentioned_by") == "admin":
@@ -66,9 +59,6 @@ async def admins_only(conn: AsyncConnection, profile_id: int) -> bool:
 
 
 def role_refusal(profile: Profile, login: str, role: str | None, *, attends: bool, admins: bool) -> str | None:
-    """Why ``login``, who holds ``role`` (None: no grant) on the project of agent ``profile``, may not give it work:
-    they are not a writer there, unless the agent is that of a settle chat they are in (``attends``), where any grant
-    will do; or the agent takes work from the admins alone (``admins``) and they are not one. None when they may."""
     if role is None and attends:
         return (
             f"@{profile.handle} works for the members of project {profile.project} in this settle chat, and "
@@ -90,8 +80,6 @@ def role_refusal(profile: Profile, login: str, role: str | None, *, attends: boo
 async def task_refusal(
     conn: AsyncConnection, profile: Profile, user_id: int, login: str, *, attends: bool = False
 ) -> str | None:
-    """Why person ``user_id`` (``login``) may not give agent ``profile`` work: it was deleted, or ``role_refusal``
-    on their grant on its project. None when they may. Whether it has a pool is ``work_home``'s."""
     refusal = deleted_refusal(profile)
     if refusal is not None:
         return refusal

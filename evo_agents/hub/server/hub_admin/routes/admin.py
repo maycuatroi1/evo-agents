@@ -115,8 +115,6 @@ async def unmake_admin(request: Request, login: Login, user: AdminUser) -> UserA
 
 
 async def revoke_taken(request: Request, run_ids: list[int]) -> None:
-    """Revoke at GitHub the tokens of the leases a grant taken back gave back (``service.take_back_leases``); the
-    route of a self-managed project's admin gives the leases back as well."""
     await service.revoke_taken(request.app.state, run_ids)
 
 

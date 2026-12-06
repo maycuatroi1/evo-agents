@@ -35,11 +35,7 @@ BUILD = "curator.build"  # the night shift queued a change's Builder: "<project>
 JUDGE = "curator.judge"  # the night shift queued a change's judge run: "<project>/<plan> run:<id> change:<id> ..."
 
 
-# The night shift
-
-
 async def _owner_secret(conn: AsyncConnection, owner_id: int, project_id: int, name: str | None) -> bool:
-    """Whether the owner has a live git secret ``name`` bound to the project."""
     if not name:
         return False
     return await store.owner_secret(conn, owner_id, project_id, name)
@@ -79,8 +75,6 @@ def _caps(budget: dict) -> str:
 
 
 async def _waits(conn: AsyncConnection, change, why: str) -> str:
-    """Keep ``why`` as the reason of planned ``change``, which the night shift passed over, written only when its
-    reason says something else; the line the job's log names it by."""
     text = reason_line(why)
     if change.reason != text:
         await store.set_planned_reason(conn, change.id, text)
@@ -88,8 +82,6 @@ async def _waits(conn: AsyncConnection, change, why: str) -> str:
 
 
 async def _git_secret_wait(conn: AsyncConnection, due, change) -> str | None:
-    """Why the Builder of ``change``, on GitLab, waits for the owner's git secret; None once the charter names one the
-    owner has, live and bound to the project."""
     name = due.body.get("git_secret")
     if await _owner_secret(conn, due.owner_id, due.project_id, name):
         return None
@@ -100,15 +92,12 @@ async def _git_secret_wait(conn: AsyncConnection, due, change) -> str | None:
 
 
 def unready_steps(body) -> list[tuple[str, str | None]]:
-    """(the key, why it is not ready to run or None) of each step of plan ``body``."""
     steps = body.get("steps") if isinstance(body, dict) else None
     steps = steps if isinstance(steps, list) else []
     return [(step_key(step, index), runs.unready_reason(body, step)) for index, step in enumerate(steps)]
 
 
 async def _run_wait(conn: AsyncConnection, project_id: int, change, held) -> str | None:
-    """Why the Builder of ``change`` waits for its plan ``held``: a run of the plan or a judge run of the change still
-    active, or no step ready to run; None when the night shift may queue it. Takes the plan's lock."""
     await lock_plan(conn, project_id, change.plan_id)
     activity = await plan_activity(conn, project_id, change.plan_id)
     judging = await store.judging(conn, project_id, change.plan_id)
@@ -123,7 +112,6 @@ async def _run_wait(conn: AsyncConnection, project_id: int, change, held) -> str
 
 
 async def _build_wait(conn: AsyncConnection, due, gate, change, runtime: str, *, curator_app: bool):
-    """(the plan held, None) when the night shift may queue the Builder of planned ``change`` now; else (None, why)."""
     access = gate.access
     held = await plan_service.held(conn, access, change.plan_id)
     if held is None or not access.visible(held.label, plan_service.read_sink(access, None)):
@@ -165,10 +153,6 @@ async def _builder_queued(conn: AsyncConnection, due, gate, change, run_id: int)
 
 
 async def queue_builder(conn: AsyncConnection, due, gate, *, curator_app: bool, only: int | None = None) -> int | None:
-    """Queue the Builder of the oldest planned change of the project the night shift may build now, or of change
-    ``only`` alone (``build_now``); its run's id, or None (see ``changes``). Each planned change it passes
-    over keeps why as its reason (``_waits``). ``curator_app``: whether this hub has the Curator's App. Called under the
-    schedule's row lock."""
     planned = await store.planned(conn, due.project_id, only)
     if not planned:
         return None
@@ -203,10 +187,6 @@ async def queue_builder(conn: AsyncConnection, due, gate, *, curator_app: bool, 
 
 
 async def queue_judge(conn: AsyncConnection, due, gate) -> int | None:
-    """Queue the judge run of the oldest change of the project that waits for one; its id, or None. The Judge runs on
-    Codex when the project's policy clears Codex for the change's label and the worker on duty has it, else on Claude
-    Code with a model other than the Builder's (``judge_runtime``); a runtime of ``gate.avoid`` is not on duty.
-    Called under the schedule's row lock."""
     waiting = await store.judge_waiting(conn, due.project_id)
     if waiting is None:
         return None
@@ -273,9 +253,6 @@ async def queue_judge(conn: AsyncConnection, due, gate) -> int | None:
     return run_id
 
 
-# When a run of a change ends
-
-
 def _all_done(body) -> bool:
     steps = body.get("steps") if isinstance(body, dict) else None
     return (
@@ -286,9 +263,6 @@ def _all_done(body) -> bool:
 
 
 async def builder_ended(conn: AsyncConnection, found: RunStep, old: str, new: str, *, reason: str) -> None:
-    """What the end of plan run ``found`` does to its change, when its plan is the Curator's: done with every step
-    of the plan done, the change waits for its pull request (GitHub) or its Judge (GitLab); otherwise it stays
-    planned, with why."""
     if new not in runs.TERMINAL_STATES or found.project_id is None:
         return
     change = await change_of_plan(conn, found.project_id, found.plan_id, lock=True)
@@ -319,9 +293,6 @@ async def builder_ended(conn: AsyncConnection, found: RunStep, old: str, new: st
 
 
 async def judge_ended(conn: AsyncConnection, found: RunStep, old: str, new: str, *, reason: str) -> None:
-    """What the end of judge run ``found`` does: a run that ends without the verdict of its change queues another
-    (the change waits for a Judge again), JUDGE_ATTEMPTS in all, then leaves the change open; a failure sends the
-    owner the notice run_failed."""
     if new not in runs.TERMINAL_STATES or found.project_id is None:
         return
     from evo_agents.hub.server.notifications.service.notifier import NOTIFIER

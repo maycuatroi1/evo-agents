@@ -133,7 +133,6 @@ NOTE_CHARS = 4000  # what the inbox hands the agent at one message of the person
 
 
 def enabled(env: Mapping[str, str] | None = None) -> bool:
-    """False when EVO_HUB_LOCAL_SYNC turns it off, and for the agent of a worker run."""
     env = os.environ if env is None else env
     if env.get(hooks.RUN_VARIABLE, "").strip():
         return False
@@ -142,9 +141,6 @@ def enabled(env: Mapping[str, str] | None = None) -> bool:
 
 def _now() -> float:
     return time.time()
-
-
-# What the plan and MCP writes need: the run of the session that writes
 
 
 def _live(rec: dict | None, url: str, project: str | None) -> int | None:
@@ -159,9 +155,6 @@ def _live(rec: dict | None, url: str, project: str | None) -> int | None:
 def live_session(
     url: str, project: str | None, env: Mapping[str, str] | None = None, cwd: str | None = None
 ) -> tuple[str, dict] | None:
-    """(session id, file) of the session that is writing to the hub: the one of CLAUDE_CODE_SESSION_ID, else the
-    session of the newest run whose directory is ``cwd``. None when sync is off, the session never registered, ended,
-    or is another project's (``project`` None: any). Reads files only; never raises."""
     try:
         env = os.environ if env is None else env
         if not enabled(env):
@@ -186,12 +179,8 @@ def live_session(
 
 
 def run_for(url: str, project: str | None, env: Mapping[str, str] | None = None, cwd: str | None = None) -> int | None:
-    """The local run of the session that is writing to the hub's plans (``live_session``), or None."""
     found = live_session(url, project, env, cwd)
     return found[1]["run_id"] if found else None
-
-
-# The log
 
 
 def _tool_input(name: str, data) -> object:
@@ -230,8 +219,6 @@ def _text_of(response) -> str:
 
 
 def tool_events(payload: dict, found: local_outputs.Found | None = None) -> list[tuple[str, dict]]:
-    """The call and its result of a PostToolUse payload, as the ACP events the run's trace shows: each image of the
-    result (``local.outputs.found_in``) as a reference to its output after the text, never its base64."""
     name = payload.get("tool_name")
     if not isinstance(name, str) or not name:
         return []
@@ -256,7 +243,6 @@ def tool_events(payload: dict, found: local_outputs.Found | None = None) -> list
 
 
 def agent_words(rec: dict, transcript: Path) -> list[str]:
-    """What the agent wrote in the transcript since the last hook, and move the position on."""
     try:
         size = transcript.stat().st_size
         offset = rec.get("offset")
@@ -310,11 +296,7 @@ def _append(rec: dict, events: list[tuple[str, dict]], token: str) -> None:
     del rec["events"][:-MAX_PENDING]
 
 
-# One hook
-
-
 def limit_key(hook: str, payload: dict) -> str:
-    """The row of LIMITS a hook runs under: PostToolUse of the AskUserQuestion dialog has more to say than any other."""
     return "tool-ask" if hook == "tool" and payload.get("tool_name") == ASK_TOOL else hook
 
 
@@ -334,15 +316,12 @@ def _title(payload: dict) -> str | None:
 
 
 def _answer_text(answer) -> str | None:
-    """One answer of the dialog as text: the labels a multiSelect question was given (a list) joined by "; ", as a
-    label may hold commas, and one picked alone stays that label, so it is still reported as its option."""
     if isinstance(answer, list):
         answer = "; ".join(" ".join(a.split()) for a in answer if isinstance(a, str) and a.strip())
     return shorten(answer, ANSWER_CHARS) if isinstance(answer, str) and answer.strip() else None
 
 
 def _keep_answers(rec: dict, payload: dict) -> None:
-    """Keep the answers the AskUserQuestion dialog of ``payload`` was given until the hub has them."""
     response = payload.get("tool_response")
     given = response.get("answers") if isinstance(response, dict) else None
     given = given if isinstance(given, dict) else {}
@@ -354,14 +333,11 @@ def _keep_answers(rec: dict, payload: dict) -> None:
 
 
 def _refused_lately(rec: dict, now: float) -> bool:
-    """Whether the hub refused the session of ``rec`` less than REFUSAL_COOLDOWN seconds before ``now``."""
     refused = rec.get("refused_at")
     return isinstance(refused, int | float) and 0 <= now - refused < REFUSAL_COOLDOWN
 
 
 def _hook_events(hook: str, payload: dict, rec: dict, found: local_outputs.Found) -> list[tuple[str, dict]]:
-    """What the hook of ``payload`` adds to the log of ``rec``: the agent's words since the last hook (PostToolUse and
-    Stop) and the tool that ran (PostToolUse). At the person's message, the transcript's end is where its turn starts."""
     events = []
     transcript = _absolute(payload.get("transcript_path"))
     if hook in ("tool", "stop") and transcript:
@@ -378,8 +354,6 @@ def _hook_events(hook: str, payload: dict, rec: dict, found: local_outputs.Found
 
 
 def sync(hook: str, payload: dict, hub: Hub, login: str, now: float | None = None) -> list[str]:
-    """The work of one hook of the session in ``payload`` against ``hub``; the caller keeps exceptions from the
-    session. The answers the member gave on the hub, for the agent (user-prompt only), else an empty list."""
     now = _now() if now is None else now
     session_id = payload.get("session_id")
     if not isinstance(session_id, str) or not digest.SESSION_ID.fullmatch(session_id):
@@ -436,8 +410,6 @@ def sync(hook: str, payload: dict, hub: Hub, login: str, now: float | None = Non
 
 
 def _outputs(hook: str, session_id: str, hub: Hub, found: local_outputs.Found, payload: dict, now: float) -> None:
-    """The outputs' share of a hook (``evo_agents.hub.local.outputs``): a tool's images and files sent wait on this
-    machine, the person's message starts a turn, and the sender starts in the background while outputs wait."""
     if hook == "user-prompt":
         local_outputs.new_turn(session_id, hub.url)
     call = payload.get("tool_use_id") if isinstance(payload.get("tool_use_id"), str) else None
@@ -447,8 +419,6 @@ def _outputs(hook: str, session_id: str, hub: Hub, found: local_outputs.Found, p
 
 
 def _deliver(delivery: Delivery, title: str | None, wanted: str, due: bool, now: float) -> bool:
-    """``delivery.run``, with what its outcome means for the session's record and the machine's hook state; True when
-    the hub took it all."""
     try:
         delivery.run(title, wanted, due)
     except Late:
@@ -465,23 +435,18 @@ def _deliver(delivery: Delivery, title: str | None, wanted: str, due: bool, now:
 
 
 def _sweepable(rec: dict | None, url: str, now: float) -> bool:
-    """Whether the session of ``rec`` is a run of the hub at ``url``, touched in the last SWEEP_HOURS, that the hub did
-    not refuse lately."""
     if not rec or rec.get("hub") != url or rec.get("project") is None or not isinstance(rec.get("run_id"), int):
         return False
     return 0 <= now - float(rec.get("touched") or 0) < SWEEP_HOURS * 3600 and not _refused_lately(rec, now)
 
 
 def _waiting(rec: dict | None, url: str, now: float) -> bool:
-    """Whether the session of ``rec`` left events or the end of its turn waiting for the hub at ``url``, in the last
-    SWEEP_HOURS, and the hub did not refuse it lately."""
     if not _sweepable(rec, url, now):
         return False
     return bool(rec.get("events")) or (rec.get("wanted") in ENDS and rec.get("wanted") != rec.get("sent"))
 
 
 def _interrupted(content) -> bool:
-    """Whether a message of the person's side is the mark Claude Code leaves where the person stopped the turn."""
     if isinstance(content, str):
         return content.startswith(INTERRUPTED)
     for block in content if isinstance(content, list) else []:
@@ -494,10 +459,6 @@ def _interrupted(content) -> bool:
 
 
 def turn_over(transcript: Path, now: float) -> bool:
-    """Whether the last turn of ``transcript`` is over, though no Stop may have said so (see the module): its last
-    record of the session itself (not a subagent's, not a meta one) is the agent's end of turn, an API error or the
-    person's interruption and the file is untouched for SETTLE seconds, or the model owes an answer (a message of the
-    person or a tool's result) and the file is untouched for DEAD_AFTER. A tool call with no result is under way."""
     try:
         stat = transcript.stat()
         quiet = now - stat.st_mtime
@@ -527,8 +488,6 @@ def turn_over(transcript: Path, now: float) -> bool:
 
 
 def _transcript_of(rec: dict, sid: str) -> Path | None:
-    """The transcript of session ``sid``: the path its hooks gave, else (a file of an earlier evo-ak) the one under a
-    projects directory of Claude Code (``transcripts.claude_roots``)."""
     given = _absolute(rec.get("transcript"))
     if given:
         return Path(given)
@@ -542,8 +501,6 @@ def _transcript_of(rec: dict, sid: str) -> Path | None:
 
 
 def _stale(rec: dict | None, sid: str, url: str, now: float) -> bool:
-    """Whether the session of ``rec`` still says its turn runs while its transcript shows the turn over
-    (``turn_over``): the person interrupted it, an API error ended it, or its Stop never reached the file."""
     if not _sweepable(rec, url, now) or rec.get("wanted") in ENDS or rec.get("sent") == "ended":
         return False
     transcript = _transcript_of(rec, sid)
@@ -551,7 +508,6 @@ def _stale(rec: dict | None, sid: str, url: str, now: float) -> bool:
 
 
 def _end_turn(rec: dict, sid: str, token: str) -> None:
-    """What the Stop the session of ``rec`` never ran would have written: the agent's last words, and ``idle``."""
     transcript = _transcript_of(rec, sid)
     if transcript is not None:
         words = agent_words(rec, transcript)
@@ -561,9 +517,6 @@ def _end_turn(rec: dict, sid: str, token: str) -> None:
 
 
 def sweep(hub: Hub, login: str, state: hooks.HookState, skip: str, deadline: float, now: float) -> None:
-    """Send what up to SWEEP other sessions of this machine left waiting for ``hub``, and the end of the turns their
-    transcripts show over (``_stale``), the newest first, until ``deadline`` (``time.monotonic``) or a failure. A
-    session whose file another hook holds is skipped."""
     found = []
     with contextlib.suppress(OSError):
         for path in directory().glob("*.json"):
@@ -593,17 +546,12 @@ def sweep(hub: Hub, login: str, state: hooks.HookState, skip: str, deadline: flo
 
 
 def _sweep_from_elsewhere(hub: Hub, login: str, skip: str, now: float) -> None:
-    """The sweep of a Stop whose own session has no run on the hub (outside any hub project), unless the hub was found
-    down lately."""
     state = hooks.HookState(hub_dir())
     if state.down_since(hub.url, now, COOLDOWN) is None:
         sweep(hub, login, state, skip, time.monotonic() + LIMITS["stop"][1], now)
 
 
 def hook_run(hook: str, payload: dict) -> list[str]:
-    """``sync`` with the credentials of this machine; nothing when sync is off, nobody is signed in, or the hub URL is
-    refused. Returns what ``sync`` does. Raises nothing but OutOfTime. Whatever the switch says, the secrets of a prompt
-    are held on this machine (``evo_agents.hub.prompt_secrets``): the digest and the transcript leave without them."""
     if hook == "user-prompt" and isinstance(payload.get("prompt"), str):
         with contextlib.suppress(Exception):
             prompt_secrets.remember(payload["prompt"])
@@ -621,7 +569,6 @@ def hook_run(hook: str, payload: dict) -> list[str]:
 
 
 def answers_context(notes: list[str]) -> str:
-    """What the agent is told at the person's next message about answers the member gave on the hub."""
     lines = "\n".join(f"- {note}" for note in notes)
     text = (
         "evo-hub: the member answered, on the hub, a question this session asked and stopped waiting for. "
@@ -631,10 +578,8 @@ def answers_context(notes: list[str]) -> str:
 
 
 def on_stop(payload: dict) -> None:
-    """The Stop hook's share: the last words of the turn and ``idle``."""
     hook_run("stop", payload)
 
 
 def on_session_end(payload: dict) -> None:
-    """The SessionEnd hook's share: ``ended``."""
     hook_run("session-end", payload)

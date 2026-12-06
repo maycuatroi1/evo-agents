@@ -32,8 +32,6 @@ def _path(plugin: str, project: str, *parts: str) -> str:
 
 
 def post_next(hub, project: str, opener: OpenPage = open_page, plugin: str = PLUGIN) -> dict:
-    """Claim one queued post, post it and report. ``{"job": None}`` when nothing waits, else what the hub answered to the
-    report. A script that breaks reports ``failed`` with the kind of error; a hub that cannot be told is an error."""
     claimed = hub.call("POST", _path(plugin, project, "browser", "claim"), {})
     job = claimed.get("job") if isinstance(claimed, dict) else None
     if not job:
@@ -62,7 +60,6 @@ def log_in(
     wait: Callable[[str], object] = input,
     plugin: str = PLUGIN,
 ) -> dict:
-    """Open the login page of the channel, wait for the member, seal the session and mark it ``ok``."""
     found = next((c for c in hub.call("GET", _path(plugin, project, "channels")) if c["id"] == channel_id), None)
     if found is None:
         raise HubError(f"no channel {channel_id} in project {project}: see `evo-agents hub {plugin} channels`")
@@ -87,7 +84,6 @@ def log_in(
 
 
 def post_command(args, plugin: str) -> tuple[dict, str]:
-    """``client`` browser_post: (the hub's answer to the report, the line that says it)."""
     hub, _ = signed_in()
     try:
         found = post_next(hub, args.project, plugin=plugin)
@@ -99,7 +95,6 @@ def post_command(args, plugin: str) -> tuple[dict, str]:
 
 
 def login_command(args, plugin: str) -> tuple[dict, str]:
-    """``client`` browser_login: (the channel with its session marked, the line that says it)."""
     hub, _ = signed_in()
     try:
         found = log_in(hub, args.project, args.channel_id, plugin=plugin)

@@ -21,8 +21,6 @@ BRANCH_OUTPUT = returns_object(*BRANCH_KEYS, schema="BranchOut")
 
 
 class KgBranches(KgResource):
-    """The draft branches of a project's graph: /v1/kg/{p}/branches, .../branches/{name} and what is under it."""
-
     collection = "branches"
 
     def list(self, status: str | None = None) -> dict:
@@ -32,13 +30,10 @@ class KgBranches(KgResource):
         return self.object("POST", body={"name": name})
 
     def ask(self, method: str, name: str, *parts: str, body: dict | None = None) -> dict:
-        """``method`` on the branch ``name``, or on ``parts`` under it."""
         return self.object(method, name, *parts, body=body)
 
 
 def read_ops(source: str) -> list:
-    """The operations in JSON file ``source`` (``-`` for stdin): a list of them, or an object with ``ops``. Raises
-    ValueError for anything else."""
     text = sys.stdin.read() if source == "-" else Path(source).read_text(encoding="utf-8")
     found = json.loads(text)
     if isinstance(found, dict):

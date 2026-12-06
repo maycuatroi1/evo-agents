@@ -34,7 +34,6 @@ log = logging.getLogger("evo_agents.hub.server.runs")  # the package's one logge
 
 
 async def _unplaced(conn, profile_id: int | None, selector, tolerations) -> tuple[list[str], list[str]]:
-    """The selector and tolerations of a run without the pool label and the taints of agent ``profile_id``'s pool."""
     home = await agent_placement.home_of(conn, profile_id)
     taints = set() if home is None else set(home.taints)
     kept = [label for label in normalized(selector) if not label.startswith(f"{POOL_KEY}=")]
@@ -42,10 +41,6 @@ async def _unplaced(conn, profile_id: int | None, selector, tolerations) -> tupl
 
 
 async def change_profile(engine, user: Principal, project: str, run_id: int, handle: str) -> Run:
-    """Move queued run ``run_id`` of ``project`` to the agent profile ``handle``, for a writer of the project: 404 for a
-    run of another project or one the caller cannot see, 403 below writer, 409 for a run that is not queued, and the
-    refusals of a dispatch that names the profile (404, 403, 422, 409). The same profile at the same version changes
-    nothing and is not audited."""
     async with engine.begin() as conn:
         access = await project_access(conn, user, project)
         r = tables.runs

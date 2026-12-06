@@ -44,8 +44,6 @@ def _status(step):
 
 
 def changes(before: dict | None, after: dict) -> list[tuple[str, str | None, str | None]]:
-    """(step, status before, status after) of each step of plan body ``after`` whose status differs from its status
-    in ``before`` (None for a plan this write creates), in the order of the steps of ``after``."""
     held = {step_key(step, index): _status(step) for index, step in enumerate(_steps(before))}
     found = []
     for index, step in enumerate(_steps(after)):
@@ -57,7 +55,6 @@ def changes(before: dict | None, after: dict) -> list[tuple[str, str | None, str
 
 
 def payload(plan_id: str, revision: int, step: str, old: str | None, new: str | None) -> dict:
-    """The payload of ``plan.step``: step ``step`` of plan ``plan_id`` went from ``old`` to ``new`` in ``revision``."""
     return {
         "v": hub_events.VERSION,
         "plan": plan_id,
@@ -73,9 +70,6 @@ def payload(plan_id: str, revision: int, step: str, old: str | None, new: str | 
 async def emit(
     conn: AsyncConnection, project_id: int, plan_id: str, revision: int, before: dict | None, after: dict
 ) -> int:
-    """Emit ``plan.step`` in project ``project_id`` for each step whose status revision ``revision`` of plan
-    ``plan_id`` changed, ``before`` the body it replaced (None for a plan it creates) and ``after`` its own, in the
-    caller's transaction; how many steps changed."""
     found = changes(before, after)
     for step, old, new in found:
         await plugin_events.emit(conn, KIND, project_id, payload(plan_id, revision, step, old, new))

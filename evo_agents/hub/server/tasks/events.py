@@ -15,7 +15,6 @@ from evo_agents.hub.server.tasks.service.steps import steps_done
 
 
 async def on_plan_step(params: dict, context: CoreContext) -> dict:
-    """The contribution ``steps``: ``params`` is plugin/1's ``event`` (the event's payload and its delivery)."""
     if params.get("kind", "plan.step") != "plan.step" or context.engine is None or context.project_id is None:
         return {}
     async with UnitOfWork(context.engine) as conn:

@@ -69,7 +69,6 @@ def _where(reach: Reach, collection: str):
 
 
 def view(row) -> dict:
-    """The record a stored row is, as the API gives it."""
     return {
         "collection": row.collection,
         "key": row.key,
@@ -96,7 +95,6 @@ def _body_size(body: dict) -> int:
 
 
 async def get(conn: AsyncConnection, reach: Reach, collection: str, key: str) -> dict:
-    """Record ``key`` of ``collection``; 404 when there is none or this call may not see it."""
     check_name(collection, key)
     columns, source = _record_columns()
     r = tables.plugin_records.c
@@ -124,8 +122,6 @@ def _visible_sql(reach: Reach):
 async def listing(
     conn: AsyncConnection, reach: Reach, collection: str, *, after: str | None = None, limit: int = 50
 ) -> tuple[list[dict], str | None]:
-    """The records of ``collection`` this call sees, by key, at most ``limit`` after key ``after``, and the key to pass
-    as ``after`` for the next page (None at the end)."""
     check_name(collection)
     limit = max(1, min(limit, MAX_PAGE))
     columns, source = _record_columns()
@@ -164,14 +160,6 @@ async def put(
     audience: str | None = None,
     revision: int | None = None,
 ) -> tuple[dict, bool]:
-    """Write record ``key`` of ``collection`` as this call: (the record, whether it is new).
-
-    ``revision`` is the revision the writer read: 0 asks for a new record, a number for the very revision (409 when the
-    record has moved on), and None writes over what is there. A new record takes ``level`` or the level of the
-    project's default label, and the audience ``audience`` names (the writer alone, or everyone the level reaches); an
-    existing one keeps what it has unless they are given. A level above this call's reach is 403. A key held by a record
-    this call may not see is a taken key (409) for a write that asks for a new record or none in particular, else
-    404, as for a key nobody holds."""
     check_name(collection, key)
     if audience is not None and audience not in AUDIENCES:
         raise RecordError(422, f"audience is {WRITER} or {EVERYONE}")
@@ -229,7 +217,6 @@ async def _replace(conn, reach: Reach, held, body: dict, level: str | None, audi
 async def remove(
     conn: AsyncConnection, reach: Reach, collection: str, key: str, *, revision: int | None = None
 ) -> None:
-    """Delete record ``key``; 404 when there is none or this call may not see it, 409 when ``revision`` is not its."""
     check_name(collection, key)
     held = await _held(conn, reach, collection, key)
     if held is None or not reach.sees(held):

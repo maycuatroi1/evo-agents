@@ -61,7 +61,6 @@ def _now() -> datetime:
 
 
 def cluster_of(project: dict, hub_url: str, workspace: Path | None) -> dict | None:
-    """The registry cluster of a hub project on this machine; None for a project registered without paths."""
     harness = project.get("harness")
     if not harness:
         return None
@@ -87,7 +86,6 @@ def _same_cluster(held, cluster: dict) -> bool:
 
 
 def merge(registry: dict, wanted: list[dict], now: str) -> list[tuple[dict, str]]:
-    """Put the ``wanted`` clusters into ``registry`` in place; each with its status: added, updated, unchanged."""
     clusters = registry.setdefault("clusters", [])
     outcomes = []
     for cluster in wanted:
@@ -107,7 +105,6 @@ def merge(registry: dict, wanted: list[dict], now: str) -> list[tuple[dict, str]
 
 
 def read_registry(path: Path) -> tuple[dict, bytes | None]:
-    """The registry at ``path`` and its bytes as read; an empty registry and None when there is no file."""
     try:
         raw = path.read_bytes()
     except FileNotFoundError:
@@ -134,7 +131,6 @@ def _backup_path(path: Path, moment: datetime) -> Path:
 
 
 def pull(hub: Hub, registry: Path | None = None, workspace: Path | None = None) -> PullResult:
-    """Write the clusters of the hub projects the caller sees into ``registry``."""
     path = (registry or default_registry()).expanduser()
     result = PullResult(path)
     projects = hub.call("GET", paths.PROJECTS)

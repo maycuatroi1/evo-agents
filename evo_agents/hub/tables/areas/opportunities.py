@@ -40,7 +40,6 @@ from evo_agents.hub.tables.columns import fkey, stamp
 
 
 def opportunity_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
-    """(opportunities, opportunity_revisions, opportunity_answers), added to ``metadata``."""
     opportunities = Table(
         "opportunities",
         metadata,
@@ -100,11 +99,6 @@ def opportunity_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
 
 
 def evidence_table(metadata: MetaData) -> Table:
-    """opportunity_evidence (0143, plan opportunity-intake), added to ``metadata``: one row per line of evidence of an
-    opportunity, numbered within it (the code E-<number>). A line names the kind and address of its source, where in
-    it, who spoke, an excerpt of at most 300 characters, the signal it shows and its label (public or internal), who
-    added it, who confirmed it and when, and the proposal of @builder that made it, if one did. An opportunity's lines
-    go with it."""
     name = "opportunity_evidence"
     table = Table(
         name,

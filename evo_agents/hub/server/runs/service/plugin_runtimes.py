@@ -39,7 +39,6 @@ NOTHING = "nothing was dispatched"
 
 
 def _declared_by(rows) -> dict[str, AcpRuntime]:
-    """The ACP runtimes the plugins of ``rows`` (of ``enabled_query``) declare, by name, each once."""
     found: dict[str, AcpRuntime] = {}
     for row in rows:
         try:
@@ -53,14 +52,12 @@ def _declared_by(rows) -> dict[str, AcpRuntime]:
 
 
 async def registered(conn: AsyncConnection, project_id: int) -> dict[str, AcpRuntime | None]:
-    """The runtimes project ``project_id`` registers: the core's (None), then its plugins' in plugin order."""
     found: dict[str, AcpRuntime | None] = dict.fromkeys(runs.RUNTIMES)
     found.update(_declared_by(await enabled_plugins(conn, project_id)))
     return found
 
 
 async def check(conn: AsyncConnection, project_id: int, project: str, runtime: str) -> None:
-    """422 when ``runtime`` is neither any nor a runtime project ``project`` registers."""
     if runtime == "any" or runtime in runs.RUNTIMES:
         return
     names = await registered(conn, project_id)
@@ -78,8 +75,6 @@ async def check(conn: AsyncConnection, project_id: int, project: str, runtime: s
 
 
 async def declared(conn: AsyncConnection, project_id: int, runtime: str) -> AcpRuntime | None:
-    """The declaration of the plugin's runtime ``runtime`` in project ``project_id`` now; None when it is not
-    registered there."""
     plugin = plugin_of(runtime)
     if plugin is None:
         return None
@@ -88,8 +83,6 @@ async def declared(conn: AsyncConnection, project_id: int, runtime: str) -> AcpR
 
 
 async def offered(conn: AsyncConnection, worker_id: int, plugins: Iterable[str]) -> list[AcpRuntime]:
-    """The runtimes of ``plugins`` (the worker's, as its owner set them) that a project worker ``worker_id`` serves
-    enabled, by name."""
     plugins = list(plugins or ())
     if not plugins:
         return []
@@ -105,8 +98,6 @@ async def offered(conn: AsyncConnection, worker_id: int, plugins: Iterable[str])
 
 
 def claimable(reported: Mapping | None, plugins: Iterable[str] | None, features: Iterable[str] | None) -> list[str]:
-    """The runtimes of plugins a worker claims runs of: those its heartbeat reported available, of a plugin of
-    ``plugins``, when its daemon says it runs them."""
     if runs.PLUGIN_RUNTIMES not in (features or ()):
         return []
     accepted = set(plugins or ())
@@ -126,8 +117,6 @@ def unfit(
     plugins: Iterable[str],
     runtimes: Mapping,
 ) -> list[str]:
-    """What keeps a worker (as its last heartbeat reported it, and its owner set it) from ever claiming a run of the
-    plugin's runtime ``runtime``; empty when nothing does."""
     plugin = plugin_of(runtime)
     if runs.PLUGIN_RUNTIMES not in features:
         return [

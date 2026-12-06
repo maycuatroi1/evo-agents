@@ -36,8 +36,6 @@ from evo_agents.hub.credentials.core import FORGE_KIND
 
 
 def credentials_for(url: str) -> Credentials:
-    """The login this machine saved for exactly the hub at ``url``: the one a command signs in with when it is that
-    hub's, else the one of ``login_dir``; NotSignedIn, naming the login command, when there is none."""
     url = check_url(url)
     current = None
     try:

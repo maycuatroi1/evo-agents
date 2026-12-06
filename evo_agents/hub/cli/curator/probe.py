@@ -77,8 +77,6 @@ REPORT_COLUMNS = ("PROBE", "CHANGE", "RULE", "MODEL", "ON FAILED", "OFF FAILED",
 
 
 class Probes(ProjectResource):
-    """The probes of a project: .../curator/probes and the routes below it, and GET .../curator/probe-report."""
-
     collection = "curator"
 
     def list(self, **query) -> dict:
@@ -94,7 +92,6 @@ class Probes(ProjectResource):
         return self.call("PATCH", "probes", probe, body=body)
 
     def act(self, probe: int, action: str, body: dict) -> dict:
-        """POST ``action`` (retire or requeue) of one probe."""
         return self.call("POST", "probes", probe, action, body=body)
 
     def report(self, weeks: int, week: str | None) -> dict:
@@ -102,8 +99,6 @@ class Probes(ProjectResource):
 
 
 def task_of(args: argparse.Namespace) -> str:
-    """The task of ``add`` or ``edit``: ``--task``, else the text of ``--task-file`` (``-``: stdin), at most
-    MAX_TASK_BYTES; HubError when it cannot be read or is too long."""
     if args.task is not None:
         return args.task
     source = args.task_file
@@ -117,7 +112,6 @@ def task_of(args: argparse.Namespace) -> str:
 
 
 def probe_body(args: argparse.Namespace) -> dict:
-    """The body of ``probe add``."""
     body = {"repo": args.repo, "task": task_of(args), "verify": args.verify}
     if args.commit:
         body["commit"] = args.commit
@@ -126,7 +120,6 @@ def probe_body(args: argparse.Namespace) -> dict:
 
 
 def probe_edits(args: argparse.Namespace) -> dict:
-    """The body of ``probe edit``: the options given; HubError when none is."""
     body = {key: getattr(args, key) for key in EDITED if getattr(args, key) is not None}
     if args.task is not None or args.task_file is not None:
         body["task"] = task_of(args)
@@ -136,12 +129,10 @@ def probe_edits(args: argparse.Namespace) -> dict:
 
 
 def rule_of(item: dict) -> str:
-    """The plugin and rule key of a plugin's probe (source plugin), else ``-``."""
     return f"{item.get('plugin') or 'removed'}:{item['ref']}" if item.get("ref") else "-"
 
 
 def probe_lines(probe: dict) -> list[str]:
-    """One probe for a person: what it probes, its repo and verify, then its task."""
     target = f"change #{probe['change_id']}" if probe["change_id"] else f"proposal #{probe['proposal_id']}"
     if probe.get("ref"):
         target = f"plugin {probe.get('plugin') or 'removed'} rule {probe['ref']}"
@@ -293,7 +284,6 @@ def report_row(item: dict) -> tuple:
 
 
 def week_view(week: dict) -> Views:
-    """One ISO week of the report: its totals and cost, then its probes."""
     totals = week["totals"]
     state = "" if week["complete"] else " (in progress)"
     head = (
@@ -310,7 +300,6 @@ def week_view(week: dict) -> Views:
 
 
 def report_tail(found: dict) -> list[str]:
-    """Under the weeks: the changes no probe measures, the fix proposals, the probes written in place of others."""
     lines = []
     if found["unprobed"]:
         lines += [
@@ -359,8 +348,6 @@ class ProbeReport(HubCommand):
 
 
 class ProbeGroup(Group):
-    """``curator probe``, whose commands its usage names COMMAND."""
-
     def attach(self, subparsers: argparse._SubParsersAction) -> None:
         parser = subparsers.add_parser(self.name, help=self.help, **self.options)
         below = parser.add_subparsers(dest=self.dest, required=True, metavar="COMMAND")

@@ -36,7 +36,6 @@ def _runs_query():
 
 
 async def asker_of(conn: AsyncConnection, run_id: int) -> int | None:
-    """The run that asked run ``run_id``: by ``spawned_by_run_id``, else by its brief; None for none."""
     r, b = tables.runs, tables.agent_ask_briefs
     query = select(func.coalesce(r.c.spawned_by_run_id, b.c.asked_by_run_id)).select_from(
         r.outerjoin(b, b.c.run_id == r.c.id)
@@ -45,12 +44,10 @@ async def asker_of(conn: AsyncConnection, run_id: int) -> int | None:
 
 
 async def run_row(conn: AsyncConnection, run_id: int):
-    """(run_id, project_id, project, agent, state, at, goal, needs_person) of run ``run_id``; None for no run."""
     return (await conn.execute(_runs_query().where(tables.runs.c.id == run_id))).one_or_none()
 
 
 async def asked_runs(conn: AsyncConnection, run_id: int) -> list:
-    """The runs run ``run_id`` asked (``spawned_by_run_id``, or the asker of their brief), the oldest first."""
     r, b = tables.runs, tables.agent_ask_briefs.alias("asker")  # the query joins the brief table itself
     by_brief = exists().where(b.c.run_id == r.c.id, b.c.asked_by_run_id == run_id)
     query = _runs_query().where(or_(r.c.spawned_by_run_id == run_id, by_brief), r.c.id != run_id)
@@ -58,7 +55,6 @@ async def asked_runs(conn: AsyncConnection, run_id: int) -> list:
 
 
 async def trace_of(conn: AsyncConnection, run_id: int):
-    """(id, system_slug, project, chat_id, work_chat_id) of the trace run ``run_id`` is a span of; None for none."""
     s, t, pr = tables.system_spans, tables.system_traces, tables.projects
     query = (
         select(t.c.id, t.c.system_slug, pr.c.name.label("project"), t.c.chat_id, t.c.work_chat_id)
@@ -71,7 +67,6 @@ async def trace_of(conn: AsyncConnection, run_id: int):
 
 
 async def open_threads(conn: AsyncConnection, run_id: int) -> list:
-    """(id, rule, subject, chat_id, root_message_id) of the open threads of the Orchestrator about run ``run_id``."""
     o = tables.orchestrator_threads
     query = (
         select(o.c.id, o.c.rule, o.c.subject, o.c.chat_id, o.c.root_message_id)

@@ -85,7 +85,6 @@ OBJECT_NAME = re.compile(r"^([0-9a-f]{40}|[0-9a-f]{64})$")  # a commit, as git n
 
 
 def path_problem(path: object) -> str | None:
-    """Why ``path`` cannot be a packaging path, or None."""
     if not isinstance(path, str) or not path.strip():
         return "a packaging path is a non-empty text"
     if len(path) > MAX_PATH_CHARS or CONTROL.search(path):
@@ -96,7 +95,6 @@ def path_problem(path: object) -> str | None:
 
 
 def paths_problem(paths: list[str]) -> str | None:
-    """Why ``paths`` cannot be a schedule's packaging paths, or None."""
     if not paths:
         return "a release schedule names at least one packaging path"
     if len(paths) > MAX_PATHS:
@@ -111,56 +109,44 @@ def paths_problem(paths: list[str]) -> str | None:
 
 
 def ref_problem(ref: str) -> str | None:
-    """Why ``ref`` cannot be a target ref (``nightly``, ``main``, ``refs/heads/main``), or None."""
     if not REF.match(ref) or ".." in ref or "//" in ref or ref.startswith("/") or ref.endswith(("/", ".lock", ".")):
         return f"{ref!r} is not a git ref name: letters, digits, . _ / -, no .., no // and no / at either end"
     return None
 
 
 def check_problem(command: str) -> str | None:
-    """Why ``command`` cannot be the release check of a schedule, or None; the empty text drops the check."""
     if len(command) > MAX_CHECK_CHARS or CONTROL.search(command):
         return f"the release check is one line of at most {MAX_CHECK_CHARS} characters, with no control character"
     return None
 
 
 def target_refs(ref: str) -> tuple[str, ...]:
-    """The full refs ``ref`` may name, the first that exists winning: itself when it is one, else the tag, then the
-    branch."""
     return (ref,) if ref.startswith("refs/") else (f"refs/tags/{ref}", f"refs/heads/{ref}")
 
 
 def tag_prefix(pattern: str) -> str:
-    """The literal part of a tag pattern: ``v`` of ``v*``."""
     return pattern[:-1]
 
 
 def tag_version(name: str, pattern: str) -> tuple[int, int, int] | None:
-    """The version of tag ``name`` under ``pattern``: (0, 24, 1) of ``v0.24.1`` under ``v*``; None for a tag the pattern
-    does not match or whose rest is not X.Y.Z (a pre-release, a word)."""
     prefix = tag_prefix(pattern)
     found = VERSION.fullmatch(name[len(prefix) :]) if name.startswith(prefix) else None
     return None if found is None else (int(found.group(1)), int(found.group(2)), int(found.group(3)))
 
 
 def latest_tag(tags: dict[str, str], pattern: str) -> tuple[str, str] | None:
-    """(name, commit) of the tag of highest version among ``tags`` ({name: commit}) that ``pattern`` matches."""
     versioned = [(tag_version(name, pattern), name) for name in tags]
     found = max(((version, name) for version, name in versioned if version is not None), default=None)
     return None if found is None else (found[1], tags[found[1]])
 
 
 def under(path: str, entry: str) -> bool:
-    """Whether file ``path`` of a repo is under packaging path ``entry``: inside it when it ends in ``/``, else that
-    file itself or inside a directory of that name."""
     if entry.endswith("/"):
         return path.startswith(entry)
     return path == entry or path.startswith(entry + "/")
 
 
 def changed_paths(base: dict[str, str], head: dict[str, str], entries: list[str]) -> list[str]:
-    """The packaging paths of ``entries`` whose files differ between the trees ``base`` and ``head`` ({path: blob}):
-    a file added, removed, or with other content."""
     changed = []
     for entry in entries:
         before = {path: blob for path, blob in base.items() if under(path, entry)}
@@ -171,8 +157,6 @@ def changed_paths(base: dict[str, str], head: dict[str, str], entries: list[str]
 
 
 def due_day(local_now: datetime, at: str, catch_up: int = CATCH_UP_MINUTES) -> date | None:
-    """The local day whose check is due at ``local_now`` (a naive local time) for a schedule at ``at``: the day whose
-    ``at`` came in the last ``catch_up`` minutes, that moment included; None when none did."""
     hours, minutes = (int(part) for part in at.split(":"))
     for day in (local_now.date(), local_now.date() - timedelta(days=1)):  # the day before, for a time near midnight
         moment = datetime.combine(day, time(hours, minutes))
@@ -186,25 +170,20 @@ def short(commit: str | None) -> str:
 
 
 def cut_title(repo: str, base_tag: str | None, target_ref: str, target_commit: str) -> str:
-    """The title of a cycle's cut run: what it releases, from where."""
     since = f" since {base_tag}" if base_tag else ""
     title = f"Release {repo}: cut {target_ref} at {short(target_commit)}{since}"
     return title[:MAX_TITLE_CHARS]
 
 
 def fix_title(repo: str, red_tag: str) -> str:
-    """The title of a fix run: the red tag it fixes forward."""
     return f"Release {repo}: fix {red_tag} forward with the next patch"[:MAX_TITLE_CHARS]
 
 
 def branch_fix_title(repo: str, branch: str) -> str:
-    """The title of a fix run of a release branch whose CI before the tag failed: the branch it commits on."""
     return f"Release {repo}: fix the CI of {branch} before its tag"[:MAX_TITLE_CHARS]
 
 
 def run_values(*, project_id: int, owner_id: int, repo: str, title: str, budget: dict) -> dict:
-    """The columns of a run of a cycle (kind release): dispatched as the cycle's owner by the release schedule, pinned
-    to no worker, headless, with ``budget`` (``run_budget``) and tried once."""
     return {
         "kind": RELEASE_KIND,
         "project_id": project_id,
@@ -225,10 +204,8 @@ def run_values(*, project_id: int, owner_id: int, repo: str, title: str, budget:
 
 
 def run_budget() -> dict:
-    """The caps of a release run: RUN_MINUTES of agent time, and no cost cap."""
     return {"max_usd": None, "max_seconds": RUN_MINUTES * 60}
 
 
 def clip_reason(text: str) -> str:
-    """``text`` as a check's or a cycle's reason: one line, at most MAX_REASON_CHARS."""
     return " ".join(CONTROL.sub(" ", text).split())[:MAX_REASON_CHARS] or "no reason given"

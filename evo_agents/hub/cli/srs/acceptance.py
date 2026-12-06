@@ -19,7 +19,6 @@ VERSION = Arg("--version", type=int, metavar="N", help="the version whose criter
 
 
 def evidence(given: str) -> dict:
-    """One ``--evidence``: ``KIND=REF`` with KIND one of url, file, output; a bare http(s) URL is a url."""
     kind, sep, ref = given.partition("=")
     if sep and kind in EVIDENCE_KINDS and ref:
         return {"kind": kind, "ref": ref}

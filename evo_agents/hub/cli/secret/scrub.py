@@ -41,7 +41,6 @@ NO_VALUE = "no value given: pipe it on stdin or type it at the prompt"
 
 
 def scrub_text(scrub: dict) -> str:
-    """What the scrub did, its sessions each with the command that deletes it; never the value."""
     counts = ", ".join(f"{kind} {rows}" for kind, rows in scrub["counts"].items())
     graph = f"graph build {scrub['kg_build']} queued" if scrub["kg_build"] else "no graph build queued"
     lines = [
@@ -71,7 +70,6 @@ def wait_scan(
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
 ) -> dict:
-    """``scrub`` read again until its scan ends or ``seconds`` passed."""
     end = clock() + seconds
     while scrub["state"] == "scanning" and clock() < end:
         sleep(POLL_SECONDS)

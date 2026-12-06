@@ -95,7 +95,6 @@ _RECORD_ATTRS = set(vars(logging.LogRecord("", 0, "", 0, "", None, None))) | {"m
 
 
 def _forms(value: str) -> set[str]:
-    """``value`` as a log line may hold it: as it is, URL-encoded, and URL-decoded."""
     forms = {value, quote(value, safe="")}
     decoded = unquote(value)
     if decoded != value and len(decoded) >= MIN_SECRET_LENGTH:
@@ -104,8 +103,6 @@ def _forms(value: str) -> set[str]:
 
 
 def registered_forms(value: str) -> set[str]:
-    """What ``register_secret`` masks for ``value``: its forms and, when it spans lines (a key, a certificate), each
-    line of at least ``MIN_LINE_LENGTH`` characters on its own, as an agent that prints part of it shows them."""
     forms = _forms(value)
     for line in value_lines(value):
         forms |= _forms(line)
@@ -113,15 +110,11 @@ def registered_forms(value: str) -> set[str]:
 
 
 def value_lines(value: str) -> list[str]:
-    """The lines of ``value`` to mask on their own: those of at least ``MIN_LINE_LENGTH`` characters once stripped,
-    other than the whole value and a ``-----BEGIN ...-----`` or ``-----END ...-----`` line of a PEM block."""
     lines = (line.strip() for line in value.splitlines())
     return [line for line in lines if len(line) >= MIN_LINE_LENGTH and line != value and not line.startswith("-----")]
 
 
 def register_secret(value: str | None) -> None:
-    """Never log ``value``: every formatted line has it replaced by ``***``, until ``unregister_secret`` undid each
-    time it was registered. A value of several lines is masked line by line too (``registered_forms``)."""
     if not value or len(value) < MIN_SECRET_LENGTH:
         return
     with _secrets_lock:
@@ -130,8 +123,6 @@ def register_secret(value: str | None) -> None:
 
 
 def unregister_secret(value: str | None) -> None:
-    """Undo one ``register_secret`` of ``value``: it stays masked while another registration of it, or of a value one
-    of its forms equals, remains; so do its lines. For values held a while, such as the leases of the daemon's runs."""
     if not value or len(value) < MIN_SECRET_LENGTH:
         return
     with _secrets_lock:
@@ -154,7 +145,6 @@ def scrub(text: str) -> str:
 
 
 def scrub_data(value):
-    """``value`` with secrets removed from every string in it; other objects become scrubbed strings."""
     if isinstance(value, str):
         return scrub(value)
     if isinstance(value, bool | int | float) or value is None:
@@ -167,7 +157,6 @@ def scrub_data(value):
 
 
 def dsn_password(dsn: str) -> str | None:
-    """The password written in a postgresql:// URI or a key=value DSN, or None."""
     if "://" in dsn:
         parts = urlsplit(dsn)
         userinfo = parts.netloc.rpartition("@")[0]
@@ -187,8 +176,6 @@ def dsn_password(dsn: str) -> str | None:
 
 
 def redact_dsn(dsn: str) -> str:
-    """The DSN with its password replaced by ``***``, for logs. Works on both libpq forms without parsing
-    through libpq, whose error messages quote the DSN they could not parse."""
     if "://" in dsn:
         parts = urlsplit(dsn)
         userinfo, at, hostinfo = parts.netloc.rpartition("@")
@@ -203,8 +190,6 @@ def redact_dsn(dsn: str) -> str:
 
 
 class JsonFormatter(logging.Formatter):
-    """``{"ts", "level", "logger", "msg", ...extra, "exc"}`` on one line, secrets removed."""
-
     def format(self, record: logging.LogRecord) -> str:
         entry = {
             "ts": datetime.fromtimestamp(record.created, UTC).isoformat(timespec="milliseconds"),
@@ -223,12 +208,10 @@ class JsonFormatter(logging.Formatter):
 
 
 class _HubHandler(logging.StreamHandler):
-    """Marks the handler this module installed, so configuring twice replaces it instead of adding one."""
+    pass
 
 
 def configure_logging(level: str | int = "INFO", stream=None, files=None) -> None:
-    """Send every log record of the process, warnings included, to ``stream`` (stderr) as JSON lines, and to the
-    process's log files too when ``files`` (``evo_agents.hub.log_files.Settings``) says where."""
     from evo_agents.hub.log_files import FileHandler
 
     root = logging.getLogger()

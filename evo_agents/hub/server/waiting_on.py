@@ -178,7 +178,6 @@ def _pairs(contains: dict) -> list[EventPair]:
 
 
 def _contains(wake_on: dict) -> dict:
-    """What a wait's event contains; for a wait for a network, the network."""
     if wake_on["kind"] == runs.NETWORK_WAIT:
         return {"network": wake_on.get("network")}
     return wake_on.get("contains") or {}
@@ -223,7 +222,6 @@ async def _merge_checks(conn: AsyncConnection, ids: list[int]) -> dict[int, Merg
 
 
 async def _agent_answers(conn: AsyncConnection, waits: dict[int, tuple]) -> dict[int, AgentAnswerWait]:
-    """The run asked of each wait of ``waits`` (id: (run_id, awaits_run_id, asked_at)) that names one."""
     r, p, m = tables.runs, tables.agent_profiles, tables.chat_messages
     asked = {awaits for _, awaits, _ in waits.values() if awaits is not None}
     if not asked:
@@ -272,7 +270,6 @@ async def _agent_answers(conn: AsyncConnection, waits: dict[int, tuple]) -> dict
 
 
 async def _workflow_runs(conn: AsyncConnection, waits: dict[int, tuple[int, dict]]) -> dict[int, WorkflowRunWait]:
-    """The latest read of the run each wait of ``waits`` (id: (project_id, contains)) names."""
     w = tables.workflow_run_reads
     named = {
         decision_id: (project_id, contains.get("repo"), contains.get("run_id"))
@@ -303,8 +300,6 @@ async def _workflow_runs(conn: AsyncConnection, waits: dict[int, tuple[int, dict
 async def _plan_steps(
     conn: AsyncConnection, waits: dict[int, tuple[int, dict]], plans: Collection[str] | None
 ) -> dict[int, PlanStepWait]:
-    """The step each wait of ``waits`` (id: (project_id, contains)) names, with its title, status and run when the
-    caller reads its plan (``plans``; None: the caller reads none of it)."""
     pl, r = tables.plans, tables.runs
     found = {}
     for decision_id, (project_id, contains) in waits.items():
@@ -340,8 +335,6 @@ async def _plan_steps(
 
 
 async def fill(conn: AsyncConnection, decisions: list, plans: Collection[str] | None = None) -> None:
-    """Set ``waiting_on`` of each wait of ``decisions`` (``decision_models.Decision``); ``plans`` are the plans the
-    caller reads, None when the view goes to no reader of plans (a worker, an answer's response)."""
     waits = [decision for decision in decisions if decision.category == runs.WAIT_DECISION_CATEGORY]
     if not waits:
         return

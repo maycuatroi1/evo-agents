@@ -114,8 +114,6 @@ class Problem:
 
 @dataclass
 class Planned:
-    """A task of the file as it will be kept."""
-
     key: str
     task: TaskInput
     targets: list[Target]

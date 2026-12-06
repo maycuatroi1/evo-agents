@@ -14,8 +14,6 @@ from evo_agents.hub.server.changes.models.views import CuratorPolicy, key_digest
 from evo_agents.hub.server.changes.repository import views as store
 from evo_agents.hub.server.changes.repository.views import change_of_plan, charter_of
 
-# The Curator's plans
-
 
 async def plan_write_refusal(
     conn: AsyncConnection,
@@ -26,11 +24,6 @@ async def plan_write_refusal(
     *,
     made_by_curator: bool = False,
 ) -> str | None:
-    """Why a write of plan ``plan_id`` is refused: a new plan whose id is one of the Curator's, unless the hub makes it
-    from a proposal (``made_by_curator``); and for a Curator's plan, another repo or branch, a step in another repo,
-    or a change of anything but the progress of its steps and its status (``judge.progress_free``), or than the mend of
-    a verify that is no shell command line (``judge.mended_verify``). None for any other plan, and for a write that
-    keeps them."""
     if old_body is None and not made_by_curator and judge.is_curator_plan_id(plan_id):
         return (
             f"plan ids that start with {judge.CURATOR_PLAN_PREFIX} belong to the Curator: the hub makes such a plan "
@@ -66,7 +59,6 @@ async def plan_write_refusal(
 
 
 async def refuse_manual_dispatch(conn: AsyncConnection, project_id: int, plan_id: str) -> None:
-    """409 when plan ``plan_id`` is the Curator's: the night shift alone runs it, at any hour."""
     if await change_of_plan(conn, project_id, plan_id) is not None:
         raise HTTPException(
             409,
@@ -75,14 +67,9 @@ async def refuse_manual_dispatch(conn: AsyncConnection, project_id: int, plan_id
         )
 
 
-# What a run of the Curator gets
-
-
 async def curator_policy(
     conn: AsyncConnection, project_id: int, kind: str, plan_id: str | None
 ) -> CuratorPolicy | None:
-    """The policy of a run of ``kind`` on ``plan_id`` when it is a run of the Curator (a review run, a judge run, a
-    replay run, a history run, a probe run, an evolve run, or any run of a Curator's plan); None for any other run."""
     roles = {
         "review": "reviewer",
         "judge": "judge",
@@ -115,13 +102,6 @@ async def curator_policy(
 async def _left_protected(
     conn: AsyncConnection, project_id: int, proposal_id: int | None, protected: tuple[str, ...]
 ) -> tuple:
-    """The protected globs a Builder's watchdog still stops it on: the charter's, less each file its change's proposal
-    lists that a glob naming one file alone (no wildcard) protects, once the owner accepted that proposal at tier 3, as
-    the owner then saw the path and why it made the proposal tier 3. Such a glob scoped to that file's repo is left
-    out; one with no repo becomes the same glob scoped to each other repo of the project. A glob with a wildcard stays
-    whole, as it also covers files the owner never accepted; so does every glob of a proposal not accepted, or accepted
-    below tier 3 (a path protected after it was accepted). The Judge and the merge gate still show each protected path
-    the diff touches."""
     if proposal_id is None or not protected:
         return protected
     row = await store.accepted_paths(conn, proposal_id)
@@ -153,11 +133,6 @@ async def _left_protected(
 
 
 async def run_curator(conn: AsyncConnection, project_id: int, view) -> dict | None:
-    """What the claim of run ``view`` (a ``runs.Run``) tells its worker of the Curator: its role, the charter's
-    protected paths its watchdog compares the worktree with, and for a Builder, a Judge or a replay the change, its
-    branch and forge, for a Judge, a replay and a probe the change's head, for a replay its task and its own key
-    (``replays.replay_claim``), for a probe run its probe and its own key (``probe_runs.probe_claim``), and for an
-    evolve run its evolution and its own key (``evolve_runs.evolve_claim``). None for any other run."""
     from evo_agents.hub.server.changes.service import repos as change_repos  # it reads the changes of this module
     from evo_agents.hub.server.probes.service.runs import probe_claim  # it reads the changes of this module
     from evo_agents.hub.server.replays.service import replay_claim  # it reads the changes of this module
@@ -194,16 +169,12 @@ async def run_curator(conn: AsyncConnection, project_id: int, view) -> dict | No
 
 
 async def issue_judge_key(conn: AsyncConnection, change_id: int) -> str:
-    """A new key of the judge run of change ``change_id``, which the run's claim hands its daemon: the hub keeps its
-    SHA-256 alone, and a key issued before it no longer counts."""
     key = secrets.token_urlsafe(32)
     await store.store_judge_key(conn, change_id, key_digest(key))
     return key
 
 
 async def judge_prompt(conn: AsyncConnection, view) -> str:
-    """The prompt of judge run ``view``: ``judge.build_judge_prompt`` over its change, its proposal and the plan at
-    the revision the run was queued at."""
     project_id = await store.run_project_id(conn, view.id)
     from evo_agents.hub.server.changes.service import repos as change_repos  # it reads the changes of this module
 

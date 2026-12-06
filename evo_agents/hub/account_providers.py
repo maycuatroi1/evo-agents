@@ -35,7 +35,6 @@ MODEL_ENV_VARS = tuple(sorted(name for name, provider in _NAMES.items() if provi
 
 
 def provider_of(env_var: str) -> Provider:
-    """The provider of the variable ``env_var``: claude, anthropic, openai, gitlab, github, notion, lark, ssh or other."""
     if env_var in _NAMES:
         return _NAMES[env_var]
     for prefix, provider in _PREFIXES:
@@ -48,5 +47,4 @@ def provider_of(env_var: str) -> Provider:
 
 
 def category_of(provider: str) -> Category:
-    """model for the runtime's own sign-in (claude, anthropic, openai), service for the rest."""
     return "model" if provider in MODEL_PROVIDERS else "service"

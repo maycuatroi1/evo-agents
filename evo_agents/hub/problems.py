@@ -67,24 +67,19 @@ EVIDENCE_FIELDS = ("source_kind", "source_uri", "locator", "speaker", "excerpt",
 
 
 def code(number: int) -> str:
-    """The code of problem ``number``: P-<number>."""
     return f"P-{number}"
 
 
 def number_of(ref: str) -> int | None:
-    """The number ``ref`` names when it is a code (P-<number>); None otherwise."""
     found = CODE.fullmatch(ref)
     return int(found[1]) if found else None
 
 
 def changed(before: Mapping, after: Mapping) -> list[str]:
-    """The fields of FIELDS whose value differs between two revisions (each a mapping of FIELDS), in that order."""
     return [name for name in FIELDS if before.get(name) != after.get(name)]
 
 
 def metric_text(metric: Mapping | None) -> str:
-    """How a metric reads: ``run.failed_rate p50 over 30 days``, with ``for tenant lumen`` when it names one;
-    ``no metric`` without one."""
     if not metric:
         return "no metric"
     days = metric.get("window_days") or DEFAULT_WINDOW_DAYS
@@ -93,16 +88,12 @@ def metric_text(metric: Mapping | None) -> str:
 
 
 def status_text(problem: Mapping) -> str:
-    """A problem's status, with the reason of a closed one: ``solved (the night shift runs it)``."""
     return problem["status"] + (f" ({problem['close_reason']})" if problem.get("close_reason") else "")
 
 
 def evidence_code(number: int) -> str:
-    """The code of line ``number`` of a problem's evidence: E-<number>."""
     return f"E-{number}"
 
 
 def sources_of(lines) -> int:
-    """How many independent sources ``lines`` (each a mapping with source_kind and source_uri) come from: two lines of
-    one source, such as two messages of one chat, count once."""
     return len({(line["source_kind"], line["source_uri"]) for line in lines})

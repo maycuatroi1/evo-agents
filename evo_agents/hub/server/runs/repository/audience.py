@@ -28,8 +28,6 @@ CHAT_RUN = "chat"  # the kind of a chat run (``runs.kind``)
 
 
 def _noted():
-    """The UPDATE that merges :principals into the seen audience of run :noted_run, sorted and without repeats, when
-    they are not all there; its parameters name no column of runs (docs/hub.md, Data access)."""
     r = tables.runs
     given = bindparam("principals", type_=ARRAY(Text))
     principal = func.unnest(func.array_cat(r.c.seen_audience, given)).column_valued("principal")
@@ -42,7 +40,6 @@ def _noted():
 
 
 def _chain():
-    """Run :run_id and the runs it goes on from, through ``resume_of_run_id``: each one's kind, chat and notes."""
     r, earlier = tables.runs, tables.runs.alias("earlier")
     start = select(r.c.id, r.c.resume_of_run_id, r.c.kind, r.c.chat_id, r.c.seen_audience)
     chain = start.where(r.c.id == bindparam("run_id", type_=BigInteger)).cte("chain", recursive=True)
@@ -58,14 +55,12 @@ _SEEN = _chain()
 
 
 async def note(conn: AsyncConnection, run_id: int, principals: Iterable[str]) -> None:
-    """Add ``principals`` to what the agent of run ``run_id`` was shown, in ``conn``'s transaction."""
     given = sorted(set(principals))
     if given:
         await conn.execute(_NOTE, {"noted_run": run_id, "principals": given})
 
 
 async def seen(conn: AsyncConnection, run_id: int) -> frozenset[str]:
-    """The principals of what the agent of run ``run_id`` was shown (see the module)."""
     found: set[str] = set()
     for kind, chat_id, principals in await conn.execute(_SEEN, {"run_id": run_id}):
         found.update(principals)
@@ -75,9 +70,6 @@ async def seen(conn: AsyncConnection, run_id: int) -> frozenset[str]:
 
 
 def revealed(result: dict) -> frozenset[str]:
-    """The audience a kg_* tool result says it reveals: the label of its structuredContent, else of its text's
-    READ_META (``kg serve``); none for an error or a result that names no label. An audience that cannot be read
-    is the highest (``audience_of``), which no reader holds."""
     data = result.get("structuredContent")
     label = data.get("label") if isinstance(data, dict) else None
     if label is None:

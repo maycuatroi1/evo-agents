@@ -40,15 +40,12 @@ log = logging.getLogger(__name__)
 
 
 class Refused(Exception):
-    """The join is refused with 403 ``message``, counted against the address."""
-
     def __init__(self, message: str):
         super().__init__(message)
         self.message = message
 
 
 def pairing_code(text: str) -> str:
-    """The code ``text`` names (``normal_code``); 422 when it is none."""
     code = normal_code(text)
     if code is None:
         raise Unprocessable(f"a pairing code is {CODE_LENGTH} characters of Crockford base32, written XXXX-XXXX")
@@ -56,8 +53,6 @@ def pairing_code(text: str) -> str:
 
 
 async def join_pairing(engine: AsyncEngine, secret: str, code: str, body: JoinRequest) -> WorkerCredential:
-    """The worker the pairing of ``code`` describes, made in a transaction of its own; Refused for a code that is
-    unknown, wrong, expired, used or locked, after a wrong try against a live pairing is counted and committed."""
     async with engine.begin() as conn:
         row = await pairings.find(conn, code[:SELECTOR_LENGTH])
         live = row is not None and row.attempts < MAX_WRONG_TRIES and row.live
@@ -73,7 +68,6 @@ async def join_pairing(engine: AsyncEngine, secret: str, code: str, body: JoinRe
 
 
 async def check_writes(conn: AsyncConnection, owner_id: int, project_ids, whose: str, remedy: str) -> None:
-    """409 unless ``owner_id`` holds the writer role on every project of ``project_ids`` still."""
     if await project_store.writer_count(conn, owner_id, project_ids) != len(set(project_ids)):
         raise Conflict(
             f"the member who made this {whose} no longer holds the writer role on every project it names: "
@@ -103,8 +97,6 @@ async def join(conn: AsyncConnection, pairing, host: JoinRequest) -> WorkerCrede
 
 
 async def join_pool(engine: AsyncEngine, token: str, body: JoinRequest) -> WorkerCredential:
-    """A new node of the pool whose join token is ``token``; Refused for a token that is unknown, expired, revoked or
-    used up."""
     async with engine.begin() as conn:
         joining = await pool_tokens.take_token(conn, token)
         if joining is None:

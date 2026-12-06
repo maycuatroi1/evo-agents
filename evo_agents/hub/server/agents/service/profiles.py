@@ -67,8 +67,6 @@ from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 
-# Reading
-
 
 def agent_view(profile: Profile) -> Agent:
     return Agent(
@@ -108,7 +106,6 @@ def _admin(access: ProjectAccess, doing: str) -> None:
 
 
 async def _profile(conn: AsyncConnection, access: ProjectAccess, handle: str, *, lock: bool = False) -> Profile:
-    """The profile ``handle`` of the project; 404 when the project has none."""
     found = await repository.profile_row(conn, access.project_id, handle, lock=lock)
     if found is None:
         raise NotFound(
@@ -124,7 +121,6 @@ async def _readable(conn: AsyncConnection, user: Principal, project: str, handle
 
 
 async def list_agents(engine: AsyncEngine, user: Principal, project: str, deleted: bool) -> list[Agent]:
-    """The agent profiles of the project, the default first, then by handle."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         _reader(access)
@@ -132,19 +128,14 @@ async def list_agents(engine: AsyncEngine, user: Principal, project: str, delete
 
 
 async def show(engine: AsyncEngine, user: Principal, project: str, handle: str) -> Agent:
-    """One agent profile of the project, deleted or not."""
     async with UnitOfWork(engine) as conn:
         return agent_view(await _readable(conn, user, project, handle))
 
 
 async def versions(engine: AsyncEngine, user: Principal, project: str, handle: str) -> list[AgentVersion]:
-    """Every version of the profile, the latest first: the rules a run of that version had."""
     async with UnitOfWork(engine) as conn:
         found = await _readable(conn, user, project, handle)
         return [AgentVersion(**row._mapping) for row in await repository.versions(conn, found.id)]
-
-
-# Changing
 
 
 def _target(profile: Profile, version: int | None = None) -> str:
@@ -159,9 +150,6 @@ def _deleted(profile: Profile, handle: str) -> None:
 async def create_profile(
     conn: AsyncConnection, user, access: ProjectAccess, body: AgentCreate, hub_version: str
 ) -> Profile:
-    """Create agent profile ``body`` of the project of ``access`` at version 1 as ``user``, with its pool and its audit
-    row, in the caller's transaction; the caller checked that ``user`` may (the admin role on the project). 409 when
-    the handle is taken or names a project."""
     values = {
         "handle": body.handle,
         "name": body.name,
@@ -191,7 +179,6 @@ async def create_profile(
 
 
 async def create(engine: AsyncEngine, user: Principal, project: str, body: AgentCreate, hub_version: str) -> Agent:
-    """Create an agent profile of the project, at version 1."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         _admin(access, "creating")
@@ -199,8 +186,6 @@ async def create(engine: AsyncEngine, user: Principal, project: str, body: Agent
 
 
 def profile_changes(profile: Profile, body: AgentEdit, packs: list[dict] | None) -> dict:
-    """The columns ``body`` changes, each to its new value, its ``packs`` as ``agent_packs.pinned`` checked them; 422
-    for what a default profile keeps."""
     wanted = body.model_dump(exclude_unset=True, exclude={"if_version", "permissions", "packs"})
     if body.permissions is not None:
         wanted["permissions"] = body.permissions.stored()
@@ -223,7 +208,6 @@ def profile_changes(profile: Profile, body: AgentEdit, packs: list[dict] | None)
 
 
 async def new_version(conn: AsyncConnection, profile: Profile, changes: dict, user_id: int) -> int:
-    """Write ``changes`` to ``profile`` as its next version, with its version row; the new version."""
     version = profile.version + 1
     await repository.write_profile(conn, profile.id, changes, version)
     await write_version(conn, profile.id, version, {**profile.snapshot(), **changes}, user_id)
@@ -233,7 +217,6 @@ async def new_version(conn: AsyncConnection, profile: Profile, changes: dict, us
 async def edit(
     engine: AsyncEngine, user: Principal, project: str, handle: str, body: AgentEdit, hub_version: str
 ) -> tuple[Agent, dict]:
-    """Change an agent profile: the fields given, as its next version; the profile, and the columns that changed."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         _admin(access, "editing")
@@ -258,7 +241,6 @@ async def edit(
 async def set_account_pool(
     engine: AsyncEngine, user: Principal, project: str, handle: str, body: AccountPoolChoice
 ) -> Agent:
-    """Attach an account pool of the project to the agent, or detach it (an admin of the project or of the hub)."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         if not user.admin:
@@ -272,8 +254,6 @@ async def set_account_pool(
 
 
 async def delete(engine: AsyncEngine, user: Principal, project: str, handle: str) -> tuple[Agent, int]:
-    """Soft-delete an agent profile, its accounts and browser identities with it; the profile, and how many accounts
-    were deleted."""
     async with UnitOfWork(engine) as conn:
         retired = 0
         access = await project_access(conn, user, project)
@@ -290,11 +270,7 @@ async def delete(engine: AsyncEngine, user: Principal, project: str, handle: str
         return agent_view(profile), retired
 
 
-# The avatar
-
-
 def media_type(data: bytes) -> str | None:
-    """The media type of an avatar's bytes by their first ones, PNG, JPEG or WebP; None for anything else."""
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
         return "image/png"
     if data.startswith(b"\xff\xd8\xff"):
@@ -305,7 +281,6 @@ def media_type(data: bytes) -> str | None:
 
 
 def image(body: AvatarUpload) -> tuple[bytes, str]:
-    """The bytes of the avatar ``body`` and their SHA-256; 413 when too big, 422 when no image the hub takes."""
     data = base64.b64decode(body.data, validate=True)
     if len(data) > AVATAR_MAX_BYTES:
         raise HTTPException(413, f"the image is {len(data)} bytes, over the {AVATAR_MAX_BYTES} an avatar may have")
@@ -315,13 +290,11 @@ def image(body: AvatarUpload) -> tuple[bytes, str]:
 
 
 async def may_change_avatar(engine: AsyncEngine, user: Principal, project: str) -> None:
-    """403 unless ``user`` may change the avatars of the project's agents (the admin role on it)."""
     async with UnitOfWork(engine) as conn:
         _admin(await project_access(conn, user, project), "changing the avatar of")
 
 
 async def _hold_avatar(conn: AsyncConnection, store, access: ProjectAccess, user_id: int, sha256: str, data: bytes):
-    """Record that the project holds blob ``sha256``, put back first if a deletion was pending for it."""
     await blob_gc.lock_shared(conn)
     if await blob_gc.revive(conn, [sha256]):
         await asyncio.to_thread(put_bytes, store, sha256, data, replace=True)
@@ -329,8 +302,6 @@ async def _hold_avatar(conn: AsyncConnection, store, access: ProjectAccess, user
 
 
 async def set_avatar(request: Request, project: str, handle: str, user, sha256: str | None, data: bytes = b"") -> Agent:
-    """Set the profile's avatar to blob ``sha256`` (put in the blob store first), or drop it for None, as its next
-    version; in a transaction of its own."""
     store = blob_store(request) if sha256 is not None else None
     if store is not None:
         try:
@@ -356,7 +327,6 @@ async def set_avatar(request: Request, project: str, handle: str, user, sha256: 
 
 
 async def avatar(request: Request, project: str, handle: str, user: Principal) -> tuple[bytes, str, str]:
-    """(bytes, media type, SHA-256) of the profile's avatar; 404 when it has none."""
     async with request.app.state.engine.begin() as conn:
         profile = await _readable(conn, user, project, handle)
     if profile.avatar_sha256 is None:

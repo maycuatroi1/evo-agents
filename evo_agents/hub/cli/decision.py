@@ -118,8 +118,6 @@ DECISION_OUTPUT = returns_object(*DECISION_KEYS, schema="Decision")
 
 
 class Decisions(ProjectResource):
-    """The decisions of a project: GET /v1/projects/{p}/decisions, .../{id}, POST .../{id}/answer and .../{id}/reverse."""
-
     collection = "decisions"
 
     def list(
@@ -130,7 +128,6 @@ class Decisions(ProjectResource):
         limit: int | None = None,
         offset: int | None = None,
     ) -> dict:
-        """One page of the decisions, ``state`` repeated for each of ``states``."""
         given = {"state": states or [], "run_id": run, "plan_id": None if plan is None else checked_plan_id(plan)}
         given |= {"limit": limit, "offset": offset}
         query = urlencode({key: value for key, value in given.items() if value is not None}, doseq=True)
@@ -147,8 +144,6 @@ class Decisions(ProjectResource):
 
 
 class DecisionRules(ProjectResource):
-    """The answer rules of a project: GET /v1/projects/{p}/decision-rules and DELETE .../decision-rules/{id}."""
-
     collection = "decision-rules"
 
     def list(self, *, dropped: bool) -> dict:
@@ -159,13 +154,11 @@ class DecisionRules(ProjectResource):
 
 
 def one_line(text: str | None, limit: int) -> str:
-    """``text`` on one line, cut to ``limit`` characters; ``-`` when there is none."""
     flat = " ".join((text or "").split()) or "-"
     return flat if len(flat) <= limit else flat[: limit - 3] + "..."
 
 
 def option_label(decision: dict, key: str | None) -> str | None:
-    """The label of the decision's option ``key``; None when it has none."""
     return next((option["label"] for option in decision["options"] if option["key"] == key), None)
 
 
@@ -175,9 +168,6 @@ DECISION_ARG = Arg(
     type=int,
     help="the decision's id, as `hub decision list` and the notification show it",
 )
-
-
-# Reading
 
 
 class DecisionList(HubCommand):
@@ -244,7 +234,6 @@ class DecisionList(HubCommand):
 
 
 def state_text(decision: dict) -> str:
-    """A decision's state, with ``answered_via`` when the hub answered it in the person's place, or a reversal."""
     state = decision["state"]
     if state != "answered":
         return state
@@ -255,8 +244,6 @@ def state_text(decision: dict) -> str:
 
 
 def answer_lines(decision: dict) -> list[tuple[str, str]]:
-    """Who answered a decision, how and with what, and whether the agent has the answer yet; when the hub reminded it,
-    and when a person reversed the hub's answer."""
     reminded = decision.get("reminded_at")  # a hub before schema 0292 has none
     lines = [("reminded", f"at {when(reminded)} UTC, and the backup answerers asked")] if reminded else []
     if decision["state"] != "answered":
@@ -295,7 +282,6 @@ def answer_lines(decision: dict) -> list[tuple[str, str]]:
 
 
 def wait_lines(decision: dict) -> list[tuple[str, str]]:
-    """What a wait waits for, and when the person asked chose an option that leaves a decision open."""
     lines = []
     if decision.get("wake_on"):
         on = decision["wake_on"]
@@ -311,7 +297,6 @@ def wait_lines(decision: dict) -> list[tuple[str, str]]:
 
 
 def field_lines(fields: list[tuple[str, str]]) -> list[str]:
-    """``  label  text`` lines, the labels in one column, a text of several lines under its first."""
     width = max(len(label) for label, _ in fields)
     lines = []
     for label, text in fields:
@@ -340,7 +325,6 @@ def option_lines(decision: dict) -> list[str]:
 
 
 def reversible_lines(decision: dict) -> list[tuple[str, str]]:
-    """Whether the act a decision asks about can be undone, and how, when the agent said."""
     reversible = decision.get("reversible")
     if reversible is None:
         return []
@@ -350,7 +334,6 @@ def reversible_lines(decision: dict) -> list[tuple[str, str]]:
 
 
 def grounds_lines(decision: dict) -> list[str]:
-    """Why the agent recommends its option, and the refs of what the question rests on."""
     lines = []
     if decision.get("recommended_reason"):
         lines += block_lines(f"Why {decision['recommended']}", decision["recommended_reason"])
@@ -360,8 +343,6 @@ def grounds_lines(decision: dict) -> list[str]:
 
 
 def request_lines(decision: dict) -> list[tuple[str, str]]:
-    """What a credential request asks for: a variable's value and the secret that would keep it, the owner's hub
-    account."""
     request = decision.get("credential_request")
     if not request:
         return []
@@ -374,7 +355,6 @@ def request_lines(decision: dict) -> list[tuple[str, str]]:
 
 
 def approval_lines(decision: dict) -> list[tuple[str, str]]:
-    """What a merge approval holds for: the request, its head and its scope."""
     approval = decision.get("approval")
     if not approval:
         return []
@@ -384,7 +364,6 @@ def approval_lines(decision: dict) -> list[tuple[str, str]]:
 
 
 def label_lines(decision: dict) -> list[tuple[str, str]]:
-    """The decision's effective label, and whether the agent gave it; a hub before schema 0265 shows none."""
     label = decision.get("label")
     if not label:
         return []
@@ -392,7 +371,6 @@ def label_lines(decision: dict) -> list[tuple[str, str]]:
 
 
 def channel_text(entry: dict) -> str:
-    """Where a decision's message stands on one channel (``channel_deliveries``)."""
     state = entry["state"]
     if state == "sent":
         text = f"sent as {entry['external_id']}" if entry.get("external_id") else "sent"
@@ -413,12 +391,10 @@ def channel_text(entry: dict) -> str:
 
 
 def channel_lines(decision: dict) -> list[tuple[str, str]]:
-    """One line for each channel of ``channel_deliveries``; a hub before schema 0265 has none."""
     return [(entry["channel"], channel_text(entry)) for entry in decision.get("channel_deliveries") or []]
 
 
 def run_line(decision: dict) -> str:
-    """The run of a decision, with its plan and step, or the run alone when it has put no plan."""
     run = f"#{decision['run_id']} ({decision['run_state']})"
     if decision["plan_id"] is None:
         return f"{run}, no plan"
@@ -473,18 +449,11 @@ class DecisionShow(HubCommand):
         return lines
 
 
-# Answering
-
-
 @dataclass(frozen=True)
 class AnswerGiven:
-    """What the options of ``decision answer`` say (Value Object): checked alone with :meth:`conflict`, then made the
-    body of POST .../answer with :meth:`body`."""
-
     args: argparse.Namespace
 
     def conflict(self) -> str | None:
-        """Why the options make no answer; None when they make one."""
         args = self.args
         if args.option is None and args.text is None and not args.secret:
             return "an answer names an option with --option KEY, gives words with --text TEXT, or both"
@@ -497,11 +466,9 @@ class AnswerGiven:
         return None
 
     def text(self) -> str | None:
-        """The words of the answer: ``--text``, or stdin for ``--text -``."""
         return sys.stdin.read() if self.args.text == "-" else self.args.text
 
     def secret(self) -> str:
-        """The value a credential request asks for, read from stdin or asked for; UsageError when it is refused."""
         from evo_agents.hub.cli.secret.values import Refused, check_value, read_value
 
         decision = self.args.decision

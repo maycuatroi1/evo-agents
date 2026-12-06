@@ -25,8 +25,6 @@ from evo_agents.hub.server.security import holds
 
 
 async def granted(conn: AsyncConnection, plugin_id: int, project: str, permission: str):
-    """The row of ``plugin_calls.enabled_query`` of plugin ``plugin_id`` in ``project``, granted ``permission``; 403
-    otherwise, the same for a project that does not exist."""
     enabled = await store.enabled(conn, plugin_id, project)
     if enabled is None or permission not in plugin_calls.effective_grant(enabled):
         raise HTTPException(
@@ -38,8 +36,6 @@ async def granted(conn: AsyncConnection, plugin_id: int, project: str, permissio
 
 
 async def acting(conn: AsyncConnection, enabled, *, writes: bool = True) -> Acting:
-    """The admin who granted the plugin of ``enabled`` (a row of ``granted``) its permissions, with their access to
-    its project now; 403 when they hold no grant there, or less than writer when the call ``writes``."""
     found = await store.granter(conn, enabled)
     access = await access_of(conn, found.id, enabled.project) if found is not None else None
     needs = "writer" if writes else "reader"
@@ -55,7 +51,6 @@ async def acting(conn: AsyncConnection, enabled, *, writes: bool = True) -> Acti
 
 
 async def feature_on(conn: AsyncConnection, feature: str, enabled) -> None:
-    """404 when the project of ``enabled`` does not have the feature ``feature`` (tasks, docs, srs) on."""
     if await plugin_calls.enabled_in(conn, feature, enabled.project_id) is None:
         raise HTTPException(
             404,

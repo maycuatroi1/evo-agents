@@ -28,8 +28,6 @@ from evo_agents.hub.server.merge.service.access import admin_only
 
 
 async def pass_hold(conn: AsyncConnection, user, access, queue_id: int, reason: str):
-    """An admin of the project passes the hold of merge request ``queue_id`` at its gate with ``reason``: it is
-    ``gating`` again at the same head, its ledger names the pass, the audit says merge.pass; its row now."""
     admin_only(user, access)
     row = await queue.row_of(conn, queue_id, lock=True)
     if row is None or row.project_id != access.project_id:
@@ -58,10 +56,6 @@ async def pass_hold(conn: AsyncConnection, user, access, queue_id: int, reason: 
 
 
 async def covers(conn: AsyncConnection, row) -> Pass | None:
-    """The admin's pass of gate 3 that covers the signs of score hacking at the head of merge request ``row``, the one
-    its Judge judges: a pass that still holds and was given at that head; None without one. Its judge run is told so
-    (``merge_judge.merge_claim``, ``signs_passed``): the Judge weighs the signs against the plan instead of failing the
-    change unjudged, and the hub does not hold it at gate 3 again on the worker's reading of the same patch."""
     found = await standing(conn, row.id, 3)
     if found is None or row.head_sha is None or found.sha != row.head_sha:
         return None
@@ -71,9 +65,6 @@ async def covers(conn: AsyncConnection, row) -> Pass | None:
 async def passes(
     engine: AsyncEngine, row_id: int, why: str, *, sha: str | None = None, same_patch: bool = False
 ) -> tuple[str, dict] | None:
-    """(the reason, the detail) of a line of gate 3 passed although it found ``why`` (signs of score hacking), for an
-    admin's pass that still holds and was given at head ``sha``, or, at a rebased head, for the patch the gates passed
-    (``same_patch``); None when no pass lets it through."""
     async with engine.begin() as conn:
         found = await standing(conn, row_id, 3)
     if found is None or not (same_patch or (sha is not None and found.sha == sha)):

@@ -24,9 +24,6 @@ from evo_agents.hub.server.security import Principal
 log = logging.getLogger(__name__)
 
 
-# Reading
-
-
 def view(project: str, row) -> ProblemEvidence:
     return ProblemEvidence(
         project=project,
@@ -49,23 +46,16 @@ def view(project: str, row) -> ProblemEvidence:
 
 
 async def listed(conn: AsyncConnection, access: ProjectAccess, ref: str) -> list[ProblemEvidence]:
-    """The lines of problem ``ref``'s evidence by number; 404 when the project has no such problem."""
     held = await project_problems.one(conn, access, ref)
     return [view(access.name, row) for row in await STORE.lines(conn, held.id)]
 
 
 async def read(engine: AsyncEngine, user: Principal, project: str, ref: str) -> list[ProblemEvidence]:
-    """The evidence of problem ``ref`` by number, for a member with a grant on the project, as the route reads it."""
     async with UnitOfWork(engine) as conn:
         return await listed(conn, await project_problems.reader(conn, user, project), ref)
 
 
-# Writing
-
-
 async def wrong_lines(conn: AsyncConnection, problem_id: int | None, lines: list[ProblemEvidenceWrite]) -> list[str]:
-    """Each thing wrong with ``lines`` as additions to problem ``problem_id`` (None: a new problem): a line twice, a
-    line the problem has already, more lines than a problem holds."""
     wrong: list[str] = []
     held: dict[tuple, str] = {}
     count = 0
@@ -100,8 +90,6 @@ async def add_lines(
     *,
     proposal_id: int | None = None,
 ) -> list[str]:
-    """Add ``lines`` to problem ``problem_id`` as ``user`` (422 naming each thing wrong, nothing written otherwise);
-    their codes. The caller checked ``refusal`` and holds the lock of the project's problems."""
     refuse(await wrong_lines(conn, problem_id, lines))
     first = await STORE.last_number(conn, problem_id)
     codes = []
@@ -118,8 +106,6 @@ async def add_lines(
 async def remove_proposed(
     conn: AsyncConnection, user: Principal, access: ProjectAccess, problem_id: int, proposal_id: int
 ) -> int:
-    """Take away the lines proposal ``proposal_id`` of @builder made in problem ``problem_id``, as its rollback does;
-    how many."""
     gone = await STORE.remove_proposed(conn, problem_id, proposal_id)
     if gone:
         codes = ",".join(problems.evidence_code(n) for n in sorted(gone))
@@ -130,15 +116,12 @@ async def remove_proposed(
 
 
 async def _graph_changed(jobs, conn: AsyncConnection, access: ProjectAccess) -> None:
-    """Queue a build of the project's knowledge graph, which holds the lines as edges of the problem's node."""
     await queue_if_configured(jobs, conn, access.project_id, access.name)
 
 
 async def add(
     engine: AsyncEngine, jobs, user: Principal, project: str, ref: str, body: ProblemEvidenceWrite
 ) -> ProblemEvidence:
-    """Add line ``body`` to problem ``ref`` as a writer of the project, as the route does: 409 for a line the problem
-    has already, 422 for another thing wrong."""
     async with UnitOfWork(engine) as conn:
         access = await project_problems.writer(conn, user, project)
         await project_problems.lock(conn, access.project_id)
@@ -155,8 +138,6 @@ async def add(
 
 
 async def confirm(engine: AsyncEngine, jobs, user: Principal, project: str, ref: str, code: str) -> ProblemEvidence:
-    """Confirm line ``code`` of problem ``ref`` as a writer of the project, once: 404 for a line it has not, 409 for
-    one confirmed already."""
     number = int(code[2:])
     async with UnitOfWork(engine) as conn:
         access = await project_problems.writer(conn, user, project)

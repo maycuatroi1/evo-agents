@@ -107,15 +107,12 @@ class BundleTicket(BaseModel):
 
 @dataclass(frozen=True)
 class Place:
-    """Where a skill lives: global, or a project the caller has a grant on; with the audiences the caller reads there."""
-
     scope: str
     project_id: int | None
     project: str | None
     audiences: tuple[str, ...] = AUDIENCES
 
     def target(self, name: str) -> str:
-        """The skill ``name`` here, as audit rows name it."""
         return f"skill:global/{name}" if self.project is None else f"skill:project/{self.project}/{name}"
 
     def describe(self) -> str:

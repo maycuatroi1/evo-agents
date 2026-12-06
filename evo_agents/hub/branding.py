@@ -67,24 +67,20 @@ def _channel(value: int) -> float:
 
 
 def luminance(color: str) -> float:
-    """The relative luminance of ``#rrggbb`` (WCAG 2.2)."""
     red, green, blue = (int(color[i : i + 2], 16) for i in (1, 3, 5))
     return 0.2126 * _channel(red) + 0.7152 * _channel(green) + 0.0722 * _channel(blue)
 
 
 def contrast(first: str, second: str) -> float:
-    """The contrast ratio of two ``#rrggbb`` colours, from 1 to 21."""
     lighter, darker = sorted((luminance(first), luminance(second)), reverse=True)
     return (lighter + 0.05) / (darker + 0.05)
 
 
 def palette(theme: str, colors: Mapping | None) -> dict[str, str]:
-    """The tokens CHECKS reads in ``theme``: the defaults, with what ``colors`` sets for that theme over them."""
     return {**DEFAULTS[theme], **((colors or {}).get(theme) or {})}
 
 
 def contrast_problems(colors: Mapping | None) -> list[str]:
-    """Each pair of CHECKS under its least ratio, in either theme, with the colours and the ratio it has."""
     found = []
     for theme in THEMES:
         tokens = palette(theme, colors)
@@ -127,7 +123,6 @@ def _name_problems(name) -> list[str]:
 
 
 def normalized(values: Mapping) -> dict:
-    """``values`` with each colour in lower case, as the hub keeps it."""
     colors = values.get("colors")
     if not isinstance(colors, Mapping) or _color_problems(colors):
         return dict(values)
@@ -136,9 +131,6 @@ def normalized(values: Mapping) -> dict:
 
 
 def problems(values: Mapping, after: Mapping) -> list[str]:
-    """What is wrong with ``values``, the fields one write sets, then with the colours of ``after``, the branding
-    once the write is made: a field that is not one of FIELDS, an image set without its upload, a name or a colour
-    that does not fit, and each pair of CHECKS under its ratio."""
     found = []
     for name, value in values.items():
         if name not in FIELDS:

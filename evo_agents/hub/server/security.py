@@ -173,8 +173,6 @@ _TOKEN = re.compile(r"ev[hswra]_[A-Za-z0-9_-]{43}")  # a prefix and 32 bytes of 
 
 
 def holds(role: str | None, needed: str) -> bool:
-    """Whether a member of ``role`` in a project (None: no grant) may do what ``needed`` may: the one rule of the
-    roles' ladder, which ``ProjectScope`` (``evo_agents.hub.server.base.scope``) checks for the routes it guards."""
     return has_role(role, needed)
 
 
@@ -182,9 +180,6 @@ WRITER_ROLES = tuple(role for role in ROLES if holds(role, "writer"))
 
 
 def admin_login(users=None):
-    """The EVO_HUB_ADMINS login a users row answers to, as a column for ``HubConfig.is_admin``: the one bound to its
-    GitHub account (users.admin_login, ``bind_admin``), which a rename on GitHub keeps, else its own login while no
-    account holds that one bound. A login another account took since never makes its new holder an admin."""
     users = tables.users if users is None else users
     bound = tables.users.alias("bound")
     own = func.lower(users.c.login)
@@ -193,26 +188,20 @@ def admin_login(users=None):
 
 
 def admin_granted(users=None):
-    """Whether a users row holds the grant of a hub admin another hub admin gave it (users.admin_granted_at, revision
-    0288), as a column for ``is_hub_admin``."""
     users = tables.users if users is None else users
     return users.c.admin_granted_at.is_not(None)
 
 
 def is_hub_admin(config, admin_as: str | None, granted) -> bool:
-    """Whether an account is a hub admin: the hub's config lists the login it answers to (``admin_login``), or a hub
-    admin made it one (``admin_granted``). Without the hub's config, the grant alone."""
     return bool(granted) or (config is not None and config.is_admin(admin_as))
 
 
 def hub_admins(users, admins: frozenset[str]):
-    """The condition on a users row of a hub admin, the logins EVO_HUB_ADMINS lists being ``admins``."""
     logins = literal(sorted(admins), ARRAY(Text))
     return or_(admin_login(users) == any_(logins), admin_granted(users))
 
 
 async def admin_of(conn: AsyncConnection, config, user_id: int) -> bool:
-    """Whether member ``user_id`` is a hub admin (``is_hub_admin``)."""
     users = tables.users
     query = select(admin_login(users), admin_granted(users)).where(users.c.id == user_id)
     row = (await conn.execute(query)).one_or_none()
@@ -220,9 +209,6 @@ async def admin_of(conn: AsyncConnection, config, user_id: int) -> bool:
 
 
 async def bind_admin(conn: AsyncConnection, admins: frozenset[str], user_id: int, login: str) -> str | None:
-    """Bind ``login``, when EVO_HUB_ADMINS lists it, to the account of row ``user_id`` (users.admin_login), unless
-    another account holds it or this one holds a listed login already; the login the row answers to as an admin
-    after (``admin_login``)."""
     users = tables.users
     listed = login.lower()
     if listed in admins:
@@ -239,8 +225,6 @@ async def bind_admin(conn: AsyncConnection, admins: frozenset[str], user_id: int
 
 
 async def member_principal(conn: AsyncConnection, user_id: int, config) -> Principal:
-    """Member ``user_id`` as the hub sees a request of theirs that carries no token: a hub admin when their account
-    answers to a login of EVO_HUB_ADMINS (``admin_login``) or a hub admin made it one (``is_hub_admin``)."""
     users = tables.users
     granted = admin_granted(users).label("admin_granted")
     query = select(users.c.login, admin_login(users).label("admin_login"), granted).where(users.c.id == user_id)
@@ -252,8 +236,6 @@ async def member_principal(conn: AsyncConnection, user_id: int, config) -> Princ
 
 
 async def bind_admins(engine, admins: frozenset[str]) -> None:
-    """At the hub's start, bind each listed login to the account that signed in with it (``bind_admin``), so an admin
-    who signed in before the hub bound logins keeps the role after a rename."""
     users = tables.users
     query = select(users.c.id, users.c.login).where(
         func.lower(users.c.login).in_(sorted(admins)), users.c.github_id.is_not(None)
@@ -264,10 +246,6 @@ async def bind_admins(engine, admins: frozenset[str]) -> None:
 
 
 def _authenticate():
-    """One statement: find a live token of kind ``:token_kind`` with hash ``:digest``, and when it was last written more
-    than TOUCH_EVERY ago, push its expiry and mark the user seen. Two requests racing over a stale token write once:
-    the second UPDATE waits for the first, then finds last_used_at fresh and changes nothing. Built once
-    (AUTHENTICATE): every request runs it, and a statement built per call costs more than its round trip."""
     tokens, users = tables.tokens, tables.users
     found = (
         select(
@@ -311,11 +289,6 @@ AUTHENTICATE = _authenticate()
 
 
 def _live_run_token(match):
-    """The live token of a run that ``match`` names, while its lease is out (``runs.service.access``): the lease is not given
-    back, the run is held by the worker it was leased to and its owner lets it run as them, or the token is a KG run's
-    (``kg_run_access``, its host says so), the owner dispatched it and still holds writer on its project, and the worker
-    is not revoked; with the owner's run reach (``runs.service.access_rules.REACH_GROUPS``), whether it is a KG run's and the
-    run's project."""
     tokens, users, cl, r, w, g, p = (
         tables.tokens,
         tables.users,
@@ -361,9 +334,6 @@ def _live_run_token(match):
 
 
 def _authenticate_run():
-    """One statement: find the live token of a run, its hash ``:digest`` (``_live_run_token``), with its owner's run
-    reach, and push its expiry as ``_authenticate`` does. The owner is not marked seen: the run is not them at their
-    keyboard."""
     tokens = tables.tokens
     found = _live_run_token(tokens.c.token_hash == bindparam("digest")).cte("found")
     touched = (
@@ -422,14 +392,11 @@ cache.watch(AREA_RUN_CREDENTIAL, tables.grants)
 
 
 class _NotLive(Exception):
-    """A credential ``authenticate`` did not find: raised out of the cache's load, so that nothing is kept."""
+    pass
 
 
 @dataclass(frozen=True)
 class RunScope:
-    """What the agent of one run reaches with its worker's token: the run's project alone, with the owner's grant
-    there capped at ``role`` and ``max_level``."""
-
     run_id: int
     project: str
     role: str  # the owner's role on the project when the request came, at most writer
@@ -446,15 +413,11 @@ class RunScope:
 
     @property
     def namespace(self) -> int | None:
-        """The profile whose memories the agent writes and reads besides the shared ones; None for a default
-        profile, which writes the shared memories as before."""
         return self.profile_id if self.agent is not None else None
 
 
 @dataclass(frozen=True)
 class Principal:
-    """Who made a request, and with which credential."""
-
     user_id: int
     login: str
     admin: bool  # it acts as a hub admin: its account is one (``is_hub_admin``)
@@ -483,21 +446,15 @@ class Principal:
 
     @property
     def acts_for_run(self) -> int | None:
-        """The run whose agent makes the request: the run of a ``RunScope`` on /mcp, or the run of a run's token
-        (RUN, ``runs.service.access``) on the REST API; None for a member's own credential. A rule of the form "the agent of a
-        run never does X" tests this, not ``scope``, which /mcp alone sets."""
         if self.scope is not None:
             return self.scope.run_id
         return self.run_id if self.kind == RUN else None
 
     @property
     def run_project(self) -> str | None:
-        """The one project the agent of a run reaches (its scope's on /mcp, a KG run's token's on the REST API); None
-        for any other principal, which reaches its grants'."""
         return self.kg_project if self.scope is None else self.scope.project
 
     def reaches(self, project: str) -> bool:
-        """Whether a run's scope, or a KG run's token, leaves ``project`` within reach; always, without either."""
         return self.run_project is None or self.run_project == project
 
 
@@ -520,7 +477,6 @@ def hash_token(token: str) -> str:
 
 
 def same(given: str, expected: str) -> bool:
-    """Constant-time equality of two strings, any characters."""
     return hmac.compare_digest(given.encode(), expected.encode())
 
 
@@ -538,20 +494,15 @@ def _mac(secret: str, purpose: str, message: bytes) -> bytes:
 
 
 def keyed_digest(secret: str, purpose: str, text: str) -> str:
-    """The hex HMAC-SHA256 of ``text`` under ``secret`` for ``purpose``: unlike a plain hash, nobody who reads it
-    without the secret can test guesses of a short ``text`` against it."""
     return _mac(secret, purpose, text.encode()).hex()
 
 
 def sign(secret: str, purpose: str, payload: dict, ttl: int) -> str:
-    """``payload`` plus an expiry ``ttl`` seconds from now, as base64url JSON and its HMAC-SHA256. Readable by
-    whoever holds the value; only the signature keeps it from being changed."""
     body = b64(json.dumps({**payload, "exp": int(time.time()) + ttl}, separators=(",", ":")).encode())
     return f"{body}.{b64(_mac(secret, purpose, body.encode()))}"
 
 
 def unsign(secret: str, purpose: str, value: str) -> dict | None:
-    """The payload ``sign`` wrote, or None when the value was changed, signed for another purpose, or expired."""
     body, dot, mac = value.partition(".")
     if not dot or not same(mac, b64(_mac(secret, purpose, body.encode()))):
         return None
@@ -565,7 +516,6 @@ def unsign(secret: str, purpose: str, value: str) -> dict | None:
 
 
 def csrf_token(secret: str, session_hash: str) -> str:
-    """The X-Evo-CSRF value of one web session: it changes with the session and cannot be made without the secret."""
     return b64(_mac(secret, "csrf", session_hash.encode()))
 
 
@@ -597,7 +547,6 @@ async def issue_token(conn: AsyncConnection, user_id: int, kind: str, host: str 
 
 
 async def revoke_token(conn: AsyncConnection, token_id: int, user_id: int) -> bool:
-    """Revoke a token of ``user_id``; False when it has none by that id that is not revoked already."""
     tokens = tables.tokens
     revoked = await conn.execute(
         update(tokens)
@@ -609,9 +558,6 @@ async def revoke_token(conn: AsyncConnection, token_id: int, user_id: int) -> bo
 
 
 async def authenticate(engine, token: str, kind: str, config, held: cache.Cache | None = None) -> Principal | None:
-    """The principal behind a live ``token`` of ``kind``, or None. A malformed value never reaches the database.
-    ``held`` is the api process's cache of what each request reads first, which keeps a live credential's row
-    (AREA_CREDENTIAL)."""
     if not _TOKEN.fullmatch(token) or not token.startswith(PREFIXES[kind]):
         return None
     digest = hash_token(token)
@@ -652,17 +598,12 @@ async def authenticate(engine, token: str, kind: str, config, held: cache.Cache 
 
 
 async def still_live(conn: AsyncConnection, principal: Principal) -> bool:
-    """Whether the credential of ``principal`` still holds, for an answer that outlives the check at its start (a
-    stream): a run's token (RUN) while its lease is out, as ``_authenticate_run`` finds it; any other credential is not
-    looked at again here."""
     if principal.kind != RUN:
         return True
     return (await conn.execute(RUN_TOKEN_LIVE, {"token_id": principal.token_id})).first() is not None
 
 
 def is_public(path: str) -> bool:
-    """Whether a request to ``path`` needs no credential of the hub: PUBLIC_PATHS, PUBLIC_PREFIXES and
-    PUBLIC_ROUTES."""
     return (
         path in PUBLIC_PATHS
         or path.startswith(PUBLIC_PREFIXES)
@@ -678,8 +619,6 @@ def unauthorized(request: Request, message: str, *, clear_cookie: bool = False) 
 
 
 class _Status:
-    """The ``send`` of an ASGI app that remembers the status its answer started with."""
-
     def __init__(self, send):
         self.send = send
         self.status = 500  # an app that raised before it answered is answered 500
@@ -691,12 +630,6 @@ class _Status:
 
 
 class Authenticate:
-    """Pure ASGI middleware: every request under /v1 that is not public needs a live credential of a kind the path
-    takes, a write made with the session cookie needs its CSRF header, and a request under WORKER_PREFIX needs the
-    worker protocol header. The principal goes to ``request.state.principal``. A websocket under /v1 passes only to
-    the routes of SELF_CHECKED_WEBSOCKETS, which check their own credential. A run's token is refused the paths of
-    ``runs.service.access_rules``, and each write made with it is audited once answered."""
-
     def __init__(self, app):
         self.app = app
 
@@ -844,7 +777,6 @@ class Authenticate:
 
 
 def _bearer_kind(token: str) -> str:
-    """The kind of a Bearer token by its prefix: WORKER, RUN, APP, else MACHINE (which a malformed token fails as)."""
     for kind in (WORKER, RUN, APP):
         if token.startswith(PREFIXES[kind]):
             return kind
@@ -852,7 +784,6 @@ def _bearer_kind(token: str) -> str:
 
 
 def principal(request: Request) -> Principal:
-    """The signed-in caller. ``Authenticate`` has refused the request already when there is none."""
     found = getattr(request.state, "principal", None)
     if found is None:  # a route outside the guarded prefix asked for a caller
         raise HTTPException(401, f"sign-in required: {LOGIN_HINT}", headers=WWW_AUTHENTICATE)

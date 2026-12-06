@@ -48,7 +48,6 @@ def _key(table: str, column: str, target: str, ondelete: str) -> sa.ForeignKeyCo
 
 
 def _said(name: str, most: int):
-    """``name`` holds 1 to ``most`` characters, and not only blanks."""
     return sa.func.char_length(sa.func.btrim(col(name))).between(1, most)
 
 

@@ -14,8 +14,6 @@ from evo_agents.hub.tables import core as tables
 
 
 def bound_names(target, key):
-    """The names of the rows of ``target`` (projects or workers) the secret's bindings name by ``key``, each once and
-    sorted, as an array; correlated to the secret of the enclosing query."""
     b = tables.secret_bindings
     names = (
         select(target.c.name)
@@ -28,8 +26,6 @@ def bound_names(target, key):
 
 
 async def owned_secret_rows(conn: AsyncConnection, owner_id: int, name: str | None = None) -> list:
-    """The rows of the live secrets of ``owner_id`` that are not a provider account's key, by name; ``name`` alone
-    when given. Each with the names of its projects, workers and pools."""
     s, b = tables.secrets, tables.secret_bindings
     listed = select(
         s.c.id,
@@ -52,7 +48,6 @@ async def owned_secret_rows(conn: AsyncConnection, owner_id: int, name: str | No
 
 
 async def worker_ids(conn: AsyncConnection, owner_id: int, names: list[str]) -> dict[str, int]:
-    """Lowercased name -> id of the workers ``names`` of ``owner_id`` that are not revoked."""
     w = tables.workers
     lower = func.lower(w.c.name)
     own = select(lower.label("name"), w.c.id).where(
@@ -62,7 +57,6 @@ async def worker_ids(conn: AsyncConnection, owner_id: int, names: list[str]) -> 
 
 
 async def pool_ids(conn: AsyncConnection, owner_id: int, names: list[str]) -> dict[str, int]:
-    """Lowercased name -> id of the worker pools ``names`` of ``owner_id``."""
     p = tables.worker_pools
     lower = func.lower(p.c.name)
     own = select(lower.label("name"), p.c.id).where(
@@ -72,8 +66,6 @@ async def pool_ids(conn: AsyncConnection, owner_id: int, names: list[str]) -> di
 
 
 async def lock_owner(conn: AsyncConnection, owner_id: int) -> None:
-    """Lock the row of member ``owner_id``: one write of a member's secrets at a time, so two of them cannot both pass
-    the count."""
     users = tables.users
     await conn.execute(select(users.c.id).where(users.c.id == owner_id).with_for_update())
 
@@ -89,7 +81,6 @@ async def live_secrets(conn: AsyncConnection, owner_id: int, other_than: str) ->
 
 
 async def provider_holds(conn: AsyncConnection, owner_id: int, name: str) -> bool:
-    """Whether the live secret ``name`` of ``owner_id`` is a provider account's key, which /v1/secrets never writes."""
     s = tables.secrets
     held = select(s.c.id).where(
         s.c.owner_id == owner_id, s.c.name == name, s.c.kind == PROVIDER_KIND, s.c.deleted_at.is_(None)
@@ -98,9 +89,6 @@ async def provider_holds(conn: AsyncConnection, owner_id: int, name: str) -> boo
 
 
 def upsert_secret(owner_id: int, name: str, **values):
-    """Insert the live secret ``name`` of ``owner_id``, or replace the one there is, whole; RETURNING its id and
-    whether it was inserted: xmax is 0 on a row this statement inserted, and the updating transaction's id on a row it
-    replaced."""
     s = tables.secrets
     statement = pg_insert(s).values(owner_id=owner_id, name=name, **values)
     replaced = {key: statement.excluded[key] for key in values} | {"updated_at": func.now()}
@@ -116,8 +104,6 @@ async def bind_secret(
     worker_ids: list[int],
     pool_ids: list[int] = (),  # pyright: ignore[reportArgumentType]
 ) -> None:
-    """The secret's bindings, replaced: each project on each of the workers, or on each of the pools, or on any worker
-    of its owner."""
     b = tables.secret_bindings
     await conn.execute(delete(b).where(b.c.secret_id == secret_id))
     targets = [{"worker_id": worker_id} for worker_id in worker_ids] or [{"pool_id": pool_id} for pool_id in pool_ids]
@@ -131,20 +117,17 @@ async def bind_secret(
 
 
 async def upsert(conn: AsyncConnection, owner_id: int, name: str, **values) -> tuple[int, bool]:
-    """(id, created) of the live secret ``name`` of ``owner_id``, inserted or replaced whole (``upsert_secret``)."""
     secret_id, created = (await conn.execute(upsert_secret(owner_id, name, **values))).one()
     return secret_id, created
 
 
 async def bound_projects(conn: AsyncConnection, secret_id: int) -> list[int]:
-    """The ids of the projects the secret's bindings name, each once."""
     b = tables.secret_bindings
     bound = select(b.c.project_id).distinct().where(b.c.secret_id == secret_id).order_by(b.c.project_id)
     return list((await conn.execute(bound)).scalars())
 
 
 async def live_secret(conn: AsyncConnection, owner_id: int, name: str):
-    """(id, kind) of the live secret ``name`` of ``owner_id``, its row locked; None for none."""
     s = tables.secrets
     found = (
         select(s.c.id, s.c.kind)
@@ -155,7 +138,6 @@ async def live_secret(conn: AsyncConnection, owner_id: int, name: str):
 
 
 async def deletable_secret(conn: AsyncConnection, owner_id: int, name: str) -> int | None:
-    """The id of the live secret ``name`` of ``owner_id`` that is not a provider account's key, locked; None for none."""
     s = tables.secrets
     found = (
         select(s.c.id)
@@ -166,8 +148,6 @@ async def deletable_secret(conn: AsyncConnection, owner_id: int, name: str) -> i
 
 
 async def retire_secret(conn: AsyncConnection, secret_id: int, actor_id: int) -> int:
-    """Delete the secret ``secret_id`` softly: its sealed value, tokens and bindings go, its leases and shares are
-    revoked by ``actor_id``; the number of leases revoked."""
     s, b, cl, cs = tables.secrets, tables.secret_bindings, tables.credential_leases, tables.credential_shares
     gone = update(s).values(deleted_at=func.now(), sealed=None, nonce=None, key_id=None)
     await conn.execute(gone.where(s.c.id == secret_id))

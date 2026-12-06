@@ -17,7 +17,6 @@ from evo_agents.hub.server.security import Principal
 
 
 def _token_name(target: str) -> str:
-    """The name a GitHub token's lease was handed out with, github-app:<owner>, from the origins it answered for."""
     origins = target.split()
     found = github_repo(origins[0]) if origins else None
     return f"github-app:{found[0]}" if found else "github-app"
@@ -63,8 +62,6 @@ def _lease(row, owner: str, project: str) -> RunLease:
 async def run_credentials(
     engine: AsyncEngine, user: Principal, project: str, run_id: int, sink: str | None
 ) -> list[RunLease]:
-    """Every lease run ``run_id`` of ``project`` got, given back or not, without a value: 404 for a run ``user`` may
-    not read, 403 for one another member dispatched."""
     async with UnitOfWork(engine) as conn:
         await readable_run(conn, user, project, run_id, sink)
         owner_id, owner = await repository.run_owner(conn, run_id)

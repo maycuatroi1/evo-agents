@@ -39,14 +39,12 @@ CANNOT = ("locked", "unsupported")  # the states of self_update in which the dae
 
 
 async def nightly_read(conn: AsyncConnection) -> NightlyRead | None:
-    """Where nightly pointed when the hub last read it, or None before the first read."""
     nightly = tables.hub_nightly
     row = (await conn.execute(select(nightly.c.commit_sha, nightly.c.read_at))).one_or_none()
     return None if row is None else NightlyRead(commit=row.commit_sha, read_at=row.read_at)
 
 
 def nightly_columns():
-    """The columns of a worker's listing that show the hub's read of nightly: the same for every worker."""
     nightly = tables.hub_nightly
     return (
         select(nightly.c.commit_sha).scalar_subquery().label("nightly_commit"),
@@ -60,7 +58,6 @@ def update_columns():
 
 
 def shown(fields: dict) -> None:
-    """Fold a listed worker's columns of the request and of nightly into update_now and nightly, in place."""
     requested_at, ended_at, outcome, reason = (fields.pop(column.name) for column in update_columns())
     fields["update_now"] = (
         None
@@ -79,7 +76,6 @@ async def _end(conn: AsyncConnection, worker_id: int, outcome: str, reason: str 
 
 
 def _ending(body: HeartbeatRequest, requested_at: datetime, locked: bool, nightly: NightlyRead | None):
-    """(outcome, reason) when this heartbeat shows the open request ended, else None."""
     report = body.self_update
     if nightly is not None and body.agent_commit == nightly.commit:
         return "current", None
@@ -98,8 +94,6 @@ def _ending(body: HeartbeatRequest, requested_at: datetime, locked: bool, nightl
 async def settle(
     conn: AsyncConnection, worker_id: int, body: HeartbeatRequest, nightly: NightlyRead | None
 ) -> UpdateNowRequest | None:
-    """The worker's open request as the heartbeat answer carries it, once this heartbeat's ending of it, if any, is
-    recorded; None when none is open."""
     w = tables.workers
     statement = select(w.c.update_requested_at, w.c.version_locked).where(
         w.c.id == worker_id, w.c.update_requested_at.is_not(None), w.c.update_ended_at.is_(None)
@@ -128,8 +122,6 @@ def _refusal(worker_id: int, row, nightly: NightlyRead | None) -> str | None:
 
 
 async def set_request(conn: AsyncConnection, user: Principal, worker_id: int, target: str, *, open_it: bool) -> None:
-    """Open the worker's request (``open_it``) or cancel it, audited when it changes; the caller checked the worker
-    is one ``user`` may drain and not revoked, and holds its row locked."""
     w = tables.workers
     columns = (w.c.version_locked, w.c.features, w.c.agent_commit, w.c.update_requested_at, w.c.update_ended_at)
     row = (await conn.execute(select(*columns).where(w.c.id == worker_id))).one()

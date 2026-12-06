@@ -54,15 +54,12 @@ RUNTIMES = ("claude-code", "codex")
 
 
 def query_of(**params) -> str:
-    """``?<query>`` of the values given, a list as its key repeated after the others; empty when none is."""
     pairs = [(key, value) for key, value in params.items() if value is not None and not isinstance(value, list)]
     pairs += [(key, item) for key, value in params.items() if isinstance(value, list) for item in value]
     return f"?{urlencode(pairs)}" if pairs else ""
 
 
 class History(ProjectResource):
-    """The history of a project: GET /v1/projects/{p}/curator/history and the routes below it."""
-
     collection = "curator"
 
     def status(self) -> dict:
@@ -72,13 +69,10 @@ class History(ProjectResource):
         return self.call("GET", "history", "clusters", limit=limit)
 
     def read(self, what: str, **params) -> Any:
-        """``what`` (sessions or search) of the whole history, by ``params``."""
         return self.hub.call("GET", self.path("history", what) + query_of(**params))
 
 
 class Transcripts(ProjectResource):
-    """The transcripts of a project's sessions: GET /v1/projects/{p}/transcripts/{session}/lines."""
-
     collection = "transcripts"
 
     def lines(self, session: str, **params) -> Any:
@@ -98,7 +92,6 @@ FILTERS = (  # the filters ``sessions`` and ``search`` share: by day, by member,
 
 
 def status_lines(found: dict, project: str) -> list[str]:
-    """What ``history status`` says above its table of runs: the cap and model, then the facets of the model."""
     cap = found["budget_usd"]
     if cap is None:
         lines = [f"Project {project} has no charter: no history run"]

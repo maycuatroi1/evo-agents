@@ -24,15 +24,11 @@ ENTRY_POINT_GROUP = "evo_agents.plugins"  # evo_agents.plugins.core
 BUNDLED_FILE = "cli.json"
 
 
-# The list the hub gives
-
-
 def cache_path() -> Path:
     return hub_dir() / CACHE_FILE
 
 
 def cached() -> dict:
-    """The list as the hub last gave it, ``{"plugins": [...]}``; empty when none was kept or it does not read."""
     try:
         found = json.loads(cache_path().read_text(encoding="utf-8"))
     except (OSError, ValueError, HubError):
@@ -43,8 +39,6 @@ def cached() -> dict:
 
 
 def refresh() -> dict:
-    """Ask the hub for its list and keep it; the one kept when the hub cannot be asked (not signed in, unreachable,
-    an older hub without the list), so the CLI works as before."""
     held = cached()
     try:
         credentials = load_credentials()
@@ -64,8 +58,6 @@ def refresh() -> dict:
 
 
 def wants_refresh(argv: list[str], known: set[str], plugins: list[dict]) -> bool:
-    """Whether ``argv`` (of ``evo-agents``) names a ``hub`` command the CLI has no parser for: a group that is neither
-    its own nor a plugin's it knows, or a command of a plugin it knows that the list kept lacks."""
     if len(argv) < 2 or argv[0] != "hub" or argv[1].startswith("-"):
         return False
     name = argv[1]
@@ -78,9 +70,6 @@ def wants_refresh(argv: list[str], known: set[str], plugins: list[dict]) -> bool
 
 
 def bundled() -> list[dict]:
-    """The commands of the core plugins installed with the CLI, ``[{"id", "version", "commands"}]`` by id: each entry
-    point of ``evo_agents.plugins`` whose package holds ``cli.json``, found with ``find_spec`` and read as JSON, so no
-    plugin is imported. A file that does not read is left out."""
     found = []
     for point in sorted(entry_points(group=ENTRY_POINT_GROUP), key=lambda point: point.name):
         try:
@@ -107,7 +96,6 @@ BUNDLED_ONLY: contextvars.ContextVar[bool] = contextvars.ContextVar("bundled_onl
 
 
 def known_plugins() -> list[dict]:
-    """The bundled plugins, then those of the list kept that no bundled one has the id of (none under BUNDLED_ONLY)."""
     mine = bundled()
     if BUNDLED_ONLY.get():
         return mine

@@ -171,7 +171,6 @@ async def _canvas_figures(conn: AsyncConnection, access: ProjectAccess, until: d
 
 
 async def figures(conn: AsyncConnection, access: ProjectAccess, since: datetime, until: datetime) -> dict:
-    """The night's ``product`` of the project of ``access`` over [since, until) (see the module)."""
     return {
         "goals": await _goal_figures(conn, access),
         "signals": await _signal_figures(conn, access, since, until),

@@ -46,8 +46,6 @@ _UNSAFE = re.compile(r"[^A-Za-z0-9_.-]+")
 
 
 class LogFilesError(ValueError):
-    """A malformed variable of the log files; ``variable`` names it."""
-
     def __init__(self, variable: str, message: str):
         super().__init__(message)
         self.variable = variable
@@ -55,8 +53,6 @@ class LogFilesError(ValueError):
 
 @dataclass(frozen=True)
 class Settings:
-    """Where a process writes its log files and how much its service keeps."""
-
     root: Path
     service: str
     days: int = DAYS
@@ -81,15 +77,12 @@ def _positive(env: Mapping[str, str], name: str, default: int) -> int:
 
 
 def directory(env: Mapping[str, str] | None = None) -> Path | None:
-    """EVO_HUB_LOG_DIR, or None when the hub keeps no log files."""
     env = os.environ if env is None else env
     raw = (env.get(DIR_VARIABLE) or "").strip()
     return Path(raw) if raw else None
 
 
 def settings(service: str | None, env: Mapping[str, str] | None = None) -> Settings | None:
-    """The log files of a process of ``service`` (EVO_HUB_LOG_SERVICE wins), or None without EVO_HUB_LOG_DIR or a
-    service; LogFilesError for a malformed variable."""
     env = os.environ if env is None else env
     root = directory(env)
     service = (env.get(SERVICE_VARIABLE) or "").strip() or service
@@ -102,13 +95,10 @@ def settings(service: str | None, env: Mapping[str, str] | None = None) -> Setti
 
 
 def process_name() -> str:
-    """``<host>-<pid>``: a container's host name is its own, and two processes of one host differ by pid."""
     return f"{_UNSAFE.sub('-', socket.gethostname()) or 'host'}-{os.getpid()}"
 
 
 def prune(folder: Path, days: int, max_bytes: int, keep: Path | None = None, now: float | None = None) -> None:
-    """Delete the files of ``folder`` older than ``days``, then the oldest until it holds at most ``max_bytes``;
-    ``keep`` (the file being written) stays."""
     now = time.time() if now is None else now
     files = []
     for path in folder.glob(f"*{SUFFIX}"):
@@ -133,8 +123,6 @@ def prune(folder: Path, days: int, max_bytes: int, keep: Path | None = None, now
 
 
 class FileHandler(logging.Handler):
-    """Writes each formatted record as a line to the process's current file (see the module), never raising."""
-
     def __init__(self, config: Settings, file_bytes: int = FILE_BYTES):
         super().__init__()
         self.config = config
@@ -212,9 +200,6 @@ class FileHandler(logging.Handler):
         super().close()
 
 
-# Reading
-
-
 @dataclass(frozen=True)
 class Line:
     at: datetime | None
@@ -223,7 +208,6 @@ class Line:
 
 
 def _backwards(path: Path) -> Iterator[bytes]:
-    """The lines of ``path``, last first, read in blocks from its end."""
     with open(path, "rb") as stream:
         stream.seek(0, os.SEEK_END)
         position, rest = stream.tell(), b""
@@ -252,14 +236,10 @@ def _at(raw: bytes) -> datetime | None:
 
 
 def process_of(path: Path) -> str:
-    """The ``<host>-<pid>`` of a file's name."""
     return path.name.removesuffix(SUFFIX).rsplit("-", 1)[0]
 
 
 def read(folder: Path, since: timedelta, limit: int, keep=None) -> tuple[list[Line], bool]:
-    """The newest ``limit`` lines of the files of ``folder`` written within ``since``, oldest first, that ``keep``
-    (a function of a line's text, the text it returns or None to leave it out) keeps; and whether older ones were
-    left out for ``limit``. A line without a time takes its file's."""
     cutoff = datetime.now(UTC) - since
     files = []
     for path in folder.glob(f"*{SUFFIX}"):

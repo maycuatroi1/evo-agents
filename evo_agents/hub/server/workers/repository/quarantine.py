@@ -43,32 +43,24 @@ LEASE = timedelta(seconds=runs.LEASE_SECONDS)
 
 @dataclass(frozen=True)
 class Quarantine:
-    """A worker's quarantine: when it ends, and how many runs it lost in the window that opened it."""
-
     until: datetime
     lost: int
 
 
 @dataclass(frozen=True)
 class Held:
-    """A run a worker held: from its lease until it ended (None while it goes on), and whether it was a loss."""
-
     start: datetime
     end: datetime | None
     loss: bool
 
 
 def loss(r):
-    """Whether run ``r`` (the runs table or an alias of it) ended as a loss of its worker, as SQL. A run the hub ended
-    lost because its remote could not be reached (``remote_failures.REMOTE_UNAVAILABLE``) is the remote's, not the
-    worker's."""
     reaped = or_(r.c.failure_cause == LOST_CAUSE, r.c.error.contains(REAPER_ERROR, autoescape=True))
     workers = r.c.failure_cause.is_distinct_from(remote_failures.REMOTE_UNAVAILABLE)
     return or_(and_(r.c.state == "lost", workers), and_(r.c.state == "failed", reaped))
 
 
 def _newest(since: datetime, *, losses_only: bool):
-    """The newest runs of each worker (correlated with tables.workers) that ended at ``since`` or later or go on."""
     r, w = tables.runs, tables.workers
     ended = func.coalesce(r.c.finished_at, func.now())
     started = func.coalesce(r.c.leased_at, r.c.started_at, r.c.finished_at)
@@ -95,8 +87,6 @@ async def _held(conn: AsyncConnection, query) -> dict[int, list[Held]]:
 
 
 def judge(held: dict[int, list[Held]], targets: Iterable[int], now: datetime) -> dict[int, Quarantine]:
-    """The quarantine of each of ``targets`` at ``now`` that is in one, from the runs each worker of ``held`` held
-    lately: every worker that held runs, so a loss of the hub's is told from one of a worker's."""
     losses = {wid: sorted(h.end for h in runs_of if h.loss and h.end is not None) for wid, runs_of in held.items()}
 
     def hubs(t: datetime) -> bool:
@@ -119,7 +109,6 @@ def judge(held: dict[int, list[Held]], targets: Iterable[int], now: datetime) ->
 
 
 async def quarantines(conn: AsyncConnection, worker_ids: Iterable[int]) -> dict[int, Quarantine]:
-    """The quarantine of each of ``worker_ids`` that is in one now, by id."""
     ids = sorted(set(worker_ids))
     if not ids:
         return {}
@@ -135,13 +124,10 @@ async def quarantines(conn: AsyncConnection, worker_ids: Iterable[int]) -> dict[
 
 
 async def quarantine_of(conn: AsyncConnection, worker_id: int) -> Quarantine | None:
-    """The quarantine worker ``worker_id`` is in now; None when it is in none."""
     return (await quarantines(conn, [worker_id])).get(worker_id)
 
 
 async def lost_in_a_row(conn: AsyncConnection, run_id: int, worker_id: int) -> int:
-    """How many attempts of the dispatch of run ``run_id``, it and those before it (``parent_run_id``), were lost on
-    worker ``worker_id`` in a row, the newest first; at most runs.MAX_ATTEMPTS."""
     r = tables.runs
     count, current = 0, run_id
     while current is not None and count < runs.MAX_ATTEMPTS:

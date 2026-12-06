@@ -25,8 +25,6 @@ NAME = Arg("name", metavar="NAME", help="the network: a-z, 0-9, '.', '_', '-', a
 
 
 class Networks(ProjectResource):
-    """The networks of a project: /v1/projects/{p}/networks."""
-
     collection = "networks"
 
     def list(self) -> dict:

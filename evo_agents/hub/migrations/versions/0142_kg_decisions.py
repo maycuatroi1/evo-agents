@@ -51,7 +51,6 @@ def _ref(name: str):
 
 
 def _shape():
-    """What each kind names: a deprecation a node or an edge, a merge two nodes, a link an edge."""
     rel, dst = col("rel"), col("dst")
     edge = sa.and_(rel.is_not(None), dst.is_not(None), _ref("rel"), _ref("dst"))
     return sa.or_(

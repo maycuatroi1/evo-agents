@@ -18,9 +18,6 @@ EXCERPT_CHARS = 1000  # of a message in the notice of a mention
 
 
 async def notice_mention(conn: AsyncConnection, chat: ChatAccess, user_id: int, message_id: int, body: str) -> int:
-    """Tell person ``user_id`` that ``chat``'s reader mentioned them in message ``message_id``. A chat bridged to a
-    group (Telegram, a chat service) sends it as chat_mention_bridge: the group's members read the message there, so a
-    chat channel's default for it is off (the Inbox keeps it)."""
     if chat.restricted:
         title, text = f"You were mentioned in chat {chat.title}", None
     else:
@@ -42,7 +39,6 @@ async def notice_mention(conn: AsyncConnection, chat: ChatAccess, user_id: int, 
 
 
 async def notice_added(conn: AsyncConnection, chat: ChatAccess, user_id: int) -> int:
-    """Tell person ``user_id`` that ``chat``'s reader added them to it."""
     title = f"You were added to chat {chat.title}" if chat.restricted else f"{chat.login} added you to {chat.title}"
     return await NOTIFIER.notify(
         conn,

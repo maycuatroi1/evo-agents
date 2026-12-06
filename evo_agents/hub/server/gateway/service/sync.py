@@ -55,7 +55,6 @@ def fingerprint(fingerprint_key: str, provider: str, base_url: str, api_format: 
 
 
 async def wanted(engine: AsyncEngine, sealer: Sealer, fingerprint_key: str) -> dict[int, Wanted]:
-    """The live provider accounts the gateway serves, by secret id, each with its key opened."""
     rows = await repo.provider_accounts(engine)
     found = {}
     for row in rows:
@@ -83,12 +82,10 @@ async def wanted(engine: AsyncEngine, sealer: Sealer, fingerprint_key: str) -> d
 
 
 def _catalogs(entry: dict, base_url: str) -> bool:
-    """Whether ``base_url`` is the catalog's own for ``entry``, whose connection then takes the registry's URL."""
     return bool(entry.get("base_url")) and base_url.rstrip("/") == entry["base_url"].rstrip("/")
 
 
 async def _nodes(client: GatewayClient, wanting: dict[int, Wanted]) -> dict[int, str]:
-    """The node id of each account of a custom endpoint, made when missing or different; other nodes are deleted."""
     by_name = {want.node_name: want for want in wanting.values() if want.node_kind}
     kept: dict[int, str] = {}
     for node in await client.nodes():
@@ -122,7 +119,6 @@ def _same_node(node: Node, want: Wanted) -> bool:
 async def _connections(
     client: GatewayClient, wanting: dict[int, Wanted], nodes: dict[int, str]
 ) -> dict[int, Connection]:
-    """The hub's connection of each account; every other connection is deleted."""
     kept: dict[int, Connection] = {}
     for found in await client.connections():
         match = NAME.fullmatch(found.name)
@@ -136,7 +132,6 @@ async def _connections(
 
 
 async def _apply(client: GatewayClient, want: Wanted, found: Connection | None, node_id: str | None) -> str | None:
-    """Make the account's connection what it says; the change made, or None."""
     base_url = None if node_id else want.override
     if found is not None and found.name != want.name and found.base_url and not base_url and not node_id:
         await client.delete_connection(found.id)  # PUT cannot unset providerSpecificData.baseUrl
@@ -158,8 +153,6 @@ async def _apply(client: GatewayClient, want: Wanted, found: Connection | None, 
 async def reconcile(
     client: GatewayClient, engine: AsyncEngine, sealer: Sealer, fingerprint_key: str, seen: dict | None = None
 ) -> dict:
-    """One round: the gateway's nodes and connections made what the provider accounts say. What changed, counted;
-    ``seen`` gets the connection the gateway had of each account, with what it last saw of it."""
     wanting = await wanted(engine, sealer, fingerprint_key)
     nodes = await _nodes(client, wanting)
     kept = await _connections(client, wanting, nodes)  # listed after the nodes: a deleted node took its connections
@@ -177,9 +170,6 @@ async def reconcile(
 
 
 class GatewaySync:
-    """Runs ``reconcile`` at start, after a ``poke`` and every ``interval`` seconds, one round at a time; reads the
-    quota of the Z.ai and Kimi Code accounts with ``quota_hooks`` (transport, resolver: the tests' or none) as the module says."""
-
     def __init__(self, client: GatewayClient, engine: AsyncEngine, sealer: Sealer, secret: str, interval=INTERVAL):
         self.client, self.engine, self.sealer, self.interval = client, engine, sealer, interval
         self.quota_hooks: tuple = (None, None)
@@ -198,7 +188,6 @@ class GatewaySync:
         self._wake.set()
 
     async def settled(self) -> None:
-        """Wait until a round started after the last poke has ended."""
         asked = self._asked
         async with self._changed:
             await self._changed.wait_for(lambda: self._done >= asked)
@@ -223,8 +212,6 @@ class GatewaySync:
             await asyncio.sleep(DEBOUNCE)
 
     async def round(self) -> None:
-        """Sweep, reconcile and read the quotas under the round's lock: during a deploy the old api and the new one both
-        run this loop, and two reconciles at once would make an account's connection twice."""
         try:
             async with repo.round_lock(self.engine) as taken:
                 if not taken:
@@ -252,8 +239,6 @@ class GatewaySync:
         log.debug("gateway: reconciled", extra={"changes": changes})
 
     async def _sweep(self) -> int:
-        """Take back the keys of the runs that ended (``service.leases.sweep``), how many; a failure waits for the next
-        round."""
         from evo_agents.hub.server.gateway.service import leases  # it reads the gateway's client through this module
 
         try:
@@ -263,7 +248,6 @@ class GatewaySync:
             return 0
 
     async def _quotas(self, swept: int) -> None:
-        """Read the quota of every Z.ai and Kimi Code account when it is time, as the module says; a failure waits for the next."""
         from evo_agents.hub.server.accounts.service import quota as provider_quota  # it reads the accounts' cooldowns
 
         now = time.monotonic()
@@ -277,14 +261,12 @@ class GatewaySync:
 
 
 def poke(app: FastAPI) -> None:
-    """Ask for a round soon: a provider account was written. Nothing while the gateway is off."""
     sync = getattr(app.state, "gateway_sync", None)
     if sync is not None:
         sync.poke()
 
 
 def client_of(app: FastAPI) -> GatewayClient:
-    """The gateway's client; ``GatewayOff`` while the hub runs without one."""
     client = getattr(app.state, "gateway", None)
     if client is None:
         raise GatewayOff()
@@ -293,8 +275,6 @@ def client_of(app: FastAPI) -> GatewayClient:
 
 @dataclass(frozen=True)
 class Running:
-    """What the lifespan closes when the api stops: the sync's task and the gateway's client."""
-
     app: FastAPI
 
     async def aclose(self) -> None:
@@ -302,8 +282,6 @@ class Running:
 
 
 async def start(app: FastAPI, config: HubConfig) -> Running:
-    """Open the gateway's client and start its sync, when EVO_HUB_GATEWAY_SECRET is set; the app's state may carry
-    ``gateway_transport`` (an httpx transport, in tests) and ``gateway_interval``."""
     client = GatewayClient.from_config(config, getattr(app.state, "gateway_transport", None))
     app.state.gateway, app.state.gateway_sync, app.state.gateway_task = client, None, None
     if client is None:

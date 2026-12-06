@@ -15,9 +15,6 @@ WAIT_HOURS = 24  # a wait whose verdict never came wakes then: asking again read
 COMMAND = "evo-agents worker merge-check"
 
 
-# Asking for it
-
-
 class MergeCheckIn(BaseModel):
     repo: str = Field(min_length=1, max_length=200, pattern=LINE, description="the repo of the run's pull request")
     number: int | None = Field(None, ge=1, description="the pull request; null: the open one of the run's branch")
@@ -40,9 +37,6 @@ class MergeCheck(BaseModel):
     wake_at: datetime | None = Field(description="when the wait wakes at the latest")
 
 
-# The gate of the agent's merge command
-
-
 class MergeGateIn(BaseModel):
     repo: str = Field(min_length=1, max_length=200, pattern=LINE, description="owner/name of the pull request's repo")
     number: int = Field(ge=1, description="the pull request the merge command merges")
@@ -57,9 +51,6 @@ class MergeGate(BaseModel):
     head_sha: str | None = Field(description="the head the hub's verdict holds for; the merge pins it")
     reason: str | None = Field(description="why the command does not pass")
     command: str = Field(description="the command that asks for the check")
-
-
-# The agent of a held check's thread
 
 
 class MergeTriageIn(BaseModel):

@@ -57,7 +57,7 @@ MAX_ANSWER_PROMPT_CHARS = 4000  # of a message a person sends from an interactiv
 ANSWER_PROMPTS, ANSWER_WINDOW = 6, 60  # messages a person sends from interactive answers in that many seconds
 MAX_EMOJI_CHARS = 16  # code points of one emoji: a ZWJ family with skin tones fits
 MAX_NAME_CHARS = 100  # of a mentioned name: a handle's bound
-MAX_GUEST_CHARS = 200  # of a guest's name, a bridged group's sender who linked no account of the hub (0266)
+MAX_GUEST_CHARS = 200  # of a guest's name, a bridged group's sender who linked no account of the hub
 
 EYES, CHECK, CROSS, STOP = "\U0001f440", "✅", "❌", "⏹️"
 # The reaction a run of an agent puts on the message that started it, by the state it moves to; the hub takes EYES
@@ -78,7 +78,7 @@ VIA = ("login", "handle", "project", "thread", DIRECT, SETTLE, ANSWER, REPLY)
 # channel of a core plugin may take it as its kind (``evo_agents.plugins.manifest``)
 PLUGIN_VIA = "plugin"
 IMAGE_CHANGED = "image_changed"  # a member set the chat's image or took it off
-MESSAGE_CHANGED = "message_changed"  # a message reads otherwise now: outputs of its run went under it (0089)
+MESSAGE_CHANGED = "message_changed"  # a message reads otherwise now: outputs of its run went under it
 EVENT_KINDS = (
     "message",
     "reaction_added",
@@ -111,8 +111,6 @@ def _blanked(match: re.Match) -> str:
 
 
 def mention_names(text: str) -> list[str]:
-    """The names ``text`` mentions, lowered, each once, in the order they first appear, at most MAX_MENTIONS; code
-    spans and fenced code blocks are left out."""
     plain = _SPAN.sub(_blanked, _FENCE.sub(_blanked, text))
     names: list[str] = []
     for found in _MENTION.finditer(plain):
@@ -133,9 +131,6 @@ def _emoji_char(ch: str, keycap: bool) -> bool:
 
 
 def emoji_problem(text: str) -> str | None:
-    """Why ``text`` is not one emoji a reaction may be; None when it is. An emoji is a symbol (Unicode category So),
-    with what joins symbols into one (zero width joiner, variation selectors, skin tones, keycaps, the tags of a
-    flag): no letters, digits alone, spaces, markup or control characters."""
     if not text or len(text) > MAX_EMOJI_CHARS:
         return f"a reaction is one emoji of 1 to {MAX_EMOJI_CHARS} characters"
     keycap = _KEYCAP in text
@@ -147,8 +142,6 @@ def emoji_problem(text: str) -> str | None:
 
 
 def status_reaction(state: str, *, lost: bool = False) -> tuple[str | None, tuple[str, ...]] | None:
-    """(the emoji to put, the emoji to take off) for a run of an agent moving to ``state``; None when the state puts
-    none. A run ``lost`` on its last attempt (failed, its cause LOST_CAUSE) only takes EYES off: it puts nothing."""
     if lost and state == "failed":
         return None, (EYES,)
     emoji = STATUS_REACTIONS.get(state)
@@ -158,21 +151,14 @@ def status_reaction(state: str, *, lost: bool = False) -> tuple[str | None, tupl
 
 
 def chat_link(chat_id: int, message_id: int | None = None) -> str:
-    """The web page of a chat, as a notice links to it, at one message when given."""
     return f"/chats/{chat_id}" if message_id is None else f"/chats/{chat_id}?message={message_id}"
 
 
-# Faces and previews
-
-
 def image_url(chat_id: int, sha256: str | None) -> str | None:
-    """Where a member reads the image of chat ``chat_id`` whose SHA-256 is ``sha256``, a part of it in the URL so that a
-    browser keeps it until it changes; None for a chat without one."""
     return None if sha256 is None else route("chats", chat_id, "image", v=sha256[:16])
 
 
 def github_avatar(github_id: int | None) -> str | None:
-    """The avatar of GitHub account ``github_id``; None for a login that never signed in, whose account is unknown."""
     return None if github_id is None else f"{GITHUB_AVATARS}/u/{github_id}?s={AVATAR_PIXELS}&v=4"
 
 
@@ -189,9 +175,6 @@ _CODE = re.compile(r"(`+)(.+?)\1")
 
 
 def preview(text: str, limit: int = PREVIEW_CHARS) -> str:
-    """``text`` as the list of chats shows it: one line of plain words, its markdown left out (the marks of headings,
-    quotes, lists, rules, emphasis and code, a link's or an image's address, HTML tags), at most ``limit`` characters,
-    the last an ellipsis when it was cut. A mention stays as written."""
     plain = _FENCE_LINE.sub(" ", text)
     plain = _RULE.sub(" ", plain)
     plain = _LINE_MARK.sub("", plain)
@@ -218,8 +201,6 @@ _READ = re.compile(rf"(?:plugin\.chats:message:)?({_ID})|plugin\.chats:thread:({
 
 
 def read_ref(value) -> tuple[int, int | None, bool] | None:
-    """(the message ``value`` names, the chat a thread's item names or None, whether it names a thread) for an id, as
-    an int or its digits, or an item of READ_REF; None for anything else, or an id past MAX_ID."""
     if isinstance(value, bool) or not isinstance(value, (int, str)):
         return None
     found = _READ.fullmatch(str(value).strip())

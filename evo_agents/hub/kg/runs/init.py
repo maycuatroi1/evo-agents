@@ -44,16 +44,12 @@ def why_manual(login: str, all_projects: bool = False) -> list[str]:
 
 
 def why_changed(before: Mapping | None, after: Mapping | None) -> list[str]:
-    """What changed in the profile since the last run's, as ``init_run.changed`` says it; empty when nothing did."""
     return init_run.changed(before, after)
 
 
 def wants_run(
     *, has_config: bool, first_build: bool, last_profile: Mapping | None, profile: Mapping | None
 ) -> list[str]:
-    """The reasons to queue a run now for a project after a successful build whose profile is ``profile``: the first
-    build of a project with a config, else what changed since the last run's profile; no reasons without a profile or
-    for a project that never had a run (``last_profile`` None, not first)."""
     if not has_config or not profile:
         return []
     if first_build:
@@ -64,7 +60,6 @@ def wants_run(
 
 
 def budget(charter: Mapping | None, gate_budget: Mapping | None = None) -> dict:
-    """The caps of the run: the charter's review cost cap under the next run's caps, else the hub's defaults."""
     charter = charter or {}
     cap = (charter.get("review") or {}).get("budget_usd")
     base = dict(gate_budget or {})
@@ -79,8 +74,6 @@ def budget(charter: Mapping | None, gate_budget: Mapping | None = None) -> dict:
 
 
 def previous_optimize(body: Mapping | None) -> list[str]:
-    """The figures the optimize loop left for the next run (``body["optimize"]``: before and after, each with the
-    holdout's figures), as lines of the prompt; the Curator decides to keep or revert."""
     found = (body or {}).get("optimize") if isinstance(body, Mapping) else None
     if not isinstance(found, Mapping) or not found:
         return []
@@ -107,8 +100,6 @@ def prompt(
     samples=(),
     optimize: Mapping | None = None,
 ) -> str:
-    """The text the Curator's run starts with: ``init_run.prompt_lines`` with the commands of the hub and the figures the
-    optimize loop left. Item text is limited to ``samples``, names the caller cleared for the run's sink."""
     from evo_agents.kg import profile as kg_profile
 
     tools = TOOLS.format(project=project, run=run_id)
@@ -131,7 +122,6 @@ def prompt(
 
 
 def summary(project: str, row_state: str, body: Mapping | None) -> str:
-    """One line on a run for a list and a notification."""
     body = body or {}
     decision = body.get("decision") or {}
     if row_state in ("queued", "running"):
@@ -143,7 +133,6 @@ def summary(project: str, row_state: str, body: Mapping | None) -> str:
 
 
 def report(project: str, run_id: int, why: list[str], state: str, body: Mapping | None, error: str | None) -> str:
-    """The markdown report of a run that ended."""
     body = body or {}
     decision = body.get("decision") or {}
     lines = [f"# KG init #{run_id} of {project}: {state}", "", "Asked because: " + ("; ".join(why) or "-") + ".", ""]

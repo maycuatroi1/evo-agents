@@ -27,14 +27,11 @@ FCM_VARIABLE = "EVO_HUB_FCM_SERVICE_ACCOUNT"
 
 
 def unset(variables: tuple[str, ...], values: tuple[Any, ...]) -> list[str]:
-    """The names among ``variables`` whose value is empty."""
     return [name for name, value in zip(variables, values, strict=True) if not value]
 
 
 @dataclass(frozen=True)
 class Section:
-    """A part of the configuration: a subclass's fields are HubConfig's of the same names."""
-
     title: ClassVar[str]
 
     @classmethod
@@ -43,11 +40,9 @@ class Section:
 
     @classmethod
     def of(cls, config: object) -> Self:
-        """This section of ``config``."""
         return cls(**{name: getattr(config, name) for name in cls.names()})
 
     def missing(self) -> list[str]:
-        """The variables this section still needs; empty when what it configures can run, or needs none."""
         return []
 
 
@@ -85,7 +80,6 @@ class WebLogin(Section):
     github_timeout: float
 
     def missing(self) -> list[str]:
-        """The variables the web sign-in still needs; empty when it can run."""
         variables = ("EVO_HUB_GITHUB_CLIENT_ID", "EVO_HUB_GITHUB_CLIENT_SECRET", "EVO_HUB_SESSION_SECRET")
         values = (self.github_client_id, self.github_client_secret, self.session_secret, self.public_url)
         return unset((*variables, "EVO_HUB_PUBLIC_URL"), values)
@@ -105,7 +99,6 @@ class BlobStoreSection(Section):
     blob_concurrency: int
 
     def missing(self) -> list[str]:
-        """The EVO_HUB_S3_* variables the blob store still needs; empty when it is configured."""
         values = (self.s3_endpoint, self.s3_bucket, self.s3_access_key_id, self.s3_secret_access_key)
         return unset(S3_VARIABLES, values)
 
@@ -141,7 +134,6 @@ class Credentials(Section):
     secrets_key: bytes | None
 
     def missing(self) -> list[str]:
-        """The variable the hub needs to keep secrets and lease credentials; empty when it can."""
         return [] if self.secrets_key else ["EVO_HUB_SECRETS_KEY"]
 
 
@@ -154,11 +146,9 @@ class GitHubApps(Section):
     curator_app_private_key: str | None
 
     def missing(self) -> list[str]:
-        """The EVO_HUB_GITHUB_APP_* variables the runs' GitHub tokens still need; empty when the App is configured."""
         return unset(GITHUB_APP_VARIABLES, (self.github_app_id, self.github_app_private_key))
 
     def curator_missing(self) -> list[str]:
-        """The EVO_HUB_CURATOR_APP_* variables the Curator's runs still need; empty when its App is configured."""
         return unset(CURATOR_APP_VARIABLES, (self.curator_app_id, self.curator_app_private_key))
 
 
@@ -170,7 +160,6 @@ class Telegram(Section):
     telegram_api_url: str
 
     def missing(self) -> list[str]:
-        """The EVO_HUB_TELEGRAM_* variables the Telegram channel still needs; empty when it is on."""
         return unset(TELEGRAM_VARIABLES, (self.telegram_bot_token, self.telegram_webhook_secret))
 
 
@@ -187,16 +176,13 @@ class Push(Section):
     fcm_private_key: str | None
 
     def webpush_missing(self, subject: str | None) -> list[str]:
-        """The variables Web Push still needs, the key and a ``subject``; empty when it is on."""
         missing = [] if self.vapid_private_key else [VAPID_VARIABLES[0]]
         return missing + ([] if subject else [VAPID_VARIABLES[1]])
 
     def apns_missing(self) -> list[str]:
-        """The EVO_HUB_APNS_* variables APNs still needs; empty when the hub sends to iPhones."""
         return unset(APNS_VARIABLES, (self.apns_key_id, self.apns_team_id, self.apns_private_key))
 
     def fcm_missing(self) -> list[str]:
-        """The variable FCM still needs; empty when the hub sends to Android phones."""
         return [] if self.fcm_private_key else [FCM_VARIABLE]
 
 
@@ -211,7 +197,6 @@ class Plugins(Section):
     plugin_host_token: str | None
 
     def missing(self) -> list[str]:
-        """The EVO_HUB_PLUGIN_HOST_* variables the backends of isolated plugins still need; empty when they run."""
         return unset(PLUGIN_HOST_VARIABLES, (self.plugin_host_url, self.plugin_host_token))
 
 
@@ -222,7 +207,6 @@ class Gateway(Section):
     gateway_secret: str | None
 
     def missing(self) -> list[str]:
-        """The variable the model gateway still needs; empty when it is on."""
         return [] if self.gateway_secret else [GATEWAY_VARIABLES[1]]
 
 
@@ -246,9 +230,6 @@ S = TypeVar("S", bound=Section)
 
 
 class Part(Generic[S]):
-    """A section as an attribute of HubConfig: ``config.telegram`` is ``Telegram.of(config)``. Not a dataclass field,
-    having no annotation."""
-
     def __init__(self, section: type[S]) -> None:
         self.section = section
 

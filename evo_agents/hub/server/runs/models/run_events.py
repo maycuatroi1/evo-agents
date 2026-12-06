@@ -28,8 +28,6 @@ RUN_FULL = (
 
 @dataclass(frozen=True)
 class RunFull:
-    """A refusal of a run past its MAX_RUN_EVENTS: the route answers it 413 with this message and detail."""
-
     message: str
     detail: list[dict] = field(default_factory=list)
 
@@ -85,9 +83,6 @@ class MessageIn(BaseModel):
 
 @dataclass
 class FollowUpRefused:
-    """A refusal of a follow-up of a finished run: the route answers it 409 with this message, and a detail whose
-    follow_up is refused, with the reason."""
-
     message: str
     reason: str
 

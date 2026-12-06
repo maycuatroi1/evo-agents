@@ -49,26 +49,19 @@ OFF = "the model gateway is not configured: set EVO_HUB_GATEWAY_SECRET (docs/hub
 
 
 def zulu(moment: datetime) -> str:
-    """``moment`` in UTC as the gateway's expiresAt takes it, ending in Z: OmniRoute's zod datetime() refuses an
-    offset such as +00:00 with a 400."""
     return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
 
 
 def derive(secret: str, label: str) -> str:
-    """The value the gateway's entrypoint derives from the root ``secret`` under ``label``, in hex."""
     return hmac.new(secret.encode(), (CONTEXT + label).encode(), hashlib.sha256).hexdigest()
 
 
 class GatewayOff(Exception):
-    """The hub runs without a gateway: EVO_HUB_GATEWAY_SECRET is not set."""
-
     def __init__(self) -> None:
         super().__init__(OFF)
 
 
 class GatewayError(Exception):
-    """A call to the gateway failed; the message names the call and the status, never what the gateway answered."""
-
     def __init__(self, what: str, status: int | None = None) -> None:
         super().__init__(f"the model gateway failed to {what}" + (f" (HTTP {status})" if status else ""))
         self.status = status
@@ -163,9 +156,6 @@ def _key(data: dict) -> GatewayKey:
 
 
 class GatewayClient:
-    """The gateway at ``url``, signed in with the password derived from ``secret``. ``transport`` replaces the
-    network in tests."""
-
     def __init__(self, url: str, secret: str, transport: httpx.AsyncBaseTransport | None = None) -> None:
         self.url = url.rstrip("/")
         self._password = derive(secret, DERIVED["INITIAL_PASSWORD"])
@@ -175,7 +165,6 @@ class GatewayClient:
 
     @classmethod
     def from_config(cls, config: HubConfig, transport: httpx.AsyncBaseTransport | None = None) -> GatewayClient | None:
-        """The client of the configured gateway, or None without EVO_HUB_GATEWAY_SECRET."""
         if not config.gateway_secret or not config.gateway_url:
             return None
         return cls(config.gateway_url, config.gateway_secret, transport)
@@ -187,7 +176,6 @@ class GatewayClient:
         await self._http.aclose()
 
     async def healthy(self) -> bool:
-        """Whether the gateway answers its health check within HEALTH_TIMEOUT."""
         try:
             response = await self._http.get("/api/health", timeout=HEALTH_TIMEOUT)
         except httpx.HTTPError:
@@ -210,7 +198,6 @@ class GatewayClient:
         return cookie
 
     async def _call(self, method: str, path: str, what: str, body: dict | None = None, params=None) -> dict:
-        """The JSON the gateway answers, signed in first when the session is missing or refused once."""
         for attempt in (1, 2):
             cookie = self._cookie or await self._sign_in()
             try:
@@ -230,14 +217,11 @@ class GatewayClient:
                 raise GatewayError(f"{what}: the answer is not JSON") from None
         raise GatewayError(what, 401)
 
-    # Connections and the nodes of endpoints members named
-
     async def connections(self) -> list[Connection]:
         found = await self._call("GET", "/api/providers", "list its connections")
         return [_connection(item) for item in found.get("connections") or []]
 
     async def create_connection(self, provider: str, name: str, key: str, base_url: str | None = None) -> Connection:
-        """A connection of ``provider`` with ``key``, at ``base_url`` when given; the gateway makes it inactive."""
         body = {"provider": provider, "name": name, "apiKey": key}
         if base_url:
             body["providerSpecificData"] = {"baseUrl": base_url}  # pyright: ignore[reportArgumentType]
@@ -273,18 +257,13 @@ class GatewayClient:
         return _node(found["node"])
 
     async def delete_node(self, node_id: str) -> None:
-        """The node and, with it, its connections."""
         await self._call("DELETE", f"/api/provider-nodes/{node_id}", "delete a provider node")
-
-    # API keys of the gateway and their usage
 
     async def keys(self) -> list[GatewayKey]:
         found = await self._call("GET", "/api/keys", "list its API keys")
         return [_key(item) for item in found.get("keys") or []]
 
     async def create_key(self, name: str, connections: list[str], expires_at: datetime | None = None) -> IssuedKey:
-        """A key that reaches only ``connections``, until ``expires_at`` when given; no request made with it is
-        logged."""
         ends = None if expires_at is None else zulu(expires_at)
         body = {"name": name, "allowedConnections": list(connections), "noLog": True, "expiresAt": ends}
         found = await self._call("POST", "/api/keys", "create an API key", body)
@@ -306,11 +285,7 @@ class GatewayClient:
             float(summary.get("totalCost") or 0.0),
         )
 
-    # A run's requests to a model, relayed by the hub's gateway route (``gateway.routes.proxy``)
-
     async def relay(self, method: str, path: str, key: str, headers: dict[str, str], content: bytes) -> httpx.Response:
-        """Send a run's request to the gateway's client endpoint ``path`` with the gateway's ``key`` and return its
-        answer unread, to stream: the caller closes it. RELAY_TIMEOUT between two chunks."""
         sent = {**headers, "authorization": f"Bearer {key}"}
         request = self._http.build_request(method, path, headers=sent, content=content, timeout=RELAY_TIMEOUT)
         try:

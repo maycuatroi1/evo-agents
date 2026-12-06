@@ -84,14 +84,8 @@ def _text(text: str, *, error: bool = False) -> dict:
     return {"content": [{"type": "text", "text": text}], "is_error": error}
 
 
-# Who a tool acts for
-
-
 @dataclass(frozen=True)
 class Acting:
-    """The person a tool acts for, their access to the project, the session's sink, and for the agent of a run: the
-    run, its kind, whether it is a run of @ba, and the access of the member whose worker runs it when another."""
-
     access: ProjectAccess
     person: Principal
     sink: str | None
@@ -101,7 +95,6 @@ class Acting:
     worker: ProjectAccess | None = None
 
     def sees(self, doc: store.DocumentRow) -> bool:
-        """Whether the member whose worker runs the agent sees ``doc`` too (always without a run of another's)."""
         if self.worker is None:
             return True
         through = store.sink_of(self.worker, self.sink)
@@ -120,7 +113,6 @@ async def _access(conn: AsyncConnection, person: Principal, project: str) -> Pro
 
 
 async def _is_ba(conn: AsyncConnection, context: CoreContext, profile_id: int | None) -> bool:
-    """Whether ``profile_id`` is the profile of the project's agent type ba, enabled and on."""
     plugin = await enabled_in(conn, context.plugin, context.project_id)
     kind = await enabled_type(conn, context.project_id, plugin.id, BA) if plugin is not None else None
     return (
@@ -132,7 +124,6 @@ async def _is_ba(conn: AsyncConnection, context: CoreContext, profile_id: int | 
 
 
 async def acting(conn: AsyncConnection, params: dict, context: CoreContext) -> Acting:
-    """Who the tool of ``params`` acts for (see the module)."""
     if context.run_id is None:
         login = (params.get("caller") or {}).get("login") or ""
         user_id = await people.user_id(conn, login)
@@ -162,7 +153,6 @@ async def _document(conn: AsyncConnection, who: Acting, slug: str, *, lock: bool
 
 
 async def _answer(params: dict, context: CoreContext, work) -> dict:
-    """``work(conn, acting)`` in one transaction, its text the tool's answer; a refusal as the tool's error."""
     assert context.engine is not None  # the hub calls a tool of its own feature with its engine
     try:
         async with UnitOfWork(context.engine) as conn:
@@ -178,9 +168,6 @@ async def _answer(params: dict, context: CoreContext, work) -> dict:
         return _text("\n".join(lines), error=True)
     except IntegrityError:
         return _text(f"error: {RACE}", error=True)
-
-
-# Reading
 
 
 def _version_line(doc: store.DocumentRow, row: store.VersionRow) -> str:
@@ -209,7 +196,6 @@ async def _documents(conn: AsyncConnection, who: Acting) -> str:
 
 
 def _rev_text(known: revisions.History | None, key: str, number: int) -> str:
-    """`` r5 (the approved baseline holds r4)`` for a use case, empty for another item."""
     revision = known.at(key, number) if known is not None else None
     if revision is None or revision.dropped:
         return ""
@@ -241,7 +227,6 @@ def _item_text(
 
 
 def _open_lines(slug: str, rows: list[findings.FindingRow]) -> list[str]:
-    """The open findings of document ``slug``, each on one line, the first SHOWN_FINDINGS of them whole."""
     if not rows:
         return []
     lines = [f"Open findings of {slug} ({len(rows)}):"]
@@ -255,7 +240,6 @@ def _open_lines(slug: str, rows: list[findings.FindingRow]) -> list[str]:
 
 
 def _threads_lines(found: list[threads.Thread], content: Document) -> list[str]:
-    """The open threads of an item and the items under it, one line each."""
     lines = []
     for thread in found:
         root = thread.root
@@ -304,7 +288,6 @@ async def _read(conn: AsyncConnection, who: Acting, args: dict) -> str:
 
 
 async def read(params: dict, context: CoreContext) -> dict:
-    """The tool ``srs__read``: the documents, a version as Markdown, or an item with the items under it."""
     return await _answer(params, context, _read)
 
 
@@ -331,7 +314,6 @@ async def _search(conn: AsyncConnection, who: Acting, args: dict) -> str:
 
 
 async def search(params: dict, context: CoreContext) -> dict:
-    """The tool ``srs__search``: items of the latest versions by code, alias or words."""
     return await _answer(params, context, _search)
 
 
@@ -352,11 +334,7 @@ async def _diff(conn: AsyncConnection, who: Acting, args: dict) -> str:
 
 
 async def diff(params: dict, context: CoreContext) -> dict:
-    """The tool ``srs__diff``: what changed between two versions, item by item."""
     return await _answer(params, context, _diff)
-
-
-# Writing
 
 
 def _ba_run(who: Acting, tool: str, kinds: tuple[str, ...]) -> None:
@@ -366,8 +344,6 @@ def _ba_run(who: Acting, tool: str, kinds: tuple[str, ...]) -> None:
 
 
 async def _loop_author(conn: AsyncConnection, who: Acting) -> int | None:
-    """The goal's owner, for a task run of @ba the Loop handed out for a use case (``loop.runs_of``); 403 for any
-    other task run, which proposes nothing."""
     if who.run_kind != "task":
         return None
     author_id = await use_case_author(conn, who.run_id)
@@ -381,9 +357,6 @@ async def _loop_author(conn: AsyncConnection, who: Acting) -> int | None:
 
 
 async def _author(conn: AsyncConnection, who: Acting, doc: store.DocumentRow) -> tuple[Principal, ProjectAccess]:
-    """(who a version @ba proposes of ``doc`` is written as, their access): the author of the version whose settle
-    chat the run is in (``repository.settle.proposer``); for the Loop's use case, the goal's owner; else the person the run acts
-    for."""
     author_id = await _loop_author(conn, who) or await proposer(conn, who.run_id, doc.id)
     if author_id is None or author_id == who.person.user_id:
         return who.person, who.access
@@ -439,7 +412,6 @@ async def _propose(conn: AsyncConnection, who: Acting, args: dict) -> str:
 
 
 async def propose(params: dict, context: CoreContext) -> dict:
-    """The tool ``srs__propose``: a document's next version from @ba's changes, in review at once."""
     return await _answer(params, context, _propose)
 
 
@@ -456,15 +428,10 @@ async def _comment(conn: AsyncConnection, who: Acting, args: dict) -> str:
 
 
 async def comment(params: dict, context: CoreContext) -> dict:
-    """The tool ``srs__comment``: a comment of the person the run works for, drafted by the run."""
     return await _answer(params, context, _comment)
 
 
-# Findings
-
-
 async def _settler(conn: AsyncConnection, who: Acting, login: str | None) -> int | None:
-    """The id of the member ``login`` names as having settled a finding, who must hold a grant on the project."""
     if login is None:
         return None
     user_id = await people.user_id(conn, login)
@@ -535,7 +502,6 @@ async def _finding(conn: AsyncConnection, who: Acting, args: dict, graph_refs) -
 
 
 async def finding(params: dict, context: CoreContext) -> dict:
-    """The tool ``srs__finding``: record a finding with its sources, or resolve, waive or reopen one."""
     return await _answer(params, context, lambda conn, who, args: _finding(conn, who, args, context.graph_refs))
 
 

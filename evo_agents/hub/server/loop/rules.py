@@ -102,11 +102,7 @@ NOTED_RESULTS = (VALIDATED, *ENDED_CLAIMS)  # what a baseline writes into a clai
 ENDED_COMMENT = "Claim {claim} of canvas {canvas} is {status} since baseline {baseline}: the Loop stops its work items."
 
 
-# What an event makes
-
-
 def use_case_work(event: Event, view: View, moved: dict) -> list[Effect]:
-    """Row 3: a claim moved to testing by a baseline."""
     payload = event.payload
     goal = view.goal_of_canvas(payload["canvas_id"])
     if goal is None:
@@ -132,7 +128,6 @@ def use_case_work(event: Event, view: View, moved: dict) -> list[Effect]:
 
 
 def noted(event: Event, view: View, moved: dict) -> list[Effect]:
-    """Rows 4 and 5: a claim validated, invalidated or retired by a baseline, noted in its chain."""
     payload, to = event.payload, moved["to"]
     chain = view.chain(moved["claim_id"])
     if not chain:
@@ -167,7 +162,6 @@ def _codes(payload: dict, change: str) -> list[str]:
 
 
 def _chains(event: Event, view: View) -> list[tuple[ItemView, list[str]]]:
-    """(the use_case work item, the use cases the version added for it) of each chain the approved version answers."""
     payload = event.payload
     added, changed = _codes(payload, "added"), _codes(payload, "changed")
     drafted = view.versions.get(payload["version_id"])
@@ -193,7 +187,6 @@ def _chains(event: Event, view: View) -> list[tuple[ItemView, list[str]]]:
 
 
 def approved(event: Event, view: View) -> list[Effect]:
-    """Row 6: a version answering a use_case work item, approved."""
     payload, effects = event.payload, []
     for item, codes in _chains(event, view):
         if not item.finished:
@@ -222,9 +215,6 @@ def approved(event: Event, view: View) -> list[Effect]:
     return effects
 
 
-# What the clock makes
-
-
 def _brainstorm(view: View, goal) -> WorkSpec | None:
     revision = f"brainstorm:{goal.code}:r{goal.revision}"
     if revision not in view.keys:
@@ -237,16 +227,11 @@ def _brainstorm(view: View, goal) -> WorkSpec | None:
     return WorkSpec(BRAINSTORM, weekly, goal.id, owner=STRATEGIST, detail={"week": view.week})
 
 
-# Where a work item moves
-
-
 def cancel(item: ItemView, reason: str, **detail) -> Transition:
     return Transition(item.id, CANCELLED, CANCELLED_EVENT, reason=reason, detail=detail)
 
 
 def _stale(item: ItemView, view: View) -> Transition | None:
-    """Rows 4, 8 and 14: the work item's goal paused or closed, its claim ended, or its frame task closed before a
-    run was handed out for it."""
     goal = view.goals.get(item.goal_id) if item.goal_id is not None else None
     if goal is None or goal.status != ACTIVE:
         return cancel(item, "goal_paused" if goal is not None and goal.status == PAUSED else "goal_closed")
@@ -265,7 +250,6 @@ def run_of(item: ItemView, view: View) -> RunView | None:
 
 
 def run_end(item: ItemView, view: View) -> Transition | None:
-    """A run of the work item that ended other than done: cancelled by a person, or a failure."""
     run = run_of(item, view)
     if run is None or not run.ended or run.state == "done":
         return None
@@ -275,9 +259,6 @@ def run_end(item: ItemView, view: View) -> Transition | None:
 
 
 def failure(item: ItemView, **detail) -> Transition:
-    """A failure of the work item (the report's section Triage): queued again at the first, triage at the second
-    (watching until the chat run of its triage thread ends, TRIAGE_WAIT_MINUTES at most), and a decision of a person
-    from the third on (waiting_human, ``loop_decision``)."""
     count = item.failures + 1
     detail = {**detail, "failures": count}
     if count >= ASK_AT:
@@ -288,8 +269,6 @@ def failure(item: ItemView, **detail) -> Transition:
 
 
 def triaged(item: ItemView, view: View) -> Transition | None:
-    """A work item in triage queued again once the tick opened its thread and the thread's chat run ended, or
-    TRIAGE_WAIT_MINUTES passed, or no agent was asked."""
     triage = item.detail.get("triage")
     if not isinstance(triage, dict) or (triage.get("failures"), triage.get("attempts")) != (
         item.failures,
@@ -305,8 +284,6 @@ def triaged(item: ItemView, view: View) -> Transition | None:
 
 
 def asks(item: ItemView, run: RunView, reason: str) -> Transition | None:
-    """A work item whose run's agent waits for its owner (a question, a decision) waits for a person with
-    ``reason``; back to running once the agent goes on."""
     if item.state == RUNNING and run.asks:
         return Transition(item.id, WAITING_HUMAN, WAITING, reason=reason, detail={"asked_in": run.id})
     if item.state == WAITING_HUMAN and item.reason == reason and not run.asks and not run.ended:
@@ -315,7 +292,6 @@ def asks(item: ItemView, run: RunView, reason: str) -> Transition | None:
 
 
 def _brainstormed(item: ItemView, view: View) -> Transition | None:
-    """A brainstorm whose task run is done, with the proposals it made."""
     run = run_of(item, view)
     if item.state == RUNNING and run is not None and run.state == "done":
         return Transition(item.id, DONE, DONE_EVENT, detail={"run_id": run.id, "proposals": run.proposals})
@@ -323,9 +299,6 @@ def _brainstormed(item: ItemView, view: View) -> Transition | None:
 
 
 def _in_review(item: ItemView, version: VersionView) -> Transition | None:
-    """Where the version a use_case drafted leaves it: waiting for its review (``srs_review``), for the settle chat of
-    an open finding of level decide (``srs_finding``), queued again with the reviewer's request for changes, or
-    cancelled when a person withdrew it. None of these is a failure; approved is row 6's."""
     where = {"document": version.document, "version": version.number}
     if version.state == WITHDRAWN:
         return cancel(item, "person", **where)
@@ -342,9 +315,6 @@ def _in_review(item: ItemView, version: VersionView) -> Transition | None:
 
 
 def _drafted(item: ItemView, view: View) -> Transition | None:
-    """A use_case past its stable hours; one whose task run ended, by the version it drafted. A use_case is done when
-    its version is approved (row 6), not when its run ends; a run done with no version in review, or none newer than
-    the one changes were asked of, is a failure."""
     if item.state == WATCHING and item.reason == "stable":
         stable_at = item.detail.get("stable_at")
         if stable_at is None or view.now >= datetime.fromisoformat(stable_at):
@@ -364,7 +334,6 @@ def _drafted(item: ItemView, view: View) -> Transition | None:
 
 
 def _frame(item: ItemView, view: View) -> Transition | None:
-    """Row 7: a build from the approval of its version to its frame task, and on to queued once the task is ready."""
     approval = view.approvals.get(item.detail.get("version_id"))
     if approval is None:
         return None  # the plugin srs has not handled the approval yet
@@ -380,10 +349,6 @@ def _frame(item: ItemView, view: View) -> Transition | None:
 
 
 def _covered(item: ItemView, view: View, run_id: int | None = None) -> Transition | None:
-    """A build that a plan on the hub covers (``covering``) done with a deliver of that plan, as if its author run had
-    written it: queued before any author run, or its author run ended with no plan of its own. A plan completed already
-    has a deliver done at once, as ``loop adopt`` makes it; a plan that a deliver of the Loop has already keeps it (the
-    key is taken) and the ledger reads this build through it (``srs_ledger.sync``)."""
     cover = view.covered.get(item.id)
     if cover is None:
         return None
@@ -406,8 +371,6 @@ def _covered(item: ItemView, view: View, run_id: int | None = None) -> Transitio
 
 
 def _gap(item: ItemView, view: View) -> Transition | None:
-    """A build whose plan leaves out a criterion of its use cases, or asks a blocking question, waits for their owner
-    (``acceptance_gap``, ``acceptance_gate``) instead of going on to its deliver; None once nothing is left out."""
     gap = view.gaps.get(item.id)
     if gap is None:
         return None
@@ -418,9 +381,6 @@ def _gap(item: ItemView, view: View) -> Transition | None:
 
 
 def move_build(item: ItemView, view: View) -> Transition | None:
-    """Rows 7 and 9: a build to its frame task; queued with a plan that covers it, a deliver of that plan (not when its
-    owner asked for the plan to be written again); its author run waiting for a person's answer; written and ended, a
-    deliver of its plan, else of a plan that covers it, once the plan keeps every criterion of its use cases."""
     if item.state == WATCHING:
         return _frame(item, view)
     if item.state == QUEUED:
@@ -452,9 +412,6 @@ def move_build(item: ItemView, view: View) -> Transition | None:
 
 
 def _merging(item: ItemView, view: View, run: RunView) -> Transition:
-    """A deliver whose plan run is done: waiting on the merge queue, or on a person for the repos the queue does not
-    merge (``merge_manual``); done at once when the plan marks each of those merged already (the pull requests its run
-    merged, ``github_merges``)."""
     detail = {"run_id": run.id, "repos": list(run.repos)}
     if run.repos and all(repo in view.manual for repo in run.repos):
         if all(repo in view.released.get(item.plan_id or "", frozenset()) for repo in run.repos):
@@ -471,15 +428,10 @@ def _released(item: ItemView, merges: tuple) -> Transition:
 
 
 def _through(merge: MergeView) -> bool:
-    """Whether a merge request of the queue is through: what follows its merge is over, or it merged where its repo
-    names no check job, or a person merged it on GitLab and the queue closed it (``outside``)."""
     return merge.state == MERGE_FINAL or (merge.state == MERGED and not merge.checked) or merge.outside
 
 
 def _merged(item: ItemView, view: View) -> Transition | None:
-    """Rows 10 and 11: each merge request of the plan through the queue (or merged by a person on GitLab), and each
-    repo the queue does not merge marked merged in the plan, is the deliver done; a revert is a failure; one blocked or
-    paused waits for a person."""
     merges = view.merges.get(item.plan_id or "", ())
     reverted = [merge.id for merge in merges if merge.state == REVERTED]
     if reverted:
@@ -505,7 +457,6 @@ def _merged(item: ItemView, view: View) -> Transition | None:
 
 
 def _deliver(item: ItemView, view: View) -> Transition | None:
-    """A deliver's plan run, its decisions included, then the merge requests of its plan."""
     run = run_of(item, view)
     if run is not None and (item.state == RUNNING or item.reason == "run_decision"):
         asking = asks(item, run, "run_decision")
@@ -520,8 +471,6 @@ def _deliver(item: ItemView, view: View) -> Transition | None:
 
 
 class Rules:
-    """The engine ``rules/1`` (``model.RULES_1``)."""
-
     name = RULES_1
 
     def rules(self, event: Event, view: View) -> list[Effect]:
@@ -557,8 +506,6 @@ class Rules:
         return self.move(item, view)
 
     def move(self, item: ItemView, view: View) -> Transition | None:
-        """Where an unfinished work item of a core kind moves by its kind's own rule; None for a kind this engine has
-        no rule of (a discover of rules/2 read by rules/1)."""
         move = MOVES.get(item.kind)
         return None if move is None else move(item, view)
 

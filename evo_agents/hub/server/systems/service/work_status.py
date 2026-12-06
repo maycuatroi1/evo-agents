@@ -72,8 +72,6 @@ CHILD = "evo.child_run_id"
 
 @dataclass
 class _Read:
-    """What the queries read of a batch of traces."""
-
     traces: dict[int, Any]  # trace: its row of _trace_query
     spans: dict[int, list] = field(default_factory=dict)  # trace: its invoke_agent spans, oldest first
     threads: dict[int, list] = field(default_factory=dict)
@@ -123,7 +121,6 @@ def _trace_query(trace_ids: list[int]):
 
 
 def first_line(body: str | None) -> str:
-    """The default title of a trace whose first message is ``body``: its first line that holds words, clipped."""
     line = next((part.strip() for part in (body or "").splitlines() if part.strip()), "")
     return line if len(line) <= TITLE_CHARS else line[: TITLE_CHARS - 3].rstrip() + "..."
 
@@ -150,7 +147,6 @@ async def _threads(conn: AsyncConnection, read: _Read, trace_ids: list[int]) -> 
 
 
 async def _decisions(conn: AsyncConnection, read: _Read) -> None:
-    """The decisions of the runs of each trace and of the Orchestrator's runs on its threads, in its project."""
     owner: dict[int, int] = {}
     for trace_id, spans in read.spans.items():
         owner.update((span.run_id, trace_id) for span in spans)
@@ -173,7 +169,6 @@ async def _decisions(conn: AsyncConnection, read: _Read) -> None:
 
 
 async def _awaited(conn: AsyncConnection, read: _Read) -> None:
-    """The run each open wait of the traces awaits, and the handles of those runs."""
     waits = [d for found in read.decisions.values() for d in found if _is_wait(d) and d.state == "open"]
     read.awaited.update((d.id, d.awaits_run_id) for d in waits if d.awaits_run_id is not None)
     for threads in read.threads.values():
@@ -208,8 +203,6 @@ async def _read(conn: AsyncConnection, trace_ids: list[int]) -> _Read:
 
 
 async def person_decisions(conn: AsyncConnection, trace_id: int) -> list:
-    """The decisions of trace ``trace_id`` that ask a person, open or not (the rows ``_decisions`` reads), oldest
-    first."""
     read = await _read(conn, [trace_id])
     return [d for d in read.decisions.get(trace_id, []) if not _is_wait(d) and d.asked_login is not None]
 
@@ -219,7 +212,6 @@ def _asks_person(decision) -> bool:
 
 
 def status_of(read: _Read, trace_id: int) -> str:
-    """The status of trace ``trace_id`` (see the module's docstring)."""
     trace, spans = read.traces[trace_id], read.spans.get(trace_id, [])
     if any(_asks_person(d) for d in read.decisions.get(trace_id, [])):
         return "needs_person"
@@ -250,7 +242,6 @@ def _waiting(read: _Read, trace_id: int) -> WorkWaiting | None:
 
 
 def outcome_of(row) -> str | None:
-    """The outcome a trace's row reads (see the module's docstring): a not_met a member marked handled reads null."""
     if row["outcome"] == "not_met" and row["handled_at"] is not None:
         return None
     return row["outcome"]
@@ -278,19 +269,13 @@ def _brief(read: _Read, trace_id: int) -> WorkBrief:
 
 
 async def briefs(conn: AsyncConnection, trace_ids: list[int]) -> dict[int, WorkBrief]:
-    """{trace: its ``WorkBrief``} of the traces of ``trace_ids`` that exist."""
     if not trace_ids:
         return {}
     read = await _read(conn, sorted(set(trace_ids)))
     return {trace_id: _brief(read, trace_id) for trace_id in read.traces}
 
 
-# The card
-
-
 async def _left(conn: AsyncConnection, row) -> str | None:
-    """What the run of ask ``row`` named as left, when the trace's project lets in what the run's project says
-    (``agents.service.asks.withheld_from``, as for its answer); None else."""
     if row.left is None or row.run_project_id == row.project_id:
         return row.left
     from evo_agents.hub.server.agents.service.asks import (
@@ -428,7 +413,6 @@ def _card(read: _Read, trace_id: int, asks: list[WorkAsk], used: tuple, limits: 
 
 
 async def cards(conn: AsyncConnection, trace_ids: list[int]) -> dict[int, WorkCard]:
-    """{trace: its ``WorkCard``} of the traces of ``trace_ids`` that exist."""
     if not trace_ids:
         return {}
     read = await _read(conn, sorted(set(trace_ids)))
@@ -450,7 +434,6 @@ async def cards(conn: AsyncConnection, trace_ids: list[int]) -> dict[int, WorkCa
 
 
 def card_state(card: WorkCard) -> str:
-    """A short key of what ``card`` shows that a move changes: when it is the one stored, the streams are not told."""
     shown = card.model_dump(
         mode="json",
         include={"title", "goal", "done_when", "status", "agent", "waiting", "outcome", "left", "handled_by"},

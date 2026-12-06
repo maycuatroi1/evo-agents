@@ -97,8 +97,6 @@ HARD_ROLES = re.compile(r"architect|security|lead|principal", re.IGNORECASE)
 
 @dataclass(frozen=True)
 class Rating:
-    """A run's difficulty and where it came from; ``difficulty`` None: the rules could not tell (the scorer may)."""
-
     difficulty: str | None
     source: str
     reason: str
@@ -106,9 +104,6 @@ class Rating:
 
 @dataclass(frozen=True)
 class Quota:
-    """What the subscription of a run has left: the share of its weekly window left, 0 to 1, and the share of its
-    five-hour window used. ``known`` False: no account of it reported any, so it counts unused."""
-
     weekly_left: float = 1.0
     five_hour_used: float = 0.0
     known: bool = False
@@ -127,8 +122,6 @@ class Choice:
 
 
 def claim_routing(policy: Mapping | None, kind: str, runtime: str, model: str | None) -> dict | None:
-    """The routing a claim carries for a run of the project whose effective policy is ``policy``: the scorer and the
-    ladder; None when the policy has routing off, the run names a model, or its kind or runtime is not routed."""
     routing = routing_section(policy)
     if routing is None:
         return None
@@ -138,7 +131,6 @@ def claim_routing(policy: Mapping | None, kind: str, runtime: str, model: str | 
 
 
 def routing_section(policy: Mapping | None) -> dict | None:
-    """The section ``routing`` of an effective ``policy`` while it is on and reads; None otherwise."""
     routing = (policy or {}).get("routing")
     if not isinstance(routing, Mapping) or routing.get("enabled") is not True:
         return None
@@ -149,22 +141,16 @@ def routing_section(policy: Mapping | None) -> dict | None:
 
 
 def pinned_by_profile(allowed: list[str] | tuple[str, ...] | None) -> bool:
-    """Whether an agent profile whose model allowlist is ``allowed`` (None: it limits none) pins the run's model."""
     return allowed is not None and len(allowed) == 1
 
 
 def is_gateway_model(model: str | None) -> bool:
-    """Whether ``model`` reads ``<prefix>/<model>``, as a gateway model does (the hub checks the prefix)."""
     return isinstance(model, str) and "/" in model.strip("/")
 
 
 def routed_model(routing) -> str:
-    """The model the hub's routing of a run (``runs.routing``) chose; empty when it chose none."""
     model = routing.get("model") if isinstance(routing, Mapping) else None
     return model if isinstance(model, str) else ""
-
-
-# Rating
 
 
 def _text(*parts) -> str:
@@ -172,7 +158,6 @@ def _text(*parts) -> str:
 
 
 def _docs_only(text: str) -> bool:
-    """Whether ``text`` names files and they are documents alone, or names none and speaks of easy work alone."""
     docs, code = DOC_FILE.search(text) is not None, CODE_FILE.search(text) is not None
     return (docs and not code) or (not code and EASY_WORDS.search(text) is not None and not docs)
 
@@ -183,7 +168,6 @@ def _last(plan: Mapping | None, step: Mapping) -> bool:
 
 
 def rate_step(step: Mapping, plan: Mapping | None = None) -> Rating:
-    """The difficulty of a plan's step, as the module says."""
     said = step.get("difficulty")
     if said in LEVELS:
         return Rating(said, "plan", f"the step says difficulty {said}")
@@ -200,8 +184,6 @@ def rate_step(step: Mapping, plan: Mapping | None = None) -> Rating:
 
 
 def rate_prompt(kind: str, prompt: str, role: str | None = None) -> Rating:
-    """The difficulty of a run of ``kind`` whose prompt (or request) is ``prompt``, as the module says;
-    ``difficulty`` None when nothing in it, nor the role of its agent, says."""
     prompt = prompt or ""
     if kind == "plan":
         return Rating(HARD, "rule", "a plan run takes every step to its end, the last one's merge included")
@@ -221,9 +203,6 @@ def rate_prompt(kind: str, prompt: str, role: str | None = None) -> Rating:
 
 
 def with_steps(rating: Rating, steps: list[tuple[str, Rating]]) -> Rating:
-    """``rating`` of a chat run's prompt, at least as hard as the hardest of ``steps``, the plan steps it works on
-    (key, ``rate_step``): a plan handed to a system, or an ask that names a step, is rated by its steps, not its
-    words, which speak of documents and exports whatever the steps change."""
     rated = [(key, step) for key, step in steps if step.difficulty in LEVELS]
     if not rated:
         return rating
@@ -234,20 +213,15 @@ def with_steps(rating: Rating, steps: list[tuple[str, Rating]]) -> Rating:
 
 
 def escalate(level: str | None) -> str:
-    """One level up from ``level``: easy to medium, medium to hard; hard stays."""
     if level not in LEVELS:
         return FALLBACK
     return LEVELS[min(LEVELS.index(level) + 1, len(LEVELS) - 1)]
 
 
 def at_least(level: str, floor: str | None) -> str:
-    """The harder of ``level`` and ``floor``."""
     if floor not in LEVELS:
         return level
     return LEVELS[max(LEVELS.index(level), LEVELS.index(floor))]
-
-
-# Choosing
 
 
 def _models(routing: Mapping, name: str) -> dict:
@@ -263,8 +237,6 @@ def _pct(routing: Mapping, name: str, default: int) -> float:
 
 
 def choose(routing: Mapping, difficulty: str, quota: Quota | None = None) -> Choice:
-    """The model of a run of ``difficulty`` under the Token strategy ``routing`` (the policy's section) and the
-    subscription's ``quota``, as the module says."""
     quota = quota or Quota()
     ladder, overflow = _models(routing, "ladder"), _models(routing, "overflow")
     strategy = routing.get("strategy") if routing.get("strategy") in STRATEGIES else DEFAULT_STRATEGY
@@ -293,16 +265,11 @@ def choose(routing: Mapping, difficulty: str, quota: Quota | None = None) -> Cho
     return cheap(f"{strategy}: the subscription is {why}")
 
 
-# The scorer, on the worker
-
-
 def scorer_prompt(prompt: str) -> str:
-    """What the scorer reads: the question, and the start of the run's prompt."""
     return SCORER_PROMPT.format(prompt=prompt[:MAX_PROMPT_CHARS])
 
 
 def difficulty_of(answer: str | None) -> str | None:
-    """The difficulty the scorer's ``answer`` names: the first word of it that is one of LEVELS; None for none."""
     if not isinstance(answer, str):
         return None
     for word in answer.lower().replace("*", " ").replace(".", " ").replace(":", " ").split():
@@ -319,10 +286,6 @@ def record(
     error: str | None = None,
     **decided,
 ) -> dict:
-    """What the routing of a run did, as the run keeps it (``runs.routing``): ``difficulty`` is FALLBACK and
-    ``scored`` false when neither the hub nor the scorer gave one; ``model`` is None when the run did not take the
-    chosen model. ``decided`` holds what the hub's rating adds: source, reason, strategy, branch, escalated_from,
-    quota, pending and choices; a key of it that is None is left out."""
     found = {
         "scorer": scorer,
         "difficulty": difficulty or FALLBACK,

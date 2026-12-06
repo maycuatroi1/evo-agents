@@ -37,8 +37,6 @@ CHANGES_SHOWN = 5  # the newest changes the text lists
 
 
 class KgSettings(KgResource):
-    """The KG settings of a project: GET and PUT /v1/kg/{p}/settings, POST .../settings/undo."""
-
     collection = "settings"
 
     def get(self) -> dict:
@@ -52,8 +50,6 @@ class KgSettings(KgResource):
 
 
 class KgMeasure(KgResource):
-    """A candidate of a project's KG settings scored on its question set: POST /v1/kg/{p}/measure."""
-
     collection = "measure"
 
     def score(self, body: dict) -> dict:
@@ -90,15 +86,12 @@ def kg_strategy_error():
 
 @dataclass(frozen=True)
 class SettingsChange:
-    """What ``--set`` and ``--strategy`` put on top of a project's settings, with the reason and figures kept."""
-
     values: dict
     reason: str | None
     figures: dict | None
 
     @classmethod
     def of(cls, args: argparse.Namespace) -> SettingsChange:
-        """Raises SettingsError, ValueError or StrategyError for options that say no change the hub takes."""
         values = {}
         if args.strategy:  # the strategy's settings and its name: the hub keeps the strategy as a key
             from evo_agents.kg import strategy as kg_strategy
@@ -113,7 +106,6 @@ class SettingsChange:
 
 
 def settings_json(project: str, found: dict) -> dict:
-    """What ``--json`` prints, from the hub's answer."""
     return {
         "project": project,
         "settings": found["values"],
@@ -124,7 +116,6 @@ def settings_json(project: str, found: dict) -> dict:
 
 
 def settings_lines(out: dict) -> list[str]:
-    """What a person reads of :func:`settings_json`: the values, what waits for a build, the newest changes."""
     lines = [
         f"{key} = {value}" + ("  (set)" if key in out["overrides"] else "") for key, value in out["settings"].items()
     ]
@@ -169,12 +160,10 @@ class KgSettingsCommand(HubCommand):
 
 
 def measure_json(project: str, found: dict) -> dict:
-    """What ``hub kg measure --json`` prints, from the hub's answer."""
     return {"project": project, **{k: found.get(k) for k in MEASURE_KEYS}}
 
 
 def measure_lines(out: dict) -> list[str]:
-    """What a person reads of :func:`measure_json`."""
     if out["why"]:
         lines = [f"nothing measured: {out['why']}"]
     else:
@@ -190,7 +179,6 @@ def measure_lines(out: dict) -> list[str]:
 
 
 def type_lines(by_type: dict | None) -> list[str]:
-    """One line per question type with its hit@5 under both settings, ``LOWER`` when the candidate's falls."""
     lines = []
     for kind, sides in sorted((by_type or {}).items()):
         cur, cand = (sides.get("current") or {}), (sides.get("candidate") or {})
@@ -201,8 +189,6 @@ def type_lines(by_type: dict | None) -> list[str]:
 
 
 def candidate_values(path: str | None) -> dict:
-    """The keys and values of the json file ``path`` (none without one); OSError or ValueError when it holds no
-    json object."""
     values = json.loads(Path(path).read_text(encoding="utf-8")) if path else {}
     if not isinstance(values, dict):
         raise ValueError("the settings file must hold a json object")

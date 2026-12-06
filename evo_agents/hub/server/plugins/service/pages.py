@@ -40,32 +40,23 @@ from evo_agents.hub.server.plugins.models.pages import (
 )
 from evo_agents.hub.server.security import keyed_digest
 
-# Tickets
-
 
 def _mac(secret: str, plugin: str, project: str, sha256: str, expires: int) -> str:
     return keyed_digest(secret, PURPOSE, f"{plugin}\n{project}\n{sha256}\n{expires}")[:32]
 
 
 def ticket(secret: str, plugin: str, project: str, sha256: str, now: float | None = None) -> str:
-    """The ticket of the pages of ``plugin`` in ``project`` while its installed bundle is ``sha256``: the same for
-    every call within one hour."""
     moment = int(time.time() if now is None else now)
     expires = moment - moment % TICKET_STEP + TICKET_STEP + TICKET_TTL
     return f"{expires}.{_mac(secret, plugin, project, sha256, expires)}"
 
 
 def ticket_live(given: str, now: float | None = None) -> bool:
-    """Whether ``given`` has the shape of a ticket and has not run out, which needs neither the secret nor the
-    database: what ``service.ui`` checks before it reads which bundle is installed."""
     found = TICKET.fullmatch(given)
     return found is not None and int(found[1]) > (time.time() if now is None else now)
 
 
 def ticket_ok(secret: str | None, plugin: str, project: str, sha256: str, given: str, now: float | None = None) -> bool:
-    """Whether ``given`` is a ticket of ``plugin`` in ``project``, made while its installed bundle was ``sha256``, that
-    has not run out; never without a secret. An upgrade, or a removal and an install of another version, changes the
-    bundle, so the tickets of the version before frame nothing."""
     if not secret or not ticket_live(given, now):
         return False
     expires, _, mac = given.partition(".")
@@ -73,16 +64,12 @@ def ticket_ok(secret: str | None, plugin: str, project: str, sha256: str, given:
 
 
 def page_url(secret: str, plugin: str, project: str, sha256: str, entry: str, now: float | None = None) -> str:
-    """Where the web frames the page whose HTML file is ``entry`` (pages/...), relative to the hub's origin."""
     return f"{UI_PREFIX}{plugin}/{project}/{ticket(secret, plugin, project, sha256, now)}/{entry[len(PAGES_DIR) :]}"
 
 
 def pages_of(
     manifest: dict, plugin: str, project: str, sha256: str, enabled: bool, secret: str | None
 ) -> list[PluginPage]:
-    """The pages of the plugin whose installed manifest is ``manifest``, of the bundle ``sha256``, as project
-    ``project`` sees them. A hub without a session secret (EVO_HUB_SESSION_SECRET, which the web's sign-in needs too)
-    signs no ticket, so its framed pages have no URL."""
     isolated = manifest.get("tier", "isolated") == "isolated"
     from_ui = not isolated and bool(manifest.get("ui"))  # a core plugin whose pages are files of its package
     found = []

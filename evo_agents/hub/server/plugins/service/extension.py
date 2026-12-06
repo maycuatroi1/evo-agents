@@ -43,8 +43,6 @@ log = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class Sent:
-    """The parts of a request to an isolated plugin's route that the hub hands its backend."""
-
     method: str
     query: dict[str, str]
     headers: Mapping[str, str]
@@ -62,8 +60,6 @@ def not_enabled(plugin: str, project: str) -> HTTPException:
 
 
 async def enabled_for(conn, user: Principal, plugin: str, project: str) -> tuple[ProjectAccess, object]:
-    """The caller's access to ``project`` and the row of ``plugin`` enabled there (``plugin_calls.enabled_query``);
-    404 when the caller holds no grant on the project, or the plugin is not installed, turned on and enabled there."""
     access = await project_access(conn, user, project)
     if access.role is None:  # a hub admin without a grant reads the store, not a project's plugins
         raise HTTPException(404, not_found(project))
@@ -74,14 +70,11 @@ async def enabled_for(conn, user: Principal, plugin: str, project: str) -> tuple
 
 
 async def check_enabled(engine: AsyncEngine, user: Principal, plugin: str, project: str) -> None:
-    """404 unless ``project`` enables ``plugin`` and the caller holds a grant there (``enabled_for``), in a
-    transaction of its own."""
     async with UnitOfWork(engine) as conn:
         await enabled_for(conn, user, plugin, project)
 
 
 def route_paths(router: APIRouter, prefix: str = "") -> list[str]:
-    """The paths of ``router``'s routes once it is included under ``prefix``, those of the routers it includes too."""
     found = []
     for route in getattr(router, "routes", []):
         path = getattr(route, "path", None)
@@ -93,8 +86,6 @@ def route_paths(router: APIRouter, prefix: str = "") -> list[str]:
 
 
 def stray_hooks(plugin: str, router: APIRouter, prefix: str) -> list[str]:
-    """The paths of ``router`` included under ``prefix`` that are under /v1/hooks/ but not under the public prefix of
-    core plugin ``plugin``'s own webhooks, /v1/hooks/<plugin>/."""
     own = f"{HOOKS_PREFIX}{plugin}/"
     paths = route_paths(router, prefix)
     hooks = [path for path in paths if path.startswith(HOOKS_PREFIX) or path == HOOKS_PREFIX.rstrip("/")]
@@ -106,7 +97,6 @@ def _clean(value: str) -> bool:
 
 
 def _media(given: str | None) -> tuple[str, bool]:
-    """The content type to serve for ``given``, and whether it is one of SAFE_TYPES (else a download)."""
     base = (given or "").split(";", 1)[0].strip().lower()
     if base not in SAFE_TYPES:
         return "application/octet-stream", False
@@ -114,8 +104,6 @@ def _media(given: str | None) -> tuple[str, bool]:
 
 
 def answer(plugin: str, result: dict) -> Response:
-    """The response for a backend's ``route`` result, which plugin/1 allows: its status and body, with only the
-    headers the hub serves."""
     status = result["status"]
     if not 200 <= status <= 599:
         raise HTTPException(502, f"plugin {plugin} answered status {status}, which the hub does not serve")
@@ -134,15 +122,12 @@ def answer(plugin: str, result: dict) -> Response:
 
 
 async def _delegation(conn, row, access: ProjectAccess, user: Principal) -> str | None:
-    """The delegation of the call (``service.delegation``) when the project granted the plugin ``records:use``."""
     if row.tier != "isolated" or PERMISSION not in effective_grant(row):
         return None
     return await mint(conn, row.id, access, user, None, ROUTE_TIMEOUT)
 
 
 async def proxy(state, user: Principal, plugin: str, project: str, route: str, rest: str, request: Sent) -> Response:
-    """What the backend of isolated plugin ``plugin`` answers to ``request`` at path ``rest`` below its route
-    ``route`` in ``project``."""
     async with state.engine.begin() as conn:
         access, row = await enabled_for(conn, user, plugin, project)
         lease = await _delegation(conn, row, access, user)

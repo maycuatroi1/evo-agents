@@ -60,7 +60,6 @@ def line_of(run: dict) -> str:
 
 
 def _questions(path: str) -> list:
-    """The questions of ``path``: a JSON array, or one JSON object a line."""
     import json
 
     try:
@@ -147,7 +146,6 @@ class KgInit(HubCommand):
 
     @staticmethod
     def in_flight(runs: InitRuns, args) -> int:
-        """``--run``, else the run in flight; it exits when there is none."""
         found = runs.list(args.limit)
         run = args.run or (found.get("active") or {}).get("id")
         if run is None:

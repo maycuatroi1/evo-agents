@@ -26,7 +26,6 @@ async def row_of(conn: AsyncConnection, project_id: int, repo: str, *, lock: boo
 
 
 async def armed(conn: AsyncConnection, project_id: int, repo: str) -> None:
-    """The breaker of ``repo``, armed when it has no row yet."""
     b = tables.merge_breakers
     await conn.execute(
         insert(b).values(project_id=project_id, repo=repo).on_conflict_do_nothing(index_elements=["project_id", "repo"])
@@ -34,14 +33,12 @@ async def armed(conn: AsyncConnection, project_id: int, repo: str) -> None:
 
 
 async def set_red(conn: AsyncConnection, breaker_id: int, red: bool) -> None:
-    """The hub saw the target branch of breaker ``breaker_id`` turn red now, or green (``red`` False)."""
     b = tables.merge_breakers
     since = func.now() if red else None
     await conn.execute(update(b).values(red_since=since, updated_at=func.now()).where(b.c.id == breaker_id))
 
 
 async def minutes_since(conn: AsyncConnection, since: datetime) -> float:
-    """The minutes since ``since`` by the database's clock."""
     minutes = await conn.execute(select(func.extract("epoch", func.now() - since) / 60))
     return float(minutes.scalar_one())
 
@@ -52,8 +49,6 @@ def _merges(project_id: int, repo: str):
 
 
 async def merge_results(conn: AsyncConnection, project_id: int, repo: str, since: datetime | None) -> list[tuple]:
-    """(state, whether its UAT check passed, its PROD result) of each merge of ``repo`` since ``since``, the oldest
-    first."""
     q = tables.merge_queue
     query = select(q.c.state, q.c.uat_at.is_not(None), q.c.prod_result).where(_merges(project_id, repo))
     if since is not None:
@@ -64,7 +59,6 @@ async def merge_results(conn: AsyncConnection, project_id: int, repo: str, since
 async def merge_counts(
     conn: AsyncConnection, project_id: int, repo: str, days: timedelta, start: datetime | None = None
 ) -> tuple:
-    """(merges of ``repo``, culprits among them) in the last ``days``, or in the ``days`` from ``start``."""
     q = tables.merge_queue
     counted = select(func.count(), func.count().filter(q.c.state.in_(rules.CULPRIT_STATES))).where(
         _merges(project_id, repo)
@@ -77,7 +71,6 @@ async def merge_counts(
 
 
 def _ledger(project_id: int, repo: str, *columns):
-    """The lines of the ledger of the repo's merge requests, with ``columns`` of theirs and of their merge requests."""
     q, e = tables.merge_queue, tables.merge_events
     return select(*columns).join_from(e, q, q.c.id == e.c.queue_id).where(_repo(q, project_id, repo))
 
@@ -89,12 +82,10 @@ async def _since(conn: AsyncConnection, project_id: int, repo: str, since, *wher
 
 
 async def revert_opened_since(conn: AsyncConnection, project_id: int, repo: str, since) -> bool:
-    """Whether a merge of ``repo`` found the culprit since ``since``: its revert opened or refused."""
     return await _since(conn, project_id, repo, since, tables.merge_events.c.kind == "revert_opened")
 
 
 async def misses(conn: AsyncConnection, project_id: int, repo: str, since) -> tuple[int, bool]:
-    """(merges the Judge passed found wrong in the last MISS_DAYS, whether one was found wrong since ``since``)."""
     q, e = tables.merge_queue, tables.merge_events
     missed = and_(
         q.c.source != post_merge.REVERT,
@@ -110,9 +101,6 @@ async def misses(conn: AsyncConnection, project_id: int, repo: str, since) -> tu
 
 
 async def failure_lines(conn: AsyncConnection, project_id: int, repo: str, since) -> list:
-    """(kind, result, reason, iid, revert) of the first MAX_FAILURES lines of the repo's ledger since ``since`` that
-    trip the breaker by themselves: a check that failed or has no result, a rollback, a revert GitLab would not make,
-    a revert's merge request blocked."""
     q, e = tables.merge_queue, tables.merge_events
     result = e.c.detail["result"].astext
     waits = func.coalesce(e.c.detail["waits"].as_boolean(), False)
@@ -131,7 +119,6 @@ async def failure_lines(conn: AsyncConnection, project_id: int, repo: str, since
 
 
 async def pausable(conn: AsyncConnection, project_id: int, repo: str) -> list:
-    """The merge requests of ``repo`` ready or in their turn, a revert aside, locked."""
     q = tables.merge_queue
     query = (
         select(q)
@@ -151,28 +138,24 @@ async def set_tripped(conn: AsyncConnection, breaker_id: int, cause: str, reason
 
 
 async def set_armed(conn: AsyncConnection, breaker_id: int, user_id: int) -> None:
-    """User ``user_id`` reset breaker ``breaker_id``: what trips it counts from now."""
     b = tables.merge_breakers
     values = {"state": rules.ARMED, "resumed_by": user_id, "resumed_at": func.now(), "red_since": None}
     await conn.execute(update(b).values(updated_at=func.now(), **values).where(b.c.id == breaker_id))
 
 
 async def paused(conn: AsyncConnection, project_id: int, repo: str) -> list:
-    """The merge requests of ``repo`` its breaker paused, locked."""
     q = tables.merge_queue
     query = select(q).where(_repo(q, project_id, repo), q.c.state == rules.PAUSED).order_by(q.c.id)
     return list((await conn.execute(query.with_for_update())).all())
 
 
 async def read_notices(conn: AsyncConnection, project_id: int, repo: str) -> None:
-    """The notices NOTICE of ``repo`` are read."""
     n = tables.notifications
     told = (n.c.project_id == project_id) & (n.c.notice_kind == NOTICE) & (n.c.details["repo"].astext == repo)
     await conn.execute(update(n).values(read_at=func.now()).where(told, n.c.read_at.is_(None)))
 
 
 async def breakers(conn: AsyncConnection, project_id: int, repo: str | None = None) -> list:
-    """The breakers of the project (``repo``'s alone when given), by repo, with the login of who reset each last."""
     b, u = tables.merge_breakers, tables.users
     query = (
         select(b, u.c.login.label("resumed_login"))

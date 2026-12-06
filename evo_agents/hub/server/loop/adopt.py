@@ -38,8 +38,6 @@ MAX_CODES = 200
 
 @dataclass(frozen=True)
 class Waiting:
-    """A plan that holds use cases of the backlog of a goal out of any build until it is adopted."""
-
     goal: str
     owner_id: int | None
     plan: str
@@ -70,7 +68,6 @@ class LoopAdopted(BaseModel):
 
 
 def allowed(access, user, owner: int | None) -> bool:
-    """An admin of the project, or the writer who owns the goal; never the agent of a run."""
     if user.acts_for_run is not None:
         return False
     return holds(access.role, "admin") or (holds(access.role, "writer") and owner == user.user_id)
@@ -150,7 +147,6 @@ async def adopt(conn: AsyncConnection, user, access, body: LoopAdopt) -> LoopAdo
 
 
 async def waiting(conn: AsyncConnection, project_id: int) -> list[Waiting]:
-    """What waits for an adopt in the project (see the module), in the order of the goals' rank, then by plan."""
     g, r, b = tables.goals, tables.goal_revisions, tables.srs_baselines
     query = (
         select(g.c.id, g.c.number, r.c.owner_id)

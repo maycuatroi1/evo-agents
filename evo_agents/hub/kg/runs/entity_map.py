@@ -63,9 +63,6 @@ VIAS = ("first_build", "stale", "manual")
 def wants_run(
     coverage: Mapping | None, *, had_run: bool, last_asked: datetime | None, now: datetime
 ) -> tuple[str, list[str]] | None:
-    """(via, why) when a build of ``coverage`` asks for a run: the first build under strategy entity-graph-agent
-    (``had_run`` False), or a map whose citations went stale or whose items went uncited past the shares, at least
-    COOLDOWN after the last run was asked for. None otherwise."""
     mapped = (coverage or {}).get("entity_map")
     if not isinstance(mapped, Mapping) or not mapped.get("enabled"):
         return None
@@ -83,9 +80,6 @@ def wants_run(
     return ("stale", why) if why else None
 
 
-# Reading the graph as the run's sink does
-
-
 @dataclass(frozen=True)
 class Node:
     node_id: str
@@ -99,8 +93,6 @@ def _build(store) -> int | None:
 
 
 def nodes(store, ceiling: tuple[int, int] | None, kinds=()) -> Iterator[Node]:
-    """The live nodes of the latest ready build of ``store`` (of ``kinds``, every kind when empty) that a reader up to
-    ``ceiling`` (level, location) and the store's audience sees."""
     if _build(store) is None:
         return
     for node_id, kind, name, props in entity_map_reads.node_rows(store, ceiling, kinds):
@@ -119,8 +111,6 @@ def _class(props: Mapping) -> str:
 
 
 def item_revs(store, ceiling) -> tuple[dict[str, str], dict[str, str], int]:
-    """(the revision of each item a reader up to ``ceiling`` sees, by item id; the class of each; the items above
-    it). Assets and commits are left out: a map reads nothing of them."""
     if _build(store) is None:
         return {}, {}, 0
     # the class of every item, those above the ceiling too, so that assets and commits stay out of ``above``
@@ -141,9 +131,6 @@ def item_revs(store, ceiling) -> tuple[dict[str, str], dict[str, str], int]:
 
 @dataclass
 class Readable:
-    """What the run's sink reads of a graph, in counts: the items by class, those above its clearance, the entities,
-    and of the newest map, the stale citations and the citable nodes it leaves out."""
-
     items: int = 0
     above: int = 0
     classes: dict[str, int] = field(default_factory=dict)
@@ -168,15 +155,12 @@ class Readable:
 
 
 def _uncited(store, ceiling) -> tuple[list[str], int]:
-    """(the citable nodes no entity's ``mentions`` edge leaves, the citable nodes)."""
     citable = sorted(n.node_id for n in nodes(store, ceiling, CITABLE))
     cited = {src for src, dst in _edges(store, ceiling, "mentions") if dst.startswith(ENTITY_PREFIX)}
     return [n for n in citable if n not in cited], len(citable)
 
 
 def diff(revs: Mapping[str, str], before: Mapping[str, str] | None) -> dict[str, list[str]]:
-    """The items of ``revs`` that ``before`` lacks (new) or holds at another revision (changed), and those of
-    ``before`` gone; with no snapshot before, every item is new."""
     before = before or {}
     return {
         "new": sorted(i for i in revs if i not in before),
@@ -186,8 +170,6 @@ def diff(revs: Mapping[str, str], before: Mapping[str, str] | None) -> dict[str,
 
 
 def readable(store, ceiling, before: Mapping[str, str] | None) -> tuple[Readable, dict[str, str]]:
-    """(the counts of what a reader up to ``ceiling`` reads of the graph in ``store``, the snapshot of its items'
-    revisions). ``before`` is the snapshot of the last run that posted a map. Blocking."""
     revs, classes, above = item_revs(store, ceiling)
     uncited, citable = _uncited(store, ceiling)
     found = Readable(items=len(revs), above=above, classes=dict(Counter(classes.values())), citable=citable)
@@ -198,8 +180,6 @@ def readable(store, ceiling, before: Mapping[str, str] | None) -> tuple[Readable
 
 
 def changed(store, ceiling, before: Mapping[str, str] | None, limit: int = MAX_CHANGED) -> dict:
-    """What is new or changed since the snapshot ``before`` (None: no map yet), as a reader up to ``ceiling`` reads
-    the graph in ``store``: item ids by list, at most ``limit`` each, with their counts. Blocking."""
     revs, classes, _ = item_revs(store, ceiling)
     lists = diff(revs, before)
     uncited, _ = _uncited(store, ceiling)
@@ -211,7 +191,6 @@ def changed(store, ceiling, before: Mapping[str, str] | None, limit: int = MAX_C
 
 
 def _directories(found: list[Node], files: list[Node], symbols: list[Node]) -> list[dict]:
-    """Each directory with the files and symbols under it, nested."""
     counts: dict[tuple[str, str], Counter] = {}
     for n in found:
         counts.setdefault((str(n.props.get("repo") or ""), str(n.props.get("path") or "")), Counter())
@@ -233,10 +212,6 @@ def _directories(found: list[Node], files: list[Node], symbols: list[Node]) -> l
 
 
 def outline(store, ceiling) -> dict:
-    """The structure of the project as a reader up to ``ceiling`` reads the graph in ``store``: its repos with the
-    directories under each (the files and symbols under each, nested), the clusters that hold code (their size and a
-    few members), the entities the graph has, the documents with their sections and the plans with their steps; each
-    list cut at its MAX_ and counted whole. Blocking."""
     every = list(nodes(store, ceiling))
     by_kind: dict[str, list[Node]] = {}
     for n in every:
@@ -294,9 +269,6 @@ def outline(store, ceiling) -> dict:
 
 
 def _clusters(store, visible: Mapping[str, Node]) -> list[dict]:
-    """The clusters of the build that hold a File or Symbol the reader sees: their id, level, the code and other
-    nodes the reader sees in each, and a few of its code members. Never a cluster's own label, which is made of the
-    words of every member, those the reader does not see too."""
     if _build(store) is None:
         return []
     rows = entity_map_reads.cluster_rows(store)
@@ -316,8 +288,6 @@ def _clusters(store, visible: Mapping[str, Node]) -> list[dict]:
 
 
 def _budget_line(caps: Mapping | None) -> str:
-    """The run's caps as the prompt tells them: the cost cap, the turns and the agent time, all of which remain when
-    the run starts."""
     caps = caps or {}
     usd, turns, seconds = caps.get("max_usd"), caps.get("max_turns"), caps.get("max_seconds")
     parts = [f"a cost cap of ${float(usd):.2f}" if usd is not None else ""]
@@ -343,7 +313,6 @@ def prompt(
     since_map: bool,
     caps: Mapping | None = None,
 ) -> str:
-    """The text the run starts with: counts, classes and the run's caps, never the name or the text of an item."""
     classes = ", ".join(f"{name} ({n} items)" for name, n in sorted(found.classes.items()))
     moved = found.changed
     since = (
@@ -409,7 +378,6 @@ def prompt(
 
 
 def shown(body: Mapping | None) -> dict:
-    """``body`` as the runs' listing shows it: without the prompt."""
     return {k: v for k, v in (body or {}).items() if k != "prompt"}
 
 

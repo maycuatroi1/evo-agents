@@ -114,30 +114,22 @@ MOVE_COLUMNS |= {
 }
 
 
-# Agent time, in an UPDATE of runs (whose right-hand sides read the row as it was) or a query of it.
-
-
 def _clock_from():
-    """When the count last stopped: counted_at, else when the agent started, else the claim."""
     r = tables.runs
     return func.coalesce(r.c.counted_at, r.c.started_at, r.c.leased_at, func.now())
 
 
 def _elapsed():
-    """The whole seconds since the count last stopped while the run is in one of runs.CLOCK_STATES, else 0."""
     r = tables.runs
     since = func.greatest(0, func.floor(extract("epoch", func.now() - _clock_from())))
     return case((r.c.state.in_(runs.CLOCK_STATES), cast(since, Integer)), else_=0)
 
 
 def _seconds(count):
-    """``make_interval(secs => count)``: make_interval's seventh argument is the seconds."""
     return func.make_interval(0, 0, 0, 0, 0, 0, count)
 
 
 def settle() -> dict:
-    """What a heartbeat sets to settle a run's agent time without moving it, as values of an update of runs; the
-    fraction of a second left goes on counting."""
     r = tables.runs
     return {
         "run_seconds": r.c.run_seconds + _elapsed(),
@@ -146,13 +138,11 @@ def settle() -> dict:
 
 
 def past_timeout():
-    """Whether the run's agent time is over its timeout_s, the time since it was last settled counted."""
     r = tables.runs
     return r.c.run_seconds + _elapsed() > r.c.timeout_s
 
 
 def _column_value(value):
-    """A value a move sets: None is SQL NULL, also in a JSONB column, which would store a JSON null for it."""
     return null() if value is None else value
 
 
@@ -166,13 +156,11 @@ def _move(
     reason: str = "",
     actor: str = "",
 ):
-    """The UPDATE of a move: ``new`` is known here, so what it sets is decided in Python; the right-hand sides that
-    read the row (the agent time) are SQL and read it as it was."""
     r = tables.runs
     values = {
         "state": new,
         "event_seq": r.c.event_seq + 1,
-        "last_event_at": func.now(),  # the state event the move writes is the run's last event (0272)
+        "last_event_at": func.now(),  # the state event the move writes is the run's last event
         "run_seconds": r.c.run_seconds + _elapsed(),
         "waiting_since": func.now() if new == "waiting" else None,
     }
@@ -199,7 +187,7 @@ def _move(
         values["takeover_requested_at"] = None
     if new not in runs.HANDBACK_STATES:
         values["handback_requested_at"] = None
-    if new == "cancelled":  # who and why, unless the owner's request of a held run kept them already (0280)
+    if new == "cancelled":  # who and why, unless the owner's request of a held run kept them already
         for name, value in (("cancel_reason", reason or None), ("cancelled_by", actor or None)):
             values[name] = func.coalesce(r.c[name], columns.pop(name, value))
     values |= {name: _column_value(value) for name, value in columns.items()}
@@ -221,8 +209,6 @@ async def _insert_event(conn: AsyncConnection, run_id: int, seq: int, kind: str,
 
 
 async def notify_queued(conn: AsyncConnection, run_id: int) -> None:
-    """Wake the claims waiting on RUNS_CHANNEL once the caller's transaction commits; a run of the hub runtime, which
-    no worker claims, gets the job that takes its turn instead (``hub_runtime.core``), queued in the same transaction."""
     r = tables.runs
     runtime = (await conn.execute(select(r.c.requested_runtime).where(r.c.id == run_id))).scalar_one_or_none()
     if runtime == runs.HUB_RUNTIME:
@@ -235,8 +221,6 @@ async def notify_queued(conn: AsyncConnection, run_id: int) -> None:
 
 
 async def notify_events(conn: AsyncConnection, run_id: int) -> None:
-    """Wake the streams of run ``run_id`` on EVENTS_CHANNEL once the caller's transaction commits; the notifications
-    of one transaction with the same run arrive as one."""
     await wake.notify(conn, EVENTS_CHANNEL, str(run_id))
 
 
@@ -256,15 +240,6 @@ async def move_run(
     reattach: bool = False,
     recorded: bool = True,
 ) -> int | None:
-    """Move run ``run_id``, whose row the caller holds locked, from ``old`` to ``new`` as ``actor``, setting ``columns``
-    (of MOVE_COLUMNS) too; write the ``state`` event, the plugins' ``run.state`` event and, for a run that fails, is
-    lost or is parked, the hub's operations event (``ops_events.run_moved``), then record the move in the
-    plan (see the module's docstring), as the dispatcher with ``token_id`` in the audit row, unless ``recorded`` is
-    false. A run that comes to be held without a lease (the claim) is leased for ``lease``. A run that ends puts its
-    decisions still open in the state ``decisions`` (but those of ``runs.OUTLIVING_DECISION_CATEGORIES``), or leaves
-    them open when it is None. With ``reattach`` the move is the one out of an end state, the reaper's from lost back to
-    a held state (``runs.service.reattach``), which TRANSITIONS does not hold. Returns the plan revision the move wrote, or None.
-    Raises ``runs.TransitionRefused`` for a move the table refuses or a run that is no longer in ``old``."""
     if reattach:
         runs.check_reattach(old, new, actor)
     else:
@@ -320,9 +295,6 @@ async def move_run(
 
 
 async def infer_failure_cause(conn: AsyncConnection, run_id: int, error: str | None) -> str:
-    """Give failed run ``run_id``, whose row the caller holds locked and which carries no failure_cause (its worker
-    sent none, or the hub ended it), the one ``review.run_cause`` reads in its ``error`` (the way the Curator's figures
-    count it), and write a ``system`` event saying the cause is a guess, so triage knows how far to trust it."""
     cause = review.run_cause(None, error, "failed")
     r = tables.runs
     await conn.execute(update(r).values(failure_cause=cause).where(r.c.id == run_id))
@@ -338,13 +310,8 @@ async def infer_failure_cause(conn: AsyncConnection, run_id: int, error: str | N
     return cause
 
 
-# The plan
-
-
 @dataclass(frozen=True)
 class RunStep:
-    """What a plan write needs to know of a run."""
-
     run_id: int
     project: str
     plan_id: str | None  # None for a review run, which works on no plan
@@ -411,15 +378,12 @@ async def run_step(conn: AsyncConnection, run_id: int) -> RunStep:
 
 
 async def next_seq(conn: AsyncConnection, run_id: int) -> int:
-    """The hub's next number in the log of run ``run_id``, whose row the caller holds locked, counted on the run."""
     r = tables.runs
     stmt = update(r).values(event_seq=r.c.event_seq + 1).where(r.c.id == run_id).returning(r.c.event_seq)
     return (await conn.execute(stmt)).scalar_one()
 
 
 async def write_event(conn: AsyncConnection, run_id: int, body: dict) -> int:
-    """Write a ``system`` event of the hub's own into the log of run ``run_id``, whose row the caller holds locked,
-    and wake its streams; its seq. Like the ``state`` events, it is written past the run's limit of events."""
     seq = await next_seq(conn, run_id)
     await _insert_event(conn, run_id, seq, "system", body)
     await notify_events(conn, run_id)
@@ -427,8 +391,6 @@ async def write_event(conn: AsyncConnection, run_id: int, body: dict) -> int:
 
 
 async def write_state(conn: AsyncConnection, run_id: int, old: str, new: str, actor: str, reason: str) -> int:
-    """Write the ``state`` event of a move that ``move_run`` does not make (a local run's, which no table of moves
-    governs) into the log of run ``run_id``, whose row the caller holds locked, and wake its streams; its seq."""
     seq = await next_seq(conn, run_id)
     await _insert_event(conn, run_id, seq, "state", {"from": old, "to": new, "actor": actor, "reason": reason})
     await notify_events(conn, run_id)
@@ -441,8 +403,6 @@ def _note(text: str) -> str:
 
 
 def evidence(found: RunStep, summary: str | None = None) -> str:
-    """The evidence a run gives its step: the run, the commit and its diffstat, each verify command with its exit
-    code, and the agent's summary, within MAX_EVIDENCE_BYTES."""
     where = "the hub" if found.worker is None and found.runtime == runs.HUB_RUNTIME else f"worker {found.worker or '?'}"
     head = f"run #{found.run_id} on {where} ({found.runtime}, attempt {found.attempt})"
     if found.commit_sha and found.repo:
@@ -470,8 +430,6 @@ def _today() -> str:
 
 
 def step_updates(found: RunStep, old: str, new: str, reason: str):
-    """A function from the step as the plan holds it to the keys the move sets on it (None: leave the step alone),
-    or None when the move means nothing for the plan."""
     if old == "leased" and new in ("running", "interactive"):
         updates = {"status": "in_progress", "note": _note(f"run #{found.run_id} on worker {found.worker}")}
     elif new == "done":
@@ -488,9 +446,6 @@ def step_updates(found: RunStep, old: str, new: str, reason: str):
 
 
 def report_updates(found: RunStep, status: str, summary: str | None) -> dict:
-    """The keys a plan run's report of step ``found.step_key`` sets on it: ``in_progress`` with the note a run of one
-    step sets when it starts, ``pending`` with a note that the run handed it back, or ``done`` with ``done_at``; and the
-    evidence (``evidence``, the agent's ``summary`` last) when the step is done or the report carries evidence."""
     on = f"run #{found.run_id} on worker {found.worker}"
     if status == "in_progress":
         updates = {"status": "in_progress", "note": _note(on)}
@@ -504,7 +459,6 @@ def report_updates(found: RunStep, status: str, summary: str | None) -> dict:
 
 
 async def read_plan(conn, access, plan_id: str):
-    """The plan as held, without a lock: the revision the write is made against."""
     return await plan_service.held(conn, access, plan_id)
 
 
@@ -515,8 +469,6 @@ class _Skipped(Exception):
 
 
 class StepNotWritten(Exception):
-    """A strict ``write_step`` could not write the step: ``status`` and ``message`` are the HTTP answer."""
-
     def __init__(self, status: int, message: str):
         super().__init__(message)
         self.status = status
@@ -524,8 +476,6 @@ class StepNotWritten(Exception):
 
 
 async def _patched_step(conn: AsyncConnection, access, actor: Principal, found: RunStep, updates_for, where: dict):
-    """Set on the run's step what ``updates_for`` gives for it, trying again on a revision conflict up to PLAN_TRIES
-    times; the new revision, or None when nothing was written. Raises _Skipped when the plan has no such step to set."""
     plan_id = found.plan_id
     if plan_id is None:  # a run of no plan (a browser login session, a chat): no step to write
         raise _Skipped(404, "the run is of no plan")
@@ -567,9 +517,6 @@ async def _patched_step(conn: AsyncConnection, access, actor: Principal, found: 
 
 
 async def _use_case_results(conn: AsyncConnection, project_id: int, found: RunStep, done: tuple) -> None:
-    """Queue, in the write's transaction, the job that records as passed each criterion of a use case that a criterion
-    of the step done names, with the output or URL that proves it (``proofs.use_case_results`` of ``done``: the plan,
-    the step and its proofs), the run as its recorder (``srs.service.acceptance.record_step_proofs``)."""
     named = proofs.use_case_results(*done)
     if not named:
         return
@@ -588,9 +535,6 @@ async def _use_case_results(conn: AsyncConnection, project_id: int, found: RunSt
 async def write_step(
     conn: AsyncConnection, found: RunStep, updates_for, *, token_id: int | None = None, strict: bool = False
 ) -> int | None:
-    """Set on the run's step what ``updates_for`` gives for it, as the dispatcher, in a savepoint of the caller's
-    transaction; the new revision, or None when nothing was written. A write the plan refuses is logged and skipped,
-    or, when ``strict``, raised as StepNotWritten (an HTTPException ``updates_for`` raises goes up as it is)."""
     actor = Principal(found.dispatcher_id, found.dispatcher, False, token_id, MACHINE, "")
     where = {"run_id": found.run_id, "project": found.project, "plan_id": found.plan_id, "step": found.step_key}
     try:
@@ -624,8 +568,6 @@ async def write_step(
 
 
 async def run_ended(conn: AsyncConnection, found: RunStep, old: str, new: str, *, reason: str) -> None:
-    """Open the triage thread of a failed run and send the owner the notice its end calls for
-    (``notifications.service.run_notices``)."""
     from evo_agents.hub.server.notifications.service import (
         run_notices,  # it reads runs through the routes that import this module
     )
@@ -636,8 +578,6 @@ async def run_ended(conn: AsyncConnection, found: RunStep, old: str, new: str, *
 async def record_move(
     conn: AsyncConnection, run_id: int, old: str, new: str, *, reason: str, token_id: int | None = None
 ) -> int | None:
-    """Record in the plan what moving run ``run_id`` from ``old`` to ``new`` means for its step, or for the steps a
-    plan run left in progress."""
     found = await run_step(conn, run_id)
     if found.kind == "review":
         # imported here: it reads runs through the routes that import this module
@@ -724,11 +664,6 @@ async def record_move(
 async def release_plan_steps(
     conn: AsyncConnection, found: RunStep, new: str, *, reason: str, token_id: int | None = None
 ) -> int | None:
-    """When plan run ``found`` ends ``failed`` or ``cancelled``, or ``done`` because its owner chose an option of a
-    decision that ends it (``finish_requested_at``, ``decisions.service.resume.end_by_answer``), set back to
-    ``pending`` each step it reported (it, or an earlier attempt or parked run it went on from) that is still
-    ``in_progress``, with the note a run of one step leaves; the last revision written, or None. Any other move writes
-    nothing."""
     if new == "failed":
         note = _note(f"run #{found.run_id} failed: {found.error or reason}")
     elif new == "cancelled":
@@ -750,20 +685,15 @@ async def release_plan_steps(
 
 
 async def _owner_ended(conn: AsyncConnection, run_id: int) -> bool:
-    """Whether the owner of run ``run_id`` asked it to finish (``finish_requested_at``)."""
     r = tables.runs
     return bool(await conn.scalar(select(r.c.finish_requested_at.is_not(None)).where(r.c.id == run_id)))
 
 
 def _natural(key: str) -> tuple:
-    """Step keys in the order people number them: 2 before 10, numbers before names."""
     return (0, int(key), "") if key.isascii() and key.isdigit() else (1, 0, key)
 
 
 def _reported_steps(run_id: int):
-    """The steps a plan run reported, its earlier attempts and the parked runs it went on from included, in no
-    order: a recursive CTE walks parent_run_id and resume_of_run_id (UNION, so a cycle ends), and the ``system``
-    events of the chain whose body holds a ``step_report`` object with a string ``step`` name them."""
     r, e = tables.runs, tables.run_events
     chain = select(r.c.id, r.c.parent_run_id, r.c.resume_of_run_id).where(r.c.id == run_id).cte("chain", recursive=True)
     earlier = tables.runs.alias("r")
@@ -788,7 +718,5 @@ def _reported_steps(run_id: int):
 
 
 async def reported_steps(conn: AsyncConnection, run_id: int) -> list[str]:
-    """The steps plan run ``run_id`` reported, it or an earlier attempt or parked run it went on from, in the order
-    people number them."""
     keys = (await conn.execute(_reported_steps(run_id))).scalars().all()
     return sorted(keys, key=_natural)

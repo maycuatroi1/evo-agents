@@ -81,12 +81,10 @@ INSTALL_REPORT_HELP = (
 
 
 def no_browser(value) -> bool:
-    """Whether a claim leaves its browser out: false, as for every run that did not ask for one."""
     return value is False
 
 
 def no_identities(value) -> bool:
-    """Whether a claim leaves its browser identities out: none, as for every run dispatched without them."""
     return not value
 
 
@@ -111,7 +109,6 @@ IDENTITIES_HELP = (
 
 
 def identities_field():
-    """The field ``identities`` of a dispatch: the names of the browser identities the run opens with."""
     return Field([], max_length=MAX_RUN_IDENTITIES, description=IDENTITIES_HELP)
 
 

@@ -15,7 +15,6 @@ async def entry_profile(conn: AsyncConnection, system_id: int) -> int | None:
 
 
 async def direct_profile(conn: AsyncConnection, chat_id: int) -> int | None:
-    """The agent of direct chat ``chat_id``."""
     c = tables.chats
     return (await conn.execute(select(c.c.direct_profile_id).where(c.c.id == chat_id))).scalar_one()
 

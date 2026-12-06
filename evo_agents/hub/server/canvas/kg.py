@@ -51,12 +51,10 @@ CODE_PATTERN = r"(?<![\w-])CL-[1-9][0-9]{0,8}(?![\w-])"  # a claim's code inside
 
 
 def claim_node_id(code: str) -> str:
-    """The id of a claim's node, the one the link stage gives a mention of its code: ``claim:CL-3``."""
     return f"{CLAIM.lower()}:{code}"
 
 
 def signal_key_node_id(key: str) -> str:
-    """The id of a signal key's node: ``signalkey:kb.search.zero_result_rate``."""
     return f"{SIGNAL_KEY.lower()}:{key}"
 
 
@@ -65,7 +63,6 @@ def identifiers() -> list[dict]:
 
 
 def canvas_url(base_url: str, project: str, slug: str) -> str:
-    """A canvas's page on the hub's web (web/src/app/(app)/p/[project]/x/canvas/canvases/[slug])."""
     return f"{base_url.rstrip('/')}/p/{quote(project, safe='')}/x/canvas/canvases/{quote(slug, safe='')}"
 
 
@@ -74,9 +71,6 @@ def _cell_title(cell: str) -> str:
 
 
 def _title(row: ClaimRow) -> str:
-    """A claim's heading: its number and cell, never its text nor its code. The link stage reads a code in a heading as
-    the section defining it, so a heading that held the claim's text would define each code the text names, and one
-    that held ``CL-12`` would define ``CL-1`` as well; the fragment declares that it defines its claim instead."""
     return f"Claim {row.number} in {_cell_title(row.cell)}"
 
 
@@ -101,7 +95,6 @@ def _claim_text(row: ClaimRow) -> str:
 
 
 def measured_by(row: ClaimRow) -> list[str]:
-    """The signal keys that measure a claim: those it links, and the one its test card's metric names."""
     metric = (row.test_card or {}).get("metric")
     keys = set(row.signal_keys) | ({metric} if metric and metric != FEEDBACK else set())
     return sorted(keys)
@@ -122,7 +115,6 @@ def _fragments(canvas: CanvasRow, claims: list[ClaimRow]) -> list[dict]:
 
 
 def _graph(item_id: str, claims: list[ClaimRow], with_srs: bool) -> dict:
-    """The nodes and edges a canvas declares (see the module)."""
     nodes, edges = [], []
     for row in claims:
         claim, anchor = claim_node_id(row.code), row.code
@@ -148,8 +140,6 @@ def canvas_item(
     with_srs: bool,
     page: tuple[str, str] | None = None,
 ) -> dict:
-    """The kg/1 item of a canvas with its claims not archived, as the hub finishes it (see the module). With ``page``
-    (the hub's public URL and the project's name), its ``uri`` is the canvas's page on the hub's web."""
     item_id = f"{source}:{CANVAS}:{canvas.slug}"
     changed = max([canvas.updated_at, *(row.updated_at for row in claims)])
     item = {
@@ -167,8 +157,6 @@ def canvas_item(
 
 
 async def read(conn: AsyncConnection, source: str, project_id: int, project: str, base_url: str | None = None) -> dict:
-    """The answer of the source: an item per canvas not archived, and the identifiers; each canvas links its page on
-    the hub's web when the hub knows its public URL (``base_url``)."""
     with_srs = await links.srs_enabled(conn, project_id)
     page = (base_url, project) if base_url else None
     items = []
@@ -179,8 +167,6 @@ async def read(conn: AsyncConnection, source: str, project_id: int, project: str
 
 
 async def kg_source(params: dict, context: CoreContext) -> dict:
-    """The contribution ``canvases``: ``params`` names the source and the project (``evo_agents.hub.kg.sources.plugins``);
-    the hub's config, when the call carries it, gives the public URL its canvases' pages are at."""
     if context.engine is None or context.project_id is None:
         return {"items": [], "identifiers": []}
     base_url = getattr(context.config, "public_url", None)

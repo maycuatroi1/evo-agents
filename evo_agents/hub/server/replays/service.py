@@ -79,9 +79,6 @@ from evo_agents.hub.server.security import Principal
 log = logging.getLogger(__name__)
 
 
-# Queueing
-
-
 def _key_digest(key: str) -> str:
     return hashlib.sha256(key.encode()).hexdigest()
 
@@ -92,13 +89,10 @@ def _harness_change(row) -> bool:
 
 
 async def _replayable(conn: AsyncConnection, project_id: int) -> list:
-    """The project's changes a replay may measure, oldest first (see the module's docstring)."""
     return [row for row in await store.replayable(conn, project_id) if _harness_change(row)]
 
 
 async def _next_task(conn: AsyncConnection, due, gate, change, wanted: int, runtime: str):
-    """(the task, the replay to run again or None) the night shift replays ``change`` on next; None when it has as
-    many replays as the charter wants, or no task fits the worker on duty."""
     done = await store.replays_of_change(conn, change.id)
     for row in done:
         if row.state == "queued" and row.unusable is not None:  # another replay found its task unusable since
@@ -173,8 +167,6 @@ def _values(due, gate, change, held, task, runtime: str, budget: dict) -> dict:
 
 
 async def queue_replay(conn: AsyncConnection, due, gate) -> int | None:
-    """Queue the next replay run of the project's changes (see the module's docstring); its id, or None. Called under
-    the schedule's row lock."""
     settings = due.body.get("replay") or {}
     wanted, cap = int(settings.get("tasks", replay.DEFAULT_TASKS) or 0), settings.get("budget_usd")
     if wanted <= 0 or cap is None:
@@ -205,9 +197,6 @@ async def queue_replay(conn: AsyncConnection, due, gate) -> int | None:
     return None
 
 
-# The claim of a replay run
-
-
 def _task_spec(task) -> dict:
     return {
         "id": task.id,
@@ -223,8 +212,6 @@ def _task_spec(task) -> dict:
 
 
 async def replay_claim(conn: AsyncConnection, change, run_id: int) -> dict:
-    """What the claim of replay run ``run_id`` of ``change`` adds for its worker: the replay, its task and a new key of
-    the run (``replay_key``), whose SHA-256 alone the hub keeps; nothing when the run replays nothing now."""
     row = await store.lock_running(conn, run_id)
     if row is None:
         return {}
@@ -235,19 +222,13 @@ async def replay_claim(conn: AsyncConnection, change, run_id: int) -> dict:
 
 
 async def run_prompt(conn: AsyncConnection, view) -> str:
-    """The prompt of replay run ``view``, as its worker builds it for each arm (``replay.replay_prompt``)."""
     task = await store.task_of_run(conn, view.id)
     if task is None:
         return "This replay run replays nothing: end it."
     return replay.replay_prompt(view.project, _task_spec(task), folder=task.repo)
 
 
-# The replay run's side
-
-
 async def _held_replay(conn: AsyncConnection, user: Principal, run_id: int, key: str | None):
-    """The row of curator_replays of replay run ``run_id``, which the worker of ``user`` holds, locked; 404 for any
-    other run, 409 for a replay that waits for nothing of it, 403 without the run's own key."""
     worker_id = (await worker_of(conn, user))[0]
     run = await store.lock_run(conn, run_id)
     if run is None or run.worker_id != worker_id or run.state not in runs.HELD_STATES:
@@ -293,8 +274,6 @@ async def _arm(conn: AsyncConnection, row, body: ReplayReport, run_id: int) -> N
 
 
 async def _won_again(conn: AsyncConnection, change_id: int, run_id: int) -> None:
-    """A change left open after the Judge passed it goes back to ``judged`` once its replays win, so the job reads its
-    pull request again and merges it as tier 0 when everything else still holds."""
     change = await store.lock_change(conn, change_id)
     forge = forge_named(change.forge)
     if change.state != "open" or change.passed is not True or forge is None or not forge.advanced_by_app:
@@ -310,8 +289,6 @@ async def _won_again(conn: AsyncConnection, change_id: int, run_id: int) -> None
 
 
 async def report(engine: AsyncEngine, user: Principal, run_id: int, body: ReplayReport, key: str | None):
-    """One arm's result of the replay run the worker of ``user`` holds, or why it cannot replay its task, in a
-    transaction of its own: the replay, and its id."""
     async with UnitOfWork(engine) as conn:
         row = await _held_replay(conn, user, run_id, key)
         if body.refused is not None:
@@ -323,8 +300,6 @@ async def report(engine: AsyncEngine, user: Principal, run_id: int, body: Replay
 
 
 async def replay_ended(conn: AsyncConnection, found: RunStep, old: str, new: str, *, reason: str) -> None:
-    """What the end of replay run ``found`` does to its replay: one that ended without both arms is replayed again,
-    REPLAY_ATTEMPTS runs in all, then fails with why; a failure sends the owner the notice run_failed."""
     if new not in runs.TERMINAL_STATES or found.project_id is None:
         return
     from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
@@ -356,9 +331,6 @@ async def replay_ended(conn: AsyncConnection, found: RunStep, old: str, new: str
     await store.write_replay(conn, row.id, values)
 
 
-# Reading
-
-
 def _task_view(row) -> ReplayTask:
     return ReplayTask(**{key: getattr(row, key) for key in ReplayTask.model_fields})
 
@@ -381,8 +353,6 @@ async def reader_access(conn: AsyncConnection, user: Principal, project: str) ->
 
 
 async def tasks_of(conn: AsyncConnection, access: ProjectAccess, *, split: str | None, limit: int, sink: str | None):
-    """The project's suite as the caller may read it through ``sink``: (the tasks of ``split``, at most ``limit``,
-    the count of each split)."""
     rows = await store.tasks(conn, access.project_id)
     readable = [row for row in rows if plan_service.sees(access, row.label, sink)]
     counts = {name: sum(row.split == name for row in readable) for name in replay.SPLITS}
@@ -391,7 +361,6 @@ async def tasks_of(conn: AsyncConnection, access: ProjectAccess, *, split: str |
 
 
 async def change_replay(conn: AsyncConnection, access: ProjectAccess, change_id: int, sink: str | None) -> ChangeReplay:
-    """The replays of change ``change_id`` of the project the caller may read; 404 when it may not read the change."""
     change = await store.change_of_project(conn, change_id, access.project_id)
     if change is None or not plan_service.sees(access, change.label, sink):
         raise NotFound(f"project {access.name} has no change #{change_id} of the Curator you may read")
@@ -408,7 +377,6 @@ async def change_replay(conn: AsyncConnection, access: ProjectAccess, change_id:
 async def suite(
     engine: AsyncEngine, user: Principal, project: str, *, split: str | None, limit: int, sink: str | None
 ) -> ReplayTaskList:
-    """The project's suite of replay tasks for a reader (``tasks_of``), in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         access = await reader_access(conn, user, project)
         tasks, counts, total = await tasks_of(conn, access, split=split, limit=limit, sink=sink)
@@ -418,7 +386,6 @@ async def suite(
 async def replays_of_change(
     engine: AsyncEngine, user: Principal, project: str, change_id: int, sink: str | None
 ) -> ChangeReplay:
-    """A change's replays for a reader (``change_replay``), in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         access = await reader_access(conn, user, project)
         return await change_replay(conn, access, change_id, sink)

@@ -18,5 +18,4 @@ OPTIONS = [
 
 
 def releases_link(project: str) -> str:
-    """The web page of a project's daily release."""
     return f"/p/{project}/releases"

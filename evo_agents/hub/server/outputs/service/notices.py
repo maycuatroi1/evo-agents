@@ -76,11 +76,7 @@ CAPTION_CHARS = 200  # of a file's caption in a notice's body
 CHANNEL_OUTPUTS = 10  # files a channel gets of one notification: a media group of Telegram holds 10
 
 
-# The notices a member turned off
-
-
 async def muted(conn: AsyncConnection, user_id: int, notice_kind: str) -> bool:
-    """Whether member ``user_id`` turned the notices of ``notice_kind`` off."""
     return await repository.muted(conn, user_id, notice_kind)
 
 
@@ -126,13 +122,11 @@ def _hub_zone(request: Request) -> str:
 
 
 async def settings(request: Request, user: Principal) -> NotificationSettings:
-    """The notification settings of the caller (see the module)."""
     async with UnitOfWork(request.app.state.engine) as conn:
         return await _settings(conn, user.user_id, _hub_zone(request))
 
 
 async def set_settings(request: Request, user: Principal, body: NotificationSettingsIn) -> NotificationSettings:
-    """Set what ``body`` names of the caller's notification settings, audited; the settings as they are then."""
     off = [setting.kind for setting in body.notices if not setting.on]
     on = [setting.kind for setting in body.notices if setting.on]
     unknown = sorted({choice.kind for choice in body.tiers} - set(push_tiers.all_kinds()))
@@ -178,9 +172,6 @@ async def set_settings(request: Request, user: Principal, body: NotificationSett
     return found
 
 
-# The notice of a run's files
-
-
 def _size(size: int) -> str:
     for unit, scale in (("GiB", 1024**3), ("MiB", 1024**2), ("KiB", 1024)):
         if size >= scale:
@@ -193,7 +184,6 @@ def _who(kind: str, run_id: int) -> str:
 
 
 def _text(kind: str, run_id: int, project: str, files: list) -> tuple[str, str]:
-    """(the title, the body) of a notice of ``files`` (rows of id, name, size, caption) of a run."""
     title = f"{_who(kind, run_id)} sent " + (files[0].name if len(files) == 1 else f"{len(files)} files")
     lines = []
     for row in files[:NAMES_IN_BODY]:
@@ -223,8 +213,6 @@ async def _rewrite(conn: AsyncConnection, notification_id: int, run, files: list
 
 
 async def _told(conn: AsyncConnection, run) -> set[int]:
-    """The outputs a notice of ``run``'s files to its owner names already: a file sent again with a caption, say, is
-    not told twice."""
     return {
         output_id
         for details in await repository.told_details(conn, run.id, run.dispatched_by)
@@ -233,8 +221,6 @@ async def _told(conn: AsyncConnection, run) -> set[int]:
 
 
 async def outputs_recorded(conn: AsyncConnection, run_id: int, output_ids: list[int]) -> int | None:
-    """Tell the owner of run ``run_id``, whose row the caller holds, of its outputs ``output_ids`` just recorded or
-    changed (see the module); the notification's id, or None when nothing is sent."""
     run = await repository.run(conn, run_id)
     if run is None or run.kind == "chat" or await muted(conn, run.dispatched_by, runs.OUTPUT_NOTICE):
         return None
@@ -263,8 +249,6 @@ async def outputs_recorded(conn: AsyncConnection, run_id: int, output_ids: list[
 
 
 async def withdraw(conn: AsyncConnection, run_id: int, output_ids: list[int]) -> None:
-    """Take outputs ``output_ids``, which a question of run ``run_id`` carries now, out of the run's notices of files
-    that no channel has tried yet; a notice left with none goes, its deliveries with it."""
     if not output_ids:
         return
     run = await repository.run(conn, run_id)
@@ -281,11 +265,7 @@ async def withdraw(conn: AsyncConnection, run_id: int, output_ids: list[int]) ->
             await repository.drop(conn, found.id)
 
 
-# What a channel may send of a notification's files
-
-
 async def _channel_files(conn: AsyncConnection, notification: Outgoing) -> list | None:
-    """The files of ``notification`` a channel may send, oldest first, or None when it carries none."""
     if notification.kind == "decision" and notification.decision_id is not None:
         return await repository.decision_files(conn, notification.decision_id)
     if notification.notice_kind == runs.OUTPUT_NOTICE and notification.run_id is not None:
@@ -302,10 +282,6 @@ async def _link(sha256: str, name: str) -> str | None:
 
 
 async def channel_outputs(conn: AsyncConnection, notification: Outgoing) -> tuple[list[dict], int] | None:
-    """(the files of ``notification`` a channel may send, at most CHANNEL_OUTPUTS oldest first, and how many there
-    are) for a decision or a notice of a run's files, or None for any other notification. A file is its id, name,
-    media type, viewer, size, caption and ``url``: a presigned GET of its bytes for GET_TTL, None when the job's pass
-    has no blob store. No image taken out of a tool's result is among them."""
     rows = await _channel_files(conn, notification)
     if rows is None:
         return None

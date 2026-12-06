@@ -59,9 +59,6 @@ Opportunities = Field(
 CardText = Field(None, min_length=1, max_length=MAX_CARD_TEXT_CHARS)
 
 
-# Test cards
-
-
 class CanvasTestCardIn(BaseModel):
     """A test card: the four fields of a Test Card (hypothesis, test, metric, threshold), how a value check compares
     a signal with it (aggregate, window_days, comparator, min_samples, tenant), and its deadline. Every field may be
@@ -96,9 +93,6 @@ def card_model(card: dict | None) -> CanvasTestCard | None:
     if not card:
         return None
     return CanvasTestCard(**{name: card.get(name) for name in CARD_FIELDS})
-
-
-# What the routes answer
 
 
 class CanvasProvenance(BaseModel):
@@ -351,9 +345,6 @@ class CanvasExport(BaseModel):
     claims: list[CanvasExportClaim]
 
 
-# What the routes take
-
-
 class CanvasIn(BaseModel):
     slug: str = Field(pattern=SLUG)
     name: str = Field(min_length=1, max_length=MAX_NAME_CHARS, description="the product's name")
@@ -468,9 +459,6 @@ class CanvasImportIn(BaseModel):
     data: dict = Field(description="evo-canvas/1, as export writes it")
     dry_run: bool = False
     label: LabelIn | None = Field(None, description="the label of a canvas the import makes; an admin's to give")
-
-
-# Rows to answers
 
 
 def provenance_model(provenance: Provenance) -> CanvasProvenance:

@@ -27,12 +27,9 @@ ON_DUTY = "the pool of the default agent"  # where the night shift's runs go: th
 
 @dataclass(frozen=True)
 class CharterFile:
-    """The YAML or JSON file a charter is written from; ``-`` is stdin."""
-
     source: str
 
     def body(self) -> dict:
-        """The charter in the file, without the keys ``show --json`` adds; HubError when it holds no charter."""
         source = self.source
         try:
             text = sys.stdin.read() if source == "-" else Path(source).read_text(encoding="utf-8")
@@ -48,13 +45,11 @@ class CharterFile:
 
 
 def period_of(charter: dict | None) -> str:
-    """What the charter's Curator counts in: a night, or with pacing its period (a day or a week)."""
     pacing = (charter or {}).get("pacing")
     return pacing["period"] if pacing else "night"
 
 
 def hours_of(charter: dict) -> tuple[str, str]:
-    """(label, value) of when the Curator runs: its window, or its pacing."""
     pacing = charter.get("pacing")
     if pacing:
         quiet = pacing.get("quiet_hours")
@@ -97,7 +92,6 @@ def _history(charter: dict) -> str:
 
 
 def _settings(charter: dict) -> list[tuple[str, str]]:
-    """(label, value) of each thing the charter sets, in the order ``charter show`` prints them."""
     paced = bool(charter.get("pacing"))
     run_cap = (
         money(charter["run_budget_usd"])
@@ -138,13 +132,11 @@ def _settings(charter: dict) -> list[tuple[str, str]]:
 
 
 def labelled(lines: list[tuple[str, str]]) -> list[str]:
-    """(label, value) pairs as lines, the values aligned two spaces after the longest label."""
     width = max(len(label) for label, _ in lines)
     return [f"  {label:<{width}}  {text}" for label, text in lines]
 
 
 def charter_lines(charter: dict) -> list[str]:
-    """The charter as ``charter show`` prints it."""
     head = (
         f"Charter of {charter['project']}, revision {charter['revision']}, by {charter['updated_by']} at "
         f"{when(charter['updated_at'])} UTC"
@@ -154,7 +146,6 @@ def charter_lines(charter: dict) -> list[str]:
 
 
 def written_lines(charter: dict) -> list[str]:
-    """What ``charter set`` says of the revision it wrote."""
     lines = [f"Charter of {charter['project']} is at revision {charter['revision']}."]
     plans = ", ".join(charter["night_plans"]) or "no plan"
     label, hours = hours_of(charter)

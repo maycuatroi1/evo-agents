@@ -32,9 +32,6 @@ REFUSALS: dict[int | str, dict[str, Any]] = {code: {"model": ErrorBody} for code
 ChangeId = Annotated[int, Path(ge=1, le=MAX_ID)]
 
 
-# The judge run's side
-
-
 @worker_router.get("/runs/{run_id}/judge", response_model=JudgeInputs, responses=REFUSALS)
 async def judge_inputs(
     request: Request, run_id: RunId, user: CurrentUser, response: Response, judge_key: JudgeKey = None
@@ -58,16 +55,10 @@ async def record_verdict(
     return await judge.record_verdict(request.app.state, user, run_id, body, judge_key)
 
 
-# Reading
-
-
 @router.get("/{project}/curator/changes", response_model=ChangeList, responses=REFUSALS)
 async def list_changes(request: Request, project: ProjectName, user: CurrentUser) -> ChangeList:
     """The project's Curator changes, newest first, with the plans the caller may read."""
     return await manage.list_changes(request.app.state.engine, user, project)
-
-
-# Closing by hand
 
 
 @router.post("/{project}/curator/changes/{change_id}/close", response_model=Change, responses=REFUSALS)
@@ -76,9 +67,6 @@ async def close_change(
 ) -> Change:
     """Close a change with no pull request, left open or planned with no active run, saying why; admins only."""
     return await manage.close_change(request.app.state.engine, user, project, change_id, body)
-
-
-# Dropped by its Builder
 
 
 @worker_router.post(

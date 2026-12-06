@@ -59,7 +59,6 @@ REFUSALS: dict[int | str, dict[str, Any]] = {
 
 
 def printable(location: str) -> bool:
-    """Whether ``location`` may be the location of a memory of a project."""
     return all(ch.isprintable() for ch in location) and "/" not in location and "\\" not in location
 
 

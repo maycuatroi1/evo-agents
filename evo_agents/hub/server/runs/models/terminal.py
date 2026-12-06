@@ -12,8 +12,6 @@ WORKER_STATES = ("interactive",)  # the worker connects its end only once a pers
 
 
 class Refusal(Exception):
-    """Close the socket with ``code`` and ``reason``: the request may not open the terminal."""
-
     def __init__(self, code: int, reason: str):
         super().__init__(reason)
         self.code = code
@@ -25,8 +23,6 @@ class Reserving(Protocol):
 
 
 class TerminalSession(Protocol):
-    """A browser's session on a run's terminal, as ``runs.service.terminal.open_session`` reads and sets it."""
-
     @property
     def terminals(self) -> Reserving: ...
 

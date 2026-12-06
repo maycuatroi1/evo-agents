@@ -40,7 +40,6 @@ TOKEN_COLUMNS = {key: f"{key}_tokens" for key in run_spend.FIGURES}
 
 
 def _events(run_id: int):
-    """The events of run ``run_id`` that ``run_spend.reports_of`` reads: its usage reports and its init messages."""
     e = tables.run_events
     init = and_(e.c.kind.in_(run_spend.SYSTEM_KINDS), e.c.body["raw"]["subtype"].astext == "init")
     return (
@@ -49,8 +48,6 @@ def _events(run_id: int):
 
 
 async def bases(conn: AsyncConnection, run_id: int, sessions: Iterable[str]) -> dict[str, dict]:
-    """Where the latest run before ``run_id`` of each of ``sessions`` left it: the gauge and each model's ends, as
-    ``run_spend.ledger`` takes them."""
     named = sorted({session for session in sessions if session})
     if not named:
         return {}
@@ -89,8 +86,6 @@ def _row(run_id: int, spent: run_spend.Spend) -> dict:
 
 
 async def record(conn: AsyncConnection, run_id: int) -> list[run_spend.Spend]:
-    """Write what run ``run_id`` spent (see the module), in the caller's transaction; the rows written. A run with no
-    report to read keeps the rows it has."""
     r = tables.runs
     query = select(r.c.runtime, r.c.session_id, r.c.model_used, r.c.model, r.c.usage).where(r.c.id == run_id)
     run = (await conn.execute(query)).one_or_none()
@@ -110,14 +105,11 @@ async def record(conn: AsyncConnection, run_id: int) -> list[run_spend.Spend]:
 
 
 async def _stamp(conn: AsyncConnection, run_id: int) -> None:
-    """Stamp run ``run_id``'s ``spend_at`` with the transaction's now, which locks its row until the caller commits."""
     r = tables.runs
     await conn.execute(update(r).values(spend_at=func.now()).where(r.c.id == run_id))
 
 
 async def write(conn: AsyncConnection, run_id: int, reports: list[run_spend.Report]) -> list[run_spend.Spend]:
-    """Replace the rows of run ``run_id`` with what ``reports`` say it spent, from where its sessions stood, and stamp
-    its ``spend_at``, in the caller's transaction; the rows written."""
     s = tables.run_spend
     spent = run_spend.ledger(reports, await bases(conn, run_id, (report.session for report in reports)))
     await _stamp(conn, run_id)  # the run's row first, then its rows of run_spend (see the module)
@@ -130,9 +122,6 @@ async def write(conn: AsyncConnection, run_id: int, reports: list[run_spend.Repo
 async def write_figures(
     conn: AsyncConnection, run_id: int, session: str, model: str, tokens: dict[str, int], cost_usd: float | None
 ) -> None:
-    """Replace the rows of run ``run_id`` with the one of a turn of the hub runtime (``hub_runtime.core``), whose gateway
-    key counted ``tokens`` (by ``run_spend.FIGURES`` key) and ``cost_usd`` for ``model``, and stamp its ``spend_at``,
-    in the caller's transaction. No worker reports such a run's usage, so ``record`` never reaches it once stamped."""
     s = tables.run_spend
     figures = {column: int(tokens.get(key, 0)) for key, column in TOKEN_COLUMNS.items()}
     row = {"run_id": run_id, "session": session, "model": model, **figures, "reported_usd": cost_usd}
@@ -142,8 +131,6 @@ async def write_figures(
 
 
 async def record_safely(conn: AsyncConnection, run_id: int) -> None:
-    """``record`` in a savepoint: a run whose reports cannot be read keeps its rows, and the caller's events, report
-    or move go through all the same (the job takes the run in again once its stamp is cleared)."""
     try:
         async with conn.begin_nested():
             await record(conn, run_id)
@@ -152,9 +139,6 @@ async def record_safely(conn: AsyncConnection, run_id: int) -> None:
 
 
 async def record_pending(engine: AsyncEngine) -> dict:
-    """Record the runs no record reached yet (``spend_at`` NULL), oldest first, PENDING_BATCH read at a time and each
-    in a transaction of its own (see the module), for at most PENDING_SECONDS; how many it took in and how many are
-    left. A run another transaction stamped meanwhile is passed over."""
     r = tables.runs
     started, done = time.monotonic(), 0
     pending = select(r.c.id).where(r.c.spend_at.is_(None)).order_by(r.c.id).limit(PENDING_BATCH)
@@ -175,8 +159,6 @@ async def record_pending(engine: AsyncEngine) -> dict:
 
 
 async def _record_pending(conn: AsyncConnection, run_id: int) -> None:
-    """``record`` of pending run ``run_id`` in the caller's transaction, once its row is locked and still unstamped; a
-    run whose reports cannot be read is stamped, so the next ones go on."""
     r = tables.runs
     still = select(r.c.id).where(r.c.id == run_id, r.c.spend_at.is_(None)).with_for_update(key_share=True)
     if (await conn.execute(still)).one_or_none() is None:  # stamped meanwhile, by its events or its report
@@ -200,7 +182,6 @@ def _model_spend(rows) -> list[run_spend.Spend]:
 
 
 async def spend_of(conn: AsyncConnection, run_ids: Iterable[int]) -> dict[int, dict]:
-    """The spend of each of ``run_ids`` that has rows, as ``run_spend.summary`` adds them up, with its sessions."""
     ids = sorted(set(run_ids))
     if not ids:
         return {}

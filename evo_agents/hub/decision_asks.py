@@ -41,7 +41,7 @@ ASK_RULE = (
 
 
 class RefProblem(ValueError):
-    """A ref of a decision's evidence that is none of FORMS; ``str`` says why for the agent that wrote it."""
+    pass
 
 
 def _https(ref: str) -> bool:
@@ -55,8 +55,6 @@ def _https(ref: str) -> bool:
 
 
 def evidence_ref(text: str) -> str:
-    """``text`` as a ref of a decision's evidence, as the command line writes it (see the module); RefProblem when it
-    is none of FORMS."""
     ref = (text or "").strip()
     if not ref or len(ref) > MAX_REF_CHARS:
         raise RefProblem(f"a ref of evidence has 1 to {MAX_REF_CHARS} characters: {FORMS}")

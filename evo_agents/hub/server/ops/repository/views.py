@@ -16,8 +16,6 @@ from evo_agents.hub.tables import core as tables
 
 
 def _matches(stored):
-    """An item of a batch the Orchestrator still holds that names notification ``stored``: its decision, or for a
-    notice its run."""
     i, b = tables.ops_items, tables.ops_batches
     return and_(
         i.c.state == "pending",
@@ -31,15 +29,12 @@ def _matches(stored):
 
 
 def held(stored=None):
-    """The SQL condition that a batch of the ops queue holds notification ``stored`` (tables.notifications when
-    None)."""
     stored = tables.notifications if stored is None else stored
     i, b = tables.ops_items, tables.ops_batches
     return exists(select(i.c.id).select_from(i.join(b, b.c.id == i.c.batch_id)).where(_matches(stored)))
 
 
 async def by_notification(conn: AsyncConnection, ids: list[int]) -> dict[int, OpsHolding]:
-    """The batch that holds each of notifications ``ids``, by notification id; the newest when more than one does."""
     if not ids:
         return {}
     n, i, b, t = tables.notifications, tables.ops_items, tables.ops_batches, tables.orchestrator_threads

@@ -35,8 +35,6 @@ col = sa.column
 
 
 def _kind_checks(kinds, url_prefix_kinds) -> None:
-    """secrets_kind_check and secrets_check1 again: kind one of ``kinds``, and a url_prefix for ``url_prefix_kinds``
-    alone."""
     op.drop_constraint(KIND_CHECK, "secrets", type_="check")
     op.drop_constraint(URL_PREFIX_CHECK, "secrets", type_="check")
     op.create_check_constraint(KIND_CHECK, "secrets", col("kind").in_(kinds))

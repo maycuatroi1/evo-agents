@@ -64,12 +64,10 @@ NOTICE_WORDS = {  # as the web's Inbox names them
 
 
 def new_code() -> str:
-    """A link code: 32 characters of base64url, 192 random bits."""
     return secrets.token_urlsafe(24)
 
 
 def code_hash(code: str) -> str:
-    """What the hub keeps of a link code: its SHA-256 in hex."""
     return hashlib.sha256(code.encode()).hexdigest()
 
 
@@ -78,25 +76,17 @@ def _rank(ladder: Sequence[str], name) -> int | None:
 
 
 def _mark(ladder: Sequence[str], name: str) -> int:
-    """Where ``name`` sits on ``ladder``; on a ladder without it, the rung above the lowest (fail closed)."""
     found = _rank(ladder, name)
     return 1 if found is None else found
 
 
 def restricted(clearance, levels: Sequence[str] | None, locations: Sequence[str] | None) -> bool:
-    """Whether a project whose hub sink has ``clearance``, on the project's ladder of ``levels`` and ``locations``,
-    gets minimal messages: cleared at or above the level customer or the location domestic-only, read as
-    ``evo_agents.schema.policy`` reads a clearance (one without a location may receive any, so it sits at the top of the
-    locations). It fails closed: no hub sink, no level, a level or location the ladder lacks, or a ladder without
-    customer (or domestic-only) and a clearance above its lowest rung is restricted."""
     return restricted_for(clearance, levels, locations, RESTRICTED_LEVEL, RESTRICTED_LOCATION, below=True)
 
 
 def _restricted_below(
     clearance: Mapping, levels: list[str], locations: list[str], level: str, location: str | None
 ) -> bool:
-    """``restricted_for`` with ``below``: the sink must sit under ``level`` and ``location``, not at them; on a ladder
-    without the rung, under the rung above its lowest."""
     sink_level = _rank(levels, clearance.get("level"))
     if sink_level is None or sink_level >= _mark(levels, level):
         return True
@@ -116,16 +106,6 @@ def restricted_for(
     *,
     below: bool = False,
 ) -> bool:
-    """Whether a project whose hub sink has ``clearance``, on the project's ladder of ``levels`` and ``locations``,
-    is kept from a channel cleared for ``level`` and ``location``: its hub sink sits above the channel's clearance on
-    the project's ladder, in level or in location. The ladder is read as ``restricted`` reads it, failing closed: no
-    hub sink, a sink without a level, or a level or location (the sink's or the channel's) the ladder lacks is
-    restricted. A location of None, the sink's or the channel's, sits at the top of the locations, as
-    ``evo_agents.schema.policy`` reads a clearance that names none: the channel then receives any location.
-
-    With ``below`` the channel takes what sits under its level and its location, not at them, and on a ladder that
-    lacks its level or location, only the lowest rung there: ``restricted`` is the clearance customer, domestic-only,
-    below. A channel's location of None still receives any location."""
     if not isinstance(clearance, Mapping):
         return True
     levels, locations = list(levels or []), list(locations or [])
@@ -149,12 +129,6 @@ def label_kept_from(
     *,
     below: bool = False,
 ) -> bool:
-    """Whether a decision labelled at level ``label``, on its project's ladder of ``levels``, is kept from a channel
-    whose sink in the project (kind channel, named as the channel) has ``sink_clearance`` and whose plugin clears it for
-    ``level`` (and with ``below``, for what sits under it): the label sits above the sink's level or the plugin's. A
-    label is a level alone, so locations do not enter. It fails closed: no sink, a sink without a level, or a label or
-    level the ladder lacks is kept from the channel; with ``below``, on a ladder that lacks ``level``, only the lowest
-    rung passes."""
     levels = list(levels or [])
     rank = _rank(levels, label)
     if rank is None or not isinstance(sink_clearance, Mapping):
@@ -169,14 +143,12 @@ def label_kept_from(
 
 
 def web_url(public_url: str | None, link: str | None) -> str | None:
-    """The absolute URL of a hub page a notification links to, when the hub knows its public URL."""
     if not public_url or not link or not link.startswith("/") or link.startswith("//"):
         return None
     return public_url.rstrip("/") + link
 
 
 def what_waits(kind: str, notice_kind: str | None) -> str:
-    """The kind of thing a notification is, in a few words, for a minimal message."""
     if kind == "decision":
         return "A decision waits for your answer"
     if kind == "proposal":

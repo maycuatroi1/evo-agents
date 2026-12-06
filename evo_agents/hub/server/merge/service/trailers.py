@@ -21,7 +21,6 @@ _UNSAFE = re.compile(r"[^A-Za-z0-9._-]")
 
 
 async def lines(conn: AsyncConnection, run_id: int | None) -> list[str]:
-    """``Evo-Principal: <login>`` and ``Evo-Agent: <handle>`` of run ``run_id``, each when it has one."""
     if run_id is None:
         return []
     row = await repository.names(conn, run_id)
@@ -35,6 +34,5 @@ async def lines(conn: AsyncConnection, run_id: int | None) -> list[str]:
 
 
 async def block(conn: AsyncConnection, run_id: int | None) -> str:
-    """What ends a body of run ``run_id``: a blank line and its trailers, or nothing when it has none."""
     found = await lines(conn, run_id)
     return "\n\n" + "\n".join(found) if found else ""

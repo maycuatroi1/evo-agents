@@ -12,14 +12,12 @@ from evo_agents.hub.tables import core as tables
 
 
 async def last_event(conn: AsyncConnection, project_id: int) -> int:
-    """The id of project ``project_id``'s last hub event, 0 for none."""
     e = tables.hub_events
     last = select(func.coalesce(func.max(e.c.id), 0)).where(e.c.project_id == project_id)
     return (await conn.execute(last)).scalar_one()
 
 
 async def event_for(conn: AsyncConnection, project_id: int, wake_on: dict):
-    """The first event of project ``project_id`` a wait of ``wake_on`` wakes on, None while none came."""
     e = tables.hub_events
     query = (
         select(e.c.id, e.c.kind, e.c.payload, e.c.created_at)
@@ -36,7 +34,6 @@ async def event_for(conn: AsyncConnection, project_id: int, wake_on: dict):
 
 
 async def open_chat_waits(conn: AsyncConnection, run_id: int, person: int) -> tuple[int, int]:
-    """The open waits of the chat runs of run ``run_id``'s thread, and of the chat runs ``person`` dispatched."""
     d, r, m = tables.decisions, tables.runs, tables.chat_messages
     root = func.coalesce(m.c.thread_root_id, m.c.id)
     mine = select(root).join_from(r, m, m.c.id == r.c.chat_message_id).where(r.c.id == run_id).scalar_subquery()
@@ -56,7 +53,6 @@ async def locked_state(conn: AsyncConnection, decision_id: int) -> str:
 
 
 async def answer(conn: AsyncConnection, decision_id: int, text: str) -> None:
-    """Answer decision ``decision_id`` as the hub, with ``text``."""
     d = tables.decisions
     await conn.execute(
         update(d).values(state="answered", answer_text=text, answered_at=func.now()).where(d.c.id == decision_id)
@@ -64,14 +60,12 @@ async def answer(conn: AsyncConnection, decision_id: int, text: str) -> None:
 
 
 async def to_inbox(conn: AsyncConnection, run_id: int, text: str, decision_id: int) -> None:
-    """Leave ``text`` in the inbox of run ``run_id`` as from its dispatcher, naming decision ``decision_id``."""
     r, i = tables.runs, tables.run_inbox
     owner = (await conn.execute(select(r.c.dispatched_by).where(r.c.id == run_id))).scalar_one()
     await conn.execute(insert(i).values(run_id=run_id, sent_by=owner, body=text, decision_id=decision_id))
 
 
 async def open_waits(conn: AsyncConnection, batch: int) -> list:
-    """The open waits, at most ``batch``, soonest first, each with whether its time came (``due``)."""
     d = tables.decisions
     due = (d.c.wake_at <= func.now()).label("due")
     query = (
@@ -84,9 +78,6 @@ async def open_waits(conn: AsyncConnection, batch: int) -> list:
 
 
 async def open_network_waits(conn: AsyncConnection, batch: int) -> list:
-    """The open waits for a network (wake_on kind ``runs.NETWORK_WAIT``), at most ``batch``, oldest first, each with
-    its run (id, state, agent profile, dispatcher) and the name and kept probes (``workers.networks``) of the worker
-    it waits on."""
     d, r, w = tables.decisions, tables.runs, tables.workers
     query = (
         select(
@@ -117,7 +108,6 @@ async def open_network_waits(conn: AsyncConnection, batch: int) -> list:
 
 
 async def mark_notified(conn: AsyncConnection, decision_id: int) -> bool:
-    """Mark network wait ``decision_id`` as told to its dispatcher; False when it was already."""
     d = tables.decisions
     told = d.c.wake_on["notified"].as_boolean().is_(True)
     marked = await conn.execute(
@@ -129,7 +119,6 @@ async def mark_notified(conn: AsyncConnection, decision_id: int) -> bool:
 
 
 async def unpin(conn: AsyncConnection, run_id: int) -> None:
-    """Pin queued run ``run_id`` to no worker."""
     r = tables.runs
     await conn.execute(update(r).values(pinned_worker_id=None).where(r.c.id == run_id))
 
@@ -145,20 +134,17 @@ def _stranded():
 
 
 async def stranded_runs(conn: AsyncConnection, batch: int) -> list:
-    """The parked runs, at most ``batch``, with no open decision and a message of their inbox no worker took."""
     r = tables.runs
     query = select(r.c.id, r.c.project_id, r.c.plan_id).where(*_stranded()).order_by(r.c.parked_at).limit(batch)
     return list((await conn.execute(query)).all())
 
 
 async def lock_stranded(conn: AsyncConnection, run_id: int) -> bool:
-    """Lock run ``run_id`` while it is still stranded; False when it is not, or another holds it."""
     r = tables.runs
     lock = select(r.c.id).where(r.c.id == run_id, *_stranded()).with_for_update(of=r, skip_locked=True)
     return (await conn.execute(lock)).one_or_none() is not None
 
 
 async def move_untaken(conn: AsyncConnection, run_id: int, new_id: int) -> None:
-    """Move the messages of run ``run_id``'s inbox no worker took to run ``new_id``."""
     i = tables.run_inbox
     await conn.execute(update(i).values(run_id=new_id).where(i.c.run_id == run_id, i.c.delivered_at.is_(None)))

@@ -154,8 +154,6 @@ class OpportunityRevision(BaseModel):
 
 
 class Answer(NamedTuple):
-    """A problem a revision answers: where it lives and its number."""
-
     problem_id: int
     project_id: int
     project: str

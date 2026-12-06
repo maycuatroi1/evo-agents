@@ -57,15 +57,11 @@ PUBLISH_TIMEOUT = 5.0  # seconds for the broker to confirm one message
 
 
 def _stopping() -> bool:
-    """Whether the current task is being cancelled: an error raised while its CancelledError unwinds (a rollback that
-    fails, a close that fails) replaces it, and a loop that tries again on that error would never end."""
     task = asyncio.current_task()
     return task is not None and task.cancelling() > 0
 
 
 def _end_if_stopping() -> None:
-    """End the current task when it is being cancelled yet goes on: a library (the Postgres driver under the engine)
-    can swallow the CancelledError of a stop, and a loop that then waits again would hold the stop for good."""
     if _stopping():
         raise asyncio.CancelledError
 
@@ -77,9 +73,6 @@ CONNECT_RETRY = RetryPolicy(
 
 
 class Broker:
-    """The connection to the broker, which reconnects on its own once it was made, a channel with publisher confirms
-    on the exchange, and a channel of its own for each queue consumed."""
-
     def __init__(self, url: str):
         self._url = url
         self._connection = None
@@ -103,7 +96,6 @@ class Broker:
         self._connection, self._exchange = connection, exchange
 
     async def publish(self, key: str, body: dict) -> None:
-        """Publish ``body`` with routing key ``key``, persistent; returns once the broker confirmed it."""
         import aio_pika
 
         if not self.ready or self._exchange is None:
@@ -114,8 +106,6 @@ class Broker:
         await self._exchange.publish(message, routing_key=key, timeout=PUBLISH_TIMEOUT)
 
     async def consume(self, queue: str, key: str, handler) -> None:
-        """Declare quorum queue ``queue`` with a single active consumer, bound to the exchange by ``key``, and consume
-        it one message at a time with ``handler``, once: the connection restores it after a reconnect."""
         if queue in self._consumed or not self.ready or self._connection is None:
             return
         channel = await self._connection.channel()
@@ -132,8 +122,6 @@ class Broker:
 
 
 class Deliverer:
-    """The relay, the sweeper and the consumers over ``engine`` and ``broker``."""
-
     def __init__(self, engine: AsyncEngine, broker: Broker, *, config=None, host=None, blobs=None, dsn: str):
         self.engine, self.broker = engine, broker
         self.config, self.host, self.blobs, self.dsn = config, host, blobs, dsn
@@ -141,15 +129,12 @@ class Deliverer:
         self.notifications = False  # a commit stored notifications the relay has not passed on yet
         self.report = {"published": 0, "fallback": 0, "consumed": 0}
 
-    # The relay
-
     def on_notify(self, payload: str | None) -> None:
         if payload == jobs.DELIVER_NOTIFICATIONS:
             self.notifications = True
         self.wake.set()
 
     async def listen(self) -> None:
-        """Wake the relay on each notification of ``bus.CHANNEL``, and once each time the LISTEN is (re)made."""
         backoff = Backoff(CONNECT_RETRY.delays)
         while True:
             try:
@@ -173,7 +158,6 @@ class Deliverer:
                 await asyncio.sleep(wait)
 
     async def relay_once(self) -> dict:
-        """Publish what is due and the notifications' news; what could not be published goes to the jobs."""
         done = {"published": 0, "fallback": 0}
         async with self.engine.begin() as conn:
             rows = sorted((await conn.execute(plugin_events.publishable())).all(), key=lambda r: (r.next_at, r.id))
@@ -208,7 +192,6 @@ class Deliverer:
         return done
 
     async def relay(self) -> None:
-        """``relay_once`` on each wake, at least every SWEEP_SECONDS, and when the soonest delivery falls due."""
         while True:
             wait = SWEEP_SECONDS
             try:
@@ -226,13 +209,10 @@ class Deliverer:
                 await asyncio.wait_for(self.wake.wait(), wait)
             self.wake.clear()
 
-    # The consumers
-
     async def consume_plugin(self, name: str) -> None:
         await self.broker.consume(bus.queue_name(name), bus.binding(name), self.on_delivery)
 
     async def consume_all(self) -> None:
-        """Consume the notifications' queue and each installed plugin's queue the process does not consume yet."""
         await self.broker.consume(bus.NOTIFICATIONS_QUEUE, bus.NOTIFICATIONS_KEY, self.on_notifications)
         p = tables.plugins
         async with self.engine.begin() as conn:
@@ -272,8 +252,6 @@ class Deliverer:
         await message.ack()
 
     async def keep_connected(self) -> None:
-        """Reach the broker, trying again with a backoff until it answers, then consume; look for plugins installed
-        since every PLUGINS_SECONDS."""
 
         def unreached(exc: BaseException, wait: float) -> None:
             log.warning(

@@ -65,8 +65,6 @@ def _jsonpath(text: str):
 
 
 def _array_of(name: str, not_an_item: str, least: int, most: int):
-    """NULL, or a JSON array of ``least`` to ``most`` items, none matching ``not_an_item``. jsonb_array_length fails on
-    a value that is not an array: the CASE reads it only for one."""
     found = col(name)
     shaped = sa.case(
         (
