@@ -80,12 +80,16 @@ def decision_tables(metadata: MetaData) -> tuple[Table, Table]:
         Column("merged_into", BigInteger),  # the open decision asking the same, whose answer this one takes (0293)
         Column("rule_id", BigInteger),  # the answer rule that answered it, or its answer set (0293)
         Column("owner_only", Text),  # why only the owner can answer it, a reason of decision_asks; NULL: none (0303)
+        Column("precedent_id", BigInteger),  # the decision a person answered whose answer the hub gave it (0304)
         ForeignKeyConstraint(["answered_by"], ["users.id"], ondelete="RESTRICT", name="decisions_answered_by_fkey"),
         ForeignKeyConstraint(["asked_of"], ["users.id"], ondelete="RESTRICT", name="decisions_asked_of_fkey"),
         ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="RESTRICT", name="decisions_project_id_fkey"),
         ForeignKeyConstraint(["run_id"], ["runs.id"], ondelete="CASCADE", name="decisions_run_id_fkey"),
         ForeignKeyConstraint(["awaits_run_id"], ["runs.id"], ondelete="SET NULL", name="decisions_awaits_run_id_fkey"),
         ForeignKeyConstraint(["merged_into"], ["decisions.id"], ondelete="SET NULL", name="decisions_merged_into_fkey"),
+        ForeignKeyConstraint(
+            ["precedent_id"], ["decisions.id"], ondelete="SET NULL", name="decisions_precedent_id_fkey"
+        ),
         ForeignKeyConstraint(
             ["rule_id"], ["decision_rules.id"], ondelete="SET NULL", name="decisions_rule_id_fkey", use_alter=True
         ),

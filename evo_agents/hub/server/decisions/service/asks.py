@@ -22,7 +22,7 @@ from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.credentials.service import resolver as credential_resolver
 from evo_agents.hub.server.decisions import repository
 from evo_agents.hub.server.decisions.models import Decision, DecisionAsk, OptionIn
-from evo_agents.hub.server.decisions.service import rules, twins
+from evo_agents.hub.server.decisions.service import precedents, rules, twins
 from evo_agents.hub.server.decisions.service.answers import answer_access_by_hub, answer_by_hub, card_moved
 from evo_agents.hub.server.decisions.service.reads import decision_view
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
@@ -114,8 +114,9 @@ async def store_decision(
     422 for a step the plan does not have or an output of another run. A wait (``run_waits``) gives ``wake``, its
     columns wake_at and wake_on, and notifies nobody: it asks nobody anything. So does a credential request the hub
     answers itself (``quiet``, ``_ask_credential``). A decision that asks someone writes ``decision.opened`` too
-    (``ops_events``), unless an answer rule of the project answers it at once (``rules``) or an open decision asks the
-    same thing already (``twins``): it is merged into that one, whose person alone is told."""
+    (``ops_events``), unless an answer rule of the project answers it at once (``rules``), an open decision asks the
+    same thing already (``twins``): it is merged into that one, whose person alone is told, or a person answered the
+    same thing lately, whose answer the hub gives it at once (``precedents``)."""
     if await repository.open_count(conn, run_id) >= MAX_OPEN_DECISIONS:
         raise Conflict(
             f"run {run_id} has {MAX_OPEN_DECISIONS} decisions open already: wait for an answer before asking more",
@@ -124,11 +125,13 @@ async def store_decision(
     await checked_label(conn, run_id, body.label)
     # A credential request asks the run's owner for what is theirs alone to give: a value, their account.
     asked = row.dispatched_by if body.credential_request is not None else await principals.asked_of(conn, run_id)
-    rule = primary = None
+    rule = primary = precedent = None
     if wake is None and not quiet:
         rule = await rules.matching(conn, row.project_id, row.kind, body)
         if rule is None and twins.merges(row.kind, body):
             primary = await twins.primary_for(conn, row.project_id, run_id, asked, body)
+        if rule is None and primary is None:
+            precedent = await precedents.matching(conn, row.project_id, run_id, row.kind, asked, body)
     values = {
         "run_id": run_id,
         "project_id": row.project_id,
@@ -145,7 +148,7 @@ async def store_decision(
     }
     decision_id = await repository.insert_decision(conn, values)
     await link_decision(conn, run_id, decision_id, body.output_ids)
-    if wake is None and not quiet and rule is None and primary is None:
+    if wake is None and not quiet and rule is None and primary is None and precedent is None:
         await _notify_asked(conn, row, run_id, decision_id, key, body, asked)
         await ops_events.decision_opened(
             conn,
@@ -164,6 +167,8 @@ async def store_decision(
     await card_moved(conn, decision_id)
     if rule is not None:
         await rules.answer_by_rule(conn, decision_id, run_id, row.kind, body, rule)
+    elif precedent is not None:
+        await precedents.answer_by_precedent(conn, decision_id, run_id, row.kind, body, precedent)
     return await decision_view(conn, decision_id)
 
 

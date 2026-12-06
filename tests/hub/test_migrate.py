@@ -7510,6 +7510,23 @@ def test_0303_keeps_why_only_the_owner_answers_a_decision_and_going_back_drops_i
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0303") :]
 
 
+def test_0304_keeps_the_decision_a_precedent_answer_came_from_and_going_back_drops_it(hub_db):
+    """0304 adds decisions.precedent_id, NULL on every row it finds, and lets decisions_answerer_check take an answer
+    through a precedent by nobody; going back drops the column and puts 0292's check back."""
+    move_to(hub_db, "0303")
+    assert "precedent_id" not in columns(hub_db, "decisions")
+    assert "precedent" not in _constraint(hub_db, "decisions_answerer_check")
+    move_to(hub_db, "0304")
+    assert "precedent_id" in columns(hub_db, "decisions")
+    held = _constraint(hub_db, "decisions_answerer_check")
+    assert all(word in held for word in ("autopilot", "rule", "precedent", "wait", "credential"))
+    move_to(hub_db, "0303", down=True)
+    assert "precedent_id" not in columns(hub_db, "decisions")
+    held = _constraint(hub_db, "decisions_answerer_check")
+    assert "precedent" not in held and "autopilot" in held
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0304") :]
+
+
 # Expand only: during a rollout the old api runs on the schema the new api just migrated, so upgrade() may add but
 # never remove or rename (AGENTS.md, section Migrations). A revision that must carries a module constant
 # ``EXPAND_ONLY_EXCEPTION = "<why>"``, and the deploy that holds it takes the recreate path.

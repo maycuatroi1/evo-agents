@@ -9149,6 +9149,7 @@
           "reversed_at",
           "merged_into",
           "rule_id",
+          "precedent_id",
           "wake_at",
           "wake_on",
           "waiting_on",
@@ -9320,6 +9321,7 @@
           "reversed_at",
           "merged_into",
           "rule_id",
+          "precedent_id",
           "wake_at",
           "wake_on",
           "waiting_on",
@@ -9440,6 +9442,7 @@
           "reversed_at",
           "merged_into",
           "rule_id",
+          "precedent_id",
           "wake_at",
           "wake_on",
           "waiting_on",
@@ -141833,7 +141836,7 @@
                 }
               ],
               "title": "Answered Via",
-              "description": "the kind of channel of a core plugin the answer came through, such as telegram; autopilot or rule for an answer the hub gave in the place of the person asked; null for an answer from the web or the CLI, a credential request the hub answered, one given before schema 0259, and an open decision"
+              "description": "the kind of channel of a core plugin the answer came through, such as telegram; autopilot, rule or precedent for an answer the hub gave in the place of the person asked; null for an answer from the web or the CLI, a credential request the hub answered, one given before schema 0259, and an open decision"
             },
             "answer_run_id": {
               "anyOf": [
@@ -141939,6 +141942,18 @@
               ],
               "title": "Rule Id",
               "description": "the answer rule of the project that answered it (answered_via rule), or that its answer set (answered with as_rule); null for any other"
+            },
+            "precedent_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Precedent Id",
+              "description": "the decision of the same project and category a person answered, whose answer the hub gave this one as it asks the same (answered_via precedent); null for any other"
             },
             "wake_at": {
               "anyOf": [

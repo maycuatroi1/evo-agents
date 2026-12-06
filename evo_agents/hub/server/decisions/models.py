@@ -364,9 +364,9 @@ class Decision(BaseModel):
     answered_by: str | None
     answered_via: str | None = Field(
         None,
-        description="the kind of channel of a core plugin the answer came through, such as telegram; autopilot or "
-        "rule for an answer the hub gave in the place of the person asked; null for an answer from the web or the "
-        "CLI, a credential request the hub answered, one given before schema 0259, and an open decision",
+        description="the kind of channel of a core plugin the answer came through, such as telegram; autopilot, "
+        "rule or precedent for an answer the hub gave in the place of the person asked; null for an answer from the "
+        "web or the CLI, a credential request the hub answered, one given before schema 0259, and an open decision",
     )
     answer_run_id: int | None = Field(
         description="the run whose inbox the answer went to: the decision's run, or the run that resumed it"
@@ -392,6 +392,11 @@ class Decision(BaseModel):
         None,
         description="the answer rule of the project that answered it (answered_via rule), or that its answer set "
         "(answered with as_rule); null for any other",
+    )
+    precedent_id: int | None = Field(
+        None,
+        description="the decision of the same project and category a person answered, whose answer the hub gave this "
+        "one as it asks the same (answered_via precedent); null for any other",
     )
     wake_at: datetime | None = Field(
         None, description="a wait (category wait): when the hub answers it at the latest, its time come"

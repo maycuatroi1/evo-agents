@@ -1,4 +1,4 @@
-"""The reversal of an answer the hub gave in a person's place (``answered_via`` autopilot or rule): the person asked,
+"""The reversal of an answer the hub gave in a person's place (``answered_via`` autopilot, rule or precedent): the person asked,
 or anyone who may answer the decision (``answers.asked_of``), gives another answer once. The decision keeps the new
 answer with ``reversed_at``; the run that goes on from the one that took the hub's answer gets the reversal with the
 decision's ``undo``: in its inbox while it is alive, through the run that resumes it when it is parked, or through a
@@ -26,7 +26,11 @@ from evo_agents.hub.server.runs.service.dispatch import check_dispatcher
 
 log = logging.getLogger("evo_agents.hub.server.decisions")
 
-REVERSIBLE_VIAS = ("autopilot", "rule")  # the answers the hub gives in a person's place, which a person may reverse
+REVERSIBLE_VIAS = (
+    "autopilot",
+    "rule",
+    "precedent",
+)  # the answers the hub gives in a person's place, which a person may reverse
 
 
 def reversal_message(decision_id: int, row, chosen: dict | None, text: str | None, login: str) -> str:
@@ -49,8 +53,8 @@ def _checked(decision_id: int, row, body: ReverseIn) -> dict | None:
     """The option ``body`` chooses, once the decision takes a reversal; 409 or 422 when it does not."""
     if row.state != "answered" or row.answered_via not in REVERSIBLE_VIAS:
         raise Conflict(
-            f"decision {decision_id} was not answered by the hub in a person's place: only an answer of the autopilot "
-            "or of a rule is reversed; a person's own answer stands"
+            f"decision {decision_id} was not answered by the hub in a person's place: only an answer of the autopilot, "
+            "of a rule or of a precedent is reversed; a person's own answer stands"
         )
     if row.reversed_at is not None:
         raise Conflict(f"decision {decision_id} was reversed already: it is reversed once")

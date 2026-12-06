@@ -64,6 +64,7 @@ def shown():
         d.c.reversed_at,
         d.c.merged_into,
         d.c.rule_id,
+        d.c.precedent_id,
         d.c.wake_at,
         d.c.wake_on,
         d.c.credential_request,
@@ -241,7 +242,7 @@ async def answered(
     options: list[dict] | None = None,
 ) -> None:
     """Mark decision ``decision_id`` answered with ``option`` and ``words`` by ``by`` (None for the hub), through the
-    channel ``via`` (for the hub, ``autopilot`` or ``rule`` when it answered in the person's place); with ``options``,
+    channel ``via`` (for the hub, ``autopilot``, ``rule`` or ``precedent`` when it answered in the person's place); with ``options``,
     its options become those."""
     d = tables.decisions
     values = {"state": "answered", "answer_option": option, "answer_text": words, "answered_at": func.now()}
@@ -805,6 +806,52 @@ async def merged_count(conn: AsyncConnection, decision_id: int) -> int:
     d = tables.decisions
     query = select(func.count()).select_from(d).where(d.c.merged_into == decision_id, d.c.state == "open")
     return (await conn.execute(query)).scalar_one()
+
+
+# Answers that answer a question asked again (``service.precedents``)
+
+
+async def precedents(
+    conn: AsyncConnection,
+    project_id: int,
+    run_id: int,
+    category: str,
+    asked: int,
+    days: int,
+    hub_vias: tuple[str, ...],
+    limit: int,
+) -> list:
+    """(id, question, options, answer_option, answer_text) of the decisions of the project of ``category`` asked of
+    ``asked`` that a person answered in the last ``days`` days (an answer by nobody, or through one of ``hub_vias``,
+    is none), of a run that is neither ``run_id`` (a run that asks again asks anew) nor a local session, with no
+    credential request, approval nor wait; the latest answered first, at most ``limit``."""
+    d, r = tables.decisions, tables.runs
+    query = (
+        select(d.c.id, d.c.question, d.c.options, d.c.answer_option, d.c.answer_text)
+        .join_from(d, r, r.c.id == d.c.run_id)
+        .where(
+            d.c.project_id == project_id,
+            d.c.run_id != run_id,
+            d.c.state == "answered",
+            d.c.category == category,
+            asked_person() == asked,
+            d.c.answered_by.is_not(None),
+            or_(d.c.answered_via.is_(None), d.c.answered_via.not_in(hub_vias)),
+            d.c.answered_at >= func.now() - timedelta(days=days),
+            d.c.credential_request.is_(None),
+            d.c.approval.is_(None),
+            d.c.wake_at.is_(None),
+            r.c.kind != "local",
+        )
+        .order_by(d.c.answered_at.desc(), d.c.id.desc())
+        .limit(limit)
+    )
+    return list((await conn.execute(query)).all())
+
+
+async def set_precedent(conn: AsyncConnection, decision_id: int, precedent_id: int) -> None:
+    d = tables.decisions
+    await conn.execute(update(d).values(precedent_id=precedent_id).where(d.c.id == decision_id))
 
 
 # Answer rules (``service.rules``)
