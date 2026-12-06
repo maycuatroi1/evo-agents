@@ -1,8 +1,3 @@
-"""The rules of what follows a merge of the hub's merge queue (``evo_agents.hub.post_merge``; plan gitlab-merge-queue,
-criterion a6), as pure functions: a check's next step, the culprit among the merges of a branch, the next deploy to
-PROD, the order of a revert's commits, a revert's diff against the merged one, and the figures.
-"""
-
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -13,7 +8,7 @@ from evo_agents.hub.post_merge import Candidate, Settled, deploy_target, job_ste
 
 def test_post_merge_a_job_is_played_waited_for_retried_once_then_ends():
     assert job_step("manual", played=False, retried=False) == "play"
-    assert job_step("manual", played=True, retried=False) == "wait"  # GitLab has not moved it yet
+    assert job_step("manual", played=True, retried=False) == "wait"
     assert job_step("running", played=True, retried=False) == "wait"
     assert job_step("success", played=True, retried=False) == "passed"
     assert job_step("failed", played=True, retried=False) == "retry"
@@ -21,7 +16,7 @@ def test_post_merge_a_job_is_played_waited_for_retried_once_then_ends():
     assert job_step("failed", played=True, retried=True) == "failed"
     assert job_step("canceled", played=True, retried=True) == "none"
     assert job_step("skipped", played=False, retried=False) == "none"
-    assert job_step(None, played=False, retried=False) == "none"  # a declared job missing from the pipeline
+    assert job_step(None, played=False, retried=False) == "none"
 
 
 def test_post_merge_a_pipeline_as_the_check_passes_green_or_with_its_manual_jobs_left():
@@ -41,13 +36,13 @@ def test_post_merge_the_newest_passed_check_clears_the_merges_before_it():
 
 def test_post_merge_the_oldest_suspect_whose_own_check_failed_is_the_culprit():
     assert settle([(1, "passed"), (2, "failed"), (3, "failed")]) == Settled(passed=(1,), culprit=2)
-    assert settle([(2, "failed"), (3, None)]).culprit == 2  # the newer one waits for the revert's check
-    assert settle([(2, None), (3, "failed")]) == Settled()  # the oldest suspect's check still runs: wait
+    assert settle([(2, "failed"), (3, None)]).culprit == 2
+    assert settle([(2, None), (3, "failed")]) == Settled()
 
 
 def test_post_merge_an_oldest_suspect_without_a_result_names_the_suspects_and_reverts_none():
     assert settle([(2, "none"), (3, None), (4, "failed"), (5, None)]) == Settled(suspects=(2, 3, 4))
-    assert settle([(2, "none")]) == Settled(suspects=(2,))  # its own check broken without a result
+    assert settle([(2, "none")]) == Settled(suspects=(2,))
 
 
 def test_post_merge_no_suspect_is_blamed_while_a_revert_has_no_result():
@@ -57,9 +52,9 @@ def test_post_merge_no_suspect_is_blamed_while_a_revert_has_no_result():
 
 def test_post_merge_immediate_deploys_in_merge_order_and_carries_what_cannot_go_alone():
     rows = [Candidate(1, False, False, True), Candidate(2, True, False, True), Candidate(3, True, False, True)]
-    assert deploy_target(rows, "immediate") == (2, [1])  # !1's own UAT check did not pass: !2's deploy carries it
+    assert deploy_target(rows, "immediate") == (2, [1])
     behind = [Candidate(2, True, True, True), Candidate(3, True, False, True)]
-    assert deploy_target(behind, "immediate") == (3, [2])  # after a culprit: only its revert's deploy carries it
+    assert deploy_target(behind, "immediate") == (3, [2])
     assert deploy_target([Candidate(2, True, True, True)], "immediate") is None
 
 

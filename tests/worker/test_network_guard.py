@@ -1,6 +1,3 @@
-"""The worker's PreToolUse hook of networks (``evo_agents.worker.guards.networks``): a run does not bring a VPN, an
-interface or a route of the worker's machine up or down, and still reads them."""
-
 from __future__ import annotations
 
 import asyncio

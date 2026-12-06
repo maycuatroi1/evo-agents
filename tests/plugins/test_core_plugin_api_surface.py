@@ -1,11 +1,3 @@
-"""The surface of the API of core plugins against its golden copy, tests/plugins/golden/core-plugin-api.json, and the
-rule of its versions (criterion a11 of the plan external-core-plugins, its golden part): a surface that differs from
-the golden copy fails, and says which version API_VERSION must take before the golden copy is written again. Only
-adding (a name, a keyword with a default, a field with a default, a key that is not required, a value of a Literal)
-takes the next minor version; removing or changing anything takes the next major version, minor 0.
-
-``require`` passes for the minor the hub serves and the older minors of its major."""
-
 from __future__ import annotations
 
 import copy
@@ -63,11 +55,7 @@ def test_the_surface_is_the_names_of_all_but_the_version():
     assert set(surface()["names"]) == set(hub.__all__) - {"API_VERSION"}
 
 
-# The rule
-
-
 def changed(edit) -> tuple[dict, dict]:
-    """The golden surface, and a copy that ``edit`` changed."""
     kept = golden()
     now = copy.deepcopy(kept)
     edit(now["names"])
@@ -122,9 +110,6 @@ def test_removing_or_changing_anything_takes_the_next_major():
 def test_an_unchanged_surface_keeps_its_version():
     kept = golden()
     assert required_version(kept, copy.deepcopy(kept)) == (1, 11)
-
-
-# require
 
 
 def test_require_passes_for_the_served_minor_and_older_minors_of_the_same_major():

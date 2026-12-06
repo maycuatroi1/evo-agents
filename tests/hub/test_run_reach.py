@@ -1,13 +1,3 @@
-"""The run reach of a member (``runs.service.access_rules.REACH_GROUPS``, ``users.run_reach``): the groups agents, workers,
-curator, releases, answers and runs, which the tokens of the member's runs that run as them reach once the member opened them.
-
-Empty, a run's token is refused there as before, with a refusal that says how the owner opens the group. Each group
-opened lets exactly its paths through; the terminal, the live view, takeover and handback of a run, the worker
-protocol, an agent's accounts, secrets, tokens, the run reach itself and every other group stay refused with all six
-open. Only the member reads and sets their own, at GET and PUT /v1/autonomy/run-reach, each change audited
-``run_access.reach``; the hub reads it with the run's token, so a change holds from the run's next request. The command
-line is ``evo-agents hub autonomy run-reach``."""
-
 import json
 
 import pytest
@@ -51,7 +41,6 @@ app_key, config, client = (credentials_api.app_key, credentials_api.config, cred
 
 ALL = frozenset(REACH_GROUPS)
 REACH = "/v1/autonomy/run-reach"
-# (method, path) of each group the owner may open: what its run's token reaches once they did
 OPTIONAL = {
     "agents": (
         ("POST", "/v1/projects/p/agents"),
@@ -93,7 +82,6 @@ OPTIONAL = {
         ("POST", "/v1/x/editorial/p/posts/3/run"),
     ),
 }
-# (method, path) refused whatever the owner opened
 FIXED = (
     ("GET", "/v1/projects/p/runs/9/terminal"),
     ("GET", "/v1/projects/p/runs/9/browser"),
@@ -105,7 +93,7 @@ FIXED = (
     ("PUT", "/v1/projects/p/agents/reviewer/accounts/claude"),
     ("GET", "/v1/projects/p/agents/reviewer/provider-accounts"),
     ("GET", "/v1/secrets"),
-    ("PATCH", "/v1/secrets/claude"),  # a secret's binding names workers and pools, but is no group of workers
+    ("PATCH", "/v1/secrets/claude"),
     ("GET", "/v1/provider-accounts"),
     ("GET", "/v1/tokens"),
     ("POST", "/v1/auth/logout"),
@@ -117,16 +105,13 @@ FIXED = (
     ("POST", "/v1/autonomy/stops"),
     ("POST", "/v1/org/seats"),
     ("PUT", "/v1/org/ceilings"),
-    ("POST", "/v1/org/workersx"),  # a segment, not a string's start: the org chart, not its workers
+    ("POST", "/v1/org/workersx"),
     ("PUT", "/v1/projects/p/policy"),
     ("PUT", "/v1/admin/projects/p/grants/alice"),
     ("POST", "/v1/projects/p/decisions/1/answer"),
     ("POST", "/v1/projects/p/runs/9/approve"),
     ("POST", "/v1/x/builder/p/proposals/1/answer"),
 )
-
-
-# The rules
 
 
 @pytest.mark.parametrize("group", REACH_GROUPS)
@@ -185,16 +170,12 @@ def test_reading_agents_the_curator_the_releases_and_the_answers_was_open_and_st
     )
     for path in paths:
         assert refusal("GET", path) is None and refusal("GET", path, ALL) is None, path
-    # the replies of a batch are the route's to refuse (kg_answers.reply): the group answers is the job's asking alone
     assert refusal("POST", "/v1/kg/p/answers/1/replies") is None
 
 
 def test_reach_order_keeps_each_group_once_in_the_hubs_order():
     assert run_access_rules.reach_order(["curator", "agents", "curator"]) == ("agents", "curator")
     assert run_access_rules.reach_order([]) == ()
-
-
-# The route and the run's token
 
 
 def test_the_member_reads_and_sets_their_own_reach_and_each_change_is_audited(client, hub, hub_db):
@@ -208,7 +189,6 @@ def test_the_member_reads_and_sets_their_own_reach_and_each_change_is_audited(cl
     assert again.json()["previous"] == ["agents", "curator"]
     cleared = client.put(REACH, json={"groups": []}, headers=hub["owner"])
     assert cleared.json() == {"login": OWNER, "groups": [], "previous": ["agents", "curator"]}
-    # another member's reach is theirs: the owner's choice changed nothing of it
     assert client.get(REACH, headers=hub["other"]).json()["groups"] == []
     for body in ({"groups": ["secrets"]}, {"groups": ["agents"], "login": "lumen"}, {}):
         refused = client.put(REACH, json=body, headers=hub["owner"])
@@ -231,24 +211,21 @@ def test_a_runs_token_reaches_what_its_owner_opened_from_its_next_request(client
     def middleware_refused(response) -> bool:
         return response.status_code == 403 and "never reaches" in response.json()["message"]
 
-    # empty: refused as before
     for method, path in (("GET", "/v1/workers"), ("PATCH", reviewer), ("PUT", charter)):
         response = client.request(method, path, json={}, headers=run)
         assert middleware_refused(response), (method, path, response.text)
         assert "evo-agents hub autonomy run-reach --allow" in response.json()["message"]
-    # the run's token neither reads nor widens its reach, its owner's sign-in does
     for method in ("GET", "PUT"):
         response = client.request(method, REACH, json={"groups": list(REACH_GROUPS)}, headers=run)
         assert middleware_refused(response) and "(group run access)" in response.json()["message"], response.text
     opened = client.put(REACH, json={"groups": list(REACH_GROUPS)}, headers=hub["owner"])
     assert opened.status_code == 200, opened.text
-    # the same token, no new lease: the next request reads the owner's choice
     listed = client.get("/v1/workers", headers=run)
     assert listed.status_code == 200, listed.text
     assert worker["id"] in {item["id"] for item in listed.json()}
     renamed = client.patch(reviewer, json={"name": "Reviewer Two"}, headers=run)
     assert renamed.status_code == 200 and renamed.json()["name"] == "Reviewer Two", renamed.text
-    curated = client.put(charter, json={}, headers=run)  # past the middleware: the route reads the body
+    curated = client.put(charter, json={}, headers=run)
     assert curated.status_code == 422, curated.text
     for method, path in (
         ("GET", f"/v1/projects/{PROJECT}/agents/reviewer/accounts"),
@@ -263,10 +240,8 @@ def test_a_runs_token_reaches_what_its_owner_opened_from_its_next_request(client
         response = client.request(method, path, json={}, headers=run)
         assert middleware_refused(response), (method, path, response.text)
         assert token not in response.text
-    # each write of the token is audited as before, the reached ones too
     written = [row[0] for row in audit_of(hub_db, "run_access.write")]
     assert any(f" PATCH {reviewer} " in target for target in written), written
-    # cleared: refused again at once
     assert client.put(REACH, json={"groups": []}, headers=hub["owner"]).status_code == 200
     again = client.get("/v1/workers", headers=run)
     assert middleware_refused(again), again.text
@@ -274,9 +249,6 @@ def test_a_runs_token_reaches_what_its_owner_opened_from_its_next_request(client
 
 
 def test_a_runs_token_asks_an_answer_job_once_its_owner_opened_answers(client, hub, hub_db):
-    """A run that runs as its owner and must answer a bench's questions asks the job itself once its owner opened the
-    run reach answers; without it the run's token is refused and told how, and no job is kept. The job is the owner's,
-    as a file they sent, so its batches go out as theirs; the reach opens the asking alone."""
     worker = worker_of(client, hub["owner"], "mac-mini")
     _, token = as_me_run(client, hub, worker)
     run = as_run(token)
@@ -290,7 +262,6 @@ def test_a_runs_token_asks_an_answer_job_once_its_owner_opened_answers(client, h
     assert "(group answers)" in message and message.endswith("run-reach --allow answers`"), message
     assert sql(hub_db, jobs) == [(0,)]
     assert client.get(answers, headers=run).status_code == 200, "reading the jobs needs no reach"
-    # the other groups open nothing of it
     others = [group for group in REACH_GROUPS if group != "answers"]
     assert client.put(REACH, json={"groups": others}, headers=hub["owner"]).status_code == 200
     assert client.post(answers, json=body, headers=run).status_code == 403
@@ -300,7 +271,6 @@ def test_a_runs_token_asks_an_answer_job_once_its_owner_opened_answers(client, h
     asked = client.post(answers, json=body, headers=run)
     assert asked.status_code == 201, asked.text
     assert (asked.json()["created_by"], asked.json()["questions"]) == (OWNER, 1)
-    # the reach opens the asking alone: the token still starts no run of its own
     plan_run = client.post(f"/v1/projects/{PROJECT}/plan-runs", json={}, headers=run)
     assert plan_run.status_code == 403 and "(group runs)" in plan_run.json()["message"], plan_run.text
     written = [row[0] for row in audit_of(hub_db, "run_access.write")]
@@ -314,11 +284,8 @@ def test_a_runs_token_asks_an_answer_job_once_its_owner_opened_answers(client, h
 
 
 def test_a_runs_token_starts_runs_and_hands_agents_work_once_its_owner_opened_runs(client, hub, hub_db):
-    """A run that runs as its owner and must drive agents (the demo of an agent system) starts runs and mentions agents
-    in a chat once its owner opened the run reach runs; without it each way is refused and says how, and nothing is
-    queued. A run it starts never runs as the owner, so the owner's account goes no further than the run let."""
     owner_admin(client, hub)
-    worker = chat_worker(client, hub["owner"], "mac-mini", slots=4, pool=PROJECT)  # a node of the default agent's
+    worker = chat_worker(client, hub["owner"], "mac-mini", slots=4, pool=PROJECT)
     _, token = as_me_run(client, hub, worker)
     run = as_run(token)
     dispatch = f"/v1/projects/{PROJECT}/runs"
@@ -335,7 +302,6 @@ def test_a_runs_token_starts_runs_and_hands_agents_work_once_its_owner_opened_ru
     message = refused.json()["message"]
     assert "(group runs)" in message and message.endswith("run-reach --allow runs`"), message
     assert client.post(messages, json={"body": f"@{PROJECT} read the diff"}, headers=run).status_code == 201
-    # the other groups open nothing of it
     others = [group for group in REACH_GROUPS if group != "runs"]
     assert client.put(REACH, json={"groups": others}, headers=hub["owner"]).status_code == 200
     assert client.post(dispatch, json=body, headers=run).status_code == 403
@@ -353,7 +319,6 @@ def test_a_runs_token_starts_runs_and_hands_agents_work_once_its_owner_opened_ru
     assert sql(hub_db, select(r.c.dispatched_by, r.c.as_owner).where(r.c.id == new_id)) == [
         (sql(hub_db, select(tables.users.c.id).where(tables.users.c.login == OWNER))[0][0], False)
     ]
-    # the run it starts never runs as the owner: the reach opens no onward account
     onward = client.post(dispatch, json={**body, "as_me": True}, headers=run)
     assert onward.status_code == 403 and onward.json()["message"] == run_access.ONWARD, onward.text
     handed = client.post(messages, json={"body": f"@{PROJECT} read the diff now"}, headers=run)
@@ -389,9 +354,6 @@ def test_the_store_refuses_the_agent_of_a_run_behind_the_middleware(client, hub,
         status, detail = client.portal.call(attempt, call)
         assert status == 403 and "agent of a run" in detail
     assert client.get(REACH, headers=hub["owner"]).json()["groups"] == []
-
-
-# The command line
 
 
 def test_allow_parses_a_comma_separated_list_into_the_hubs_order():

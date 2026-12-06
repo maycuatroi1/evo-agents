@@ -1,5 +1,3 @@
-"""evo_agents.hub.api: the paths of the hub's API, written once for the synchronous and the asynchronous client."""
-
 import asyncio
 
 from evo_agents.hub import api

@@ -1,12 +1,3 @@
-"""Question runs on the worker, without Postgres: the daemon in this process with the fake runtime, the in-memory hub, and
-the two checkouts (alpha and beta) of ``tests.worker.test_plan_runs`` (``evo_agents.worker.runner.question``).
-
-What step 3 of the plan core-plugin-agent-questions names on the worker (criterion a4): the daemon says it runs
-question runs; a question run's agent works in EVO_RUN_KIND question, one headless turn, in a worktree of each repo of
-its project detached at origin's default branch; nothing is committed or pushed and no pull request is opened; the
-answer the agent wrote in .evo-run/result.json goes to the hub with the report of done, cut to its limit, and a run
-without one fails no_answer; Claude Code gets the question verbatim, no question tool, and the hub's MCP server."""
-
 from __future__ import annotations
 
 import pytest

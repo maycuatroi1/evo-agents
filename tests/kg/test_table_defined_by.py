@@ -1,5 +1,3 @@
-"""The link from a Table node of a database to the code that defines it (``defined_by``)."""
-
 import pytest
 
 from evo_agents.kg.extract import tabledefs
@@ -54,7 +52,7 @@ def test_core_table_over_many_lines_is_defined_by_the_file_not_a_class():
 
 def test_a_table_of_another_library_is_not_read():
     assert names("from rich.table import Table\n\nt = Table('Name', 'Size')\n") == []
-    assert names("import sqlalchemy\n\nt = Table('Name', 'Size')\n") == []  # a string second argument: no metadata
+    assert names("import sqlalchemy\n\nt = Table('Name', 'Size')\n") == []
 
 
 def test_core_table_in_a_class_body_belongs_to_the_class():
@@ -65,15 +63,15 @@ def test_core_table_in_a_class_body_belongs_to_the_class():
 def test_tablename_and_django_forms():
     assert names(DECLARATIVE) == [("billing_tax_rate", "tablename", "TaxRate")]
     assert names(DJANGO, "crm/models.py") == DJANGO_TABLES
-    assert names(DJANGO, "crm/models/__init__.py") == DJANGO_TABLES  # a models package: its directory is the label
-    assert names(DJANGO, "crm/views.py") == [("crm_contact", "db_table", "Contact")]  # no app label to default from
+    assert names(DJANGO, "crm/models/__init__.py") == DJANGO_TABLES
+    assert names(DJANGO, "crm/views.py") == [("crm_contact", "db_table", "Contact")]
     meta = "from django.db import models\n\n\nclass A(models.Model):\n    class Meta:\n        app_label = 'shop'\n"
     assert names(meta, "x/views.py") == [("shop_a", "default", "A")]
 
 
 def test_a_file_with_no_mark_is_not_parsed():
     assert tabledefs.might_define("def f():\n    return 1\n") is False
-    assert tabledefs.definitions("class (:\n  __tablename__", "a.py") == []  # a file that does not parse gives none
+    assert tabledefs.definitions("class (:\n  __tablename__", "a.py") == []
 
 
 @pytest.fixture
@@ -111,12 +109,12 @@ def test_a_build_links_each_table_to_its_file_and_class_and_leaves_the_ambiguous
     assert report.ok, report.errors
     files = {n["props"]["path"]: n["id"] for n in built.nodes_of(project) if n["kind"] == "File"}
     symbols = {n["id"] for n in built.nodes_of(project) if n["kind"] == "Symbol"}
-    assert targets(project, "billing_invoice") == [files["app/tables.py"]]  # a module-level Table is no Symbol
+    assert targets(project, "billing_invoice") == [files["app/tables.py"]]
     class_id = next(s for s in symbols if s.endswith("app/orm.py::TaxRate"))
     assert targets(project, "billing_tax_rate") == sorted([files["app/orm.py"], class_id])
     assert files["crm/models.py"] in targets(project, "crm_customer")
     assert files["crm/models.py"] in targets(project, "crm_contact")
-    assert targets(project, "billing_payment") == []  # two files define it: no edge
+    assert targets(project, "billing_payment") == []
     assert {e["status"] for e in built.edges_of(project) if e["rel"] == "defined_by"} == {"resolved"}
 
 

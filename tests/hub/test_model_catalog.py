@@ -1,11 +1,3 @@
-"""The catalog of model providers (``evo_agents.hub.model.catalog``, ``scripts/generate_model_catalog.py``): the file
-is OmniRoute's v3.8.52, the version of the gateway image, and holds every chat LLM reached by a base URL and a key
-and none of the OAuth, cookie, no-auth, search, audio, image, video, cloud-agent or system providers; the generator's
-filter is checked on rows without Node; a member reads the catalog by GET /v1/model-catalog and by
-``evo-agents hub model-catalog``.
-
-The data and the generator's filter run without Postgres; the route and the command skip without EVO_HUB_TEST_DSN."""
-
 import importlib.util
 import json
 import re
@@ -48,9 +40,6 @@ def row(id: str, family: str = "frontier", sets=(), registry=None, **display) ->
     return {"family": family, "id": id, "display": shown, "registry": entry, "sets": list(sets)}
 
 
-# The file
-
-
 def test_model_catalog_is_of_the_version_of_the_gateway_image():
     source = model_catalog.load()["source"]
     assert source["version"] == model_catalog.GATEWAY_VERSION, (
@@ -89,7 +78,6 @@ def test_model_catalog_holds_the_providers_a_key_reaches_and_no_other():
     assert by_id["anthropic"]["api_format"] == "anthropic" and by_id["anthropic"]["base_url"].endswith("/v1")
     assert by_id["gemini"]["api_format"] == "gemini" and by_id["gemini"]["base_url"].endswith("/v1beta")
     assert by_id["ollama-local"]["key_required"] is False and by_id["openai"]["key_required"] is True
-    # OAuth, cookie, no-auth, search, image, cloud agent and cloud-account providers are not here
     for left_out in ("codex", "gemini-cli", "github", "kiro", "cursor", "chatgpt-web", "grok-web", "jina-reader"):
         assert left_out not in by_id, left_out
     for left_out in ("fal-ai", "runwayml", "bedrock", "vertex", "azure-openai", "oneminai", "dify", "voyage-ai"):
@@ -105,8 +93,6 @@ def test_model_catalog_adds_the_claude_subscription_and_the_two_custom_endpoints
     assert [e["id"] for e in model_catalog.providers()][:3] == ["claude", "custom-openai", "custom-anthropic"]
     assert model_catalog.find("zai")["name"] == "Z.AI" and model_catalog.find("nowhere") is None
 
-
-# The logos (scripts/generate_provider_logos.py, drawn by web/src/components/accounts/provider-mark.tsx)
 
 LOGOS = ROOT / "web" / "public" / "provider-logos"
 
@@ -160,8 +146,6 @@ def test_logo_svgs_scale_and_do_not_follow_the_colour_scheme():
         text = path.read_text()
         assert "viewBox=" in text and "prefers-color-scheme" not in text and "<script" not in text.lower(), path.name
 
-
-# The generator's filter, on rows
 
 SOURCE = {"name": "OmniRoute", "version": "9.9.9"}
 
@@ -227,8 +211,6 @@ def test_model_catalog_generator_refuses_two_providers_of_one_id():
         generator().build([row("dup"), row("dup", family="regional")], SOURCE)
 
 
-# The route and the command
-
 if pg.DSN:
     app_key, hub = secrets_cli.app_key, secrets_cli.hub
 
@@ -247,8 +229,6 @@ def test_model_catalog_route_answers_a_member_and_a_stranger_gets_nothing(hub):
     local = hub.client.get("/v1/model-catalog?group=local", headers=owner).json()["providers"]
     assert local and {p["group"] for p in local} == {"local"}
     assert hub.client.get("/v1/model-catalog").status_code == 401
-    # the app builds its OpenAPI document of every route on the first ask: past the client's 10 s on a loaded runner
-    # (release CI of v0.63.9), whose test_openapi takes 30 to 45 s for it
     assert "/v1/model-catalog" in hub.client.get("/v1/openapi.json", timeout=120).json()["paths"]
 
 

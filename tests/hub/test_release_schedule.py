@@ -1,17 +1,3 @@
-"""The daily release of a project on the hub: its schedule, the check at the schedule's local time, and the cycle that
-check opens (``evo_agents.hub.releases.core``, ``evo_agents.hub.server.releases.service.check``, ``evo_agents.hub.server.releases.routes.releases``).
-
-The checks step 1 of the daily-release plan names. a1: an admin sets the schedule with its defaults (06:00
-Asia/Ho_Chi_Minh, the tag nightly, v*, release.yml, the packaging paths, 200 USD) and becomes its owner; at that local
-time the hub opens one cycle and queues one release run in mode cut, dispatched as the owner and pinned to no worker,
-with the cycle's cap as its cost cap, only when a packaging path changed between the newest v* tag and the commit of
-nightly and no cycle is unfinished; otherwise it queues nothing; a second check of the same local day opens nothing;
-every check is kept and read back. a7: pause cancels the queued release run and stops new cycles, resume lets the
-schedule check again, run checks now through the same gates, and the night shift's pause and the release's leave each
-other alone; the commands are in the contract. GitHub is the fake of ``tests.hub.fake_github``, with the workers' App
-installed on evo-agents and git's ls-refs answered for its tags.
-"""
-
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
@@ -63,7 +49,6 @@ BASE_FILES = {
 }
 HEAD_FILES = {**BASE_FILES, "evo_agents/hub/releases/core.py": b"RELEASE = 1\n"}
 DOCS_FILES = {**BASE_FILES, "docs/hub.md": b"# The hub, again\n", "tests/test_y.py": b"def test_y():\n    pass\n"}
-# Asia/Ho_Chi_Minh is UTC+7: 06:00 there on 2026-10-22 is 23:00 UTC on the 21st.
 SIX = datetime(2026, 10, 21, 23, 0, tzinfo=UTC)
 DAY = date(2026, 10, 22)
 NEXT = SIX + timedelta(days=1)
@@ -99,22 +84,18 @@ RUN_COLUMNS = (
 
 
 def repo_at(github, nightly: str) -> None:
-    """evo-agents on the fake: its three commits, its tags (v0.24.0 newest, an annotated tag on BASE) and nightly."""
     github.add_repo(MINE, REPO)
     for sha, files in ((BASE, BASE_FILES), (HEAD, HEAD_FILES), (DOCS, DOCS_FILES)):
         github.snapshot(MINE, REPO, sha, files)
-    github.tag(MINE, REPO, "v0.9.0", OLD)  # lower than 0.24.0 though it sorts after it as text
+    github.tag(MINE, REPO, "v0.9.0", OLD)
     github.tag(MINE, REPO, "v0.24.0", BASE, annotated=True)
-    github.tag(MINE, REPO, "v0.25.0rc1", HEAD)  # no version X.Y.Z: not a release tag
+    github.tag(MINE, REPO, "v0.25.0rc1", HEAD)
     github.tag(MINE, REPO, "nightly", nightly)
     github.set_ref(MINE, REPO, "refs/heads/main", nightly)
 
 
 @pytest.fixture
 def world(hub_db, tmp_path, github, app_key):  # noqa: F811
-    """test_credentials_api's project (evo-agents and lumen-identity on GitHub, two repos elsewhere) on a hub holding
-    the workers' App, installed on evo-agents with contents read; owner an admin of the project; evo-agents at v0.24.0
-    with nightly one packaging change ahead."""
     config = credentials_config(hub_db, tmp_path, github, app_key)
     with TestClient(create_app(config), base_url="https://hub.test") as client:
         headers = credential_members(client, github)
@@ -174,9 +155,6 @@ def count(db, table) -> int:
     return sql(db, select(func.count()).select_from(table))[0][0]
 
 
-# The model
-
-
 def test_the_newest_tag_is_the_highest_version_after_the_prefix():
     tags = {"v0.9.0": OLD, "v0.24.0": BASE, "v0.25.0rc1": HEAD, "vnext": DOCS, "release-1.0.0": DOCS}
     assert releases.latest_tag(tags, "v*") == ("v0.24.0", BASE)
@@ -203,7 +181,7 @@ def test_the_check_of_a_day_is_due_from_its_time_for_the_catch_up_window():
     assert releases.due_day(six + timedelta(minutes=59), "06:00") == date(2026, 10, 22)
     assert releases.due_day(six + timedelta(minutes=60), "06:00") is None
     assert releases.due_day(six - timedelta(minutes=1), "06:00") is None
-    assert releases.due_day(datetime(2026, 10, 23, 0, 10), "23:30") == date(2026, 10, 22)  # past midnight
+    assert releases.due_day(datetime(2026, 10, 23, 0, 10), "23:30") == date(2026, 10, 22)
 
 
 def test_packaging_paths_target_refs_and_patterns_are_checked():
@@ -226,12 +204,8 @@ def test_ls_refs_asks_for_the_prefixes_and_reads_what_an_annotated_tag_peels_to(
 
 
 def test_release_is_a_run_kind_that_the_release_schedule_alone_dispatches():
-    # question (0100), browser (0118), command (0244) and evolve (0257) after it
     assert runs.RUN_KINDS[-5] == releases.RELEASE_KIND == "release"
     assert "release" in runs.SHOWN_KINDS
-
-
-# Setting the schedule
 
 
 def test_an_admin_sets_the_schedule_with_its_defaults_and_becomes_its_owner(world):
@@ -255,7 +229,7 @@ def test_an_admin_sets_the_schedule_with_its_defaults_and_becomes_its_owner(worl
         ({"repo": REPO, "at": "6:00"}, "pattern"),
         ({"repo": REPO, "paths": ["/abs"]}, "not relative"),
         ({"repo": REPO, "tag_pattern": "v"}, "pattern"),
-        ({"repo": REPO, "cycle_budget_usd": 200}, "Extra inputs"),  # a cycle has no cost cap
+        ({"repo": REPO, "cycle_budget_usd": 200}, "Extra inputs"),
         ({"repo": REPO, "workers": 2}, "Extra inputs"),
     ):
         response = world.client.put(path("schedule"), json=body, headers=world.headers["owner"])
@@ -265,12 +239,12 @@ def test_an_admin_sets_the_schedule_with_its_defaults_and_becomes_its_owner(worl
     assert {key: schedule[key] for key in DEFAULTS} == DEFAULTS
     assert schedule["updated_by"] == OWNER and found["paused"] is False
     next_check = datetime.fromisoformat(found["next_check_at"])
-    assert next_check.astimezone(UTC).time().isoformat() == "23:00:00"  # 06:00 in Ho Chi Minh City
+    assert next_check.astimezone(UTC).time().isoformat() == "23:00:00"
     assert_json_keys("hub release status", found)
     again = set_schedule(world, at="05:30", paths=["evo_agents/", "uv.lock"])["schedule"]
     assert (again["repo"], again["at"], again["paths"]) == (REPO, "05:30", ["evo_agents/", "uv.lock"])
     assert "cycle_budget_usd" not in again
-    assert again["timezone"] == "Asia/Ho_Chi_Minh" and again["target_ref"] == "nightly"  # kept
+    assert again["timezone"] == "Asia/Ho_Chi_Minh" and again["target_ref"] == "nightly"
     assert again["check_command"] is None
     for checked in ("", "a\nb", "x" * (releases.MAX_CHECK_CHARS + 1)):
         response = world.client.put(path("schedule"), json={"check_command": checked}, headers=world.headers["owner"])
@@ -296,12 +270,9 @@ def test_an_admin_sets_the_schedule_with_its_defaults_and_becomes_its_owner(worl
     ]
 
 
-# The daily check
-
-
 def test_the_check_at_six_opens_one_cycle_and_queues_its_cut_run_as_the_owner(world):
     set_schedule(world, repo=REPO)
-    assert fire(world, SIX - timedelta(minutes=1)) == {}  # 05:59 local: not yet
+    assert fire(world, SIX - timedelta(minutes=1)) == {}
     assert fire(world, SIX) == {"opened": 1}
     owner = user_id(world.db, OWNER)
     [run] = release_runs(world.db)
@@ -343,8 +314,8 @@ def test_the_check_at_six_opens_one_cycle_and_queues_its_cut_run_as_the_owner(wo
             "tag": None,
             "state": "queued",
             "cost_usd": 0.0,
-            **dict.fromkeys((*landed, "land_reason")),  # nothing pushed or landed yet
-            **dict.fromkeys(("fixes_run", "ci_state", "ci_url", "ci_problem")),  # no CI before the tag either
+            **dict.fromkeys((*landed, "land_reason")),
+            **dict.fromkeys(("fixes_run", "ci_state", "ci_url", "ci_problem")),
             "ci_reruns": 0,
             "ci_failed_tests": [],
         }
@@ -368,18 +339,17 @@ def test_the_check_at_six_opens_one_cycle_and_queues_its_cut_run_as_the_owner(wo
 
 def test_a_second_check_the_same_local_day_opens_no_second_cycle(world):
     set_schedule(world, repo=REPO)
-    world.github.tag(MINE, REPO, "nightly", DOCS)  # only docs and tests changed since v0.24.0
+    world.github.tag(MINE, REPO, "nightly", DOCS)
     assert fire(world, SIX) == {"unchanged": 1}
-    world.github.tag(MINE, REPO, "nightly", HEAD)  # a packaging change lands at 06:10
+    world.github.tag(MINE, REPO, "nightly", HEAD)
     assert fire(world, SIX + timedelta(minutes=10)) == {"done": 1}
     assert fire(world, SIX + timedelta(minutes=30)) == {"done": 1}
-    # a hub that restarted finds the day's check in the database
     with TestClient(create_app(world.config), base_url="https://hub.test") as again:
         state = again.app.state
         found = again.portal.call(partial(fire_release_schedules, state.engine, state.github_app, now=SIX))
     assert found == {"done": 1}
     assert release_runs(world.db) == [] and cycles(world.db) == []
-    assert fire(world, NEXT) == {"opened": 1}  # the next day sees the change
+    assert fire(world, NEXT) == {"opened": 1}
     assert fire(world, NEXT + timedelta(minutes=1)) == {"done": 1}
     assert len(release_runs(world.db)) == 1 and len(cycles(world.db)) == 1
     assert checks(world.db) == [("schedule", DAY, "unchanged"), ("schedule", DAY + timedelta(days=1), "opened")]
@@ -409,13 +379,13 @@ def test_an_unfinished_cycle_keeps_the_next_days_check_busy(world):
     sql(world.db, update(c).values(state="published", ended_at=func.now()))
     r = tables.runs
     sql(world.db, update(r).values(state="cancelled", finished_at=func.now()).where(r.c.kind == "release"))
-    assert fire(world, NEXT + timedelta(days=2)) == {"opened": 1}  # once it ended, the next change opens a cycle
+    assert fire(world, NEXT + timedelta(days=2)) == {"opened": 1}
     assert len(cycles(world.db)) == 2
 
 
 def test_a_check_that_cannot_read_github_is_kept_and_tried_again_three_times_a_day(world):
     set_schedule(world, repo=REPO)
-    world.github.repos[(MINE.lower(), REPO)].refs.clear()  # no tag, no nightly
+    world.github.repos[(MINE.lower(), REPO)].refs.clear()
     for minute in range(5):
         fire(world, SIX + timedelta(minutes=minute))
     assert checks(world.db) == [("schedule", DAY, "error")] * releases.ERROR_TRIES
@@ -441,11 +411,8 @@ def test_an_owner_who_lost_the_admin_role_queues_nothing(world):
     assert "holds no admin role" in status_of(world, "other")["last_check"]["reason"]
 
 
-# Pause, resume and run now
-
-
 def test_pause_cancels_the_queued_release_run_and_resume_lets_it_check_again(world):
-    assert post(world, "pause").status_code == 409  # no schedule yet
+    assert post(world, "pause").status_code == 409
     set_schedule(world, repo=REPO)
     assert fire(world, SIX) == {"opened": 1}
     [run] = release_runs(world.db)
@@ -460,7 +427,7 @@ def test_pause_cancels_the_queued_release_run_and_resume_lets_it_check_again(wor
     [(state, reason, ended)] = sql(world.db, select(c.c.state, c.c.stop_reason, c.c.ended_at))
     assert state == "closed" and "paused by owner" in reason and ended is not None
     first = found["schedule"]["paused_at"]
-    assert post(world, "pause").json()["schedule"]["paused_at"] == first  # a second pause keeps the first time
+    assert post(world, "pause").json()["schedule"]["paused_at"] == first
     assert fire(world, NEXT) == {"paused": 1}
     assert len(release_runs(world.db)) == 1
     resumed = post(world, "resume")
@@ -490,7 +457,7 @@ def test_run_now_checks_through_the_same_gates_as_the_daily_check(world):
     opened = post(world, "run").json()
     assert opened["outcome"] == "opened" and opened["run_id"] == release_runs(world.db)[0]["id"]
     assert post(world, "run").json()["outcome"] == "busy"
-    assert fire(world, SIX) == {"busy": 1}  # the day's scheduled check still happens, and finds the cycle
+    assert fire(world, SIX) == {"busy": 1}
     assert post(world, "pause").status_code == 200
     assert post(world, "run").json()["outcome"] == "paused"
     assert [row[0] for row in checks(world.db)] == ["manual", "manual", "manual", "schedule", "manual"]
@@ -499,8 +466,6 @@ def test_run_now_checks_through_the_same_gates_as_the_daily_check(world):
 
 
 def test_a_runs_token_checks_now_once_its_owner_opened_releases_and_the_cut_goes_out_as_the_owner(world):
-    """A plan run that runs as its owner and ends in a release cuts it at once, rather than waiting for the day's
-    check, once its owner opened the run reach releases; without it the run's token is refused and told how."""
     set_schedule(world, repo=REPO)
     claimable(world.client)
     worker = credential_worker(world.client, world.headers["owner"], "mac-mini")
@@ -523,8 +488,7 @@ def test_a_runs_token_checks_now_once_its_owner_opened_releases_and_the_cut_goes
     )
     (cut,) = release_runs(world.db)
     assert cut["id"] == checked.json()["run_id"]
-    assert (cut["state"], cut["dispatched_by"]) == ("queued", user_id(world.db, OWNER))  # the schedule's owner
-    # the reach opens the releases alone: the token still starts no run of its own
+    assert (cut["state"], cut["dispatched_by"]) == ("queued", user_id(world.db, OWNER))
     plan_run = world.client.post(f"/v1/projects/{PROJECT}/plan-runs", json={}, headers=run)
     assert plan_run.status_code == 403 and "(group runs)" in plan_run.json()["message"], plan_run.text
     a = tables.audit
@@ -533,11 +497,8 @@ def test_a_runs_token_checks_now_once_its_owner_opened_releases_and_the_cut_goes
 
 
 def test_the_night_shifts_pause_and_the_releases_leave_each_other_alone(world):
-    """Pausing either leaves the other's schedule as it was and its queued run queued (invariant a8 on its side)."""
     worker = credential_worker(world.client, world.headers["owner"], "mac-mini")
-    home_node(
-        world.client, world.db, world.headers["owner"], worker
-    )  # the night shift runs on the default agent's pool
+    home_node(world.client, world.db, world.headers["owner"], worker)
     beat = {"runtimes": worker["runtimes"], "checkouts": worker["checkouts"], "free_slots": 1, "runs": []}
     beat |= {"agent_version": "0.24.0", "run_kinds": list(runs.RUN_KINDS)}
     assert world.client.post("/v1/worker/heartbeat", json=beat, headers=worker["headers"]).status_code == 200
@@ -548,21 +509,19 @@ def test_the_night_shifts_pause_and_the_releases_leave_each_other_alone(world):
     r, s, rs = tables.runs, tables.schedules, tables.release_schedules
     [(night_run, state)] = sql(world.db, select(r.c.id, r.c.state).where(r.c.schedule_id.is_not(None)))
     assert state == "queued"
-    # the release's pause: the night shift's schedule and its queued run are left as they were
     assert post(world, "pause").status_code == 200
     assert sql(world.db, select(s.c.paused_at, s.c.pause_reason)) == [(None, None)]
     assert sql(world.db, select(r.c.state).where(r.c.id == night_run)) == [("queued",)]
     assert world.client.get(f"/v1/projects/{PROJECT}/curator", headers=world.headers["owner"]).json()["paused"] is False
     assert post(world, "resume").status_code == 200
     assert fire(world, NEXT) == {"opened": 1}
-    # the night shift's pause: the release schedule and its queued run are left as they were
     curator_paused = world.client.post(f"/v1/projects/{PROJECT}/curator/pause", headers=world.headers["owner"])
     assert curator_paused.status_code == 200, curator_paused.text
-    assert sql(world.db, select(r.c.state).where(r.c.id == night_run)) == [("cancelled",)]  # its own run
+    assert sql(world.db, select(r.c.state).where(r.c.id == night_run)) == [("cancelled",)]
     assert sql(world.db, select(rs.c.paused_at, rs.c.paused_by)) == [(None, None)]
     assert [item["state"] for item in release_runs(world.db)] == ["cancelled", "queued"]
     assert status_of(world)["paused"] is False
-    assert fire(world, NEXT + timedelta(days=1)) == {"busy": 1}  # the release still checks, and finds its cycle
+    assert fire(world, NEXT + timedelta(days=1)) == {"busy": 1}
 
 
 def test_the_release_schedules_job_runs_every_minute():
@@ -572,7 +531,7 @@ def test_the_release_schedules_job_runs_every_minute():
 
 
 def test_the_release_schedules_job_takes_the_hubs_engine_and_app(world):
-    later = (datetime.now(UTC) + timedelta(hours=3)).strftime("%H:%M")  # the job reads the database's clock
+    later = (datetime.now(UTC) + timedelta(hours=3)).strftime("%H:%M")
     set_schedule(world, repo=REPO, at=later, timezone="UTC")
     state = world.app.state
     found = SimpleNamespace(engine=state.engine, github_app=state.github_app, release_pass=release_pass)
@@ -623,9 +582,6 @@ def test_the_hub_worker_command_hands_the_worker_the_servers_release_pass(monkey
             "srs_proofs": srs_proofs,
         }
     ]
-
-
-# From the command line
 
 
 @pytest.fixture
@@ -686,9 +642,6 @@ def test_release_status_set_pause_resume_and_run_from_the_command_line(served, m
     assert set(STATUS_KEYS) == set(status) and set(CHECK_KEYS) == set(checked)
 
 
-# Schema 0067
-
-
 def refused(db, error, statement) -> None:
     with pytest.raises(error):
         sql(db, statement)
@@ -710,7 +663,7 @@ def test_the_rows_of_0067_hold_together_and_it_goes_down_to_0066_and_up_again(wo
         {"paths": []},
         {"paths": [1]},
         {"paths": {"a": 1}},
-        {"paused_at": func.now()},  # a pause names who paused
+        {"paused_at": func.now()},
         {"tag_pattern": "v"},
         {"workflow": "release.sh"},
         {"target_ref": "a b"},
@@ -735,10 +688,10 @@ def test_the_rows_of_0067_hold_together_and_it_goes_down_to_0066_and_up_again(wo
         errors.UniqueViolation,
         insert(k).values(**{key: v for key, v in check.items() if key != "id" and v is not None}),
     )
-    copy = {key: value for key, value in run.items() if key != "id" and value is not None}  # SQL NULL, not JSON null
-    refused(db, errors.UniqueViolation, insert(r).values(**copy))  # one active release run in a project
+    copy = {key: value for key, value in run.items() if key != "id" and value is not None}
+    refused(db, errors.UniqueViolation, insert(r).values(**copy))
     refused(db, errors.CheckViolation, insert(r).values(**{**copy, "state": "cancelled", "dispatched_via": "machine"}))
-    sql(db, insert(r).values(**{**copy, "state": "cancelled", "finished_at": func.now()}))  # an ended one may be
+    sql(db, insert(r).values(**{**copy, "state": "cancelled", "finished_at": func.now()}))
     move_to(db, "0066", down=True)
     gone = select(*(func.to_regclass(f"public.{name}") for name in pg.RELEASE_TABLES))
     assert sql(db, gone) == [(None,) * len(pg.RELEASE_TABLES)]
@@ -757,10 +710,10 @@ def test_the_rows_of_0067_hold_together_and_it_goes_down_to_0066_and_up_again(wo
             "as_owner",
             "priority",
         )
-    }  # of 0113, 0118, 0119, 0149, 0166 and 0255
+    }
     refused(db, errors.CheckViolation, insert(r).values(**{**at_0066, "state": "cancelled", "finished_at": func.now()}))
     move_to(db, "0067")
     assert sql(db, select(func.count()).select_from(s)) == [(0,)]
-    move_to(db, "head")  # not 0067: the schedule's run writes the columns of every later revision
+    move_to(db, "head")
     set_schedule(world, repo=REPO)
     assert fire(world, NEXT) == {"opened": 1}

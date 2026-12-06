@@ -1,9 +1,3 @@
-"""K6 at the release the schedule cuts (``evo_agents.hub.server.releases.service.land``), as criterion a6 of plan autonomy-levels
-names it: before the hub merges a release branch and tags it, it reads K6 of the release run's principal. deny leaves it
-unlanded and stops the cycle with a reason that names the class, the mode and the source; ask waits for the
-principal's answer and lands once they approve. The world is ``tests.hub.test_release_runs``'s; the projects and people
-are fictional."""
-
 from __future__ import annotations
 
 import pytest
@@ -44,8 +38,6 @@ def pref(world, **classes) -> None:
 
 
 def cut_by_autonomy(world) -> int:
-    """The schedule's cut run, claimed by a worker whose daemon runs release runs and says autonomy, its branch pushed
-    and the run done; its id."""
     set_schedule(world, repo=REPO)
     assert fire(world, SIX) == {"opened": 1}
     worker = world.worker
@@ -94,7 +86,7 @@ def test_autonomy_level_deploy_a_release_under_ask_lands_once_the_principal_appr
     )
     assert key == "release v0.25.0"
     assert f"decision #{decision_id}" in landed_row(world.db, run_id)["land_reason"]
-    assert land(world) == {"waiting": 1}  # asked once
+    assert land(world) == {"waiting": 1}
     path = f"/v1/projects/{PROJECT}/decisions/{decision_id}/answer"
     answered = world.client.post(path, json={"option": "approve"}, headers=world.headers["owner"])
     assert answered.status_code == 200, answered.text

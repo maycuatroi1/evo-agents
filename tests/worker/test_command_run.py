@@ -1,12 +1,3 @@
-"""Command runs on the worker, without Postgres: the daemon in this process, the in-memory hub, and the two checkouts
-(alpha and beta) of ``tests.worker.test_plan_runs`` (``evo_agents.worker.runner.command``).
-
-What criterion a5 of the plan hub-cron-jobs names on the worker: the daemon says it runs command runs; a command run's
-line runs with the machine's shell, in a worktree of its repo at the default branch or, with no repo, in the run's
-empty directory, with the run's leases and no model's key; its stdout and stderr go to the run's log; exit 0 is done,
-any other code failed with cause command_failed; past its timeout the command is killed and the run fails; no agent
-starts and nothing is committed or pushed."""
-
 from __future__ import annotations
 
 import time
@@ -30,7 +21,6 @@ from tests.worker.test_plan_runs import (
 
 
 def output(hub, run_id: int, stream: str | None = None) -> list[str]:
-    """The lines of output the run's log holds, of ``stream`` alone when named."""
     return [
         event["body"]["line"]
         for event in hub.runs[run_id]["events"]
@@ -49,7 +39,7 @@ def test_command_is_a_run_kind_of_the_hub_and_of_the_worker_and_no_night_shift_k
 
 def test_a_command_run_runs_in_a_worktree_of_its_repo_at_the_default_branch_and_ends_done(machine):  # noqa: F811
     assert "ANTHROPIC_API_KEY" in MODEL_ENV_VARS
-    machine.env["ANTHROPIC_API_KEY"] = "test-model-key"  # the daemon's own: the command gets none of it
+    machine.env["ANTHROPIC_API_KEY"] = "test-model-key"
     line = (
         "pwd; git rev-parse HEAD; echo $EVO_RUN_KIND; echo ${#DEPLOY_TOKEN}; echo ${ANTHROPIC_API_KEY-unset}; "
         "echo warned >&2; echo made > made.txt"
@@ -102,7 +92,7 @@ def test_a_command_past_its_timeout_is_killed_and_the_run_fails(machine, monkeyp
     started = CommandRun.execute
 
     async def soon(self, command, cwd):
-        self.run.timeout_s = 1  # the run's timeout, in seconds: a minute is the least a spec names
+        self.run.timeout_s = 1
         return await started(self, command, cwd)
 
     monkeypatch.setattr(CommandRun, "execute", soon)

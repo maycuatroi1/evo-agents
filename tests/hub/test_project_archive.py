@@ -1,8 +1,3 @@
-"""An archived project (``evo_agents.hub.server.project_registry.routes.project_archive``): an admin of the project or a hub admin archives it
-once its active runs are cancelled, never the agent of a run; it then takes no new run, local run, kg push or build,
-the night shift, the Loop and the plugins' jobs leave it out, and the project list hides it unless asked; unarchiving
-makes it live again. Each change is audited once."""
-
 from __future__ import annotations
 
 import uuid

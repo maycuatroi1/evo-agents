@@ -1,5 +1,3 @@
-"""The playbook's maintenance: entries that hold until a proposal lands, and entries shown often and never helpful."""
-
 import asyncio
 
 import pytest
@@ -33,9 +31,6 @@ def test_the_maintenance_retires_entries_whose_proposal_merged_or_that_never_hel
     assert playbook.due_retires(entries, {}, exposure_limit=0) == []
 
 
-# On the hub: test_playbook's lab, its night's review run and the next one
-
-
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 if pg.DSN:
     from sqlalchemy import func, insert, select, update
@@ -52,7 +47,6 @@ if pg.DSN:
 
 
 def on_db(db, work):
-    """``work(conn)`` on an async connection of ``db``, in one transaction that commits."""
 
     async def go():
         engine = create_async_engine(db.dsn.replace("postgresql://", "postgresql+psycopg://", 1))
@@ -89,7 +83,7 @@ def test_an_entry_holds_until_the_proposal_it_names_or_its_text_names(lab):
     said = written(lab, run_id, op="add", text=f"Skip the probe until proposal #{made['id']} lands.", evidence=[PUSH])
     assert said["until_proposal_id"] == made["id"]
     elsewhere = written(lab, run_id, op="add", text="Wait until proposal #999999 lands.", evidence=[PUSH])
-    assert elsewhere["until_proposal_id"] is None  # no proposal of this project: the text alone says it
+    assert elsewhere["until_proposal_id"] is None
     refused = delta(lab, run_id, op="add", text="x", evidence=[LINE], until_proposal_id=999999)
     assert refused.status_code == 422 and "not a proposal of this project" in refused.text
     tagged = delta(lab, run_id, op="helpful", entry_id=named["id"], until_proposal_id=made["id"])
@@ -102,16 +96,16 @@ def test_a_done_review_counts_its_shown_entries_and_the_curator_retires_the_due_
     first = held_review(lab)
     made = a_proposal(lab, first)
     until = written(lab, first, op="add", lens="environment", text="Pin the runner.", evidence=[LINE])
-    until = written(lab, first, op="helpful", entry_id=until["id"])  # helpful: only its proposal's merge retires it
+    until = written(lab, first, op="helpful", entry_id=until["id"])
     stale = written(lab, first, op="add", text="Count cache reads.", evidence=[PUSH])
     good = written(lab, first, op="add", text="Read the numbers first.", evidence=[PUSH])
     written(lab, first, op="helpful", entry_id=good["id"])
     pb = tables.curator_playbook
-    legacy = update(pb).values(text=f"Pin the runner until proposal #{made['id']} lands.")  # as before 0256
+    legacy = update(pb).values(text=f"Pin the runner until proposal #{made['id']} lands.")
     sql(lab.db, legacy.where(pb.c.id == until["id"]))
     near = update(pb).values(prompt_exposures=playbook.EXPOSURE_LIMIT - 1).where(pb.c.id.in_([stale["id"], good["id"]]))
     sql(lab.db, near)
-    moved(lab.client, lab.worker, first, "verifying", "done")  # its prompt showed none of them
+    moved(lab.client, lab.worker, first, "verifying", "done")
     assert {entry_id: entry["prompt_exposures"] for entry_id, entry in entries_by_id(lab).items()} == {
         until["id"]: 0,
         stale["id"]: playbook.EXPOSURE_LIMIT - 1,

@@ -1,9 +1,3 @@
-"""Two runs of one repo reach a worker that has no checkout of it yet (``evo_agents.worker.runner.clones``): both see
-it missing, one clones it under the lock of where it goes, and the other, which waited on that lock, takes the clone
-with the run's leases handed to its origin, so its fetch goes through them rather than the machine's own credentials,
-which a shared worker does not keep. A run that finds a checkout another run set up after it read the checkouts for its
-leases hands them to that checkout's origin the same way."""
-
 from __future__ import annotations
 
 import asyncio
@@ -25,7 +19,6 @@ def git(*args: str, cwd: Path) -> str:
 
 
 def bare_origin(root: Path) -> Path:
-    """A bare repo with one commit, the origin the runs clone from."""
     seed = root / "seed"
     seed.mkdir()
     git("init", "--quiet", "--initial-branch=main", cwd=seed)
@@ -38,8 +31,6 @@ def bare_origin(root: Path) -> Path:
 
 
 class Daemon:
-    """What ``clones`` uses of the worker daemon (``RunHost``): its checkouts, a lock per place, its config and home."""
-
     def __init__(self, home: Path) -> None:
         self.checkouts: dict[str, dict] = {}
         self._locks: dict[str, asyncio.Lock] = {}
@@ -59,8 +50,6 @@ class Daemon:
 
 
 class Credentials:
-    """The run's leases as ``clones`` sees them: the origins they are handed to (``reach``), from the hub's answer."""
-
     def __init__(self, origin: Path) -> None:
         self.sources = {REPO: {"origin": str(origin)}}
         self.origins: dict[str, list[str]] = {}
@@ -96,7 +85,7 @@ def test_a_run_that_waited_while_another_cloned_takes_the_clone_with_its_own_lea
 
     async def slow_clone(url, path, *, env=None):
         cloning.set()
-        await asyncio.sleep(0.2)  # the second run reaches the lock while the clone runs
+        await asyncio.sleep(0.2)
         await real_clone(url, path, env=env)
 
     monkeypatch.setattr(clones.gitops, "clone", slow_clone)
@@ -126,8 +115,8 @@ def test_a_checkout_set_up_after_the_run_read_the_checkouts_gets_the_runs_leases
     daemon = Daemon(tmp_path / "home")
     target = tmp_path / "home" / "checkouts" / PROJECT / REPO
     git("clone", "--quiet", str(origin), str(target), cwd=tmp_path)
-    late = Run(daemon, origin)  # read the checkouts for its leases while there was none: no origin handed them
-    daemon.add_checkout(PROJECT, REPO, target)  # then another run set it up
+    late = Run(daemon, origin)
+    daemon.add_checkout(PROJECT, REPO, target)
     asyncio.run(clones.ensure(late, [REPO]))
     assert late.credentials.origins.get(REPO) == [str(origin)]
     assert not any(text.startswith("No checkout") or text.startswith("Cloning") for text in late.notes)
@@ -140,7 +129,7 @@ def test_a_checkout_whose_origin_the_run_holds_is_left_as_it_is(tmp_path):
     git("clone", "--quiet", str(origin), str(target), cwd=tmp_path)
     daemon.add_checkout(PROJECT, REPO, target)
     run = Run(daemon, origin)
-    run.credentials.origins[REPO] = ["https://example.invalid/app.git"]  # as the run's take handed them
+    run.credentials.origins[REPO] = ["https://example.invalid/app.git"]
     asyncio.run(clones.ensure(run, [REPO]))
     assert run.credentials.origins[REPO] == ["https://example.invalid/app.git"]
     assert run.notes == []

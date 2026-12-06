@@ -1,7 +1,3 @@
-"""a8: GET /v1/projects/{p}/runs/{id}/crew gives the run that asked a run, the runs it asked with the outcome of each,
-its trace and the open Orchestrator threads about it; a run of a project the caller has no grant on shows without its
-goal and what is left."""
-
 from __future__ import annotations
 
 import pytest
@@ -42,7 +38,6 @@ def crew(client, headers, project: str, run_id: int) -> dict:
 
 
 def asked_run(client, hub, hub_db, role="writer"):
-    """(parent run, child run): a chat run of the studio agent asks kb-bot, which answers not_met."""
     kb_project(client, hub, hub_db, role=role)
     studio = chat_worker(client, hub["owner"], "studio")
     node = kb_node(client, hub["owner"], hub_db)

@@ -1,8 +1,3 @@
-"""The route of an entity map on the hub (``evo_agents.hub.server.kg.routes.entity_map``): only the agent of a run with the
-writer role posts one, the hub checks each entry against its latest build through the run's sink, rejects what cites
-a node missing or above that sink's clearance with a reason and keeps the rest as a blob, and the build of strategy
-entity-graph-agent reads every map kept."""
-
 from types import SimpleNamespace
 
 import pytest
@@ -51,7 +46,6 @@ def hub(hub_db, tmp_path, s3):
 
 
 def built(hub, tmp_path, *, strategy=True):
-    """A succeeded build of alpha of an internal guide and a secret vault item, its strategy entity-graph-agent."""
     if strategy:
         got = hub.client.put(
             f"/v1/kg/{PROJECT}/settings", json={"values": {"strategy": "entity-graph-agent"}}, headers=hub.alice
@@ -80,7 +74,7 @@ def post(hub, body, member="alice"):
 MAP = {
     "format": entity_map.FORMAT,
     "model": "claude-opus-5-5",
-    "run": 999,  # the hub stamps the run itself
+    "run": 999,
     "entities": [
         {
             "kind": "Component",
@@ -138,14 +132,11 @@ def test_a_run_s_map_is_checked_kept_as_a_blob_and_read_by_the_next_build(hub, t
     ((coverage,),) = sql(hub.db, select(tables.kg_builds.c.coverage).order_by(tables.kg_builds.c.id.desc()).limit(1))
     assert coverage["entity_map"]["maps"] == 1 and coverage["entity_map"]["runs"] == [41]
     assert coverage["entity_map"]["nodes"] == 1 and coverage["entity_map"]["mentions"] == 1
-    # carol's grant stops at public: she does not see the entity of an internal guide
     hidden_node = call_tool(hub, "kg_node", {"id": "entity:Component:search-engine"}, member="carol").json()
     assert hidden_node["isError"] and "Search engine" not in str(hidden_node)
 
 
 def test_the_first_build_after_switching_to_the_strategy_queues_a_run_and_lets_a_writer_ask_for_one(hub, tmp_path):
-    """kg_builds.coverage keeps entity_map.enabled: the first build under entity-graph-agent queues a run
-    (``kg_entity_map_db.ENTITY_MAP.on_build``), and ``hub kg entity-map --run`` finds the latest build of that strategy."""
     built(hub, tmp_path, strategy=False)
     got = hub.client.put(
         f"/v1/kg/{PROJECT}/settings", json={"values": {"strategy": "entity-graph-agent"}}, headers=hub.alice
@@ -161,7 +152,7 @@ def test_the_first_build_after_switching_to_the_strategy_queues_a_run_and_lets_a
     assert status == "succeeded" and coverage["entity_map"]["enabled"] is True
     runs = tables.kg_entity_map_runs
     assert [r[0] for r in sql(hub.db, select(runs.c.via))] == ["first_build"]
-    sql(hub.db, update(runs).values(state="done"))  # the queued run ended: a writer's call starts a new one
+    sql(hub.db, update(runs).values(state="done"))
     asked = hub.client.post(f"/v1/kg/{PROJECT}/entity-map/run", headers=hub.alice)
     assert asked.status_code == 201, asked.text
 

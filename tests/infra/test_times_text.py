@@ -1,5 +1,3 @@
-"""evo_agents.infra.times and evo_agents.infra.text: ISO times read, text cut to a length."""
-
 from datetime import UTC, datetime, timedelta, timezone
 
 import pytest

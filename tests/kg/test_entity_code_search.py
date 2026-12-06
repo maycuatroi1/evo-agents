@@ -1,8 +1,3 @@
-"""The ``entity_code`` setting of kg_search and kg_context: off by default, a query key every surface takes. On, an
-entity the question matches gives its place to the documents that mention it, then to the code it points to
-(``implemented_by``, ``refers_to``), and the walk weighs ``implemented_by``. Off, both rank on the same graph exactly as
-before, walk or no walk (the walk gives ``implemented_by`` no weight)."""
-
 import json
 from dataclasses import replace
 
@@ -20,7 +15,6 @@ CODE = "app:file:app/search.py"
 
 
 def link_code(project, entity=QUASAR, target=CODE, rel="implemented_by", conf=0.9, lvl=None):
-    """An edge ``rel`` from ``entity`` to ``target`` in the latest build, labelled as one of the entity's mentions."""
     held = built.HELD[project.root]
     assert target in {r[0] for r in held.rows.nodes}, target
     like = next(r for r in held.rows.edges if r[3] == entity and r[2] == "mentions")
@@ -51,15 +45,15 @@ def test_entity_code_is_off_by_default_and_a_query_key_every_surface_takes(tmp_p
     assert "entity_code" not in kg_settings.BUILD_KEYS
     on = kg_settings.of({"entity_code": True})
     assert on.entity_code is True and on.overrides() == {"entity_code": True}
-    assert kg_settings.rebuild_keys(kg_settings.DEFAULT, on) == []  # measured on the newest build
-    assert kg_settings.of(json.loads(json.dumps(on.overrides()))) == on  # as the hub's kg_settings row holds it
+    assert kg_settings.rebuild_keys(kg_settings.DEFAULT, on) == []
+    assert kg_settings.of(json.loads(json.dumps(on.overrides()))) == on
     assert kg_settings.parse_value("entity_code", "true") is True
     assert kg_settings.parse_value("entity_code", "off") is False
     with pytest.raises(kg_settings.SettingsError, match="entity_code"):
         kg_settings.of({"entity_code": 3})
     path = tmp_path / "settings.json"
     path.write_text(json.dumps({"settings": {"entity_code": True}}))
-    assert selection.tuning_file(str(path)) == {"entity_code": True}  # kg bench run --settings
+    assert selection.tuning_file(str(path)) == {"entity_code": True}
 
 
 def test_kg_settings_sets_entity_code(tmp_path, kg_env, capsys, monkeypatch):
@@ -80,7 +74,7 @@ def test_the_walk_weighs_implemented_by_only_under_entity_code():
     edge = {"rel": "implemented_by", "status": "extracted", "conf": 0.9}
     assert ppr.weight(edge, ppr.of(True)) == 0.0
     assert ppr.weight(edge, ppr.of(True, entity_code=True)) == pytest.approx(ppr.ENTITY_CODE_WEIGHT * 0.9)
-    assert ppr.of(True) == ppr.Walk() and "entity_code" not in ppr.KEYS  # not a key of the walk setting
+    assert ppr.of(True) == ppr.Walk() and "entity_code" not in ppr.KEYS
     assert "entity_code" not in kg_settings.of({"walk": True, "entity_code": True}).walk
 
 
@@ -93,7 +87,7 @@ def test_off_ranks_as_before_on_the_same_graph(tmp_path, kg_env, walk):
     before = [call(project, "kg_search", {"query": q})["structuredContent"] for q in queries]
     context = call(project, "kg_context", {"query": "quasar"})["structuredContent"]
     link_code(project)
-    if not walk:  # the walk weighed refers_to (DEFAULT_REL) before the plan: only through_entities ignores it off
+    if not walk:
         link_code(project, rel="refers_to", target="app:file:app/server.py")
     for query, was in zip(queries, before, strict=True):
         now = call(project, "kg_search", {"query": query})["structuredContent"]
@@ -111,9 +105,9 @@ def test_on_a_matched_entity_brings_its_documents_then_its_code(tmp_path, kg_env
     set_code(project, True)
     found = call(project, "kg_search", {"query": "quasar"})
     ids = results(found)
-    assert set(ids[:2]) == {ALPHA, BETA}  # the documents first
+    assert set(ids[:2]) == {ALPHA, BETA}
     assert CODE in ids and ids.index(CODE) > max(ids.index(ALPHA), ids.index(BETA))
-    assert QUASAR not in ids or ids.index(QUASAR) > ids.index(CODE)  # the entity after its code
+    assert QUASAR not in ids or ids.index(QUASAR) > ids.index(CODE)
     assert found["structuredContent"]["entities"][CODE] == [QUASAR]
     context = call(project, "kg_context", {"query": "quasar"})["structuredContent"]
     assert CODE in context["seeds"] and context["entities"][CODE] == [QUASAR]
@@ -154,6 +148,6 @@ def test_code_of_an_entity_follows_its_documents_up_to_entity_code():
         *hits,
     ]
     out, why = search.through_entities(Graph(), hits, Visibility.everything(), code=True)
-    want = ["doc:a", *reversed(code)][: 1 + search.ENTITY_CODE]  # by confidence, the highest first
+    want = ["doc:a", *reversed(code)][: 1 + search.ENTITY_CODE]
     assert [n["id"] for n in out] == [*want, entity]
     assert all(why[i] == [entity] for i in want)

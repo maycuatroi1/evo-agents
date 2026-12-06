@@ -1,15 +1,3 @@
-"""The handoff of a plan: ``evo_agents.hub.handoff``, GET /v1/projects/{project}/plans/{plan_id}/handoff, the command
-``evo-agents hub plan handoff`` and the MCP tool plan_handoff (step 2 of the plan context-economy, criterion a2).
-
-Checked without Postgres: the text has the plan's goal, each step done with its title, the commit hashes of its
-evidence, its Decision lines verbatim and the rest of its evidence cut, and each step not done with its status and
-depends_on; with a step, the evidence of the steps it depends on comes first; for every budget and the plans of the
-fixtures, the text stays within its budget, never cuts a Decision line, and ends with a note naming what was left out
-and plan_show; the same plan, revision, step and budget give the same text. With Postgres: the route reads as GET
-.../plans/{plan_id} does (a grant, the plan's label, the session's sink), and the command and the MCP tool give the
-route's text byte for byte.
-"""
-
 import argparse
 import copy
 import json
@@ -97,9 +85,6 @@ def handoff(body: dict, **options):
     return build_handoff(body, project=PROJECT, revision=4, **options)
 
 
-# The text
-
-
 def test_a_handoff_has_the_goal_the_steps_done_with_their_decisions_and_the_steps_left():
     found = handoff(rollout())
     expected = "\n".join(
@@ -160,16 +145,12 @@ def test_the_same_plan_revision_step_and_budget_give_the_same_text():
     body = read_plan(COMPLETED[0]).body
     first = handoff(body, budget_tokens=1500)
     assert handoff(copy.deepcopy(body), budget_tokens=1500) == first
-    assert handoff(reversed_keys(body), budget_tokens=1500) == first  # as JSONB hands keys back in its own order
+    assert handoff(reversed_keys(body), budget_tokens=1500) == first
     assert handoff(body, budget_tokens=1600).text != first.text
     assert build_handoff(body, project=PROJECT, revision=5, budget_tokens=1500).text != first.text
 
 
-# The budget
-
-
 def big_plan(steps: int = 40, decisions: int = 8) -> dict:
-    """A plan whose handoff is far over any budget: long Decision lines and evidence in every step done."""
     body = {"id": "big", "goal": "Lớn. " * 2000, "steps": []}
     for n in range(1, steps + 1):
         lines = [f"evo-agents@{n:03d}abcd1: verify pass. " + "Kết quả đo được ghi lại. " * 120]
@@ -200,7 +181,7 @@ def test_the_text_stays_within_its_budget_and_never_cuts_a_decision_line(budget)
             assert found.text.startswith(f"# Handoff of plan {body['id']}, revision 4, project {PROJECT}")
             if found.cut:
                 assert "[Left out to stay within" in found.text or "bytes left out;" in found.text
-            if key is not None:  # the steps it depends on come before the goal
+            if key is not None:
                 assert found.text.index(f"## The steps step {key} depends on") < found.text.find("## Goal") or (
                     "## Goal" not in found.text
                 )
@@ -216,7 +197,6 @@ def test_a_cut_says_what_was_left_out_and_where_to_read_it():
         "plan_show (MCP evo-hub, plan_id big, with step for one step) or "
         f"`evo-agents hub plan show big --project {PROJECT}` has them.]"
     )
-    # the goal and the steps not done come before the Decision lines of the steps done
     assert "## Goal\n" in found.text and "## Steps not done: 10 of 40\n- 31 [pending]" in found.text
     for command in ("evo-agents hub plan show big --project evo-agents",):
         assert check_command(commands(), command) == []
@@ -232,13 +212,8 @@ def test_a_cut_says_what_was_left_out_and_where_to_read_it():
     assert evidence.endswith("has it whole]") and "plan_show with step 1" in evidence
 
 
-# The route, the command and the MCP tool
-
-
 @pytest.fixture
 def hub(hub_db, tmp_path, github):
-    """The app behind https://hub.test, project evo-agents registered with a sink that clears public only (low), a
-    plan with two steps done, and a client per login (setup_project of test_plans)."""
     from fastapi.testclient import TestClient
 
     from evo_agents.hub.server.app import create_app
@@ -300,16 +275,15 @@ def test_the_route_builds_the_handoff_of_the_plan_the_hub_holds(hub, hub_db):
         "tokens": built.tokens,
         "cut": False,
         "text": built.text,
-        # the step's difficulty and model by the project's Token strategy (plan token-and-quota-economy)
         "difficulty": "hard",
         "recommended_model": "opus",
         "routing_reason": found["routing_reason"],
     }
-    assert get_handoff(reader, step="3", budget_tokens=1000).json() == found  # same revision and budget, same text
+    assert get_handoff(reader, step="3", budget_tokens=1000).json() == found
     default = get_handoff(reader).json()
     assert default["budget_tokens"] == DEFAULT_BUDGET_TOKENS and default["step"] is None
     assert default["text"].startswith("# Handoff of plan rollout, revision 1, project evo-agents\n")
-    assert counts(hub_db) == before  # a read writes nothing
+    assert counts(hub_db) == before
 
     missing = get_handoff(reader, step="9")
     assert missing.status_code == 404 and "no step '9'" in missing.json()["message"]
@@ -319,11 +293,11 @@ def test_the_route_builds_the_handoff_of_the_plan_the_hub_holds(hub, hub_db):
 
 @needs_pg
 def test_reading_a_handoff_needs_what_reading_the_plan_needs(hub):
-    refused = get_handoff(hub["admin"])  # a hub admin without a grant
+    refused = get_handoff(hub["admin"])
     assert refused.status_code == 403
     assert refused.json()["message"] == f"reading the plans of project {PROJECT} needs a grant on it"
     assert get_handoff(hub["stranger"]).status_code == 404
-    assert get_handoff(hub["public-reader"]).status_code == 404  # the plan is internal; the grant stops at public
+    assert get_handoff(hub["public-reader"]).status_code == 404
     low = hub["reader"].client.get(
         f"/v1/projects/{PROJECT}/plans/rollout/handoff", headers={**hub["reader"].headers, "X-Evo-Sink": "low"}
     )
@@ -349,11 +323,11 @@ def test_the_command_and_the_mcp_tool_give_the_route_s_text(hub, monkeypatch, ca
         ({"step": "3"}, {"step": 3}, ["--step", "3"]),
     ):
         route = get_handoff(reader, **options).json()
-        text = route["text"] + routing_line(route)  # with --step, the line of the step's difficulty and model
+        text = route["text"] + routing_line(route)
 
         tool = mcp(reader, {"plan_id": "rollout", **arguments})
         assert not tool.get("isError"), tool
-        assert tool["content"] == [{"type": "text", "text": text}]  # what the agent's model reads: the text alone
+        assert tool["content"] == [{"type": "text", "text": text}]
         full = mcp(reader, {"plan_id": "rollout", **arguments}, data=True)
         assert full["content"] == tool["content"]
         assert "text" not in full["structuredContent"] and full["structuredContent"]["revision"] == 1
@@ -364,7 +338,7 @@ def test_the_command_and_the_mcp_tool_give_the_route_s_text(hub, monkeypatch, ca
         assert run_cli(["rollout", "--project", PROJECT, "--json", *argv]) == 0
         printed = json.loads(capsys.readouterr().out)
         assert_json_keys("hub plan handoff", printed)
-        assert printed == route  # --json prints the route's answer as it is
+        assert printed == route
 
     assert run_cli(["rollout", "--project", PROJECT, "--budget-tokens", "10"]) == 1
     assert f"--budget-tokens is {MIN_BUDGET_TOKENS} to {MAX_BUDGET_TOKENS}, not 10" in capsys.readouterr().err
@@ -373,8 +347,6 @@ def test_the_command_and_the_mcp_tool_give_the_route_s_text(hub, monkeypatch, ca
 
 
 class Through(AppHub):
-    """AppHub of test_plans for a member's client of the ``hub`` fixture."""
-
     def __init__(self, member):
         self.client, self.headers, self.before = member.client, member.headers, None
 

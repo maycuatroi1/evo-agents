@@ -1,9 +1,3 @@
-"""A run's model chosen by its difficulty (plan super-board-parity-2, criterion a6): the shared rules of
-``evo_agents.hub.model.router``, and the worker's side (``evo_agents.worker.model_router``, ``Agent.route_model``,
-the reports) against a fake ``claude`` on PATH. None of these needs a database; what the hub does with the policy, the
-claim and the reports is in ``tests/hub/test_model_router.py``.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -48,23 +42,18 @@ print(json.dumps({{"type": "result", "is_error": False, "result": mode, "total_c
 
 
 def profile(*models: str) -> dict:
-    """A profile as the claim carries it that allows ``models`` (none given: all)."""
     model = {"mode": "allowlist", "allow": list(models)} if models else {"mode": "all"}
     return {"handle": "dev", "version": 2, "name": "Dev", "instructions": "", "permissions": {"model": model}}
 
 
 @pytest.fixture
 def scorer_env(tmp_path, monkeypatch):
-    """The agent's environment with a fake ``claude`` first on PATH; ``FAKE_SCORER`` says what it answers."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     fake = bin_dir / "claude"
     fake.write_text(FAKE_CLAUDE.format(python=sys.executable))
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
     return {"PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}", "FAKE_SCORER_LOG": str(tmp_path / "log.json")}
-
-
-# The shared rules
 
 
 def test_model_router_claim_carries_routing_only_when_the_policy_has_it_on():
@@ -106,9 +95,6 @@ def test_model_router_record_falls_back_to_medium_when_not_scored():
         "error": "e" * model_router.MAX_ERROR_CHARS,
     }
     assert model_router.record("haiku", "hard", "opus", 0.002)["scored"] is True
-
-
-# The worker
 
 
 def test_model_router_routing_of_skips_a_pinned_run():
@@ -170,9 +156,6 @@ def test_model_router_does_not_rate_a_pinned_run(scorer_env, tmp_path):
     assert not (tmp_path / "log.json").exists()
 
 
-# The agent and the reports
-
-
 def _agent(spec: dict, runtime: str = "claude-code") -> Agent:
     notes: list[str] = []
     run = SimpleNamespace(id=7, spec=spec, runtime=runtime, notes=notes, note=lambda text, **_: notes.append(text))
@@ -187,7 +170,7 @@ def test_model_router_agent_runs_on_the_ladder_model_once(scorer_env):
     assert asyncio.run(agent.route_model(context)) is True
     assert agent.run.spec["model"] == "haiku"
     assert agent.routing["difficulty"] == "easy" and "runs on haiku" in agent.run.notes[0]
-    assert asyncio.run(agent.route_model(context)) is False  # a second agent of the run is not rated again
+    assert asyncio.run(agent.route_model(context)) is False
     agent.model_asked = agent.asked_model(context)
     assert agent.model_fields() == {"model_used": "haiku", "routing": agent.routing}
     agent.adapter = SimpleNamespace(model_used="claude-haiku-4-5-20251001")

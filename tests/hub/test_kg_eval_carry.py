@@ -1,7 +1,3 @@
-"""A holdout question pushed without answers keeps the stored answers of its id (``put_set``): a pull strips the
-holdout answers, so a set pushed from a pull must not erase them. Runs without Postgres: the unit of work, the
-project access and the repository are replaced."""
-
 import asyncio
 from types import SimpleNamespace
 
@@ -38,10 +34,10 @@ def test_carry_keeps_stored_holdout_answers():
     ]
     out = service.carry_holdout_answers(sent, stored())
     assert out[0]["files"] == ["a.py"] and out[0]["nodes"] == ["n:a"] and out[0]["question"] == "a2"
-    assert out[1]["files"] == ["new.py"]  # sent with answers: not replaced
-    assert "files" not in out[2]  # a tune question is not carried
-    assert "files" not in out[3]  # no stored question of the id
-    assert "files" not in sent[0]  # the input is not changed
+    assert out[1]["files"] == ["new.py"]
+    assert "files" not in out[2]
+    assert "files" not in out[3]
+    assert "files" not in sent[0]
 
 
 def test_put_set_stores_carried_answers(monkeypatch):

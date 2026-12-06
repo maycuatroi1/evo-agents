@@ -1,11 +1,3 @@
-"""``evo-agents hub canvas list|show|create|edit|undo|evidence|export|import`` (``evo_agents.hub.cli.canvas``), as
-members run them against a hub that serves the core plugin canvas: the commands and their ``--json`` keys are in the
-contract (seam hub-cli-v1), a canvas is made, a claim made and changed at the rev it was read at, an edit at an old
-rev is refused with what changed, a rev is undone, evidence added, and the canvas exported and imported back keeping
-its codes (criterion a2 of plan living-lean-canvas). The product, Northwind Pantry, is made up.
-
-The parsing runs without Postgres; everything that needs the hub skips without EVO_HUB_TEST_DSN."""
-
 from __future__ import annotations
 
 import json
@@ -37,7 +29,7 @@ def test_hub_canvas_commands_are_in_the_contract():
     for verb in ("edit", "undo"):
         assert printed[f"hub canvas {verb}"]["json"]["schema"] == "CanvasEditResult"
     assert printed["hub canvas import"]["json"]["schema"] == "CanvasImportResult"
-    assert printed["hub canvas export"]["json"] is None  # it prints evo-canvas/1 JSON always, with no --json
+    assert printed["hub canvas export"]["json"] is None
     for verb in ("proposal list", "proposal accept", "proposal reject"):
         assert printed[f"hub canvas {verb}"]["json"]["schema"] == "CanvasProposal"
     assert printed["hub canvas proposal list"]["json"]["kind"] == "array"
@@ -74,8 +66,6 @@ if pg.DSN:
 
 @pytest.fixture
 def hub(hub_db, tmp_path, github):
-    """The hub under uvicorn, its project with the plugin canvas enabled, owner its admin, alice and bao writers, and
-    a home signed in for each."""
     app = create_app(live.hub_config(hub_db, tmp_path, github))
     with serving(app) as url, httpx.Client(base_url=url, timeout=10) as client:
         admin = live.bearer(live.sign_in(client, github, live.ADMIN, 302)["token"])
@@ -127,7 +117,7 @@ def test_hub_canvas_from_the_command_line(hub, monkeypatch, capsys, tmp_path):
     text = ok(run("alice", "show", SLUG, "--claim", "CL-1")).out
     assert f"#{added['id']} interview supports (real), by alice" in text and "rev 2" in text and "by bao" in text
 
-    undone = as_json(run("alice", "undo", SLUG, "CL-1", "--json"))  # the current rev, read from the hub
+    undone = as_json(run("alice", "undo", SLUG, "CL-1", "--json"))
     assert_json_keys("hub canvas undo", undone)
     assert (undone["claims"][0]["rev"], undone["claims"][0]["status"]) == (3, "assumption")
 
@@ -143,7 +133,6 @@ def test_hub_canvas_from_the_command_line(hub, monkeypatch, capsys, tmp_path):
     assert done["edited"] == ["CL-1"]
     assert "CL-1 [assumption, medium, rev 4]" in ok(run("alice", "show", SLUG)).out
 
-    # the problems a claim answers (plan problem-oriented-hub, criterion a3)
     said = (
         "--statement",
         "Shops run out of milk",

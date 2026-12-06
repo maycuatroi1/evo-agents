@@ -1,14 +1,3 @@
-"""Secrets of kind forge: the GitLab token of a project that only the hub's own process opens, to drive the project's
-merge requests, and that no run ever holds (``evo_agents.hub.server.credentials.service.secrets``, ``evo_agents.hub.server.forge.service.secrets``).
-
-The checks step 3 of plan gitlab-merge-queue names (criterion a3): a forge secret has a url_prefix as a git secret has,
-an end, and its value from the owner once; it is never leased to a run, not even one whose origin it covers, and no
-answer to an agent or a worker carries it; the hub opens the one whose url_prefix covers an origin the longest and
-drives GitLab with it; a project without one gets no token, so its merge requests stay open for a person. Around them:
-writing one needs the admin role on each project, and an owner who loses that role, a secret past its end and one
-deleted give no token; no log record, table or audit row holds a value.
-"""
-
 import logging
 import secrets
 from datetime import UTC, datetime, timedelta
@@ -35,13 +24,12 @@ from tests.hub.test_credentials_api import GITLAB_KB, ORIGINS, OWNER
 from tests.hub.test_runs import PROJECT
 
 KB_HOST = "gitlab.lumenops.example"
-GROUP = f"https://{KB_HOST}/fir-gb-lumen"  # covers the origin of lumen-kb-docs, git@gitlab.lumenops.example:...
+GROUP = f"https://{KB_HOST}/fir-gb-lumen"
 ADMIN_GRANT = {"role": "admin", "max_level": "internal"}
 WRITER_GRANT = {"role": "writer", "max_level": "internal"}
 
 
 def sample(prefix: str = "glpat-") -> str:
-    """A value drawn for this test, so that finding it anywhere cannot be a coincidence."""
     return prefix + secrets.token_hex(16)
 
 
@@ -63,8 +51,6 @@ def client(config):
 
 @pytest.fixture
 def hub(client, github) -> dict:
-    """Project evo-agents with the repos of ``tests.hub.test_credentials_api`` and its plan; owner and someone-else
-    are writers."""
     return leases_api.members(client, github)
 
 
@@ -93,7 +79,6 @@ def project_id(db, name: str = PROJECT) -> int:
 
 
 def token_for(client, project: int, origin: str, sealer="hub"):
-    """What ``forge_token`` gives the hub's process for ``origin`` of ``project``, in a transaction of its own."""
     engine = client.app.state.engine
     opener = client.app.state.sealer if sealer == "hub" else sealer
 
@@ -102,9 +87,6 @@ def token_for(client, project: int, origin: str, sealer="hub"):
             return await forge_token(conn, opener, project, origin)
 
     return client.portal.call(main)
-
-
-# Writing one
 
 
 def test_a_forge_secret_needs_the_admin_role_on_each_project_and_is_listed_without_its_value(client, hub, hub_db):
@@ -127,7 +109,6 @@ def test_a_forge_secret_needs_the_admin_role_on_each_project_and_is_listed_witho
     (secret,) = listed.json()
     assert (secret["name"], secret["kind"], secret["url_prefix"]) == ("gitlab-merge", "forge", GROUP)
     assert "value" not in secret and value not in listed.text
-    # a writer may still write the git and env secrets of the project, as before
     git = {"kind": "git", "url_prefix": GROUP, "projects": [PROJECT], "value": sample()}
     assert put(client, hub["other"], "gitlab-push", git).status_code == 200
 
@@ -158,16 +139,13 @@ def test_a_forge_secret_needs_an_end_and_a_gitlab_url_prefix_and_takes_no_userna
     assert sql(hub_db, select(tables.secrets.c.id)) == []
 
 
-# Never a run's
-
-
 def test_a_run_is_never_leased_a_forge_secret_even_one_covering_its_origin(client, hub, hub_db):
     grant(client, hub, OWNER, ADMIN_GRANT)
     merge_token, oauth, push_token = sample(), sample("oauth-"), sample("glpat-push-")
     assert put(client, hub["owner"], "gitlab-merge", forge(GROUP, merge_token)).status_code == 200
     env = {"kind": "env", "env_var": "CLAUDE_CODE_OAUTH_TOKEN", "projects": [PROJECT], "value": oauth}
     assert put(client, hub["owner"], "claude-oauth", env).status_code == 200
-    leases_api.account_pool(client, "claude-oauth")  # the model account of the run's agent
+    leases_api.account_pool(client, "claude-oauth")
     worker = leases_api.worker_of(client, hub["owner"], "mac-mini")
     run_id = leases_api.step_run(client, hub["owner"], "lumen-kb-docs", worker)
 
@@ -183,7 +161,6 @@ def test_a_run_is_never_leased_a_forge_secret_even_one_covering_its_origin(clien
     }
     assert merge_token not in asked.text
 
-    # with a git secret for the same origin the run gets that one, and still not the forge secret
     git = {"kind": "git", "url_prefix": GITLAB_KB, "projects": [PROJECT], "value": push_token}
     assert put(client, hub["owner"], "gitlab-push", git).status_code == 200
     again = leases_api.ask(client, worker["headers"], run_id)
@@ -195,9 +172,6 @@ def test_a_run_is_never_leased_a_forge_secret_even_one_covering_its_origin(clien
     view = client.get(f"/v1/projects/{PROJECT}/runs/{run_id}/credentials", headers=hub["owner"])
     assert view.status_code == 200, view.text
     assert {lease["name"] for lease in view.json()} == {"claude-oauth", "gitlab-push"}
-
-
-# The hub's own
 
 
 def test_the_hub_opens_the_forge_secret_covering_an_origin_the_longest_prefix_first(client, hub, hub_db, caplog):
@@ -218,18 +192,15 @@ def test_the_hub_opens_the_forge_secret_covering_an_origin_the_longest_prefix_fi
     assert repo not in repr(token) and repo not in str(token)
     wiki = token_for(client, project, f"https://{KB_HOST}/fir-gb-lumen/lumen-wiki.git")
     assert (wiki.name, wiki.value) == ("forge-group", group)
-    assert token_for(client, project, f"https://{KB_HOST}/fir-gb-lumenops/x") is None  # not a whole leading part
+    assert token_for(client, project, f"https://{KB_HOST}/fir-gb-lumenops/x") is None
     assert token_for(client, project, ORIGINS["evo-agents"]) is None
 
-    # A project without a forge secret for an origin, or a hub without its key, has no token: the merge requests
-    # there stay open for a person.
     assert token_for(client, live.add_project(hub_db, "docs"), kb) is None
     assert token_for(client, project, kb, sealer=None) is None
     caplog.set_level(logging.WARNING)
     assert token_for(client, project, kb, sealer=Sealer(secrets.token_bytes(KEY_BYTES))) is None
     assert {r.getMessage() for r in caplog.records} >= {"a forge secret does not open; it is passed over"}
 
-    # Deleted, past its end, or its owner no longer an admin of the project: the next one, then none.
     assert client.delete("/v1/secrets/forge-repo", headers=hub["owner"]).status_code == 204
     assert token_for(client, project, kb).name == "forge-group"
     s = tables.secrets
@@ -268,7 +239,7 @@ def test_neither_a_log_record_nor_a_table_nor_the_audit_holds_a_forge_value(clie
     grant(client, hub, OWNER, ADMIN_GRANT)
     first, second = sample(), sample()
     assert put(client, hub["owner"], "gitlab-merge", forge(GROUP, first)).status_code == 200
-    assert put(client, hub["owner"], "gitlab-merge", forge(GROUP, second)).status_code == 200  # replaced whole
+    assert put(client, hub["owner"], "gitlab-merge", forge(GROUP, second)).status_code == 200
     fake = FakeGitLab(second, host=KB_HOST)
     fake.add_merge_request(fake.add_project("fir-gb-lumen/lumen-kb-docs"), "plan/kb-index")
     token = token_for(client, project_id(hub_db), ORIGINS["lumen-kb-docs"])
@@ -280,7 +251,7 @@ def test_neither_a_log_record_nor_a_table_nor_the_audit_holds_a_forge_value(clie
             fake.queue(500)
             try:
                 await gl.merge_request(token.project.path, 1)
-            except Exception as exc:  # GitLabUnavailable
+            except Exception as exc:
                 return str(exc)
 
     shown = client.portal.call(work)

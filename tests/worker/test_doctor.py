@@ -1,15 +1,3 @@
-"""``evo-agents worker doctor`` (``evo_agents.worker.doctor.core``): each finding's code and severity, the exit status, and
-the warnings of ``evo-agents worker service install``.
-
-The checks step 11 of the worker-credentials plan names: other-admin from dscl (or the groups sudo and wheel on
-Linux), home-readable, machine-token-on-worker by the hub's whoami, gh-token-file, ssh-private-key by
-``ssh-keygen -y -P "" -f``, runtime-login-stored (Claude Code's keychain item through ``security``, its credentials
-file, Codex's auth.json) and path-not-owned, then exit 2 while a finding is high. Every HOME is a temporary one, and
-dscl, security and ssh-keygen are fakes on PATH that log their arguments; the hub's whoami and the groups are
-functions of the test. Nothing reads this machine's home, keychain or admin group, and no secret a test writes shows
-up in what the doctor prints.
-"""
-
 from __future__ import annotations
 
 import json
@@ -32,19 +20,15 @@ from tests.worker.test_service import FakeLaunchctl
 
 ME = doctor.user_name(os.getuid())
 ADMINS = f"root _mbsetupuser {ME}"
-# The armour of a private key, split so that no secret scanner takes this file for one; the body is no key.
 ARMOUR = "OPENSSH " + "PRIVATE KEY"
 PRIVATE_KEY = f"-----BEGIN {ARMOUR}-----\nnot a key\n-----END {ARMOUR}-----\n"
 
 
 def sample(prefix: str) -> str:
-    """A value drawn for this test, so that finding it anywhere cannot be a coincidence."""
     return prefix + secrets.token_hex(16)
 
 
 class Tools:
-    """A directory of fake tools: dscl, security and ssh-keygen as /bin/sh scripts that log their arguments."""
-
     def __init__(self, root: Path):
         self.bin = root / "bin"
         self.bin.mkdir()
@@ -68,9 +52,6 @@ class Tools:
         self.add("security", f'case "$*" in{item}\n  *) exit 44 ;;\nesac')
 
     def ssh_keygen(self) -> None:
-        """Opens a key whose name holds "plain", refuses one whose name holds "open" for its mode, and asks the
-        passphrase of any other. It reads the file's name, not its path: under pytest-xdist every tmp_path holds
-        "popen-gw<n>"."""
         self.add(
             "ssh-keygen",
             'for last; do :; done\ncase "${last##*/}" in\n'
@@ -125,9 +106,6 @@ def found(report: Report, code: str) -> dict[str, Finding]:
     return {finding.subject: finding for finding in report.findings if finding.code == code}
 
 
-# other-admin
-
-
 def test_other_admin_reads_the_admin_group_with_dscl_without_root_and_system_accounts(home, tools):
     tools.dscl(f"root _mbsetupuser m1 {ME}")
     report = doctor.examine(machine_of(home, tools))
@@ -171,9 +149,6 @@ def test_a_check_whose_tool_is_missing_is_not_checked_and_changes_no_exit_status
     assert report.admins is None and report.findings == [] and report.exit_status() == 0
 
 
-# home-readable
-
-
 def test_home_readable_is_high_for_every_account_medium_for_the_group_low_behind_a_closed_home(home, tools):
     for name in (".evo", "github"):
         (home / name).mkdir()
@@ -188,7 +163,6 @@ def test_home_readable_is_high_for_every_account_medium_for_the_group_low_behind
     assert "the other accounts of group staff can read it" in readable["~/github"].detail
     assert readable["~"].fix.startswith("`chmod 700 ~`") and "chmod -R go-rwx ~/.evo" in readable["~/.evo"].fix
 
-    # A group of the user alone reads nothing of someone else's.
     report = doctor.examine(machine_of(home, tools))
     assert {s: f.severity for s, f in found(report, "home-readable").items()} == {"~": HIGH, "~/.evo": HIGH}
 
@@ -202,9 +176,6 @@ def test_home_readable_is_high_for_every_account_medium_for_the_group_low_behind
     for name in (".evo", "github"):
         (home / name).chmod(0o700)
     assert found(doctor.examine(machine_of(home, tools, group=with_alice)), "home-readable") == {}
-
-
-# machine-token-on-worker
 
 
 def hub_token(home: Path, url: str | None = "https://hub.example.org") -> str:
@@ -253,12 +224,9 @@ def test_a_machine_token_is_high_for_an_admin_of_the_hub_medium_for_a_member_low
         assert token not in json.dumps(report.to_json())
 
     (home / ".evo" / "hub" / "config.json").unlink()
-    report = doctor.examine(machine_of(home, tools))  # no URL: the hub is not asked
+    report = doctor.examine(machine_of(home, tools))
     finding = found(report, "machine-token-on-worker")["~/.evo/hub/token"]
     assert finding.severity == MEDIUM and "without the hub's URL beside it" in finding.detail
-
-
-# gh-token-file
 
 
 def test_gh_token_file_names_the_host_and_login_of_each_oauth_token_never_the_token(home, tools, tmp_path):
@@ -285,15 +253,11 @@ def test_gh_token_file_names_the_host_and_login_of_each_oauth_token_never_the_to
     assert "gh auth logout --hostname github.com" in tokens["github.com"].fix
     assert token not in json.dumps(report.to_json())
 
-    # A token kept in the system's keyring leaves hosts.yml without one.
     elsewhere = tmp_path / "gh"
     elsewhere.mkdir()
     (elsewhere / "hosts.yml").write_text("github.com:\n    git_protocol: https\n    user: octo\n", encoding="utf-8")
     env = {"PATH": str(tools.bin), "GH_CONFIG_DIR": str(elsewhere)}
     assert found(doctor.examine(machine_of(home, tools, env=env)), "gh-token-file") == {}
-
-
-# ssh-private-key
 
 
 def test_ssh_private_key_is_one_that_opens_without_a_passphrase_or_that_others_can_read(home, tools):
@@ -316,9 +280,6 @@ def test_ssh_private_key_is_one_that_opens_without_a_passphrase_or_that_others_c
         f"-y -P  -f {ssh / name}" for name in ("id_locked", "id_open", "id_plain", "old/deploy_plain")
     ), "ssh-keygen sees the private keys only, with an empty passphrase"
     assert "AAAAC3Nz" not in json.dumps(report.to_json()), "what ssh-keygen prints is dropped"
-
-
-# runtime-login-stored
 
 
 def test_runtime_login_stored_is_claude_codes_keychain_item_or_credentials_file_and_codexs_auth(home, tools):
@@ -349,9 +310,6 @@ def test_runtime_login_stored_is_claude_codes_keychain_item_or_credentials_file_
     assert found(doctor.examine(machine_of(home, tools)), "runtime-login-stored") == {}
 
 
-# path-not-owned
-
-
 def test_path_not_owned_is_a_directory_or_runtime_others_can_write(home, tools, tmp_path):
     everyone = tmp_path / "everyone"
     everyone.mkdir()
@@ -380,7 +338,6 @@ def test_path_not_owned_is_a_directory_or_runtime_others_can_write(home, tools, 
     assert f"the claude the service runs through {tools.bin / 'claude'}" in writable[binary].detail
     assert f"`sudo chown {ME} {grouped}`" in writable[str(grouped)].fix
 
-    # A group of administrators only: other-admin names them already.
     admin_group = lambda key: Group("admin", frozenset())  # noqa: E731
     tools.dscl(f"root m1 {ME}")
     report = doctor.examine(machine_of(home, tools, path=str(grouped), group=admin_group))
@@ -390,7 +347,6 @@ def test_path_not_owned_is_a_directory_or_runtime_others_can_write(home, tools, 
         "writable by group admin (m1)" in detail and "only administrators can, whom other-admin names already" in detail
     )
 
-    # A directory of another account: high, or medium when that account is an administrator.
     grouped.chmod(0o755)
     as_worker = {"user": "worker", "uid": os.getuid() + 4242, "path": str(grouped)}
     report = doctor.examine(machine_of(home, tools, **as_worker))
@@ -401,12 +357,8 @@ def test_path_not_owned_is_a_directory_or_runtime_others_can_write(home, tools, 
     assert finding.severity == HIGH
 
 
-# The command
-
-
 @pytest.fixture
 def here(home, tools, monkeypatch):
-    """This machine as ``Machine.here`` sees it: HOME and PATH of the test, macOS, no system directory added."""
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("PATH", str(tools.bin))
     for name in ("GH_CONFIG_DIR", "XDG_CONFIG_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME"):
@@ -461,15 +413,11 @@ def test_the_service_path_is_the_one_the_installed_service_sets(here, tools, tmp
     assert Machine.here(path="/given").path == "/given"
 
 
-# `service install`
-
-
 @pytest.fixture
 def installing(here, monkeypatch):
-    """A worker of this HOME and a fake launchctl, as tests/worker/test_service.py has them."""
     monkeypatch.setattr(sys, "argv", ["/opt/tools/bin/evo-agents"])
     monkeypatch.setattr(service, "missing_extra", lambda: None)
-    monkeypatch.setattr(service, "self_update_warning", lambda: None)  # tests/worker/test_service.py covers it
+    monkeypatch.setattr(service, "self_update_warning", lambda: None)
     monkeypatch.setattr(service.time, "sleep", lambda seconds: None)
     monkeypatch.delenv("EVO_WORKER_HOME", raising=False)
     config = WorkerConfig(url="https://hub.example.org", worker_id=7, name="mac-mini", projects=["demo"])
@@ -522,8 +470,6 @@ def test_low_findings_are_no_warning_of_the_install():
 
 
 def test_the_doctor_reads_a_real_private_key_as_ssh_keygen_does(home, tools, tmp_path):
-    """The fake ssh-keygen stands for the real one: where the real one is installed, a key made without a passphrase
-    is found and one made with a passphrase is not."""
     real = subprocess.run(["sh", "-c", "command -v ssh-keygen"], capture_output=True, text=True).stdout.strip()
     if not real:
         pytest.skip("ssh-keygen is not installed")
@@ -549,8 +495,6 @@ def test_the_doctor_reads_a_real_private_key_as_ssh_keygen_does(home, tools, tmp
 
 
 def test_a_machine_with_the_nodes_of_several_agents_has_no_high_finding_for_them(home, tools):
-    """Each agent's node is a Unix user without sudo with a home of its own (mode 0700): the other node users are not
-    administrators and read nothing of this one, so they raise no finding."""
     nodes = {"evo-lms", "evo-sandbox"}
 
     def group(key) -> Group:

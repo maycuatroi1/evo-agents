@@ -1,7 +1,3 @@
-"""Configuration, logging and the hub commands before anything connects: a missing or malformed variable is
-named, a missing extra names the pip command, secrets never reach a log line, and the core CLI loads
-without the server stack."""
-
 import base64
 import io
 import json
@@ -70,12 +66,12 @@ def test_missing_dsn_stops_the_command_and_names_the_variable(command):
         ("EVO_HUB_KG_KEEP_ARTIFACTS", "1001"),
         ("EVO_HUB_KG_KEEP_ARTIFACTS", "all"),
         ("EVO_HUB_FORWARDED_ALLOW_IPS", "proxy.internal"),
-        ("EVO_HUB_FORWARDED_ALLOW_IPS", "10.0.0.1/8"),  # host bits set: uvicorn would read it as a literal
+        ("EVO_HUB_FORWARDED_ALLOW_IPS", "10.0.0.1/8"),
         ("EVO_HUB_FORWARDED_ALLOW_IPS", " , "),
         ("EVO_HUB_FORWARDED_ALLOW_IPS", "*, 10.0.0.1"),
         ("EVO_HUB_SECRETS_KEY", "too-short"),
-        ("EVO_HUB_SECRETS_KEY", "A" * 44),  # 33 bytes
-        ("EVO_HUB_SECRETS_KEY", "A" * 42 + "+/"),  # base64, not base64url
+        ("EVO_HUB_SECRETS_KEY", "A" * 44),
+        ("EVO_HUB_SECRETS_KEY", "A" * 42 + "+/"),
         ("EVO_HUB_GITHUB_APP_ID", "my app"),
         ("EVO_HUB_GITHUB_APP_PRIVATE_KEY", "not a key"),
     ],
@@ -109,10 +105,10 @@ def test_flags_win_over_variables_and_defaults_fill_the_rest(tmp_path):
     )
     assert (config.pool_min_size, config.pool_max_size, config.pool_timeout) == (1, 10, 10.0)
     assert config.sentry_dsn is None
-    assert config.kg_keep_artifacts == 3  # the retention of built graphs keeps each project's 3 newest
+    assert config.kg_keep_artifacts == 3
     assert load_config({**env, "EVO_HUB_KG_KEEP_ARTIFACTS": "1"}).kg_keep_artifacts == 1
     assert load_config({"EVO_HUB_DSN": "host=db dbname=hub"}).data_dir == Path("~/.evo/hub-server/cache").expanduser()
-    assert config.forwarded_allow_ips is None  # uvicorn's default: no proxy beyond the loopback is believed
+    assert config.forwarded_allow_ips is None
     proxies = load_config({**env, "EVO_HUB_FORWARDED_ALLOW_IPS": " 10.0.0.0/8, 172.18.0.5 ,fd00::/8"})
     assert proxies.forwarded_allow_ips == "10.0.0.0/8,172.18.0.5,fd00::/8"
     assert load_config({**env, "EVO_HUB_FORWARDED_ALLOW_IPS": "*"}).forwarded_allow_ips == "*"
@@ -170,7 +166,6 @@ def test_sign_in_settings_load_and_their_secrets_never_reach_a_log():
 
 
 def rsa_pem(traditional: bool = True) -> str:
-    """A private key of 2048 bits in PEM, as GitHub gives an App's (PKCS#1), or as PKCS#8."""
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import rsa
 
@@ -184,7 +179,7 @@ def test_credential_settings_load_and_their_secrets_never_reach_a_log():
 
     key = secrets.token_urlsafe(32)
     pem = rsa_pem()
-    one_line = pem.strip().replace("\n", "\\n")  # as an environment file holds it
+    one_line = pem.strip().replace("\n", "\\n")
     env = {
         "EVO_HUB_DSN": "postgresql://hub@db/hub",
         "EVO_HUB_SECRETS_KEY": key,
@@ -193,7 +188,7 @@ def test_credential_settings_load_and_their_secrets_never_reach_a_log():
     }
     config = load_config(env)
     assert config.secrets_key == base64.urlsafe_b64decode(key + "=") and len(config.secrets_key) == 32
-    assert load_config({**env, "EVO_HUB_SECRETS_KEY": key + "="}).secrets_key == config.secrets_key  # padded
+    assert load_config({**env, "EVO_HUB_SECRETS_KEY": key + "="}).secrets_key == config.secrets_key
     assert config.github_app_id == "123456" and config.github_app_private_key == pem
     assert load_config({**env, "EVO_HUB_GITHUB_APP_PRIVATE_KEY": pem}).github_app_private_key == pem
     load_pem_private_key(config.github_app_private_key.encode(), password=None)
@@ -205,8 +200,8 @@ def test_credential_settings_load_and_their_secrets_never_reach_a_log():
     assert client_id.github_app_id == "Iv23liAbCdEf01234567" and client_id.github_app_private_key == pkcs8
 
     assert key not in repr(config) and "PRIVATE" not in repr(config)
-    standard = base64.b64encode(config.secrets_key).decode()  # the same key as another tool may print it
-    lines = [line for line in pem.strip().splitlines()[1:-1] if len(line) >= 16]  # the key's base64, line by line
+    standard = base64.b64encode(config.secrets_key).decode()
+    lines = [line for line in pem.strip().splitlines()[1:-1] if len(line) >= 16]
     assert len(lines) >= 20
     for leaked in (key, standard, pem, one_line, repr(pem), *lines):
         line = scrub(f"loaded {leaked} at start")
@@ -229,7 +224,6 @@ def test_the_github_app_needs_both_variables_and_no_error_shows_a_secret():
             load_config({**base, **present})
         assert caught.value.variable == missing and "together, or neither" in str(caught.value)
         assert pem.splitlines()[1] not in str(caught.value)
-    # a malformed key or PEM is named, never shown
     for variable, value, shown in (
         ("EVO_HUB_SECRETS_KEY", "Secret-Key-Value-13+" * 2, "Secret-Key-Value"),
         ("EVO_HUB_GITHUB_APP_PRIVATE_KEY", pem.replace("PRIVATE KEY", "PUBLIC KEY"), pem.splitlines()[1]),
@@ -242,7 +236,6 @@ def test_the_github_app_needs_both_variables_and_no_error_shows_a_secret():
 
 
 def test_the_telegram_variables_turn_the_channel_on_are_secrets_and_either_missing_turns_it_off():
-    # A fake bot token (<bot id>:<secret>) and webhook secret, built from pieces so no scanner reads them as real ones.
     TOKEN = "".join(("1234567", "89:", "AAfake", "-test-", "token", "-for-the-hub"))
     SECRET = "".join(("webhook", "-secret-", "for-tests"))
 
@@ -255,14 +248,12 @@ def test_the_telegram_variables_turn_the_channel_on_are_secrets_and_either_missi
         assert leaked not in line and "***" in line, line
     assert TOKEN not in repr(config) and SECRET not in repr(config)
 
-    # Either one missing turns the channel off; the hub loads all the same.
     only_secret = load_config({**base, "EVO_HUB_TELEGRAM_WEBHOOK_SECRET": SECRET})
     assert only_secret.telegram_missing() == ["EVO_HUB_TELEGRAM_BOT_TOKEN"]
     assert load_config(base).telegram_missing() == ["EVO_HUB_TELEGRAM_BOT_TOKEN", "EVO_HUB_TELEGRAM_WEBHOOK_SECRET"]
     fake_api = load_config({**base, "EVO_HUB_TELEGRAM_API_URL": "http://127.0.0.1:9/"})
     assert fake_api.telegram_api_url == "http://127.0.0.1:9"
 
-    # A malformed value is named, never shown.
     for variable, value in (
         ("EVO_HUB_TELEGRAM_BOT_TOKEN", "Tele-Gram-Token-Shape-Wrong-123456"),
         ("EVO_HUB_TELEGRAM_WEBHOOK_SECRET", "Webhook secret with spaces"),
@@ -274,7 +265,6 @@ def test_the_telegram_variables_turn_the_channel_on_are_secrets_and_either_missi
 
 
 def test_the_vapid_key_turns_web_push_on_is_a_secret_and_the_subject_falls_back_to_the_public_url():
-    # A P-256 private scalar (1 below the group's order would do too): 32 bytes in base64url, built for the test.
     raw = (0x5EED_C0FFEE).to_bytes(32, "big")
     key = base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
     base = {"EVO_HUB_DSN": "postgresql://hub@db/hub"}
@@ -286,12 +276,10 @@ def test_the_vapid_key_turns_web_push_on_is_a_secret_and_the_subject_falls_back_
         line = scrub(f"signing with {leaked}")
         assert leaked not in line and "***" in line, line
     assert key not in repr(config)
-    # without a public URL the subject is needed; with one, it wins
     assert load_config({**base, "EVO_HUB_VAPID_PRIVATE_KEY": key}).webpush_missing() == ["EVO_HUB_VAPID_SUBJECT"]
     mailto = load_config({**base, "EVO_HUB_VAPID_PRIVATE_KEY": key, "EVO_HUB_VAPID_SUBJECT": "mailto:ops@example.org"})
     assert mailto.push_subject == "mailto:ops@example.org" and mailto.webpush_missing() == []
 
-    # A malformed value is named, never shown: not base64url, too short, zero, or past the order of P-256.
     order = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
     for variable, value in (
         ("EVO_HUB_VAPID_PRIVATE_KEY", "not a key at all, with spaces and more than forty-three chars"),
@@ -309,7 +297,6 @@ def test_the_vapid_key_turns_web_push_on_is_a_secret_and_the_subject_falls_back_
 
 
 def ec_pem(curve=None, pkcs8: bool = True) -> str:
-    """An elliptic-curve private key in PEM, P-256 unless ``curve``: PKCS#8 as Apple's .p8 file, or SEC 1."""
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import ec
 
@@ -326,7 +313,7 @@ def test_the_apns_variables_turn_apns_on_the_key_is_a_secret_and_any_one_missing
     from cryptography.hazmat.primitives.asymmetric import ec
 
     pem = ec_pem()
-    one_line = pem.strip().replace("\n", "\\n")  # as an environment file holds it
+    one_line = pem.strip().replace("\n", "\\n")
     base = {"EVO_HUB_DSN": "postgresql://hub@db/hub"}
     env = {
         **base,
@@ -345,7 +332,6 @@ def test_the_apns_variables_turn_apns_on_the_key_is_a_secret_and_any_one_missing
         assert "***" in line and not any(part in line for part in lines), line
     assert "PRIVATE" not in repr(config) and lines[0] not in repr(config)
 
-    # Any one missing turns APNs off; the hub loads all the same.
     assert load_config(base).apns_missing() == [
         "EVO_HUB_APNS_KEY_ID",
         "EVO_HUB_APNS_TEAM_ID",
@@ -353,7 +339,6 @@ def test_the_apns_variables_turn_apns_on_the_key_is_a_secret_and_any_one_missing
     ]
     assert load_config({**env, "EVO_HUB_APNS_TEAM_ID": " "}).apns_missing() == ["EVO_HUB_APNS_TEAM_ID"]
 
-    # A malformed value is named, a key never shown: not PKCS#8, not on P-256, not elliptic, not a PEM.
     p384 = ec_pem(ec.SECP384R1())
     for variable, value in (
         ("EVO_HUB_APNS_PRIVATE_KEY", ec_pem(pkcs8=False)),
@@ -371,7 +356,6 @@ def test_the_apns_variables_turn_apns_on_the_key_is_a_secret_and_any_one_missing
 
 
 def service_account(**changes) -> dict:
-    """A service account's JSON key file, as the Firebase console gives it."""
     return {
         "type": "service_account",
         "project_id": "northwind-hub",
@@ -396,7 +380,7 @@ def test_the_fcm_service_account_turns_fcm_on_in_json_or_base64_is_a_secret_and_
         account["private_key"],
     )
     assert config.fcm_missing() == [] and load_config(base).fcm_missing() == [name]
-    encoded = base64.b64encode(json.dumps(account, indent=2).encode()).decode()  # the file as it is, in base64
+    encoded = base64.b64encode(json.dumps(account, indent=2).encode()).decode()
     assert load_config({**base, name: encoded}).fcm_private_key == account["private_key"]
     lines = base64_lines(account["private_key"])
     for leaked in (text, encoded, account["private_key"], *lines):
@@ -404,7 +388,6 @@ def test_the_fcm_service_account_turns_fcm_on_in_json_or_base64_is_a_secret_and_
         assert "***" in line and not any(part in line for part in lines), line
     assert lines[0] not in repr(config)
 
-    # A malformed value is named, its key never shown.
     pkcs8_label = account["private_key"].strip().splitlines()
     for value in (
         "not json at all",
@@ -518,15 +501,15 @@ def test_redact_dsn_hides_the_password_in_both_forms(dsn, password, redacted):
 
 
 def test_a_secret_stays_masked_until_each_registration_of_it_is_undone():
-    value = "Held Secret/" + secrets.token_hex(8)  # its URL-encoded form is masked with it
+    value = "Held Secret/" + secrets.token_hex(8)
     encoded = quote(value, safe="")
     register_secret(value)
-    register_secret(value)  # two runs of a worker hold the same lease
+    register_secret(value)
     unregister_secret(value)
     assert scrub(f"a {value} b {encoded}") == "a *** b ***", "the other registration still masks it"
     unregister_secret(value)
     assert scrub(f"a {value} b {encoded}") == f"a {value} b {encoded}"
-    unregister_secret(value)  # once more than registered: nothing to undo, nothing breaks
+    unregister_secret(value)
     register_secret(value)
     assert scrub(value) == "***"
     unregister_secret(value)
@@ -573,7 +556,7 @@ def test_query_secrets_are_masked_whichever_logger_writes_the_url():
     handler.setFormatter(JsonFormatter())
     logger = logging.getLogger("tests.hub.some_http_client")
     logger.addHandler(handler)
-    try:  # the line httpx and httpx2 write for every request
+    try:
         logger.warning('HTTP Request: %s %s "%s %d %s"', "GET", CALLBACK_URL, "HTTP/1.1", 303, "See Other")
     finally:
         logger.removeHandler(handler)
@@ -624,7 +607,6 @@ def test_url_logging_clients_stay_quiet():
 
 
 def test_a_missing_extra_names_the_pip_command(tmp_path):
-    # A package that fails to import stands in for an install without the hub-server extra.
     for name in ("fastapi", "alembic"):
         (tmp_path / name).mkdir()
         (tmp_path / name / "__init__.py").write_text(f"raise ModuleNotFoundError('not installed', name={name!r})\n")
@@ -715,7 +697,7 @@ def test_protection_the_curators_app_needs_both_its_variables_apart_from_the_wor
     ]
     line = scrubbed(f"loaded {pem.splitlines()[1]} at start")
     assert pem.splitlines()[1] not in line and "***" in line
-    assert GitHubApp.from_config(config) is None  # the workers' App is not the Curator's
+    assert GitHubApp.from_config(config) is None
     app = GitHubApp(config, curator=True)
     assert repr(app) == "GitHubApp(issuer=434343, curator)" and app.app_id == 434343
     for present, missing in (

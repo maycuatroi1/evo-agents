@@ -1,7 +1,3 @@
-"""The parts a browser sends through the hub (plan kg-upload-archive, step 5): PUT
-/v1/kg/{project}/uploads/{id}/parts/{n} relays the body to the store as that part of the multipart upload, for the
-sender of an upload in flight only, at exactly the part's size; complete then joins them as for the CLI."""
-
 import hashlib
 
 import pytest

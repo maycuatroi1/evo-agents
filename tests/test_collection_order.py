@@ -1,12 +1,3 @@
-"""A test under tests/hub keeps the fixtures of tests/hub/conftest.py whatever the order of the paths on pytest's
-command line.
-
-``python -m pytest tests/hub/test_a.py tests/test_b.py tests/hub/test_c.py`` collects the package ``tests`` a second
-time for the file right under it. pytest 9.1 then made a second ``tests/hub`` node, which the conftest of tests/hub was
-not bound to: every test of tests/hub/test_c.py failed with "fixture 'hub_db' not found" and ran without the autouse
-fixtures of that conftest (pytest #14635, fixed in 9.2, the floor of the test extra). Plan verify commands mix such
-paths, and the worker's batches of at most 10 files (``evo_agents.worker.guards.test_runs``) mix them in any order."""
-
 import os
 import subprocess
 import sys

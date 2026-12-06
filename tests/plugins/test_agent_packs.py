@@ -1,7 +1,3 @@
-"""Agent packs of plugins: a directory laid out as a Claude Code plugin, read into its components, and refused when
-it holds what no runtime of the worker loads or what does not read; a bundle refuses a pack its manifest declares and
-that does not read, so the hub refuses it when it is published."""
-
 from __future__ import annotations
 
 import json
@@ -16,7 +12,6 @@ from tests.plugins.samples import manifest, pack_files, write_plugin
 
 
 def files(changes: dict[str, str] | None = None) -> dict[str, bytes]:
-    """The files of the sample pack, by their paths inside it, with ``changes``."""
     return {path: text.encode() for path, text in {**pack_files(top=""), **(changes or {})}.items()}
 
 

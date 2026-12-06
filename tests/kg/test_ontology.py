@@ -1,5 +1,3 @@
-"""The ontology knowledge.yaml points at decides which node kinds a build accepts."""
-
 import pytest
 
 from evo_agents.kg.project import ProjectError, load_project_at
@@ -12,7 +10,6 @@ NOTES = "harness:file:notes.md"
 
 
 def with_screens(project, ontology: str | None):
-    """Add a Screen identifier, a note that mentions one, and optionally an ontology; reload."""
     root = project.harness.root
     text = (root / "knowledge.yaml").read_text() + SCREEN
     if ontology is not None:
@@ -84,7 +81,7 @@ def test_commits_and_pull_requests_are_hub_kinds_an_ontology_may_not_redefine(tm
     ]
     project = with_screens(make_project(tmp_path, kg_env), "node_kinds: [Screen]\n")
     report = built.build(project)
-    assert report.ok, report.errors  # the commit items of the app's history build under an ontology
+    assert report.ok, report.errors
     commits = [n for n in built.nodes_of(project) if n["kind"] == "Commit" and n["id"].startswith("app:commit:")]
     assert len(commits) == 1
 

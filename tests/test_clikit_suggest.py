@@ -1,6 +1,3 @@
-"""What the parser says about a wrong command line: the deepest usage, close options and commands, and no
-destructive command for a word that is not one character from it."""
-
 import json
 
 import pytest

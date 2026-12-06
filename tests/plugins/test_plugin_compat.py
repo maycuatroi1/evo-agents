@@ -1,7 +1,3 @@
-"""Whether a plugin runs on a release: the clauses of an ``engines`` range, pre-releases before their release as PEP
-440 orders them, the plugin API, and plugin versions ordered as semantic versions. Where packaging is installed, the
-ranges agree with its specifiers."""
-
 from __future__ import annotations
 
 import pytest
@@ -85,7 +81,7 @@ def test_plugin_compat_orders_releases_after_their_pre_releases():
 def test_plugin_compat_names_the_plugin_api_and_the_range_a_plugin_misses():
     assert PLUGIN_API_VERSIONS == (1,)
     assert problem({"evo-agents": ">=0.16"}, 1, "0.16.1") is None
-    assert problem({"evo-agents": f"=={__version__}"}, 1) is None  # this release by default
+    assert problem({"evo-agents": f"=={__version__}"}, 1) is None
     assert problem({"evo-agents": ">=0.16"}, 2, "0.16.1") == (
         "it is written for plugin API 2; evo-agents 0.16.1 runs plugin API 1"
     )

@@ -1,11 +1,3 @@
-"""The principal and the autonomy snapshot of a run (``evo_agents.hub.server.autonomy.service.runs``), as criteria a4, a5 and a7
-of plan autonomy-levels name them: schema 0113 gives runs principal_id and autonomy; a dispatched run acts for its
-dispatcher, a run the hub makes on its own for its agent's sponsor, and its snapshot is the effective autonomy when it was
-queued, over its repos; each gate takes the stricter of the snapshot and the value now, so a lower level reaches the run
-at its next gate and a higher one only later runs; a claim gives a run only to a worker its snapshot allows, and a run
-with a class below auto only to a daemon that says ``autonomy``, on claude-code. Chat runs: test_autonomy_level_chat.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -44,7 +36,6 @@ FEATURES = [runs.AUTONOMY, runs.AGENT_PROFILES]
 
 
 def on_db(db, work):
-    """``work(conn)`` on an async connection of ``db``, in one transaction that commits."""
 
     async def go():
         engine = create_async_engine(db.dsn.replace("postgresql://", "postgresql+psycopg://", 1))
@@ -72,7 +63,6 @@ def root_ceiling(client, hub, **limits) -> dict:
 
 
 def daemon(client, worker: dict, features=FEATURES) -> dict:
-    """The heartbeat of ``worker`` from a daemon that says ``features``."""
     body = {"runtimes": worker["runtimes"], "checkouts": worker["checkouts"], "free_slots": 1, "features": features}
     response = client.post("/v1/worker/heartbeat", json=body, headers=worker["headers"])
     assert response.status_code == 200, response.text
@@ -88,9 +78,6 @@ def user_id(db, login: str) -> int:
     return sql(db, select(u.c.id).where(u.c.login == login))[0][0]
 
 
-# Schema 0113
-
-
 def test_autonomy_level_snapshot_migration_0113_adds_principal_and_autonomy_to_runs_and_going_back_drops_them(hub_db):
     move_to(hub_db, "0112", down=True)
     assert not {"principal_id", "autonomy"} & columns(hub_db, "runs")
@@ -99,9 +86,6 @@ def test_autonomy_level_snapshot_migration_0113_adds_principal_and_autonomy_to_r
     move_to(hub_db, "0112", down=True)
     assert not {"principal_id", "autonomy"} & columns(hub_db, "runs")
     move_to(hub_db, "0113")
-
-
-# The principal and the snapshot (criterion a4)
 
 
 def test_autonomy_level_principal_and_snapshot_of_a_dispatched_run_are_its_dispatcher_and_their_autonomy_then(
@@ -118,7 +102,6 @@ def test_autonomy_level_principal_and_snapshot_of_a_dispatched_run_are_its_dispa
     assert held["classes"]["K5"]["source"] == f"policy:{PROJECT}/evo-agents", "the run's repo, under its policy off"
     assert (held["environments"], held["workers"], held["tightened_at"]) == (None, None, None)
     assert held["taken_at"]
-    # a run of a person without a preference or a ceiling is A5 but for its repo's policy, and claims as today
     other = dispatched(client, hub["other"], [4])[0]
     theirs = run_of(client, hub["other"], other["id"])
     assert (theirs["principal"], theirs["autonomy"]["level"], theirs["autonomy"]["restricted"]) == (OTHER, "A5", False)
@@ -139,10 +122,8 @@ def test_autonomy_level_principal_of_a_run_the_hub_makes_is_the_sponsor_of_its_a
     pref(client, hub["other"], "A2")
     sponsored = on_db(hub_db, lambda conn: run_autonomy.stamp(conn, values))
     assert (sponsored["principal_id"], sponsored["autonomy"]["level"]) == (other, "A2")
-    # a run the hub makes for a person (the Loop, for the owner of the work item's goal) acts for them
     loop = on_db(hub_db, lambda conn: run_autonomy.stamp(conn, values, run_autonomy.For(user_id=owner, hub=True)))
     assert (loop["principal_id"], loop["autonomy"]["level"]) == (owner, "A5")
-    # a step run acts for its dispatcher, the seat notwithstanding
     step = on_db(hub_db, lambda conn: run_autonomy.stamp(conn, {**values, "kind": "step"}))
     assert step["principal_id"] == owner
 
@@ -168,9 +149,6 @@ def test_autonomy_level_snapshot_of_run_as_is_the_strictest_of_both_and_of_an_ag
     assert within["autonomy"]["level"] == "A4"
 
 
-# Each gate takes the stricter (criterion a5)
-
-
 def test_autonomy_level_recheck_lowers_a_queued_run_at_its_next_gate_and_a_raise_reaches_only_later_runs(
     client, hub, hub_db
 ):
@@ -181,13 +159,11 @@ def test_autonomy_level_recheck_lowers_a_queued_run_at_its_next_gate_and_a_raise
     assert now.level == "A3"
     held = snapshot_of(hub_db, first["id"])
     assert (held["level"], held["restricted"]) == ("A3", True) and held["tightened_at"], "written back"
-    # a raise reaches no run queued before it: the snapshot stays the stricter
     pref(client, hub["owner"], reset=True)
     again = on_db(hub_db, lambda conn: run_autonomy.recheck(conn, first["id"]))
     assert again.level == "A3" and snapshot_of(hub_db, first["id"])["level"] == "A3"
     later = dispatched(client, hub["owner"], [4])[0]
     assert snapshot_of(hub_db, later["id"])["level"] == "A5"
-    # a gate on one repo takes its policy; a run without a snapshot (local, or older) has none to take
     on_repo = on_db(hub_db, lambda conn: run_autonomy.recheck(conn, later["id"], repo="evo-agents"))
     assert on_repo.classes["K5"].source == f"policy:{PROJECT}/evo-agents"
     set_run(hub_db, later["id"], autonomy=None)
@@ -204,9 +180,6 @@ def test_autonomy_level_stricter_takes_the_lower_level_each_stricter_class_and_t
     assert both.classes["K6"].source == "pref:b" and both.classes["K1"].source == "pref:a", "the first on a tie"
     assert autonomy_levels.from_snapshot(autonomy_levels.snapshot(both, "t")) == both
     assert autonomy_levels.restricted(tight) and not autonomy_levels.restricted(loose)
-
-
-# The claim (criterion a7)
 
 
 def test_autonomy_level_claim_of_a_run_below_auto_needs_a_daemon_of_autonomy_on_claude_code(client, hub, hub_db):

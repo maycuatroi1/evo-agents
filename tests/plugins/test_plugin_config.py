@@ -1,8 +1,3 @@
-"""A plugin's config as layers (``evo_agents.plugins.config``): what one layer may set, checked against the plugin's
-config schema without ever repeating a secret; the effective config of a stack of layers, each field from the highest
-layer that sets it, with what is wrong with it; and a digest that follows the values and the sealed secrets, never a
-secret's value."""
-
 from __future__ import annotations
 
 from evo_agents.plugins import config
@@ -86,7 +81,7 @@ def test_plugin_config_merge_takes_each_field_from_the_highest_layer_that_sets_i
 def test_plugin_config_digest_follows_values_and_sealed_secrets_and_the_problems_after_a_schema_change():
     base = [Layer("project", {"greeting": "hi"}, {"token": "fp-1"}, 1)]
     same = merge(SCHEMA, [Layer("project", {"greeting": "hi"}, {"token": "fp-1"}, 7)])
-    assert merge(SCHEMA, base).digest == same.digest  # the version that set a value is no part of it
+    assert merge(SCHEMA, base).digest == same.digest
     assert merge(SCHEMA, [Layer("project", {"greeting": "hi"}, {"token": "fp-2"}, 1)]).digest != same.digest
     assert merge(SCHEMA, [Layer("project", {"greeting": "ho"}, {"token": "fp-1"}, 1)]).digest != same.digest
 

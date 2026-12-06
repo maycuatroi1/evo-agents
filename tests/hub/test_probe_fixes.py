@@ -1,10 +1,3 @@
-"""What the weekly probe report asks of the next review run (plan correction-recurrence, step 4, criterion a5): a probe
-recurring on one model two weeks in a row asks for a fix proposal of its change's rule (at least tier 1 by the hub's
-code, the two weeks' probe results as its evidence, one open per change) or a finding saying why not; a probe not
-reproduced two weeks in a row asks for a probe in its place, and so does one stale two weeks in a row (plan
-probes-measure-both-arms, a3), naming why. The report names both. Every name here is made up.
-"""
-
 from __future__ import annotations
 
 from datetime import date, timedelta
@@ -31,9 +24,9 @@ from tests.hub.test_probes import PROBE
 from tests.hub.test_review_runs import REVIEW_COPY, finding, proposal
 from tests.hub.test_runs import claim, moved
 
-NEXT = WEEK + timedelta(days=14)  # the week of the review run that reads the reports of WEEK and the week after
-NIGHT = NEXT + timedelta(days=3)  # a Thursday
-SESSIONS = {  # (arm, index, passed) of each session of a done probe run of k=2
+NEXT = WEEK + timedelta(days=14)
+NIGHT = NEXT + timedelta(days=3)
+SESSIONS = {
     "recurring": [("on", 1, False), ("on", 2, True), ("off", 1, False), ("off", 2, False)],
     "not_reproduced": [("on", 1, True), ("on", 2, True), ("off", 1, True), ("off", 2, True)],
     "holds": [("on", 1, True), ("on", 2, True), ("off", 1, False), ("off", 2, True)],
@@ -43,7 +36,6 @@ STALE_WHY = "origin of evo-agents has no merge commit 333333333333 of the change
 
 
 def weekly(world, probe: dict, statuses: tuple[str, str], *, model: str = "opus") -> None:
-    """Rows of the probe runs of WEEK and the week after on ``model``, done, with the two ``statuses``."""
     pw = tables.curator_probe_runs
     (project_id,) = sql(
         world.db, select(tables.curator_probes.c.project_id).where(tables.curator_probes.c.id == probe["id"])
@@ -58,7 +50,6 @@ def weekly(world, probe: dict, statuses: tuple[str, str], *, model: str = "opus"
 
 
 def next_review(world, night: date = NIGHT) -> dict:
-    """A review run of ``night`` like the ended one, queued directly and claimed: its spec, running."""
     r = tables.runs
     (ended,) = sql(world.db, select(r.c.id).where(r.c.kind == "review").order_by(r.c.id.desc()).limit(1))[0]
     (row,) = sql(world.db, select(*(r.c[name] for name in (*REVIEW_COPY, "pinned_worker_id"))).where(r.c.id == ended))
@@ -109,7 +100,7 @@ def test_a_probe_recurring_two_weeks_on_one_model_asks_the_next_review_run_for_a
     probe = probing(world, models=(OPUS, SONNET), k=2)
     change_id = probe["change_id"]
     weekly(world, probe, ("recurring", "recurring"))
-    weekly(world, probe, ("recurring", "holds"), model="sonnet")  # once on sonnet is not twice
+    weekly(world, probe, ("recurring", "holds"), model="sonnet")
     spec = next_review(world)
     prompt = spec["prompt"]
     assert "# Probe assignments of the weekly report" in prompt
@@ -117,7 +108,6 @@ def test_a_probe_recurring_two_weeks_on_one_model_asks_the_next_review_run_for_a
     assert f"probe #{probe['id']} on claude-code opus recurred" in prompt and "sonnet recurred" not in prompt
     assert "hook" in prompt and f"evo-agents worker finding --fix-of {change_id}" in prompt
     assert PROBE["verify"] not in prompt
-    # The hub refuses a fix of a change it did not ask to fix.
     refused = fix(world, spec["id"], change_id + 100)
     assert refused.status_code == 422 and "fix_of" in refused.text
     made = fix(world, spec["id"], change_id)
@@ -131,10 +121,8 @@ def test_a_probe_recurring_two_weeks_on_one_model_asks_the_next_review_run_for_a
         ("probe", (WEEK + timedelta(days=7)).isoformat(), "opus", "recurring"),
     ]
     assert found["evidence"][0]["on"] == {"runs": 2, "failed": 1} and found["evidence_count"] == 2
-    # One open fix proposal per change.
     again = fix(world, spec["id"], change_id, title="Add a check of the waiting rule")
     assert again.status_code == 409 and f"#{found['id']}" in again.text
-    # A finding may still say why some other route is no fix; the hub adds the probe results to it.
     why = finding(
         world.client,
         world.worker,
@@ -151,14 +139,12 @@ def test_a_probe_recurring_two_weeks_on_one_model_asks_the_next_review_run_for_a
         "probe",
     ]
     moved(world.client, world.worker, spec["id"], "verifying", "done")
-    # The next review run of the week is not asked again; the report names the fix proposal.
     later = next_review(world, NIGHT + timedelta(days=1))
     assert f"Fix change #{change_id}" not in later["prompt"]
     report = asked(world, weeks=1, week=NEXT.isoformat())
     assert report["fixes"] == [
         {"proposal_id": found["id"], "change_id": change_id, "title": found["title"], "state": "open"}
     ]
-    # The hub reverts nothing on what the probe found, and never merges the fix alone.
     p = tables.proposals
     assert sql(world.db, select(func.count()).where(p.c.kind == "revert")) == [(0,)]
     assert sql(world.db, select(p.c.tier).where(p.c.id == found["id"])) == [(1,)]
@@ -170,7 +156,7 @@ def test_a_fix_proposal_without_evidence_of_its_own_needs_fix_of(world):
     plain = fix(world, spec["id"], probe["change_id"], fix_of=None)
     assert plain.status_code == 422
     asked_none = fix(world, spec["id"], probe["change_id"])
-    assert asked_none.status_code == 422  # no probe recurred: nothing was asked
+    assert asked_none.status_code == 422
 
 
 def test_a_tier_2_fix_proposal_waits_for_room_in_max_decisions_per_day(world):
@@ -181,7 +167,7 @@ def test_a_tier_2_fix_proposal_waits_for_room_in_max_decisions_per_day(world):
         curator_charter(probes={"k": 2, "budget_usd": 3.0, "models": [OPUS]}, max_decisions_per_day=1),
     )
     p = tables.proposals
-    sql(world.db, update(p).values(inbox_at=func.now()))  # today's one decision is used
+    sql(world.db, update(p).values(inbox_at=func.now()))
     weekly(world, probe, ("recurring", "recurring"))
     spec = next_review(world)
     made = fix(world, spec["id"], probe["change_id"], paths=[{"repo": "evo-agents", "path": "app/migrations/x.py"}])
@@ -202,7 +188,7 @@ def test_a_probe_not_reproduced_two_weeks_asks_for_a_probe_in_its_place(world):
     url = f"/v1/worker/runs/{spec['id']}/probes"
     sent = {**PROBE, "task": "Wait for the fake build without a helper, then read its log.", "change_id": change_id}
     plain = world.client.post(url, json=sent, headers=world.worker["headers"])
-    assert plain.status_code == 409  # the change has its probe: only a replacement takes its place
+    assert plain.status_code == 409
     wrong = world.client.post(url, json={**sent, "replaces": probe["id"] + 100}, headers=world.worker["headers"])
     assert wrong.status_code == 422
     made = world.client.post(url, json={**sent, "replaces": probe["id"]}, headers=world.worker["headers"])
@@ -215,7 +201,6 @@ def test_a_probe_not_reproduced_two_weeks_asks_for_a_probe_in_its_place(world):
     assert [(item["probe_id"], item["replaces"]) for item in report["replacements"]] == [
         (made.json()["id"], probe["id"])
     ]
-    # Asked once: the old probe is retired, so the next review run is not asked again.
     moved(world.client, world.worker, spec["id"], "verifying", "done")
     assert "Replace probe" not in next_review(world, NIGHT + timedelta(days=1))["prompt"]
 

@@ -1,9 +1,3 @@
-"""The run that writes a project's starter questions when its data has no commit history to ask from (plan
-kg-upload-archive, criteria a6 and a12): which projects need one, what the agents' sink reads of a graph and how the
-hub checks the answers against it, without the database; on Postgres, the phase of the kg_init run that queues it and
-waits for it, the route its questions come back through, and what the prompt and the logs hold (counts, never an
-item)."""
-
 import logging
 
 import pytest
@@ -16,18 +10,15 @@ from tests.hub import pg
 from tests.hub.test_kg_eval_bootstrap import kg_env, project_of  # noqa: F401 (kg_env is a fixture)
 from tests.kg import built
 
-EVERYTHING = (100, 100)  # a ceiling above every label of the test graph
-NOTHING = (-1, -1)  # one below every label
-
-
-# Without the database
+EVERYTHING = (100, 100)
+NOTHING = (-1, -1)
 
 
 def test_a_project_needs_questions_without_a_set_or_with_few_commit_questions_only():
     assert model.needs_questions(None, 0, False) == "the project has no eval set"
     assert "under 30" in model.needs_questions("commits", 12, True)
     assert model.needs_questions("commits", 30, True) is None
-    assert model.needs_questions("commits", 5, False) is None  # a person put it: theirs to keep
+    assert model.needs_questions("commits", 5, False) is None
     assert model.needs_questions("evo-agents", 3, False) is None
     assert model.needs_questions("written", 3, True) is None
     assert (model.target(4), model.target(100), model.target(5000)) == (4, 100, 100)
@@ -35,7 +26,6 @@ def test_a_project_needs_questions_without_a_set_or_with_few_commit_questions_on
 
 @pytest.fixture
 def graph(tmp_path, kg_env):  # noqa: F811
-    """The view of the test graph the agents' sink reads, as the hub gives it (``kg_graph.reading``)."""
     return built.view_of(project_of(tmp_path, kg_env))
 
 
@@ -44,7 +34,6 @@ def documents(graph) -> list:
 
 
 def written(graph) -> list[dict]:
-    """One question a document of the graph, answered by its file."""
     return [{"question": f"Where is {n.node_id} explained?", "files": [f"{n.repo}:{n.path}"]} for n in documents(graph)]
 
 
@@ -56,7 +45,7 @@ def test_the_sink_reads_the_documents_its_label_clears_by_class(graph):
 
 
 def test_a_label_above_the_sink_reads_nothing_and_no_ceiling_reads_nothing(graph):
-    for ceiling in (NOTHING, None):  # None: the sink's grant clears no label
+    for ceiling in (NOTHING, None):
         found = model.readable(graph, ceiling)
         assert (found.documents, found.classes) == (0, {}) and found.above == len(documents(graph))
 
@@ -121,8 +110,6 @@ def test_the_lens_is_on_demand_and_migration_0201_holds_the_lenses_of_its_day():
     migration = import_module("evo_agents.hub.migrations.versions.0201_kg_questions")
     assert model.LENS in migration.LENSES and set(migration.LENSES) <= set(review_model.LENSES)
 
-
-# On Postgres
 
 if pg.DSN:
     from datetime import UTC, datetime, timedelta
@@ -208,7 +195,7 @@ def test_a_project_with_no_eval_set_gets_a_questions_run_and_its_privacy_holds_i
     text = prompt_of(review, asked["agent_run_id"])
     assert "kg_questions" in text and "3 documents" in text and f"--run {run_id} --questions FILE" in text
     assert SECRET not in text and "## Your decision" not in text
-    assert advanced(review) == {"questions": 1}  # the questions run is still queued: the kg_init run waits
+    assert advanced(review) == {"questions": 1}
     status = review.client.get(INIT, headers=review.headers["owner"]).json()["runs"][0]["questions"]
     assert status["state"] == model.RUNNING and "prompt" not in status
 
@@ -230,10 +217,10 @@ def test_the_questions_sent_are_a_new_set_version_and_the_kg_init_run_measures_a
     assert (out["run"], out["set"], out["version"], out["questions"]) == (run_id, model.SET_NAME, 1, 3)
     s = tables.kg_eval_sets
     assert sql(db, select(s.c.name, s.c.version)) == [(model.SET_NAME, 1)]
-    assert client.post(url, headers=owner, json={"questions": QUESTIONS}).status_code == 409  # kept once
+    assert client.post(url, headers=owner, json={"questions": QUESTIONS}).status_code == 409
     questions_run = init_row(db, run_id)["questions_run_id"]
     set_run(db, questions_run, state="cancelled", finished_at=func.now())
-    assert advanced(review) == {"queued": 1}  # measured, then the kg_init review run
+    assert advanced(review) == {"queued": 1}
     row = init_row(db, run_id)
     assert row["state"] == "running" and row["agent_run_id"] != questions_run
     assert row["body"]["questions"]["state"] == model.DONE and row["body"]["measures"]["words"]["hit@5"] == 55.0
@@ -271,7 +258,7 @@ def test_after_two_hours_the_kg_init_run_measures_without_its_questions_run(revi
     run_id = started(review)
     advanced(review)
     later = datetime.now(UTC) + model.WAIT + timedelta(minutes=5)
-    assert advanced(review, now=later) == {"waiting": 1}  # the questions run holds the project's one review run
+    assert advanced(review, now=later) == {"waiting": 1}
     asked = init_row(db, run_id)["body"]["questions"]
     assert asked["state"] == model.TIMED_OUT and "measured without it" in asked["ended"]
     assert init_row(db, run_id)["body"]["measures"]["words"]["hit@5"] == 55.0

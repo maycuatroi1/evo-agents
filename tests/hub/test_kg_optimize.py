@@ -1,9 +1,3 @@
-"""The KG optimize loop (plan kg-retrieval-quality, criterion a7): the gates and the noise of
-``evo_agents.hub.kg.runs.optimize`` without the database, and on Postgres the run a writer asks for (one in flight a
-project, a second call answering with it), the night's run that holds the night's review and adds the kg_health lens,
-each phase ``kg_passes.advance_optimize`` moves a run through with a measure the test gives, the numbers a run that made the
-holdout worse hands to the next kg_init run (it undoes nothing, changes no mode), the report the owner gets and the morning brief's line, and the asked weight the next build reads."""
-
 from datetime import timedelta
 from functools import partial
 from types import SimpleNamespace
@@ -12,8 +6,6 @@ import pytest
 
 from evo_agents.hub.kg.runs import optimize as model
 from tests.hub import pg
-
-# Without the database
 
 
 def found(hit: float, n: int = 400, tph: float = 100.0, tpf: float = 50.0, p95: float = 200.0) -> dict:
@@ -28,14 +20,14 @@ def test_figures_take_hit_at_five_in_percent_and_leave_out_an_empty_row():
 
 
 def test_the_noise_comes_from_the_questions_asked_with_a_floor():
-    assert model.hit_noise(found(50.0, n=100)) == 10.0  # two standard errors of a proportion
+    assert model.hit_noise(found(50.0, n=100)) == 10.0
     assert model.hit_noise(found(99.9, n=100000)) == model.NOISE_FLOOR_POINTS
     assert model.token_noise(found(60.0, n=400)) == pytest.approx(0.0816, abs=1e-4)
     assert model.token_noise(found(99.0, n=100000)) == model.TOKEN_NOISE_FLOOR
 
 
 def test_a_regression_is_a_move_beyond_the_noise_of_before():
-    before = found(60.0)  # noise 4.9 points, tokens 8.2%
+    before = found(60.0)
     assert model.regressions(before, found(57.0)) == []
     assert model.regressions(before, found(60.0, tph=105.0)) == []
     worse = model.regressions(before, found(54.0, tph=109.0))
@@ -65,9 +57,9 @@ def test_the_weight_moves_only_beyond_the_noise_with_enough_questions_and_labels
     moved = model.best_weight(tuned, 1.0, 25)
     assert (moved["weight"], moved["changed"]) == (2.0, True)
     assert moved["tried"] == {"0": 40.0, "0.5": 48.0, "1": 50.0, "2": 60.0}
-    assert model.best_weight(tuned, 1.0, 5)["changed"] is False  # too few new labels
+    assert model.best_weight(tuned, 1.0, 5)["changed"] is False
     few = {key: {**value, "n": 10} for key, value in tuned.items()}
-    assert model.best_weight(few, 1.0, 25)["changed"] is False  # too few tune questions
+    assert model.best_weight(few, 1.0, 25)["changed"] is False
     close = {"1": found(50.0), "2": found(53.0)}
     assert model.best_weight(close, 1.0, 25) == {**model.best_weight(close, 1.0, 25), "weight": 1.0, "changed": False}
 
@@ -96,8 +88,6 @@ def test_the_report_holds_the_figures_the_decisions_and_the_handover():
     assert lines[1] == "# KG optimize run #4" and any("kg_health" in line for line in lines)
 
 
-# On Postgres
-
 if pg.DSN:
     from sqlalchemy import func, insert, select, update
 
@@ -124,7 +114,6 @@ def project_id(db) -> int:
 
 
 def configured(world) -> int:
-    """A knowledge config and one succeeded build of ``world``'s project; the build's id."""
     db, pid = world.db, project_id(world.db)
     values = {"project_id": pid, "digest": "sha256:" + "0" * 64, "knowledge": KNOWLEDGE}
     sql(db, insert(tables.kg_configs).values(**values, updated_by=user_id(db, OWNER)))
@@ -151,8 +140,6 @@ def optimize_row(db, run_id: int) -> dict:
 
 
 class Measures:
-    """A measure of the graph for ``advance``: the holdout's figures ``hits`` gives, one a call, by words alone."""
-
     def __init__(self, db, *hits: float):
         self.db, self.hits, self.calls = db, list(hits), []
 
@@ -176,7 +163,6 @@ def advanced(world, measure, now=None) -> dict:
 
 
 def applying(monkeypatch, numbers: list[int]) -> list:
-    """kg_review.apply, which reads the graph, as a fake that decides ``numbers``; the calls it got."""
     calls = []
 
     async def apply_review(engine, read, decide, user, project, body):
@@ -232,22 +218,22 @@ def test_an_asked_for_run_measures_reviews_applies_measures_again_and_reports(re
     agent = row["agent_run_id"]
     ((kind, title, state, budget),) = sql(db, select(r.c.kind, r.c.title, r.c.state, r.c.budget).where(r.c.id == agent))
     assert (kind, title, state) == ("review", f"KG optimize of {PROJECT}", "queued")
-    assert budget["max_usd"] <= 0.5  # the charter's cap
+    assert budget["max_usd"] <= 0.5
     view = SimpleNamespace(id=agent, project=PROJECT, repos=[])
     prompt = client.portal.call(partial(_prompt, client.app.state.engine, view))
     assert "# KG optimize run #" in prompt and "- kg_health:" in prompt and "- environment:" not in prompt
 
-    outside = NIGHT + timedelta(hours=10)  # 09:30 local: the night's queued runs are cancelled, not this one
+    outside = NIGHT + timedelta(hours=10)
     collected(client, outside)
     assert sql(db, select(r.c.state).where(r.c.id == agent))[0][0] == "queued"
 
     assert advanced(review, measure) == {"running": 1}
-    set_run(db, agent, state="cancelled", finished_at=func.now())  # as an ended run
+    set_run(db, agent, state="cancelled", finished_at=func.now())
     calls = applying(monkeypatch, [])
     assert advanced(review, measure) == {"applied": 1}
     assert calls == [(PROJECT, "kg-optimize", agent, OWNER)]
     assert optimize_row(db, run_id)["state"] == "after"
-    assert advanced(review, measure) == {"waiting": 1}  # the build queued after the review run has not run
+    assert advanced(review, measure) == {"waiting": 1}
     later = sql(db, select(func.now() + timedelta(hours=7)))[0][0]
     assert advanced(review, measure, now=later) == {"done": 1}
     row = optimize_row(db, run_id)
@@ -270,7 +256,7 @@ def test_an_asked_for_run_measures_reviews_applies_measures_again_and_reports(re
     assert (shown["id"], shown["state"]) == (run_id, "done")
     line = brief.compose(PROJECT, {**_brief_facts(), "kg_optimize": shown}, "UTC")[1]
     assert f"KG optimize run #{run_id} (done): KG optimize of {PROJECT} measured" in line
-    assert client.post(OPTIMIZE, headers=owner).status_code == 201  # none in flight: a new one
+    assert client.post(OPTIMIZE, headers=owner).status_code == 201
 
 
 async def _prompt(engine, view) -> str:
@@ -279,7 +265,6 @@ async def _prompt(engine, view) -> str:
 
 
 def _brief_facts() -> dict:
-    """The facts of an empty night, as ``brief._facts`` gives them."""
     return {
         "night": "2026-10-08",
         "in_window": False,
@@ -315,7 +300,7 @@ def test_a_worse_holdout_is_handed_over_and_nothing_is_undone(review, monkeypatc
     applying(monkeypatch, [1, 2])
     assert advanced(review, measure) == {"applied": 1}
     o = tables.kg_optimize_runs
-    sql(db, update(o).where(o.c.id == run_id).values(asked_weight=0.5))  # as a measure that moved the weight
+    sql(db, update(o).where(o.c.id == run_id).values(asked_weight=0.5))
     later = sql(db, select(func.now() + timedelta(hours=7)))[0][0]
     assert advanced(review, measure, now=later) == {"done": 1}
     row = optimize_row(db, run_id)
@@ -331,7 +316,7 @@ def test_a_worse_holdout_is_handed_over_and_nothing_is_undone(review, monkeypatc
         async with engine.begin() as conn:
             return await kg_asked.asked_weight(conn, pid)
 
-    assert client.portal.call(partial(weight, client.app.state.engine)) == 0.5  # the Curator decides to keep or revert
+    assert client.portal.call(partial(weight, client.app.state.engine)) == 0.5
 
 
 @needs_pg
@@ -339,23 +324,23 @@ def test_the_night_run_holds_the_review_until_measured_then_adds_the_kg_health_l
     client, db = review.client, review.db
     configured(review)
 
-    async def unmeasured(engine, **options):  # the graphs' measure and the runs' advance, which read the graph
+    async def unmeasured(engine, **options):
         return None
 
     monkeypatch.setattr(kg_health, "measure", unmeasured)
     monkeypatch.setattr(kg_passes, "advance_optimize", unmeasured)
     measuring = client.portal.call(partial(collect, client.app.state.engine, now=NIGHT, data_dir=tmp_path))
-    assert measuring == {"collected": 1, "reopened": 0}  # the job's pass, which measures: the review waits
+    assert measuring == {"collected": 1, "reopened": 0}
     o = tables.kg_optimize_runs
     ((run_id, via, night_of, state),) = sql(db, select(o.c.id, o.c.via, o.c.night, o.c.state))
     assert (via, state, night_of.isoformat()) == ("night", "measuring", "2026-10-08")
-    sql(db, update(o).where(o.c.id == run_id).values(state="running"))  # as advance leaves it
+    sql(db, update(o).where(o.c.id == run_id).values(state="running"))
     assert collected(client, NIGHT + timedelta(minutes=1)) == {"review": 1, "reopened": 0}
     cf = tables.curator_figures
     ((figures, review_run),) = sql(db, select(cf.c.figures, cf.c.run_id))
     assert "kg_health" in figures["lenses"] and len(figures["lenses"]) in (3, 4)
     assert optimize_row(db, run_id)["agent_run_id"] == review_run
-    assert count(db, o) == 1  # one run a night
+    assert count(db, o) == 1
 
 
 @needs_pg
@@ -375,8 +360,6 @@ def test_a_failing_measure_ends_the_run_failed_with_a_report(review):
 
 @needs_pg
 def test_the_job_applies_the_review_through_the_route_that_reads_the_query(review, tmp_path):
-    """The run applies the review queue's fixes through the route's code (``kg_review.apply`` with ``read_queue``), which reads the
-    request's ``branch`` query: the job's request has an empty query (KG optimize run #44 failed on its missing one)."""
     db = review.db
     configured(review)
     ctx = SimpleNamespace(owner_id=user_id(db, OWNER), owner=OWNER, project=PROJECT, agent_run_id=None)

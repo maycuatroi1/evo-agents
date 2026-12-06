@@ -1,14 +1,3 @@
-"""The Curator's morning brief (``evo_agents.hub.server.brief``) and schemas 0015 and 0016.
-
-The checks step 5 of the curator-agent plan names for a6: at the charter's brief_at, in the charter's time zone, the
-owner of the night shift's schedule gets a notice curator_brief, once a day, on the web and on a channel of theirs (the
-sample core plugin northwind-chat, ``tests.hub.northwind_channel``); it holds the night's runs, the merges into a
-default branch and the runs waiting for approval, the cost against the budget, the decisions and proposals waiting, and
-the nodes of the pool on duty (the default agent's), so a node that stopped shows; and `evo-agents hub curator status
---json` names the last brief under ``last_brief``, which steps 13 and 15 and a16 read.
-Then the constraints of schema 0015, and its way down to 0014 and up again; and schema 0016, by which a brief
-outlives its notification, and its way down to 0015 and up again."""
-
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
 
@@ -63,17 +52,15 @@ from tests.hub.test_review_runs import (
 from tests.hub.test_run_cli import as_json, cli, ok
 from tests.hub.test_runs import SHA, claim, moved, report
 
-# Asia/Ho_Chi_Minh is UTC+7: the charter's brief_at 06:30 there is 23:30 UTC the evening before.
-BRIEF = datetime(2026, 10, 8, 23, 30, tzinfo=UTC)  # 06:30 local on 2026-10-09, after the night of 2026-10-08
+BRIEF = datetime(2026, 10, 8, 23, 30, tzinfo=UTC)
 THE_DAY = date(2026, 10, 9)
 MINUTE = timedelta(minutes=1)
 BRIEFS = tables.curator_briefs
-POOL = f"agent-{PROJECT}"  # the pool of the project's default agent, where the night shift runs
+POOL = f"agent-{PROJECT}"
 
 
 @pytest.fixture
 def web_client(hub_db, tmp_path, github, northwind):  # noqa: F811
-    """The hub test_curator's fixtures build on, with the sample core plugin northwind-chat installed."""
     with TestClient(create_app(hub_config(hub_db, tmp_path, github)), base_url="https://hub.test") as client:
         yield client
 
@@ -108,7 +95,7 @@ def test_brief_due_from_brief_at_for_three_hours_of_the_local_day():
 def test_the_brief_goes_out_at_brief_at_in_the_charters_time_zone_once_a_day(night, hub_db):  # noqa: F811
     client, headers = night.client, night.headers
     written(client, headers["owner"], charter_body())
-    assert briefed(client, BRIEF - MINUTE) == {"not_due": 1}  # 06:29 in Ho Chi Minh City
+    assert briefed(client, BRIEF - MINUTE) == {"not_due": 1}
     assert briefed(client, BRIEF) == {"brief": 1}
     assert briefed(client, BRIEF + MINUTE) == {"sent": 1}
     assert briefed(client, BRIEF + timedelta(hours=2, minutes=59)) == {"sent": 1}
@@ -124,12 +111,10 @@ def test_the_brief_goes_out_at_brief_at_in_the_charters_time_zone_once_a_day(nig
     )
     assert (day, night_of, to, notification_id) == (THE_DAY, THE_NIGHT, user_id(hub_db, OWNER), note["id"])
 
-    # The next day: nothing before brief_at, nor once its three hours have passed without the hub; then the next one.
     assert briefed(client, BRIEF + timedelta(hours=10)) == {"not_due": 1}
     assert briefed(client, BRIEF + timedelta(days=1)) == {"brief": 1}
     assert [item["details"]["night"] for item in briefs_of(client, headers["owner"])] == ["2026-10-09", "2026-10-08"]
 
-    # A charter whose brief_at is later gets its brief then, in its own zone.
     written(
         client, headers["owner"], charter_body(brief_at="09:00", window={**charter_body()["window"], "timezone": "UTC"})
     )
@@ -153,7 +138,7 @@ def test_the_brief_holds_the_nights_runs_merges_cost_decisions_and_the_pools_nod
     assert response.status_code == 201, response.text
     forged = {**merged, "kind": "curator_brief", "title": "Morning brief of evo-agents: all is well"}
     refused = client.post(f"/v1/worker/runs/{run['id']}/notices", json=forged, headers=worker["headers"])
-    assert refused.status_code == 422  # the hub alone sends a brief
+    assert refused.status_code == 422
     set_run(hub_db, run["id"], usage={"total_cost_usd": 0.42})
     w = tables.workers
     sql(hub_db, update(w).values(last_heartbeat_at=func.now() - timedelta(hours=2)).where(w.c.id == worker["id"]))
@@ -193,7 +178,6 @@ def test_the_brief_holds_the_nights_runs_merges_cost_decisions_and_the_pools_nod
     assert f"- run #{run['id']} (fleet): running, $0.42" in body
     assert f"Merged into a default branch: evo-agents main (2 commits, run #{run['id']})." in body
     assert f"- decision #{decision['id']} (architecture, run #{run['id']}): {QUESTION}" in body
-    # Markdown: a paragraph a subject, each list after a blank line, so the web renders them apart.
     assert f"\n\nDecisions waiting for your answer: 1.\n\n- decision #{decision['id']}" in body
     assert f"Pool {POOL}: no node ready for a run now: {why}." in body
     assert (note["details"]["pool_nodes"], note["details"]["pool_ready_nodes"]) == (1, 0)
@@ -226,7 +210,6 @@ def test_the_brief_has_the_loops_part_once_the_projects_loop_is_on_and_none_whil
     assert briefed(client, BRIEF) == {"brief": 1}
     assert "loop" not in body_of(hub_db) and "**Loop**" not in briefs_of(client, headers["owner"])[0]["body"]
 
-    # the Loop on: a run handed out within the 24 hours before the next brief, one before them, a work item waiting
     pid = sql(hub_db, select(tables.projects.c.id).where(tables.projects.c.name == PROJECT))[0][0]
     sql(hub_db, insert(tables.loop_states).values(project_id=pid, enabled=True, enabled_at=func.now()))
     i, e = tables.loop_items, tables.loop_item_events
@@ -256,8 +239,6 @@ def test_the_brief_has_the_loops_part_once_the_projects_loop_is_on_and_none_whil
     assert f"\n\n{loop}\n\n- work item #{held} (deliver): a merge request held\n\n" in note["body"]
     assert f"Decide on the decision board: /p/{PROJECT}/decide.\n\nPool {POOL}: 1 of 1 node ready." in note["body"]
 
-    # the Curator sends this project's brief, which carries the Loop's part: the owner of its goal gets no brief of the
-    # Loop of its own at 07:00
     g, r, owner = tables.goals, tables.goal_revisions, user_id(hub_db, OWNER)
     ((goal,),) = sql(hub_db, insert(g).values(project_id=pid, number=1, revision=1).returning(g.c.id))
     goal_row = {"goal_id": goal, "revision": 1, "statement": "Fewer nights wasted", "rank": 1, "status": "active"}
@@ -274,9 +255,9 @@ def test_the_brief_goes_to_the_owners_channel_and_a_restricted_project_gets_the_
     written(client, headers["owner"], charter_body())
     set_up(client, headers["admin"])
     cleared(hub_db)
-    linked(hub_db, OWNER, now=("curator_brief",))  # a brief waits for the channel's digest by the hub's tier
+    linked(hub_db, OWNER, now=("curator_brief",))
     assert briefed(client, BRIEF) == {"brief": 1}
-    assert deliver(client) == {"delivered": 2, "retried": 0, "failed": 0}  # the web's, and the channel's
+    assert deliver(client) == {"delivered": 2, "retried": 0, "failed": 0}
     link = f"/p/{PROJECT}/curator"
     url = f"https://hub.test{link}"
     (sent,) = northwind.outgoing
@@ -326,14 +307,11 @@ def test_curator_status_names_the_last_brief_on_the_api_and_the_command_line(ser
     assert f"last brief: 2026-10-09 (night of 2026-10-08) to {OWNER}" in printed
 
 
-# Schema 0015
-
-
 def test_the_columns_of_0015_hold_together(night, hub_db):  # noqa: F811
     client, headers = night.client, night.headers
     written(client, headers["owner"], charter_body())
     assert briefed(client, BRIEF) == {"brief": 1}
-    with pytest.raises(psycopg.errors.UniqueViolation):  # one brief a project and day
+    with pytest.raises(psycopg.errors.UniqueViolation):
         sql(
             hub_db,
             insert(BRIEFS).from_select(
@@ -341,19 +319,19 @@ def test_the_columns_of_0015_hold_together(night, hub_db):  # noqa: F811
                 select(BRIEFS.c.project_id, BRIEFS.c.day, BRIEFS.c.night, BRIEFS.c.user_id, BRIEFS.c.body),
             ),
         )
-    with pytest.raises(psycopg.errors.CheckViolation):  # a brief reports on a night before its day
+    with pytest.raises(psycopg.errors.CheckViolation):
         sql(hub_db, update(BRIEFS).values(night=BRIEFS.c.day + 1))
     n = tables.notifications
     with pytest.raises(psycopg.errors.CheckViolation):
         sql(hub_db, update(n).values(notice_kind="curator-gossip").where(n.c.notice_kind == "curator_brief"))
-    links = tables.channel_link_codes  # telegram_links, whose checks 0063 kept
+    links = tables.channel_link_codes
     owner = user_id(hub_db, OWNER)
     for bad in (
         {"code_hash": "A" * 64},
         {"code_hash": "a" * 63},
         {"expires_at": func.now() + timedelta(minutes=11)},
         {"expires_at": func.now()},
-        {"kind": "web"},  # a code links a kind of members' channel (0063), never the web
+        {"kind": "web"},
         {"kind": "Not a kind"},
     ):
         values = {"user_id": owner, "kind": "telegram", "code_hash": "a" * 64, **bad}
@@ -371,7 +349,7 @@ def test_migration_0015_goes_down_to_0014_and_up_again(night, hub_db, northwind)
     owner = user_id(hub_db, OWNER)
     channels = tables.notification_channels
     set_up(client, headers["admin"])
-    linked(hub_db, OWNER, now=("curator_brief",))  # a brief waits for the channel's digest by the hub's tier
+    linked(hub_db, OWNER, now=("curator_brief",))
     sql(
         hub_db,
         insert(tables.channel_link_codes).values(
@@ -383,17 +361,14 @@ def test_migration_0015_goes_down_to_0014_and_up_again(night, hub_db, northwind)
     d = tables.notification_deliveries
     assert sql(hub_db, select(func.count()).select_from(d).where(d.c.external_id.is_not(None))) == [(1,)]
     move_to(hub_db, "0014", down=True)
-    move_to(hub_db, HEAD)  # up again to the head the code runs on (0017 added what the brief reads of the Curator)
+    move_to(hub_db, HEAD)
     n = tables.notifications
     assert sql(hub_db, select(func.count()).select_from(n).where(n.c.kind == "notice")) == [(0,)]
     assert sql(hub_db, select(func.count()).select_from(BRIEFS)) == [(0,)]
     assert sql(hub_db, select(func.count()).select_from(tables.channel_link_codes)) == [(0,)]
     assert sql(hub_db, select(d.c.external_id)) == []
-    assert sql(hub_db, select(func.count()).select_from(channels)) == [(1,)]  # a member's link survives
+    assert sql(hub_db, select(func.count()).select_from(channels)) == [(1,)]
     assert briefed(client, BRIEF + timedelta(days=1)) == {"brief": 1}
-
-
-# Schema 0016
 
 
 def test_a_brief_outlives_its_notification_and_0016_goes_down_to_0015_and_up_again(night, hub_db):  # noqa: F811
@@ -402,17 +377,15 @@ def test_a_brief_outlives_its_notification_and_0016_goes_down_to_0015_and_up_aga
     assert briefed(client, BRIEF) == {"brief": 1}
     n = tables.notifications
     ((first,),) = sql(hub_db, select(BRIEFS.c.notification_id))
-    sql(hub_db, delete(n).where(n.c.id == first))  # ON DELETE SET NULL: the brief stays, without its notification
+    sql(hub_db, delete(n).where(n.c.id == first))
     assert sql(hub_db, select(BRIEFS.c.day, BRIEFS.c.notification_id)) == [(THE_DAY, None)]
 
-    # the second brief is sent at the head the code runs on (0017 added what the brief reads of the Curator); 0015's
-    # key is the constraint's, whatever revision wrote the row
     assert briefed(client, BRIEF + timedelta(days=1)) == {"brief": 1}
     second_day = BRIEFS.c.day == THE_DAY + timedelta(days=1)
     ((second,),) = sql(hub_db, select(BRIEFS.c.notification_id).where(second_day))
     move_to(hub_db, "0015", down=True)
     assert "token_id" not in columns(hub_db, "notification_channels") | columns(hub_db, "telegram_links")
-    with pytest.raises(psycopg.errors.ForeignKeyViolation):  # 0015's key refused the delete
+    with pytest.raises(psycopg.errors.ForeignKeyViolation):
         sql(hub_db, delete(n).where(n.c.id == second))
 
     move_to(hub_db, "0016")

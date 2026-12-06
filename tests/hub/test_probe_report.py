@@ -1,12 +1,3 @@
-"""The weekly report of the Curator's probes (plan correction-recurrence, step 3, criterion a4): for each ISO week, probe
-and model, arm on and arm off (sessions and failed), their 1 - pass^k, the status and the week before's; the week's
-cost against probes.budget_usd; where the arms of each result ran (arms_at, plan probes-measure-both-arms); the merged
-changes without a probe that a probe could measure, or born of a correction, with why and whether they were born of
-one. On Monday at the
-charter's brief_at the owner of the night shift gets it once as a notice curator_probe_report; the API, `evo-agents hub
-curator probe report --json` and the MCP tool curator_probe_report answer the same. Every name here is made up.
-"""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -53,7 +44,7 @@ def test_probe_recurrence_is_one_minus_pass_hat_k(runs, failed, k, rate):
     [
         ("done", 0, 3, 2, "holds"),
         ("done", 1, 3, 3, "recurring"),
-        ("done", 2, 3, 0, "recurring"),  # arm on failing is recurring whatever arm off did
+        ("done", 2, 3, 0, "recurring"),
         ("done", 0, 3, 0, "not_reproduced"),
         ("stale", 0, 0, 0, "stale"),
         ("unmeasured", 0, 0, 0, "unmeasured"),
@@ -67,13 +58,10 @@ def test_probe_status_of_a_weeks_row(state, on_failed, off_runs, off_failed, sta
 
 
 LAST_WEEK = WEEK - timedelta(days=7)
-# Monday 2026-10-12, 06:30 in Asia/Ho_Chi_Minh (UTC+7): the charter's brief_at, after the week of 2026-10-05
 MONDAY = datetime(2026, 10, 11, 23, 30, tzinfo=UTC)
 
 
 def measured(world) -> dict:
-    """The probe on two models: this week's run on opus with arm on passing twice and arm off failing twice, costing
-    $0.40, sonnet not run; last week's opus row failing once on arm on. The probe."""
     probe = probing(world, models=(OPUS, SONNET), k=2)
     pr, pw = tables.curator_probes, tables.curator_probe_runs
     made = datetime(2026, 9, 1, tzinfo=UTC)
@@ -152,12 +140,12 @@ def test_probe_report_names_a_change_born_of_a_correction_without_a_probe_and_wh
         world.db, select(p.c.id, p.c.run_id).join(c, c.c.proposal_id == p.c.id).where(c.c.id == probe["change_id"])
     )
     corrections_cited(world, run_id)
-    assert asked(world)["unprobed"] == []  # it has an active probe
+    assert asked(world)["unprobed"] == []
     retired = world.client.post(path("probes", str(probe["id"]), "retire"), json={}, headers=world.headers["owner"])
     assert retired.status_code == 200, retired.text
     (item,) = asked(world)["unprobed"]
     assert (item["change_id"], item["proposal_id"]) == (probe["change_id"], proposal_id)
-    assert "no file a probe arm can place" in item["reason"]  # tests/test_wait.py: a probe cannot measure it
+    assert "no file a probe arm can place" in item["reason"]
     assert item["reason"].endswith("; it was born of a correction")
     agents = [{"repo": "evo-agents", "path": "AGENTS.md"}]
     sql(world.db, update(p).where(p.c.id == proposal_id).values(paths=agents))
@@ -166,13 +154,12 @@ def test_probe_report_names_a_change_born_of_a_correction_without_a_probe_and_wh
 
 
 def test_probe_report_unprobed_lists_a_change_on_a_probe_path_not_born_of_a_correction(world):
-    """a4: a merged change whose proposal changes AGENTS.md has no probe, though its evidence cites no correction."""
     probe = measured(world)
     p, c = tables.proposals, tables.curator_changes
     ((proposal_id,),) = sql(world.db, select(c.c.proposal_id).where(c.c.id == probe["change_id"]))
     retired = world.client.post(path("probes", str(probe["id"]), "retire"), json={}, headers=world.headers["owner"])
     assert retired.status_code == 200, retired.text
-    assert asked(world)["unprobed"] == []  # tests/test_wait.py: neither placed nor born of a correction
+    assert asked(world)["unprobed"] == []
     agents = [{"repo": "evo-agents", "path": "AGENTS.md"}]
     sql(world.db, update(p).where(p.c.id == proposal_id).values(paths=agents))
     (item,) = asked(world)["unprobed"]
@@ -184,8 +171,6 @@ def test_probe_report_unprobed_lists_a_change_on_a_probe_path_not_born_of_a_corr
 
 
 def test_probe_report_arms_at_says_where_each_results_arms_ran(world):
-    """A session of a worker that names no arms_at ran at the tip; a row the worker made at the change's commits says
-    change; a result without a session says null. The API, the text of the week and the notice's details say so."""
     probe = measured(world)
     pw = tables.curator_probe_runs
     assert sql(world.db, select(pw.c.arms_at).where(pw.c.week == WEEK)) == [("tip",)]
@@ -221,7 +206,7 @@ def notices(world, who: str = "owner") -> list[dict]:
 def test_probe_report_goes_to_the_night_shifts_owner_on_monday_at_brief_at_once_a_week(world):
     measured(world)
     assert "probe_report" not in briefed(world, MONDAY - timedelta(minutes=1))
-    assert "probe_report" not in briefed(world, MONDAY - timedelta(days=1))  # a Sunday's brief has no report
+    assert "probe_report" not in briefed(world, MONDAY - timedelta(days=1))
     assert notices(world) == []
     assert briefed(world, MONDAY).get("probe_report") == 1
     assert briefed(world, MONDAY + timedelta(minutes=1)).get("probe_report_sent") == 1
@@ -242,7 +227,7 @@ def test_probe_report_goes_to_the_night_shifts_owner_on_monday_at_brief_at_once_
         .join(n, n.c.id == d.c.notification_id)
         .where(n.c.notice_kind == runs.PROBE_REPORT_NOTICE),
     )
-    assert delivered >= 1  # on the web and every channel of the owner's, Telegram included
+    assert delivered >= 1
     assert "probe_report" not in briefed(world, MONDAY + timedelta(days=7, minutes=1)) or len(notices(world)) == 2
 
 

@@ -1,16 +1,3 @@
-"""The plan of an author run on the hub: PUT /v1/worker/runs/{id}/plan, which the agent's `evo-agents worker put` calls,
-GET /v1/worker/runs/{id}/plan, which `evo-agents worker plan` reads, and an author run dispatched on a plan
-(``plan_id``, `evo-agents hub run author --plan`).
-
-The checks step 2 of the hub-plan-authoring plan names on the hub: the plan is stored in the run's project as the member
-who dispatched the run, with the checks of PUT /v1/projects/{p}/plans/{id} (422 for plan.schema.json, 413 for size, the
-label the hub sink must clear, the warnings of plan_semantics in the answer); the dispatcher's writer role is checked
-at the write (403 once lost); without if_revision a plan is never replaced (409); the history of the plan and the run
-name each other; an author run on a plan reads it with its revision and writes it with if_revision, 409 when it
-changed in between; a write that changes the plan's id or the progress the hub holds is 422; a worker token is still
-refused outside /v1/worker/, and the route takes only an author run the worker holds. As a put, a plan naming a problem
-the project lacks is 422 and one naming none is stored with a warning (plan problem-oriented-hub, criterion a4)."""
-
 import pytest
 
 from tests.hub import pg
@@ -58,7 +45,6 @@ def client(hub_db, tmp_path, github, s3):
 
 @pytest.fixture
 def hub(client, github) -> dict:
-    """The project, members and plan of ``tests.hub.test_runs.hub``."""
     return members(client, github)
 
 
@@ -85,14 +71,12 @@ def read(client, worker: dict, run_id: int):
 
 
 def running_author(client, hub, tmp_path, **extra) -> tuple[dict, int]:
-    """An author run of the owner's, claimed by the owner's worker and running: (worker, run id)."""
     publish_skill(client, hub, tmp_path, "The author mode.")
     worker = author_worker(client, hub["owner"], "mac-mini")
     return worker, started(client, hub, worker, **extra)
 
 
 def started(client, hub, worker: dict, **extra) -> int:
-    """Another author run of the owner's on ``worker``, claimed and running: its id."""
     run_id = dispatched_author(client, hub["owner"], **extra)["id"]
     spec = claim(client, worker)
     assert spec["id"] == run_id
@@ -109,9 +93,6 @@ def history(client, headers, plan_id: str) -> list[dict]:
 def held_plans(db) -> list[tuple]:
     plans = tables.plans
     return sql(db, select(plans.c.plan_id, plans.c.revision).order_by(plans.c.plan_id))
-
-
-# A new plan
 
 
 def test_an_author_run_puts_a_new_plan_as_its_dispatcher_and_the_history_names_the_run(client, hub, hub_db, tmp_path):
@@ -135,7 +116,6 @@ def test_an_author_run_puts_a_new_plan_as_its_dispatcher_and_the_history_names_t
     assert any(event["body"].get("text") == f"Created plan {NEW}: revision 1" for event in events)
     assert read(client, worker, run_id).json()["revision"] == 1
 
-    # without if_revision, the plan the run created is never replaced
     again = put(client, worker, run_id, new_plan(title="Another title"))
     assert again.status_code == 409 and again.json()["error"] == "revision_conflict"
     assert again.json()["current"]["revision"] == 1
@@ -223,9 +203,6 @@ def test_author_put_security_the_dispatchers_role_is_checked_at_the_write_and_wo
     assert ADMIN not in [row[2] for row in audit_rows(hub_db, "plan")]
 
 
-# An existing plan
-
-
 def test_an_author_run_on_a_plan_reads_its_revision_and_writes_it_with_if_revision_409_when_it_changed(
     client, hub, hub_db, tmp_path
 ):
@@ -242,7 +219,6 @@ def test_an_author_run_on_a_plan_reads_its_revision_and_writes_it_with_if_revisi
     blind = put(client, worker, run_id, body)
     assert blind.status_code == 409 and "pass if_revision 1 to replace it" in blind.json()["message"]
 
-    # the owner changes the plan while the agent works on revision 1
     changed = {**plan_body(), "title": "Rollout"}
     pushed = client.put(
         f"/v1/projects/{PROJECT}/plans/{PLAN}", json={"body": changed, "if_revision": 1}, headers=hub["owner"]
@@ -281,7 +257,6 @@ def test_an_author_run_on_a_plan_is_dispatched_with_a_prompt_that_names_its_revi
     assert f"`{author.PUT_COMMAND} FILE --if-revision REVISION`" in prompt and author.READ_COMMAND in prompt
     assert f"{author.PUT_COMMAND} FILE`, FILE being its YAML" not in prompt
     assert run_id
-    # an author run on the plan is not a run of its steps: they stay ready
     ready = client.get(f"/v1/projects/{PROJECT}/plans/{PLAN}/ready-steps", headers=hub["owner"]).json()
     assert ready["plan_run"] is None and all(item["active_run"] is None for item in ready["steps"])
     plan_run = client.post(f"/v1/projects/{PROJECT}/plan-runs", json={"plan_id": PLAN}, headers=hub["owner"])
@@ -317,8 +292,8 @@ def test_an_author_run_never_changes_the_progress_of_steps_or_repos(client, hub,
     def rewrite(body) -> None:
         body["goal"] = "Ship the run queue to every worker."
         body["steps"][1]["what"] = "the queue, with its claim"
-        body["steps"][1]["status"] = "pending"  # pending, as held
-        body["steps"][3].pop("status")  # unset reads as pending: no progress either way
+        body["steps"][1]["status"] = "pending"
+        body["steps"][3].pop("status")
         body["steps"].append({"id": 6, "title": "Release", "repo": "evo-agents", "what": "the release"})
 
     kept = put(client, worker, run_id, changed(rewrite), if_revision=1)

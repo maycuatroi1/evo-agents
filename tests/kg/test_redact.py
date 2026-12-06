@@ -1,10 +1,3 @@
-"""Secrets out of a repo's files before they enter the corpus (``evo_agents.kg.redact``, the git connector).
-
-Each fixture value is built from parts, so no file of this repository holds one whole and the git connector, reading
-this repository, finds none here. A value is replaced by a marker that names its kind and the rest of the file stays;
-references to a secret, empty values, placeholders and descriptive words stay too. The sync's audit line counts the
-markers by item and kind, and neither the corpus, the graph nor kg_search hold a value afterwards."""
-
 import json
 import os
 import subprocess
@@ -96,9 +89,6 @@ def secret_project(tmp_path, kg_env):
     project = make_project(tmp_path, kg_env)
     add_secrets(tmp_path / "demo-app")
     return project
-
-
-# The patterns, file by file
 
 
 REDACTED = {
@@ -216,11 +206,8 @@ def test_pem_block_needs_a_body_of_base64():
     body = "A" * (PEM_MIN_BODY - 1)
     short = _joined("-----BEGIN RSA ", "PRIVATE KEY-----\n", body, "\n-----END RSA ", "PRIVATE KEY-----")
     assert redact_file(short, "notes.md") == (short, {})
-    cut = _joined("-----BEGIN ", "PRIVATE KEY-----\n", PEM_BODY)  # no END line: left to the reader of the file
+    cut = _joined("-----BEGIN ", "PRIVATE KEY-----\n", PEM_BODY)
     assert redact_file(cut, "notes.md") == (cut, {})
-
-
-# The git connector
 
 
 def run_git(repo: Path) -> dict[str, dict]:
@@ -285,7 +272,6 @@ def test_sync_audit_counts_redactions_by_item_and_kind_and_no_value_is_kept(secr
 
 
 def test_without_redaction_kg_search_would_find_the_secret(tmp_path, kg_env, monkeypatch):
-    """The control of the test above: the same project, its git connector not redacting, leaks the value."""
     monkeypatch.setattr(git_connector, "redact_file", lambda text, path: (text, {}))
     project = make_project(tmp_path, kg_env)
     add_secrets(tmp_path / "demo-app")

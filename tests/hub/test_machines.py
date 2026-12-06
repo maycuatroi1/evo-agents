@@ -1,7 +1,3 @@
-"""The machines of workers (plan worker-machine-health, criteria a3 and a4): the hub keeps one sample a machine a minute
-of what its heartbeats say, prunes them past EVO_HUB_WORKER_SAMPLE_DAYS, and GET /v1/machines groups the workers a
-member lists by their machine's key with its states (``evo_agents.hub.machines``)."""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -9,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-pytest.importorskip("sqlalchemy")  # macOS and Windows install no hub-server extra
+pytest.importorskip("sqlalchemy")
 
 from evo_agents.hub import machines
 from evo_agents.hub.machines import Sample, WorkerFacts
@@ -46,20 +42,20 @@ def held(since) -> dict:
 def test_states_follow_thresholds_and_order():
     states = machines.states
     assert states([facts(ago=None)], [], NOW).states == ["never_connected"]
-    assert states([facts()], [], NOW).states == []  # healthy
+    assert states([facts()], [], NOW).states == []
     assert states([facts(held_runs=1)], [], NOW).states == ["busy"]
 
     long = states([facts(status="offline", ago=timedelta(days=7))], [], NOW)
     assert (long.states, long.needs_you) == (["offline_long"], ["offline_long"])
     fresh = states([facts(status="offline", ago=timedelta(minutes=6))], [], NOW)
-    assert (fresh.states, fresh.needs_you) == (["offline"], [])  # offline, not yet for a person
+    assert (fresh.states, fresh.needs_you) == (["offline"], [])
     stale = states([facts(status="offline", ago=timedelta(minutes=15)), facts(2, "offline", None)], [], NOW)
     assert (stale.states, stale.needs_you) == (["offline"], ["offline"])
     one_up = states([facts(status="offline", ago=timedelta(hours=1)), facts(2)], [], NOW)
-    assert one_up.states == []  # a machine with one live worker is not offline
+    assert one_up.states == []
 
     assert states([facts(health=disk(5.0))], [], NOW).states == ["no_runs_disk"]
-    assert states([facts(health=disk(14.0))], [], NOW).states == ["disk_low_soon"]  # under 1.5 times the reserve
+    assert states([facts(health=disk(14.0))], [], NOW).states == ["disk_low_soon"]
     assert states([facts(health=disk(15.0))], [], NOW).states == []
     assert states([facts(health=held(timedelta(minutes=10)))], [], NOW).states == ["held_memory"]
     assert states([facts(health=held(timedelta(minutes=9)))], [], NOW).states == []
@@ -67,7 +63,7 @@ def test_states_follow_thresholds_and_order():
     assert states([facts(status="draining", ready=False)], [], NOW).states == ["draining"]
 
     assert states([facts()], pressures(50.0), NOW).states == ["cpu_saturated"]
-    assert states([facts()], pressures(50.0, minutes=10), NOW).states == []  # not for 15 minutes yet
+    assert states([facts()], pressures(50.0, minutes=10), NOW).states == []
     dipped = pressures(80.0)
     dipped[5] = Sample(dipped[5].minute, 30.0)
     assert states([facts()], dipped, NOW).states == []
@@ -78,7 +74,7 @@ def test_states_follow_thresholds_and_order():
         NOW,
     )
     assert every.states == ["no_runs_disk", "held_memory", "not_ready", "cpu_saturated", "busy"]
-    assert every.needs_you == ["no_runs_disk", "held_memory", "not_ready"]  # cpu_saturated and busy are row only
+    assert every.needs_you == ["no_runs_disk", "held_memory", "not_ready"]
     assert every.states == [state for state in machines.STATES if state in every.states]
     drained = states([facts(status="draining"), facts(2, "draining", held_runs=1)], [], NOW)
     assert (drained.states, drained.needs_you) == (["draining", "busy"], [])
@@ -111,12 +107,12 @@ def test_heartbeat_counts_minutes_bars_and_gaps():
     first = until - timedelta(hours=2)
     seen = [first + timedelta(minutes=n) for n in range(120) if n not in (30, 31, 32, 90)]
     beat = machines.heartbeat(seen, first, NOW + timedelta(seconds=40))
-    end = until + timedelta(minutes=1)  # the current minute is in, not missed while it has no sample
+    end = until + timedelta(minutes=1)
     assert (beat.since, beat.until) == (end - timedelta(hours=24), end)
     assert (beat.received, beat.missed, beat.gap_count) == (116, 4, 2)
     assert machines.heartbeat([*seen, until], first, NOW).received == 117
     assert len(beat.bars) == 96 and all(bar["received"] + bar["missed"] <= 15 for bar in beat.bars)
-    assert beat.bars[0] == {"at": beat.since, "received": 0, "missed": 0}  # before the first sample: not recorded
+    assert beat.bars[0] == {"at": beat.since, "received": 0, "missed": 0}
     assert beat.gaps == [
         {"start": first + timedelta(minutes=30), "minutes": 3},
         {"start": first + timedelta(minutes=90), "minutes": 1},
@@ -183,7 +179,7 @@ def test_one_sample_per_machine_minute(client, hub, hub_db):  # noqa: F811
     assert all(len(ids) == len(set(ids)) for _, _, ids, *_ in rows)
     assert tuple(rows[-1][3:]) == (50.0, 120.0), "a heartbeat without figures keeps them"
 
-    beat(client, first, health=FIGURES)  # a heartbeat that says no machine keeps the one it said
+    beat(client, first, health=FIGURES)
     (machine,) = listed(client, hub["owner"])["machines"]
     assert (machine["key"], machine["hostname"], machine["worker_counts"]["total"]) == (FIRST, HOST["hostname"], 2)
     assert machine["cpu"]["pct"] == 50.0 and machine["memory"]["used_pct"] == 75.0
@@ -310,8 +306,8 @@ def test_machine_heartbeat_comes_from_recorded_minutes(client, hub, hub_db):  # 
     found = heartbeat()
     assert found["disk"]["engine_unused_gb"] == 47.1 and found["disk"]["engine_gb"] == 81.4
     beat_of = found["heartbeat"]
-    assert len(beat_of["bars"]) == 96 and beat_of["received"] == 4  # three put minutes and the one of the beats
-    assert beat_of["missed"] >= 6 and beat_of["gaps"][0]["minutes"] == 1  # 9 minutes ago missed, 8 heard
+    assert len(beat_of["bars"]) == 96 and beat_of["received"] == 4
+    assert beat_of["missed"] >= 6 and beat_of["gaps"][0]["minutes"] == 1
     assert heartbeat(worker=two["id"])["heartbeat"]["received"] == 2
     other = add_worker(client, hub["owner"], "elsewhere")
     beat(client, other, machine=SECOND)

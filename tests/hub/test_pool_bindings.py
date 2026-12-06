@@ -1,12 +1,3 @@
-"""A night shift on a pool, and secrets and accounts bound to a pool, step 3 of the worker-pools plan (criterion a4, and
-a9 for what stays as it was), in the pools of the agents (plan agent-dedicated-pools).
-
-a4: the night shift places its runs on the pool of the project's default agent with the selector pool=<name>, pinning
-none, so any ready node of the pool claims them; ``build_now`` and the brief say when the pool has no ready node. A
-charter names no worker or pool any more (``tests.hub.test_curator``). A secret or an account bound to a pool reaches
-each node of it, those that join after the binding too.
-"""
-
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -58,7 +49,7 @@ from tests.hub.test_run_cli import HUB_URL, write_credentials
 from tests.hub.test_runs import PROJECT, add_worker, claim, dispatched, web_client  # noqa: F401  (fixtures)
 from tests.hub.test_secrets_cli import run_cli
 
-HOME = f"agent-{PROJECT}"  # the pool of the project's default agent, where the night shift runs
+HOME = f"agent-{PROJECT}"
 
 
 def home_id(db) -> int:
@@ -67,8 +58,6 @@ def home_id(db) -> int:
 
 
 def fleet_node(client, headers, db, name: str, of_pool: dict) -> dict:
-    """A worker of ``headers``' member with a checkout of the plan run's repos, made a node of ``of_pool`` with no
-    doctor report yet: not ready."""
     worker = fleet_worker(client, headers, name, pool=None)
     sql(db, update(tables.workers).where(tables.workers.c.id == worker["id"]).values(pool_id=of_pool["id"]))
     return worker
@@ -88,9 +77,6 @@ def called(client, fn, *args):
     return client.portal.call(run)
 
 
-# The schedule
-
-
 def test_the_night_shift_places_its_run_on_the_default_agents_pool_and_a_ready_node_claims_it(night, hub_db):
     client, headers = night.client, night.headers
     lab = fleet_node(client, headers["owner"], hub_db, "lab", {"id": home_id(hub_db)})
@@ -106,8 +92,8 @@ def test_the_night_shift_places_its_run_on_the_default_agents_pool_and_a_ready_n
     (note,) = sql(hub_db, select(e.c.body).where(e.c.run_id == run["id"], e.c.kind == "system"))
     assert f"pool {HOME}" in note[0]["text"]
 
-    assert claim(client, stranger) is None  # the owner's worker of no pool
-    assert claim(client, lab) is None  # a node with no doctor report is not ready
+    assert claim(client, stranger) is None
+    assert claim(client, lab) is None
     assert claim(client, night.worker)["id"] == run["id"]
 
 
@@ -125,7 +111,7 @@ def test_a_pool_runs_tolerate_the_pools_taints(night, hub_db):
 def test_a_pool_with_no_ready_node_queues_nothing_and_the_brief_says_why(night, hub_db):
     client, headers = night.client, night.headers
     w = tables.workers
-    sql(hub_db, update(w).values(pool_id=None).where(w.c.id == night.worker["id"]))  # the pool's one node leaves it
+    sql(hub_db, update(w).values(pool_id=None).where(w.c.id == night.worker["id"]))
     written(client, headers["owner"], charter_body())
     assert fire(client, NIGHT) == {"pool": 1}
     due = due_of(client, hub_db)
@@ -152,18 +138,14 @@ def test_a_pool_with_no_ready_node_queues_nothing_and_the_brief_says_why(night, 
 def test_run_plan_on_a_curator_plan_says_when_the_pool_has_no_ready_node(world):
     accepted(world)
     assert protect(world).json()["protected"] is True
-    doctor(world.client, world.worker, HIGH)  # the one node of the default agent's pool is not ready
+    doctor(world.client, world.worker, HIGH)
     refused = build_now(world)
     assert refused.status_code == 409, refused.text
     assert f"pool {HOME} has no node ready for a run now (mac-mini is not ready" in refused.text
     assert "nothing was queued" in refused.text
 
 
-# Secrets and accounts bound to a pool
-
-
 def claimable(db) -> None:
-    """The project's default agent with an account pool, which a dispatch of its runs needs, unless it has one."""
     p, ap = tables.projects, tables.agent_profiles
     held = select(ap.c.account_pool_id).join_from(ap, p, p.c.id == ap.c.project_id)
     if sql(db, held.where(p.c.name == PROJECT, ap.c.handle == PROJECT))[0][0] is None:
@@ -171,8 +153,6 @@ def claimable(db) -> None:
 
 
 def owned_home(db) -> int:
-    """The pool of the project's default agent made the owner's, as if owner had made the agent, so that owner binds
-    secrets to it; its id."""
     pools = tables.worker_pools
     sql(db, update(pools).values(owner_id=user_id(db, OWNER)).where(pools.c.name == HOME))
     return home_id(db)
@@ -193,12 +173,10 @@ def test_a_secret_bound_to_a_pool_reaches_each_node_of_it_those_that_join_later_
         (None, home)
     ]
 
-    lab = worker_of(client, hub["owner"], "lab")  # it joins the pool after the bindings
+    lab = worker_of(client, hub["owner"], "lab")
     on_lab = step_run(client, hub["owner"], "notes", lab)
     lab_leases = by_name(leased(client, lab, on_lab))
-    # on a node of the pool a secret bound to the pool wins over one of the same variable bound to any worker
     assert set(lab_leases) == {"ci-api", "ci-only"} and lab_leases["ci-api"]["value"] == ci_value
-    # a worker of no pool takes a run of no agent alone (one from before agents): the pool's secrets stay off it
     (run,) = dispatched(client, hub["owner"], [STEPS["lumen-kb-docs"]], plan_id="credentials-smoke")
     agentless(hub_db, run["id"])
     assert claim(client, desk)["id"] == run["id"]
@@ -226,8 +204,6 @@ def test_a_secret_binds_to_the_callers_own_pools_and_never_to_workers_and_pools_
 
 
 def test_an_account_bound_to_a_pool_goes_with_no_run_of_an_agent_elsewhere(client, hub, hub_db):  # noqa: F811
-    """A run of an agent goes to the nodes of the agent's own pool, and its dispatch names no worker or pool: an
-    account bound to another pool goes with none of its runs."""
     claimable(hub_db)
     pool(client, hub["owner"])
     desk = add_worker(client, hub["owner"], "desk", checkouts=CHECKOUTS, pool=None)
@@ -245,9 +221,6 @@ def test_an_account_bound_to_a_pool_goes_with_no_run_of_an_agent_elsewhere(clien
         refused = sent(**placed)
         assert refused.status_code == 422 and "agent-<handle>" in refused.text, (placed, refused.text)
     assert count(hub_db, tables.runs) == 0
-
-
-# The command line
 
 
 @pytest.mark.parametrize(
@@ -271,11 +244,11 @@ def test_the_command_line_says_where_a_secret_or_account_is_bound():
     assert (where_text(on_pool), where_cell(on_pool)) == ("on pool ci", "pool ci")
     on_worker = {"workers": ["mac"], "pools": []}
     assert (where_text(on_worker), where_cell(on_worker)) == ("on mac", "mac")
-    anywhere = {"workers": []}  # an answer of a hub before pools
+    anywhere = {"workers": []}
     assert (where_text(anywhere), where_cell(anywhere)) == ("on any worker of yours", "any")
     account = {"workers": [], "pools": ["ci"]}
     renewed = SimpleNamespace(worker=None, pool=None)
-    assert bound_to(renewed, account) == {"workers": [], "pools": ["ci"]}  # renewing keeps them
+    assert bound_to(renewed, account) == {"workers": [], "pools": ["ci"]}
     assert bound_to(SimpleNamespace(worker=["mac"], pool=None), account) == {"workers": ["mac"], "pools": []}
     with pytest.raises(ValueError, match="not both"):
         bound_to(SimpleNamespace(worker=["mac"], pool=["ci"]), None)

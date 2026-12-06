@@ -1,10 +1,5 @@
 """The table of the tests' core plugin notes (``tests.hub.core_notes``), a revision the tests append to the hub's chain
-of migrations, after its head, as a core plugin of evo-agents puts its tables in that chain (criterion a22 of
-hub-agent-plugins).
-
-Revision ID: 9001
-Revises: the hub's head
-"""
+of migrations, after its head, as a core plugin of evo-agents puts its tables in that chain."""
 
 import sqlalchemy as sa
 from alembic import op

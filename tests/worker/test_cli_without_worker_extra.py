@@ -1,7 +1,3 @@
-"""The CLI loads without the worker extra (aiohttp): the hub's image installs ``.[hub-server,graphify]`` and checks
-``evo-agents --version``, and a member's core install runs ``evo-agents worker --help``. A module the CLI imports at
-load time may import aiohttp only inside the function that needs it."""
-
 from __future__ import annotations
 
 import subprocess

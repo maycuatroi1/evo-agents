@@ -1,10 +1,3 @@
-"""The events a turn of the hub runtime writes to its run's log (``evo_agents.hub.server.hub_runtime.events``), as step 1 of
-plan creative-agentic-workspace names them: the model's text in parts, each tool call and its result, and each round's
-tokens, of the ACP kinds a worker's run writes, so the run's events and stream show the turn.
-
-The gateway is ``Talking`` of test_hub_runtime.py, whose /v1/chat/completions answers what a test scripts.
-"""
-
 from __future__ import annotations
 
 import itertools
@@ -88,18 +81,17 @@ def test_a_long_answer_goes_in_few_parts_each_within_the_event_limit(client, hub
     sent(client, hub["owner"], chat["id"], "@helper write it all down")
     (run_id,) = chat_runs_of(hub_db)
     paragraph = "The export service signs the links with the key of kb/export/keys.py. " * 40
-    long = "\n\n".join([paragraph] * 60)  # some 170 KB, past the limit of one event
+    long = "\n\n".join([paragraph] * 60)
     gateway.script = [{"content": long}]
-    turn(client, gateway, run_id)  # its events are written as the answer arrives, whatever the reply in the thread
+    turn(client, gateway, run_id)
 
-    # the first round's batch: the long answer goes back to the model once (chats.service.length), which answers again
     found = events(client, hub["owner"], run_id)
     first = next(n for n, event in enumerate(found) if event["kind"] == "agent_message_chunk")
     chunks = list(itertools.takewhile(lambda event: event["kind"] == "agent_message_chunk", found[first:]))
-    assert 1 < len(chunks) <= 2 * len(long) // hub_run_events.MESSAGE_PART + 1  # each part past half of one
+    assert 1 < len(chunks) <= 2 * len(long) // hub_run_events.MESSAGE_PART + 1
     assert not any(event["truncated"] for event in chunks)
     assert "".join(event["body"]["content"]["text"] for event in chunks) == long
-    assert all(event["body"]["content"]["text"].endswith("\n\n") for event in chunks[:-1])  # cut at a paragraph
+    assert all(event["body"]["content"]["text"].endswith("\n\n") for event in chunks[:-1])
 
 
 def test_a_run_full_of_events_takes_only_its_spend(client, hub, hub_db, gateway, helper, monkeypatch):
@@ -107,7 +99,7 @@ def test_a_run_full_of_events_takes_only_its_spend(client, hub, hub_db, gateway,
     chat = created(client, hub["owner"], agents=["helper"])
     sent(client, hub["owner"], chat["id"], "@helper hello")
     (run_id,) = chat_runs_of(hub_db)
-    assert turn(client, gateway, run_id)["state"] == "done"  # the turn goes on without its text
+    assert turn(client, gateway, run_id)["state"] == "done"
     assert [event["kind"] for event in events(client, hub["owner"], run_id)] == ["usage_update"]
 
 
@@ -117,5 +109,5 @@ def test_a_run_with_no_room_even_for_its_spend_takes_no_more(client, hub, hub_db
     chat = created(client, hub["owner"], agents=["helper"])
     sent(client, hub["owner"], chat["id"], "@helper hello")
     (run_id,) = chat_runs_of(hub_db)
-    assert turn(client, gateway, run_id)["state"] == "done"  # the turn goes on without its events
+    assert turn(client, gateway, run_id)["state"] == "done"
     assert events(client, hub["owner"], run_id) == []

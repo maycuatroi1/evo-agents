@@ -1,9 +1,3 @@
-"""The exit status of the worker's commands and of its daemon (``evo_agents.worker.cli``, docs/workers.md): a command
-exits 69 when the hub or the network could not be reached, 75 when the hub answered 5xx or 429 and 1 for another
-refusal, as every evo-agents command does (``evo_agents.hub.client.exit_status``); the daemon keeps its own: 3 (or
-EVO_WORKER_REVOKED_EXIT) once its token is revoked, 1 when the hub answers 426. A hub on 127.0.0.1 answers every
-request with the status the test sets; no Postgres."""
-
 from __future__ import annotations
 
 import asyncio
@@ -26,7 +20,6 @@ from tests.worker.test_plan_runs import PROJECT, machine  # noqa: F401 (machine,
 
 
 async def answering(status: int) -> tuple[web.AppRunner, str]:
-    """A hub that answers every request with ``status``."""
 
     async def answer(request: web.Request) -> web.Response:
         return web.json_response({"error": "test", "message": f"the test hub answers {status}"}, status=status)
@@ -64,7 +57,7 @@ def test_the_daemon_exits_1_when_the_hub_answers_426_and_3_when_its_token_is_rev
     assert daemon_exit(machine, 426) == EXIT_FAILED, "a protocol the hub no longer speaks: upgrade, then start again"
     assert daemon_exit(machine, 401) == EXIT_REVOKED == 3
     assert daemon_exit(machine, 403) == EXIT_REVOKED
-    assert daemon_exit(machine, 401, {REVOKED_EXIT_VARIABLE: "0"}) == 0  # the LaunchAgent's
+    assert daemon_exit(machine, 401, {REVOKED_EXIT_VARIABLE: "0"}) == 0
 
 
 @pytest.mark.parametrize(

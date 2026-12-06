@@ -1,8 +1,3 @@
-"""The autonomy card and the categories of a decision (``evo_agents.hub.autonomy.card``), as criterion a12 of plan
-autonomy-levels names them: the prompt of a run with an agent opens with a card built from the run's snapshot, short at
-A5, and the card replaces the fixed list of categories of a plan run's prompt; each class that takes ask has its
-categories of decision, a category belongs to one class. The claim's side: test_autonomy_level_routing."""
-
 from __future__ import annotations
 
 from evo_agents.hub.autonomy import card as autonomy_card

@@ -1,18 +1,3 @@
-"""``evo-agents hub account login``: a Claude account from ``claude setup-token``, added or renewed in one command.
-
-The checks the claude-account-login plan names for its first step: the command runs ``claude setup-token`` (here a
-stand-in on PATH that draws its screen as Claude Code does and prints a token drawn for the test) on a terminal of its
-own, takes the token off that screen without the member copying it, and writes it as an env secret for
-CLAUDE_CODE_OAUTH_TOKEN that ends a year from today less a day; it prints the account as ``account show`` does. With
-``--paste``, with stdin not a terminal, or when the screen held no token, it reads the token or asks for it without
-echo. Without ``claude`` on PATH it says how to do it by hand, and an API key is refused, pointing at
-ANTHROPIC_API_KEY. Renewing an account replaces its token and its end alone: its projects and workers are sent again,
-and its row in accounts (weight, priority, pause, cooldown) and its runs stay with the same secret id. The token is
-never printed, not even in what the relay shows of claude setup-token's screen. ``account list`` and ``account show``
-remind the member to renew an account that ends within 30 days.
-
-What needs no hub runs without Postgres; everything that needs one skips without EVO_HUB_TEST_DSN."""
-
 import io
 import json
 import os
@@ -35,10 +20,8 @@ from tests.hub.test_run_cli import HUB_URL, as_json, ok, write_credentials
 from tests.hub.test_secrets_cli import needs_pg, nowhere, run_cli
 
 VAR = "CLAUDE_CODE_OAUTH_TOKEN"
-asked = secrets_cli.asked  # getpass as a person at a terminal answers it, as a fixture of this module
+asked = secrets_cli.asked
 
-# A stand-in for `claude setup-token`: it records how it was started, draws its screen as Claude Code 2.1 does (a
-# space is a jump to the next word's column), and prints the token it was given, wrapped by its box or by the margin.
 FAKE_CLAUDE = r"""#!{python}
 import json, os, sys, time
 
@@ -79,14 +62,10 @@ show(row("Use this token by setting: export CLAUDE_CODE_OAUTH_TOKEN=<token>") + 
 
 
 def oauth_token() -> str:
-    """A token shaped as claude setup-token's, drawn for this test (108 characters, so it wraps at 80 columns)."""
     return "sk-ant-oat01-" + secrets.token_urlsafe(72)[:93] + "AA"
 
 
 class Keys(io.StringIO):
-    """A terminal the member sits at: getpass asks there, and claude setup-token reads its keys, of which none come
-    (the end of a pipe)."""
-
     def __init__(self):
         super().__init__()
         self.fd, write = os.pipe()
@@ -111,8 +90,6 @@ def keys():
 
 @pytest.fixture
 def claude(tmp_path, monkeypatch):
-    """``claude`` on PATH, the stand-in: ``use(style, token)`` sets what it prints, ``record()`` says how it ran (None
-    when it did not). The member's terminal is 80 columns wide."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     executable = bin_dir / "claude"
@@ -140,14 +117,10 @@ def login_cli(monkeypatch, capsys, home, *args: str, stdin=None) -> SimpleNamesp
 
 
 def unseen(result: SimpleNamespace, *tokens: str) -> None:
-    """None of ``tokens``, nor a part of one, is in what the command printed."""
     nowhere(result, *tokens)
     for token in tokens:
         for part in (token[:24], token[30:60], token[-24:]):
             assert part not in result.out and part not in result.err
-
-
-# Without a hub
 
 
 def test_login_is_in_the_contract_and_takes_no_token_on_its_command_line():
@@ -173,7 +146,6 @@ def test_an_account_ends_a_year_on_less_a_day_at_midnight_utc():
 
 
 def drawn(*rows: str, col: int = 2) -> str:
-    """Rows as Claude Code draws them: each word placed by a jump to its column, rows ended by CR CR LF."""
     out = ""
     for text in rows:
         at = col
@@ -189,17 +161,17 @@ def test_the_token_is_read_off_the_screen_joined_where_it_wrapped(style):
     token = oauth_token()
     head = drawn("✓ Long-lived authentication token created successfully!", "", "Your OAuth token (valid for 1 year):")
     tail = "\r\r\n" + drawn("Store this token securely. You won't be able to see it again.")
-    if style == "box to the margin":  # Claude Code 2.1.296: from column 1 up to the margin, the next part at column 1
+    if style == "box to the margin":
         body = "".join(f"\x1b[2G\x1b[38;5;220m{token[at : at + 79]}\x1b[39m\r\r\n" for at in range(0, len(token), 79))
-    elif style == "box":  # the box wraps it at column 79, short of the margin
+    elif style == "box":
         body = "".join(f"\x1b[2G\x1b[33m{token[at : at + 78]}\x1b[39m\r\r\n" for at in range(0, len(token), 78))
-    elif style == "margin":  # one write the terminal wraps at the margin
+    elif style == "margin":
         body = f"\x1b[2G\x1b[33m{token}\x1b[39m\r\r\n"
-    elif style == "redrawn":  # a placeholder first, then the same rows again over it
+    elif style == "redrawn":
         body = "\x1b[2Gwaiting\r\r\n\x1b[1A\x1b[2K" + "".join(
             f"\x1b[2G{token[at : at + 78]}\r\r\n" for at in range(0, len(token), 78)
         )
-    else:  # wide enough for one row, with more after it on the row
+    else:
         body = f"\x1b[2G{token}\x1b[112G(copy it now)\r\r\n"
     screen = Screen(160 if style == "one row" else 80, 24)
     screen.feed("\x1b]8;;https://example.org/sign-in\x07sign in\x1b]8;;\x07\r\n" + head + body + tail)
@@ -227,7 +199,7 @@ def test_the_relay_shows_the_screen_up_to_the_token_and_only_modes_after_it():
     shown = bytearray()
     mask = Mask(shown.extend)
     mask.feed(b"\x1b[2GYour\x1b[7GOAuth\r\n\x1b[2G\x1b[33msk-a")
-    assert bytes(shown) == b"\x1b[2GYour\x1b[7GOAuth\r\n\x1b[2G\x1b[33m"  # what may be the token's start is held
+    assert bytes(shown) == b"\x1b[2GYour\x1b[7GOAuth\r\n\x1b[2G\x1b[33m"
     mask.feed(token[4:50].encode())
     mask.feed(token[50:].encode() + b"\x1b[39m\r\n\x1b[2GStore\x1b[?25h\x1b[?20")
     mask.feed(b"04l")
@@ -249,7 +221,7 @@ def test_a_pasted_value_is_one_token_and_never_an_api_key():
 
 
 def test_without_claude_on_path_the_error_says_how_to_do_it_by_hand(monkeypatch, capsys, tmp_path, keys):
-    home = write_credentials(tmp_path / "home", HUB_URL, "owner", "evh_unused")  # never reached: refused before
+    home = write_credentials(tmp_path / "home", HUB_URL, "owner", "evh_unused")
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))
     result = login_cli(monkeypatch, capsys, home, "claude-a", "--project", "demo", stdin=keys)
     assert result.code == 1 and result.out == ""
@@ -273,8 +245,6 @@ def test_arguments_are_checked_before_claude_runs(monkeypatch, capsys, tmp_path,
     assert claude.record() is None
 
 
-# Against a hub
-
 if pg.DSN:
     from sqlalchemy import select
 
@@ -284,7 +254,6 @@ if pg.DSN:
     from tests.hub.test_accounts_api import cool
     from tests.hub.test_runs import PROJECT, report
 
-    # the hub of test_secrets_cli, as fixtures of this module
     app_key, hub = secrets_cli.app_key, secrets_cli.hub
 
 
@@ -298,7 +267,6 @@ def secret_of(hub, monkeypatch, capsys, name: str) -> dict:
 
 
 def account_row(db, name: str) -> tuple:
-    """The secret's id, its row in accounts and the runs that took it, as the database holds them."""
     s, a, ra = tables.secrets, tables.accounts, tables.run_accounts
     ((secret_id,),) = sql(db, select(s.c.id).where(s.c.name == name, s.c.deleted_at.is_(None)))
     row = sql(db, select(*[c for c in a.c if c.name != "secret_id"]).where(a.c.secret_id == secret_id))
@@ -307,7 +275,6 @@ def account_row(db, name: str) -> tuple:
 
 
 def value_a_run_gets(hub, worker: dict, name: str) -> tuple[int, str]:
-    """(a run's id, the value of account ``name`` it was leased), from the account pool of the run's agent."""
     run_id = leases_api.step_run(hub.client, hub.headers["owner"], "evo-agents", worker)
     value = leases_api.by_name(leases_api.leased(hub.client, worker, run_id))[leases_api.pooled(name)]["value"]
     assert report(hub.client, worker, run_id, "failed", error="done").status_code == 200
@@ -330,12 +297,12 @@ def test_login_adds_an_account_and_renews_its_token_keeping_the_rest(hub, monkey
     )
     assert f"Adding account claude-a ({VAR}) for project(s) {PROJECT}, on mac-mini; it ends {default}.\n" in added.err
     assert "Running `claude setup-token`" in added.err and "Took the token `claude setup-token` printed.\n" in added.err
-    assert "\x1b[2GYour\x1b[7GOAuth" in added.err and "sk-ant-" not in added.err  # the screen, up to the token
+    assert "\x1b[2GYour\x1b[7GOAuth" in added.err and "sk-ant-" not in added.err
     secret = secret_of(hub, monkeypatch, capsys, "claude-a")
     bound = (secret["kind"], secret["env_var"], secret["projects"], secret["workers"])
     assert bound == ("env", VAR, [PROJECT], ["mac-mini"])
     assert secret["expires_at"].startswith(f"{setup_token.default_end(datetime.now(UTC).date())}T00:00:00")
-    leases_api.account_pool(hub.client, "claude-a")  # where a run of an agent takes its model account
+    leases_api.account_pool(hub.client, "claude-a")
     run_id, value = value_a_run_gets(hub, worker, "claude-a")
     assert value == first
 

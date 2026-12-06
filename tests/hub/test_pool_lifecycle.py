@@ -1,9 +1,3 @@
-"""The life of a worker pool's nodes on the hub, step 4 of the worker-pools plan (criterion a5): the job
-hub.reap_pool_nodes revokes each pool node offline longer than its pool's ``reap_after_days`` as POST
-/v1/workers/{id}/revoke would (its token stops, its name is free again, the runs it held are released as a revoke
-releases them, and the worker.revoke audit row names the reaper, with no actor); a node seen within its pool's days
-stays, and a worker outside a pool is never revoked by it, however long it has been away (a9)."""
-
 import asyncio
 from datetime import UTC, datetime, timedelta
 
@@ -38,7 +32,6 @@ from tests.hub.test_workers import (  # noqa: F401 - the fixtures of the worker 
 
 
 def reap(db) -> dict:
-    """One pass of the job's work on ``db``, as the hub's worker runs it."""
     from evo_agents.hub.server.runs.service.reaper import reap_pool_nodes
 
     async def go():
@@ -52,7 +45,6 @@ def reap(db) -> dict:
 
 
 def away(db, worker_id: int, days: float, *, never_beat: bool = False) -> None:
-    """Make worker ``worker_id`` last seen ``days`` ago: its last heartbeat, or its join when it never sent one."""
     w, back = tables.workers, timedelta(days=days)
     values = {"last_heartbeat_at": None, "created_at": datetime.now(UTC) - back} if never_beat else {}
     values = values or {"last_heartbeat_at": datetime.now(UTC) - back}
@@ -70,7 +62,7 @@ def live_ids(db) -> set[int]:
 
 
 def test_the_reaper_revokes_a_pool_node_offline_past_its_pools_days_as_a_revoke_would(client, hub, hub_db):
-    created(client, hub["owner"])  # reap_after_days 7, the default
+    created(client, hub["owner"])
     token = token_of(client, hub["owner"], max_uses=5)["token"]
     node = pool_joined(client, token, hostname="box")
     node_id, node_token = node["worker"]["id"], node["token"]
@@ -82,7 +74,7 @@ def test_the_reaper_revokes_a_pool_node_offline_past_its_pools_days_as_a_revoke_
         pinned_queued = add_run(conn, ids, "queued", step="5", pinned_worker_id=node_id)
         elsewhere = add_run(conn, ids | {"worker": fresh}, "running", step="6")
     away(hub_db, node_id, 8)
-    away(hub_db, fresh, 6)  # within its pool's 7 days: stays
+    away(hub_db, fresh, 6)
 
     assert reap(hub_db) == {"revoked": 1, "released": 2}
     assert live_ids(hub_db) == {fresh}
@@ -97,12 +89,10 @@ def test_the_reaper_revokes_a_pool_node_offline_past_its_pools_days_as_a_revoke_
     assert error.startswith("its worker ci-box was offline more than 7 days and the reaper revoked it")
     next_attempt = select(runs.c.state, runs.c.worker_id).where(runs.c.parent_run_id == retried)
     assert sql(hub_db, next_attempt) == [("queued", None)]
-    # the audit row of a revoke, with the reaper as actor: no member, no token
     assert revoke_rows(hub_db) == [(f"worker:{node_id} name=ci-box owner={OWNER} by=reaper", None, None)]
     listed = client.get(f"/v1/workers/{node_id}", headers=hub["owner"]).json()
     assert (listed["status"], listed["held_runs"]) == ("revoked", 0)
 
-    # its name is free: the machine joins again under it, without a suffix; a second pass finds nothing more
     assert pool_joined(client, token, hostname="box")["worker"]["name"] == "ci-box"
     assert reap(hub_db) == {"revoked": 0, "released": 0}
 
@@ -118,13 +108,12 @@ def test_the_reaper_never_revokes_a_worker_outside_a_pool_and_keeps_each_pools_o
     quick = pool_joined(client, quick_token, hostname="b")["worker"]["id"]
     silent = pool_joined(client, quick_token, hostname="c")["worker"]["id"]
     away(hub_db, quick, 0.5)
-    away(hub_db, silent, 2, never_beat=True)  # joined two days ago and never sent a heartbeat
+    away(hub_db, silent, 2, never_beat=True)
 
     assert reap(hub_db) == {"revoked": 1, "released": 0}
     assert live_ids(hub_db) == {lone, slow, quick}
     assert [row[0].split()[0] for row in revoke_rows(hub_db)] == [f"worker:{silent}"]
 
-    # a node revoked by hand meanwhile is not revoked again
     away(hub_db, quick, 3)
     assert client.post(f"/v1/workers/{quick}/revoke", headers=hub["owner"]).status_code == 200
     assert reap(hub_db) == {"revoked": 0, "released": 0}

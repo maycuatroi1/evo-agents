@@ -1,14 +1,3 @@
-"""The event tasks.status (``evo_agents.hub.tasks.status``), as criterion a3 of plan loop-engine names it.
-
-Every status a task takes emits tasks.status in the transaction that set it: a task made on the web, the CLI or for a
-member by an agent (cause create, ``from`` None), an edit of its status (edit; an edit that leaves the status emits
-nothing), an import once its parents are set (import), and on_steps_done moving it when the hub delivers plan.step
-(steps_done, the hub its actor). The payload names the task by id, number and ref, the two statuses with their groups,
-who, why, its parent and its links to SRS items and plan steps; ids, codes and states, never a title. Plugins granted
-tasks:read take it, at least once, and hub_events keeps it, which the Loop reads by cursor. The stack is
-``tests.hub.test_tasks_plugin``'s: tasks and srs on, the sample SRS imported.
-"""
-
 from __future__ import annotations
 
 import json
@@ -49,13 +38,11 @@ STATUS = hub_events.TASK_STATUS
 
 
 def stored(db) -> list[dict]:
-    """The payloads of tasks.status in hub_events, oldest first."""
     e = tables.hub_events
     return [row[0] for row in sql(db, select(e.c.payload).where(e.c.kind == STATUS).order_by(e.c.id))]
 
 
 def ids_of(db) -> dict[int, int]:
-    """number -> id of each task."""
     t = tables.tasks.items
     return dict(sql(db, select(t.c.number, t.c.id)))
 
@@ -63,12 +50,12 @@ def ids_of(db) -> dict[int, int]:
 def test_tasks_events_a_task_made_edited_and_imported_emits_tasks_status_to_plugins_granted_tasks_read(
     client, hub, hub_db
 ):
-    install(hub_db, sample_manifest(permissions=["tasks:read"]))  # takes every kind its grant lets it read
+    install(hub_db, sample_manifest(permissions=["tasks:read"]))
     enable(client, hub["owner"], "sample", ["tasks:read"])
     links = {"use_cases": ["UC ORD-1"], "steps": [f"{PLAN}#2"]}
     created(client, hub["alice"], title="Queue the orders", links=links)
     created(client, hub["alice"], title="Retry a payment", parent="T-1", status="in_progress")
-    edited(client, hub["bao"], "T-2", title="Retry a declined payment")  # the status stays: no event
+    edited(client, hub["bao"], "T-2", title="Retry a declined payment")
     edited(client, hub["bao"], "T-2", status="done")
 
     made, child, done = stored(hub_db)
@@ -105,7 +92,6 @@ def test_tasks_events_a_task_made_edited_and_imported_emits_tasks_status_to_plug
     assert (done["cause"], done["login"], done["parent"]) == ("edit", "bao", "T-1")
     assert "Queue the orders" not in json.dumps([made, child, done]), "ids, codes and states, never a title"
 
-    # an import emits each task's status once its parent is set
     imported(client, hub["alice"], sample_tasks())
     by_import = stored(hub_db)[3:]
     assert [(e["ref"], e["from"], e["to"], e["cause"], e["parent"]) for e in by_import] == [
@@ -114,7 +100,6 @@ def test_tasks_events_a_task_made_edited_and_imported_emits_tasks_status_to_plug
         ("T-5", None, "todo", "import", None),
     ]
 
-    # the plugin granted tasks:read takes the same payloads, at least once
     d = tables.plugin_deliveries
     found = sql(hub_db, select(d.c.kind, d.c.payload).where(d.c.kind != "notification").order_by(d.c.id))
     assert found == [(STATUS, payload) for payload in stored(hub_db)]
@@ -143,7 +128,6 @@ def test_tasks_events_on_steps_done_emits_tasks_status_with_the_hub_its_actor_on
     )
     assert (moved["cause"], moved["actor"], moved["login"], moved["user_id"]) == ("steps_done", "hub", None, None)
     assert moved["source"] == {"plan_id": PLAN, "step": "2"} and moved["plan_steps"] == [{"plan_id": PLAN, "step": "2"}]
-    # plan.step delivered again writes no second move, and no second event
     d = tables.plugin_deliveries
     with live.engine(hub_db).begin() as conn:
         conn.execute(d.update().values(state="pending", delivered_at=None))

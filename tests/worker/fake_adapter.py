@@ -1,70 +1,5 @@
 """An adapter for the daemon's tests, which the daemon loads through EVO_WORKER_ADAPTERS in place of the claude-code
-one. It follows the interface of ``evo_agents.worker.adapter`` and runs no agent: a scenario does what an agent
-would, step by step, and the events it sends are the ones the runtimes were seen to print (the samples of
-research_notes/worker-runtimes.md in the harness, Claude Code's stream-json), translated to the hub's event kinds.
-
-EVO_FAKE_SCENARIOS names a JSON file ``{"<step key>": [action, ...]}``; a run follows the actions of its step:
-
-- ``{"samples": true}``: send the sample events.
-- ``{"chunks": [first, last]}``: send agent_message_chunk events with the texts ``chunk <n>``, n from first to last.
-- ``{"write": {"path": "text"}}``: write files in the worktree.
-- ``{"commit": "message"}``: commit every change, as an agent that commits its work.
-- ``{"git": [args]}``: run any git command in the worktree, such as ``["checkout", "--detach"]``.
-- ``{"touch": "/abs/path"}``: create a file outside the worktree, for the test to see how far the run got.
-- ``{"env": "/abs/path"}``: write the environment the agent was given, as a JSON object, to a file outside the
-  worktree, for the test to see what the run handed its agent.
-- ``{"wait_for": "/abs/path"}``: wait until that file exists (an interrupt ends the wait).
-- ``{"sleep": seconds}``.
-- ``{"result": {...}}``: write .evo-run/result.json.
-- ``{"rate_limit": {...}}``: send a ``rate_limit_event`` with that ``rate_limit_info``, as Claude Code's adapter passes
-  it on raw (``"status": "rejected"`` when the account hit its usage limit).
-- ``{"fail": "why"}``: end the turn as failed; with ``"cap": "cost"`` (or turns, time), as the run's budget stopped it;
-  with ``"limit": {...}``, as the account's usage limit ended it (``Outcome.limit``); with ``"auth": "..."``, as the
-  account failing to authenticate ended it (``Outcome.auth``).
-- ``{"say": "text"}``: the agent's last message is ``text`` (``Outcome.summary``), as a message chunk too: a Judge's
-  verdict ends it.
-- ``{"no_input": true}``: the agent takes no more input in this turn: ``send`` raises AgentFinished, so a message of
-  the inbox waits for the turn after.
-- ``{"usage": {...}}``: the usage the turn ends with, such as Claude Code's ``total_cost_usd``.
-- ``{"cli": [args]}``: run ``evo-agents worker ARGS`` as the agent would, in its directory and environment.
-- ``{"tool_result": {"id": ID, "content": [block, ...]}}``: the result of tool call ID, as Claude Code's adapter maps
-  one (``claude_code.tool_result``): its images taken out as files of the event.
-- ``{"sh": "command"}``: run a shell command there.
-- ``{"bash": "command"}``: run a shell command there as Claude Code's Bash tool does, its tool_call (kind execute,
-  ``rawInput.command``) sent first.
-- ``{"model": "name"}``: send Claude Code's system init event, which names the model the session runs on.
-- ``{"spawn": [argv]}``: start a process in a session of its own, as a runtime is started, and name it as the leader
-  of the agent's process group (``group_pid``); the adapter kills its group once the turn is over, so only a daemon
-  that dies first leaves it running.
-
-A plan run (no step key) follows ``"plan:<plan id>"``, a review run ``"review"``, a judge run ``"judge"``, an
-author run ``"author"``, a chat run ``"chat"``, a task run ``"task"``, a release run ``"release"``, a replay run
-``"replay"`` (its second arm
-``"replay/2"``), a probe run ``"probe"`` (its n-th session ``"probe/<n>"``) and a history run ``"history"`` (its second session ``"history/2"``). The
-n-th start of the same run in this process follows ``"<key>/<n>"`` when the scenarios have it (a plan run's turn after
-its owner answered);
-a judge run's turns after its first are those of its security pass (``"judge/security"``, by default a reply with no
-finding);
-otherwise a run that goes on with a session (after a handback, or a plan run resumed after it was parked) follows
-``"<key>/resume"`` when the scenarios have it. Each ``cli`` and ``sh`` action is written as a JSON line ``{"run",
-"turn", "cmd", "exit", "stdout", "stderr"}`` to the file EVO_FAKE_CLI names.
-``stop_at_turn_boundary`` ends a ``wait_for`` or ``sleep`` as a completed turn, as a takeover would. Each start is
-written as a JSON line ``{"run", "session", "resume", "prompt", "cwd", "leased", "budget", "spent_usd",
-"spent_seconds"}`` to the file EVO_FAKE_STARTS names.
-
-The messages ``send`` hands the agent are written, one per line, to the file EVO_FAKE_MESSAGES names. When
-EVO_FAKE_SESSIONS names a directory, each start leaves a file named as its session there, the session's record, which
-``has_session`` looks for; without it the fake, as a runtime that cannot tell, finds none.
-``environment_notes`` names the variables the run's leases set, but for git's configuration, so the daemon's tests see
-where its notes go.
-
-``login_refusal`` is Claude Code's (``claude_code.curator_login_refusal``) once EVO_FAKE_CLAUDE_HOME names a HOME for it
-to look in, the keychain left out; without it the fake refuses nothing.
-
-The adapter is interactive: its terminal UI (``FakeTui``) is ``tests/worker/fake_tui.py``, which prints its session and
-the first line of its prompt, echoes each line typed (``echo: <line>``), clears the screen on ``clear`` and ends on
-``exit``. It keeps no transcript, so the daemon logs its terminal.
-"""
+one. It follows the interface of ``evo_agents.worker.adapter`` and runs no agent."""
 
 from __future__ import annotations
 
@@ -86,7 +21,6 @@ FAKE_TUI = Path(__file__).with_name("fake_tui.py")
 
 VERSION = "2.1.289"
 
-# Claude Code's stream-json, as research_notes/worker-runtimes.md shows it (cut short there, as here).
 SAMPLES = [
     {
         "type": "system",
@@ -202,7 +136,6 @@ def text_block(text: str) -> dict:
 
 
 def translate(raw: dict) -> list[AgentEvent]:
-    """The hub's events for one line of stream-json, the way a claude-code adapter maps them."""
     kind = raw.get("type")
     if kind == "assistant":
         events = []
@@ -236,8 +169,6 @@ def translate(raw: dict) -> list[AgentEvent]:
 
 
 class FakeTui(Tui):
-    """The fake agent's terminal UI: tests/worker/fake_tui.py on the session, with no transcript."""
-
     runtime = "claude-code"
 
     def __init__(self, context, session_id):
@@ -257,10 +188,10 @@ class FakeAdapter(Adapter):
     runtime = "claude-code"
     binary = "claude"
     interactive = True
-    pack_kinds = packs.KINDS  # a run with a browser carries the browser agent pack
+    pack_kinds = packs.KINDS
     pack_transports = packs.TRANSPORTS
-    lease_auth_vars = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY")  # as Claude Code's: a scenario's auth reports it
-    starts: dict[int, int] = {}  # run id -> the starts of its agent in this process
+    lease_auth_vars = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY")
+    starts: dict[int, int] = {}
 
     @classmethod
     def detect(cls) -> Detection:
@@ -272,25 +203,20 @@ class FakeAdapter(Adapter):
 
     @classmethod
     def has_session(cls, env, session_id: str) -> bool:
-        """Whether a start left the record of session ``session_id`` in the directory EVO_FAKE_SESSIONS names."""
         folder = env.get("EVO_FAKE_SESSIONS")
         return bool(folder) and (Path(folder) / session_id).is_file()
 
     @classmethod
     def tells_sessions(cls, env) -> bool:
-        """Whether EVO_FAKE_SESSIONS names a directory of session records, which ``has_session`` reads."""
         return bool(env.get("EVO_FAKE_SESSIONS"))
 
     @classmethod
     def environment_notes(cls, context) -> list[str]:
-        """A line naming the variables the run's leases set, but for git's configuration, when there are any."""
         names = sorted(name for name in context.leased if not name.startswith("GIT_CONFIG_"))
         return [f"The fake agent's environment has the leased {', '.join(names)}."] if names else []
 
     @classmethod
     def login_refusal(cls, context) -> str | None:
-        """Claude Code's refusal of a run of the Curator without a subscription login, looked for in the HOME that
-        EVO_FAKE_CLAUDE_HOME names, the keychain left out; None without that variable."""
         home = context.env.get("EVO_FAKE_CLAUDE_HOME")
         if not home:
             return None
@@ -309,8 +235,8 @@ class FakeAdapter(Adapter):
         self._boundary = asyncio.Event()
         self._task: asyncio.Task | None = None
         self._outcome = Outcome(False, "the fake agent did not run")
-        self._group: subprocess.Popen | None = None  # what a spawn action started
-        self._no_input = False  # a no_input action: send refuses, as after the agent's last input
+        self._group: subprocess.Popen | None = None
+        self._no_input = False
         path = context.env.get("EVO_FAKE_SCENARIOS")
         scenarios = json.loads(Path(path).read_text(encoding="utf-8")) if path else {}
         run = context.run
@@ -334,7 +260,7 @@ class FakeAdapter(Adapter):
             key = f"{key}/{self.turn}"
         elif context.resume_session and f"{key}/resume" in scenarios:
             key = f"{key}/resume"
-        elif key == "judge" and self.turn > 1:  # the turns of the security pass: it finds nothing unless told
+        elif key == "judge" and self.turn > 1:
             key = "judge/security"
             scenarios.setdefault(key, [{"say": json.dumps({"findings": []})}])
         self.actions = scenarios.get(key, [])
@@ -397,7 +323,6 @@ class FakeAdapter(Adapter):
         return self._outcome
 
     async def _pause(self, seconds: float) -> bool:
-        """Sleep; whether an interrupt or the end of the turn came first."""
         try:
             await asyncio.wait_for(self._interrupted.wait(), seconds)
         except TimeoutError:
@@ -405,13 +330,11 @@ class FakeAdapter(Adapter):
         return True
 
     def _stopped(self) -> Outcome:
-        """How the turn ends when the agent was stopped while it waited."""
         if self._interrupted.is_set():
             return Outcome(False, "interrupted")
         return Outcome(True, None, None, "stopped at the end of the turn")
 
     async def _command(self, argv: list[str], shown) -> None:
-        """Run a command as the agent does, in its directory and environment, and note what it did."""
         proc = await asyncio.create_subprocess_exec(
             *argv,
             cwd=str(self.context.worktree),
@@ -530,10 +453,10 @@ class FakeAdapter(Adapter):
                         start_new_session=True,
                     )
             self._outcome = Outcome(True, None, usage, summary)
-        except Exception as exc:  # the test sees it as a failed turn
+        except Exception as exc:
             self._outcome = Outcome(False, f"the fake agent failed: {type(exc).__name__}: {exc}")
         finally:
-            if self._group is not None:  # as a runtime adapter kills its group once the agent ended
+            if self._group is not None:
                 with contextlib.suppress(OSError):
                     os.killpg(self._group.pid, signal.SIGKILL)
                 await asyncio.to_thread(self._group.wait)
@@ -543,7 +466,6 @@ class FakeAdapter(Adapter):
 def environment(
     scenarios: Path, messages: Path | None = None, starts: Path | None = None, cli: Path | None = None
 ) -> dict[str, str]:
-    """What the daemon's environment needs for this adapter."""
     env = {
         "EVO_WORKER_ADAPTERS": "claude-code=tests.worker.fake_adapter:FakeAdapter",
         "EVO_FAKE_SCENARIOS": str(scenarios),

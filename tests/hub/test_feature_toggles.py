@@ -1,11 +1,3 @@
-"""Turning the features of the hub on and off, as criterion a11 of plan hub-agent-plugins names it
-(``evo_agents.hub.features``, ``evo_agents.hub.server.hub_admin.routes.features``, ``evo_agents.hub.server.hub_admin.service.settings``): core
-declares chats, curator, kg, market and the rest; with nothing set every feature is on and no route is turned away, as on
-0.16.1; a hub admin turns a feature off for the whole hub or for one project, a project's layer over the hub's, and the
-routes and /mcp tools of a feature that is off answer 404 for that project (the 404 of an unknown project to someone
-who cannot see it); the Curator's night shift leaves out a project its Curator is off for; each change is a version
-that rolls back, with its audit row; and GET /v1/features tells the web what to leave out of its menus."""
-
 from types import SimpleNamespace
 
 import pytest
@@ -16,9 +8,6 @@ from tests.hub import live, pg
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 
 SECOND = "second-project"
-
-
-# The catalogue, without a hub
 
 
 def test_the_features_core_declares_and_the_routes_and_tools_each_owns():
@@ -34,7 +23,6 @@ def test_the_features_core_declares_and_the_routes_and_tools_each_owns():
         "tasks": ("instance", "project"),
         "docs": ("instance", "project"),
     }
-    # the seller is off until a hub admin turns it on; canvas, srs, tasks (plugins once) and docs until a project does
     assert [f.id for f in features.FEATURES if not f.default] == ["seller", "canvas", "srs", "tasks", "docs"]
     owners = {
         "/v1/chats": ("chats", None),
@@ -46,7 +34,7 @@ def test_the_features_core_declares_and_the_routes_and_tools_each_owns():
         "/v1/projects/demo/runs": None,
         "/v1/projects/demo/curatorship": None,
         "/v1/chatsroom": None,
-        "/v1/projects/Demo/curator": None,  # not a project's name: the route refuses it on its own
+        "/v1/projects/Demo/curator": None,
         "/v1/worker/chats": None,
         "/v1/x/canvas/demo": ("canvas", "demo"),
         "/v1/x/srs/demo/documents/4/versions": ("srs", "demo"),
@@ -58,8 +46,8 @@ def test_the_features_core_declares_and_the_routes_and_tools_each_owns():
         "/v1/marketplace": None,
         "/v1/seller/orders": ("seller", None),
         "/v1/seller-api/orders": None,
-        "/v1/plugins/install-github": None,  # installing from a release stays with the market off
-        "/v1/x/crm/demo/contacts": None,  # a plugin of the store, which its own gate turns away
+        "/v1/plugins/install-github": None,
+        "/v1/x/crm/demo/contacts": None,
     }
     for path, owner in owners.items():
         found = features.route_owner(path)
@@ -79,7 +67,7 @@ def test_a_projects_layer_wins_over_the_hubs_and_a_feature_neither_sets_is_on():
     assert not features.enabled(kg, {"kg": False}) and not features.enabled(kg, {}, {"kg": False})
     assert features.enabled(kg, {"kg": False}, {"kg": True})
     assert not features.enabled(kg, {"kg": True}, {"kg": False})
-    assert not features.enabled(chats, {"chats": False}, {"chats": True})  # the hub's alone: a project's is ignored
+    assert not features.enabled(chats, {"chats": False}, {"chats": True})
     assert features.problems({"kg": False, "curator": True}, "project") == []
     assert features.problems({"wiki": False}, "instance") == [
         "wiki: not a feature of this hub, which has chats, curator, kg, market, seller, canvas, srs, tasks, docs"
@@ -92,8 +80,6 @@ def test_a_projects_layer_wins_over_the_hubs_and_a_feature_neither_sets_is_on():
         "chats: it is turned on or off for the whole hub only, not for one project"
     ]
 
-
-# The routes
 
 if pg.DSN:
     from fastapi.testclient import TestClient
@@ -116,7 +102,6 @@ if pg.DSN:
 
 @pytest.fixture
 def toggles(hub_db, tmp_path, github):
-    """test_runs' members on project evo-agents, and second-project, which owner reads."""
     with TestClient(create_app(live.hub_config(hub_db, tmp_path, github)), base_url="https://hub.test") as client:
         headers = members(client, github)
         second = client.put(f"/v1/projects/{SECOND}", json=registration(), headers=headers["admin"])
@@ -133,8 +118,6 @@ def set_layer(hub, path: str, status: int = 200, **body) -> dict:
     return response.json()
 
 
-# PROJECT comes from test_runs, imported only with a database: the helpers read it when called, not at import, so
-# the tests of the catalogue above run without one (macOS and Windows in the full ci).
 def project_layer(project: str | None = None) -> str:
     return f"/v1/admin/projects/{project or PROJECT}/features"
 
@@ -192,10 +175,9 @@ def test_a_feature_turned_off_for_a_project_answers_404_there_and_nowhere_else(t
     turned_away(get(toggles, f"/v1/kg/{PROJECT}/graph", "reader"), off("kg", PROJECT))
     post = toggles.client.post(f"/v1/kg/{PROJECT}/builds", headers=toggles.headers["owner"])
     turned_away(post, off("kg", PROJECT))
-    # someone who cannot see the project learns nothing of it: the 404 of an unknown project
     stranger = get(toggles, f"/v1/kg/{PROJECT}/builds", "stranger")
     assert stranger.status_code == 404 and stranger.json()["message"].startswith(f"no project {PROJECT} that you can")
-    assert get(toggles, f"/v1/kg/{PROJECT}/builds", None).status_code == 401  # a credential first
+    assert get(toggles, f"/v1/kg/{PROJECT}/builds", None).status_code == 401
     assert get(toggles, f"/v1/kg/{SECOND}/builds").status_code == 200
     assert get(toggles, f"/v1/projects/{PROJECT}/curator").status_code == 200
 
@@ -205,7 +187,7 @@ def test_a_feature_turned_off_for_a_project_answers_404_there_and_nowhere_else(t
         feature["enabled"] == (feature["id"] not in ("seller", "canvas", "srs", "tasks", "docs"))
         for feature in mine["features"]
     )
-    assert get(toggles, "/v1/features", "stranger").json()["projects"] == []  # no grant on it
+    assert get(toggles, "/v1/features", "stranger").json()["projects"] == []
 
 
 @needs_pg
@@ -297,7 +279,7 @@ def test_feature_on_is_the_same_rule_in_sql(toggles):
     set_layer(toggles, project_layer(), values={"curator": True, "kg": False})
     assert on("curator") and not on("curator", SECOND) and not on("kg") and on("kg", SECOND)
     assert live.sql(toggles.db, select(feature_on("chats", literal(0))))[0][0] is True
-    assert not on("srs") and not on("srs", SECOND)  # off by default, as the plugin was until a project enabled it
+    assert not on("srs") and not on("srs", SECOND)
     set_layer(toggles, project_layer(), values={"srs": True})
     assert on("srs") and not on("srs", SECOND)
 
@@ -323,7 +305,7 @@ def test_a_tool_of_a_feature_turned_off_is_refused_as_its_route_is(hub):
     assert turned.status_code == 200, turned.text
     assert failed(hub, "alice", "kg_status") == "error: " + off("kg", project)
     assert failed(hub, "alice", "kg_search", {"query": "acme"}) == "error: " + off("kg", project)
-    ok(hub, "alice", "memory_search", {"query": "acme"})  # a tool of no feature
+    ok(hub, "alice", "memory_search", {"query": "acme"})
     turned = hub.client.post("/v1/admin/features", json={"values": {"curator": False}}, headers=hub.admin)
     assert turned.status_code == 200, turned.text
     assert failed(hub, "alice", "curator_figures") == "error: " + off("curator", project)
@@ -335,7 +317,7 @@ def test_canvas_srs_tasks_and_docs_are_features_the_store_leaves_out_and_enablin
     grant = {"role": "admin", "max_level": "internal"}
     made = toggles.client.put(f"/v1/admin/projects/{PROJECT}/grants/{OWNER}", json=grant, headers=admin)
     assert made.status_code == 200, made.text
-    owner = toggles.headers["owner"]  # an admin of the project, not of the hub
+    owner = toggles.headers["owner"]
     store = {plugin["name"] for plugin in get(toggles, "/v1/plugins", "admin").json()}
     assert not {"canvas", "srs", "tasks", "docs"} & store
     for name in ("canvas", "srs", "tasks", "docs"):
@@ -371,13 +353,11 @@ def test_canvas_srs_tasks_and_docs_are_features_the_store_leaves_out_and_enablin
     assert disabled.status_code == 200, disabled.text
     assert get(toggles, project_layer(), "admin").json()["values"] == {"tasks": False}
     assert get(toggles, f"/v1/x/tasks/{PROJECT}/settings").status_code == 404
-    set_layer(toggles, "/v1/admin/features", values={"canvas": True})  # the hub's layer turns it on everywhere
+    set_layer(toggles, "/v1/admin/features", values={"canvas": True})
     assert get(toggles, f"/v1/x/canvas/{SECOND}/canvases").status_code == 200
 
 
 def test_the_features_the_gate_keeps_between_requests_are_dropped_by_a_write_to_any_table_their_query_reads():
-    """kg-hub-serve-latency-2 a2: FeatureGate keeps ``feature_values`` in the process; a write of what their query
-    reads drops them."""
     from sqlalchemy import Table
     from sqlalchemy.sql import util as sql_util
 

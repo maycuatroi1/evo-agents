@@ -1,7 +1,3 @@
-"""Secrets in text (``evo_agents.kg.scrub``, ``evo_agents.sqlite_legacy.graph_text_rows``), what the hub's scrub reads with, and
-``evo-agents kg scrub`` and ``kg prune``, which have the hub scrub and prune a project: a machine keeps no corpus, memo
-or graph of its own to clean. Nothing these read answers a value."""
-
 import gzip
 import json
 import os
@@ -30,7 +26,7 @@ def test_run_summary_says_whether_a_run_was_full(fake_project):
     partial = Path(sync_project(project)[0].log)
     assert run_summary(full).full and not run_summary(partial).full
     assert run_summary(full).source == "docs" and len(run_summary(full).refs) >= 1
-    assert run_summary(full).paths == {}  # these items name no file
+    assert run_summary(full).paths == {}
     fake.set(items=[{**doc("a", rev="3"), "path": "docs/a.md"}])
     named = run_summary(Path(sync_project(project)[0].log))
     assert named.paths and set(named.paths) == named.refs and set().union(*named.paths.values()) == {"docs/a.md"}
@@ -61,9 +57,6 @@ def test_secrets_in_json_reads_keys_and_the_text_in_strings():
 def old_graph_file(
     path: Path, texts: list[tuple[str, str]], props: list[tuple[str, str]], *, edges: bool = True
 ) -> Path:
-    """A graph file as builds wrote before the hub kept graphs in its tables: ``texts`` in its full-text index,
-    ``props`` in its nodes, and an empty edges table unless ``edges`` is false. The hub's tests build theirs here,
-    where the raw SQL guard of the hub does not look."""
     path.unlink(missing_ok=True)
     db = sqlite3.connect(path)
     db.execute("CREATE TABLE node_fts (name TEXT, body TEXT)")
@@ -85,13 +78,12 @@ def test_graph_secrets_counts_the_rows_of_a_graph_file_holding_one(tmp_path):
         tmp_path / "old-graph.db",
         [("settings", f"export JWT_SECRET={LITERAL}\n"), ("readme", "Install.")],
         [("db", json.dumps({"password": LITERAL})), ("a", "{}")],
-        edges=False,  # a store of another schema
+        edges=False,
     )
     assert graph_secrets(path) == (2, {"password": 1, "secret": 1})
 
 
 def asked(monkeypatch, command: str) -> list:
-    """The arguments ``kg <command>`` hands the hub's command, which is not run."""
     seen = []
     monkeypatch.setattr(kg_cli, f"KG_{command.upper()}", lambda args: seen.append(args) or 0)
     return seen

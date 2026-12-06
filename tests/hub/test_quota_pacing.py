@@ -1,14 +1,3 @@
-"""Quota pacing, plan token-and-quota-economy, criterion a2: the strategy ``quota-pacing`` of
-``evo_agents.hub.accounts.pick``, set on a member's policy for a project and on each account pool of a project.
-
-``pick`` counts a window not reported, or whose reset has passed, as unused; it passes over an account whose five-hour
-window is at ``five_hour_ceiling_pct`` or over while a cooler one exists, keeps the ``hard_reserve_pct`` of a weekly
-window back while another account has more, and takes the account with the most of its weekly window left per hour
-until it resets. Through the hub: a member's policy and an account pool take the strategy and its two thresholds (an
-admin sets a pool's, a writer may not), each change audited, and a run of an agent whose pool paces takes the account
-the rules name, env accounts and provider accounts through the gateway alike (``gateway.service.accounts.paced_accounts``).
-"""
-
 import asyncio
 from datetime import UTC, datetime, timedelta
 
@@ -49,20 +38,16 @@ def chosen(candidates, pacing: Pacing | None = None) -> str:
     return found[0].name
 
 
-# The pick itself
-
-
 def test_quota_pacing_is_a_strategy_and_the_defaults_hold_its_thresholds():
     assert DEFAULT_POLICY["hard_reserve_pct"] == 10 and DEFAULT_POLICY["five_hour_ceiling_pct"] == 90
     assert pick([], QUOTA_PACING, now=NOW) is None
 
 
 def test_a_window_not_reported_or_past_its_reset_counts_as_unused():
-    fresh = Candidate(1, "fresh")  # nothing reported: a whole week left over a week
+    fresh = Candidate(1, "fresh")
     stale = Candidate(2, "stale", seven_day=Window(0.95, NOW - timedelta(minutes=1)), five_hour=Window(1.0, NOW))
     worn = Candidate(3, "worn", seven_day=week(0.5, 24 * 6))
     assert chosen([fresh, worn]) == "fresh"
-    # stale's week reset a minute ago and its five-hour window just now: both count as unused, as fresh's do
     assert chosen([stale, worn]) == "stale"
     assert chosen([fresh, stale]) in {"fresh", "stale"}
 
@@ -70,24 +55,24 @@ def test_a_window_not_reported_or_past_its_reset_counts_as_unused():
 def test_an_account_over_the_five_hour_ceiling_waits_while_a_cooler_one_exists():
     hot = Candidate(1, "hot", five_hour=Window(0.9, NOW + timedelta(hours=2)), seven_day=week(0.0, 2))
     cool = Candidate(2, "cool", five_hour=Window(0.89, NOW + timedelta(hours=2)), seven_day=week(0.5, 24 * 6))
-    assert chosen([hot, cool]) == "cool"  # hot's week resets soonest, but its five hours are at the ceiling
+    assert chosen([hot, cool]) == "cool"
     assert chosen([hot, cool], Pacing(five_hour_ceiling_pct=95)) == "hot"
     hotter = Candidate(3, "hotter", five_hour=Window(0.99, NOW + timedelta(hours=1)), seven_day=week(0.0, 24 * 6))
-    assert chosen([hot, hotter]) == "hot"  # all over it: the weekly pace decides
+    assert chosen([hot, hotter]) == "hot"
 
 
 def test_the_hard_reserve_is_kept_while_another_account_has_more():
-    low = Candidate(1, "low", seven_day=week(0.92, 1))  # 8% left within an hour: the best pace by far
+    low = Candidate(1, "low", seven_day=week(0.92, 1))
     high = Candidate(2, "high", seven_day=week(0.3, 24 * 5))
     assert chosen([low, high]) == "high"
     assert chosen([low, high], Pacing(hard_reserve_pct=5)) == "low"
-    assert chosen([low]) == "low"  # no other account: the reserve is spent
+    assert chosen([low]) == "low"
 
 
 def test_the_weekly_quota_that_resets_soonest_per_hour_is_spent_first():
-    soon = Candidate(1, "soon", seven_day=week(0.6, 10))  # 40% over 10 hours
-    later = Candidate(2, "later", seven_day=week(0.1, 24 * 6))  # 90% over 144 hours
-    blank = Candidate(3, "blank")  # 100% over a week
+    soon = Candidate(1, "soon", seven_day=week(0.6, 10))
+    later = Candidate(2, "later", seven_day=week(0.1, 24 * 6))
+    blank = Candidate(3, "blank")
     assert chosen([later, blank, soon]) == "soon"
     assert chosen([later, blank]) == "later"
 
@@ -107,8 +92,6 @@ def test_a_rejected_usage_counts_its_window_full():
     assert window_of({"status": "allowed"}, "seven_day") is None
 
 
-# Through the hub
-
 POOLS = f"/v1/projects/{PROJECT}/account-pools" if pg.DSN else ""
 
 
@@ -118,7 +101,6 @@ def secret_id(db, name: str) -> int:
 
 
 def report_usage(db, name: str, **windows: tuple[float, float]) -> None:
-    """Account ``name`` reported ``windows``: each a share used and the hours until it resets."""
     usage = {
         "status": "allowed",
         "windows": {
@@ -168,8 +150,6 @@ def test_an_admin_sets_the_policy_of_an_account_pool_and_a_writer_may_not(client
 
 @needs_db
 def test_the_runs_of_a_pacing_pool_take_the_account_the_rules_name(client, hub, hub_db):
-    """The pool's strategy, not DEFAULT_POLICY's round-robin: claude-c's week resets soonest, claude-a's five hours
-    are at the ceiling, claude-b keeps its reserve; once claude-c's week is spent down to the reserve, claude-b."""
     three(client, hub["owner"])
     changed = client.patch(f"{POOLS}/{POOL}", json={"strategy": QUOTA_PACING}, headers=hub["admin"])
     assert changed.status_code == 200, changed.text
@@ -184,8 +164,6 @@ def test_the_runs_of_a_pacing_pool_take_the_account_the_rules_name(client, hub, 
 
 @needs_db
 def test_the_gateway_narrows_a_runs_provider_accounts_to_the_one_quota_pacing_names(client, hub, hub_db):
-    """``gateway.service.accounts.paced_accounts`` on a run of the member's own, under the member's policy: all accounts
-    under another strategy, the best paced alone under quota-pacing, a cooling one never."""
     from evo_agents.hub.server.gateway.models.accounts import Account, Asker
     from evo_agents.hub.server.gateway.service.accounts import paced_accounts
     from tests.hub.test_credentials_api import env_secret, sample

@@ -1,16 +1,3 @@
-"""Invite links (``evo_agents.hub.server.identity.routes.invites``, plan autonomous-oss-growth, criterion a1): a hub admin makes a
-one-time link to join a project or to register one, lists and revokes it, and nobody else may; a signed-in member
-accepts it once, the second of two accepts at once finding it accepted; a link accepted, revoked, expired, unknown or
-bound to another login gives nothing; a register link's right makes its holder the admin of the one project they
-register; the token is shown once and stored nowhere; each of create, accept and revoke writes one audit row without
-it; the public preview of a link's page names who made it and, only to someone it is for, what it gives, never the
-login it is bound to; a holder sees nothing of another project; the web's sign-in comes back to a relative path of the hub alone;
-migration 0110 goes up and down; ``evo-agents hub admin invite create|list|revoke`` drives it all; and (criterion a2)
-the holder of a register link who runs ``evo-agents harness init`` and then ``evo-agents hub project register`` in a
-directory of repos becomes the admin of that one project.
-
-The parsing and the return path run without Postgres; everything that needs the hub skips without EVO_HUB_TEST_DSN."""
-
 from __future__ import annotations
 
 import json
@@ -48,16 +35,13 @@ if pg.DSN:
     from tests.hub.test_run_stream import serving
     from tests.hub.test_web_auth import CALLBACK, authorize, cookie, csrf_for, set_cookie, web_sign_in
 
-TOKEN = re.compile(r"evn_[A-Za-z0-9_-]{43}")  # 32 random bytes in base64url: 256 bits
+TOKEN = re.compile(r"evn_[A-Za-z0-9_-]{43}")
 ADMIN_ID = 302
 WRITER = {"kind": "join", "project": "demo", "role": "writer", "max_level": "internal"}
 REGISTER = {"kind": "register"}
 ACCEPT = "/v1/invites/accept"
 PREVIEW = "/v1/invites/preview"
 INVITES = "/v1/admin/invites"
-
-
-# Without the hub
 
 
 def test_hub_admin_invite_commands_are_in_the_contract():
@@ -67,7 +51,6 @@ def test_hub_admin_invite_commands_are_in_the_contract():
     listed = set(printed["hub admin invite list"]["json"]["keys"])
     assert {"id", "kind", "project", "role", "for_login", "created_by", "expires_at", "status", "accepted_by"} <= listed
     assert "token" not in listed and {"token", "url"} <= set(printed["hub admin invite create"]["json"]["keys"])
-    # the commands of hub admin that were there before the invite links are still there
     assert {"hub admin grant", "hub admin revoke", "hub admin users", "hub admin stats"} <= set(printed)
 
 
@@ -116,9 +99,6 @@ def test_the_invite_return_path_is_one_relative_path_of_the_hub(value, taken):
     from evo_agents.hub.server.identity.routes.web_auth import return_path
 
     assert return_path(value) == (value if taken else None)
-
-
-# The hub
 
 
 @pytest.fixture
@@ -192,7 +172,7 @@ def test_an_admin_makes_lists_and_revokes_invite_links_shown_once(client, github
         None,
     )
     lasts = sql(hub_db, select(tables.invites.c.expires_at - tables.invites.c.created_at))[0][0]
-    assert lasts == timedelta(days=7)  # the default
+    assert lasts == timedelta(days=7)
     register = created(client, admin, **REGISTER, for_login="Newcomer", days=30)
     assert (register["kind"], register["project"], register["role"], register["for_login"]) == (
         "register",
@@ -201,7 +181,6 @@ def test_an_admin_makes_lists_and_revokes_invite_links_shown_once(client, github
         "Newcomer",
     )
     assert register["token"] != invite["token"]
-    # the hub keeps the hash of each token, never a token
     stored = sql(hub_db, select(tables.invites.c.token_hash).order_by(tables.invites.c.id))
     assert stored == [(hash_token(invite["token"]),), (hash_token(register["token"]),)]
     dump = live.table_dump(hub_db)
@@ -235,11 +214,11 @@ def test_an_invite_link_is_made_only_as_its_kind_and_the_ladder_allow(client, hu
     refusals = [
         ({**WRITER, "days": 31}, 422),
         ({**WRITER, "days": 0}, 422),
-        ({"kind": "join", "project": "demo", "role": "writer"}, 422),  # no max level
+        ({"kind": "join", "project": "demo", "role": "writer"}, 422),
         ({**REGISTER, "project": "demo"}, 422),
         ({**REGISTER, "role": "reader"}, 422),
         ({**WRITER, "role": "owner"}, 422),
-        ({**WRITER, "max_level": "top-secret"}, 422),  # not a level of demo's ladder
+        ({**WRITER, "max_level": "top-secret"}, 422),
         ({**WRITER, "for_login": "not a login"}, 422),
         ({"kind": "lurk"}, 422),
         ({**WRITER, "project": "elsewhere"}, 404),
@@ -260,7 +239,7 @@ def test_only_a_hub_admin_makes_lists_or_revokes_an_invite_link(client, github, 
     add_project(hub_db, "demo")
     invite = created(client, admin, **WRITER)
     member_headers = member(client, github, "member", 501)
-    granted = {"role": "admin", "max_level": "secret"}  # even the admin role on the project is not enough
+    granted = {"role": "admin", "max_level": "secret"}
     assert client.put("/v1/admin/projects/demo/grants/member", json=granted, headers=admin).status_code == 200
     session = web_sign_in(client, github, Account("member", 501))
     web = {**cookie(session), "X-Evo-CSRF": csrf_for(client, session)}
@@ -282,9 +261,9 @@ def test_only_a_hub_admin_makes_lists_or_revokes_an_invite_link(client, github, 
 def test_accepting_a_join_invite_on_the_web_grants_as_hub_admin_grant_does(client, github, hub_db, admin):
     add_project(hub_db, "demo")
     invite = created(client, admin, **WRITER, for_login="NewComer")
-    session = web_sign_in(client, github, Account("newcomer", 701))  # the login of the link, in another case
+    session = web_sign_in(client, github, Account("newcomer", 701))
     web = {**cookie(session), "X-Evo-CSRF": csrf_for(client, session)}
-    assert client.post(ACCEPT, json={"token": invite["token"]}, headers=cookie(session)).status_code == 403  # no CSRF
+    assert client.post(ACCEPT, json={"token": invite["token"]}, headers=cookie(session)).status_code == 403
     answer = accepted(client, web, invite["token"])
     assert (answer["id"], answer["status"], answer["accepted_by"]) == (invite["id"], "accepted", "newcomer")
     assert "token" not in answer
@@ -294,7 +273,6 @@ def test_accepting_a_join_invite_on_the_web_grants_as_hub_admin_grant_does(clien
     assert sql(hub_db, select(grants.c.role, grants.c.max_level, grants.c.granted_by)) == [
         ("writer", "internal", admin_id)
     ]
-    # a link works once: accepting it again gives nothing more
     again = client.post(ACCEPT, json={"token": invite["token"]}, headers=web)
     assert again.status_code == 410 and again.json()["error"] == "gone"
     assert "accepted already" in again.json()["message"] and "nothing was granted" in again.json()["message"]
@@ -321,7 +299,7 @@ def test_a_join_invite_never_lowers_the_grant_its_member_holds(client, github, h
     assert grants_of(client, junior) == [("demo", "writer", "internal")]
     mixed = created(client, admin, **{**WRITER, "role": "reader", "max_level": "customer"})
     accepted(client, junior, mixed["token"])
-    assert grants_of(client, junior) == [("demo", "writer", "customer")]  # the higher role and the higher level
+    assert grants_of(client, junior) == [("demo", "writer", "customer")]
 
 
 @needs_pg
@@ -357,11 +335,11 @@ def test_an_invite_accepted_revoked_expired_unknown_or_for_another_login_gives_n
         response = client.post(ACCEPT, json={"token": token}, headers=newcomer)
         assert response.status_code == status, (said, response.text)
         assert said in response.json()["message"] and "nothing was granted" in response.json()["message"]
-        assert "someone-else" not in response.json()["message"]  # the login a link is bound to stays the admin's
+        assert "someone-else" not in response.json()["message"]
     assert grants_of(client, newcomer) == []
     assert sql(hub_db, select(func.count()).select_from(tables.audit)) == before
     assert sql(hub_db, select(invites.c.id).where(invites.c.accepted_by.is_not(None))) == [(used["id"],)]
-    assert client.post(f"{INVITES}/{used['id']}/revoke", headers=admin).status_code == 409  # a grant is taken back
+    assert client.post(f"{INVITES}/{used['id']}/revoke", headers=admin).status_code == 409
     assert client.post(ACCEPT, json={"token": revoked["token"]}).status_code == 401
 
 
@@ -384,8 +362,6 @@ def test_an_invite_page_shows_what_a_link_gives_only_to_whom_it_is_for(client, g
     register = created(client, admin, **REGISTER, for_login="newcomer")
     before = invite_audit(hub_db)
 
-    # a visitor who has not signed in: who invites, and what an unbound link gives; a bound link says no more than that
-    # it is bound, never to whom
     seen = previewed(client, unbound["token"])
     assert {key: seen[key] for key in ("kind", "invited_by", "status", "bound", "viewer", "for_viewer")} == {
         "kind": "join",
@@ -402,21 +378,18 @@ def test_an_invite_page_shows_what_a_link_gives_only_to_whom_it_is_for(client, g
     stranger = previewed(client, register["token"])
     assert (stranger["kind"], stranger["bound"], gives(stranger)) == ("register", True, (None, None, None))
 
-    # signed in as another login: still nothing of a bound link, and it is not theirs to accept
     other = cookie(web_sign_in(client, github, Account("someone", 702)))
     theirs_not = previewed(client, bound["token"], other)
     assert (theirs_not["viewer"], theirs_not["for_viewer"], gives(theirs_not)) == ("someone", False, (None, None, None))
     assert previewed(client, unbound["token"], other)["for_viewer"] is True
 
-    # the login of the link, in another case: its project and role, and the right to accept it
     session = web_sign_in(client, github, Account("newcomer", 701))
     mine = previewed(client, bound["token"], cookie(session))
     assert (mine["viewer"], mine["for_viewer"], gives(mine)) == ("newcomer", True, ("demo", "writer", "internal"))
     assert previewed(client, register["token"], cookie(session))["for_viewer"] is True
-    assert invite_audit(hub_db) == before  # reading a link writes nothing
+    assert invite_audit(hub_db) == before
     assert grants_of(client, cookie(session)) == []
 
-    # once accepted, the member who accepted it still sees what it gave; anyone else sees an accepted link, nothing more
     accepted(client, {**cookie(session), "X-Evo-CSRF": csrf_for(client, session)}, unbound["token"])
     after = previewed(client, unbound["token"], cookie(session))
     assert (after["status"], after["accepted_by_viewer"], gives(after)) == (
@@ -432,7 +405,6 @@ def test_an_invite_page_shows_what_a_link_gives_only_to_whom_it_is_for(client, g
             (None, None, None),
         )
 
-    # a revoked link shows nothing it gave; an unknown token is 404, and a stale session reads as nobody signed in
     assert client.post(f"{INVITES}/{bound['id']}/revoke", headers=admin).status_code == 200
     revoked = previewed(client, bound["token"], cookie(session))
     assert (revoked["status"], gives(revoked)) == ("revoked", (None, None, None))
@@ -476,7 +448,7 @@ def test_a_register_invite_lets_its_holder_register_one_project_as_its_admin(cli
     right = created(client, admin, **REGISTER, for_login="founder")
     answer = accepted(client, founder, right["token"])
     assert (answer["status"], answer["project"], answer["used_at"]) == ("accepted", None, None)
-    assert grants_of(client, founder) == []  # the right alone, no grant yet
+    assert grants_of(client, founder) == []
 
     registered = client.put("/v1/projects/fresh", json=registration(), headers=founder)
     assert registered.status_code == 200, registered.text
@@ -485,7 +457,6 @@ def test_a_register_invite_lets_its_holder_register_one_project_as_its_admin(cli
     assert grants_of(client, founder) == [("fresh", "admin", LEVELS[-1])]
     (row,) = [i for i in client.get(INVITES, headers=admin).json() if i["id"] == right["id"]]
     assert (row["status"], row["project"], row["used_at"] is not None) == ("accepted", "fresh", True)
-    # the right is spent: a second new project is refused, and the founder updates their own as its admin
     another = client.put("/v1/projects/another", json=registration(), headers=founder)
     assert another.status_code == 403
     updated = client.put("/v1/projects/fresh", json=registration(repos=[]), headers=founder)
@@ -517,7 +488,6 @@ def test_a_revoked_register_invite_right_registers_nothing(client, github, hub_d
     refused = client.put("/v1/projects/fresh", json=registration(), headers=holder)
     assert refused.status_code == 403
     assert sql(hub_db, select(func.count()).select_from(tables.projects)) == [(0,)]
-    # a hub admin who registers the name first leaves the holder's next right unused
     second = created(client, admin, **REGISTER)
     accepted(client, holder, second["token"])
     assert client.put("/v1/projects/taken", json=registration(), headers=admin).status_code == 200
@@ -527,7 +497,6 @@ def test_a_revoked_register_invite_right_registers_nothing(client, github, hub_d
 
 
 def lend_to_default_agent(db, project: str, secret: str) -> None:
-    """The member's account ``secret`` put in an account pool of ``project`` that the project's default agent uses."""
     from sqlalchemy import insert
 
     ap, p, s, pools = tables.agent_profiles, tables.projects, tables.secrets, tables.account_pools
@@ -545,7 +514,6 @@ def test_project_isolation_an_invite_holder_sees_nothing_of_another_project(clie
     from tests.hub.test_runs import PLAN, PROJECT, plan_body
 
     owner = member(client, github, "owner", 601)
-    # Another project with something of each kind: a plan, a run, a memory, a secret its owner leases as an account
     assert client.put(f"/v1/projects/{PROJECT}", json=plans_registration(), headers=admin).status_code == 200
     grant = {"role": "writer", "max_level": "internal"}
     assert client.put(f"/v1/admin/projects/{PROJECT}/grants/owner", json=grant, headers=admin).status_code == 200
@@ -553,7 +521,7 @@ def test_project_isolation_an_invite_holder_sees_nothing_of_another_project(clie
     assert pushed.status_code == 200, pushed.text
     secret = {"projects": [PROJECT], "kind": "env", "env_var": "CLAUDE_CODE_OAUTH_TOKEN", "value": "sk-" + "x" * 40}
     assert client.put("/v1/secrets/claude-main", json=secret, headers=owner).status_code == 200
-    lend_to_default_agent(hub_db, PROJECT, "claude-main")  # the account a run of the project's default agent takes
+    lend_to_default_agent(hub_db, PROJECT, "claude-main")
     run = client.post(f"/v1/projects/{PROJECT}/runs", json={"plan_id": PLAN, "steps": [2]}, headers=owner)
     assert run.status_code == 201, run.text
     run_id = run.json()[0]["id"]
@@ -568,7 +536,6 @@ def test_project_isolation_an_invite_holder_sees_nothing_of_another_project(clie
     memory = client.put("/v1/memories", params={"sink": "hub"}, json=note, headers=owner)
     assert memory.status_code == 200, memory.text
 
-    # The holder joins one project with a link and registers another with a right
     add_project(hub_db, "side")
     holder = member(client, github, "holder", 602)
     accepted(client, holder, created(client, admin, **{**WRITER, "project": "side", "max_level": "secret"})["token"])
@@ -590,7 +557,7 @@ def test_project_isolation_an_invite_holder_sees_nothing_of_another_project(clie
         "/v1/accounts/claude-main",
     ]
     for path in hidden:
-        assert client.get(path, headers=owner).status_code == 200, path  # each is there, for the project's own member
+        assert client.get(path, headers=owner).status_code == 200, path
         response = client.get(path, headers=holder)
         assert response.status_code == 404, (path, response.text)
     memories = client.get("/v1/memories", params={"project": PROJECT}, headers=holder)
@@ -603,7 +570,6 @@ def test_project_isolation_an_invite_holder_sees_nothing_of_another_project(clie
     assert client.get("/v1/secrets", headers=holder).json() == []
     assert [account["name"] for account in client.get("/v1/accounts", headers=owner).json()] == ["claude-main"]
     assert client.get("/v1/accounts", headers=holder).json() == []
-    # and the owner, who sees their own project, sees none of the holder's
     assert sorted(p["name"] for p in client.get("/v1/projects", headers=owner).json()) == [PROJECT]
 
 
@@ -639,8 +605,8 @@ def test_migration_0110_adds_the_invite_links_and_takes_them_back(hub_db):
     sql(hub_db, invites.insert().values(good))
     for bad, check in (
         ({**good, "token_hash": "b" * 64, "kind": "lurk"}, "invites_check"),
-        ({**good, "token_hash": "c" * 64, "role": "reader"}, "invites_check"),  # a register link names no role
-        ({**good, "token_hash": "d" * 64, "kind": "join"}, "invites_check"),  # a join link names its project
+        ({**good, "token_hash": "c" * 64, "role": "reader"}, "invites_check"),
+        ({**good, "token_hash": "d" * 64, "kind": "join"}, "invites_check"),
         ({**good, "token_hash": "e" * 64, "for_login": "not a login"}, "invites_check"),
         ({**good, "token_hash": "the token itself"}, "invites_check"),
         ({**good, "expires_at": func.now() - timedelta(1), "token_hash": "f" * 64}, "invites_check"),
@@ -654,12 +620,8 @@ def test_migration_0110_adds_the_invite_links_and_takes_them_back(hub_db):
     assert "invites" in public_tables(hub_db)
 
 
-# The command line
-
-
 @pytest.fixture
 def hub(hub_db, tmp_path, github):
-    """The hub under uvicorn with project demo, and a home signed in for the hub admin and for a member."""
     app = create_app(live.hub_config(hub_db, tmp_path, github, **live.web_changes(github)))
     with serving(app) as url, httpx.Client(base_url=url, timeout=10) as client:
         add_project(hub_db, "demo")
@@ -712,8 +674,6 @@ def test_hub_admin_invite_create_list_and_revoke_from_the_command_line(hub, monk
 def test_harness_init_then_project_register_makes_a_register_invite_holder_its_admin(
     hub, github, monkeypatch, capsys, tmp_path, hub_db
 ):
-    """The path of a newcomer, end to end: `harness init` in a directory of repos, a register link accepted, and
-    `hub project register` of what init wrote makes them the admin of that one project and of no other."""
     from evo_agents.hub.registration import registration as harness_registration
     from tests.harness.test_harness_init import git_repo
 
@@ -733,13 +693,12 @@ def test_harness_init_then_project_register_makes_a_register_invite_holder_its_a
 
     workspace = harness("acme-tools")
     before = run(founder, "hub", "project", "register", str(workspace))
-    assert before.code == 1 and "needs a hub admin" in before.err  # no right yet
+    assert before.code == 1 and "needs a hub admin" in before.err
 
     right = as_json(
         run(hub.homes[ADMIN], "hub", "admin", "invite", "create", "--register", "--for", "founder", "--json")
     )
     assert hub.client.post(ACCEPT, json={"token": right["token"]}, headers=bearer(signed_in)).status_code == 200
-    # a name the hub has already is still refused, and leaves the right unused
     named_demo = harness("acme-demo", "--project", "demo")
     refused = run(founder, "hub", "project", "register", str(named_demo))
     assert refused.code == 1 and "admin role on project demo" in refused.err
@@ -754,7 +713,6 @@ def test_harness_init_then_project_register_makes_a_register_invite_holder_its_a
     ]
     assert listed[0]["harness"]["name"] == "acme-tools"
 
-    # the right is spent: a second new project is refused, by the command line and by the API alike
     other = harness("acme-other")
     again = run(founder, "hub", "project", "register", str(other))
     assert again.code == 1 and "needs a hub admin" in again.err
@@ -764,5 +722,4 @@ def test_harness_init_then_project_register_makes_a_register_invite_holder_its_a
         ("acme-tools",),
         ("demo",),
     ]
-    # and the founder sees nothing of the project they were not given
     assert hub.client.get("/v1/projects/demo", headers=bearer(signed_in)).status_code == 404

@@ -1,6 +1,3 @@
-"""A mention of a use case's code in a commit message, a pull request's title and body or a comment of the code is an
-edge to the node of the use case, the old number of a use case (an alias) included (plan srs-backlog-loop, a4)."""
-
 from pathlib import Path
 
 import pytest
@@ -14,12 +11,11 @@ from tests.kg.projects import commit, git, make_project, write
 
 CODE, ALIAS = "UC CCACT-372", "UC 41"
 NODE = f"usecase:{CODE}"
-TOKEN = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"  # made up: what a token looks like, never one
+TOKEN = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"
 
 
 @pytest.fixture
 def github(monkeypatch):
-    """GitHub stood in for: the pages it answers."""
     fake = type("FakeGitHub", (), {})()
     fake.pages = []
     monkeypatch.setattr(
@@ -45,8 +41,6 @@ def pull(number: int, title: str, body: str) -> dict:
 
 
 def with_use_case_codes(base: Path, home: Path):
-    """The project of ``make_project`` whose identifiers are the codes of the hub's use cases, as its source gives them:
-    ``UC <area>-<n>`` and the old numbers of use cases, mapped to the code they stand for."""
     root = base / "demo-harness"
     path = root / "knowledge.yaml"
     text = path.read_text(encoding="utf-8")
@@ -93,20 +87,20 @@ def test_commit_messages_pull_requests_and_comments_mention_the_use_case(tmp_pat
 
     edges = edges_of(project)
     assert ("app:commit:" + first, "mentions", NODE) in edges
-    assert ("app:commit:" + second, "mentions", NODE) in edges  # the alias reaches the node of its code
+    assert ("app:commit:" + second, "mentions", NODE) in edges
     assert not [e for e in edges if e[0] == "app:commit:" + third and e[2].startswith("usecase:")]
     assert ("app:pr:7", "mentions", NODE) in edges
     assert not [e for e in edges if e[0] == "app:pr:8" and e[2].startswith("usecase:")]
     assert ("app:file:app/login.py", "mentions", NODE) in edges
     assert ("app:file:app/old.ts", "mentions", NODE) in edges
-    assert not [e for e in edges if e[2] == f"usecase:{ALIAS}"]  # no node of the alias itself
+    assert not [e for e in edges if e[2] == f"usecase:{ALIAS}"]
     assert not [e for e in edges if e[0] == "app:file:app/more.py" and e[2].startswith("usecase:")]
 
 
 def test_a_code_outside_a_comment_or_a_message_is_no_mention(tmp_path, kg_env):
     make_project(tmp_path, kg_env)
     app = tmp_path / "demo-app"
-    write(app / "app/plain.py", f'NAME = "{CODE}"\n')  # a string is not a comment
+    write(app / "app/plain.py", f'NAME = "{CODE}"\n')
     commit(app, "Add a constant")
     project = with_use_case_codes(tmp_path, kg_env)
     assert sync_project(project, ["app"])[0].ok

@@ -1,16 +1,3 @@
-"""The outputs of a local session: what SendUserFile sent, the page the Artifact tool published, the files of `hub
-send`, and the images of the tools' results become outputs of the session's local run on the hub; the tool's event
-keeps a reference in place of the image; a question of the session's dialog carries the files sent since the person's
-last message; text files are redacted before they leave the machine. The hooks only queue on this machine and start
-the sender in the background, so a hub or blob store that does not answer costs the session nothing.
-
-The payloads are built from the shapes of the transcript of run #84 (a Code tab session of Claude Desktop,
-2026-10-17): SendUserFile's input ``files``, ``caption``, ``status``, ``display`` and its result's ``attachments``; the
-Artifact tool's ``file_path`` and the ``url`` and ``title`` of its result (a publish of 2026-10-18); a Read of a PNG
-(``{"type": "image", "file": {"base64", "type", ...}}``) and the result of ``mcp__Claude_Browser__browser_batch`` (text
-blocks and ``{"type": "image", "source": {"type": "base64", ...}}``). The hub is a function, as in
-test_local_sync.py, except the last test, which runs the hooks against ``hub serve`` and a fake S3."""
-
 import base64
 import dataclasses
 import hashlib
@@ -35,7 +22,7 @@ from tests.hub import live, pg
 from tests.hub import test_local_sync as base_tests
 from tests.hub.test_local_sync import SECRET, SESSION, TOKEN, URL, FakeHub, fire, payload, session_file
 
-own_home = base_tests.own_home  # each test has a home of its own
+own_home = base_tests.own_home
 
 BASE = "/v1/projects/demo/local-runs/7"
 STORE = "https://r2.test"
@@ -52,16 +39,14 @@ def sha(data: bytes) -> str:
 
 
 class OutputsHub(FakeHub):
-    """A local run's routes and those of its outputs, in memory, with the blob store's presigned PUTs."""
-
     def __init__(self):
         super().__init__()
         self.tool_images = True
-        self.held: dict[str, bytes] = {}  # what the project holds, by SHA-256
-        self.uploads: dict[str, tuple[str, bytes | None]] = {}  # upload id: (sha256, bytes PUT)
+        self.held: dict[str, bytes] = {}
+        self.uploads: dict[str, tuple[str, bytes | None]] = {}
         self.outputs: list[dict] = []
         self.decisions = 100
-        self.refuse: dict[str, int] = {}  # name: status the record of an output of that name gets
+        self.refuse: dict[str, int] = {}
         self.store_down = False
 
     def send(self, method, url, headers, data, timeout):
@@ -138,14 +123,12 @@ def hub(monkeypatch) -> OutputsHub:
 
 @pytest.fixture
 def spawned(monkeypatch) -> list[int]:
-    """The senders the hooks start, as the waits they were given; none runs unless a test runs it."""
     started: list[int] = []
     monkeypatch.setattr(local_outputs, "spawn_sender", lambda wait=local_outputs.SEND_WAIT: started.append(wait))
     return started
 
 
 def send_queued() -> int:
-    """What the sender a hook started does, in this process."""
     return local_send.send_queued(0)
 
 
@@ -154,12 +137,10 @@ def queue(home: Path) -> dict:
 
 
 def shot_name(call: str = "toolu_shot") -> str:
-    """The name of the image of a browser_batch call: the tool's own name and the end of the call's id."""
     return f"browser_batch-{call[-8:]}.jpg"
 
 
 def shot_payload(home: Path, call: str = "toolu_shot", image: bytes = JPEG) -> dict:
-    """A browser_batch of run #84: a resize, a navigation and a screenshot, the image last."""
     return payload(
         home,
         tool_name="mcp__Claude_Browser__browser_batch",
@@ -181,7 +162,6 @@ def shot_payload(home: Path, call: str = "toolu_shot", image: bytes = JPEG) -> d
 
 
 def read_payload(home: Path, image: bytes = PNG) -> dict:
-    """A Read of a PNG, as Claude Code hands it to the hook."""
     return payload(
         home,
         tool_name="Read",
@@ -200,7 +180,6 @@ def read_payload(home: Path, image: bytes = PNG) -> dict:
 
 
 def send_user_file(home: Path, files: list[Path], caption: str, call: str = "toolu_send") -> dict:
-    """SendUserFile of run #84: its input and result, the paths of this test's files."""
     return payload(
         home,
         tool_name="SendUserFile",
@@ -226,7 +205,6 @@ def send_user_file(home: Path, files: list[Path], caption: str, call: str = "too
 
 
 def artifact_payload(home: Path, page: Path) -> dict:
-    """A publish of the Artifact tool, its input and result as a transcript of 2026-10-18 holds them."""
     return payload(
         home,
         tool_name="Artifact",
@@ -254,9 +232,6 @@ def files(home: Path) -> tuple[Path, Path]:
     report = scratch / "Thiết kế trang run.md"
     report.write_text(f"# Report\n\nThe key was {SECRET} and the hub token {TOKEN}.\n", encoding="utf-8")
     return image, report
-
-
-# What a payload holds, read defensively
 
 
 def test_the_shapes_of_run_84_give_their_images_and_files_and_strange_ones_give_nothing(own_home):
@@ -321,20 +296,17 @@ def test_a_payload_past_the_parse_limit_still_gives_the_tool_s_event(own_home):
     assert local_outputs.read_payload(io.StringIO("{")) == {} and local_outputs.read_payload(io.StringIO("")) == {}
 
 
-# The hooks queue, the sender sends
-
-
 def test_a_screenshot_becomes_a_tool_output_and_its_event_holds_a_reference(
     own_home, hub, spawned, monkeypatch, capsys
 ):
-    big = JPEG * 900  # with its base64, the payload is past the 1 MiB the other hooks read
+    big = JPEG * 900
     data = shot_payload(own_home, image=big)
     assert len(json.dumps(data)) > hooks.MAX_PAYLOAD
     started = time.monotonic()
     assert fire("local-tool", data, monkeypatch, capsys) == (0, "", "")
     assert time.monotonic() - started < local_sync.BUDGET["tool"]
     update = [e for e in hub.events if e["kind"] == "tool_call_update"][0]["body"]
-    assert update["content"][1]["content"] == {  # the link a worker's run writes too
+    assert update["content"][1]["content"] == {
         "type": "resource_link",
         "uri": f"evo-output:sha256:{sha(big)}",
         "name": shot_name(),
@@ -344,7 +316,7 @@ def test_a_screenshot_becomes_a_tool_output_and_its_event_holds_a_reference(
     assert "computer: screenshot taken" in update["content"][0]["content"]["text"]
     encoded = b64(big)[:64]
     assert encoded not in json.dumps(hub.calls) and encoded not in json.dumps(session_file(own_home))
-    assert spawned == [local_outputs.SEND_WAIT]  # the hook uploads nothing itself
+    assert spawned == [local_outputs.SEND_WAIT]
     assert [(i["source"], i["sha256"], i["tool_call_id"]) for i in queue(own_home)["items"]] == [
         ("tool", sha(big), "toolu_shot")
     ]
@@ -361,7 +333,7 @@ def test_a_screenshot_becomes_a_tool_output_and_its_event_holds_a_reference(
     ]
 
     fire("local-tool", shot_payload(own_home, call="toolu_again", image=big), monkeypatch, capsys)
-    assert queue(own_home)["items"] == []  # the run holds that image already
+    assert queue(own_home)["items"] == []
 
 
 def test_sent_files_and_a_published_page_go_as_sent_outputs_text_redacted(own_home, hub, spawned, monkeypatch, capsys):
@@ -381,12 +353,12 @@ def test_sent_files_and_a_published_page_go_as_sent_outputs_text_redacted(own_ho
     ]
     assert hub.outputs[0]["caption"] == "Trang run ở 375 px, key sk-ant-***"
     assert hub.outputs[2]["caption"].startswith("Plan Step Graph: https://claude.ai/artifact/AZqjuopoXWRJrwLpQFwybt")
-    assert hub.held[hub.outputs[0]["sha256"]] == PNG  # an image is never changed
+    assert hub.held[hub.outputs[0]["sha256"]] == PNG
     sent_report = hub.held[hub.outputs[1]["sha256"]].decode()
     assert SECRET not in sent_report and TOKEN not in sent_report and "***" in sent_report
     assert SECRET not in hub.held[hub.outputs[2]["sha256"]].decode()
     assert {o["tool_call_id"] for o in hub.outputs} == {"toolu_send", "toolu_artifact"}
-    assert report.read_text(encoding="utf-8").count(SECRET) == 1  # the file on this machine stays as it was
+    assert report.read_text(encoding="utf-8").count(SECRET) == 1
 
 
 def test_hub_send_sends_files_of_a_cli_session_at_once(own_home, hub, spawned, monkeypatch, capsys):
@@ -427,8 +399,8 @@ def test_tool_images_switched_off_are_never_uploaded_and_no_longer_taken(own_hom
     assert not [c for c in hub.calls if c[1].endswith("/output-uploads") and "tool" in json.dumps(c[2])]
     assert queue(own_home)["tool_images"] is False and queue(own_home)["items"] == []
     fire("local-tool", read_payload(own_home), monkeypatch, capsys)
-    assert queue(own_home)["items"] == []  # not even kept on this machine
-    hub.tool_images = True  # switched on again: once the switch read is old, the next image goes and reads it again
+    assert queue(own_home)["items"] == []
+    hub.tool_images = True
     monkeypatch.setattr(local_outputs, "SWITCH_TTL", 0.0)
     fire("local-tool", read_payload(own_home, image=PNG * 2), monkeypatch, capsys)
     send_queued()
@@ -446,13 +418,13 @@ def test_a_hub_or_store_that_does_not_answer_keeps_the_outputs_for_later(own_hom
     started = time.monotonic()
     assert fire("local-tool", shot_payload(own_home), monkeypatch, capsys) == (0, "", "")
     assert time.monotonic() - started < local_sync.BUDGET["tool"]
-    assert spawned == [local_outputs.SEND_WAIT]  # the hook does not wait for the hub: the sender finds it silent
+    assert spawned == [local_outputs.SEND_WAIT]
     assert send_queued() == 0
     assert hub.outputs == [] and len(queue(own_home)["items"]) == 1
     state = hooks.HookState(own_home / ".evo" / "hub")
     assert state.down_since(URL, time.time()) is not None
     fire("local-tool", read_payload(own_home), monkeypatch, capsys)
-    assert spawned == [local_outputs.SEND_WAIT]  # for COOLDOWN seconds no hook starts another
+    assert spawned == [local_outputs.SEND_WAIT]
     assert len(queue(own_home)["items"]) == 2
 
     hub.down = False
@@ -468,7 +440,7 @@ def test_a_hub_or_store_that_does_not_answer_keeps_the_outputs_for_later(own_hom
 
     hub.store_down = False
     state.mark_up(URL)
-    fire("stop", payload(own_home), monkeypatch, capsys)  # the next hook starts the sender again
+    fire("stop", payload(own_home), monkeypatch, capsys)
     assert spawned == [local_outputs.SEND_WAIT] * 3
     send_queued()
     assert sorted(o["source"] for o in hub.outputs) == ["tool", "tool"] and queue(own_home)["items"] == []
@@ -478,7 +450,7 @@ def test_an_output_the_hub_refuses_is_dropped_and_the_others_go(own_home, hub, s
     image, report = files(own_home)
     hub.refuse["run-page-truoc-sau.png"] = 413
     fire("local-tool", send_user_file(own_home, [image, report], "two files"), monkeypatch, capsys)
-    report.unlink()  # before the sender copied it
+    report.unlink()
     send_queued()
     assert hub.outputs == [] and queue(own_home)["items"] == []
     log = (own_home / ".evo" / "hub" / "local-outputs" / "send.log").read_text(encoding="utf-8")
@@ -491,7 +463,7 @@ def test_a_session_outside_a_hub_project_or_unknown_to_the_hub_loses_its_queue(
     fire("local-tool", shot_payload(own_home), monkeypatch, capsys)
     rec = session_file(own_home)
     path = own_home / ".evo" / "hub" / "local" / f"{SESSION}.json"
-    path.write_text(json.dumps({**rec, "run_id": 8}), encoding="utf-8")  # a run the hub does not know
+    path.write_text(json.dumps({**rec, "run_id": 8}), encoding="utf-8")
     send_queued()
     assert not (own_home / ".evo" / "hub" / "local-outputs" / SESSION).exists()
     assert hub.outputs == []
@@ -509,18 +481,18 @@ def test_a_question_carries_the_files_sent_since_the_person_s_last_message(own_h
     fire("local-tool", send_user_file(own_home, [report], "earlier"), monkeypatch, capsys)
     send_queued()
     fire("user-prompt", payload(own_home, prompt="second"), monkeypatch, capsys)
-    fire("local-tool", shot_payload(own_home), monkeypatch, capsys)  # a tool image is no file sent
+    fire("local-tool", shot_payload(own_home), monkeypatch, capsys)
     fire("local-tool", send_user_file(own_home, [image], "now", call="toolu_now"), monkeypatch, capsys)
     monkeypatch.setattr(local_outputs, "spawn_sender", lambda wait=0: (spawned.append(wait), send_queued()))
     assert fire("local-ask", dialog, monkeypatch, capsys) == (0, "", "")
     (asked,) = hub.of("POST", "/decisions")
     now = [o["id"] for o in hub.outputs if o["name"] == "run-page-truoc-sau.png"]
-    assert asked["output_ids"] == now and spawned[-1] == 0  # the question started the sender at once
+    assert asked["output_ids"] == now and spawned[-1] == 0
 
-    hub.outputs = [o for o in hub.outputs if o["id"] not in now]  # deleted on the hub meanwhile
+    hub.outputs = [o for o in hub.outputs if o["id"] not in now]
     fire("local-ask", {**dialog, "tool_use_id": "toolu_ask2"}, monkeypatch, capsys)
     first, second = hub.of("POST", "/decisions")[1:]
-    assert first["output_ids"] == now and "output_ids" not in second  # asked again without them
+    assert first["output_ids"] == now and "output_ids" not in second
     fire("user-prompt", payload(own_home, prompt="third"), monkeypatch, capsys)
     fire("local-ask", {**dialog, "tool_use_id": "toolu_ask3"}, monkeypatch, capsys)
     assert "output_ids" not in hub.of("POST", "/decisions")[-1]
@@ -528,14 +500,13 @@ def test_a_question_carries_the_files_sent_since_the_person_s_last_message(own_h
 
 def test_the_sender_waits_for_a_session_that_queued_outputs_at_its_first_hook_to_register(own_home, hub, monkeypatch):
     found = local_outputs.found_in(shot_payload(own_home))
-    local_outputs.take(SESSION, URL, found, TOKEN, "toolu_shot")  # the hook queues before it registers the session
+    local_outputs.take(SESSION, URL, found, TOKEN, "toolu_shot")
     monkeypatch.setattr(local_send.time, "sleep", lambda seconds: fire_register(own_home, monkeypatch))
     send_queued()
     assert [o["source"] for o in hub.outputs] == ["tool"]
 
 
 def fire_register(own_home: Path, monkeypatch) -> None:
-    """The hook's registering, done while the sender waits for it."""
     monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload(own_home, prompt="go"))))
     main(["hub", "hook", "user-prompt"])
 
@@ -570,9 +541,6 @@ def test_hub_send_queued_starts_from_a_hook_as_a_detached_process(own_home, monk
         assert held and local_outputs.sender_running()
         assert local_outputs.kick(URL, time.time()) is False
     assert local_outputs.sender_running() is False
-
-
-# The whole of it against a hub
 
 
 @pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)

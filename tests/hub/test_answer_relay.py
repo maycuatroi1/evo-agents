@@ -1,14 +1,3 @@
-"""The answer of an asked agent reaches the agent that asked it whole (problem P-24 of evo-agents).
-
-Three shapes of loss seen in the Work chats of 2026-11-15..17:
-
-- the asking agent got the hub's line of the asked run's push instead of its answer, when the branch had no commit
-  its base lacked (``chat_runs.nothing_text``), which ``is_pull_text`` did not know (runs #8212, #9025);
-- the answer came cut: the message that wakes the asking run was clipped to 4 KiB, and a message of a thread to an
-  agent's inbox to 8 KiB, while an answer is a chat message of up to 16 KiB (run #9177, about 361 bytes left out);
-- a forward hit a deploy of the hub (``tests/worker/test_agent_command_retry.py``).
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -35,7 +24,7 @@ def test_the_line_of_a_push_with_nothing_to_merge_is_not_an_answer(why, closed):
 
 
 def test_a_message_of_the_thread_reaches_the_inbox_whole():
-    body = "also the retries\n" + "y" * 15_000  # a chat message is at most 16 KiB
+    body = "also the retries\n" + "y" * 15_000
     text = chat_runs.inbox_text("owner", 9, body, answers=(8, "reviewer", "z" * 5_000))
     assert body in text and "[cut by the hub" in text, "only the quote of the message it answers is cut"
     assert len(text.encode()) <= runs.MAX_INBOX_BYTES
@@ -83,7 +72,6 @@ if pg.DSN:
     REPO = "evo-agents"
 
     def answer_of(size: int) -> str:
-        """An answer of about ``size`` bytes whose last line says it is the end."""
         lines = [
             f"- finding {n}: the wait helper backs off from 1 s to 60 s, measured on build {n}" for n in range(999)
         ]
@@ -91,8 +79,6 @@ if pg.DSN:
         return text.encode()[:size].decode("utf-8", "ignore").rstrip() + "\n\nEND OF THE ANSWER"
 
     def asked_and_answered(client, hub, hub_db, github, answer: str) -> dict:
-        """@reviewer asks @fixer, @fixer answers ``answer`` then pushes a branch with no commit main lacks, and its run
-        ends: the ids of the wait, the run asked and the message of its answer."""
         credentials_api.install(github, REPO, permissions=WORKERS_APP)
         github.add_repo(MINE, REPO)
         studio, fixer, _, _, parent = system_desk(client, hub)
@@ -103,10 +89,10 @@ if pg.DSN:
         assert claim(client, fixer)["id"] == child
         moved(client, fixer, child, "running", session_id="sess-fix")
         said = reply(client, fixer, child, answer)
-        if said["sent_back"]:  # a long answer goes back once (chats.service.length), and the same again posts
+        if said["sent_back"]:
             said = reply(client, fixer, child, answer)
         branch = f"chat/{child}"
-        github.hold(MINE, REPO, "main", "1" * 40)  # the agent's commits went into main another way
+        github.hold(MINE, REPO, "main", "1" * 40)
         github.push(MINE, REPO, branch, "1" * 40)
         push = in_chats(client, fixer, child, "chat/pulls", {"repo": REPO, "branch": branch, "head": "1" * 40})
         assert push.status_code == 201, push.text
@@ -135,7 +121,7 @@ if pg.DSN:
         assert answer in line and "has no commit" not in line
 
     def test_the_asker_gets_a_long_answer_whole_and_the_thread_its_start(client, hub, hub_db, github):
-        answer = answer_of(9_000)  # over the 4 KiB the wake message had, and the 8 KiB of an inbox message
+        answer = answer_of(9_000)
         done = asked_and_answered(client, hub, hub_db, github, answer)
         woke = woke_with(hub_db, done["wait"])
         assert answer in woke and f"Branch: chat/{done['child']} of {REPO}" in woke and "[cut by the hub" not in woke
@@ -152,13 +138,12 @@ if pg.DSN:
         worker = chat_worker(client, hub["owner"], "studio")
         chat = created(client, hub["owner"])
         mention, spec = started(client, hub, worker, chat)
-        body = "and the docs too:\n" + "the export links expire after an hour. " * 300  # about 12 KB
+        body = "and the docs too:\n" + "the export links expire after an hour. " * 300
         sent(client, hub["owner"], chat["id"], body, reply_to=mention["id"])
         texts = inbox_texts(client, worker, spec["id"])
         assert any(body.strip() in text for text in texts), [len(text) for text in texts]
 
     def test_a_later_run_of_the_same_agent_in_the_thread_is_not_the_answer(client, hub, hub_db, github):
-        """In a Work chat each run of an agent answers in the same thread: the answer of a run is its own message."""
         done = asked_and_answered(client, hub, hub_db, github, "The first answer.")
         m, c, r = tables.chat_messages, tables.chats, tables.runs
         query = select(m.c.chat_id, m.c.thread_root_id, m.c.author_profile_id).where(m.c.body == "The first answer.")

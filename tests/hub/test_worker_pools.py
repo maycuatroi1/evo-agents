@@ -1,10 +1,3 @@
-"""Worker pools on the hub, step 1 of the worker-pools plan (criterion a1): a member creates a pool and its ``evj_``
-join tokens; one token joins N machines as N workers of the pool, each with its own ``evw_`` token, a name made of the
-pool's and the machine's with a suffix when it collides, and the pool's labels and pool=<name>. A token that is
-unknown, expired, revoked or used up gets the same 403 as a wrong code, under the same limit per address; every join,
-pool and token change leaves its audit row; the hub keeps only the SHA-256 of a token; a pool's new settings reach
-its nodes' heartbeat answers; and joining with a pairing code works as it did (a9)."""
-
 import hashlib
 import logging
 from datetime import timedelta
@@ -93,14 +86,12 @@ def test_a_pool_is_created_with_its_settings_and_shown_to_its_owner(client, hub,
         ["no-docker"],
     )
     assert (pool["reap_after_days"], pool["nodes"]) == (7, [])
-    assert client.get(f"{POOLS}/ci", headers=hub["owner"]).json() == pool  # the name in any case
+    assert client.get(f"{POOLS}/ci", headers=hub["owner"]).json() == pool
     assert [p["name"] for p in client.get(POOLS, headers=hub["owner"]).json()] == ["CI"]
     assert audit_rows(hub_db, audit.WORKER_POOL_CREATE) == [(f"pool:{pool['id']} name=CI", OWNER)]
 
-    # unique among the owner's pools in any case; another member has a namespace of their own
     assert create(client, hub["owner"], name="ci").status_code == 409
     assert create(client, hub["other"], name="ci").status_code == 201
-    # another member's pool is 404 for everything, as one the hub never had
     created(client, hub["owner"], name="mine")
     for method, path, body in (
         ("GET", "/mine", None),
@@ -115,14 +106,14 @@ def test_a_pool_is_created_with_its_settings_and_shown_to_its_owner(client, hub,
 
 
 def test_a_pool_needs_the_writer_role_on_each_project_and_settings_within_bounds(client, hub, hub_db):
-    assert create(client, hub["owner"], projects=["demo", "notes"]).status_code == 403  # a reader on notes
+    assert create(client, hub["owner"], projects=["demo", "notes"]).status_code == 403
     assert create(client, hub["owner"], projects=["nope"]).status_code == 404
     for wrong in (
         {"reap_after_days": 0},
         {"reap_after_days": 91},
         {"slots": 0},
         {"slots": 17},
-        {"labels": ["pool=other"]},  # the hub gives pool= itself
+        {"labels": ["pool=other"]},
         {"taints": ["os=linux"]},
         {"labels": ["no spaces"]},
         {"accepted_findings": ["Not-A-Code"]},
@@ -152,7 +143,6 @@ def test_one_join_token_joins_n_machines_as_n_workers_of_the_pool(client, hub, h
     assert sql(hub_db, select(jt.c.token_hash)) == [(hashlib.sha256(token.encode()).hexdigest(),)]
     assert token not in str(client.get(f"{POOLS}/ci/tokens", headers=hub["owner"]).json())
 
-    # a live worker of the owner named ci-box already: the first node takes a suffix
     paired_one = paired(client, hub["owner"], name="ci-box")
     assert joined(client, paired_one["code"])["worker"]["name"] == "ci-box"
     answers = [
@@ -179,7 +169,6 @@ def test_one_join_token_joins_n_machines_as_n_workers_of_the_pool(client, hub, h
     assert sorted(node["name"] for node in shown["nodes"]) == sorted(names)
     assert {node["status"] for node in shown["nodes"]} == {"online"}
 
-    # used up: the fourth machine gets the 403 of a wrong code
     refused = join(client, token, hostname="box-4")
     assert refused.status_code == 403, refused.text
     assert refused.json()["error"] == "forbidden"
@@ -222,18 +211,18 @@ def test_unknown_expired_revoked_and_used_tokens_get_the_403_of_a_wrong_code_und
         assert response.status_code == 403, response.text
         bodies.append(response.json())
         now[0] += 30
-    assert len({body["message"] for body in bodies}) == 1  # the same refusal, naming no reason
-    for _ in range(5):  # and wrong codes count against the same address
+    assert len({body["message"] for body in bodies}) == 1
+    for _ in range(5):
         assert (
             client.post("/v1/worker/join", json={"code": unknown_code(pairing), **HOST}, headers=PROTOCOL).status_code
             == 403
         )
-    limited = join(client, live["token"])  # the live token waits too
+    limited = join(client, live["token"])
     assert limited.status_code == 429, limited.text
     assert limited.headers["retry-after"]
     statuses = {t["id"]: t["status"] for t in client.get(f"{POOLS}/ci/tokens", headers=hub["owner"]).json()}
     assert statuses == {expired["id"]: "expired", revoked["id"]: "revoked", used["id"]: "used", live["id"]: "live"}
-    assert sql(hub_db, select(jt.c.uses).where(jt.c.id == live["id"])) == [(0,)]  # a 429 never reaches the token
+    assert sql(hub_db, select(jt.c.uses).where(jt.c.id == live["id"])) == [(0,)]
     assert count(hub_db, tables.workers) == [(1,)]
     assert audit_rows(hub_db, audit.WORKER_POOL_TOKEN_REVOKE) == [
         (f"pool:{pool_id(hub_db)} name=ci join_token:{revoked['id']}", OWNER)
@@ -254,7 +243,6 @@ def test_a_pools_new_settings_reach_its_nodes_heartbeat_answers(client, hub, hub
     token = token_of(client, hub["owner"], max_uses=2)["token"]
     first, second = (pool_joined(client, token, hostname=f"node-{n}") for n in (1, 2))
     assert beat(client, first["token"])["slots"] == 1
-    # a node's own labels stay its own: PATCH /v1/workers/{id} changes them, the pool's come after
     worker_id = first["worker"]["id"]
     response = client.patch(f"/v1/workers/{worker_id}", json={"labels": ["fast"]}, headers=hub["owner"])
     assert response.status_code == 200, response.text
@@ -281,12 +269,9 @@ def test_a_pools_new_settings_reach_its_nodes_heartbeat_answers(client, hub, hub
         and "projects=[demo]->[demo,docs]" in target
     )
 
-    # the values it has: nothing changes, nothing is audited
     assert client.patch(f"{POOLS}/ci", json={"slots": 4}, headers=hub["owner"]).status_code == 200
     assert len(audit_rows(hub_db, audit.WORKER_POOL_UPDATE)) == 1
-    # a project added needs the writer role, as creating the pool does
     assert client.patch(f"{POOLS}/ci", json={"projects": ["notes"]}, headers=hub["owner"]).status_code == 403
-    # a revoked node keeps what it had
     assert client.post(f"/v1/workers/{second['worker']['id']}/revoke", headers=hub["owner"]).status_code == 200
     assert client.patch(f"{POOLS}/ci", json={"slots": 2}, headers=hub["owner"]).status_code == 200
     w = tables.workers
@@ -312,7 +297,7 @@ def test_a_pool_with_no_live_node_is_deleted_with_its_tokens_and_its_revoked_nod
     token_of(client, hub["owner"])
     refused = client.delete(f"{POOLS}/ci", headers=hub["owner"])
     assert refused.status_code == 409 and f"#{node['id']}" in refused.text, refused.text
-    assert client.delete(f"{POOLS}/ci", headers=hub["other"]).status_code == 404  # another member's pool
+    assert client.delete(f"{POOLS}/ci", headers=hub["other"]).status_code == 404
     assert client.post(f"/v1/workers/{node['id']}/revoke", headers=hub["owner"]).status_code == 200
     assert client.delete(f"{POOLS}/ci", headers=hub["owner"]).status_code == 204
     assert client.get(f"{POOLS}/ci", headers=hub["owner"]).status_code == 404
@@ -361,7 +346,6 @@ def test_the_owner_adds_a_worker_of_theirs_to_a_pool_and_takes_it_out_and_it_kee
     worker = joined(client, paired(client, hub["owner"], name="box", projects=["docs"])["code"])["worker"]
     other = joined(client, paired(client, hub["other"], name="theirs")["code"])["worker"]
     nodes = f"{POOLS}/ci/nodes"
-    # another member's worker is 404 to the owner, and the owner's pool is 404 to another member
     assert client.post(nodes, json={"worker": "theirs"}, headers=hub["owner"]).status_code == 404
     assert client.post(nodes, json={"worker": str(other["id"])}, headers=hub["owner"]).status_code == 404
     assert client.post(nodes, json={"worker": "box"}, headers=hub["other"]).status_code == 404
@@ -373,7 +357,6 @@ def test_the_owner_adds_a_worker_of_theirs_to_a_pool_and_takes_it_out_and_it_kee
     assert sql(hub_db, select(w.c.pool_id, w.c.slots).where(w.c.id == worker["id"])) == [(pool["id"], 3)]
     shown = client.get(f"/v1/workers/{worker['id']}", headers=hub["owner"]).json()
     assert sorted(shown["projects"]) == ["demo", "docs"] and "pool=ci" in shown["labels"]
-    # once more changes nothing; a second pool refuses a node of the first
     assert client.post(nodes, json={"worker": str(worker["id"])}, headers=hub["owner"]).status_code == 200
     created(client, hub["owner"], name="gpu")
     refused = client.post(f"{POOLS}/gpu/nodes", json={"worker": "box"}, headers=hub["owner"])
@@ -396,7 +379,6 @@ def test_a_worker_another_member_shares_joins_the_pool_keeping_its_settings_and_
     pool = created(client, hub["owner"], projects=["demo"], slots=3)
     lab = joined(client, paired(client, hub["other"], name="lab", projects=["demo"], slots=2)["code"])["worker"]
     nodes = f"{POOLS}/ci/nodes"
-    # not shared yet: 404, as a worker of another member
     assert client.post(nodes, json={"worker": "lab"}, headers=hub["owner"]).status_code == 404
     shared = client.patch(f"/v1/workers/{lab['id']}", json={"shared": True}, headers=hub["other"])
     assert shared.status_code == 200, shared.text
@@ -409,7 +391,6 @@ def test_a_worker_another_member_shares_joins_the_pool_keeping_its_settings_and_
     target = f"pool:{pool['id']} name=ci worker:{lab['id']} name=lab"
     assert audit_rows(hub_db, audit.WORKER_POOL_NODE_ADD) == [(target, OWNER)]
 
-    # a change of the pool leaves the slots of a shared node, and a project it lacks is refused before anything changes
     assert client.patch(f"{POOLS}/ci", json={"slots": 5}, headers=hub["owner"]).status_code == 200
     assert sql(hub_db, select(w.c.slots).where(w.c.id == lab["id"])) == [(2,)]
     refused = client.patch(f"{POOLS}/ci", json={"projects": ["demo", "docs"]}, headers=hub["owner"])
@@ -417,7 +398,6 @@ def test_a_worker_another_member_shares_joins_the_pool_keeping_its_settings_and_
     assert client.get(f"{POOLS}/ci", headers=hub["owner"]).json()["projects"] == ["demo"]
     assert client.get(f"/v1/workers/{lab['id']}", headers=hub["other"]).json()["projects"] == ["demo"]
 
-    # a shared worker that does not serve each project of the pool is refused, its projects unchanged
     created(client, hub["owner"], name="docs-pool", projects=["docs"])
     response = client.delete(f"{nodes}/{lab['id']}", headers=hub["owner"])
     assert response.status_code == 200, response.text

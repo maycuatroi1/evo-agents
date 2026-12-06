@@ -1,8 +1,3 @@
-"""A run on a provider account's model goes through the hub's gateway route (plan model-providers, step 5;
-``evo_agents.worker.runtimes.gateway``): what its gateway lease gives Claude Code, opencode and Codex, that a Claude
-Code agent of such a run gets no login nor key of the owner or of a lease, and (the ``gateway_secrecy`` tests) that
-the run's token stays out of the log, the events, the pane's script and every file the run writes."""
-
 from __future__ import annotations
 
 import asyncio
@@ -42,23 +37,18 @@ from tests.worker.test_runtimes import (
 
 ROUTE = "https://hub.example.org/v1"
 MODEL = "zai/glm-5.3"
-TOKEN = "evr_" + secrets.token_hex(20)  # stands for the run's token to the gateway route
+TOKEN = "evr_" + secrets.token_hex(20)
 FORMATS = {"claude-code": gateway.ANTHROPIC, "opencode": gateway.OPENAI, "codex": gateway.RESPONSES}
 
 
 def lease(runtime: str = "claude-code", token: str = TOKEN, **fields) -> Lease:
-    """The gateway lease the hub gives a run of ``runtime`` (``hub.gateway_runs``)."""
     found = {"base_url": ROUTE, "model": MODEL, "api_format": FORMATS[runtime], **fields}
     return Lease(9, gateway.GATEWAY, gateway.GATEWAY, "gateway:zai", value=token, **found)
 
 
 def gateway_context(tmp_path: Path, runtime: str, env: dict | None = None, **run) -> RunContext:
-    """The context of a gateway run of ``runtime``: the daemon's ``env`` with what its lease adds."""
     added = gateway.agent_env(lease(runtime), env or {})
     return _context(tmp_path, runtime, env={**(env or {}), **added}, leased=frozenset(added), **run)
-
-
-# What the lease adds to the agent's environment
 
 
 def test_gateway_lease_gives_claude_code_the_hubs_root_its_token_and_the_runs_model_in_every_slot():
@@ -107,9 +97,6 @@ def test_gateway_lease_counts_only_with_a_route_a_token_and_a_model():
     assert not gateway.drops(lease("opencode"), "CLAUDE_CODE_OAUTH_TOKEN"), "only Claude Code's login is refused"
 
 
-# The run's credentials
-
-
 @pytest.fixture
 def gateway_machine(tmp_path) -> Machine:
     return Machine(tmp_path)
@@ -155,9 +142,6 @@ def test_gateway_run_of_opencode_keeps_its_env_leases(gateway_machine):
     asyncio.run(go())
 
 
-# Claude Code
-
-
 def test_gateway_claude_code_agent_gets_no_login_nor_key_of_the_daemon_and_the_launcher_unsets_them(tmp_path):
     added = gateway.agent_env(lease(), {})
     env = {**CLAUDE_KEYS, "CLAUDE_CODE_USE_BEDROCK": "1", **added}
@@ -199,15 +183,11 @@ def test_gateway_claude_code_agent_runs_in_a_config_dir_of_its_own_without_the_o
     assert (directory / ".claude.json").is_file() and not (directory / claude_home.CREDENTIALS_FILE).exists()
     notes = [text for text, _ in run.run.note]
     assert len(notes) == 1 and claude_home.GATEWAY_LOGIN in notes[0] and "gateway route" in notes[0]
-    # a login copied there by an earlier start goes
     (directory / claude_home.CREDENTIALS_FILE).write_text("{}", encoding="utf-8")
     login = claude_home.prepare(directory, owner_env=daemon, leased=False, server=None, gateway=True)
     assert login == claude_home.GATEWAY_LOGIN and not (directory / claude_home.CREDENTIALS_FILE).exists()
     assert claude_home.wanted({}, "claude-code", True) and not claude_home.wanted({}, "codex", True)
     assert not claude_home.wanted({"environment": {"plugin": "p", "name": "n"}}, "claude-code", True)
-
-
-# Codex and opencode
 
 
 def test_gateway_codex_thread_and_terminal_ui_get_the_route_as_their_model_provider(tmp_path):
@@ -234,7 +214,7 @@ def test_gateway_codex_thread_and_terminal_ui_get_the_route_as_their_model_provi
         'env_key = "EVO_GATEWAY_TOKEN", wire_api = "responses"}',
     ]
     assert 'model_provider="evo_gateway"' in argv, "the terminal UI on the same provider"
-    plain = _context(tmp_path, "codex", env={gateway.MODEL: MODEL})  # set by the daemon, not by a lease
+    plain = _context(tmp_path, "codex", env={gateway.MODEL: MODEL})
     assert gateway.codex_config(plain) == {} and gateway.codex_args(plain) == []
 
 
@@ -256,9 +236,6 @@ def test_gateway_opencode_session_runs_on_the_gateways_provider(tmp_path, monkey
     assert gateway.opencode_model(_context(tmp_path, "opencode", env=env)) is None, "not a lease's: no gateway run"
 
 
-# Selftest
-
-
 def test_gateway_selftest_builds_the_runs_environment_for_a_fake_gateway(tmp_path):
     daemon = {**CLAUDE_KEYS, "PATH": os.environ.get("PATH", "")}
     env, leased = selftest.gateway_env("claude-code", "http://127.0.0.1:9/v1", MODEL, TOKEN, daemon, tmp_path)
@@ -269,9 +246,6 @@ def test_gateway_selftest_builds_the_runs_environment_for_a_fake_gateway(tmp_pat
     env, leased = selftest.gateway_env("codex", ROUTE, MODEL, TOKEN, daemon, tmp_path)
     assert env[gateway.TOKEN] == TOKEN and env["ANTHROPIC_API_KEY"] == DAEMON_KEY, "only Claude Code's are dropped"
     assert gateway.codex_config(RunContext(run={}, worktree=tmp_path, prompt="", env=env, leased=leased))
-
-
-# gateway_secrecy: the run's token goes to the route alone
 
 
 @needs_worker

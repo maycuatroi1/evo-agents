@@ -1,13 +1,3 @@
-"""evo_agents keeps within its size and complexity budgets, and its baselines and import exceptions only shrink.
-
-tests/structure.py measures and checks; docs/structure.md says how to split a module or a function along a seam. The
-import boundaries themselves are import-linter's (`lint-imports`, contracts in pyproject.toml): this file only keeps
-their ignore_imports from growing against main.
-
-The checks of the code itself are marked ``structure`` and run only when asked (``python -m pytest -m structure
-tests/test_structure.py``); the tests of the checks run with the suite.
-"""
-
 from __future__ import annotations
 
 import json
@@ -51,7 +41,6 @@ def baseline() -> dict:
 
 
 def on_main(path: str) -> str:
-    """``path`` as the base ref holds it; skips when the ref or the file is not there, unless CI named the ref."""
     ref, named = structure.base_ref()
     if not structure.ref_exists(ref):
         if named:
@@ -63,9 +52,6 @@ def on_main(path: str) -> str:
     if text is None:
         pytest.skip(f"{ref} has no {path} yet")
     return text
-
-
-# The code against the baseline
 
 
 @pytest.mark.structure
@@ -98,9 +84,6 @@ def test_the_baseline_file_is_written_as_tighten_writes_it(baseline):
     assert (ROOT / BASELINE).read_text(encoding="utf-8") == structure.dump_baseline(baseline), (
         f"{BASELINE} is not in the layout `{TIGHTEN}` writes (one entry a line, sorted); run it to rewrite the file"
     )
-
-
-# The baselines against main
 
 
 @pytest.mark.structure
@@ -138,9 +121,6 @@ def test_the_package_boundaries_are_declared():
         f"{PYPROJECT} no longer declares the import-linter contracts {', '.join(missing)}; the package boundaries of "
         f"{GUIDE} (section Package boundaries) need them"
     )
-
-
-# The checks themselves
 
 
 def test_a_module_over_the_budget_is_named_with_its_overage_and_the_way_to_split_it():
@@ -410,9 +390,6 @@ def test_the_baseline_layout_round_trips():
     assert structure.load_baseline(text) == sited | {"os_checks": {"evo_agents/a.py": ["os.name", "sys.platform"]}}
 
 
-# Measuring
-
-
 def test_definitions_name_functions_by_class_and_enclosing_function():
     source = (
         "import functools\n"
@@ -469,9 +446,6 @@ def test_function_metrics_read_ruff_whatever_a_noqa_says(tmp_path):
     }
     assert found["evo_agents/m.py::K.branchy"]["line"] == 2 and found["evo_agents/m.py::long"]["line"] == 38
     assert found["evo_agents/m.py::K.branchy"]["complexity"] > 15 and found["evo_agents/m.py::long"]["statements"] > 50
-
-
-# The report
 
 
 def test_the_report_puts_the_most_over_first_then_the_most_committed():
@@ -561,9 +535,6 @@ def test_an_ignored_import_of_a_router_module_may_move_to_the_module_the_route_t
         {"c": {"x -> s.feature_service", "w.** -> s.other"}}, main, routers={"s.feature"}
     )
     assert "`x -> s.feature_service`" in elsewhere
-
-
-# The rules counted by site
 
 
 def test_a_module_that_starts_a_prefix_group_is_named_with_the_group_the_count_and_the_package_to_join():

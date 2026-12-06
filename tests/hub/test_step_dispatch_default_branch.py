@@ -1,9 +1,3 @@
-"""A step run on the default branch of its repo is refused at dispatch (a3 of plan plan-runs-reach-done).
-
-The worker never pushes a default branch for a step run, so the hub says so before it queues one: 422 naming the
-repo and the branch, no run queued. The default branch is the one the project's repo records on the hub.
-"""
-
 import pytest
 
 from tests.hub import pg
@@ -24,7 +18,7 @@ def set_default_branch(db, branch: str) -> None:
 
 
 def test_a_step_run_on_the_default_branch_is_refused_naming_repo_and_branch(client, hub, hub_db):
-    set_default_branch(hub_db, "feat/queue")  # the branch plan rollout names for evo-agents
+    set_default_branch(hub_db, "feat/queue")
     refused = dispatch(client, hub["owner"], [2])
     assert refused.status_code == 422, refused.text
     message = refused.json()["message"]

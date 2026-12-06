@@ -1,20 +1,3 @@
-"""The memories of agent profiles and the fences of memories in a run (plan agent-profile-workspace, criteria a1 and
-a2; ``evo_agents.hub.server.memories.service.agents``).
-
-Checked on the hub of ``tests.hub.test_kg_audience`` (project aud; alice a writer, bob, carol and dave readers), with
-two profiles of aud besides its default, @scout and @critic, and runs written straight into the runs table as the
-dispatcher would hold them:
-
-- a1: the agent of a run under @scout writes into the memories of @scout and reads the shared memories with those,
-  never @critic's, and a run under the default profile reads none of them; members read them by id or by naming the
-  agent, a writer changes and deletes them, a pull never brings them, and every revision a run wrote says where it came
-  from (run, profile version, the person at its origin, hop, chat and message); `evo-agents hub memory list --agent`
-  lists them;
-- a2: that agent writes no shared memory, and the refusal says where its memories go and that the Curator considers
-  promoting them; a chat run neither reads nor writes the person's memories of type user, feedback stays readable; a run
-  at hop 2 writes nothing; one run writes at most five memories. Every refusal is an MCP error the agent reads.
-"""
-
 from __future__ import annotations
 
 from datetime import timedelta
@@ -58,8 +41,6 @@ def make_profile(hub, handle: str) -> int:
 
 
 def a_run(hub, held_by: SimpleNamespace, owner: str, handle: str | None = None, **chat) -> int:
-    """A running run of profile ``handle`` of aud (its default when None) on ``held_by``, a worker of ``owner``; a
-    chat run when ``chat`` gives chat_id, chat_message_id and hop."""
     runs, profiles, versions = tables.runs, tables.agent_profiles, tables.agent_profile_versions
     projects = tables.projects
     chosen = profiles.c.handle == handle if handle else profiles.c.is_default
@@ -100,7 +81,6 @@ def refusal(result: dict) -> str:
 
 
 def shared(hub, name: str, kind: str = "project") -> dict:
-    """A memory of aud alice writes through the API: shared for project and reference, else her own."""
     memory = {"scope": "project", "project": A, "location": "harness", "name": name, "type": kind}
     return done(hub.client.put("/v1/memories", json={**memory, "body": body(name[:-3], kind)}, headers=hub.alice))
 
@@ -116,7 +96,6 @@ def found(hub, held_by, run_id: int, query: str) -> set[int]:
 
 @pytest.fixture
 def agents(hub):  # noqa: F811 (the fixture above)
-    """Profiles @scout and @critic of aud, a worker of alice, and a shared memory of aud."""
     grant = {"role": "admin", "max_level": "internal"}
     done(hub.client.put(f"/v1/admin/projects/{A}/grants/{live.ADMIN}", json=grant, headers=hub.admin))
     return SimpleNamespace(
@@ -125,9 +104,6 @@ def agents(hub):  # noqa: F811 (the fixture above)
         studio=worker(hub, "alice", "studio"),
         shared=shared(hub, "orbit-plan.md"),
     )
-
-
-# a1: namespaces, reads, provenance
 
 
 def test_an_agent_profile_run_writes_its_memory_into_its_namespace_and_reads_the_shared_ones_with_it(  # noqa: F811
@@ -142,7 +118,6 @@ def test_an_agent_profile_run_writes_its_memory_into_its_namespace_and_reads_the
     assert found(hub, studio, scout, "orbit") == {memory["id"], agents.shared["id"]}
     assert not run_tool(hub, studio, scout, "memory_get", id=memory["id"]).get("isError")
 
-    # another profile and the default one read the shared memory alone, and the memory of @scout as one that is not
     for other in (a_run(hub, studio, "alice", "critic"), a_run(hub, studio, "alice")):
         assert found(hub, studio, other, "orbit") == {agents.shared["id"]}
         assert refusal(run_tool(hub, studio, other, "memory_get", id=memory["id"])).startswith("no memory")
@@ -150,7 +125,6 @@ def test_an_agent_profile_run_writes_its_memory_into_its_namespace_and_reads_the
     own = data(write(hub, studio, critic, "orbit-critic.md"))["memory"]
     assert own["agent"] == "critic" and found(hub, studio, scout, "orbit") == {memory["id"], agents.shared["id"]}
 
-    # members read it under the project's read rule, by id or by naming the agent; listings of no agent leave it out
     for login in ("alice", "carol"):
         shown = done(hub.client.get(f"/v1/memories/{memory['id']}", headers=getattr(hub, login)))
         assert shown["agent"] == "scout"
@@ -162,7 +136,6 @@ def test_an_agent_profile_run_writes_its_memory_into_its_namespace_and_reads_the
     unknown = hub.client.get("/v1/memories", params={"agent": "nobody"}, headers=hub.carol)
     assert unknown.status_code == 404, unknown.text
 
-    # a pull never brings the memories of agents
     names = {name for _, name in pulled(hub, tmp_path, "alice", monkeypatch)}
     assert "orbit-plan.md" in names and not {"orbit-scout.md", "orbit-critic.md"} & names
 
@@ -185,7 +158,7 @@ def test_a_member_writer_edits_and_deletes_an_agent_profile_memory_and_a_reader_
     changed = done(hub.client.put("/v1/memories", json=change, headers=hub.alice))
     assert changed["id"] == memory["id"] and changed["agent"] == "scout" and changed["revision"] == 2
     default = hub.client.put("/v1/memories", json={**change, "agent": "aud"}, headers=hub.alice)
-    assert default.status_code in (404, 422), default.text  # the default profile keeps no memory
+    assert default.status_code in (404, 422), default.text
     gone = hub.client.delete(f"/v1/memories/{memory['id']}", params={"if_revision": 2}, headers=hub.alice)
     assert done(gone)["deleted"] is True
     assert ids(hub, "alice", agent="scout") == set()
@@ -200,7 +173,7 @@ def test_every_memory_revision_a_run_writes_records_its_provenance(hub, agents):
     version = live.sql(hub.db, select(tables.runs.c.profile_version).where(tables.runs.c.id == run_id))[0][0]
     assert revision["provenance"] == {
         "run": run_id,
-        "proposal": None,  # no promotion wrote it (test_memory_promotion)
+        "proposal": None,
         "agent": "scout",
         "agent_version": version,
         "origin": "alice",
@@ -211,7 +184,7 @@ def test_every_memory_revision_a_run_writes_records_its_provenance(hub, agents):
     one = done(hub.client.get(f"/v1/memories/{memory['id']}/revisions/1", headers=hub.alice))
     assert one["provenance"] == revision["provenance"]
     by_member = done(hub.client.get(f"/v1/memories/{agents.shared['id']}/revisions", headers=hub.alice))
-    assert by_member["items"][0]["provenance"] is None  # a person wrote it, from no run
+    assert by_member["items"][0]["provenance"] is None
 
 
 def test_memory_list_of_one_agent_profile_through_the_cli(hub, agents, capsys, monkeypatch):
@@ -228,9 +201,6 @@ def test_memory_list_of_one_agent_profile_through_the_cli(hub, agents, capsys, m
     assert "orbit-scout.md" in shown and "@scout" in shown
 
 
-# a2: the fences of a run
-
-
 def test_an_agent_profile_run_writes_no_shared_memory_and_hears_where_its_memories_go(hub, agents):
     scout = a_run(hub, agents.studio, "alice", "scout")
     text = refusal(write(hub, agents.studio, scout, "orbit-plan.md", if_revision=1))
@@ -238,7 +208,7 @@ def test_an_agent_profile_run_writes_no_shared_memory_and_hears_where_its_memori
     text = refusal(write(hub, agents.studio, scout, "orbit-plan.md"))
     assert "Curator considers promoting" in text and "under another name" in text
     shown = done(hub.client.get(f"/v1/memories/{agents.shared['id']}", headers=hub.alice))
-    assert shown["revision"] == 1 and shown["agent"] is None  # untouched
+    assert shown["revision"] == 1 and shown["agent"] is None
     assert "type project, reference or feedback" in refusal(write(hub, agents.studio, scout, "me.md", "user"))
 
 
@@ -254,7 +224,7 @@ def test_a_chat_run_neither_reads_nor_writes_memories_of_type_user_and_reads_fee
         assert told["id"] in seen and mine["id"] not in seen
         text = refusal(write(hub, agents.studio, chat, f"orbit-{handle}-me.md", "user"))
         assert "type user" in text and "nothing was written" in text
-    author = a_run(hub, agents.studio, "alice")  # a run of no chat reads them, as before
+    author = a_run(hub, agents.studio, "alice")
     assert not run_tool(hub, agents.studio, author, "memory_get", id=mine["id"]).get("isError")
 
 
@@ -264,7 +234,7 @@ def test_a_run_at_hop_two_writes_no_memory(hub, agents):
         handed = a_run(hub, agents.studio, "alice", handle, chat_id=hub.one, chat_message_id=asked["id"], hop=2)
         text = refusal(write(hub, agents.studio, handed, f"orbit-hop-{handle}.md"))
         assert "hop 2" in text and "nothing was written" in text
-        assert found(hub, agents.studio, handed, "orbit") == {agents.shared["id"]}  # reading still works
+        assert found(hub, agents.studio, handed, "orbit") == {agents.shared["id"]}
 
 
 def test_one_run_writes_at_most_five_memories_limit(hub, agents):
@@ -275,7 +245,7 @@ def test_one_run_writes_at_most_five_memories_limit(hub, agents):
         assert "5 memories" in text and "nothing was written" in text
         first = made[0]
         again = write(hub, agents.studio, run_id, first["name"], if_revision=first["revision"])
-        assert not again.get("isError"), again  # an unchanged memory it wrote is no new one
+        assert not again.get("isError"), again
         changed = run_tool(
             hub,
             agents.studio,
@@ -286,4 +256,4 @@ def test_one_run_writes_at_most_five_memories_limit(hub, agents):
             type="project",
             if_revision=first["revision"],
         )
-        assert data(changed)["memory"]["revision"] == 2  # changing one it wrote is no new one either
+        assert data(changed)["memory"]["revision"] == 2

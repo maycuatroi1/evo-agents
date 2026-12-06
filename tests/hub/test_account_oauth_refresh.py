@@ -1,14 +1,3 @@
-"""The refresh of an OAuth account's access token when a run is leased its credentials
-(``evo_agents.hub.server.accounts.service.refresh``).
-
-The checks the claude-oauth-login plan names for its second step, against a fake token endpoint, for an OAuth account
-of the owner's in the account pool of the run's agent, where a run of an agent takes its model account (plan
-agent-dedicated-pools): an access token with time left is leased as it is and the endpoint is not called; one near its
-end (or past it) is traded for a new one with the refresh token, the rotated set (access token, refresh token, end) is
-stored, sealed, together with the secret's value, and the run gets the new access token as CLAUDE_CODE_OAUTH_TOKEN;
-runs of one account that lease at the same time refresh once; a refresh the endpoint refuses leaves the set as it was
-and leases no token that has ended. Without EVO_HUB_TEST_DSN they skip."""
-
 import json
 import secrets
 import threading
@@ -58,8 +47,6 @@ def sample(prefix: str) -> str:
 
 
 class FakeAnthropic(ThreadingMixIn, HTTPServer):
-    """The token endpoint, for the refresh grant: each refresh token it knows buys one new set, and is spent."""
-
     daemon_threads = True
 
     def __init__(self):
@@ -114,8 +101,6 @@ def anthropic(monkeypatch):
 
 
 def add_account(client, hub, anthropic, left: timedelta, name: str = "claude-oauth") -> tuple[str, str]:
-    """An OAuth account whose access token ends in ``left``, in the account pool of the project's default agent; (its
-    access token, its refresh token)."""
     access, refresh = sample("sk-ant-oat01-"), sample("sk-ant-ort01-")
     anthropic.valid[refresh] = True
     body = {
@@ -136,12 +121,10 @@ def add_account(client, hub, anthropic, left: timedelta, name: str = "claude-oau
 
 
 def by_name(answer: dict) -> dict:
-    """The leases of an answer by the name of their account of the pool, or their own name."""
     return {item["name"].removeprefix(pooled("")): item for item in answer["leases"]}
 
 
 def stored(hub_db, client, name: str = "claude-oauth") -> tuple[dict, str, datetime]:
-    """(the sealed set, the secret's value, the secret's end) as the database holds them now."""
     sealer: Sealer = client.app.state.sealer
     s, a = tables.secrets, tables.accounts
     ((secret_id, sealed, nonce, key_id, expires_at, oauth, oauth_nonce, oauth_key),) = sql(
@@ -194,7 +177,6 @@ def test_an_access_token_near_its_end_is_refreshed_and_the_rotated_set_is_stored
     new_access, new_refresh = anthropic.last["access_token"], anthropic.last["refresh_token"]
     assert lease["value"] == new_access != access and lease["env_var"] == VAR
     held, value, ends = stored(hub_db, client)
-    # the rotated refresh token is the one kept, with the value of the secret and the set agreeing on the new token
     assert held["refresh_token"] == new_refresh != refresh
     assert held["access_token"] == value == new_access
     assert held["account_uuid"] == "acc-1"
@@ -202,7 +184,6 @@ def test_an_access_token_near_its_end_is_refreshed_and_the_rotated_set_is_stored
     assert ends > datetime.now(UTC) + timedelta(hours=7)
     assert datetime.fromisoformat(lease["expires_at"]) == ends
 
-    # asking again finds a good token: no second call
     again = by_name(leased(client, worker, run_id))["claude-oauth"]
     assert again["value"] == new_access and again["id"] == lease["id"] and len(anthropic.asked) == 1
 
@@ -210,8 +191,6 @@ def test_an_access_token_near_its_end_is_refreshed_and_the_rotated_set_is_stored
 def test_an_account_whose_access_token_ended_still_takes_a_run_and_its_lease_refreshes_it(
     client, hub, hub_db, anthropic
 ):
-    """An account of the agent's pool left idle past its access token's end (about eight hours) is no reason for the
-    run to wait: the claim takes it (``repository.pool_runs.usable_member``) and the lease refreshes the token first."""
     access, refresh = add_account(client, hub, anthropic, timedelta(minutes=1))
     sql(hub_db, update(tables.secrets).values(expires_at=func.now() - timedelta(hours=1)))
     worker, run_id = run_of(client, hub)
@@ -222,7 +201,7 @@ def test_an_account_whose_access_token_ended_still_takes_a_run_and_its_lease_ref
 
 def test_runs_of_one_account_that_lease_together_refresh_once(client, hub, hub_db, anthropic):
     add_account(client, hub, anthropic, timedelta(minutes=1))
-    anthropic.delay = 0.5  # the first refresh is still out when the second run asks
+    anthropic.delay = 0.5
     worker = worker_of(client, hub["owner"], "mac-mini", slots=2)
     runs = [step_run(client, hub["owner"], repo, worker) for repo in ("evo-agents", "lumen-kb-docs")]
     with ThreadPoolExecutor(2) as pool:
@@ -236,9 +215,8 @@ def test_a_refresh_the_endpoint_refuses_leaves_the_set_and_leases_no_token_that_
     client, hub, hub_db, anthropic, caplog
 ):
     access, refresh = add_account(client, hub, anthropic, timedelta(minutes=1))
-    anthropic.valid.clear()  # the refresh token was revoked
+    anthropic.valid.clear()
     worker, run_id = run_of(client, hub)
-    # still good for a minute: it is leased, as it is
     first = by_name(leased(client, worker, run_id))["claude-oauth"]
     assert first["value"] == access and len(anthropic.asked) == 1
     held_before = stored(hub_db, client)[0]
@@ -260,11 +238,7 @@ def test_an_endpoint_that_is_down_is_no_reason_to_lose_the_set(client, hub, hub_
     assert lease["value"] == access and stored(hub_db, client)[0]["refresh_token"] == refresh
 
 
-# A refresh token the endpoint refuses: the account needs a new sign-in and the run moves to another one
-
-
 def cooling(hub_db, name: str) -> tuple[bool, str | None]:
-    """(whether the account cools down now, its reason)."""
     s, a = tables.secrets, tables.accounts
     ((until, reason),) = sql(
         hub_db,
@@ -276,7 +250,6 @@ def cooling(hub_db, name: str) -> tuple[bool, str | None]:
 
 
 def taken_by(hub_db, run_id: int) -> list[tuple[str, int]]:
-    """(the name of the account the run took for the variable, its failovers)."""
     s, ra = tables.secrets, tables.run_accounts
     return [
         tuple(row)
@@ -288,7 +261,6 @@ def taken_by(hub_db, run_id: int) -> list[tuple[str, int]]:
 
 
 def expire(monkeypatch) -> None:
-    """Every access token with less than an hour left is due, as the ten minutes the accounts here have are."""
     monkeypatch.setattr(account_refresh, "REFRESH_WINDOW", timedelta(hours=1))
 
 
@@ -296,9 +268,9 @@ def test_a_revoked_refresh_token_marks_the_account_relogin_and_the_run_fails_ove
     client, hub, hub_db, anthropic, caplog, monkeypatch
 ):
     first, dead = add_account(client, hub, anthropic, timedelta(minutes=10), "oauth-a")
-    anthropic.valid.clear()  # the refresh token of oauth-a was revoked
+    anthropic.valid.clear()
     worker, run_id = run_of(client, hub)
-    assert by_name(leased(client, worker, run_id)).keys() == {"oauth-a"}  # the only account: the run holds it
+    assert by_name(leased(client, worker, run_id)).keys() == {"oauth-a"}
     second, _ = add_account(client, hub, anthropic, timedelta(hours=2), "oauth-b")
     assert cooling(hub_db, "oauth-a") == (False, None)
     expire(monkeypatch)
@@ -308,7 +280,6 @@ def test_a_revoked_refresh_token_marks_the_account_relogin_and_the_run_fails_ove
     assert cooling(hub_db, "oauth-a") == (True, RELOGIN_REASON)
     assert taken_by(hub_db, run_id) == [("oauth-b", 1)]
     assert first not in caplog.text and dead not in caplog.text
-    # the lease of the account it left is revoked
     cl = tables.credential_leases
     assert (
         sql(
@@ -320,7 +291,6 @@ def test_a_revoked_refresh_token_marks_the_account_relogin_and_the_run_fails_ove
         is not None
     )
 
-    # another run does not take oauth-a either, and asking again changes nothing
     again = by_name(leased(client, worker, run_id))
     assert again.keys() == {"oauth-b"} and len(anthropic.asked) == 2
 
@@ -332,11 +302,10 @@ def test_a_new_oauth_login_ends_the_relogin_cooldown_and_keeps_the_account(clien
     expire(monkeypatch)
     leased(client, worker, run_id)
     assert cooling(hub_db, "oauth-a") == (True, RELOGIN_REASON)
-    # a resume does not end it: the tokens are dead
     assert client.patch("/v1/accounts/oauth-a", json={"paused": False}, headers=hub["owner"]).status_code == 200
     assert cooling(hub_db, "oauth-a") == (True, RELOGIN_REASON)
 
-    access, _ = add_account(client, hub, anthropic, timedelta(hours=2), "oauth-a")  # oauth-login again, same name
+    access, _ = add_account(client, hub, anthropic, timedelta(hours=2), "oauth-a")
     assert cooling(hub_db, "oauth-a") == (False, None)
     assert by_name(leased(client, worker, run_id))["oauth-a"]["value"] == access
 
@@ -352,7 +321,7 @@ def test_an_account_picked_by_hand_whose_refresh_token_is_refused_is_marked_and_
     assert client.post(f"/v1/projects/{PROJECT}/plan-runs", json=body, headers=hub["owner"]).status_code == 201
     run_id = claim(client, worker)["id"]
     expire(monkeypatch)
-    answer = by_name(leased(client, worker, run_id))  # picked by hand: it stays, on the token that has time left
+    answer = by_name(leased(client, worker, run_id))
     assert answer.keys() == {"oauth-a"} and answer["oauth-a"]["value"] == access
     assert taken_by(hub_db, run_id) == [("oauth-a", 0)]
     assert cooling(hub_db, "oauth-a") == (True, RELOGIN_REASON)

@@ -1,16 +1,3 @@
-"""The work chat of a trace of an agent system (``evo_agents.hub.server.work_chats``; plan work-chats, step 1): the
-first hand-off of a trace opens one chat of kind work, which ``system_traces.work_chat_id`` names, with the person who
-opened the trace, the coordinator (the entry agent) and each agent the work goes to; concurrent hand-offs open one. An
-ask's question opens the thread of the agent asked there, and asking it again goes back to that thread; the lines of
-the hub go there too. The coordinator keeps its one session, the thread of the trace's first message: what it writes
-there is copied onto the work chat's main line, a copy that hands no work, and a person's message on that line that
-mentions no one goes to that session. An agent of another project, or one the chat cannot take, gets the work in the
-direct chat, with a line in the work chat. A thread of the Orchestrator about the trace opens in the work chat, and
-the trace is read by the readers of either chat. A person's message in a direct chat (Home) that mentions an agent of
-a system goes to the system's entry agent through the work chat, not to the agent; an agent of no system still opens
-the group of the thread, and a group a thread opened before stays as it was.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -66,8 +53,6 @@ def asked(client, worker: dict, run_id: int, handle: str, body: str = QUESTION, 
 
 
 def desk(client, hub, spec: dict = SPEC) -> tuple:
-    """The system review (in -> reviewer -> fixer) in a chat of @reviewer alone, a worker for each agent, and the
-    owner's run of @reviewer, running: (studio, fixer node, root chat, the owner's message, the run)."""
     put_system(client, hub["owner"], spec)
     studio = chat_worker(client, hub["owner"], "studio", slots=3)
     fixer = chat_worker(client, hub["owner"], "fixer-node", slots=3, pool="fixer")
@@ -93,7 +78,6 @@ def work_of(db) -> tuple[int, int | None]:
 
 
 def opened(db) -> tuple[int, int]:
-    """The trace and its work chat, which it has."""
     trace_id, work = work_of(db)
     assert work is not None, "the trace has a work chat"
     return trace_id, work
@@ -117,7 +101,6 @@ def messages_in(db, chat_id: int) -> list[dict]:
 
 
 def asking(item: dict, text: str) -> bool:
-    """Whether chat message ``item`` is the question of @reviewer that asks @fixer ``text``."""
     return item["body"].startswith("@fixer, @reviewer") and text in item["body"]
 
 
@@ -161,7 +144,6 @@ def test_the_first_ask_opens_one_work_chat_where_the_question_opens_the_thread_o
     in_root = [item["body"] for item in messages_in(hub_db, chat["id"])]
     assert not any(" asked @fixer" in body for body in in_root), "the root thread gets no asked line"
 
-    # asked again while its run runs: the same run takes it in its inbox, in its thread
     assert claimed(client, fixer) == child
     moved(client, fixer, child, "running", session_id="sess-fix")
     again = asked(client, studio, parent, "fixer", "and keep the cap at five")
@@ -170,7 +152,6 @@ def test_the_first_ask_opens_one_work_chat_where_the_question_opens_the_thread_o
     assert followed["root"] == question["id"]
     assert any("keep the cap at five" in text for text in inbox(client, fixer, child))
 
-    # its answer wakes the asker, and the line goes in the thread of the agent asked
     moved(client, studio, parent, "waiting")
     recover(client)
     reply(client, fixer, child, "The loop now backs off, capped at five.")
@@ -181,7 +162,6 @@ def test_the_first_ask_opens_one_work_chat_where_the_question_opens_the_thread_o
     waits = rows(hub_db, select(d.c.state).where(d.c.run_id == parent, d.c.category == "wait"))
     assert waits and {state for (state,) in waits} == {"answered"}
 
-    # asked again once it is done: its thread again, where its session goes on
     resumed = claim(client, studio)
     assert resumed is not None and resumed["id"] != parent
     moved(client, studio, resumed["id"], "running", session_id="sess-1")
@@ -231,7 +211,6 @@ def test_a_message_on_the_main_line_that_mentions_no_one_goes_to_the_coordinator
     assert copy["root"] == mention["id"] and copy["body"] == said["body"]
     assert any("keep the old retry policy" in text for text in inbox(client, studio, parent))
 
-    # a person who did not open the trace is told whom to mention
     added = client.put(f"/v1/chats/{work}/people/{OTHER}", headers=hub["owner"])
     assert added.status_code == 200, added.text
     sent(client, hub["other"], work, "and the import jobs?")
@@ -336,9 +315,6 @@ def test_a_trace_is_read_by_the_readers_of_its_work_chat(client, hub, hub_db):
     assert [item["id"] for item in listed.json()] == [trace_id]
 
 
-# The work card (plan work-chats, step 2)
-
-
 def card_of(client, headers: dict, work: int):
     return client.get(f"/v1/chats/{work}/work", headers=headers)
 
@@ -416,7 +392,6 @@ def runs_of_trace(db, trace_id: int) -> list[int]:
 
 
 def state_to(db, run_ids: list[int], state: str) -> None:
-    """Runs ``run_ids`` put in ``state`` as the checks of runs take it."""
     r = tables.runs
     finished = func.now() if state in ("done", "failed", "lost", "cancelled") else None
     values = {"state": state, "finished_at": finished, "error": "it broke" if state == "failed" else None}
@@ -562,7 +537,7 @@ def test_the_hub_runtimes_work_set_tool_sets_the_work(client, hub, hub_db):
     studio, _, _, _, parent = desk(client, hub)
     asked(client, studio, parent, "fixer")
     _, work = opened(hub_db)
-    hub_run = {"worker_id": None, "runtime": "hub", "requested_runtime": "hub"}  # a turn of the hub runtime
+    hub_run = {"worker_id": None, "runtime": "hub", "requested_runtime": "hub"}
     sql(hub_db, tables.runs.update().where(tables.runs.c.id == parent).values(**hub_run))
 
     async def go(raw: str) -> str:
@@ -599,12 +574,7 @@ def test_the_entry_agent_is_told_of_the_work_chat_and_the_others_are_not():
     assert system_context.WORK_COMMAND not in other
 
 
-# A direct chat's mention of an agent of a system (Home)
-
-
 def home(client, hub, *others: str) -> dict:
-    """The system review (entry @reviewer, then @fixer) with a worker of @reviewer, and the owner's direct chat with
-    @scout, an agent of no system; ``others`` more agents of no system, each with a worker of its own."""
     put_system(client, hub["owner"])
     chat_worker(client, hub["owner"], "studio", slots=3)
     for handle in ("scout", *others):
@@ -624,14 +594,14 @@ def agents_woken(db) -> list[str]:
 def test_a_home_mention_of_an_agent_of_a_system_goes_to_its_entry_agent_through_the_work_chat(client, hub, hub_db):
     chat = home(client, hub)
     said = sent(client, hub["owner"], chat["id"], "@fixer fix the retry loop of the wait helper")
-    assert agents_woken(hub_db) == ["reviewer"]  # neither @fixer nor @scout
+    assert agents_woken(hub_db) == ["reviewer"]
     assert opened_groups(hub_db) == []
     _, work = opened(hub_db)
     assert members_of(hub_db, work) == ({OWNER}, {"reviewer"})
     ((name, via, ran, refusal),) = handed(said)
     assert (name, via, ran, refusal) == ("fixer", None, True, None)
     run = said["mentions"][0]["run_id"]
-    assert run_row(hub_db, run)[0] != chat["id"]  # in the owner's direct chat with @reviewer, its session
+    assert run_row(hub_db, run)[0] != chat["id"]
     (copy,) = [item for item in messages_in(hub_db, work) if item["copied"] is not None]
     assert (copy["body"], copy["root"]) == (said["body"], None)
     note = thread(client, hub["owner"], chat["id"], said["id"])[-1]
@@ -646,7 +616,7 @@ def test_a_home_mention_of_agents_in_and_out_of_a_system_takes_both_ways(client,
     assert opened_from == said["id"]
     assert members(client, hub["owner"], group_id) == ("group", [OWNER], ["scout", "helper"])
     copy = latest(client, hub["owner"], group_id)
-    assert handed(copy) == [("helper", "handle", True, None)]  # @fixer went to the system, not to the group
+    assert handed(copy) == [("helper", "handle", True, None)]
     _, work = opened(hub_db)
     assert members_of(hub_db, work) == ({OWNER}, {"reviewer"})
     assert [(name, ran) for name, _, ran, _ in handed(said)] == [("fixer", True), ("helper", False)]
@@ -693,15 +663,12 @@ def test_a_home_mention_of_two_agents_of_one_system_makes_one_run_of_its_entry_a
     said = sent(client, hub["owner"], chat["id"], "@fixer @reviewer fix and review the retry loop")
     assert agents_woken(hub_db) == ["reviewer"]
     assert opened_groups(hub_db) == []
-    opened(hub_db)  # one trace, with its work chat
+    opened(hub_db)
     assert sorted((name, ran, refusal) for name, _, ran, refusal in handed(said)) == [
         ("fixer", True, None),
         ("reviewer", True, None),
     ]
     assert len({mention["run_id"] for mention in said["mentions"]}) == 1
-
-
-# The outcome of the work, Mark as handled and the hub's lines that repeat (plan agent-workspace-home, step 1)
 
 
 def test_work_set_records_outcome(client, hub, hub_db):
@@ -778,7 +745,6 @@ def test_member_marks_work_handled(client, hub, hub_db):
     a = tables.audit
     assert rows(hub_db, select(a.c.target).where(a.c.action == "work.handled")) == [(f"trace:{trace_id} chat:{work}",)]
 
-    # a later outcome of the coordinator stands for itself
     assert in_chats(client, studio, parent, "work", {"outcome": "not_met"}).status_code == 200
     shown = card(client, hub, work)
     assert (shown["outcome"], shown["handled_by"], shown["handled_at"]) == ("not_met", None, None)
@@ -788,7 +754,6 @@ def test_hub_lines_name_what_they_repeat(client, hub, hub_db):
     studio = chat_worker(client, hub["owner"], "studio", slots=3)
     fixer = chat_worker(client, hub["owner"], "fixer-node", slots=3, pool="fixer")
 
-    # outside a work chat a line of the hub names nothing it repeats, as before
     plain = created(client, hub["owner"], title="Retry talk")
     mention, own = started(client, hub, studio, plain)
     assert asked(client, studio, own["id"], "fixer", "is the cap five?")["refusal"] is None

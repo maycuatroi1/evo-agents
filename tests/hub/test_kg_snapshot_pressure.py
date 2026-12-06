@@ -1,8 +1,3 @@
-"""Past ``PRESSURE`` of its memory limit the api drops the snapshots it holds, one at a time
-(``evo_agents.hub.kg.serve.snapshots.SnapshotCoordinator._ease``). A large graph is gigabytes and a build's new snapshot is
-made beside the old one: with two large graphs held, or one loaded again, the api went over its limit, the kernel
-killed it, and the first load after each restart looked like a leak."""
-
 from __future__ import annotations
 
 import asyncio
@@ -22,9 +17,7 @@ GB = 1 << 30
 
 @pytest.fixture
 def memory(monkeypatch):
-    """The api's resident memory, under a limit of 10 GB, freed at once (no thread frees aside)."""
     used = {"bytes": 0}
-    # an api an earlier test of this process started frees its snapshots aside: until that thread is done, _ease waits
     deadline = time.monotonic() + 30
     while pacing.freeing() and time.monotonic() < deadline:
         time.sleep(0.05)
@@ -40,7 +33,6 @@ def snapshot() -> Snapshot:
 
 
 def coordinator(projects=(1, 2, 3), loading=(), branches=()) -> SnapshotCoordinator:
-    """A coordinator holding ``projects``, read least recently first, loads running for ``loading``."""
     co = SnapshotCoordinator()
     for p in projects:
         co._held[p] = Held(p, snapshot())
@@ -52,7 +44,6 @@ def coordinator(projects=(1, 2, 3), loading=(), branches=()) -> SnapshotCoordina
 
 
 def dropping(co: SnapshotCoordinator) -> list:
-    """What ``_ease`` drops, in order, until it drops nothing."""
     out = []
     while True:
         before = set(co._held) | set(co._branches)
@@ -94,13 +85,13 @@ def test_without_a_limit_nothing_is_dropped(memory, monkeypatch):
 def test_one_at_a_time_the_next_once_the_one_before_is_freed(memory, monkeypatch):
     memory["bytes"] = 8 * GB
     co = coordinator(projects=(1, 2, 3))
-    read = co._held[1].snapshot  # a reader holds it: not freed yet
+    read = co._held[1].snapshot
     co._ease()
     assert list(co._held) == [2, 3] and co.lingering() == 1
     co._ease()
     assert list(co._held) == [2, 3], "what the first frees is counted before more is dropped"
     del read
-    monkeypatch.setattr(pacing, "_pending", 1)  # freed, but the thread that frees it aside is not done
+    monkeypatch.setattr(pacing, "_pending", 1)
     co._ease()
     assert list(co._held) == [2, 3]
     monkeypatch.setattr(pacing, "_pending", 0)
@@ -117,7 +108,7 @@ def test_a_load_thread_under_pressure_has_the_loop_drop_a_snapshot(memory):
         SnapshotCoordinator.api, before = co, SnapshotCoordinator.api
         try:
             await asyncio.to_thread(kg_snapshots.tend)
-            await asyncio.to_thread(kg_snapshots.tend)  # within PRESS_EVERY of the first: no second look
+            await asyncio.to_thread(kg_snapshots.tend)
             await asyncio.sleep(0)
         finally:
             SnapshotCoordinator.api = before
@@ -148,8 +139,6 @@ def test_give_back_trims_where_glibc_is_and_does_nothing_elsewhere():
 
 
 def test_requests_reading_a_snapshot_at_once_share_one_load_per_build_and_free_the_old_ones(memory, monkeypatch):
-    """A judge's verdict read the graph with a load of its own, and the worker posting it again after 30 seconds had
-    the api make a copy of its largest graph for each post, gigabytes each, at every build, until it was restarted."""
     import gc
     import weakref
 
@@ -157,7 +146,7 @@ def test_requests_reading_a_snapshot_at_once_share_one_load_per_build_and_free_t
 
     async def load(engine, project_id):
         loads.append(head["build"])
-        await asyncio.sleep(0.05)  # the minutes a large graph takes
+        await asyncio.sleep(0.05)
         return Held(head["build"], snapshot())
 
     head = {"build": 1}
@@ -173,7 +162,7 @@ def test_requests_reading_a_snapshot_at_once_share_one_load_per_build_and_free_t
             assert {held.build_id for held in got} == {build}
             if reader is not None:
                 old.append(weakref.ref(reader.snapshot))
-            reader = got[0]  # a reader still reading the snapshot of the build before while the next one loads
+            reader = got[0]
             del got
         del reader
         gc.collect()

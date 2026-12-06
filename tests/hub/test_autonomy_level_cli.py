@@ -1,10 +1,3 @@
-"""The commands of the autonomy levels (``evo_agents.hub.cli.autonomy``), as criteria a2 and a3 of plan autonomy-levels
-name them: `hub autonomy show [--login] [--agent] [--project] [--repo] [--json]`, `hub autonomy set --level A0..A5
-[--class Kn=mode]... [--reset]`, and `hub autonomy ceiling set` with `--class`, `--environment` and `--worker`, over
-HTTP alone; a refusal of the hub prints its reason and exits 1, a wrong command line exits 2 before the hub.
-
-The contract and the printing run without Postgres; the commands against a hub skip without EVO_HUB_TEST_DSN."""
-
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -67,8 +60,6 @@ def test_autonomy_level_pref_overrides_read_from_the_command_line_in_class_order
         cli_autonomy.overrides(["K2=ask"])
 
 
-# Against a hub
-
 if pg.DSN:
     import httpx
 
@@ -80,7 +71,6 @@ PEOPLE = (("lena", 821), ("ivan", 822), ("mia", 823))
 
 @pytest.fixture
 def autonomy_cli(hub_db, tmp_path, github, monkeypatch, capsys):
-    """A hub under uvicorn with the admin and PEOPLE signed in; ``run(who, *args)`` runs `evo-agents hub ARGS`."""
     app = create_app(live.hub_config(hub_db, tmp_path, github))
     with serving(app) as url:
         homes = {}
@@ -117,7 +107,6 @@ def test_autonomy_level_show_set_and_ceiling_over_http(autonomy_cli):
     assert text[-2:] == ["Environments: any", "Workers: any"]
     reset = as_json(run("mia", "autonomy", "set", "--reset", "--json"))
     assert (reset["level"], reset["classes"]) == ("A5", {})
-    # the ceiling of a unit, with classes and places
     ok(run(admin, "org", "unit", "create", "lab", "--parent", "root", "--kind", "team"))
     ok(run(admin, "org", "seat", "add", "lena", "--unit", "lab", "--role", "lead"))
     ceiling = ("autonomy", "ceiling", "set", "--unit", "lab", "--level", "A4", "--note", "a new team")
@@ -129,7 +118,6 @@ def test_autonomy_level_show_set_and_ceiling_over_http(autonomy_cli):
     assert said == "Ceiling of unit:lab is A4 K6=ask (was A4), revision 2."
     lena = as_json(run(admin, "autonomy", "show", "--login", "lena", "--json"))
     assert (lena["level"], lena["classes"]["K6"]["source"], lena["environments"]) == ("A4", "unit:lab", None)
-    # refusals of the hub exit 1, a wrong command line exits 2
     cohort = ("org", "unit", "create", "intern-2026", "--parent", "lab", "--kind", "cohort", "--ends-on", "2026-12-31")
     ok(run("lena", *cohort))
     above = ("autonomy", "ceiling", "set", "--unit", "intern-2026", "--level", "A3", "--note", "more")

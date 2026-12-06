@@ -1,12 +1,3 @@
-"""The records an isolated plugin keeps on the hub (``evo_agents.hub.server.plugin_api.repository.records``, ``plugin_api.routes.records``,
-``plugin_delegation``; schema 0169), on the hub with Postgres.
-
-Criterion a1: a plugin writes, reads, updates, lists and deletes records through the plugin API with revisions, and they
-sit in Postgres. Criterion a2: a record has a level and may name its writer as its audience; a call whose grant, sink or
-person does not reach it gets what it would for a record that does not exist, through the route, the tool, the bridge
-and the run agent. Criterion a3: a backend touches records only for the caller of the call it serves, or, with no caller,
-up to the level the admin granted at enable time; the hostile plugin below tries what it can."""
-
 from __future__ import annotations
 
 import pytest
@@ -52,8 +43,6 @@ LADDER = ["public", "internal", "customer", "secret"]
 
 
 class Host:
-    """A plugin host that records what the hub hands the backend and answers every call with success."""
-
     def __init__(self):
         self.calls = []
 
@@ -82,8 +71,6 @@ def enable(client, hub, name: str, **body) -> None:
 
 @pytest.fixture
 def vault(client, hub, hub_db) -> dict:  # noqa: F811
-    """Plugin vault with a route and a tool, enabled with records:use (no records_level); the project's sinks and
-    ladder (public, internal, customer, secret); someone-else reaches customer, reader public. Its key and the host."""
     registered = {**project_registration(DISPATCHED), "sinks": [*OPEN_SINKS, LOW]}
     assert client.put(f"/v1/projects/{PROJECT}", json=registered, headers=hub["admin"]).status_code == 200
     grant(client, hub, OTHER, "writer", "customer")
@@ -96,7 +83,6 @@ def vault(client, hub, hub_db) -> dict:  # noqa: F811
 
 
 def delegation(client, vault, member: str = "owner", cookies=None) -> dict:
-    """The headers of a backend serving a call of ``member``: the hub's route hands the backend its delegation."""
     headers = {} if cookies else vault[member]
     served = client.get(f"/v1/x/{PLUGIN}/{PROJECT}/notes", headers=headers, cookies=cookies)
     assert served.status_code == 200, served.text
@@ -105,7 +91,6 @@ def delegation(client, vault, member: str = "owner", cookies=None) -> dict:
 
 
 def tool_delegation(client, vault, member: str, sink: str | None = None) -> dict:
-    """The same, for a call of the plugin's tool by ``member``'s agent through ``sink``."""
     headers = {**vault[member], **MCP_HEADERS, "X-Evo-Project": PROJECT, **({"X-Evo-Sink": sink} if sink else {})}
     answered = client.post("/mcp", json=call(1, f"{PLUGIN}__peek"), headers=headers)
     assert answered.status_code == 200, answered.text
@@ -131,9 +116,6 @@ def stored(db) -> list:
     return live.sql(db, select(r.collection, r.key, r.revision, r.level, r.audience_user_id).order_by(r.key))
 
 
-# a1: the store
-
-
 def test_records_are_written_read_updated_listed_and_deleted_with_revisions_and_survive_in_postgres(
     client, vault, hub_db
 ):
@@ -155,7 +137,6 @@ def test_records_are_written_read_updated_listed_and_deleted_with_revisions_and_
     after = client.get(f"{BASE}/notes", params={"after": first["next_after"]}, headers=caller).json()
     assert [r["key"] for r in after["records"]] == ["plan-2"] and after["next_after"] is None
     assert keys(client, caller, "elsewhere") == [], "collections are separate"
-    # the records are rows of Postgres, by project, plugin and collection
     assert stored(hub_db) == [("notes", "plan-1", 2, "internal", None), ("notes", "plan-2", 1, "internal", None)]
     assert client.delete(f"{BASE}/notes/plan-1", params={"revision": 1}, headers=caller).status_code == 409
     assert client.delete(f"{BASE}/notes/plan-1", params={"revision": 2}, headers=caller).status_code == 204
@@ -183,13 +164,9 @@ def test_a_member_and_a_page_keep_the_records_of_the_plugin_through_their_own_gr
     assert client.get(f"{own}/mine", headers=vault["stranger"]).status_code == 404
 
 
-# a2: levels, audiences, sinks
-
-
 def test_a_record_above_the_level_of_the_callers_grant_is_a_record_that_does_not_exist(client, vault):
     owner, other = delegation(client, vault, "owner"), delegation(client, vault, "other")
     assert put(client, owner, "customer-note", level="customer").status_code == 403, "owner reaches internal"
-    # someone-else reaches customer on the hub, but a plugin call is an agent's: the sink claude-code clears internal
     assert put(client, other, "customer-note", level="customer").status_code == 403
     assert put(client, owner, "pub", level="public").status_code == 201
     assert put(client, owner, "int").status_code == 201
@@ -209,12 +186,10 @@ def test_records_follow_the_sink_the_call_reads_through_by_tool_and_by_the_web_b
     owner = delegation(client, vault, "owner")
     assert put(client, owner, "pub", level="public").status_code == 201
     assert put(client, owner, "int").status_code == 201
-    # a tool call of someone-else's agent through the low sink (clears public) sees public; through the default, internal
     low = tool_delegation(client, vault, "other", sink="low")
     assert keys(client, low) == ["pub"]
     assert absent(client, low, "int").status_code == 404
     assert keys(client, tool_delegation(client, vault, "other")) == ["int", "pub"]
-    # a record at customer, written by a delegation of someone-else's web session (no sink, grant customer)
     token, _ = live.web_session(hub_db, OTHER)
     cookies = {"evo_hub_session": token}
     web = delegation(client, vault, "other", cookies=cookies)
@@ -235,7 +210,6 @@ def test_a_record_that_names_its_writer_as_its_audience_is_seen_by_the_writer_al
     assert put(client, other, "diary").status_code == 409, "a create over a key that is taken"
     assert client.delete(f"{BASE}/notes/diary", headers=other).status_code == 404
     assert absent(client, owner, "diary").status_code == 200
-    # the writer opens it to everyone again
     assert put(client, owner, "diary", audience="everyone").json()["audience"] == "everyone"
     assert keys(client, other) == ["diary", "open"]
 
@@ -260,7 +234,6 @@ def test_the_bridge_reaches_the_records_of_its_own_plugin_only_while_the_project
     own = f"/v1/projects/{PROJECT}/plugins/{PLUGIN}/records/notes"
     assert client.put(f"{own}/k", json={"body": {}}, headers={**vault["owner"], **page}).status_code == 201
     assert client.get(own, headers={**vault["owner"], **page}).json()["records"][0]["key"] == "k"
-    # a page of another plugin reaches none of vault's records, and vault's page none of another's
     other = install(hub_db, name="spy", contributes={"events": []}, permissions=[RECORDS])
     enable(client, vault, "spy")
     spy = {"X-Evo-Plugin": "spy"}
@@ -268,13 +241,9 @@ def test_the_bridge_reaches_the_records_of_its_own_plugin_only_while_the_project
     assert client.get(own.replace(PLUGIN, "spy"), headers={**vault["owner"], **page}).status_code == 403
     assert client.get(f"/v1/projects/{PROJECT}/plugins", headers={**vault["owner"], **page}).status_code == 403
     assert other
-    # the project takes the permission away: the open page gets nothing more
     grants = tables.project_plugins
     live.sql(hub_db, update(grants).where(grants.c.plugin_id == vault["id"]).values(permissions=[]))
     assert client.get(own, headers={**vault["owner"], **page}).status_code == 403
-
-
-# a3: a backend touches records for the caller of its call, or up to records_level
 
 
 def test_a_call_with_no_caller_reaches_the_levels_the_admin_granted_at_enable_time_and_no_audience(client, vault):
@@ -312,25 +281,21 @@ def enable_level(client, vault, level: str) -> dict:
 def test_hostile_plugin_cannot_use_a_delegation_that_is_not_its_own_or_not_live_or_make_one(client, vault, hub_db):
     owner = delegation(client, vault, "owner")
     assert put(client, owner, "secret-plan").status_code == 201
-    # another plugin with records:use of its own
     spy_id = install(hub_db, name="spy", contributes={"events": []}, permissions=[RECORDS])
     enable(client, vault, "spy")
     spy_key = plugin_key(client, spy_id)
     stolen = {**spy_key, DELEGATION: owner[DELEGATION]}
     assert client.get(f"{BASE}/notes", headers=stolen).status_code == 403, "another plugin's delegation"
     assert keys(client, {**spy_key, DELEGATION: delegation_of(client, hub_db, "spy")}) == [], "records are the plugin's"
-    # a forged, a malformed and a plugin token as a delegation; and a delegation without the plugin token
     for given in ("evd_" + "A" * 43, "garbage", vault["key"]["Authorization"].split()[1]):
         assert client.get(f"{BASE}/notes", headers={**vault["key"], DELEGATION: given}).status_code == 403
     assert client.get(f"{BASE}/notes", headers={DELEGATION: owner[DELEGATION]}).status_code == 401
-    # the backend has no way to mint one
     for method in ("post", "put"):
         made = getattr(client, method)(
             f"/v1/plugin-api/projects/{PROJECT}/records/leases", json={}, headers=vault["key"]
         )
         assert made.status_code in (404, 405, 422)
     leases = tables.plugin_record_leases
-    # an expired delegation opens nothing; a lease holds only the hash of its token
     assert client.get(f"{BASE}/notes", headers=owner).status_code == 200
     stored_hashes = [row[0] for row in live.sql(hub_db, select(leases.c.token_hash))]
     assert owner[DELEGATION] not in stored_hashes and all(len(h) == 64 for h in stored_hashes)
@@ -340,7 +305,6 @@ def test_hostile_plugin_cannot_use_a_delegation_that_is_not_its_own_or_not_live_
 
 
 def delegation_of(client, db, plugin: str) -> str:
-    """A delegation of ``plugin``'s own for a call of the owner (the spy has no route: mint through the hub's helper)."""
     from evo_agents.hub.server.plugins.service import delegation as delegations
     from evo_agents.hub.server.project_registry.service.access import access_of
 

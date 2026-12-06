@@ -1,13 +1,3 @@
-"""The decision API of core plugins (API 1.7, ``evo_agents.hub.server.core_plugin_api.service.decision``), with the sample
-plugin northwind-scribe (tests/fixtures/core_plugins/northwind_scribe), which declares an egress sink in its manifest.
-
-- egress: a text read returns only what the project's policy lets the plugin's sink read, under the rule the judges
-  apply to Codex; a project without the sink gets an empty result that says why; a plugin without egress is refused;
-- the reads: why a run failed, the review queue of the graph, the corrections of a time range, the accepted rules;
-- the writes: the cause of a run the hub guessed (a worker's is never overwritten, the run's log says who, a writer
-  restores it), a decision on the graph and a dismissal, as the plugin, which a writer undoes as any other.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -69,7 +59,7 @@ def client(hub_db, tmp_path, github, installed):  # noqa: F811
 
 
 def enable(client, hub) -> None:
-    grant(client, hub, OWNER, "admin")  # an admin of the project enables a plugin in it
+    grant(client, hub, OWNER, "admin")
     response = client.post(
         f"/v1/projects/{PROJECT}/plugins/{PLUGIN}/enable", json={"permissions": []}, headers=hub["owner"]
     )
@@ -78,7 +68,6 @@ def enable(client, hub) -> None:
 
 @pytest.fixture
 def scribe(client, hub, hub_db):  # noqa: F811
-    """The project enabling northwind-scribe, which its policy gives the sink SINK at the level internal."""
     enable(client, hub)
     project_id = sql(hub_db, select(tables.projects.c.id).where(tables.projects.c.name == PROJECT))[0][0]
     sql(
@@ -107,12 +96,9 @@ def failed(client, hub, worker, *, cause, error="verify command `pytest` exited 
     return failed_step(client, hub, worker, cause=cause, error=error, **extra)
 
 
-# The sink in the manifest, and what it reads
-
-
 def test_decision_api_egress_is_declared_in_the_manifest_and_a_plugin_without_it_is_refused(scribe, client):
     assert scribe.egress == (hub_api.EgressSink(SINK, "llm-backend", "api.scribe.northwind.example"),)
-    plain = issue_plugin("northwind-plain", ())  # what a plugin whose manifest has no key egress is handed
+    plain = issue_plugin("northwind-plain", ())
     for read in (
         lambda conn: decision.read_run_failure(conn, plain, PROJECT, 1),
         lambda conn: decision.read_accepted_rules(conn, plain, PROJECT),
@@ -126,7 +112,7 @@ def test_decision_api_egress_is_declared_in_the_manifest_and_a_plugin_without_it
 
 
 def test_decision_api_egress_without_the_sink_in_the_policy_returns_nothing_and_says_why(client, hub, hub_db, worker):
-    enable(client, hub)  # enabled, but the project's policy declares no such sink
+    enable(client, hub)
     run_id = failed(client, hub, worker, cause=None)
     plugin = hub_api.plugin("northwind_scribe")
     since = datetime(2026, 1, 1, tzinfo=UTC)
@@ -171,9 +157,6 @@ def test_decision_api_egress_a_run_above_the_sinks_clearance_is_withheld(scribe,
     assert (found.items, found.withheld) == ((), 1) and "above the sink's clearance" in found.reason
 
 
-# Why a run failed, and its cause
-
-
 def test_decision_api_reads_why_a_run_failed_with_a_sanitized_error_and_the_inferred_flag(
     scribe, client, hub, hub_db, worker
 ):
@@ -201,7 +184,7 @@ def test_decision_api_classifies_only_a_cause_the_hub_guessed_and_a_writer_resto
         return sql(hub_db, select(r.c.failure_cause).where(r.c.id == run_id))[0][0]
 
     before = cause(guessed)
-    with pytest.raises(hub_api.Refused) as refused:  # the worker's cause is never overwritten
+    with pytest.raises(hub_api.Refused) as refused:
         on_hub(
             client,
             lambda conn: decision.classify_run_failure(
@@ -231,12 +214,12 @@ def test_decision_api_classifies_only_a_cause_the_hub_guessed_and_a_writer_resto
     assert said["plugin"] == PLUGIN and said["model"] == "claude-x" and said["confidence"] == 0.8
     assert said["previous_cause"] == before and note["failure_cause_inferred"] is True
     (found,) = on_hub(client, lambda conn: decision.read_run_failure(conn, scribe, PROJECT, guessed)).items
-    assert found.inferred is True and found.failure_cause == other  # still a guess: the rerun rules read it as before
+    assert found.inferred is True and found.failure_cause == other
     a = tables.audit
     assert sql(hub_db, select(a.c.target).where(a.c.action == audit.RUN_CAUSE))[0][0].endswith(
         f"plugin={PLUGIN} model=claude-x"
     )
-    with pytest.raises(hub_api.Refused):  # once: a writer restores it first
+    with pytest.raises(hub_api.Refused):
         on_hub(
             client,
             lambda conn: decision.classify_run_failure(conn, scribe, PROJECT, guessed, before, model="m", confidence=1),
@@ -246,7 +229,7 @@ def test_decision_api_classifies_only_a_cause_the_hub_guessed_and_a_writer_resto
     restored = client.post(restore, headers=hub["owner"])
     assert restored.status_code == 200, restored.text
     assert restored.json() == {"run_id": guessed, "failure_cause": before, "was": other} and cause(guessed) == before
-    assert client.post(restore, headers=hub["owner"]).status_code == 409  # nothing of a plugin's is in force now
+    assert client.post(restore, headers=hub["owner"]).status_code == 409
 
 
 def test_decision_api_the_run_state_event_of_a_failed_run_carries_its_cause_and_whether_the_hub_guessed_it(
@@ -266,9 +249,6 @@ def test_decision_api_the_run_state_event_of_a_failed_run_carries_its_cause_and_
     assert ended[given]["failure_cause"] == "credentials" and ended[given]["failure_cause_inferred"] is False
     assert ended[guessed]["failure_cause_inferred"] is True and ended[guessed]["failure_cause"]
     assert all("failure_cause" not in p for p in states if p["to"] != "failed")
-
-
-# What people corrected, and what the project accepted
 
 
 def test_decision_api_reads_the_corrections_of_a_time_range_by_label(scribe, client, hub, hub_db):
@@ -295,7 +275,7 @@ def test_decision_api_reads_the_corrections_of_a_time_range_by_label(scribe, cli
     facet("s-secret", now - timedelta(hours=2), CUSTOMER)
     found = on_hub(client, lambda conn: decision.read_corrections(conn, scribe, PROJECT, since=now - timedelta(days=7)))
     assert [c.evidence for c in found.items] == ["session:s-new:user_turns:0", "session:s-new:user_turns:2"]
-    assert found.items[0].text == turns[0] and found.withheld == 2  # the customer session stays out
+    assert found.items[0].text == turns[0] and found.withheld == 2
     wide = on_hub(
         client,
         lambda conn: decision.read_corrections(
@@ -343,9 +323,6 @@ def test_decision_api_reads_the_accepted_rules_of_the_project(scribe, client, hu
     assert found.withheld == 1
 
 
-# The graph: the review queue, a dismissal and a decision
-
-
 QUEUE = {
     "computed": True,
     "reason": None,
@@ -377,7 +354,6 @@ QUEUE = {
 
 @pytest.fixture
 def graph(monkeypatch):
-    """The newest graph of every project as a small queue and two nodes: docs:doc:a, and an edge between them."""
     seen = {
         "found": {"docs:doc:a": "visible", "docs:doc:b": "visible", ("docs:doc:a", "mentions", "docs:doc:b"): "visible"}
     }
@@ -419,7 +395,7 @@ def test_decision_api_reads_the_open_review_items_with_a_snippet_and_dismisses_a
     a = tables.audit
     assert any(PLUGIN in t for (t,) in sql(hub_db, select(a.c.target).where(a.c.action == audit.KG_REVIEW)))
     listed = client.get(f"/v1/kg/{PROJECT}/review", headers=hub["owner"])
-    if listed.status_code == 200:  # the web's list names the plugin as the one who dismissed it
+    if listed.status_code == 200:
         for item in listed.json().get("items", []):
             if item["fingerprint"] == "r:0123456789abcdef":
                 assert item["dismissal"]["by"] == f"plugin:{PLUGIN}"
@@ -442,14 +418,14 @@ def test_decision_api_reads_the_review_queue_of_the_named_rules_and_the_limit_co
     def read(**kwargs):
         return on_hub(client, lambda conn: decision.read_review_queue(conn, scribe, PROJECT, config, **kwargs))
 
-    found = read(rules=("possible_duplicate",), limit=2)  # the first two items overall are another rule's
+    found = read(rules=("possible_duplicate",), limit=2)
     assert [(i.rule, i.fingerprint) for i in found.items] == [
         ("possible_duplicate", "r:possible_duplicate0"),
         ("possible_duplicate", "r:possible_duplicate1"),
     ]
     assert len(read(rules=["possible_duplicate"]).items) == 3
     assert {i.rule for i in read(rules=("possible_duplicate", "bulk_noise")).items} == {"possible_duplicate"}
-    assert len(read().items) == 7  # no rules: the whole queue, as before
+    assert len(read().items) == 7
     assert len(read(rules=None, limit=5).items) == 5
     for bad in (("no_such_rule",), ("possible_duplicate", "nope"), (), "possible_duplicate", [3]):
         with pytest.raises(ValueError, match="rules"):
@@ -474,7 +450,7 @@ def test_decision_api_takes_a_decision_on_the_graph_as_the_plugin_and_a_writer_u
         ),
     )
     assert (proposed.number, proposed.state) == (2, "proposed")
-    with pytest.raises(hub_api.Refused) as refused:  # one that says the same
+    with pytest.raises(hub_api.Refused) as refused:
         on_hub(
             client,
             lambda conn: decision.decide_graph(
@@ -483,7 +459,7 @@ def test_decision_api_takes_a_decision_on_the_graph_as_the_plugin_and_a_writer_u
         )
     assert refused.value.status_code == 409
     graph["found"]["docs:doc:b"] = "hidden"
-    with pytest.raises(hub_api.Refused) as refused:  # a node the sink cannot read is not there
+    with pytest.raises(hub_api.Refused) as refused:
         on_hub(
             client,
             lambda conn: decision.decide_graph(

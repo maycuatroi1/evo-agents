@@ -1,11 +1,3 @@
-"""Agent packs on the worker (``evo_agents.worker.packs``): the daemon builds the packs a run's claim carries into the
-run's directory, checked against the claim, and each runtime's adapter gives them to its agent in its own form; a pack
-that does not build, or that holds what the runtime does not load, fails the run before its agent starts.
-
-The runtimes are the fakes of ``tests.worker.test_runtimes``, the daemon runs in this process against the in-memory hub
-of ``tests.worker.test_plan_runs``. Each test's name says "pack", so ``pytest tests/worker -k pack`` runs them.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -50,7 +42,6 @@ NOTES_FILES = {
 
 
 def lean_files(name: str = "reviewer") -> dict[str, str]:
-    """The files of pack ``name`` with skills, MCP servers and instructions only, what every runtime loads."""
     top = f"packs/{name}/"
     return {
         path: text for path, text in pack_files(name).items() if not path.startswith((top + "agents/", top + "hooks/"))
@@ -60,8 +51,6 @@ def lean_files(name: str = "reviewer") -> dict[str, str]:
 def bundle(
     tmp_path, files: dict[str, str] | None = None, *, names=("reviewer",), plugin=PLUGIN, version=VERSION
 ) -> Bundle:
-    """The bundle of plugin ``plugin`` ``version`` declaring the packs ``names``, with ``files`` (``pack_files`` of
-    each by default)."""
     declared = [{"name": name, "description": f"The {name} pack"} for name in names]
     data = manifest(id=plugin, version=version, contributes={"agent_packs": declared})
     if files is None:
@@ -75,7 +64,6 @@ def bundle(
 
 
 def ticket(held: Bundle, name: str = "reviewer", **changes) -> dict:
-    """The claim's ticket of pack ``name`` of ``held`` (``RunSpec.packs``)."""
     plugin, version = held.manifest.id, held.manifest.version
     return {
         "pack": f"{plugin}/{name}",
@@ -91,8 +79,6 @@ def ticket(held: Bundle, name: str = "reviewer", **changes) -> dict:
 
 
 class Store:
-    """The blob store of a test: the bytes of each URL, and the downloads asked."""
-
     def __init__(self, *bundles: Bundle):
         self.held = {ticket(item)["url"]: item.data for item in bundles}
         self.asked: list[str] = []
@@ -108,11 +94,7 @@ def built(tmp_path, files=None, *, names=("reviewer",)) -> tuple[packs.Pack, ...
 
 
 def with_packs(adapter, found):
-    """A new adapter of ``adapter``'s class for its run, with the packs ``found``."""
     return type(adapter)(dataclasses.replace(adapter.context, packs=tuple(found)))
-
-
-# Building
 
 
 def test_packs_are_built_in_the_run_directory_as_claude_code_plugins(tmp_path):
@@ -201,9 +183,6 @@ def test_two_packs_that_name_one_mcp_server_fail_the_pack_build(tmp_path):
     )
 
 
-# What each runtime loads
-
-
 def test_pack_refusal_says_which_pack_holds_what_the_runtime_does_not_load(tmp_path):
     full = built(tmp_path / "full")
     lean = built(tmp_path / "lean", lean_files())
@@ -227,7 +206,7 @@ def test_pack_refusal_says_which_pack_holds_what_the_runtime_does_not_load(tmp_p
         "takes http, stdio): run it on claude-code"
     )
 
-    class Plugin(Adapter):  # a runtime of a plugin (ACP), or any adapter that names no pack_kinds
+    class Plugin(Adapter):
         runtime = "acme/agent"
 
     assert Plugin.pack_refusal(lean) == (
@@ -250,9 +229,6 @@ def test_two_packs_with_one_skill_name_are_refused_where_the_runtime_lists_skill
         f"agent packs {PLUGIN}/notes {VERSION} and {PLUGIN}/memo {VERSION} both hold skill notes, which opencode lists "
         "once"
     )
-
-
-# Claude Code
 
 
 def _options(adapter):
@@ -320,9 +296,6 @@ def test_packs_widen_no_axis_of_mode_all_and_leave_a_profile_that_changes_nothin
     assert profiles.with_packs(only_tools, [], []) == only_tools
 
 
-# opencode
-
-
 def test_opencode_gets_the_skills_mcp_servers_and_instructions_of_its_packs(tmp_path):
     found = built(tmp_path, lean_files())
     root = found[0].root
@@ -369,9 +342,6 @@ def test_opencode_pack_config_merges_over_the_owners_config_content(tmp_path):
     assert packs.opencode_env(env, ()) == env
 
 
-# Codex
-
-
 def test_codex_gets_the_skill_roots_mcp_servers_and_instructions_of_its_packs(tmp_path):
     needs("openai_codex")
     found = built(tmp_path, lean_files())
@@ -388,7 +358,7 @@ def test_codex_gets_the_skill_roots_mcp_servers_and_instructions_of_its_packs(tm
     method, options = adapter.fake.log[1]
     assert method == "thread/start"
     assert options["config"] == {
-        **thread_compaction(adapter.context),  # what the owner's codex config leaves to the thread
+        **thread_compaction(adapter.context),
         "model_reasoning_effort": "low",
         "mcp_servers": {
             "docs": {"url": "https://docs.example.test/mcp", "http_headers": {"X-Team": "acme"}},
@@ -428,9 +398,6 @@ def test_codex_pack_servers_stay_on_under_a_profile_that_turns_off_the_owners(tm
     assert servers["lint"]["command"] == f"{found[0].root}/bin/lint"
 
 
-# Where the agent runs
-
-
 def test_a_container_mounts_each_pack_read_only_at_its_path(tmp_path):
     from tests.worker.test_environments import Engine, checkout_with_worktree, container, context_of
 
@@ -466,9 +433,6 @@ def test_a_run_with_packs_is_never_handed_to_a_terminal():
     )
     run.spec = {"packs": []}
     assert agent.interactive_unsupported() is None
-
-
-# The daemon
 
 
 from tests.worker import fake_adapter  # noqa: E402
@@ -547,8 +511,6 @@ def test_a_pack_run_goes_on_with_its_packs_built_for_each_agent(machine, tmp_pat
     assert seen[0][0].root == found["directory"] / PLUGIN / "reviewer"
 
 
-# The pack of the core plugin browser (plan agent-browser, criterion a8)
-
 CDP = "http://127.0.0.1:41234"
 
 
@@ -568,7 +530,7 @@ def test_browser_pack_is_built_for_a_run_with_a_browser_alone_and_names_its_chro
     assert "evo-agents worker browser login" in (found.root / "INSTRUCTIONS.md").read_text(encoding="utf-8")
 
     plain = packs.claude_servers([found])["playwright"]
-    assert "${" + packs.BROWSER_VARIABLE + "}" in plain["args"]  # no Chromium yet: the name stays
+    assert "${" + packs.BROWSER_VARIABLE + "}" in plain["args"]
     found.variables[packs.BROWSER_VARIABLE] = CDP
     assert packs.claude_servers([found])["playwright"]["args"][-2:] == ["--cdp-endpoint", CDP]
     assert packs.codex_servers([found])["playwright"]["args"][-1] == CDP
@@ -581,7 +543,7 @@ def test_browser_pack_is_given_once_when_the_profile_attaches_it_too_and_beside_
     both = packs.build([ticket(held)], tmp_path / "run" / "packs", fetch=store, browser=True)
     assert [pack.pack for pack in both] == [f"{PLUGIN}/reviewer", packs.BROWSER_PACK]
     assert packs.build([ticket(held)], tmp_path / "again", fetch=store, browser=False)[0].pack == f"{PLUGIN}/reviewer"
-    attached = bundle(tmp_path, names=("browser",), plugin="browser")  # a profile that attaches the pack by itself
+    attached = bundle(tmp_path, names=("browser",), plugin="browser")
     twice = packs.build([ticket(attached, "browser")], tmp_path / "twice", fetch=Store(attached), browser=True)
     assert [pack.pack for pack in twice] == [packs.BROWSER_PACK]
 

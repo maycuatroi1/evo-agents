@@ -1,10 +1,3 @@
-"""The probe runs of the Curator on the hub (plan correction-recurrence, step 2): the night shift queues one after the
-night's other kinds for each active probe of a merged change and each model of the charter once an ISO week, the one
-measured longest ago first, on a worker that takes probe runs, within the week's probes.budget_usd; its claim hands the
-probe and a key of its own; each session's result posts with that key; a run that ends short is queued again once,
-then fails; a pair the week's money does not reach is recorded unmeasured. Every name here is made up.
-"""
-
 from __future__ import annotations
 
 from datetime import date, timedelta
@@ -48,11 +41,10 @@ PROBE = {
 }
 OPUS = {"runtime": "claude-code", "model": "opus"}
 SONNET = {"runtime": "claude-code", "model": "sonnet"}
-WEEK = probes.week_of(NIGHT.date())  # NIGHT is a Thursday: its week starts on Monday 2026-10-05
+WEEK = probes.week_of(NIGHT.date())
 
 
 def probing(world, *, models=(OPUS,), budget: float = 3.0, k: int = 2) -> dict:
-    """The charter with probes, an accepted change merged, and an admin's probe of it; the probe."""
     written(
         world.client,
         world.headers["owner"],
@@ -94,8 +86,6 @@ def report(world, run_id: int, body: dict, key: str | None):
 
 
 def night(world, now) -> dict:
-    """The night shift at ``now``, the night's review run (which a later night queues first) claimed and ended done
-    first; what its last pass did."""
     found = fire(world.client, now)
     while found.get("review"):
         spec = claim(world.client, world.worker)
@@ -106,7 +96,6 @@ def night(world, now) -> dict:
 
 
 def probe_run(world, now=NIGHT) -> dict:
-    """The probe run the night shift queues at ``now``, claimed and running; its spec."""
     assert night(world, now).get("probe") == 1
     spec = claim(world.client, world.worker)
     assert spec["kind"] == "probe", spec
@@ -125,17 +114,17 @@ def test_probe_run_queues_after_the_nights_other_runs_and_its_claim_hands_the_pr
     assert (sent["probe_id"], sent["repo"], sent["k"], sent["merge_sha"]) == (probe["id"], "evo-agents", 2, MERGE)
     assert sent["verify"] == PROBE["verify"] and sent["task"] == PROBE["task"]
     assert date.fromisoformat(sent["week"]) == WEEK
-    assert PROBE["task"] in spec["prompt"] and PROBE["verify"] not in spec["prompt"]  # the agent sees the task alone
+    assert PROBE["task"] in spec["prompt"] and PROBE["verify"] not in spec["prompt"]
     assert spec["budget"]["max_usd"] <= 3.0
     (row,) = rows(world)
     assert (row.state, row.run_id, row.k, row.week) == ("running", spec["id"], 2, WEEK)
-    assert row.probe_key != curator_spec["probe_key"]  # the hub keeps its SHA-256 alone
+    assert row.probe_key != curator_spec["probe_key"]
     r = tables.runs
     ((schedule_id, plan_id),) = sql(world.db, select(r.c.schedule_id, r.c.plan_id).where(r.c.id == spec["id"]))
     assert schedule_id is not None and plan_id == one_change(world)["plan_id"]
     events = sql(world.db, select(tables.run_events.c.body).where(tables.run_events.c.run_id == spec["id"]))
-    assert events and all(PROBE["verify"] not in str(event[0]) for event in events)  # no event holds the answer key
-    assert fire(world.client, NIGHT).get("probe") is None  # one probe run at a time
+    assert events and all(PROBE["verify"] not in str(event[0]) for event in events)
+    assert fire(world.client, NIGHT).get("probe") is None
 
 
 def test_probe_run_sessions_post_with_the_runs_key_alone_and_the_last_ends_the_week(world):
@@ -162,8 +151,8 @@ def test_probe_run_sessions_post_with_the_runs_key_alone_and_the_last_ends_the_w
     moved(world.client, world.worker, run_id, "verifying", "done")
     (row,) = rows(world)
     assert row.state == "done"
-    assert night(world, NIGHT + timedelta(days=1)).get("probe") is None  # the week has measured it
-    assert night(world, NIGHT + timedelta(days=4)).get("probe") == 1  # Monday: a new week
+    assert night(world, NIGHT + timedelta(days=1)).get("probe") is None
+    assert night(world, NIGHT + timedelta(days=4)).get("probe") == 1
 
 
 def test_probe_run_reports_a_stale_probe_with_why(world):
@@ -196,9 +185,6 @@ def test_probe_run_that_ends_short_is_queued_again_once_then_fails_with_why(worl
 
 
 def test_probe_run_arms_at_is_where_the_first_session_ran_and_a_new_run_starts_it_afresh(world):
-    """Plan probes-measure-both-arms, a2: the row keeps the arms_at of its first session (change: the worker made the
-    arms at the change's commits), a later run of the row starts with none, and a session that names none ran at the
-    tip, as an older worker's did."""
     probing(world)
     spec = probe_run(world)
     key = spec["curator"]["probe_key"]
@@ -226,7 +212,7 @@ def test_probe_run_takes_the_pair_measured_longest_ago_first(world):
     sql(world.db, insert(pw).values(**earlier, model="opus", week=WEEK - timedelta(days=7)))
     sql(world.db, insert(pw).values(**earlier, model="sonnet", week=WEEK - timedelta(days=14)))
     spec = probe_run(world)
-    assert spec["model"] == "sonnet"  # measured two weeks ago, opus one
+    assert spec["model"] == "sonnet"
 
 
 def test_probe_pairs_the_weeks_money_does_not_reach_are_recorded_unmeasured(world):
@@ -264,8 +250,6 @@ def test_probe_runs_go_only_to_a_worker_that_lists_probe_in_its_run_kinds(world)
 
 
 def older_daemon(world) -> None:
-    """A heartbeat of the worker on duty from a daemon that runs every kind of run but does not build a probe's arms at
-    the change's commits (``runs.PROBE_CHANGE_ARMS``): one from before plan probes-measure-both-arms."""
     body = {
         "runtimes": world.worker["runtimes"],
         "checkouts": world.worker["checkouts"],
@@ -282,11 +266,11 @@ def older_daemon(world) -> None:
 def test_probe_runs_go_only_to_a_daemon_that_builds_the_arms_at_the_changes_commits(world):
     probing(world)
     older_daemon(world)
-    assert night(world, NIGHT).get("probe") is None  # the night shift queues none for an older daemon
+    assert night(world, NIGHT).get("probe") is None
     assert rows(world) == []
     taking(world.client, world.worker)
     assert night(world, NIGHT).get("probe") == 1
-    older_daemon(world)  # the daemon on duty is an older one again: it does not claim the queued probe run
+    older_daemon(world)
     assert claim(world.client, world.worker) is None
     (run_id,) = [row.run_id for row in rows(world)]
     why = world.client.get(f"/v1/projects/evo-agents/runs/{run_id}/rerun-candidates", headers=world.headers["owner"])
@@ -303,10 +287,10 @@ def test_probe_schema_0131_goes_down_to_0130_and_up_again(world):
         with pytest.raises(psycopg.errors.CheckViolation):
             sql(db, update(pw).values(**bad))
     with pytest.raises(psycopg.errors.CheckViolation):
-        sql(db, update(r).values(schedule_id=None).where(r.c.kind == "probe"))  # a schedule alone queues one
+        sql(db, update(r).values(schedule_id=None).where(r.c.kind == "probe"))
     (row,) = rows(world)
     again = {key: getattr(row, key) for key in ("project_id", "probe_id", "change_id", "week", "runtime", "model", "k")}
-    with pytest.raises(psycopg.errors.UniqueViolation):  # once a week on each runtime and model
+    with pytest.raises(psycopg.errors.UniqueViolation):
         sql(db, insert(pw).values(**again))
     move_to(db, "0130", down=True)
     assert sql(db, select(func.count()).select_from(r).where(r.c.kind == "probe")) == [(0,)]
@@ -322,8 +306,6 @@ RULE_ARMS = {
 
 
 def plugin_probing(world, *, k: int = 2) -> int:
-    """The charter with probes on opus and the probe of rule cite-sources of a core plugin, northwind-editorial, which
-    names no proposal or change (source plugin); the probe's id."""
     written(
         world.client,
         world.headers["owner"],
@@ -351,14 +333,14 @@ def test_probe_run_of_a_plugins_rule_has_no_change_or_plan_and_its_claim_hands_b
         "cite-sources",
         RULE_ARMS,
     )
-    assert (sent["change_repo"], sent["merge_sha"]) == ("evo-agents", None)  # the files go in the probe's repo
+    assert (sent["change_repo"], sent["merge_sha"]) == ("evo-agents", None)
     assert spec["curator"]["role"] == "probe" and spec["curator"].get("change_id") is None
     assert PROBE["task"] in spec["prompt"] and PROBE["verify"] not in spec["prompt"]
     r = tables.runs
     ((plan_id, title),) = sql(world.db, select(r.c.plan_id, r.c.title).where(r.c.id == spec["id"]))
     assert plan_id is None and title.startswith(f"Probe #{probe_id} of plugin northwind-editorial rule cite-sources")
     events = sql(world.db, select(tables.run_events.c.body).where(tables.run_events.c.run_id == spec["id"]))
-    assert events and all(PROBE["verify"] not in str(event[0]) for event in events)  # no event holds the answer key
+    assert events and all(PROBE["verify"] not in str(event[0]) for event in events)
     key = spec["curator"]["probe_key"]
     for arm, index in (("on", 1), ("off", 1), ("on", 2), ("off", 2)):
         last = report(world, spec["id"], session(arm, index, passed=arm == "on"), key)

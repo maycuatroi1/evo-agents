@@ -1,6 +1,3 @@
-"""The worker compares the branch of a worktree by its full ref (``refs/heads/<name>``), so a tag with the branch's
-name, which makes ``git symbolic-ref --short`` print ``heads/<name>``, is no mismatch (run 161)."""
-
 import asyncio
 import os
 import subprocess

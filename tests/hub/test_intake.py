@@ -1,13 +1,3 @@
-"""The intakes of a project (plan problem-intake, criterion a2; ``evo_agents.hub.intakes``,
-``evo_agents.hub.server.intake`` and ``evo_agents.hub.cli.intake``): a writer starts an intake with the kinds and labels
-of its sources, and puts its evo-intake/1 result once. Each candidate becomes a pending proposal of @builder (a new
-problem, or lines of evidence for the problem it matches); a candidate with one independent source that nobody
-confirmed is refused with 422 and the put writes nothing; each promise becomes a task of the plugin tasks, due when the
-session inferred a date, assigned to the promiser when a member and to the requester otherwise, its description saying
-whether delivery evidence was seen; without the plugin the promises stay in the intake.
-
-The model and the schema run without Postgres; everything that needs the hub skips without EVO_HUB_TEST_DSN."""
-
 from __future__ import annotations
 
 import copy
@@ -85,7 +75,7 @@ def test_the_schema_of_evo_intake_1_takes_a_result_and_refuses_what_the_hub_neve
     odd = copy.deepcopy(RESULT)
     odd["candidates"][0]["basis"]["who"] = "guessed"
     assert issues(odd)
-    assert issues({**RESULT, "candidates": [{"statement": "x", "evidence": []}]})  # a line at least
+    assert issues({**RESULT, "candidates": [{"statement": "x", "evidence": []}]})
     assert issues({**RESULT, "promises": [{"text": "send it", "due": "tomorrow"}]})
 
 
@@ -189,7 +179,7 @@ def test_a_put_makes_a_proposal_for_each_candidate_and_a_second_put_is_refused(c
 @needs_pg
 def test_a_candidate_with_one_source_nobody_confirmed_is_refused_and_nothing_is_written(client, members, hub_db):
     start(client, members["alice"])
-    single = {**NEW, "evidence": [LINE, {**LINE, "locator": "message 9"}]}  # two lines, one source
+    single = {**NEW, "evidence": [LINE, {**LINE, "locator": "message 9"}]}
     good = {**NEW, "statement": "A second one", "evidence": NEW["evidence"]}
     refused = put(client, members["alice"], "I-1", {**RESULT, "candidates": [good, single]})
     assert refused.status_code == 422, refused.text
@@ -247,7 +237,7 @@ def test_a_candidate_matching_a_problem_counts_the_lines_the_problem_has(client,
     assert confirmed.status_code == 200
     start(client, members["alice"])
     now_confirmed = put(client, members["alice"], "I-2", {**RESULT, "candidates": [same_source]})
-    assert now_confirmed.status_code == 200, now_confirmed.text  # E-1 was confirmed by a writer
+    assert now_confirmed.status_code == 200, now_confirmed.text
 
 
 PROMISES = [
@@ -311,8 +301,6 @@ def PROJECT_ID(db) -> int:
     return project_id
 
 
-# evo-intake/2: candidate opportunities (plan opportunity-intake, criterion a3)
-
 OPP_LINES = [
     {**LINE, "signal": "external_demand", "source_uri": "email://partner/3", "source_kind": "email"},
     {
@@ -348,7 +336,7 @@ def issues_2(document: dict) -> list[str]:
 
 def test_the_schema_of_evo_intake_2_adds_opportunities_and_the_first_format_stays():
     assert issues_2(RESULT_2) == [] and issues_2({**RESULT, "schema": "evo-intake/2"}) == []
-    assert issues(RESULT) == [] and issues({**RESULT, "opportunities": []})  # /1 knows no opportunities
+    assert issues(RESULT) == [] and issues({**RESULT, "opportunities": []})
     assert issues_2({"schema": "evo-intake/2", "opportunities": [{"evidence": []}]})
     odd = copy.deepcopy(RESULT_2)
     odd["opportunities"][0]["basis"]["leverage"] = "guessed"
@@ -393,7 +381,7 @@ def test_a_put_of_evo_intake_2_makes_proposals_for_opportunities_and_evo_intake_
     assert rows[1][4]["set"] == {} and len(rows[2][4]["evidence"]) == 2
     shown_again = client.get(f"{base}/intakes/I-1", headers=members["eve"]).json()
     assert shown_again["outcome"]["opportunity_proposals"][0]["proposal_id"] == rows[0][0]
-    old = put(client, members["alice"], "I-2", RESULT)  # an evo-intake/1 document, as before
+    old = put(client, members["alice"], "I-2", RESULT)
     assert old.status_code == 200, old.text
     assert old.json()["opportunities"] == 0 and old.json()["outcome"]["opportunity_proposals"] == []
     audit = [row[1] for row in audit_rows(hub_db, "intake")]
@@ -433,7 +421,6 @@ def test_a_new_opportunity_needs_demand_and_leverage_or_a_member_and_the_put_wri
     )
     assert proposals(hub_db) == []
     assert client.get(f"{base}/intakes/I-1", headers=members["eve"]).json()["status"] == "open"
-    # an answers code stands for demand; a member who confirms stands for demand and leverage
     answers = {**OPP, "answers": ["P-1"], "evidence": [OPP_LINES[1], OPP_LINES[2]]}
     confirmed = {**OPP, "confirmed_by": "bao", "evidence": [{**OPP_LINES[2]}]}
     done = put(client, members["alice"], "I-1", {**RESULT_2, "opportunities": [answers, confirmed]})

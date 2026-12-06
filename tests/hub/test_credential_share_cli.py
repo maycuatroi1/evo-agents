@@ -1,11 +1,3 @@
-"""``evo-agents hub secret share|unshare`` and ``hub account share|unshare`` (``evo_agents.hub.cli.secret.shares``), as
-criterion a2 of plan credential-sharing names them: the commands and their options are in the contract, ``--json``
-prints the keys of CredentialShare, ``hub secret list --json`` and ``hub account show --json`` gain ``shares``, a
-subscription token without ``--ack-terms`` prints TERMS_WARNING whole and exits non-zero, and no command prints a
-value.
-
-The parsing runs without Postgres; everything that needs the hub skips without EVO_HUB_TEST_DSN."""
-
 import pytest
 
 from evo_agents.hub.contract import commands
@@ -28,9 +20,6 @@ SHARE_OPTIONS = {
     "--expires",
     "--ack-terms",
 }
-
-
-# Without a hub
 
 
 def test_credential_share_cli_commands_are_in_the_contract():
@@ -71,8 +60,6 @@ def test_credential_share_cli_takes_exactly_one_grantee(monkeypatch, capsys, tmp
             run_cli(monkeypatch, capsys, home, *base, *extra)
         assert stopped.value.code == 2
 
-
-# Against a hub
 
 if pg.DSN:
     app_key, hub = secrets_cli.app_key, secrets_cli.hub

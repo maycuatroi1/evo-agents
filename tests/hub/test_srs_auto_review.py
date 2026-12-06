@@ -1,17 +1,3 @@
-"""@ba's review of every version that enters review (``evo_agents.hub.server.srs.service.auto_review``), as criterion a6 of
-plan srs-conflicts-and-tasks names it.
-
-Each submit, in every round, from a member or from a proposal of @ba, hands @ba a review run while its agent type is
-on and within its cap, and approval waits for that round's run; when no run is handed, the log says why and approval
-waits for none. The run's task and @ba's pack tell it to compare each changed use case with every use case of every
-document, drafts included, and with the knowledge graph, which its agent reaches on the hub's /mcp (kg_search,
-kg_context); to go through actors, systems, repositories, seams, terms and business rules in Vietnamese and in
-English; to record each conflict as a finding with its sources and none without; to settle from the graph first, with
-no chat; and to go over the document's open findings, which srs__read lists and the task names, resolving those a new
-version settles. Comments on the template stay advice. The agent on the worker is a stand-in, as in
-``tests.hub.test_ba_agent``, whose stack this is; the graph is ``tests.hub.test_srs_findings``'s.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -60,13 +46,11 @@ LOGGER = "evo_agents.hub.server.srs.service.auto_review"
 
 
 def review_titles(db) -> list[str]:
-    """The titles of the task runs, by id: @ba's reviews."""
     r = tables.runs
     return [title for (title,) in sql(db, select(r.c.title).where(r.c.kind == "task").order_by(r.c.id))]
 
 
 def review_run(db, number: int) -> int | None:
-    """The review run of the current round of version ``number`` of demo-shop."""
     v, d = tables.srs.versions, tables.srs.documents
     query = select(v.c.review_run_id).join(d, d.c.id == v.c.document_id)
     ((run_id,),) = sql(db, query.where(d.c.slug == "demo-shop", v.c.number == number))
@@ -74,13 +58,9 @@ def review_run(db, number: int) -> int | None:
 
 
 def finished(client, studio: dict) -> dict:
-    """The worker claims its next run, a review, and ends it: its spec."""
     spec = running(client, studio, "task")
     moved(client, studio, spec["id"], "verifying", "done", summary="Reviewed.")
     return spec
-
-
-# Every submit, every round
 
 
 def test_srs_auto_review_hands_ba_a_review_at_every_submit_in_every_round_from_a_member_or_a_proposal(
@@ -105,7 +85,6 @@ def test_srs_auto_review_hands_ba_a_review_at_every_submit_in_every_round_from_a
     assert again["id"] == second
     assert "sent to review, again (round 2): it was sent back and submitted once more" in again["prompt"]
     assert review(client, hub["other"], 1).json()["state"] == "approved"
-    # a proposal of @ba enters review and is reviewed, and so is each round after it
     chat = created(client, hub["other"], "SRS", people=[OWNER, CHI], agents=("ba",))
     mention(client, hub["other"], chat["id"], "@ba cap a cart at 40 lines")
     agent = agent_of(studio, running(client, studio, "chat")["id"])
@@ -141,7 +120,6 @@ def test_srs_auto_review_not_handed_says_why_in_the_log_and_approval_waits_for_n
     assert "the runs of agent type ba cost $5.00" in why and "under the floor of $1.00" in why, why
     assert review_titles(hub_db) == [] and review_run(hub_db, 1) is None
     assert review(client, hub["other"], 1).json()["state"] == "approved", "no run of the round to wait for"
-    # turned off: no review either, and the log says so
     spent["usd"] = 0.0
     assert client.delete(TYPE, headers=hub["owner"]).status_code == 200
     cart = item(client, hub["chi"], "BR ORD1-1")
@@ -155,13 +133,10 @@ def test_srs_auto_review_not_handed_says_why_in_the_log_and_approval_waits_for_n
     assert review(client, hub["other"], 2).json()["state"] == "approved"
 
 
-# What the review is told, and what it reaches
-
-
 def test_srs_auto_review_task_and_pack_tell_ba_to_compare_every_document_and_the_graph_with_sources(
     client, hub, hub_db
 ):
-    billing(client, hub["chi"])  # a draft of a second document
+    billing(client, hub["chi"])
     enable_ba(client, hub)
     studio = owners_worker(client, hub)
     imported(client, hub["chi"])
@@ -190,7 +165,6 @@ def test_srs_auto_review_task_and_pack_tell_ba_to_compare_every_document_and_the
     assert {"kg_search", "kg_context", "srs__search", "srs__finding", "srs__comment"} <= set(tool_names(client, agent))
     text, error = tool(client, agent, "srs__search", query="UC BIL-2")
     assert not error and "- billing v1: UC BIL-2 (use_case)" in text, "a draft of another document is searched"
-    # the pack says the same
     instructions = (PACK / "INSTRUCTIONS.md").read_text(encoding="utf-8")
     skill = (PACK / "skills" / "srs-review" / "SKILL.md").read_text(encoding="utf-8")
     for text in (instructions, skill):
@@ -224,7 +198,7 @@ def test_srs_auto_review_settles_from_the_graph_and_resolves_the_open_findings_a
 ):
     billing(client, hub["chi"])
     studio, run_id, agent = reviewing(client, hub)
-    retries = recorded(client, agent)  # decide, BR ORD2-1 against BR BIL2-1
+    retries = recorded(client, agent)
     rollout = recorded(
         client,
         agent,
@@ -245,7 +219,6 @@ def test_srs_auto_review_settles_from_the_graph_and_resolves_the_open_findings_a
         None,
     )
     assert rows[rollout]["resolution_sources"] == decision
-    # srs__read lists the open findings of the document, and only those
     text, error = tool(client, agent, "srs__read", document="demo-shop")
     assert not error, text
     listed = (
@@ -256,7 +229,6 @@ def test_srs_auto_review_settles_from_the_graph_and_resolves_the_open_findings_a
     moved(client, studio, run_id, "verifying", "done", summary="Two findings, one settled from the graph.")
     held = review(client, hub["other"], 1)
     assert held.status_code == 409 and f"#{retries} (contradiction, BR ORD2-1)" in held.json()["message"], held.text
-    # the next version settles it, and its review resolves it citing that version
     assert review(client, hub["other"], 1, "request_changes", body="Settle the retries").json()["state"] == "draft"
     rule = item(client, hub["chi"], "BR ORD2-1")
     saved(client, hub["chi"], 1, {"key": rule["key"], "body": rule["body"].replace("3 times", "5 times")})

@@ -1,16 +1,3 @@
-"""PATCH /v1/secrets/{name}: the binding of a member's secret replaced alone, without its value
-(``evo_agents.hub.server.credentials.routes.secrets.rebind_secret``).
-
-A secret bound to a worker that was revoked reaches no run; bound again to the pool its runs now go to (the pool of an
-agent the owner made, whose runs go to its nodes alone), a node of the pool is leased the same value, and its sealed
-column and ``updated_at`` stay as they were. The body names workers or
-pools, exactly one of them, and an empty list binds the secret to any worker of its owner again, on each of its
-projects. Names are checked as PUT checks them: the caller's own workers that are not revoked, their own pools, and
-none for a forge secret. Another member's secret is 404. Each PATCH writes one audit row secret.rebind naming the
-secret by id and the new binding, never a value. A run's token is refused the route with the rest of /v1/secrets
-(``tests.hub.test_run_access``, ``tests.hub.test_run_reach``); a provider account's name is 409
-(``tests.hub.test_provider_accounts``)."""
-
 import pytest
 
 from tests.hub import pg
@@ -45,7 +32,7 @@ from tests.hub.test_profile_runs import beat
 from tests.hub.test_runs import PROJECT, join_pool
 from tests.hub.test_secrets_api import SECRET_FIELDS
 
-OPS = "lumen-ops"  # a second project of the owner's
+OPS = "lumen-ops"
 ADMIN_GRANT = {"role": "admin", "max_level": "internal"}
 
 
@@ -58,7 +45,6 @@ def rebind(client, headers, name: str, **body) -> dict:
 
 
 def bindings_of(db, name: str) -> list[tuple]:
-    """(project, worker, pool) of each binding of the live secret ``name``, by name, in order."""
     b, p, w, wp = tables.secret_bindings, tables.projects, tables.workers, tables.worker_pools
     joined = b.join(p, p.c.id == b.c.project_id).outerjoin(w, w.c.id == b.c.worker_id)
     query = (
@@ -71,7 +57,6 @@ def bindings_of(db, name: str) -> list[tuple]:
 
 
 def sealed_of(db, name: str) -> tuple:
-    """(sealed, nonce, key_id, created_at, updated_at) of the live secret ``name``."""
     s = tables.secrets
     columns = (s.c.sealed, s.c.nonce, s.c.key_id, s.c.created_at, s.c.updated_at)
     return sql(db, select(*columns).where(s.c.name == name, s.c.deleted_at.is_(None)))[0]
@@ -86,7 +71,6 @@ def test_a_secret_of_a_revoked_worker_moves_to_a_pool_and_back_its_value_untouch
     add_project(hub_db, OPS)
     granted = client.put(f"/v1/admin/projects/{OPS}/grants/{OWNER}", json=WRITER, headers=hub["admin"])
     assert granted.status_code == 200, granted.text
-    # the agent @ci, which owner makes: its pool agent-ci is owner's, and its runs go to the nodes of it alone
     admin = client.put(f"/v1/admin/projects/{PROJECT}/grants/{OWNER}", json=ADMIN_GRANT, headers=hub["admin"])
     assert admin.status_code == 200, admin.text
     made = client.post(f"/v1/projects/{PROJECT}/agents", json={"handle": "ci", "name": "CI"}, headers=hub["owner"])
@@ -99,14 +83,14 @@ def test_a_secret_of_a_revoked_worker_moves_to_a_pool_and_back_its_value_untouch
     revoke(client, hub["owner"], old)
     before = sealed_of(hub_db, "api")
     lab = worker_of(client, hub["owner"], "lab")
-    beat(client, lab, features=[runs.AGENT_HOME])  # a run of @ci needs a config dir of its own
+    beat(client, lab, features=[runs.AGENT_HOME])
     join_pool(client, lab, "ci")
 
-    moved = rebind(client, hub["owner"], "api", pools=["AGENT-CI"])  # a pool's name in any case, as PUT takes it
+    moved = rebind(client, hub["owner"], "api", pools=["AGENT-CI"])
     assert (moved["projects"], moved["workers"], moved["pools"]) == ([PROJECT, OPS], [], ["agent-ci"])
     assert (moved["kind"], moved["env_var"], moved["expires_at"]) == ("env", "API_TOKEN", None)
     assert bindings_of(hub_db, "api") == [(PROJECT, None, "agent-ci"), (OPS, None, "agent-ci")]
-    assert sealed_of(hub_db, "api") == before  # the value is not written again, nor is updated_at moved
+    assert sealed_of(hub_db, "api") == before
     on_lab = step_run(client, hub["owner"], "notes", lab, profile="ci")
     assert by_name(leased(client, lab, on_lab))["api"]["value"] == value
 
@@ -175,7 +159,6 @@ def test_only_the_owner_rebinds_and_only_to_their_own_live_workers_and_pools(cli
     assert client.patch("/v1/secrets/none-such", json={"pools": []}, headers=hub["owner"]).status_code == 404
     assert bindings_of(hub_db, "api") == [(PROJECT, "desk", None)]
 
-    # a forge secret binds to no worker or pool, by PATCH as by PUT
     admin = {"role": "admin", "max_level": "internal"}
     granted = client.put(f"/v1/admin/projects/{PROJECT}/grants/{OWNER}", json=admin, headers=hub["admin"])
     assert granted.status_code == 200, granted.text

@@ -1,6 +1,3 @@
-"""The entity map an agent posts, read by the build of strategy entity-graph-agent with no model
-(evo_agents.kg.entities.map; docs/kg-strategies.md, "entity-graph-agent")."""
-
 from __future__ import annotations
 
 import json
@@ -87,16 +84,12 @@ def a_map(**over):
 
 
 def graph(project):
-    """(nodes: id -> (kind, name, status, props, level), edges: (src, rel, dst) -> (status, conf, props, level))."""
     nodes = {n["id"]: (n["kind"], n["name"], n["status"], n["props"], n["label"][0]) for n in built.nodes_of(project)}
     edges = {
         (e["src"], e["rel"], e["dst"]): (e["status"], e["conf"], e["props"], e["label"][0])
         for e in built.edges_of(project)
     }
     return nodes, edges
-
-
-# -- the format ---------------------------------------------------------------------------------------------------
 
 
 def test_the_strategy_is_built_in_with_its_step_and_the_kinds_of_entity_graph_api_and_two_more():
@@ -160,9 +153,6 @@ def test_check_drops_what_is_not_there_or_of_the_wrong_kind_and_keeps_the_rest()
     assert "is a Symbol" in reasons["entities[0] (A).mentions[2]"]
 
 
-# -- the build ----------------------------------------------------------------------------------------------------
-
-
 def test_the_build_states_the_entities_mentions_relations_and_code_of_a_map(tmp_path, kg_env):
     project = setup(tmp_path, kg_env)
     put_map(project, a_map())
@@ -188,7 +178,7 @@ def test_the_build_states_the_entities_mentions_relations_and_code_of_a_map(tmp_
     }
     assert edges[(server, "implemented_by", "dir:app:app")][2]["level"] == "Directory"
     assert (ranking, "implemented_by", SEARCH_FILE) in edges
-    rel = edges[(server, "relates_to", ranking)]  # its ends in order
+    rel = edges[(server, "relates_to", ranking)]
     assert rel[0] == "extracted"
     assert rel[2]["keywords"] == "search, order" and rel[2]["strength"] == 8 and rel[2]["evidence"] == "ranked"
     assert edges[(server, "refers_to", SERVER)][0] == "extracted", "the name match stays"

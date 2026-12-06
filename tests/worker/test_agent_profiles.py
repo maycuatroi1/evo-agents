@@ -1,16 +1,3 @@
-"""Agent profiles on the worker (``evo_agents.worker.runtimes.profiles``): what each runtime's adapter makes of a run's
-profile, against the fakes of ``tests.worker.test_runtimes``, and what the daemon does with a run whose adapter cannot
-apply its profile, with the daemon in this process, the fake runtime and the in-memory hub of
-``tests.worker.test_plan_runs``.
-
-The checks step 3 of the agent-profiles-group-chat plan names (criterion a4): on Claude Code, tools outside the
-allowlist (built-in and MCP) are not in the session, only allowed skills load, the model is an allowed one and the
-instructions follow the system prompt's note; opencode and Codex apply what they can, and a run whose profile limits
-what the adapter cannot apply fails before its agent starts, saying why; a profile that allows everything starts the
-agent with the same settings as a run without one (a11). What the runtimes themselves did with these settings was
-checked against fakes of their model APIs (the module's docstring of ``profiles``).
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -49,7 +36,6 @@ INSTRUCTIONS = "Answer in Vietnamese. Never push to main."
 
 
 def profile(handle: str = "reviewer", *, instructions: str = "", version: int = 3, **allow) -> dict:
-    """A profile as the claim carries it (``RunSpec.profile``): every axis all, but those of ``allow``."""
     permissions = {axis: {"mode": "all"} for axis in AXES}
     for axis, items in allow.items():
         permissions[axis] = {"mode": "allowlist", "allow": list(items)}
@@ -62,25 +48,20 @@ def profile(handle: str = "reviewer", *, instructions: str = "", version: int = 
     }
 
 
-DEFAULT = profile("demo", version=1)  # a project's default profile: every permission, no instructions
+DEFAULT = profile("demo", version=1)
 
 
 def _command(options) -> list[str]:
-    """The flags claude-agent-sdk gives the CLI for ``options``."""
     from claude_agent_sdk._internal.transport.subprocess_cli import SubprocessCLITransport
 
     return SubprocessCLITransport(prompt="", options=options)._build_command()
 
 
 def _launch(tmp_path, **run) -> tuple[list[str], dict, object]:
-    """The launch of Claude Code for a run: the CLI's flags, its environment, and the options."""
     adapter = _claude(tmp_path, _samples, **run)
-    adapter._session = "11111111-2222-3333-4444-555555555555"  # each adapter makes its own
+    adapter._session = "11111111-2222-3333-4444-555555555555"
     options = adapter.build_options("/opt/bin/claude")
     return _command(options), dict(options.env), options
-
-
-# A profile that allows everything changes nothing
 
 
 def test_an_all_access_profile_launches_claude_code_exactly_as_a_run_without_a_profile(tmp_path):
@@ -116,9 +97,6 @@ def test_an_all_access_profile_starts_opencode_and_codex_exactly_as_a_run_withou
     assert started[0] == started[1]
     assert started[1][1]["config"] == {**codex_module.compact_config({}), "model_reasoning_effort": "low"}
     assert started[1][1]["developer_instructions"] == codex_module.DEVELOPER_NOTE
-
-
-# Claude Code
 
 
 def test_claude_code_under_a_profile_gets_only_its_tools_skills_mcp_servers_and_models(tmp_path):
@@ -223,13 +201,9 @@ def test_claude_code_starts_a_profile_run_whose_cli_has_only_allowed_mcp_servers
     events, outcome = asyncio.run(_collect(adapter))
     assert outcome.completed
     assert adapter.cli.log[:3] == [("control", "initialize"), ("control", "mcp_status"), ("user", PROMPT)]
-    # Without a tool allowlist the adapter asks nothing more of the CLI than before.
     adapter = _claude(tmp_path, _samples, profile=profile(model=["opus"]), model="opus")
     asyncio.run(_collect(adapter))
     assert adapter.cli.log[:2] == [("control", "initialize"), ("user", PROMPT)]
-
-
-# The model
 
 
 def test_a_profile_keeps_the_session_to_its_models_and_refuses_a_run_on_another():
@@ -272,12 +246,9 @@ def test_a_pooled_claude_run_on_a_leased_token_alone_starts_on_opus_unless_somet
     assert chosen(pooled, token, runtime="codex") is None
 
 
-# opencode
-
-
 def test_opencode_under_a_profile_denies_the_tools_skills_and_mcp_servers_it_leaves_out(tmp_path):
     limited = profile(tool=["read", "mcp:github"], skill=["dataviz"], model=[MODEL], instructions=INSTRUCTIONS)
-    owner = {"XDG_CONFIG_HOME": str(tmp_path / "xdg")}  # no opencode config of the machine's
+    owner = {"XDG_CONFIG_HOME": str(tmp_path / "xdg")}
     adapter = _opencode(tmp_path, _opencode_samples, model=MODEL, profile=limited, env=owner)
 
     async def go():
@@ -349,9 +320,6 @@ def test_opencode_under_a_profile_that_limits_models_never_takes_the_configs_mod
     assert prompt[2]["model"] == {"providerID": "zai-coding-plan", "modelID": "glm-5.3-flash"}
 
 
-# Codex
-
-
 def test_codex_under_a_profile_turns_off_the_features_and_mcp_servers_it_leaves_out(tmp_path):
     home = tmp_path / "codex-home"
     home.mkdir()
@@ -393,9 +361,6 @@ def test_codex_refuses_a_profile_that_leaves_out_edit_or_limits_skills():
     assert CodexAdapter.profile_refusal({"profile": profile(tool=["read", "edit"], instructions="x")}) is None
     for cls in (ClaudeCodeAdapter, OpencodeAdapter):
         assert cls.profile_refusal({"profile": profile(tool=["read"], skill=["x"])}) is None
-
-
-# An adapter that knows no profiles, and the daemon
 
 
 class _Plain(Adapter):
@@ -495,9 +460,6 @@ def test_a_profile_run_is_never_handed_to_a_terminal(tmp_path):
     assert agent.interactive_unsupported() is None
 
 
-# An agent with a config dir of its own gets the daemon's MCP servers alone
-
-
 def test_own_home_claude_code_gets_the_hub_server_alone_with_a_strict_mcp_config(tmp_path):
     needs("claude_agent_sdk")
     from evo_agents.worker.runtimes import claude_home
@@ -510,7 +472,6 @@ def test_own_home_claude_code_gets_the_hub_server_alone_with_a_strict_mcp_config
     no_hub = profile(tool=["Read", "Bash"])
     command, _, _ = _launch(tmp_path, own_home=True, profile=no_hub, env=own)
     assert "--strict-mcp-config" in command and "--mcp-config" not in command
-    # the owner's own config dir, as before: no strict config
     command, _, _ = _launch(tmp_path, own_home=False, profile=profile())
     assert "--strict-mcp-config" not in command
     command, _, _ = _launch(tmp_path, own_home=True, profile=profile(), env={"CLAUDE_CONFIG_DIR": "/owner/claude"})

@@ -1,7 +1,3 @@
-"""Search by meaning next to BM25 (``evo_agents.kg.rank.semantic``): the vectors a build puts into its rows, the fusion of the two
-rankings, and every way it falls back to the search by words. The model is a stand-in that reads words through a
-table of synonyms, so a query can match a text by meaning and by no word."""
-
 import json
 import zlib
 from dataclasses import replace
@@ -30,8 +26,6 @@ CAR = "app:file:docs/garage.md#garage"
 
 
 class Words(semantic.Embedder):
-    """A vector of the words of a text, each word put to one of DIM axes, synonyms to the same one."""
-
     name, dim = FAKE, DIM
 
     def __init__(self):
@@ -80,14 +74,12 @@ def found(view, query: str, **kw) -> list[str]:
 
 
 def cli(project, on: bool | None = None):
-    """The hub's engine for the tests' operator, searching by meaning as ``on`` asks (None: as the graph's mode)."""
     session = hub_session(project, "cli")
     session.semantic = on
     return session
 
 
 def bare(rows):
-    """``rows`` without their vectors."""
     return replace(rows, vectors=(), vector_info=None)
 
 
@@ -97,11 +89,11 @@ def test_a_project_searches_by_words_alone_until_it_turns_meaning_on(tmp_path, k
     sync_build(project)
     view = view_of(project)
     assert view.vector_info() is None and rows_of(project).vectors == ()
-    assert semantic.query_vector(view, "automobile", True) is None  # no vectors: by words, whatever is asked
+    assert semantic.query_vector(view, "automobile", True) is None
     before = {q: found(view, q) for q in ("automobile", "graph builder", "do thi tri thuc")}
     assert CAR not in before["automobile"]
     assert kg_search(cli(project, True), "graph builder") == kg_search(cli(project), "graph builder")
-    assert words.calls == 0  # nothing was embedded
+    assert words.calls == 0
 
 
 def test_the_vectors_sit_outside_the_content_hash(tmp_path, kg_env, words):
@@ -109,16 +101,15 @@ def test_the_vectors_sit_outside_the_content_hash(tmp_path, kg_env, words):
     off = sync_build(project)
     semantic.write_settings(project.root, semantic.Settings("index", FAKE))
     again = sync_build(project, force=True)
-    assert again.content_hash == off.content_hash  # kg/1 and the build's hash do not see the vectors
+    assert again.content_hash == off.content_hash
     rows = rows_of(project)
     held = view_of(project).vector_info()
     assert (held.model, held.dim, held.mode) == (FAKE, DIM, "index")
     keys = {r[0] for r in rows.vectors}
     bodies = sum(1 for _, (_, _, _, _, body, *aud) in rows.keyed if (body or "").strip() and not (aud and aud[0]))
     assert len(keys) >= bodies > 0 and CAR in keys
-    assert any("\x1f" in k for k in keys)  # the passages of the long section have theirs
+    assert any("\x1f" in k for k in keys)
     semantic.write_settings(project.root, semantic.Settings("off", FAKE))
-    # a current build keeps its vectors until the next real build; a forced build of the same graph drops them
     sync_build(project, force=True)
     assert view_of(project).vector_info() is None and rows_of(project).vectors == ()
 
@@ -130,7 +121,7 @@ def test_mode_index_ranks_by_words_unless_asked_and_on_fuses_both(tmp_path, kg_e
     words.calls = 0
     plain = cli(project)
     by_words = kg_search(plain, "automobile")
-    assert CAR not in by_words and words.calls == 0  # index: the query is not even embedded
+    assert CAR not in by_words and words.calls == 0
     plain.semantic = True
     assert kg_search(plain, "automobile")[0] == CAR
     plain.semantic = False
@@ -141,7 +132,7 @@ def test_mode_index_ranks_by_words_unless_asked_and_on_fuses_both(tmp_path, kg_e
     assert kg_search(cli(project), "automobile")[0] == CAR
     hybrid = kg_search(cli(project), "graph builder")
     module = ("app:file:app/hub_build.py", "symbol:app:app/hub_build.py::GraphBuilder")
-    assert hybrid[0] in (*module, "symbol:app:app/hub_build.py::GraphBuilder.buildGraph")  # words still lead
+    assert hybrid[0] in (*module, "symbol:app:app/hub_build.py::GraphBuilder.buildGraph")
 
 
 def test_exact_hits_stay_first_and_deprecated_kinds_filters_apply(tmp_path, kg_env, words):
@@ -165,11 +156,11 @@ def test_a_build_embeds_only_the_rows_whose_text_changed(tmp_path, kg_env, words
     assert first > 0
     words.texts = 0
     semantic.write_settings(project.root, semantic.Settings("on", FAKE))
-    sync_build(project, force=True)  # same rows: the mode alone
+    sync_build(project, force=True)
     assert view_of(project).vector_info().mode == "on" and words.texts == 0
     cache = built.HELD[project.root].cache
     _, again = kg_semantic.index(bare(rows_of(project)), semantic.Settings("on", FAKE), cache)
-    assert again.embedded == 0 and again.rows > 0 and words.texts == 0  # every vector from the cache
+    assert again.embedded == 0 and again.rows > 0 and words.texts == 0
     app = tmp_path / "demo-app"
     write(app / "docs/garage.md", "# Garage\n\nThe motorcar sleeps here.\n")
     commit(app, "garage again")
@@ -192,7 +183,7 @@ def test_without_the_model_the_build_warns_and_search_stays_by_words(tmp_path, k
     semantic.write_settings(project.root, semantic.Settings("on", FAKE))
     sync_build(project, force=True)
     before = kg_search(cli(project, False), "graph builder")
-    held = built.HELD[project.root]  # a graph whose model this reader lacks
+    held = built.HELD[project.root]
     held.rows = replace(held.rows, vector_info={**held.rows.vector_info, "model": "fake/missing"})
     assert semantic.query_vector(view_of(project), "automobile", True) is None
     assert CAR not in kg_search(cli(project), "automobile")
@@ -235,20 +226,17 @@ def test_kg_semantic_sets_the_mode_on_the_hub_whose_next_build_embeds(tmp_path, 
     hub = sign_in(monkeypatch, project)
     root = str(project.harness.root)
     assert main(["kg", "semantic", "--project", root, "--mode", "index", "--model", FAKE, "--json"]) == 1
-    assert "has no graph on the hub yet" in capsys.readouterr().out  # set, but nothing built yet
+    assert "has no graph on the hub yet" in capsys.readouterr().out
     assert ("PUT", "/v1/kg/demo/settings") in hub.asked
-    tuning = kg_settings.read(project.root)  # where the hub of the test keeps the project's settings
+    tuning = kg_settings.read(project.root)
     assert (tuning.semantic_mode, tuning.semantic_model) == ("index", FAKE)
-    sync_build(project)  # the hub's build, which embeds by those settings
+    sync_build(project)
     assert main(["kg", "semantic", "--project", root, "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["project"] == "demo"
     args = ["kg", "eval", str(FIXTURE), "--project", root, "--method", "kg_search", "--json"]
     assert main(args) == 0
     data = json.loads(capsys.readouterr().out)
-    assert {r["id"]: r["ranks"] for r in data["results"]}["rank"] == [1, 1]  # an identifier stays first
-
-
-# -- the opt-in API backend ----------------------------------------------------------------------------------------
+    assert {r["id"]: r["ranks"] for r in data["results"]}["rank"] == [1, 1]
 
 
 def test_openrouter_backend_is_opt_in_unit_length_and_keeps_a_ledger(tmp_path, monkeypatch):
@@ -307,9 +295,9 @@ def test_a_spent_budget_leaves_the_rest_for_the_next_build(tmp_path, kg_env, wor
         "vectors": 0,
         "partial": True,
     }
-    full = semantic.index(graph, settings, cache)  # no budget: the same graph, every row
+    full = semantic.index(graph, settings, cache)
     assert full.rows == full.total == none.total and not full.partial and full.embedded > 0
     assert full.digest != none.digest
     words.texts = 0
-    again = semantic.index(graph, settings, cache, budget=0.0)  # everything held: nothing left to stop
+    again = semantic.index(graph, settings, cache, budget=0.0)
     assert again.rows == again.total and again.embedded == 0 and words.texts == 0

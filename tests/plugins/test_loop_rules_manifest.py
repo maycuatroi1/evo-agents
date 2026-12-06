@@ -1,7 +1,3 @@
-"""The extension point loop_rules, version 1 (plan autonomous-oss-growth, criterion a12): a core plugin's manifest
-declares the rules it adds to the Loop; the point is additive to seam plugin-v1, so a manifest without it reads as
-before; only a core plugin contributes it, and a project enables it."""
-
 from __future__ import annotations
 
 import pytest
@@ -26,7 +22,7 @@ CORE = manifest(id="growth", tier="core", permissions=None, config=None, contrib
 
 def test_loop_rules_plugin_manifest_point_has_a_version_and_a_schema():
     assert compat.POINT_VERSIONS["loop_rules"] == (1,)
-    assert "loop_rules" in schema()["$defs"]["contributes"]["properties"]  # cli and notice_kinds came after it
+    assert "loop_rules" in schema()["$defs"]["contributes"]["properties"]
     assert compat.problem(CORE["engines"], 1, contributes={"loop_rules": [{**RULE, "api": 2}]}) is not None
     assert compat.problem(CORE["engines"], 1, contributes={"loop_rules": [RULE]}) is None
 
@@ -40,7 +36,7 @@ def test_loop_rules_plugin_manifest_of_a_core_plugin_reads_and_a_project_enables
 def test_loop_rules_plugin_manifest_is_additive_a_manifest_without_the_point_reads_as_before():
     plain = manifest()
     assert read_manifest(plain).contributions("loop_rules") == ()
-    assert not is_per_project({**CORE})  # a core plugin with nothing per project stays hub-wide
+    assert not is_per_project({**CORE})
 
 
 @pytest.mark.parametrize(

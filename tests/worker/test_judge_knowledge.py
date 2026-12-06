@@ -1,10 +1,3 @@
-"""The checks of knowledge.yaml a judge run runs on the worker (``evo_agents.worker.runner.judge_knowledge``), step 8 of
-plan history-driven-curator: for a change of kind kg_source, ``evo-agents harness validate`` in the worktree of the
-commit judged, then a trial sync of each source the change edits, from that commit's knowledge.yaml into a corpus of
-the run's own; a git source the worker's sync of the graph would skip fails its check, and nothing is pushed. The daemon
-runs in this process with the fake runtime, the in-memory hub and the checkouts alpha and beta of
-``tests.worker.test_plan_runs``."""
-
 from __future__ import annotations
 
 import json
@@ -39,12 +32,10 @@ KNOWLEDGE = {
 
 
 def judged(machine, sources: list[str], knowledge: dict | None = None) -> tuple[dict, list[str], object]:  # noqa: F811
-    """A judge run of a change of alpha that writes harness.yaml and knowledge.yaml, whose inputs name ``sources``;
-    (the verdict it posted, the checks' names, the hub)."""
     data = json.loads(json.dumps(knowledge or KNOWLEDGE).replace("{marker}", str(machine.tmp / "exec-ran")))
     files = {"harness.yaml": yaml.safe_dump(HARNESS), "knowledge.yaml": yaml.safe_dump(data), "notes.md": "# Notes\n"}
     head = change_branch(machine, files)
-    machine.env["PATH"] = f"{Path(sys.executable).parent}{os.pathsep}{machine.env.get('PATH', '')}"  # evo-agents
+    machine.env["PATH"] = f"{Path(sys.executable).parent}{os.pathsep}{machine.env.get('PATH', '')}"
     machine.scenarios({"judge": [{"say": json.dumps({"verdict": "pass", "reasons": "The checks passed."})}]})
     checks = knowledge_diff.judge_checks(sources)
     asked = {
@@ -70,11 +61,11 @@ def test_judge_run_of_a_kg_source_change_validates_the_harness_and_syncs_each_so
     sent, checks, found = judged(machine, ["notes", "beta-code", "beta-local", "wiki"])
     hub, run_id = found["hub"], found["run"]
     assert [(item["command"], item["exit_code"]) for item in sent["verify"]] == [
-        (checks[0], 0),  # harness validate
-        (checks[1], 0),  # the harness source, over the worktree
-        (checks[2], 0),  # a git source as the worker's sync reads it
-        (checks[3], 1),  # a ref the worker's sync would skip
-        (checks[4], 1),  # an exec command never runs
+        (checks[0], 0),
+        (checks[1], 0),
+        (checks[2], 0),
+        (checks[3], 1),
+        (checks[4], 1),
     ]
     events = [event["body"] for event in hub.runs[run_id]["events"] if event["kind"] == "system"]
     texts = "\n".join(str(body.get("output") or "") for body in events if body.get("command") in checks)
@@ -82,15 +73,15 @@ def test_judge_run_of_a_kg_source_change_validates_the_harness_and_syncs_each_so
     assert "a Judge syncs git and harness sources alone" in texts
     assert not (machine.tmp / "exec-ran").exists()
     assert "source beta-code synced on trial" in texts and "source notes synced on trial" in texts
-    assert machine.origin_rev("beta", "refs/heads/main") == beta  # nothing pushed
+    assert machine.origin_rev("beta", "refs/heads/main") == beta
     trial = machine.directory(run_id) / "kg-trial"
     assert (trial / "harness" / "knowledge.yaml").read_bytes() == yaml.safe_dump(
         json.loads(json.dumps(KNOWLEDGE).replace("{marker}", str(machine.tmp / "exec-ran")))
-    ).encode()  # byte for byte from the commit judged
+    ).encode()
     view = yaml.safe_load((trial / "harness" / "harness.yaml").read_text(encoding="utf-8"))
     assert {repo["name"]: repo["path"] for repo in view["repos"]} == {
         name: str(path) for name, path in machine.checkouts.items()
-    }  # each repo's path is the worker's checkout of it
+    }
 
 
 def test_judge_run_whose_branch_has_an_invalid_knowledge_yaml_fails_its_checks(machine):  # noqa: F811

@@ -1,20 +1,3 @@
-"""The review queue routes of the knowledge graph (``evo_agents.hub.server.kg.routes.review``) and ``evo-agents hub kg
-review``.
-
-Checked here: the queue lists the items of the latest build a member can see, by rule then most connected first, with
-counts per rule; a member whose grant stops at internal never receives the customer contract's item, its id or a count
-that includes it, and a public reader sees none; ``rule``, ``cluster`` and ``state`` narrow the list; a writer
-dismisses an item with a reason, kept by fingerprint so it stays dismissed after the next build; a reader may not
-dismiss, an item the writer cannot see or that does not exist answers 404, a blank reason 422; dismissing writes the
-audit log; the command line prints the hub's answer and dismisses. A writer's loop applies the fixes of the open
-items as decisions, at most its cap, each naming the loop and its run, skipping what a decision already says and
-dismissed items, the items for a report taking none; a reader may not, a run of another project answers 404, and
-each decision is undone as any other.
-
-One hub serves every test of the module, built as in ``tests.hub.test_kg_clusters``; xdist may give a worker any of
-the tests, so each one reads the queue as it finds it.
-"""
-
 from __future__ import annotations
 
 import json
@@ -44,9 +27,9 @@ from tests.hub.s3 import fake_s3
 from tests.hub.test_kg import InProcessHub, make_config, run_jobs, served
 
 PROJECT = "kgreview"
-EMPTY = "kgreview-empty"  # registered, never pushed: no graph
+EMPTY = "kgreview-empty"
 MEMBERS = {
-    "wendy": ("writer", "customer"),  # pushed the fixture
+    "wendy": ("writer", "customer"),
     "ivan": ("reader", "internal"),
     "pat": ("reader", "public"),
 }
@@ -57,7 +40,7 @@ pytestmark = pytest.mark.skipif(not kg_clusters.available(), reason=f"the review
 @pytest.fixture(scope="module")
 def hub(hub_template, tmp_path_factory):
     base = tmp_path_factory.mktemp("kg-review")
-    db = pg.clone_database(hub_template)  # a copy of the migrated template, as tests.hub.test_kg_clusters says why
+    db = pg.clone_database(hub_template)
     try:
         with fake_s3() as s3:
             app = create_app(make_config(db, base / "api", s3))
@@ -164,7 +147,7 @@ def test_rule_cluster_and_state_narrow_the_list(hub):
     assert [i["fingerprint"] for i in narrowed["items"]] == [
         i["fingerprint"] for i in every["items"] if i["rule"] == other
     ]
-    assert narrowed["counts"] == every["counts"]  # the counts are of the whole queue
+    assert narrowed["counts"] == every["counts"]
     cluster = next(i["cluster"] for i in every["items"] if i["cluster"])
     in_cluster = queue(hub, "ivan", state="all", cluster=cluster)["items"]
     assert in_cluster and {i["cluster"] for i in in_cluster} == {cluster}
@@ -217,7 +200,7 @@ def test_a_writer_dismisses_an_item_it_stays_dismissed_after_the_next_build_and_
     assert after["graph"]["build_id"] == newer["id"]
     still = next(i for i in after["items"] if i["fingerprint"] == fp)
     assert still["dismissal"]["reason"] == "kept on purpose, said twice"
-    assert still["dismissal"]["build_id"] == body["build_id"]  # the build the writer saw it in
+    assert still["dismissal"]["build_id"] == body["build_id"]
 
 
 def test_the_command_line_prints_the_queue_and_dismisses(hub, capsys, monkeypatch):
@@ -262,12 +245,12 @@ def test_a_writer_takes_back_a_dismissal_a_core_plugin_made_and_the_item_is_open
     shown = next(i for i in queue(hub, "wendy", state="dismissed")["items"] if i["fingerprint"] == fp)
     assert shown["dismissal"]["by"] == "plugin:jev@typesafe" and shown["dismissal"]["reason"] == "a plugin's reason"
     path = f"/v1/kg/{PROJECT}/review/{fp}/dismiss"
-    assert hub.client.delete(path, headers=hub.ivan).status_code == 403  # a reader may not
+    assert hub.client.delete(path, headers=hub.ivan).status_code == 403
     undone = hub.client.delete(path, headers=hub.wendy)
     assert undone.status_code == 200, undone.text
     assert undone.json() == {"fingerprint": fp, "was_by": "plugin:jev@typesafe"}
     assert fp in {i["fingerprint"] for i in queue(hub, "wendy")["items"]}
-    assert hub.client.delete(path, headers=hub.wendy).status_code == 404  # nothing is dismissed now
+    assert hub.client.delete(path, headers=hub.wendy).status_code == 404
     a = tables.audit
     logged = live.sql(hub.db, select(a.c.target).where(a.c.action == audit.KG_REVIEW, a.c.target.contains(fp)))
     assert (f"{PROJECT} item={fp} reopened dismissed_by=plugin:jev@typesafe",) in logged
@@ -281,8 +264,6 @@ def test_a_writer_takes_back_a_dismissal_a_core_plugin_made_and_the_item_is_open
 
 
 def fixed_queue(monkeypatch, hub) -> dict:
-    """The queue, its three first open items given fixes on their own nodes and the fourth a report: what the route
-    reads in place of the build's own (whose fixture has no fix)."""
     from evo_agents.hub.kg.serve.web import WebSession
 
     real = WebSession.review
@@ -296,7 +277,7 @@ def fixed_queue(monkeypatch, hub) -> dict:
             if item["fingerprint"] in fps[:3]:
                 n = fps.index(item["fingerprint"])
                 fix = [{"kind": "deprecate", "src": nodes[n], "rel": None, "dst": None, "reason": f"noise {n}"}]
-                if n == 0:  # two decisions: the cap of three falls inside the third item
+                if n == 0:
                     fix.append({"kind": "link", "src": nodes[0], "rel": "mentions", "dst": nodes[1], "reason": "near"})
                     fix.append({"kind": "link", "src": nodes[0], "rel": "no_such_rel", "dst": nodes[1], "reason": "x"})
                 item["detail"] = {**item["detail"], "fix": fix}
@@ -327,8 +308,8 @@ def test_a_writers_loop_applies_the_fixes_up_to_its_cap_naming_its_run_and_each_
         return live.sql(hub.db, insert(t.runs).values(row).returning(t.runs.c.id))[0][0]
 
     run_id, foreign = new_run(project_id), new_run(other_id)
-    assert apply(hub, "ivan", dry_run=True).status_code == 403  # a reader may not
-    assert apply(hub, "wendy", run_id=foreign).status_code == 404  # a run of another project
+    assert apply(hub, "ivan", dry_run=True).status_code == 403
+    assert apply(hub, "wendy", run_id=foreign).status_code == 404
     assert apply(hub, "wendy", max_decisions=0).status_code == 422
     assert apply(hub, "wendy", max_decisions=201).status_code == 422
     assert apply(hub, "wendy", origin="Not A Loop").status_code == 422
@@ -337,9 +318,9 @@ def test_a_writers_loop_applies_the_fixes_up_to_its_cap_naming_its_run_and_each_
     assert dry.status_code == 200, dry.text
     planned = dry.json()
     before = planned["rev"]
-    assert planned["dry_run"] is True and planned["decided"] == 3 and planned["skipped"] == 1  # the unknown relation
+    assert planned["dry_run"] is True and planned["decided"] == 3 and planned["skipped"] == 1
     assert all(d["number"] is None for i in planned["items"] for d in i["decisions"])
-    assert rev_of(hub) == before  # nothing decided
+    assert rev_of(hub) == before
 
     made = apply(hub, "wendy", run_id=run_id, max_decisions=3)
     assert made.status_code == 200, made.text
@@ -347,7 +328,7 @@ def test_a_writers_loop_applies_the_fixes_up_to_its_cap_naming_its_run_and_each_
     assert found["decided"] == 3 and found["rev"] == before + 3 and found["max_decisions"] == 3
     assert [(i["fingerprint"], i["whole"]) for i in found["items"]] == [(fps[0], True), (fps[1], True)]
     assert [d["kind"] for d in found["items"][0]["decisions"]] == ["deprecate", "link"]
-    assert found["left"] == {found_rule(found, hub, fps[2]): 1}  # the third item's fix waits for the next call
+    assert found["left"] == {found_rule(found, hub, fps[2]): 1}
     assert [i["fingerprint"] for i in found["report"]] == [fps[3]]
     numbers = [d["number"] for i in found["items"] for d in i["decisions"]]
 
@@ -362,7 +343,6 @@ def test_a_writers_loop_applies_the_fixes_up_to_its_cap_naming_its_run_and_each_
     logged = live.sql(hub.db, select(a.c.target).where(a.c.action == audit.KG_DECISION, a.c.target.contains("origin=")))
     assert (f"{PROJECT} decision={numbers[0]} action=decide origin=kg-optimize run={run_id}",) in logged
 
-    # the next call skips what is said and takes the rest; a dismissed item takes nothing
     assert dismiss(hub, "wendy", fps[2], "kept on purpose").status_code == 200
     again = apply(hub, "wendy", run_id=run_id).json()
     assert again["decided"] == 0 and again["skipped"] == 4 and again["items"] == []
@@ -377,7 +357,6 @@ def test_a_writers_loop_applies_the_fixes_up_to_its_cap_naming_its_run_and_each_
     ]
     assert last["history"][0]["origin"] == "kg-optimize" and last["history"][0]["run_id"] is None
 
-    # each is undone as any decision, so the next build has none of them
     for number in numbers:
         undone = hub.client.post(
             f"/v1/kg/{PROJECT}/decisions/{number}/undo",

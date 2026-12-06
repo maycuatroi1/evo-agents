@@ -1,6 +1,3 @@
-"""The forges as one interface (``evo_agents.hub.server.forge.models.forges``): which forge hosts an origin, the forge
-of a change's name, the state a built change takes, and which repos the Loop reads."""
-
 from __future__ import annotations
 
 import pytest

@@ -1,11 +1,3 @@
-"""The labels of the knowledge graph's searches on the hub (``evo_agents.hub.kg.store.labels``, schema 0178) and the night's
-signal kg.query.grep_after_rate.
-
-Step 1 of plan kg-retrieval-quality, criterion a1: each kg_search of a session becomes a query label kept on the hub
-with the session's label, read back only through a sink whose clearance reads that label; a facet made again, as when
-FACET_VERSION changes, replaces the labels before it; and the night's figures push the share of the chains of lookups a
-grep followed as a signal, once a night."""
-
 from dataclasses import replace
 from datetime import date
 from functools import partial
@@ -43,7 +35,6 @@ FOUND = """2 result(s) for 'claim a job' in project evo-agents (build 3)
 
 
 def kg_lines() -> list[dict]:
-    """session_lines, then a kg_search, the file of its first result read, a grep and a file no result named."""
     return [
         *session_lines(),
         answered("msg_k1", 16, tool_use("toolu_k1", KG, query="claim a job")),
@@ -156,7 +147,6 @@ explored: rank 4, p=0.00125, [app:app/server.py::Server.handle]"""
 
 
 def explored_lines() -> list[dict]:
-    """session_lines, then a kg_search that explored, and the file of the explored result read."""
     return [
         *session_lines(),
         answered("msg_e1", 16, tool_use("toolu_e1", KG, query="handle requests")),
@@ -221,8 +211,8 @@ def test_a_build_learns_the_searches_under_their_labels_and_keeps_the_chance_an_
     held, digest = kg_asked.put(built, learned)
     assert digest is not None
     assert sorted((row[0], row[1]) for row in held.asked) == [
-        ("app:file:app/server.py", policy.levels.index("customer")),  # opened after the grep
-        ("symbol:app:app/server.py::Server.handle", policy.levels.index("internal")),  # the explored result read
+        ("app:file:app/server.py", policy.levels.index("customer")),
+        ("symbol:app:app/server.py::Server.handle", policy.levels.index("internal")),
     ]
 
     too_alike = kg_asked.Learned(learned.labels, ["handle requests"])

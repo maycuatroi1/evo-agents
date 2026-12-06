@@ -1,18 +1,3 @@
-"""The extension points of the hub, as criteria a5 and a22 of the plan hub-agent-plugins name them: a plugin, core or
-isolated, contributes a channel of notifications, routes under /v1/x/<plugin>/, MCP tools named after it on the hub's
-/mcp, periodic jobs run through the job queue, and subscriptions to events (a run's state, a chat message, a plan
-step) delivered at least once. Each is there only in a project that enabled the plugin, and the hub checks that on
-every call; an MCP tool is listed only where the run's agent profile allows it, with the description of the installed
-version.
-
-The isolated plugin here is tests/fixtures/plugins/sample, whose backend runs for real in a plugin host reached over
-its own HTTP app (``host``), or a stand-in host that answers what a test says (``FakeHost``). The core plugin is
-``tests.hub.core_notes``, with a table of its own that a revision appended to the hub's chain of migrations creates
-(``notes``), and beacon beside it, which runs hub-wide as Telegram does. A core plugin's channel of members is the
-sample plugin northwind-chat's (``tests.hub.northwind_channel``); Telegram's, a core plugin of the repository
-evo-agents-core-plugins, is checked there.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -60,13 +45,11 @@ ASKED = ["runs:read", "chats:read", "plans:read", "notifications:send"]
 
 
 def sample_manifest(**changes) -> dict:
-    """The manifest of tests/fixtures/plugins/sample as the store holds it, asking for ``ASKED``."""
     data = json.loads((backends.FIXTURES / "sample" / "evo-plugin.json").read_text())
     return {**data, "permissions": ASKED, **changes}
 
 
 def install(db, data: dict | None = None, *, tier: str = "isolated") -> int:
-    """Plugin ``data`` (the sample by default) installed on the hub, as the store holds a published version."""
     data = data or sample_manifest()
     p, v, users = tables.plugins, tables.plugin_versions, tables.users
     with live.engine(db).begin() as conn:
@@ -96,9 +79,6 @@ def disable(client, headers, name: str = "sample") -> None:
 
 
 class FakeHost:
-    """A stand-in for the plugin host: it records each call and answers what ``answers`` says for its method (a
-    result, a function of the params, or an exception to raise)."""
-
     DEFAULTS = {
         "route": {"status": 200, "headers": {"content-type": "application/json"}, "body": "e30="},
         "tool": {"content": [{"type": "text", "text": "ok"}]},
@@ -130,7 +110,6 @@ def client(hub_db, tmp_path, github):
 
 @pytest.fixture
 def hub(client, github, hub_db) -> dict:
-    """The members of ``tests.hub.test_runs`` (owner an admin of the project) and the sample plugin installed."""
     headers = members(client, github)
     granted = client.put(f"/v1/admin/projects/{PROJECT}/grants/{OWNER}", json=ADMIN_GRANT, headers=headers["admin"])
     assert granted.status_code == 200, granted.text
@@ -147,7 +126,6 @@ def fake(client) -> FakeHost:
 
 @pytest.fixture
 def host(client, tmp_path):
-    """The sample plugin's backend in a real plugin host, which the api reaches over the host's HTTP app."""
     from evo_agents.hub.plugin.host_service import create_host_app
     from evo_agents.plugins.host import Host
 
@@ -165,7 +143,6 @@ def host(client, tmp_path):
 
 
 def on_hub(client, work):
-    """Run ``work(app)``, a coroutine function, in the loop of the hub ``client`` drives."""
     return client.portal.call(work, client.app)
 
 
@@ -205,11 +182,10 @@ def deliver(client):
     return on_hub(client, lambda app: plugin_events.deliver(app.state.engine, host=app.state.plugin_host))
 
 
-JOBS = table("procrastinate_jobs", column("id"), column("task_name"))  # procrastinate's own table
+JOBS = table("procrastinate_jobs", column("id"), column("task_name"))
 
 
 def set_step(client, headers, step: int, status: str) -> None:
-    """Set the status of step ``step`` of the plan, as `evo harness step` does through the hub."""
     revision = client.get(f"/v1/projects/{PROJECT}/plans/{PLAN}", headers=headers).json()["revision"]
     body = {"section": "steps", "step": step, "updates": {"status": status}, "if_revision": revision}
     patched = client.patch(f"/v1/projects/{PROJECT}/plans/{PLAN}", json=body, headers=headers)
@@ -223,15 +199,12 @@ def end_run(client, worker, run_id: int) -> None:
     assert ended.status_code == 200, ended.text
 
 
-# Every point through the backend of an isolated plugin
-
-
 def test_plugin_route_mcp_job_event_and_channel_reach_the_backend_of_an_isolated_plugin(client, hub, hub_db, host):
     enable(client, hub["owner"])
 
     answered = client.get(f"/v1/x/sample/{PROJECT}/hello", headers=hub["reader"])
     assert answered.status_code == 200, answered.text
-    assert answered.json() == {"greeting": "hello", "project": PROJECT}  # the backend got the caller's project
+    assert answered.json() == {"greeting": "hello", "project": PROJECT}
     assert answered.headers["x-content-type-options"] == "nosniff"
     assert "sandbox" in answered.headers["content-security-policy"]
 
@@ -245,13 +218,10 @@ def test_plugin_route_mcp_job_event_and_channel_reach_the_backend_of_an_isolated
 
     worker = add_worker(client, hub["owner"], "mac-mini")
     dispatched(client, hub["owner"], [2])
-    assert claim(client, worker) is not None  # queued to leased: one run.state event
-    on_hub(client, _notify_owner)  # a notice of the project: one notification for the channel
+    assert claim(client, worker) is not None
+    on_hub(client, _notify_owner)
     assert deliver(client)["delivered"] == 2
     assert deliveries(hub_db) == [("run.state", "run-changed", "delivered", 1), ("notification", "log", "delivered", 1)]
-
-
-# Routes
 
 
 def test_plugin_route_answers_404_where_the_plugin_is_not_enabled_and_passes_the_caller(client, hub, fake):
@@ -259,11 +229,11 @@ def test_plugin_route_answers_404_where_the_plugin_is_not_enabled_and_passes_the
     assert "not enabled in project evo-agents" in client.get(hello, headers=hub["owner"]).json()["message"]
     assert client.get("/v1/x/nowhere/evo-agents/hello", headers=hub["owner"]).status_code == 404
     enable(client, hub["owner"])
-    assert client.get(hello, headers=hub["stranger"]).status_code == 404  # no grant: as for an unknown project
-    assert client.get(hello, headers=hub["admin"]).status_code == 404  # a hub admin without a grant
+    assert client.get(hello, headers=hub["stranger"]).status_code == 404
+    assert client.get(hello, headers=hub["admin"]).status_code == 404
     assert client.get(hello).status_code == 401
     assert client.get(f"/v1/x/sample/{PROJECT}/nope", headers=hub["owner"]).status_code == 404
-    assert client.post(hello, headers=hub["owner"]).status_code == 405  # GET only, as it declares no methods
+    assert client.post(hello, headers=hub["owner"]).status_code == 405
 
     sent = client.get(
         f"{hello}/a/b?x=1",
@@ -275,7 +245,7 @@ def test_plugin_route_answers_404_where_the_plugin_is_not_enabled_and_passes_the
     assert made.params["caller"] == {"login": READER, "project": PROJECT, "role": "reader"}
     request_sent = made.params["request"]
     assert (request_sent["method"], request_sent["path"], request_sent["query"]) == ("GET", "/a/b", {"x": "1"})
-    assert set(request_sent["headers"]) <= {"accept", "user-agent"}  # never the credential or the cookie
+    assert set(request_sent["headers"]) <= {"accept", "user-agent"}
     assert "authorization" not in json.dumps(made.params).lower() and "evo_session" not in json.dumps(made.params)
 
     disable(client, hub["owner"])
@@ -293,7 +263,7 @@ def test_plugin_route_answer_is_served_with_safe_headers_only(client, hub, fake)
     fake.answers["route"] = page
     served = client.get(hello, headers=hub["owner"])
     assert served.status_code == 201
-    assert served.headers["content-type"] == "application/octet-stream"  # a page would run on the hub's origin
+    assert served.headers["content-type"] == "application/octet-stream"
     assert served.headers["content-disposition"] == "attachment"
     assert "set-cookie" not in served.headers and "location" not in served.headers
     assert served.headers["etag"] == '"v1"' and served.headers["cache-control"] == "no-store"
@@ -302,7 +272,7 @@ def test_plugin_route_answer_is_served_with_safe_headers_only(client, hub, fake)
 
     fake.answers["route"] = {"status": 200, "body": "not base64!"}
     assert "not base64" in client.get(hello, headers=hub["owner"]).json()["message"]
-    fake.answers["route"] = {"headers": {}}  # no status: plugin/1 does not allow it
+    fake.answers["route"] = {"headers": {}}
     refused = client.get(hello, headers=hub["owner"])
     assert refused.status_code == 502 and "plugin/1 does not allow" in refused.json()["message"]
     fake.answers["route"] = PluginCallError(-32000, "the backend's own failure")
@@ -312,18 +282,15 @@ def test_plugin_route_answer_is_served_with_safe_headers_only(client, hub, fake)
     assert unavailable.status_code == 503 and "backoff" in unavailable.json()["message"]
 
 
-# MCP tools
-
-
 def test_plugin_mcp_tool_is_listed_with_the_installed_description_only_where_enabled(client, hub, fake):
     assert not [name for name in tool_names(client, hub["owner"]) if "__" in name]
     assert "does not enable plugin sample" in rpc(client, hub["owner"], call(2, "sample__echo"))["content"][0]["text"]
     enable(client, hub["owner"])
     listed = rpc(client, hub["owner"], request(1, "tools/list"))["tools"]
-    assert len(listed) == 49 and listed[-1]["name"] == "sample__echo"  # the hub's 48 tools, then the plugin's
-    assert listed[-1]["description"] == "Echo"  # the manifest's title, as no description is given: never the backend's
+    assert len(listed) == 49 and listed[-1]["name"] == "sample__echo"
+    assert listed[-1]["description"] == "Echo"
     assert listed[-1]["inputSchema"] == {"type": "object"}
-    assert tool_names(client, hub["owner"], project=None)[-1] != "sample__echo"  # no project, no plugin tools
+    assert tool_names(client, hub["owner"], project=None)[-1] != "sample__echo"
     assert "__" not in "".join(tool_names(client, hub["stranger"]))
 
     fake.answers["tool"] = {"content": [{"type": "text", "text": "pong"}], "is_error": True}
@@ -352,10 +319,9 @@ def test_plugin_mcp_tool_shows_to_a_run_agent_only_when_its_profile_tool_axis_al
         assert made.status_code == 201, made.text
     seen = {}
     for handle in ("open", "narrow"):
-        give_account_pool(hub_db, PROJECT, handle, OWNER)  # a run of the agent takes its account from it
-        worker = add_worker(client, hub["owner"], f"{handle}-box", pool=handle)  # a node of the agent's pool
+        give_account_pool(hub_db, PROJECT, handle, OWNER)
+        worker = add_worker(client, hub["owner"], f"{handle}-box", pool=handle)
         beat = {"runtimes": worker["runtimes"], "checkouts": worker["checkouts"], "free_slots": 1, "runs": []}
-        # its daemon applies profiles, so it claims a run whose tools are cut, and gives its agent a home of its own
         beat["features"] = [runs.AGENT_PROFILES, runs.AGENT_HOME]
         assert client.post("/v1/worker/heartbeat", json=beat, headers=worker["headers"]).status_code == 200
         agent = {"Authorization": worker["headers"]["Authorization"]}
@@ -370,12 +336,9 @@ def test_plugin_mcp_tool_shows_to_a_run_agent_only_when_its_profile_tool_axis_al
     assert "sample__echo" in seen["narrow"] and "other-plugin__echo" not in seen["narrow"]
 
 
-# Jobs
-
-
 def test_plugin_cron_catch_up_queues_each_missed_minute_of_the_last_hour_once(client, hub, hub_db, fake):
     install(hub_db, sample_manifest(id="nightly", contributes={"jobs": [{"name": "sweep", "cron": "30 2 * * *"}]}))
-    enable(client, hub["owner"])  # sample: tick, 0 * * * *
+    enable(client, hub["owner"])
     enable(client, hub["owner"], "nightly")
 
     def fire(at: datetime) -> dict:
@@ -383,16 +346,14 @@ def test_plugin_cron_catch_up_queues_each_missed_minute_of_the_last_hour_once(cl
             return await plugin_jobs.fire(app.state.engine, app.state.jobs._manager, int(at.timestamp()))
 
         found = on_hub(client, one)
-        live.sql(hub_db, delete(JOBS).where(JOBS.c.task_name == "hub.plugin_job"))  # run: none waits any more
+        live.sql(hub_db, delete(JOBS).where(JOBS.c.task_name == "hub.plugin_job"))
         return found
 
     assert fire(datetime(2026, 10, 17, 1, 59, tzinfo=UTC)) == {"deferred": [], "minutes": 1}
-    # the worker was down from 02:00 to 02:45: the pass after catches up 02:00 (tick) and 02:30 (sweep), once each
     late = fire(datetime(2026, 10, 17, 2, 45, 30, tzinfo=UTC))
     assert sorted(late["deferred"]) == ["nightly:sweep", "sample:tick"] and late["minutes"] == 46
-    assert fire(datetime(2026, 10, 17, 2, 45, tzinfo=UTC)) == {"deferred": [], "minutes": 0}  # each minute once
+    assert fire(datetime(2026, 10, 17, 2, 45, tzinfo=UTC)) == {"deferred": [], "minutes": 0}
     assert fire(datetime(2026, 10, 17, 2, 46, tzinfo=UTC)) == {"deferred": [], "minutes": 1}
-    # down from 02:47 to 05:10: the last 60 minutes only, 04:11 to 05:10, so 03:00 and 04:00 are not run again
     behind = fire(datetime(2026, 10, 17, 5, 10, tzinfo=UTC))
     assert behind == {"deferred": ["sample:tick"], "minutes": 60}
     (through,) = live.sql(hub_db, select(tables.plugin_cron.c.fired_through))
@@ -403,22 +364,22 @@ def test_plugin_job_is_queued_by_its_cron_through_the_job_queue_once_at_a_time(c
     install(hub_db, sample_manifest(id="nightly", contributes={"jobs": [{"name": "sweep", "cron": "30 2 * * *"}]}))
     hourly = datetime(2026, 10, 17, 5, 0, tzinfo=UTC)
     engine = client.app.state.engine
-    assert on_hub(client, lambda app: plugin_jobs.due(engine, hourly)) == []  # no project enables either
+    assert on_hub(client, lambda app: plugin_jobs.due(engine, hourly)) == []
     enable(client, hub["owner"])
     enable(client, hub["owner"], "nightly")
-    assert on_hub(client, lambda app: plugin_jobs.due(engine, hourly)) == [("sample", "tick")]  # 0 * * * *
+    assert on_hub(client, lambda app: plugin_jobs.due(engine, hourly)) == [("sample", "tick")]
     at_night = datetime(2026, 10, 17, 2, 30, tzinfo=UTC)
     assert on_hub(client, lambda app: plugin_jobs.due(engine, at_night)) == [("nightly", "sweep")]
 
     async def fire(app):
-        manager = app.state.jobs._manager  # the api's manager over its own pool, as the worker's would be
+        manager = app.state.jobs._manager
         first = await plugin_jobs.fire(app.state.engine, manager, int(hourly.timestamp()))
         again = await plugin_jobs.fire(app.state.engine, manager, int(hourly.timestamp()))
         return first, again
 
     first, again = on_hub(client, fire)
-    assert first == {"deferred": ["sample:tick"], "minutes": 1}  # the first pass: its own minute
-    assert again == {"deferred": [], "minutes": 0}  # that minute is done
+    assert first == {"deferred": ["sample:tick"], "minutes": 1}
+    assert again == {"deferred": [], "minutes": 0}
     queued = select(func.count()).select_from(JOBS).where(JOBS.c.task_name == "hub.plugin_job")
     assert live.sql(hub_db, queued) == [(1,)]
 
@@ -428,9 +389,6 @@ def test_plugin_job_is_queued_by_its_cron_through_the_job_queue_once_at_a_time(c
     disable(client, hub["owner"])
     skipped = on_hub(client, lambda app: plugin_jobs.run_job(app.state.engine, None, "sample", "tick", host=fake))
     assert skipped == {"skipped": "no project enables the plugin"} and len(fake.calls) == 1
-
-
-# Events and channels
 
 
 def test_plugin_event_of_each_kind_is_stored_for_the_plugins_that_take_it_and_may_read_it(client, hub, hub_db, fake):
@@ -461,7 +419,7 @@ def test_plugin_event_of_each_kind_is_stored_for_the_plugins_that_take_it_and_ma
     assert [row[:3] for row in stored] == [
         ("runs-only", "run.state", "runs"),
         ("sample", "run.state", "run-changed"),
-        ("sample", "plan.step", "run-changed"),  # runs-only takes steps but may not read plans: none for it
+        ("sample", "plan.step", "run-changed"),
         ("sample", "chat.message", "run-changed"),
     ]
     assert stored[0][3] == {
@@ -502,14 +460,13 @@ def test_plugin_event_is_delivered_at_least_once_retried_and_checked_again_at_de
     fake.answers["event"] = PluginHostUnavailable("the backend is restarting")
     assert deliver(client)["retried"] == 1
     assert deliveries(hub_db) == [("run.state", "run-changed", "pending", 1)]
-    assert deliver(client)["retried"] == 0  # not due again before its backoff
+    assert deliver(client)["retried"] == 0
     live.sql(hub_db, update(tables.plugin_deliveries).values(next_at=func.now()))
     fake.answers.pop("event")
     assert deliver(client)["delivered"] == 1
     first, second = fake.calls
-    assert first.params["delivery"] == second.params["delivery"]  # the same delivery, tried again: at least once
+    assert first.params["delivery"] == second.params["delivery"]
 
-    # Checked again at delivery: a project that no longer enables the plugin gets nothing from it.
     end_run(client, worker, run["id"])
     disable(client, hub["owner"])
     assert deliver(client)["failed"] >= 1
@@ -533,7 +490,6 @@ def test_plugin_host_hung_costs_one_timeout_a_pass_and_holds_no_row_lock_while_i
 
     async def hung(plugin, method, params, timeout=30.0):
         fake.calls.append(SimpleNamespace(plugin=plugin, method=method, params=params))
-        # While the host does not answer, the pass holds no lock on the delivery: another connection takes it at once.
         async with client.app.state.engine.begin() as conn:
             query = select(d.c.id, d.c.next_at > func.now()).where(d.c.id == params["delivery"])
             seen.append(tuple((await conn.execute(query.with_for_update(nowait=True))).one()))
@@ -545,12 +501,11 @@ def test_plugin_host_hung_costs_one_timeout_a_pass_and_holds_no_row_lock_while_i
     report = deliver(client)
     assert time.monotonic() - started < 5
     assert (report["retried"], report["skipped"], report["delivered"]) == (1, 4, 0)
-    assert len(fake.calls) == 1  # the host was silent: no other call this pass
-    assert seen == [(fake.calls[0].params["delivery"], True)]  # claimed: not due again while it is tried
+    assert len(fake.calls) == 1
+    assert seen == [(fake.calls[0].params["delivery"], True)]
     states = [(state, attempts) for _, _, state, attempts in deliveries(hub_db)]
     assert sorted(states) == [("pending", 0)] * 4 + [("pending", 1)]
 
-    # The next pass tries again; past PASS_SECONDS it starts no call at all.
     monkeypatch.setattr(plugin_events, "PASS_SECONDS", 0.0)
     assert deliver(client)["skipped"] == 4 and len(fake.calls) == 1
 
@@ -559,7 +514,7 @@ def test_plugin_channel_of_an_isolated_plugin_gets_the_project_notifications_wit
     client, hub, hub_db, fake
 ):
     on_hub(client, _notify_owner)
-    assert deliveries(hub_db) == []  # not enabled: nothing for it
+    assert deliveries(hub_db) == []
     enable(client, hub["owner"], permissions=ASKED)
     on_hub(client, _notify_owner)
     fake.answers["channel"] = {"delivered": True}
@@ -569,7 +524,7 @@ def test_plugin_channel_of_an_isolated_plugin_gets_the_project_notifications_wit
     notification = made.params["notification"]
     assert (notification["login"], notification["kind"], notification["notice_kind"]) == (OWNER, "notice", "run_failed")
     assert (notification["text"], notification["link"]) == ("Run failed", "/p/evo-agents/runs/1")
-    assert "secret question" not in json.dumps(made.params)  # the title stays on the hub
+    assert "secret question" not in json.dumps(made.params)
 
     on_hub(client, _notify_owner)
     fake.answers["channel"] = {"delivered": False}
@@ -583,12 +538,8 @@ def test_plugin_channel_of_a_core_plugin_is_a_kind_of_members_channel(northwind)
     assert channel_class("nowhere") is None
 
 
-# The core plugin notes: its own table through the hub's migrations, its routes, tool and events per project
-
-
 @pytest.fixture
 def installed(monkeypatch):
-    """Core plugins installed as entry points: notes, and ghost, whose table no migration creates."""
     points = [
         EntryPoint("ghost", "tests.hub.core_notes:MISSING_TABLE", ENTRY_POINT_GROUP),
         EntryPoint("notes", "tests.hub.core_notes:MANIFEST", ENTRY_POINT_GROUP),
@@ -601,9 +552,6 @@ def installed(monkeypatch):
 
 @pytest.fixture
 def migrations(monkeypatch, hub_template):
-    """The hub's chain of migrations with the revision of notes appended after its head. ``hub_template``, which every
-    hub_db of this process copies, is made first, at the hub's own head: made under this chain it would be at notes'
-    revision, which every other test's hub refuses."""
     hub_config = hub_migrate.alembic_config
 
     def with_notes():
@@ -636,7 +584,6 @@ def test_core_plugin_migration_puts_its_prefixed_table_in_the_hub_chain_and_the_
     assert (shown["state"], shown["installed_version"], shown["installed_by"]) == ("installed", "1.0.0", None)
     (version,) = shown["versions"]
     assert (version["tier"], version["signature_kind"], version["published_by"]) == ("core", "image", None)
-    # ghost owns a table no migration made: the hub does not record it
     names = [plugin["name"] for plugin in notes.client.get("/v1/plugins", headers=notes.admin).json()]
     assert names == ["notes"]
     for action in ("install", "upgrade", "remove"):
@@ -652,8 +599,6 @@ HUB_WIDE = [
 
 @pytest.fixture
 def hub_wide(installed, monkeypatch):
-    """Beside notes and ghost: beacon, with nothing per project, as Telegram, and phantom, as beacon but owning a table
-    no migration creates."""
     points = [*core.entry_points(group=ENTRY_POINT_GROUP), *HUB_WIDE]
     monkeypatch.setattr(core, "entry_points", lambda *, group: list(points) if group == ENTRY_POINT_GROUP else [])
     plugin_calls.core_registry.cache_clear()
@@ -664,7 +609,6 @@ def test_core_plugin_migration_made_tables_records_a_hub_wide_plugin_in_the_stor
 ):
     client = notes.client
     listed = {plugin["name"]: plugin for plugin in client.get("/v1/plugins", headers=notes.admin).json()}
-    # per project (ghost) or hub-wide (phantom), a plugin that owns a table no migration made is not recorded
     assert sorted(listed) == ["beacon", "notes"]
     beacon = listed["beacon"]
     shown = (beacon["tier"], beacon["state"], beacon["installed_version"], beacon["installed_by"])
@@ -675,11 +619,9 @@ def test_core_plugin_migration_made_tables_records_a_hub_wide_plugin_in_the_stor
     for action in ("install", "upgrade", "remove"):
         refused = client.post(f"/v1/plugins/beacon/{action}", json={}, headers=notes.admin)
         assert refused.status_code == 409 and "core plugin of the hub's image" in refused.json()["message"]
-    # beacon ran before the store listed it, and nobody did anything: only notes, which projects enable, is audited
     trail = tables.audit
     installs = live.sql(hub_db, select(trail.c.target).where(trail.c.action == "plugin.install"))
     assert installs == [("plugin:notes@1.0.0 via=image",)]
-    # the store turns off none of the image's plugins, which the image loads only on a release they run on
     from evo_agents.hub.server.plugins.service.startup import disable_incompatible
 
     async def on_an_older_release(app):
@@ -688,9 +630,8 @@ def test_core_plugin_migration_made_tables_records_a_hub_wide_plugin_in_the_stor
     assert on_hub(client, on_an_older_release) == []
     assert client.get("/v1/plugins/beacon", headers=notes.admin).json()["state"] == "installed"
 
-    # No project's plugin: left out of the list, and nothing to read, enable, disable or configure in a project.
     listed = client.get(f"/v1/projects/{PROJECT}/plugins", headers=notes.owner).json()
-    assert [plugin["name"] for plugin in listed if not plugin["builtin"]] == ["notes"]  # beside canvas, srs and tasks
+    assert [plugin["name"] for plugin in listed if not plugin["builtin"]] == ["notes"]
     base = f"/v1/projects/{PROJECT}/plugins/beacon"
     asked = [
         ("GET", base, None),
@@ -704,7 +645,6 @@ def test_core_plugin_migration_made_tables_records_a_hub_wide_plugin_in_the_stor
         assert answered.status_code == 404, (method, path, answered.text)
         assert "plugin beacon runs hub-wide" in answered.json()["message"]
     assert live.sql(hub_db, select(func.count()).select_from(tables.project_plugins)) == [(0,)]
-    # its routes stay where they were, checking their callers themselves
     assert client.get("/v1/me/beacon", headers=notes.owner).json() == {"login": OWNER}
 
 
@@ -714,9 +654,7 @@ def test_core_plugin_migration_rule_tables_carry_the_plugin_prefix_and_come_from
 
     builder, beacon = read_manifest(BUILDER), read_manifest(core_notes.HUB_WIDE)
     assert builder.tables() == ("builder_proposals",)
-    assert "builder_proposals" in tables.metadata.tables  # a table of the hub's own chain (0043)
-    # a channel of members and routes of its own, as Telegram (whose link codes are rows of the hub's
-    # channel_link_codes since 0063): no table, and nothing per project
+    assert "builder_proposals" in tables.metadata.tables
     assert beacon.tables() == () and not beacon.per_project()
     stray = {**core_notes.MANIFEST, "contributes": {"tables": [{"name": "entries"}]}}
     with pytest.raises(ManifestError, match="must start with notes_"):
@@ -750,7 +688,7 @@ def test_core_plugin_disabled_answers_404_keeps_its_data_and_enabled_again_finds
     assert client.post(entries, json={"body": "lost"}, headers=notes.owner).status_code == 404
     assert "notes__count" not in tool_names(client, notes.owner)
     kept = live.sql(hub_db, select(core_notes.entries.c.body))
-    assert kept == [("first note",)]  # turning it off deleted nothing
+    assert kept == [("first note",)]
 
     enable(client, notes.owner, "notes", ["plans:read"])
     assert client.get(entries, headers=notes.owner).json() == [{"body": "first note", "author": OTHER}]
@@ -764,7 +702,7 @@ def test_core_plugin_page_is_native_and_framed_nowhere(notes):
     client = notes.client
     listed = client.get(f"/v1/projects/{PROJECT}/plugins", headers=notes.reader)
     assert listed.status_code == 200, listed.text
-    (plugin,) = [plugin for plugin in listed.json() if not plugin["builtin"]]  # beside the hub's features
+    (plugin,) = [plugin for plugin in listed.json() if not plugin["builtin"]]
     assert (plugin["name"], plugin["tier"], plugin["title"], plugin["enabled"]) == ("notes", "core", "Notes", False)
     page = {"name": "entries", "title": "Notes", "description": "", "icon": "notebook-pen", "menu": True}
     assert plugin["pages"] == [{**page, "native": True, "url": None, "slot": None, "area": None}]
@@ -772,7 +710,6 @@ def test_core_plugin_page_is_native_and_framed_nowhere(notes):
     enable(client, notes.owner, "notes", ["plans:read"])
     shown = client.get(f"/v1/projects/{PROJECT}/plugins/notes", headers=notes.reader).json()
     assert shown["enabled"] and shown["pages"] == [{**page, "native": True, "url": None, "slot": None, "area": None}]
-    # the web carries a core plugin's page itself: the hub frames none, a valid ticket included
     secret = live.session_secret()
     client.app.state.config = replace(client.app.state.config, session_secret=secret)
     (version,) = client.get("/v1/plugins/notes", headers=notes.admin).json()["versions"]
@@ -791,7 +728,7 @@ def test_core_plugin_mcp_failure_is_the_call_s_never_the_hub_s(notes, monkeypatc
     monkeypatch.setattr(plugin_calls, "load", lambda ref: broken if ref.endswith(":count") else found(ref))
     failed = rpc(client, notes.owner, call(2, "notes__count"))
     assert failed["isError"] and "plugin notes failed: RuntimeError" in failed["content"][0]["text"]
-    assert "own bug" not in failed["content"][0]["text"]  # its message stays in the log
+    assert "own bug" not in failed["content"][0]["text"]
     assert client.get(f"/v1/x/notes/{PROJECT}/entries", headers=notes.owner).status_code == 200
 
 
@@ -806,7 +743,6 @@ def test_plugin_route_and_other_points_have_versions_and_a_backend_error_reaches
 
 
 async def _host_error_is_raised() -> str:
-    """The client to the plugin host raises the error a backend answered, which the host returns with status 200."""
 
     def answered(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"error": {"code": -32000, "message": "the backend's error"}})

@@ -1,10 +1,3 @@
-"""``evo-agents harness init`` (``evo_agents.harness.init``, plan autonomous-oss-growth, criterion a2): in a directory
-it writes a minimal harness.yaml and knowledge.yaml for the git repos it finds there (the directory itself, or its
-direct subdirectories), with each repo's origin and default branch read from git; `evo-agents harness validate`
-accepts both, and `evo-agents hub project register` can send them; it overwrites no file and names the ones there; the
-project is named by the directory unless --project names it. tests/hub/test_invites.py takes the same harness on to a
-hub, where a holder of a register link registers it."""
-
 from __future__ import annotations
 
 import subprocess
@@ -26,8 +19,6 @@ SINKS = [
 
 
 def git_repo(directory: Path, branch: str, origin: str | None = None, origin_head: str | None = None) -> Path:
-    """A git checkout at ``directory`` on ``branch``, with an origin and an ``origin/HEAD`` when given; no commit, no
-    network: ``origin/HEAD`` is set as a clone sets it."""
     directory.mkdir(parents=True, exist_ok=True)
 
     def git(*args: str) -> None:
@@ -57,9 +48,9 @@ def no_issues(root: Path) -> None:
 def test_harness_init_writes_what_harness_validate_accepts_for_the_repos_of_a_directory(tmp_path, capsys):
     workspace = tmp_path / "acme-tools"
     git_repo(workspace / "api", "main", "https://ci-bot:s3cret-pass@github.com/acme/api.git", origin_head="develop")
-    git_repo(workspace / "web", "trunk")  # no origin
-    git_repo(workspace / ".cache", "main")  # hidden: not a repo of the harness
-    (workspace / "notes").mkdir()  # not a repo
+    git_repo(workspace / "web", "trunk")
+    git_repo(workspace / ".cache", "main")
+    (workspace / "notes").mkdir()
     (workspace / "notes" / "todo.md").write_text("# todo\n", encoding="utf-8")
 
     code, out, err = init(capsys, str(workspace))
@@ -102,7 +93,6 @@ def test_harness_init_writes_what_harness_validate_accepts_for_the_repos_of_a_di
     assert main(["harness", "validate", str(workspace)]) == 0
     assert "0 with errors" in capsys.readouterr().out
 
-    # what `evo-agents hub project register` sends from it: the repos, and a hub sink that takes memories and plans
     found = registration(workspace)
     assert found.project == "acme-tools" and found.push_warning() is None
     assert found.body["levels"] == DEFAULT_LEVELS and found.body["default_label"]["level"] == "internal"
@@ -116,14 +106,13 @@ def test_harness_init_writes_what_harness_validate_accepts_for_the_repos_of_a_di
 def test_harness_init_in_a_repo_names_the_project_after_its_directory_or_as_asked(tmp_path, capsys, monkeypatch):
     repo = git_repo(tmp_path / "My_Tool", "main", "git@github.com:acme/my-tool.git", origin_head="main")
     monkeypatch.chdir(repo)
-    code, out, _ = init(capsys)  # the cwd
+    code, out, _ = init(capsys)
     assert code == 0 and "for project my-tool, with 1 repo(s)" in out
     manifest = load_yaml(repo / "harness.yaml")
     assert (manifest["name"], manifest["hub"]) == ("my-tool", {"project": "my-tool"})
     assert manifest["repos"] == [
         {"name": "My_Tool", "path": "My_Tool", "origin": "git@github.com:acme/my-tool.git", "default_branch": "main"}
     ]
-    # the harness is the repo: the harness source reads the harness's own files, the git source the rest
     sources = load_yaml(repo / "knowledge.yaml")["sources"]
     assert sources[0] == {
         "id": "harness",
@@ -220,4 +209,4 @@ def test_harness_init_gives_each_repo_its_own_source_id(tmp_path):
     repos = [Repo(name, root / name, None, "main", False) for name in ("harness", "Harness", ".dots", "a b")]
     ids = [source["id"] for source in knowledge(root, "ws", repos)["sources"]]
     assert ids == ["harness", "harness-2", "harness-3", "dots", "a-b"]
-    assert LEVELS == DEFAULT_LEVELS  # the ladder init writes out is the one a knowledge.yaml without one gets
+    assert LEVELS == DEFAULT_LEVELS

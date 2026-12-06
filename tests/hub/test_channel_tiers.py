@@ -1,12 +1,3 @@
-"""The tiers of chat channels: a member who chose nothing gets the hub's tier of each kind on each chat channel (now
-sent at once, digest kept for the channel's digest, off not sent there) and the Inbox gets every notification; a core
-plugin's kind takes its manifest's default_tier; the member sets tiers per channel and kind, turns projects off their
-chat channels and chooses whether a notice sent to them as a watcher goes out, and an old body of the settings still
-works; a project's admins set the project's defaults, which a member's own choice beats. What waits at the digest tier
-goes out once, in one message a channel at a digest time of the member's (none on a weekend); notices of one group
-due at once go out as one message after their window; quiet hours hold a chat channel's messages on the channels the
-member names."""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -71,7 +62,6 @@ def by_channel(shown: dict) -> dict[tuple[str, str], tuple[str, bool, str]]:
 
 
 def stored(client, db, notice_kind: str, **fields) -> int:
-    """A notice of ``notice_kind`` of the project to its owner, stored through the Notifier; its id."""
     owner, project = user_id(db, OWNER), _project_id(db)
     title = f"A notice of {notice_kind}"
     return _store(
@@ -80,7 +70,6 @@ def stored(client, db, notice_kind: str, **fields) -> int:
 
 
 def on_channels(db, notification_id: int) -> list[tuple[str, str]]:
-    """(the kind of the chat channel, the state) of each delivery of the notification on a chat channel."""
     query = (
         select(CHANNELS.c.kind, DELIVERIES.c.state)
         .join_from(DELIVERIES, CHANNELS, CHANNELS.c.id == DELIVERIES.c.channel_id)
@@ -91,7 +80,6 @@ def on_channels(db, notification_id: int) -> list[tuple[str, str]]:
 
 
 def routed(client, db, **fields) -> channel_tiers.Routing:
-    """Where a notice of the project to its owner goes, with ``fields`` of ``channel_tiers.routing``."""
     base = {"user_id": user_id(db, OWNER), "kind": "notice", "project_id": _project_id(db), "decision_id": None}
 
     async def route():
@@ -102,8 +90,6 @@ def routed(client, db, **fields) -> channel_tiers.Routing:
 
 
 class Registry:
-    """The core plugins of a process that contribute one kind of notice with a default tier and one without."""
-
     def contributions(self, point: str):
         if point != "notice_kinds":
             return []
@@ -153,7 +139,7 @@ def test_a_member_who_chose_nothing_gets_the_hubs_tiers_on_a_chat_channel_and_th
 
 def test_a_member_sets_tiers_of_a_chat_channel_and_watch_and_an_old_body_still_works(client, hub, hub_db, fake):
     add_channel(hub_db, OWNER, "fake")
-    add_channel(hub_db, OWNER, "nowhere", enabled=False)  # a kind the hub does not send: no tiers
+    add_channel(hub_db, OWNER, "nowhere", enabled=False)
     stored(client, hub_db, "run_failed")
     shown = settings(client, hub["owner"])
     tiers = by_channel(shown)
@@ -176,7 +162,7 @@ def test_a_member_sets_tiers_of_a_chat_channel_and_watch_and_an_old_body_still_w
 
     back = chosen(client, hub["owner"], channel_tiers=[{"channel": "fake", "kind": "run_failed", "tier": None}])
     assert by_channel(back)[("fake", "run_failed")] == ("now", False, "now")
-    kept = chosen(client, hub["owner"], notices=[{"kind": "run_outputs", "on": False}])  # a body of before
+    kept = chosen(client, hub["owner"], notices=[{"kind": "run_outputs", "on": False}])
     assert by_channel(kept)[("fake", "plan_finished")] == ("now", True, "digest") and kept["watch"] == "all"
     before = {key: value for key, value in settings(client, hub["owner"]).items() if key != "recent_counts"}
     wrong = [
@@ -262,20 +248,16 @@ def test_a_projects_admins_set_its_defaults_and_a_members_own_choice_beats_them(
     assert ("notification.settings", said, LEAD, PROJECT) in rows
 
 
-# Digests, gathering and quiet hours
-
 MONDAY, SATURDAY = datetime(2026, 12, 7, tzinfo=UTC), datetime(2026, 12, 5, tzinfo=UTC)
 NOTIFICATIONS = tables.notifications
 
 
 def digests(client, at: datetime) -> dict:
-    """One pass of the job hub.channel_digests at ``at``."""
     engine, config = client.app.state.engine, client.app.state.config
     return client.portal.call(partial(send_channel_digests, engine, config=config, now=at))
 
 
 def digest_notices(db) -> list[tuple]:
-    """(title, body, read) of each channel_digest, oldest first."""
     query = (
         select(NOTIFICATIONS.c.title, NOTIFICATIONS.c.body, NOTIFICATIONS.c.read_at.is_not(None))
         .where(NOTIFICATIONS.c.notice_kind == runs.CHANNEL_DIGEST_NOTICE)
@@ -285,7 +267,6 @@ def digest_notices(db) -> list[tuple]:
 
 
 def states(db, *notification_ids: int) -> list[str]:
-    """The state of each delivery of ``notification_ids`` on a chat channel, by notification."""
     query = (
         select(DELIVERIES.c.state)
         .where(DELIVERIES.c.notification_id.in_(notification_ids), DELIVERIES.c.channel_id.is_not(None))
@@ -388,7 +369,6 @@ ASK = {
 
 
 def asked_and_answered(client, hub) -> None:
-    """A decision of a run to the owner, answered before any delivery was tried."""
     worker, run = started(client, hub)
     asked = client.post(f"/v1/worker/runs/{run['id']}/decisions", json=ASK, headers=worker["headers"])
     assert asked.status_code == 201, asked.text

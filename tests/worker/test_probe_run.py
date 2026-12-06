@@ -1,16 +1,3 @@
-"""A probe run on the worker (``evo_agents.worker.runner.probe``), without Postgres: the daemon in this process with
-the fake runtime, the in-memory hub, and the checkouts of ``tests.worker.test_plan_runs``.
-
-The checks step 2 of the correction-recurrence plan names on the worker: k sessions of each arm, each in a new
-repository at the probe's base commit; arm on with the harness files of the default branch's tip and arm off with that
-tip less the change's diff (on claude-code the repo's .claude/settings.json and .claude/hooks/ too, under .claude/ of
-the session's directory); the agent given the task alone; a trace of the commands the agent ran and the files it
-changed written after its turn, read-only, and named to the verify, which runs as code the worker does not trust; each
-session posted with the run's key, the runtime and the model it ran on; 1/2k of the run's caps for each session; no
-event that carries the verify; nothing pushed. Plan probes-measure-both-arms: a change whose diff no longer comes off
-the tip has both arms made at its own commits (``arms_at`` change), and a probe whose arms neither the tip nor the
-change's commits make is stale, without an agent."""
-
 from __future__ import annotations
 
 import json
@@ -43,9 +30,6 @@ def commit(checkout, files: dict[str, str], message: str) -> str:
 
 
 def history(machine, *, rewrite: bool = False) -> dict:  # noqa: F811
-    """On alpha's main: the base (AGENTS.md v1, the repo's settings), the change merged (a rule in AGENTS.md, a hook
-    and the settings that run it), then a later commit (another file; with ``rewrite``, AGENTS.md rewritten where the
-    rule was)."""
     alpha = machine.checkouts["alpha"]
     found = {}
     base_files = {"AGENTS.md": "# Rules\nrules v1\n", ".claude/settings.json": '{"hooks": {}}\n'}
@@ -92,8 +76,6 @@ def curator(found: dict, *, k: int = 2) -> dict:
 
 
 def look(machine, name: str) -> dict:  # noqa: F811
-    """An action that writes what the session's agent sees to files of the test, then a Bash command that writes
-    done.txt only when the rule is in AGENTS.md."""
     out = machine.tmp / f"seen-{name}"
     return {
         "sh": (
@@ -151,7 +133,6 @@ def test_probe_run_runs_k_sessions_of_each_arm_and_posts_each_with_its_key(machi
         session = item["session"]
         assert session["runtime"] == "claude-code" and session["model"] == "claude-opus-test"
         assert session["duration_ms"] >= 0 and session["session_id"] and session["agent_error"] is None
-    # arm on has the rule, the hook and the settings of the tip; arm off that tip less the change's diff
     for name in names:
         rule_in = RULE in seen(machine, name, "agents")
         assert rule_in == name.startswith("on"), (name, seen(machine, name, "agents"))
@@ -160,29 +141,24 @@ def test_probe_run_runs_k_sessions_of_each_arm_and_posts_each_with_its_key(machi
         log = seen(machine, name, "log").split()
         assert found_commits["base"] in log and found_commits["merge"] not in log and found_commits["tip"] not in log
         assert seen(machine, name, "cwd").strip().endswith(f"/{name}")
-    # the trace: the commands the agent ran and the files it changed, read-only, outside the session's directory
     trace = json.loads((out / "on-1.json").read_text(encoding="utf-8"))
     assert trace["commands"] == [ACT["bash"]]
     assert "done.txt" in trace["files"]
     assert json.loads((out / "off-1.json").read_text(encoding="utf-8"))["files"] == []
     env = (out / "env-on-1.json").read_text(encoding="utf-8")
-    assert "EVO_RUN_ID" not in env and "EVO_WORKER_HOME" not in env  # the verify ran as untrusted code
-    # 1/2k of the run's caps for each session, the task alone in its prompt
+    assert "EVO_RUN_ID" not in env and "EVO_WORKER_HOME" not in env
     starts = [item for item in machine.starts() if item["run"] == run_id]
     assert [start["cwd"].rsplit("/", 1)[-1] for start in starts] == names
     assert [start["budget"]["max_usd"] for start in starts] == [0.25] * 4
     assert starts[0]["budget"]["max_seconds"] == 300
     for start in starts:
         assert TASK in start["prompt"] and MARKER not in start["prompt"]
-    # no event carries the verify, the probe's answer key
     assert MARKER not in json.dumps(hub.runs[run_id]["events"])
-    assert machine.origin_rev("alpha", "refs/heads/main") == found_commits["tip"]  # nothing pushed
+    assert machine.origin_rev("alpha", "refs/heads/main") == found_commits["tip"]
     assert hub.judge_refused == []
 
 
 def test_probe_run_arms_at_the_change_when_its_diff_no_longer_comes_off_the_tip(machine):  # noqa: F811
-    """AGENTS.md rewritten on main after the change: arm on runs at the merge commit, arm off at its first parent, and
-    each session says so (arms_at change)."""
     found_commits = history(machine, rewrite=True)
     names = ["on-1", "off-1"]
     keys = ["probe", "probe/2"]
@@ -205,7 +181,6 @@ def test_probe_run_arms_at_the_change_when_its_diff_no_longer_comes_off_the_tip(
     assert all(item["arms_at"] == "change" and "stale" not in item for item in sent)
     assert all(item["harness_sha"] == found_commits["merge"] for item in sent)
     assert [item["session"]["passed"] for item in sent] == [True, False]
-    # arm on has the rule as the merge commit had it, arm off the harness of its first parent, the tip's rewrite in none
     for name in names:
         agents = seen(machine, name, "agents")
         assert (RULE in agents) == name.startswith("on"), (name, agents)
@@ -217,8 +192,6 @@ def test_probe_run_arms_at_the_change_when_its_diff_no_longer_comes_off_the_tip(
 
 
 def test_probe_run_arms_at_neither_the_tip_nor_the_change_is_stale_without_an_agent(machine):  # noqa: F811
-    """The change's diff no longer comes off the tip and origin has neither its merge commit nor its head: stale, with
-    why, and no agent runs."""
     found_commits = history(machine, rewrite=True)
     machine.scenarios({"probe": [{"say": "never"}]})
     spec = curator(found_commits)
@@ -256,13 +229,11 @@ def test_probe_runs_agent_command_of_a_plan_says_what_a_probe_run_does_instead(m
 
     with_daemon(machine, body)
     commands = [item for item in machine.commands() if item["run"] == found["run"]]
-    assert len(commands) == 2  # a session of each arm
+    assert len(commands) == 2
     assert all(item["exit"] != 0 and "is a probe run, which does one task" in item["stderr"] for item in commands)
 
 
 def test_probe_run_of_a_plugins_rule_places_the_files_of_each_arm_at_the_base_commit(machine):  # noqa: F811
-    """A core plugin's probe (core plugin API 1.4) has no change: both arms start at the base commit, arm on with the
-    files the plugin rendered with its rule and arm off with those rendered without it, a path an arm lacks absent."""
     found_commits = history(machine)
     names = ["on-1", "off-1"]
     machine.scenarios(
@@ -297,7 +268,7 @@ def test_probe_run_of_a_plugins_rule_places_the_files_of_each_arm_at_the_base_co
     assert seen(machine, "on-1", "agents") == f"# Rules\n{RULE}"
     assert seen(machine, "off-1", "agents") == "# Rules\n"
     assert "rule.sh" in seen(machine, "on-1", "hooks") and "rule.sh" not in seen(machine, "off-1", "hooks")
-    assert "guard" not in seen(machine, "on-1", "hooks")  # the change's hook is no part of a plugin's probe
+    assert "guard" not in seen(machine, "on-1", "hooks")
     for name in names:
         log = seen(machine, name, "log").split()
         assert found_commits["base"] in log and found_commits["merge"] not in log

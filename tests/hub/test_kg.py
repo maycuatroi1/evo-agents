@@ -1,21 +1,3 @@
-"""Knowledge graphs on the hub: machines push the logs of their connector runs, the worker merges and builds, the api
-answers kg_* from the latest build.
-
-Checked here: pushing a run twice ingests it once; two machines pushing in either order give one content hash, which a
-verifying build (``verify_rows``) of the worker's corpus and a build of both corpora find too; a run labelled above the
-hub sink is 422 with no kg_ingests row, no job and no staged object left; committing a run while blobs are missing is
-422; a run of hundreds of blobs goes in commits small enough to be answered within their timeouts on a store as slow as
-R2, a commit whose answer is lost is found on the hub and not sent again, and a run that fails on the way is pushed
-again sending only what the hub lacks; three builds queued in a row never run two at once and queue at most one;
-deleting the worker's cache and building again gives the same content hash; an artifact whose SHA-256 does not match is
-never opened; with the blob store down, kg_* answer from the cached graph. Also the failure paths around them.
-
-The api runs in this process (TestClient), the worker too (procrastinate's worker on this process's loop, the
-``hub.kg_build`` task of ``evo_agents.hub.worker``), and the blob store is moto's server in this process
-(``tests.hub.s3``). Machines are harnesses with the fake connector of ``tests.kg.fakes`` and a kg home of their own;
-they push through ``evo_agents.hub.kg.client.push`` with ``Hub.call`` routed to the app, and their presigned PUTs go to
-the fake S3 over HTTP. The CLI tests run ``hub serve`` as a process of its own. Nothing touches ~/.evo/kg."""
-
 from __future__ import annotations
 
 import asyncio
@@ -99,7 +81,7 @@ sources:
     config: {{file: '{vault}'}}
     label: {{level: secret, integrity: U}}
 """
-SECRET_TEXT = "the vault combination is 4-8-15-16-23-42"  # must never reach the hub
+SECRET_TEXT = "the vault combination is 4-8-15-16-23-42"
 
 
 def doc(key: str, body: str, rev: str = "1", **extra) -> dict:
@@ -108,8 +90,6 @@ def doc(key: str, body: str, rev: str = "1", **extra) -> dict:
 
 
 class Machine:
-    """One machine of a member: a harness of project alpha and a kg home of its own."""
-
     def __init__(self, base: Path, name: str, project: str = PROJECT):
         self.root = base / name
         self.harness = self.root / f"{project}-harness"
@@ -139,8 +119,6 @@ class Machine:
 
 
 class InProcessHub:
-    """``Hub.call`` through the in-process app, as one member."""
-
     url = "https://hub.test"
 
     def __init__(self, client, headers):
@@ -168,7 +146,6 @@ def make_config(db, data_dir: Path, s3) -> HubConfig:
 
 
 def run_jobs(db, s3, data_dir: Path, concurrency: int = 1) -> None:
-    """Run every queued job with a worker in this process, until none is left."""
     config = make_config(db, data_dir, s3)
 
     async def main():
@@ -194,9 +171,6 @@ def run_jobs(db, s3, data_dir: Path, concurrency: int = 1) -> None:
 
 
 def served(hub, project: str = PROJECT, timeout: float = 60.0) -> None:
-    """Wait until the api's snapshot of ``project`` is the one of the build at its graph's head, or it holds none,
-    whose next read loads it. A build swaps its snapshot in from a background load, and a read meanwhile answers from
-    the one before (``kg_snapshots.SnapshotCoordinator.current``): on a loaded runner the next read came first."""
     heads, projects = tables.kg_graph_heads, tables.projects
     ((project_id,),) = query(hub.db, select(projects.c.id).where(projects.c.name == project))
     head = query(hub.db, select(heads.c.build_id).where(heads.c.project_id == project_id, heads.c.branch_id == MAIN))
@@ -208,14 +182,12 @@ def served(hub, project: str = PROJECT, timeout: float = 60.0) -> None:
         held = snapshots._held.get(project_id)
         if held is None or held.build_id == head[0][0]:
             return
-        hub.client.portal.call(snapshots.current, project_id, head[0][0])  # starts the load, if none runs
+        hub.client.portal.call(snapshots.current, project_id, head[0][0])
         assert time.monotonic() < deadline, f"the api still serves build {held.build_id}, not {head[0][0]}"
         time.sleep(0.05)
 
 
 class BackgroundWorker:
-    """A worker in a thread of this process that waits for jobs until the block ends."""
-
     def __init__(self, db, s3, data_dir: Path, concurrency: int):
         self.config = make_config(db, data_dir, s3)
         self.concurrency = concurrency
@@ -252,7 +224,7 @@ class BackgroundWorker:
     def _run(self):
         try:
             asyncio.run(self._main())
-        except BaseException as exc:  # surfaced by __exit__
+        except BaseException as exc:
             self.failure = exc
             self.ready.set()
 
@@ -270,7 +242,6 @@ class BackgroundWorker:
         assert self.failure is None, self.failure
 
 
-# procrastinate's tables, as the tests read and change them.
 procrastinate_jobs = table(
     "procrastinate_jobs",
     column("id"),
@@ -291,7 +262,6 @@ def count(db, counted) -> int:
 
 
 def jobs(db) -> list[tuple]:
-    """The kg build jobs; the worker's periodic jobs may come and go."""
     j = procrastinate_jobs.c
     return query(
         db,
@@ -304,7 +274,6 @@ def set_job_status(db, job_id: int, status: str) -> None:
 
 
 def kg_lock_jobs(*statuses: str):
-    """How many jobs under project alpha's kg lock have one of ``statuses``."""
     j = procrastinate_jobs.c
     return select(func.count()).where(j.lock == "kg:alpha", j.status.in_(statuses))
 
@@ -317,8 +286,6 @@ def grant(client, admin: dict, login: str, role: str, max_level: str, project: s
 
 
 def open_hub(db, tmp_path: Path, s3, name: str = "api"):
-    """A started app on ``db`` with project alpha registered, alice (writer, internal), carol (reader, public) and
-    dave (writer, secret); the TestClient context manager and the namespace."""
     app = create_app(make_config(db, tmp_path / name, s3))
     client = TestClient(app)
     client.__enter__()
@@ -387,16 +354,12 @@ def tool_ok(hub, tool: str, arguments: dict | None = None, **options) -> dict:
 
 
 def untimed(result: dict) -> dict:
-    """``result`` without the time each phase of the hub's call took (``call_timing``), which differs per call."""
     (result.get("structuredContent") or {}).pop("timing_ms", None)
     return result
 
 
 def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
-
-
-# Pushing and building
 
 
 def test_a_pushed_run_is_built_by_the_worker_and_answered_by_kg_tools(hub, tmp_path):
@@ -416,7 +379,7 @@ def test_a_pushed_run_is_built_by_the_worker_and_answered_by_kg_tools(hub, tmp_p
     assert build["status"] == "succeeded", build
     assert build["runs"] == 1 and build["nodes"] > 0 and build["edges"] > 0
     assert build["content_hash"].startswith("sha256:") and build["requested_by"] is None
-    assert build["graph_kept"] and build["artifact_sha256"] is None  # its graph is in the tables: no file uploaded
+    assert build["graph_kept"] and build["artifact_sha256"] is None
     blobs = tables.blobs
     assert query(hub.db, select(blobs.c.kind).where(blobs.c.kind == "kg-graph")) == []
 
@@ -426,7 +389,7 @@ def test_a_pushed_run_is_built_by_the_worker_and_answered_by_kg_tools(hub, tmp_p
     status = tool_ok(hub, "kg_status")["structuredContent"]
     assert status["graph"]["nodes"] == build["nodes"] and status["graph"]["edges"] == build["edges"]
     assert status["hub_build"]["build_id"] == build["id"] and status["hub_build"]["latest"]
-    assert not (hub.api_dir / "kg" / "graphs" / PROJECT).exists()  # the tools read the snapshot of the tables
+    assert not (hub.api_dir / "kg" / "graphs" / PROJECT).exists()
 
 
 def test_pushing_the_same_run_twice_ingests_it_once(hub, tmp_path):
@@ -435,15 +398,14 @@ def test_pushing_the_same_run_twice_ingests_it_once(hub, tmp_path):
     first = push(hub, laptop)
     assert first.ok and first.pushed == [run_id]
     corpus = laptop.project().corpus()
-    assert corpus.runs_on_hub() == {run_id}  # the hub holds the run
-    with corpus.transaction():  # the laptop forgets what the hub holds
+    assert corpus.runs_on_hub() == {run_id}
+    with corpus.transaction():
         corpus.state["hub_runs"].clear()
     before = jobs(hub.db)
 
-    again = push(hub, laptop)  # the hub lists the run: nothing is sent
+    again = push(hub, laptop)
     assert again.ok and again.pushed == [] and again.present == 1 and again.blobs == 0
-    assert corpus.runs_on_hub() == {run_id}  # recorded from the hub's list
-    # the steps by hand, as a client that lost the answers would send them again
+    assert corpus.runs_on_hub() == {run_id}
     log = laptop.logs()[0]
     state = hub.as_alice.call("POST", f"/v1/kg/{PROJECT}/runs", {"run_id": run_id, "log_sha256": sha(log.read_bytes())})
     assert state == {
@@ -457,7 +419,7 @@ def test_pushing_the_same_run_twice_ingests_it_once(hub, tmp_path):
     assert committed["created"] is False and committed["queued"] is False and committed["build"] is None
 
     assert query(hub.db, select(cast(tables.kg_ingests.c.run_id, Text))) == [(run_id,)]
-    assert jobs(hub.db) == before  # no second build was queued
+    assert jobs(hub.db) == before
     audit, projects = tables.audit, tables.projects
     filed = (
         select(audit.c.action, audit.c.target, projects.c.name)
@@ -471,31 +433,24 @@ def test_pushing_the_same_run_twice_ingests_it_once(hub, tmp_path):
     ]
 
 
-# Pushing many blobs
-
-R2_SECONDS_PER_UPLOAD = 0.088  # a 0.2.0 hub on R2 per upload of a commit, from its logs of 2026-10-04
+R2_SECONDS_PER_UPLOAD = 0.088
 
 
 class StoreBoundHub(InProcessHub):
-    """``InProcessHub`` whose blob commits take as long as on a hub whose store answers like R2: ``seconds_per_upload``
-    for each upload. A commit that would outlast the timeout of its request is carried out, as the hub goes on with
-    it, but its answer never comes: Unreachable, as the push saw it in production. The answers of the first ``lose``
-    commits are lost whatever they take; ``refuse`` commits (counted from 1) answer 503 and do nothing."""
-
     def __init__(self, client, headers, seconds_per_upload=R2_SECONDS_PER_UPLOAD, lose=0, refuse=()):
         super().__init__(client, headers)
         self.seconds_per_upload = seconds_per_upload
         self.lose = lose
         self.refuse = set(refuse)
-        self.commits = []  # (uploads, the seconds the hub takes, the seconds the client waits)
-        self.asked = []  # the hash of every blob (kind kg-blob) an upload was asked for
+        self.commits = []
+        self.asked = []
 
     def call(self, method, path, body=None, *, timeout=None):
         if path == "/v1/blobs/uploads":
             self.asked += [item["sha256"] for item in body["items"] if item["kind"] == "kg-blob"]
         if path != "/v1/blobs/commit":
             return super().call(method, path, body, timeout=timeout)
-        waited = 30.0 if timeout is None else timeout  # Hub's own timeout
+        waited = 30.0 if timeout is None else timeout
         took = len(body["upload_ids"]) * self.seconds_per_upload
         self.commits.append((len(body["upload_ids"]), took, waited))
         if len(self.commits) in self.refuse:
@@ -507,7 +462,6 @@ class StoreBoundHub(InProcessHub):
 
 
 def corpus_blobs(machine: Machine) -> set[str]:
-    """The hashes of the blobs in the machine's corpus (``blobs/sha256/ab/cdef...``)."""
     root = machine.home / PROJECT / "blobs" / "sha256"
     return {path.parent.name + path.name for path in root.rglob("*") if path.is_file()}
 
@@ -524,8 +478,6 @@ def held_blobs(hub) -> set[str]:
 
 
 def test_a_run_of_hundreds_of_blobs_goes_in_commits_answered_within_their_timeouts(hub, tmp_path):
-    """Production, 2026-10-04: runs of 300 to 459 blobs went in one commit each, the hub took up to 40 s over it
-    while the push waited 30, and the push failed five times before all 60 runs were in."""
     laptop = Machine(tmp_path, "laptop")
     (run_id,) = laptop.sync("docs", *(doc(f"page-{i:03d}", f"Page {i} of the manual.") for i in range(153)))
     blobs = corpus_blobs(laptop)
@@ -538,8 +490,8 @@ def test_a_run_of_hundreds_of_blobs_goes_in_commits_answered_within_their_timeou
     assert held_blobs(hub) == blobs and count(hub.db, tables.kg_ingests) == 1
     assert len(store_bound.commits) > 1 and sum(c[0] for c in store_bound.commits) == len(blobs)
     for uploads, took, waited in store_bound.commits:
-        assert uploads <= kg_push.COMMIT_BATCH and took * 3 < waited  # answered, with room for a slower store
-    assert sorted(store_bound.asked) == sorted(blobs)  # each blob asked for once
+        assert uploads <= kg_push.COMMIT_BATCH and took * 3 < waited
+    assert sorted(store_bound.asked) == sorted(blobs)
     assert hub.s3.keys("uploads/") == []
 
 
@@ -560,14 +512,14 @@ def test_a_run_that_fails_on_the_way_is_pushed_again_sending_only_what_the_hub_l
     (run_id,) = laptop.sync("docs", *(doc(f"page-{i}", f"Page {i}.") for i in range(4)))
     blobs = corpus_blobs(laptop)
     assert len(blobs) == 12
-    store_bound = StoreBoundHub(hub.client, hub.alice, refuse={2})  # the second batch's commit: 503
+    store_bound = StoreBoundHub(hub.client, hub.alice, refuse={2})
     waits, lines = [], []
 
     report = Pusher(store_bound, laptop.project(), progress=lines.append, sleep=waits.append).push()
     assert report.ok, report.errors
     assert report.pushed == [run_id] and report.blobs == 12 and report.present == 0
     assert waits == [kg_push.RETRY_DELAYS[0]] and held_blobs(hub) == blobs
-    assert len(store_bound.asked) == 12 + 4  # the refused batch went again, the committed one did not
+    assert len(store_bound.asked) == 12 + 4
     assert [c[0] for c in store_bound.commits] == [4, 4, 4, 4]
     assert lines[0] == "project alpha: 1 run(s) to push, 0 of 1 on the hub already"
     label = f"[1/1] run {run_id}"
@@ -585,7 +537,7 @@ def test_two_machines_pushing_in_either_order_give_the_same_content_hash(hub, tm
     laptop.sync("docs", doc("guide", "Second edit on the laptop.", rev="2"), doc("setup", "Install it."))
     desktop.sync("docs", doc("guide", "Edited on the desktop.", rev="3"), doc("faq", "Questions."))
 
-    assert push(hub, laptop).ok and push(hub, desktop).ok  # laptop first
+    assert push(hub, laptop).ok and push(hub, desktop).ok
     run_jobs(hub.db, hub.s3, hub.worker_dir)
     forward = latest(hub)
     assert forward["status"] == "succeeded" and forward["runs"] == 3
@@ -598,7 +550,7 @@ def test_two_machines_pushing_in_either_order_give_the_same_content_hash(hub, tm
             run_jobs(other_db, s3, other.worker_dir)
             partial = latest(other)
             assert partial["status"] == "succeeded" and partial["content_hash"] != forward["content_hash"]
-            assert push(other, laptop).ok  # desktop first
+            assert push(other, laptop).ok
             run_jobs(other_db, s3, other.worker_dir)
             backward = latest(other)
         finally:
@@ -609,14 +561,12 @@ def test_two_machines_pushing_in_either_order_give_the_same_content_hash(hub, tm
     assert backward["status"] == "succeeded" and backward["runs"] == 3
     assert backward["content_hash"] == forward["content_hash"]
 
-    # a verifying build of the worker's corpus builds it again and finds the same hash, with an empty memo too
     monkeypatch.setenv("EVO_KG_HOME", str(hub.worker_dir / "kg" / "home"))
     report = memory.build(worker_project(hub.worker_dir, PROJECT), verify=True)
     assert report.ok and report.verify["match"] and report.content_hash == forward["content_hash"]
     cold = memory.build(worker_project(hub.worker_dir, PROJECT), verify=True, cold=True)
     assert cold.ok and cold.verify["match"] and cold.verify["cold"]
 
-    # and a machine holding both corpora builds the same graph locally
     both = Machine(tmp_path, "both")
     corpus = Corpus(PROJECT, both.home)
     for log in laptop.logs() + desktop.logs():
@@ -634,11 +584,10 @@ def test_two_machines_pushing_in_either_order_give_the_same_content_hash(hub, tm
 def test_a_run_with_a_label_above_the_hub_sink_is_refused_and_leaves_nothing_behind(hub, tmp_path):
     laptop = Machine(tmp_path, "laptop")
     (secret_run,) = laptop.sync("vault", doc("combination", SECRET_TEXT))
-    report = push(hub, laptop)  # the client knows the vault is above the hub sink: its run stays here
+    report = push(hub, laptop)
     assert report.ok and report.pushed == [] and report.kept == {"vault": 1}
     assert "1 run(s) of vault stay here" in report.summary_line()
 
-    # sent anyway, the hub refuses it whole and deletes what was staged
     (log,) = laptop.logs()
     data = log.read_bytes()
     item = {"sha256": sha(data), "size": len(data), "kind": "kg-log"}
@@ -652,7 +601,6 @@ def test_a_run_with_a_label_above_the_hub_sink_is_refused_and_leaves_nothing_beh
         "source vault is labelled secret, above what hub sink 'hub' clears: nothing of this run was written"
     )
 
-    # an item raising its own label is refused too, naming the item, never its text
     (raised_run,) = laptop.sync(
         "docs", doc("public-page", "Fine to share."), doc("salaries", SECRET_TEXT, label={"level": "customer"})
     )
@@ -665,7 +613,7 @@ def test_a_run_with_a_label_above_the_hub_sink_is_refused_and_leaves_nothing_beh
     assert jobs(hub.db) == [] and count(hub.db, tables.kg_builds) == 0
     assert count(hub.db, tables.blob_uploads) == 0
     assert query(hub.db, select(func.count()).where(tables.blobs.c.kind == "kg-log")) == [(0,)]
-    assert hub.s3.keys("uploads/") == []  # the staged objects and their sealed copies are gone
+    assert hub.s3.keys("uploads/") == []
     for log in laptop.logs():
         assert hub.s3.get(blob_key(sha(log.read_bytes()))) is None
     assert SECRET_TEXT not in live.table_dump(hub.db)
@@ -699,10 +647,9 @@ def test_committing_a_run_while_blobs_are_missing_is_422(hub, tmp_path):
     assert sorted(d["sha256"] for d in body["detail"]) == state["missing"]
     assert count(hub.db, tables.kg_ingests) == 0 and jobs(hub.db) == []
 
-    # blobs/check agrees, and after the blobs are committed the run commits
     check = hub.as_alice.call("POST", f"/v1/kg/{PROJECT}/blobs/check", {"sha256": state["missing"]})
     assert check == {"missing": state["missing"]}
-    report = push(hub, laptop)  # finishes the run: its log is held, so it is named by hash
+    report = push(hub, laptop)
     assert report.ok and report.pushed == [run_id] and report.blobs == len(state["missing"])
     assert hub.as_alice.call("POST", f"/v1/kg/{PROJECT}/blobs/check", {"sha256": state["missing"]}) == {"missing": []}
     assert count(hub.db, tables.kg_ingests) == 1 and count(hub.db, tables.kg_pending_runs) == 0
@@ -742,7 +689,7 @@ def test_three_builds_queued_in_a_row_never_run_two_at_once_and_queue_at_most_on
             assert time.monotonic() < deadline, "the build of the pushed run did not start"
             time.sleep(0.05)
         answers = []
-        for _ in range(3):  # three in a row while the first build runs
+        for _ in range(3):
             response = hub.client.post(f"/v1/kg/{PROJECT}/builds", headers=hub.alice)
             assert response.status_code == 202, response.text
             answers.append(response.json())
@@ -755,12 +702,12 @@ def test_three_builds_queued_in_a_row_never_run_two_at_once_and_queue_at_most_on
 
     assert seen and max(doing for doing, _ in seen) == 1 and max(todo for _, todo in seen) == 1
     assert [a["queued"] for a in answers] == [True, False, False]
-    assert len({a["build"]["id"] for a in answers}) == 1  # the two refused ones name the waiting build
+    assert len({a["build"]["id"] for a in answers}) == 1
     builds = tables.kg_builds
     finished = query(hub.db, select(builds.c.status, builds.c.started_at, builds.c.finished_at).order_by(builds.c.id))
     assert [row[0] for row in finished] == ["succeeded", "succeeded"]
     (_, _, first_done), (_, second_started, _) = finished
-    assert second_started >= first_done  # one after the other
+    assert second_started >= first_done
     assert [row[1] for row in jobs(hub.db)] == ["succeeded", "succeeded"]
     e, j = procrastinate_events, procrastinate_jobs
     events = query(
@@ -796,7 +743,7 @@ def test_deleting_the_worker_cache_and_building_again_gives_the_same_content_has
     assert (second["nodes"], second["edges"]) == (first["nodes"], first["edges"])
     assert second["requested_by"] == "alice"
     (done,) = [r for r in caplog.records if r.getMessage() == "kg build succeeded"]
-    assert done.merged == 2  # every log came back from the blob store
+    assert done.merged == 2
     assert len(list((hub.worker_dir / "kg" / "home" / PROJECT / "log").iterdir())) == 2
 
 
@@ -843,7 +790,6 @@ def test_kg_tools_answer_from_the_loaded_snapshot_when_the_blob_store_is_down(hu
 
     hub.s3.stop()
     assert untimed(tool_ok(hub, "kg_search", {"query": "guide"})) == untimed(before)
-    # a newer succeeded build whose graph the tables do not hold: not the graph in use, the held one answers
     projects = tables.projects
     ((newer,),) = query(
         hub.db,
@@ -874,7 +820,6 @@ def test_kg_tools_answer_from_the_loaded_snapshot_when_the_blob_store_is_down(hu
     }
 
     assert not (hub.api_dir / "kg" / "graphs").exists()
-    # read from the file: none cached and the store down, 503, not a guess
     hub.client.app.state.kg_snapshots, snapshots = None, hub.client.app.state.kg_snapshots
     try:
         unavailable = call_tool(hub, "kg_search", {"query": "guide"})
@@ -886,14 +831,11 @@ def test_kg_tools_answer_from_the_loaded_snapshot_when_the_blob_store_is_down(hu
     )
 
 
-# Failures and refusals
-
-
 def test_a_failed_build_is_recorded_and_the_worker_goes_on_with_the_next_job(hub, tmp_path, caplog):
     beta = dict(REGISTRATION, harness={"name": "beta", "workspace": "~/ws", "path": "beta-harness"})
     assert hub.client.put("/v1/projects/beta", json=beta, headers=hub.admin).status_code == 200
     grant(hub.client, hub.admin, "alice", "writer", "internal", project="beta")
-    queued = hub.client.post("/v1/kg/beta/builds", headers=hub.alice)  # beta has no config: its build must fail
+    queued = hub.client.post("/v1/kg/beta/builds", headers=hub.alice)
     assert queued.status_code == 202, queued.text
     laptop = Machine(tmp_path, "laptop")
     laptop.sync("docs", doc("guide", "How the app works."))
@@ -902,7 +844,7 @@ def test_a_failed_build_is_recorded_and_the_worker_goes_on_with_the_next_job(hub
     hub.s3.client().delete_object(Bucket=hub.s3.bucket, Key=blob_key(sha(log.read_bytes())))
 
     with caplog.at_level("INFO", logger="evo_agents.hub.kg.build.build"):
-        run_jobs(hub.db, hub.s3, hub.worker_dir)  # returns: the worker survived both failures
+        run_jobs(hub.db, hub.s3, hub.worker_dir)
     (beta_build,) = hub.as_alice.call("GET", "/v1/kg/beta/builds")["builds"]
     assert beta_build["status"] == "failed" and beta_build["finished_at"]
     assert beta_build["error"] == "project beta has no knowledge config on the hub yet: run `evo-agents hub kg push`"
@@ -927,7 +869,7 @@ def test_the_knowledge_config_must_fit_the_registered_project(hub, tmp_path):
         "id": "docs",
         "connector": "python:tests.kg.fakes:run",
         "label": {"level": "internal", "integrity": "U"},
-    }  # config and deletion stay on the machine
+    }
     saved = hub.client.put(path, json=config, headers=hub.alice)
     assert saved.status_code == 200 and saved.json()["changed"] is True
     again = hub.client.put(path, json=config, headers=hub.alice)
@@ -950,7 +892,6 @@ def test_the_knowledge_config_must_fit_the_registered_project(hub, tmp_path):
     bad["knowledge"]["identifiers"] = [{"kind": "Requirement", "pattern": "KB-("}]
     assert "pattern does not compile" in refused(bad)
 
-    # a source the hub holds runs of may not be raised above the hub sink afterwards
     laptop = Machine(tmp_path, "desk")
     laptop.sync("docs", doc("guide", "How the app works."))
     assert push(hub, laptop).ok
@@ -960,7 +901,6 @@ def test_the_knowledge_config_must_fit_the_registered_project(hub, tmp_path):
     assert "sources docs would be labelled above" in message
     assert f"`evo-agents hub kg forget-source --project {PROJECT} --source docs`" in message
 
-    # a project without a hub sink takes no push at all
     gamma = dict(REGISTRATION, sinks=REGISTRATION["sinks"][:1], harness={"name": "g", "workspace": "~/ws", "path": "g"})
     assert hub.client.put("/v1/projects/gamma", json=gamma, headers=hub.admin).status_code == 200
     grant(hub.client, hub.admin, "alice", "writer", "internal", project="gamma")
@@ -972,12 +912,7 @@ def test_the_knowledge_config_must_fit_the_registered_project(hub, tmp_path):
     assert response.status_code == 422 and "declares no sink of kind hub" in response.json()["message"]
 
 
-# Forgetting a source
-
-
 class NoRunCommit(InProcessHub):
-    """Sends a run's log and blobs and fails its commit, so the run waits on the hub."""
-
     def call(self, method, path, body=None, *, timeout=None):
         if path.startswith(f"/v1/kg/{PROJECT}/runs/") and path.endswith("/commit"):
             raise HubError("the commit was refused", 400)
@@ -985,7 +920,6 @@ class NoRunCommit(InProcessHub):
 
 
 def drop_docs(machine: Machine) -> None:
-    """Take source docs out of the machine's knowledge.yaml."""
     path = machine.harness / "knowledge.yaml"
     text = path.read_text(encoding="utf-8")
     path.write_text(text[: text.index("  - id: docs")] + text[text.index("  - id: vault") :], encoding="utf-8")
@@ -1013,7 +947,6 @@ def test_a_source_the_config_drops_is_forgotten_and_then_the_config_goes_through
     logs = project_logs(hub)
     assert len(logs) == 2
 
-    # without docs, its runs on the hub would be labelled above the hub sink: the push names the way out
     drop_docs(laptop)
     refused = push(hub, laptop)
     command = f"`evo-agents hub kg forget-source --project {PROJECT} --source docs`"
@@ -1034,7 +967,6 @@ def test_a_source_the_config_drops_is_forgotten_and_then_the_config_goes_through
     a = tables.audit.c
     assert query(hub.db, select(a.target).where(a.action == "kg.forget")) == [(f"{PROJECT} source=docs runs=2",)]
 
-    # the config without docs goes through now; docs stays on the machine, and the graph holds none of it
     pushed = push(hub, laptop)
     assert pushed.ok and pushed.kept == {"docs": 2}
     run_jobs(hub.db, hub.s3, hub.worker_dir)
@@ -1052,7 +984,7 @@ def test_a_source_the_config_drops_is_forgotten_and_then_the_config_goes_through
         "queued": False,
         "build": None,
     }
-    assert len(query(hub.db, select(a.target).where(a.action == "kg.forget"))) == 1  # nothing was taken off
+    assert len(query(hub.db, select(a.target).where(a.action == "kg.forget"))) == 1
 
 
 def test_a_forgotten_source_leaves_the_worker_cache_even_while_the_config_declares_it(hub, tmp_path, caplog):
@@ -1076,7 +1008,7 @@ def test_a_forgotten_source_leaves_the_worker_cache_even_while_the_config_declar
     assert started.runs == 1
     assert not tool_ok(hub, "kg_search", {"query": "guide"})["structuredContent"]["results"]
 
-    shutil.rmtree(hub.worker_dir)  # a cache built from nothing gives the same graph
+    shutil.rmtree(hub.worker_dir)
     assert hub.client.post(f"/v1/kg/{PROJECT}/builds", headers=hub.alice).status_code == 202
     run_jobs(hub.db, hub.s3, hub.worker_dir)
     served(hub)
@@ -1128,11 +1060,10 @@ def test_logs_that_are_not_a_run_of_the_project_are_refused_and_discarded(hub, t
     assert unheld.status_code == 422 and "holds no blob" in unheld.json()["message"]
 
     assert count(hub.db, tables.kg_pending_runs) == 0 and count(hub.db, tables.kg_ingests) == 0 and jobs(hub.db) == []
-    # every refused log upload was deleted; the kg-blob one and the last kg-log one were never committed
     uploads = tables.blob_uploads
     assert query(hub.db, select(uploads.c.kind).order_by(uploads.c.kind)) == [("kg-blob",), ("kg-log",)]
     assert len(hub.s3.keys("uploads/")) == 2
-    assert push(hub, laptop).ok  # the real log still goes through
+    assert push(hub, laptop).ok
 
 
 def test_reading_follows_the_grant_and_the_sink(hub, tmp_path, monkeypatch):
@@ -1142,11 +1073,10 @@ def test_reading_follows_the_grant_and_the_sink(hub, tmp_path, monkeypatch):
     run_jobs(hub.db, hub.s3, hub.worker_dir)
 
     assert tool_ok(hub, "kg_search", {"query": "guide"})["structuredContent"]["results"]
-    # carol's grant stops at public, the docs are internal: she sees nothing, exactly as if there were nothing
     assert tool_ok(hub, "kg_search", {"query": "guide"}, member="carol")["structuredContent"]["results"] == []
     undeclared = call_tool(hub, "kg_search", {"query": "guide"}, sink="codex@openai").json()
     assert undeclared["isError"] and "not declared" in undeclared["content"][0]["text"]
-    cli = tool_ok(hub, "kg_status", sink="cli")  # no cli sink declared: read through the hub sink
+    cli = tool_ok(hub, "kg_status", sink="cli")
     assert cli["structuredContent"]["sink"]["clearance"]["level"] == "internal"
     stranger = hub.client.post(
         f"/v1/kg/{PROJECT}/tools/kg_search",
@@ -1157,7 +1087,6 @@ def test_reading_follows_the_grant_and_the_sink(hub, tmp_path, monkeypatch):
     unknown = hub.client.post(f"/v1/kg/{PROJECT}/tools/kg_reveal", json={}, headers=hub.alice)
     assert unknown.status_code == 422
 
-    # kg_more continues a cut result across requests, for its owner only
     monkeypatch.setattr(serve, "CAP_CHARS", 300)
     cut = tool_ok(hub, "kg_context", {"query": "guide", "budget_tokens": 4000})
     handle = cut["structuredContent"]["handle"]
@@ -1169,7 +1098,7 @@ def test_reading_follows_the_grant_and_the_sink(hub, tmp_path, monkeypatch):
         parts.append(more["content"][0]["text"])
         if not more["structuredContent"]["remaining"]:
             break
-    assert call_tool(hub, "kg_more", {"handle": handle}).json()["isError"]  # read to the end, then gone
+    assert call_tool(hub, "kg_more", {"handle": handle}).json()["isError"]
 
 
 def test_hub_tools_give_the_local_server_s_answers(hub, tmp_path):
@@ -1224,7 +1153,7 @@ def test_kg_status_reports_the_vectors_the_hub_recorded_of_a_build_that_embedded
     recorded = query(
         hub.db, select(tables.kg_builds.c.coverage["vectors"]).where(tables.kg_builds.c.status == "succeeded")
     )
-    assert recorded and recorded[-1][0]["vectors"] > 0  # the build embedded, and only kg_builds says so
+    assert recorded and recorded[-1][0]["vectors"] > 0
     vectors = tool_ok(hub, "kg_status")["structuredContent"]["graph"]["coverage"]["vectors"]
     assert vectors == recorded[-1][0] and vectors["model"] == FAKE and not vectors.get("error")
     found = kg_semantic_cli.semantic_json(PROJECT, 1, vectors)
@@ -1235,7 +1164,7 @@ def test_kg_status_reports_the_vectors_the_hub_recorded_of_a_build_that_embedded
 def test_tools_of_a_project_without_a_build_say_how_to_get_one(hub):
     result = call_tool(hub, "kg_search", {"query": "x"}).json()
     assert result["isError"] and "has no graph on the hub yet" in result["content"][0]["text"]
-    assert "evo-agents hub kg push" in result["content"][0]["text"]  # never built: the push is the way
+    assert "evo-agents hub kg push" in result["content"][0]["text"]
 
 
 def test_runs_pushed_while_a_build_waits_join_that_build_and_carry_no_content(hub, tmp_path, caplog):
@@ -1246,23 +1175,19 @@ def test_runs_pushed_while_a_build_waits_join_that_build_and_carry_no_content(hu
         report = push(hub, laptop)
     assert report.ok and len(report.pushed) == 2
     assert count(hub.db, tables.kg_ingests) == 2
-    (job,) = jobs(hub.db)  # the second commit found the first build waiting: refused defer, transaction intact
+    (job,) = jobs(hub.db)
     builds = tables.kg_builds
     (build,) = query(hub.db, select(builds.c.id, builds.c.job_id, builds.c.status))
     assert build[1] == job[0] and report.build["id"] == build[0] and report.build["status"] == "queued"
     with caplog.at_level("INFO"):
         run_jobs(hub.db, hub.s3, hub.worker_dir)
     assert latest(hub)["runs"] == 2
-    # The graph a build keeps (0248, plan kg-centralized-on-hub) holds the content by design; nothing else does.
     dump = live.table_dump(hub.db, frozenset({"kg_corpus_items", "kg_nodes", "kg_edges", "kg_text_rows"}))
     logged = "\n".join(r.getMessage() + json.dumps(r.__dict__, default=str) for r in caplog.records)
     for text in ("Body text that stays", "Second body text"):
         assert text not in dump and text not in logged
     audit = tables.audit
     assert query(hub.db, select(audit.c.target).distinct().where(audit.c.action.like("kg.%"))) == [(PROJECT,)]
-
-
-# The CLI against `hub serve`
 
 
 def sign_in(home: Path, url: str, login: str, token: str) -> Path:
@@ -1274,7 +1199,6 @@ def sign_in(home: Path, url: str, login: str, token: str) -> Path:
 
 
 def mcp(args: list[str], env: dict, *messages: dict) -> list[dict]:
-    """``evo-agents ARGS`` fed ``messages`` as MCP over stdin; the answers."""
     stdin = "".join(json.dumps(m) + "\n" for m in messages)
     result = subprocess.run(
         [sys.executable, "-m", "evo_agents", *args], env=env, input=stdin, capture_output=True, text=True, timeout=120
@@ -1300,7 +1224,7 @@ def test_the_cli_pushes_builds_and_reads_through_hub_serve(hub_db, tmp_path, s3)
         env = pg.clean_env(HOME=str(home), EVO_KG_HOME=str(laptop.home))
         harness = str(laptop.harness)
 
-        built_here = memory.build(load_project_at(laptop.harness, laptop.home))  # to compare with the hub's below
+        built_here = memory.build(load_project_at(laptop.harness, laptop.home))
         assert built_here.ok
         pushed = ok(pg.cli(["hub", "kg", "push", "--project", harness], env=env))
         assert pushed.stdout.startswith("project alpha: pushed 1 run(s)")
@@ -1309,7 +1233,7 @@ def test_the_cli_pushes_builds_and_reads_through_hub_serve(hub_db, tmp_path, s3)
             "project alpha: pushed 0 run(s) and 0 blob(s); 1 of 2 run(s) were on the hub already; 1 run(s) of vault "
             "stay here, above what the hub sink clears\n"
         )
-        assert again.stderr == "project alpha: 0 run(s) to push, 1 of 2 on the hub already\n"  # progress
+        assert again.stderr == "project alpha: 0 run(s) to push, 1 of 2 on the hub already\n"
         listed = json.loads(ok(pg.cli(["hub", "kg", "builds", "--project", PROJECT, "--json"], env=env)).stdout)
         assert_json_keys("hub kg builds", listed)
         assert [b["status"] for b in listed["builds"]] == ["queued"] and listed["jobs"][0]["status"] == "todo"
@@ -1322,7 +1246,6 @@ def test_the_cli_pushes_builds_and_reads_through_hub_serve(hub_db, tmp_path, s3)
         table = ok(pg.cli(["hub", "kg", "builds", "--project", PROJECT], env=env)).stdout
         assert "succeeded" in table and answer["build"]["content_hash"][:19] in table
 
-        # the hub answers kg_status with the counts of the graph this machine built from the same corpus
         local = json.loads(pg.cli(["kg", "status", "--project", harness, "--json"], env=env).stdout)["graph"]
         remote = ok(pg.cli(["kg", "query", "kg_status", "--backend", "hub", "--project", PROJECT, "--json"], env=env))
         remote = json.loads(remote.stdout)
@@ -1334,7 +1257,6 @@ def test_the_cli_pushes_builds_and_reads_through_hub_serve(hub_db, tmp_path, s3)
         assert remote["graph"]["content_hash"] == local["content_hash"] == answer["build"]["content_hash"]
         assert answer["build"]["content_hash"] == built_here.content_hash, "the hub builds what this machine builds"
 
-        # kg serve reads the hub, whatever the backend, and answers as a session over the graph built here
         hello = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}}
         tools = {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}
         status = {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "kg_status", "arguments": {}}}
@@ -1348,7 +1270,6 @@ def test_the_cli_pushes_builds_and_reads_through_hub_serve(hub_db, tmp_path, s3)
         assert [t["name"] for t in served_hub[1]["result"]["tools"]] == [t["name"] for t in serve.TOOLS]
 
         def shown(reply: dict) -> dict:
-            """The text block an agent's client gets: never a structuredContent, which Claude Code would show."""
             assert "structuredContent" not in reply["result"], reply
             (block,) = reply["result"]["content"]
             return block
@@ -1357,21 +1278,20 @@ def test_the_cli_pushes_builds_and_reads_through_hub_serve(hub_db, tmp_path, s3)
         assert on_the_hub in shown(served_hub[2])["text"]
         local = hub_session(load_project_at(laptop.harness, laptop.home), AGENT).call("kg_search", {"query": "guide"})
         hub_found, (local_found,) = shown(served_hub[3]), local["content"]
-        assert hub_found["text"].splitlines()[1:] == local_found["text"].splitlines()[1:]  # the first names the build
+        assert hub_found["text"].splitlines()[1:] == local_found["text"].splitlines()[1:]
         assert hub_found["_meta"][READ_META]["results_read"]
         signed_out = pg.clean_env(HOME=str(tmp_path / "nobody"), EVO_KG_HOME=str(laptop.home))
         served_local = mcp(["kg", "serve", "--project", harness], signed_out, hello, tools, status, search)
         assert [t["name"] for t in served_local[1]["result"]["tools"]] == [t["name"] for t in serve.TOOLS]
-        for reply in served_local[2:]:  # the graph this machine built answers nothing: graphs are read on the hub
+        for reply in served_local[2:]:
             assert reply["result"]["isError"] and "not signed in to a hub" in shown(reply)["text"]
         (refused,) = mcp(["kg", "serve", "--backend", "hub", "--project", PROJECT], signed_out, status)
         assert refused["result"]["isError"] and "not signed in to a hub" in shown(refused)["text"], refused
-        auto = mcp(["kg", "serve", "--project", harness], env, status)  # signed in, and the hub has a graph
+        auto = mcp(["kg", "serve", "--project", harness], env, status)
         assert on_the_hub in shown(auto[0])["text"]
 
-        # --all pushes what the hub takes and says why it skipped the rest
         zeta = Machine(tmp_path, "zeta", project="zeta")
-        sync_project(load_project_at(zeta.harness, laptop.home), ["docs"])  # a corpus in the same kg home
+        sync_project(load_project_at(zeta.harness, laptop.home), ["docs"])
         everything = ok(pg.cli(["hub", "kg", "push", "--all"], env=env))
         assert "project alpha: pushed 0 run(s)" in everything.stdout
         assert "project zeta: skipped, not on the hub, or not visible to you" in everything.stdout
@@ -1379,7 +1299,6 @@ def test_the_cli_pushes_builds_and_reads_through_hub_serve(hub_db, tmp_path, s3)
         assert "project alpha: nothing due" in due.stdout
         assert "project zeta: skipped, not on the hub, or not visible to you" in due.stdout
 
-        # kg sync reads from what the hub holds and pushes there, with this machine's corpus left as it is
         logs = laptop.logs()
         synced = json.loads(ok(pg.cli(["kg", "sync", "--project", harness, "--json"], env=env)).stdout)
         (run,) = synced["runs"]
@@ -1390,14 +1309,13 @@ def test_the_cli_pushes_builds_and_reads_through_hub_serve(hub_db, tmp_path, s3)
         served.proc.wait(timeout=30)
         down = mcp(["kg", "serve", "--backend", "hub", "--project", PROJECT], env, search)
         assert down[0]["result"]["isError"] and served.url in down[0]["result"]["content"][0]["text"]
-        auto = mcp(["kg", "serve", "--project", harness], env, status)  # the hub does not answer, and nothing else does
+        auto = mcp(["kg", "serve", "--project", harness], env, status)
         assert auto[0]["result"]["isError"] and served.url in shown(auto[0])["text"]
     for secret in (s3.secret_access_key, s3.access_key_id):
         assert secret not in served.log()
 
 
 def recover(hub, data_dir: Path) -> dict:
-    """One pass of ``hub.recover_kg_builds``."""
     from evo_agents.hub.db import make_engine, open_pool
     from evo_agents.hub.jobs import JobQueue
     from evo_agents.hub.kg.build.queue import recover_stalled
@@ -1425,7 +1343,6 @@ def test_a_build_whose_worker_died_is_failed_and_queued_again(hub, tmp_path):
     laptop.sync("docs", doc("guide", "How the app works."))
     assert push(hub, laptop).ok
     ((job_id, *_),) = jobs(hub.db)
-    # a worker took the build and was killed: the job stays doing, held by no live worker, with the project's lock
     builds = tables.kg_builds
     set_job_status(hub.db, job_id, "doing")
     query(hub.db, update(builds).values(status="running", started_at=func.now()).where(builds.c.job_id == job_id))
@@ -1442,8 +1359,6 @@ def test_a_build_whose_worker_died_is_failed_and_queued_again(hub, tmp_path):
 
 
 def kill_the_waiting_build(hub, ended: str = "doing") -> int:
-    """The project's waiting build is taken by a worker that is then killed (``doing``: its job stays held, the
-    stalled pass finds it), or whose job ends unrecorded (``failed``: the orphaned pass finds it); its build id."""
     builds = tables.kg_builds
     ((build_id, job_id),) = query(hub.db, select(builds.c.id, builds.c.job_id).where(builds.c.status == "queued"))
     set_job_status(hub.db, job_id, ended)
@@ -1460,10 +1375,6 @@ def halted_notices(hub) -> list[tuple]:
 
 
 def test_a_project_whose_builds_keep_killing_their_worker_is_not_queued_again_and_its_admins_are_told(hub, tmp_path):
-    """A large project's build ran over worker-kg's memory limit: the kernel killed it, the pass queued another, which
-    died the same way, a hundred times in a row. After DIED_IN_A_ROW builds in a row ended so the pass queues none, says
-    why on the build and tells the project's admins once; a build queued by hand, or one that succeeds, starts a new
-    row."""
     from evo_agents.hub.kg.build.queue import DIED_IN_A_ROW, HALTED, ORPHANED, STALLED
 
     assert DIED_IN_A_ROW == 3
@@ -1482,23 +1393,21 @@ def test_a_project_whose_builds_keep_killing_their_worker_is_not_queued_again_an
     assert errors == [STALLED] * (DIED_IN_A_ROW - 1) + [HALTED]
     assert query(hub.db, select(builds.c.id).where(builds.c.status.in_(("queued", "running")))) == []
     ((user_id, title, details, link),) = halted_notices(hub)
-    assert query(hub.db, select(users.c.login).where(users.c.id == user_id)) == [(live.ADMIN,)]  # it made alpha
+    assert query(hub.db, select(users.c.login).where(users.c.id == user_id)) == [(live.ADMIN,)]
     assert PROJECT in title and details == {"project": PROJECT, "builds_in_a_row": DIED_IN_A_ROW}
     assert link == f"/p/{PROJECT}/kg"
     again = recover(hub, tmp_path / "recover")
     assert (again["queued"], again["halted"], again["filled"]) == ([], [], [])
 
-    # A push's build that dies too stays in the row: nothing queued, nobody told twice.
     laptop.sync("docs", doc("guide", "How the app works."), doc("setup", "How to set it up."))
     assert push(hub, laptop).ok
     kill_the_waiting_build(hub)
     assert recover(hub, tmp_path / "recover")["halted"] == [PROJECT] and len(halted_notices(hub)) == 1
 
-    # A build a member queues by hand starts a new row: once it dies the pass queues the next again.
     assert hub.client.post(f"/v1/kg/{PROJECT}/builds", headers=hub.alice).status_code == 202
     kill_the_waiting_build(hub)
     assert recover(hub, tmp_path / "recover")["queued"] == [PROJECT]
-    kill_the_waiting_build(hub, ended="failed")  # its job ended unrecorded: the orphaned pass counts it in the row
+    kill_the_waiting_build(hub, ended="failed")
     assert recover(hub, tmp_path / "recover")["queued"] == [PROJECT]
     kill_the_waiting_build(hub)
     recovered = recover(hub, tmp_path / "recover")
@@ -1509,7 +1418,6 @@ def test_a_project_whose_builds_keep_killing_their_worker_is_not_queued_again_an
         (HALTED,),
     ]
 
-    # A build that succeeds starts a new row as well.
     assert hub.client.post(f"/v1/kg/{PROJECT}/builds", headers=hub.alice).status_code == 202
     run_jobs(hub.db, hub.s3, hub.worker_dir)
     assert latest(hub)["status"] == "succeeded"
@@ -1520,8 +1428,6 @@ def test_a_project_whose_builds_keep_killing_their_worker_is_not_queued_again_an
 
 
 def test_builds_their_worker_stopped_cleanly_do_not_count_in_the_row(hub, tmp_path):
-    """A deploy stops worker-kg during a long build: ``_stopped`` records STOPPED and queues the next build. Two such
-    stops, then one lost machine, are not three builds that killed their worker: the pass queues the next build."""
     from evo_agents.hub.kg.build.queue import STOPPED
 
     builds, projects = tables.kg_builds, tables.projects
@@ -1544,7 +1450,6 @@ NUL_ERROR = (
 
 
 def fail_the_waiting_build(hub, error: str = NUL_ERROR, digest: str = "sha256:" + "a" * 64, runs: int = 1) -> int:
-    """The project's waiting build runs and fails with ``error``, as a build fails on its input; its build id."""
     builds = tables.kg_builds
     ((build_id, job_id),) = query(hub.db, select(builds.c.id, builds.c.job_id).where(builds.c.status == "queued"))
     set_job_status(hub.db, job_id, "succeeded")
@@ -1554,7 +1459,6 @@ def fail_the_waiting_build(hub, error: str = NUL_ERROR, digest: str = "sha256:" 
 
 
 def plugin_change(hub, data_dir: Path) -> None:
-    """What a core plugin does once the data its kg source gives changed (a chat message, a task): queue a build."""
     from evo_agents.hub.db import make_engine, open_pool
     from evo_agents.hub.jobs import JobQueue
 
@@ -1577,9 +1481,6 @@ def waiting_builds(hub) -> list[int]:
 
 
 def test_builds_that_fail_alike_are_not_queued_again_on_a_plugin_change_and_the_admins_are_told(hub, tmp_path):
-    """A source file holding a NUL failed every build of its project the same way, and each change of a chat or a task
-    queued another: a hundred in half a day. After FAILED_IN_A_ROW builds failed alike a plugin's change queues none and
-    the admins are told once; a build that fails otherwise, or one a member queues by hand, starts a new row."""
     from evo_agents.hub.kg.build.queue import FAILED_IN_A_ROW
 
     assert FAILED_IN_A_ROW == 3
@@ -1589,7 +1490,7 @@ def test_builds_that_fail_alike_are_not_queued_again_on_a_plugin_change_and_the_
     fail_the_waiting_build(hub)
     for _ in range(FAILED_IN_A_ROW - 1):
         plugin_change(hub, tmp_path / "queue")
-        assert len(waiting_builds(hub)) == 1  # fewer than FAILED_IN_A_ROW alike: queued as before
+        assert len(waiting_builds(hub)) == 1
         fail_the_waiting_build(hub)
     assert halted_notices(hub) == []
 
@@ -1600,16 +1501,14 @@ def test_builds_that_fail_alike_are_not_queued_again_on_a_plugin_change_and_the_
     head = NUL_ERROR.split("\n", 1)[0]
     assert details == {"project": PROJECT, "builds_in_a_row": FAILED_IN_A_ROW, "error": head}
     assert PROJECT in title and link == f"/p/{PROJECT}/kg" and "kg_text_rows" not in str(details)
-    plugin_change(hub, tmp_path / "queue")  # still halted: nothing queued, nobody told twice
+    plugin_change(hub, tmp_path / "queue")
     assert waiting_builds(hub) == [] and len(halted_notices(hub)) == 1
 
-    # A build a member queues by hand goes on, and starts a new row when it fails alike too.
     assert hub.client.post(f"/v1/kg/{PROJECT}/builds", headers=hub.alice).status_code == 202
     fail_the_waiting_build(hub)
     plugin_change(hub, tmp_path / "queue")
     assert len(waiting_builds(hub)) == 1
 
-    # A build that fails otherwise breaks the row: the next change queues again.
     fail_the_waiting_build(hub, error="RuntimeError: the blob store did not answer")
     plugin_change(hub, tmp_path / "queue")
     assert len(waiting_builds(hub)) == 1
@@ -1619,7 +1518,6 @@ def test_builds_that_fail_alike_are_not_queued_again_on_a_plugin_change_and_the_
 
 
 def test_builds_that_fail_on_other_runs_or_another_config_are_not_alike(hub, tmp_path):
-    """Builds read different runs or another knowledge config: the input changed, so another try is fair."""
     laptop = Machine(tmp_path, "laptop")
     laptop.sync("docs", doc("guide", "How the app works."))
     assert push(hub, laptop).ok
@@ -1633,8 +1531,6 @@ def test_builds_that_fail_on_other_runs_or_another_config_are_not_alike(hub, tmp
 
 
 def test_tools_of_a_project_whose_builds_fail_name_the_failed_build_not_a_push(hub, tmp_path):
-    """Agents told to push runs while every build failed on a NUL went on without the graph, and a night's review took
-    the push for the cause. With builds and no graph, a kg tool names the newest build and its error's first line."""
     laptop = Machine(tmp_path, "laptop")
     laptop.sync("docs", doc("guide", "How the app works."))
     assert push(hub, laptop).ok
@@ -1667,9 +1563,6 @@ def test_three_builds_whose_jobs_ended_unrecorded_stop_the_orphaned_pass_too(hub
 
 
 def test_a_build_whose_job_ended_without_recording_it_is_failed(hub, tmp_path):
-    """A build left running after its job ended failed (or was cancelled, aborted, or pruned) holds no lock, so the
-    stalled-job pass never sees it and it said running for days. The pass fails it, and queues a build only when no
-    later build of the project took its place."""
     from evo_agents.hub.kg.build.queue import ORPHANED
 
     builds = tables.kg_builds
@@ -1678,7 +1571,7 @@ def test_a_build_whose_job_ended_without_recording_it_is_failed(hub, tmp_path):
     assert push(hub, laptop).ok
     ((job_id, *_),) = jobs(hub.db)
     query(hub.db, update(builds).values(status="running", started_at=func.now()).where(builds.c.job_id == job_id))
-    set_job_status(hub.db, job_id, "failed")  # the job ended; the build row was never written
+    set_job_status(hub.db, job_id, "failed")
 
     recovered = recover(hub, tmp_path / "recover")
     assert (recovered["failed"], recovered["orphaned"], recovered["queued"]) == (0, 1, [PROJECT])
@@ -1690,8 +1583,6 @@ def test_a_build_whose_job_ended_without_recording_it_is_failed(hub, tmp_path):
     again = recover(hub, tmp_path / "recover")
     assert (again["orphaned"], again["queued"]) == (0, [])
 
-    # The replacement's job is pruned before it ran, and a later push queued another build: that build takes its
-    # place, so the pass fails it and queues nothing.
     ((replacement_id, replacement_job),) = query(
         hub.db, select(builds.c.id, builds.c.job_id).where(builds.c.status == "queued")
     )
@@ -1708,23 +1599,20 @@ def test_a_build_whose_job_ended_without_recording_it_is_failed(hub, tmp_path):
 
 
 def test_a_project_built_before_the_graph_tables_gets_a_build_that_fills_them(hub, tmp_path):
-    """After the upgrade to 0248 the tables hold no graph and a build from before them only uploaded a graph file, so
-    the project served no graph until its next push. The recovery pass queues that build, once."""
     builds, heads = tables.kg_builds, tables.kg_graph_heads
     laptop = Machine(tmp_path, "laptop")
     laptop.sync("docs", doc("guide", "How the app works."))
     assert push(hub, laptop).ok
     run_jobs(hub.db, hub.s3, hub.worker_dir)
     assert latest(hub)["status"] == "succeeded"
-    assert recover(hub, tmp_path / "recover")["filled"] == []  # a build after 0248 holds its graph already
+    assert recover(hub, tmp_path / "recover")["filled"] == []
 
-    # the database as 0248 leaves it: a succeeded build that uploaded a graph file, and no head
     query(hub.db, delete(heads))
     query(hub.db, update(builds).values(artifact_sha256="ab" * 32, artifact_size=1))
     recovered = recover(hub, tmp_path / "recover")
     assert recovered["filled"] == [PROJECT] and recovered["queued"] == []
     assert [row[0] for row in query(hub.db, select(builds.c.status).order_by(builds.c.id))] == ["succeeded", "queued"]
-    assert recover(hub, tmp_path / "recover")["filled"] == []  # the queued build is the newest: nothing more
+    assert recover(hub, tmp_path / "recover")["filled"] == []
     run_jobs(hub.db, hub.s3, hub.worker_dir)
     assert latest(hub)["status"] == "succeeded" and latest(hub)["graph_kept"]
     assert query(hub.db, select(heads.c.build_id)) == [(latest(hub)["id"],)]
@@ -1732,8 +1620,6 @@ def test_a_project_built_before_the_graph_tables_gets_a_build_that_fills_them(hu
 
 
 def test_a_graph_row_holding_a_nul_is_stored_with_u_fffd_and_reads_back_equal():
-    """jsonb holds no NUL character: a row holding one is written with U+FFFD, and the row read back compares equal to
-    the build's, so the next build rewrites nothing."""
     from evo_agents.hub.kg.store import rows as kg_graph_rows
 
     row = ["c", "repo:src/cost.ts", {"code": "const key = `${tenant}\x00${account}`", "\x00key": 1}]
@@ -1745,8 +1631,6 @@ def test_a_graph_row_holding_a_nul_is_stored_with_u_fffd_and_reads_back_equal():
 
 
 def test_a_source_holding_a_nul_character_builds_its_graph(hub, tmp_path):
-    """A source file holding a NUL byte failed every build of its project once the graph moved into the hub's tables
-    (Postgres refused the jsonb row). The build succeeds, its rows hold U+FFFD, and the graph serves the text."""
     laptop = Machine(tmp_path, "laptop")
     laptop.sync("docs", doc("costs", "The allocation key joins tenant\x00account for each rule."))
     assert push(hub, laptop).ok
@@ -1771,7 +1655,7 @@ def test_a_build_the_worker_stops_is_recorded_and_queued_again(hub, tmp_path, mo
     ((job_id, *_),) = jobs(hub.db)
     builds = tables.kg_builds
     ((build_id,),) = query(hub.db, select(builds.c.id))
-    set_job_status(hub.db, job_id, "doing")  # a worker took it
+    set_job_status(hub.db, job_id, "doing")
     original = hub_kg_build.build_graph
     building, stopped_build = threading.Event(), threading.Event()
 
@@ -1790,10 +1674,8 @@ def test_a_build_the_worker_stops_is_recorded_and_queued_again(hub, tmp_path, mo
             job_queue = await JobQueue.open(pool)
             context = HubContext(config, pool, store, config.data_dir)
             task = asyncio.ensure_future(run_build(context, PROJECT, build_id, job_id, job_queue._manager))
-            # Not after a fixed time: on a loaded runner the job may still be in the transaction that starts the
-            # build, and a cancel there records nothing.
             assert await asyncio.to_thread(building.wait, 60)
-            task.cancel()  # what procrastinate does to a job still running when the grace period ends
+            task.cancel()
             with pytest.raises(asyncio.CancelledError):
                 await task
         finally:
@@ -1804,7 +1686,7 @@ def test_a_build_the_worker_stops_is_recorded_and_queued_again(hub, tmp_path, mo
     asyncio.run(stop_during_the_build())
     stopped, again = query(hub.db, select(builds.c.status, builds.c.error).order_by(builds.c.id))
     assert stopped == ("failed", STOPPED) and again == ("queued", None)
-    set_job_status(hub.db, job_id, "aborted")  # as the worker ends it
+    set_job_status(hub.db, job_id, "aborted")
     run_jobs(hub.db, hub.s3, hub.worker_dir)
     assert latest(hub)["status"] == "succeeded"
 
@@ -1821,7 +1703,7 @@ def test_a_build_whose_entities_step_stopped_at_its_ceiling_queues_the_next(hub,
     ((job_id, *_),) = jobs(hub.db)
     builds = tables.kg_builds
     ((build_id,),) = query(hub.db, select(builds.c.id))
-    set_job_status(hub.db, job_id, "doing")  # a worker took it
+    set_job_status(hub.db, job_id, "doing")
     original = hub_kg_build.build_graph
     said = {"enabled": True, "stopped": f"{CEILING} (max_tokens 400000); the rest waits", "calls": 3, "failed": 0}
 
@@ -1848,12 +1730,10 @@ def test_a_build_whose_entities_step_stopped_at_its_ceiling_queues_the_next(hub,
     done, next_build = query(hub.db, select(builds.c.status).order_by(builds.c.id))
     assert done == ("succeeded",) and next_build == ("queued",), "the rest of the items is read now"
     set_job_status(hub.db, job_id, "succeeded")
-    said["calls"] = said["failed"] = 2  # a build that read nothing queues none: no loop
+    said["calls"] = said["failed"] = 2
     run_jobs(hub.db, hub.s3, hub.worker_dir)
     assert [r[0] for r in query(hub.db, select(builds.c.status).order_by(builds.c.id))] == ["succeeded"] * 2
 
-
-# The plans of the hub in the graph of a harness that names a hub project
 
 HUB_HARNESS_KNOWLEDGE = """\
 version: 1
@@ -1871,8 +1751,6 @@ sources:
 
 
 class CountingHub(InProcessHub):
-    """``InProcessHub`` that notes the paths it was asked for."""
-
     def __init__(self, client, headers):
         super().__init__(client, headers)
         self.paths: list[str] = []
@@ -1905,10 +1783,9 @@ def test_the_graph_holds_the_plans_at_the_revision_and_label_the_hub_has(hub, tm
     )
     (root / "knowledge.yaml").write_text(HUB_HARNESS_KNOWLEDGE)
     copy = root / "plans/active/rollout.yaml"
-    copy.write_text(render(body, PROJECT, first["revision"], first["digest"]))  # the copy of revision 1
-    # step 2 stays open, so the plan stays active: a write that closes the last step completes the plan
+    copy.write_text(render(body, PROJECT, first["revision"], first["digest"]))
     done = {**body, "steps": [{**steps[0], "status": "done", "evidence": "shipped"}, steps[1]]}
-    second = put_plan(hub, done, first["revision"])  # the hub moves on; nobody exports
+    second = put_plan(hub, done, first["revision"])
     assert second["area"] == "active"
     home = tmp_path / "kg-home"
     project = load_project_at(root, home)
@@ -1920,33 +1797,31 @@ def test_the_graph_holds_the_plans_at_the_revision_and_label_the_hub_has(hub, tm
     report = memory.build(project)
     assert report.ok, report.errors
     step = memory.view_of(project).node("plan:rollout/step:1")
-    assert step["props"]["status"] == "done"  # the hub's revision, not the copy's
-    assert step["label"][0] == 1  # internal, the hub's label of the plan, above the source's public
+    assert step["props"]["status"] == "done"
+    assert step["label"][0] == 1
     record = project.corpus().get("harness:file:plans/active/rollout.yaml").record
     assert record["uri"] == f"https://hub.test/p/{PROJECT}/plans/rollout"
     assert record["label"] == {"level": "internal", "location": "any", "integrity": "U"}
 
-    copy.write_text(render(done, PROJECT, second["revision"], second["digest"]))  # exported since
+    copy.write_text(render(done, PROJECT, second["revision"], second["digest"]))
     member.paths.clear()
     (again,) = sync_project(project, plans=kg_plans.reader(member))
-    assert again.ok and member.paths == [f"/v1/projects/{PROJECT}/plans"]  # known revision, current copy: one call
-    assert memory.build(project).skipped  # an unchanged revision changes no item, so nothing is built
+    assert again.ok and member.paths == [f"/v1/projects/{PROJECT}/plans"]
+    assert memory.build(project).skipped
 
-    assert push(hub, SimpleNamespace(project=lambda: project), "alice").ok  # the hub builds what the machine read
+    assert push(hub, SimpleNamespace(project=lambda: project), "alice").ok
     run_jobs(hub.db, hub.s3, hub.worker_dir)
     there = tool_ok(hub, "kg_node", {"id": "plan:rollout/step:1"})["structuredContent"]["node"]
     assert there["props"]["status"] == "done" and there["label"]["level"] == "internal"
 
-    monkeypatch.setattr(hub_client, "hub_dir", lambda: tmp_path / "signed-out")  # no hub login on this machine
+    monkeypatch.setattr(hub_client, "hub_dir", lambda: tmp_path / "signed-out")
     (offline,) = sync_project(project, plans=kg_plans.reader())
     assert offline.ok and not offline.warnings
-    assert memory.build(project).skipped  # the copy is the revision the cursor holds: the same item, labels and all
-    copy.write_text(render(body, PROJECT, first["revision"], first["digest"]))  # an older copy, checked out by hand
-    # Checked out after the revision: a file's time counts whole seconds (epoch_to_iso), the revision's does not, and
-    # the test can get here within the second of the revision.
+    assert memory.build(project).skipped
+    copy.write_text(render(body, PROJECT, first["revision"], first["digest"]))
     later = time.time() + 1
     os.utime(copy, (later, later))
     assert sync_project(project, plans=kg_plans.reader())[0].ok
     assert memory.build(project).ok
     step = memory.view_of(project).node("plan:rollout/step:1")
-    assert step["props"]["status"] == "pending" and step["label"][0] == 0  # the copy, with the source's label
+    assert step["props"]["status"] == "pending" and step["label"][0] == 0

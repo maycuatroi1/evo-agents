@@ -1,23 +1,3 @@
-"""The project's agent answers the Curator's proposals for their owner
-(``evo_agents.hub.server.curator.service.threads``): criterion a1 of the plan proposals-answer-themselves.
-
-With a charter whose answer_by is agent, each proposal a review run records open, and each deferred one that opens
-again, has a thread in the project's triage chat that mentions the project's default agent: the proposal's facts, its
-links, the command and the skill the agent answers with. The agent answers it with ``evo-agents worker curator answer``
-(POST /v1/worker/runs/{id}/curator/answer) for the owner, as the owner's answer on the web does, so accepting a tier the
-charter plans makes the Curator's plan. The route refuses another proposal than the thread's, a chat run in no
-proposal's thread, a dispatcher who is no admin, a proposal answered already and a charter that has its admins answer
-again. Each answer writes the audit row and the ledger line with the agent and the chat run, a ``Decision:`` line in the
-thread, and the morning brief lists it. A charter without answer_by (owner) opens no thread. The world, GitHub and its
-helpers are ``tests.hub.test_curator_changes``'s.
-
-And criterion a4: a change the hub leaves open for its owner (a tier outside auto_merge, a sign of a protected path) is
-told in its proposal's thread, with the reason and the pull request, and the agent merges it with ``evo-agents worker
-curator merge`` (POST /v1/worker/runs/{id}/curator/merge) at the head the Judge passed, with the workers' App; the route
-refuses a change of another proposal, a change the Judge did not pass, a head that moved, a sign of score hacking, a
-paused night shift, K5 and a charter back to owner, with the reason. Each merge writes the audit row, the ledger line,
-the owner's notice and a ``Decision:`` line, and the morning brief lists it."""
-
 from __future__ import annotations
 
 from functools import partial
@@ -67,7 +47,7 @@ from tests.hub.test_curator_ledger import acts, ledger_of
 from tests.hub.test_review_runs import DRAFT, answered, proposed
 from tests.hub.test_runs import PROJECT, claim, moved
 
-FEATURE = {"kind": "feature", "paths": [{"repo": "evo-agents", "path": "tests/test_wait.py"}]}  # tier 2, its kind's
+FEATURE = {"kind": "feature", "paths": [{"repo": "evo-agents", "path": "tests/test_wait.py"}]}
 NOTE = "the run's log shows the blocked wait at the commit cited"
 
 
@@ -76,8 +56,6 @@ def by_agent(world, **changes) -> None:  # noqa: F811
 
 
 def opened(world, *titles: str) -> tuple[SimpleNamespace, list[dict]]:  # noqa: F811
-    """A worker of owner that takes chat runs, a node of the pool of the project's default agent, then the night's
-    review run with a tier 2 proposal for each of ``titles`` recorded open; (the chat worker, the proposals)."""
     chat = chat_worker(world.client, world.headers["owner"], "mac-book", slots=4, pool=PROJECT)
     run_id = review_run(world)
     evidence = [{"kind": "run", "run_id": run_id, "seq": 1}]
@@ -100,7 +78,6 @@ def said(world, proposal_id: int) -> list[str]:  # noqa: F811
 
 
 def agent_of(world, chat, proposal_id: int) -> int:  # noqa: F811
-    """Claim and start the chat run the thread of ``proposal_id`` asked for, on ``chat``; its id."""
     ((_, _, agent_run),) = thread_of(world, proposal_id)
     assert agent_run is not None, said(world, proposal_id)
     for _ in range(4):
@@ -270,7 +247,6 @@ def test_the_morning_brief_lists_the_answers_of_the_agent(world):  # noqa: F811
 
 
 def in_run(monkeypatch, run_id: int, kind: str, call) -> None:
-    """The commands of a run's agent act for run ``run_id`` of ``kind``, their calls to the hub going to ``call``."""
     monkeypatch.setattr(AgentRunContext, "run_id", run_id)
     monkeypatch.setattr(AgentRunContext, "record", {"kind": kind})
     monkeypatch.setattr(AgentRunContext, "in_chats", lambda ctx, route, body: call(ctx, route, body))
@@ -292,8 +268,6 @@ def test_worker_curator_answer_sends_the_answer_and_prints_one_line(monkeypatch,
     assert capsys.readouterr().out.strip() == "Proposal #5 is deferred; the Decision line is message #9."
 
 
-# The agent merges a change the hub left open (a4)
-
 PROTECTED = {"filename": "curator.yaml", "status": "modified", "patch": "@@ -1 +1 @@\n-a: 1\n+a: 2\n"}
 ASSERT_REMOVED = {
     "filename": "tests/test_wait.py",
@@ -309,9 +283,6 @@ def merge(world, chat, agent_run: int, change_id: int):  # noqa: F811
 
 
 def built(world, *, files=None, end_agent: bool = True, **charter) -> tuple[SimpleNamespace, dict, int]:  # noqa: F811
-    """With answer_by agent (and ``charter``), the tier 2 proposal answered by the agent, its review run ended, the
-    Curator's plan built with ``files`` and its pull request opened; (the chat worker, the proposal, the chat run that
-    answered it, ended with ``end_agent``)."""
     by_agent(world, **charter)
     chat, (made,) = opened(world)
     moved(world.client, world.worker, made["run_id"], "verifying", "done")
@@ -324,8 +295,6 @@ def built(world, *, files=None, end_agent: bool = True, **charter) -> tuple[Simp
 
 
 def left_open(world, *, files=None, **charter) -> tuple[SimpleNamespace, dict, int]:  # noqa: F811
-    """``built``, judged passed with CI green, and left open by the hub's merge; (the chat worker, the proposal, the
-    chat run the hub's line in the thread asked)."""
     chat, made, _ = built(world, **charter)
     assert moved_on(world) == {"opened": 1}
     assert judged(world)["passed"] is True
@@ -372,7 +341,7 @@ def test_merge_a_change_left_open_for_its_tier_is_told_in_the_thread_and_the_age
     (note,) = sql(world.db, select(n.c.title, n.c.body).where(n.c.notice_kind == "merge_default_branch"))
     assert note[0].startswith("@") and note[0].endswith("merged pull request #1 of evo-agents into main")
     assert f"for owner in chat run {agent_run}" in note[1]
-    assert moved_on(world) == {}  # the job leaves a merged change alone
+    assert moved_on(world) == {}
     again = merge(world, chat, agent_run, change["id"])
     assert again.status_code == 409 and "it is merged" in again.json()["message"]
     assert briefed(world.client, BRIEF) == {"brief": 1}
@@ -433,7 +402,7 @@ def test_merge_refusals_say_why_and_merge_nothing(world, monkeypatch):  # noqa: 
     grant(world.client, world.headers, "owner", "admin")
     assert world.github.merges == [] and calls(world.github, "PUT", "/merge") == [] and merged_audit(world) == []
     assert one_change(world)["state"] == "open"
-    assert merge(world, chat, agent_run, change_id).status_code == 200  # nothing left in the way
+    assert merge(world, chat, agent_run, change_id).status_code == 200
 
 
 def test_merge_a_change_of_another_proposals_thread_is_refused(world):  # noqa: F811
@@ -458,7 +427,7 @@ def test_merge_a_change_the_judge_failed_is_told_without_the_agent_and_refused(w
     assert moved_on(world) == {"signs": 1}
     assert moved_on(world) == {"checked": 1, "open": 1}
     ((_, _, asked),) = thread_of(world, made["id"])
-    assert asked == agent_run  # no new mention
+    assert asked == agent_run
     told = said(world, made["id"])[-1]
     assert "The Judge did not pass it." in told and "not the agent's to merge" in told
     assert not told.rstrip().splitlines()[-1].startswith("@")

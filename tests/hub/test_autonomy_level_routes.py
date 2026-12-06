@@ -1,10 +1,3 @@
-"""K8 and K12 at the routes (``evo_agents.hub.server.autonomy.service.guards``), as criterion a6 of plan autonomy-levels names
-them: a write to a route that keeps credentials (K8: secrets, accounts) or rules (K12: grants, policies, agent profiles,
-the org, autonomy), made with the credential of a run (``security.RunScope``, the agent of a run on /mcp), answers 403
-when the class is deny for the run's principal, and 403 telling the agent to ask its principal when it is ask; each
-refusal names the class, the mode and the source and writes the audit row ``autonomy.refused``. A read is never held,
-and neither is a member's own request."""
-
 from __future__ import annotations
 
 from dataclasses import replace
@@ -36,8 +29,6 @@ SECRET = {"kind": "env", "env_var": "STRIPE_API_KEY", "value": "v", "projects": 
 
 @pytest.fixture
 def as_run(client, hub):
-    """The owner at K8 deny and K12 ask, a plan run of theirs claimed; requests made from then on carry its
-    credential, as the agent of the run on /mcp does. The run's id."""
     pref(client, hub["owner"], K8="deny", K12="ask")
     run_id = plan_run(client, hub["owner"], autonomy_worker(client, hub["owner"]))
     scope = security.RunScope(run_id=run_id, project=PROJECT, role="writer", max_level="internal")

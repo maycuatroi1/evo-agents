@@ -1,10 +1,3 @@
-"""The outputs a chat message carries (plan run-outputs, step 1, the hub's part of a5): the agent of a run attaches
-outputs of its own run to its message, never an image taken out of a tool's result; a chat run's files that it sent go
-under its next message, and once it ended under its last one, which the chat's streams hear of as message_changed;
-the members of the chat who read the message read their bytes, nobody else. The people, projects and files are
-fictional, as in ``tests.hub.test_chat_runs``, whose world this reuses.
-"""
-
 from __future__ import annotations
 
 from dataclasses import replace
@@ -27,15 +20,15 @@ from tests.hub import test_credentials_api as credentials_api
 from tests.hub.test_chat_runs import OTHER, chat_worker, created, ended, hub, in_chats, reply, started, thread
 from tests.hub.test_run_outputs import PNG, REPORT, VIDEO, item, sent
 
-app_key = credentials_api.app_key  # a fixture
-__all__ = ["hub"]  # a fixture of test_chat_runs, on this module's client
+app_key = credentials_api.app_key
+__all__ = ["hub"]
 
 
 @pytest.fixture
 def client(hub_db, tmp_path, github, app_key, s3):  # noqa: F811
     config = replace(credentials_api.hub_config(hub_db, tmp_path, github, app_key), **s3.config())
     with TestClient(create_app(config), base_url="https://hub.test") as client:
-        client.db = hub_db  # the hub of test_chat_runs gives its agents an account pool
+        client.db = hub_db
         yield client
 
 
@@ -101,7 +94,6 @@ def test_a_chat_runs_files_go_under_its_next_message_and_once_it_ended_under_its
     assert [o["id"] for o in answer["outputs"]] == [report["id"]]
     ended(client, worker, run_id)
     seen = chat_events(client, hub["owner"], chat["id"])[-1]["seq"]
-    # a file of its outputs directory, sent once the run ended, goes under its last message
     (late,) = sent(client, prefix, worker["headers"], [(PNG, item(PNG, "after.png", "image/png", "outputs"))])[
         "outputs"
     ]

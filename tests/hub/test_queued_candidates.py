@@ -1,8 +1,3 @@
-"""Why a queued run waits (``evo_agents.hub.server.runs.service.queue_fit``): GET .../rerun-candidates of a queued run
-lists each worker that could take it with why it can or cannot, as its claim counts it, and the agent pools of the
-project; when no worker can, its diagnosis says why with the command that fixes it, and so does the warning of the
-dispatch that queued it. Each case checks the claim agrees: a worker said to be no fit claims nothing."""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -31,7 +26,7 @@ from tests.hub.test_runs import (  # noqa: F401  (fixtures)
 )
 
 SERVE = f"`evo-agents worker projects --worker laptop --add {PROJECT}`"
-HOME = f"agent-{PROJECT}"  # the pool of the project's default agent, whose nodes take a run that names no agent
+HOME = f"agent-{PROJECT}"
 
 
 def candidates(client, headers, run_id: int) -> dict:
@@ -120,7 +115,7 @@ def test_a_run_a_worker_can_take_comes_with_no_warning_and_the_worker_claims_it(
         1,
         ["can take it now"],
     )
-    assert workers["busy"]["fit"] and workers["busy"]["rank"] == 2  # it waits for a slot, and takes it then
+    assert workers["busy"]["fit"] and workers["busy"]["rank"] == 2
     assert workers["busy"]["reasons"] == ["has no free slot (1 of 1 held): it takes the run once one frees"]
     assert claim(client, laptop)["id"] == run["id"]
 
@@ -137,7 +132,7 @@ def test_a_run_of_an_agent_whose_pool_is_empty_says_how_to_add_a_node(client, hu
     grant = client.put(f"/v1/admin/projects/{PROJECT}/grants/{OWNER}", json=ADMIN_GRANT, headers=hub["admin"])
     assert grant.status_code == 200, grant.text
     make_agent(client, hub["owner"], "helper", db=hub_db)
-    mine = pool_worker(client, hub["owner"], "mine")  # the owner's worker, outside the pool
+    mine = pool_worker(client, hub["owner"], "mine")
     (run,) = dispatched(client, hub["owner"], [2], profile="helper")
     fix = "`evo-agents worker pool token create agent-helper`"
     assert (
@@ -145,7 +140,7 @@ def test_a_run_of_an_agent_whose_pool_is_empty_says_how_to_add_a_node(client, hu
         in (run["warning"])
     )
     answer = candidates(client, hub["owner"], run["id"])
-    assert answer["workers"] == []  # only the nodes of its pool take it
+    assert answer["workers"] == []
     (pool,) = [item for item in answer["pools"] if item["pool"] == "agent-helper"]
     assert (pool["takes_run"], pool["nodes"], pool["ready_nodes"], pool["fit"]) == (True, 0, 0, False)
     assert pool["reasons"][0].startswith("has no node: `evo-agents worker pool token create agent-helper`")

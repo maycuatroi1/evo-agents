@@ -1,10 +1,3 @@
-"""A judge run of the hub's merge check of a pull request on github.com (plan super-board-parity-2, step 1;
-``evo_agents.worker.runner.judge``): its claim says ``merge_result``, so the worker merges origin's base into the head
-in the object store, runs the plan's verify and the hidden checks on that merge, and leaves the Judge's agent at the
-head itself; a merge that conflicts posts the paths, with no check run and no agent, for the hub to fail it with
-needs a rebase. The repos are local ones and the hub is the fake of ``tests.worker.test_plan_runs``.
-"""
-
 from __future__ import annotations
 
 import os
@@ -21,7 +14,6 @@ from tests.worker.test_plan_runs import git, machine, with_daemon  # noqa: F401 
 
 PULL = {"change_id": None, "forge": "github", "pr_url": "https://github.com/northwind/alpha/pull/7"}
 CHECK = {**PULL, "merge_result": True}
-# A uv that logs its arguments outside the worktree and, for sync, makes .venv/bin/venv-tool.
 FAKE_UV = """#!/bin/sh
 echo "$*" >> {log}
 if [ "$1" = sync ]; then
@@ -32,7 +24,6 @@ PYPROJECT = '[project]\nname = "alpha"\nversion = "0"\n\n[tool.evo-agents.worker
 
 
 def base_moved(machine, files: dict[str, str]) -> str:  # noqa: F811
-    """origin's main of alpha one commit further, writing ``files``; its head."""
     checkout = machine.checkouts["alpha"]
     git("checkout", "--quiet", "main", cwd=checkout)
     for name, text in files.items():
@@ -87,9 +78,6 @@ def test_github_merge_check_a_conflict_with_the_base_posts_its_paths_and_runs_no
 
 
 def test_github_merge_check_runs_each_check_in_the_python_environment_the_repo_asks_for(machine):  # noqa: F811
-    """Run #1579 ran the plan's verify with the machine's python and ruff, older than the change's own. A repo whose
-    pyproject asks for an environment of its worktree gets it before each check, made as code of the change, with its
-    bin directory first on the check's PATH; the restore between checks removes it, so each check makes it again."""
     tools = machine.tmp / "machine-bin"
     tools.mkdir()
     log = machine.tmp / "uv.log"
@@ -100,7 +88,7 @@ def test_github_merge_check_runs_each_check_in_the_python_environment_the_repo_a
     machine.env["PATH"] = f"{tools}{os.pathsep}{machine.env['PATH']}"
     head = change_branch(machine, {"pyproject.toml": PYPROJECT, "tests/test_wait.py": TEST_FILE})
     from_venv = "venv-tool | grep -q from-the-venv"
-    hidden = f'{from_venv} && test "$UV_VENV_CLEAR" = 1'  # a check's own `uv venv` replaces the venv made for it
+    hidden = f'{from_venv} && test "$UV_VENV_CLEAR" = 1'
     found = judged(
         machine,
         head,
@@ -118,8 +106,6 @@ def test_github_merge_check_runs_each_check_in_the_python_environment_the_repo_a
 def test_github_merge_check_merges_in_a_worktree_on_a_git_without_write_tree(machine, monkeypatch):  # noqa: F811
     from evo_agents.worker.runner import judge as runner
 
-    # Two options and two revisions answer usage, exit 129, on any git: 2.34 reads one option and two revisions as three
-    # revisions and answers 128.
     monkeypatch.setattr(runner, "WRITE_TREE", ("merge-tree", "--no-such-option", "--and-another"))
     head = change_branch(machine, {"tests/test_wait.py": TEST_FILE})
     base_moved(machine, {"docs/base-only.md": "The base moved on.\n"})
@@ -155,9 +141,6 @@ def test_github_merge_check_a_conflict_found_in_a_worktree_posts_its_paths(machi
 
 
 def test_github_merge_check_has_its_judge_weigh_the_signs_and_posts_a_verdict_again_after_a_502(machine, monkeypatch):  # noqa: F811
-    """Run #1673 failed pull request #462 unjudged on the golden contract additions its plan asked for, and runs #1671
-    and #1697 lost their verdict and inputs to the 502 of a hub that redeployed. A merge check's Judge weighs the signs
-    against the plan, its checks see EVO_JUDGE_MERGE_CHECK, and a call the hub answers 5xx to is made again."""
     monkeypatch.setattr(judge_run, "VERDICT_FIRST_DELAY", 0.01)
     head = change_branch(machine, {"curator.yaml": "protected: changed\n", "tests/test_wait.py": TEST_FILE})
     machine.scenarios({"judge": [{"say": '{"verdict": "pass", "reasons": "The plan asks for that file."}'}]})
@@ -185,11 +168,8 @@ def test_github_merge_check_has_its_judge_weigh_the_signs_and_posts_a_verdict_ag
 
 
 def test_github_merge_check_is_not_stopped_by_a_protected_file_the_base_changed(machine):  # noqa: F811
-    """Run #1724, the second Judge of pull request #462, was stopped by the watchdog: main had changed a protected file
-    since the head, and the checks run on the head merged with main. The watchdog compares the worktree with the
-    commit the judge put it at."""
     head = change_branch(machine, {"tests/test_wait.py": TEST_FILE})
-    base_moved(machine, {"curator.yaml": "changed on main\n"})  # a protected path of the charter
+    base_moved(machine, {"curator.yaml": "changed on main\n"})
     found = judged(
         machine,
         head,
@@ -204,11 +184,6 @@ def test_github_merge_check_is_not_stopped_by_a_protected_file_the_base_changed(
 
 
 def test_github_merge_check_runs_each_failed_check_again_on_the_base_alone(machine):  # noqa: F811
-    """A check that fails on the base branch alone too is the base's, not the pull request's (a flaky test of main
-    failed pull request #462 on 2026-11-05): the worker runs each failed check again on origin's base, posts its exit
-    code there, and tells the Judge; a check that passed runs once. A verify the base fails too runs a third time on the
-    head alone: failing there as well, the pull request changes nothing it reads (a verify of a step done in another
-    repo, or one that needs a login the Judge does not get); passing there, the merge breaks it."""
     head = change_branch(machine, {"tests/test_wait.py": TEST_FILE})
     base_moved(machine, {"docs/base-only.md": "The base moved on.\n"})
     broken, changed = "test -f docs/broken-on-main.md", "test ! -f tests/test_wait.py"

@@ -1,12 +1,3 @@
-"""A run whose claim names a plugin's environment, on the worker end to end and without Postgres, as criterion a7 of
-the plan hub-agent-plugins names it: the daemon in this process (the in-memory hub of ``tests.worker.fake_hub``, the
-checkouts of ``tests.worker.test_plan_runs``) checks the environment in the run's preflight, pulls its image through
-the container engine, and runs the agent of a plugin's ACP runtime in the container: the agent gets the run's leased
-variable and none of the daemon's own, writes the step's file in the run's worktree, and the daemon verifies, pushes
-and ends the run done, then removes what is left of the run's containers. A worker without a container engine fails
-the run in its preflight with cause environment, before its agent starts. The engine is the fake of
-``tests.worker.test_environments``, which runs the agent on this machine with the variables its command names."""
-
 from __future__ import annotations
 
 import json
@@ -41,7 +32,6 @@ TURN = [
 
 
 def agent_files(machine, **env: str):  # noqa: F811
-    """The fake agent's scenario and log, and the daemon's own secret, in the daemon's environment."""
     scenario, log = machine.tmp / "acp-scenario.json", machine.tmp / "acp.jsonl"
     scenario.write_text(json.dumps({"turns": [TURN]}), encoding="utf-8")
     machine.env.update({"FAKE_ACP_SCENARIO": str(scenario), "FAKE_ACP_LOG": str(log), "FAKE_ACP_MODELS": "small,large"})
@@ -51,7 +41,6 @@ def agent_files(machine, **env: str):  # noqa: F811
 
 
 def queue(hub) -> int:
-    """A step run of the plugin's runtime in the plugin's environment, with its env lease of FAKE_API_KEY."""
     run_id = hub.queue_step_run(PLAN, "1", "alpha", "feat/alpha")
     hub.runs[run_id]["spec"].update(runtime=RUNTIME, plugin_runtime=dict(DECLARATION), environment=dict(ENVIRONMENT))
     hub.leases[run_id] = {"leases": [env_lease(1, "FAKE_API_KEY", LEASED_VALUE)], "missing": []}
@@ -116,8 +105,6 @@ def test_environment_run_on_a_worker_without_a_container_engine_fails_its_prefli
 
 
 def test_environment_task_run_runs_its_agent_in_the_container_and_pushes_its_task_branch(machine):  # noqa: F811
-    """A task run, whose agent asks the daemon nothing (CONTAINER_KINDS), takes a container as a step run does: the
-    agent writes in the repo's worktree under the run's directory, and the daemon pushes task/<run> on the host."""
     engine = Engine(machine.tmp)
     agent_files(machine, **engine.env)
     turn = [step for step in TURN if "write" not in step]

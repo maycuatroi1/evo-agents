@@ -1,7 +1,3 @@
-"""The health a worker's heartbeat reports (plan hub-steward, criterion a3): the hub keeps it on the worker, GET
-/v1/workers shows it, and a change of its state writes one ``worker.health`` event into each project it serves. A worker
-under its disk reserve is given no run (criterion a4)."""
-
 from __future__ import annotations
 
 import pytest
@@ -47,7 +43,7 @@ def test_a_heartbeats_health_is_kept_shown_and_written_to_each_served_project_on
 ):
     assert client.put(f"/v1/projects/{SECOND}", json=registration(), headers=hub["admin"]).status_code == 200
     worker = add_worker(client, hub["owner"], "mac-mini")
-    assert shown(client, hub["owner"], worker) is None and events(hub_db) == []  # an older daemon says nothing
+    assert shown(client, hub["owner"], worker) is None and events(hub_db) == []
     p = tables.projects
     second = sql(hub_db, select(p.c.id).where(p.c.name == SECOND))[0][0]
     sql(hub_db, insert(tables.worker_projects).values(worker_id=worker["id"], project_id=second))
@@ -57,8 +53,8 @@ def test_a_heartbeats_health_is_kept_shown_and_written_to_each_served_project_on
     payload = {"v": 1, "worker_id": worker["id"], "disk": "ok", "disk_free_pct": 41.0, "logins": HEALTHY["logins"]}
     assert sorted(events(hub_db), key=lambda row: row[0]) == sorted([(PROJECT, payload), (SECOND, payload)])
 
-    beat(client, worker, health={**HEALTHY, "disk": {"free_gb": 118.0, "free_pct": 40.2}})  # the same state
-    beat(client, worker)  # a heartbeat without health writes none and keeps none
+    beat(client, worker, health={**HEALTHY, "disk": {"free_gb": 118.0, "free_pct": 40.2}})
+    beat(client, worker)
     assert len(events(hub_db)) == 2 and shown(client, hub["owner"], worker) is None
 
     beat(client, worker, health={"disk": {"free_gb": 4.0, "free_pct": 1.5}, "logins": {"claude-code": "ok"}})
@@ -87,7 +83,7 @@ def test_a_worker_under_its_disk_reserve_is_given_no_run_which_waits_or_goes_to_
     hub_db,
 ):
     low = add_worker(client, hub["owner"], "mac-mini")
-    disk = {"free_gb": 4.0, "free_pct": 1.5, "engine_gb": 265.0, "engine_unused_gb": 143.0}  # under the hub's own 20
+    disk = {"free_gb": 4.0, "free_pct": 1.5, "engine_gb": 265.0, "engine_unused_gb": 143.0}
     beat(client, low, health={"disk": disk, "logins": {}})
     run = dispatched(client, hub["owner"], [2])[0]
     assert claim(client, low) is None, "the run waits instead of failing at its checkout"
@@ -132,9 +128,6 @@ def test_free_disk_that_hovers_at_the_reserve_keeps_its_band_and_writes_no_event
 
 
 def test_heartbeat_without_machine_figures_is_kept_as_before(client, hub, hub_db):  # noqa: F811
-    """A daemon that sends no machine, CPU, memory or total disk (plan worker-machine-health, criterion a2): the hub
-    takes its heartbeat, keeps its health as it did, answers with every field it did, and groups its worker by its
-    hostname."""
     worker = add_worker(client, hub["owner"], "mac-mini")
     answer = beat(client, worker, health=HEALTHY)
     required = {name for name, field in HeartbeatAnswer.model_fields.items() if field.is_required()}
@@ -147,8 +140,6 @@ def test_heartbeat_without_machine_figures_is_kept_as_before(client, hub, hub_db
 
 
 def test_unknown_health_keys_are_ignored(client, hub):  # noqa: F811
-    """Keys of health this hub does not know, from a newer daemon, are dropped, not refused; a machine key of another
-    form is refused."""
     worker = add_worker(client, hub["owner"], "mac-mini")
     cpu = {"cores": 4, "load1": 1.0, "load5": 1.0, "load15": 1.0, "pressure_pct": 3.0}
     health = {**HEALTHY, "gpu": {"count": 1}, "cpu": {**cpu, "steal_pct": 2.0}, "disk": {**HEALTHY["disk"], "io": 1}}

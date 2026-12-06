@@ -1,6 +1,3 @@
-"""The review queue of a build (``evo_agents.kg.review``): the seven rules, stable fingerprints, the store, what a
-reader sees."""
-
 from evo_agents.kg import review
 from evo_agents.kg.graph.model import Clusters, Graph, edge_id
 from evo_agents.kg.search import PASSAGE_MARK
@@ -14,7 +11,6 @@ def visible_to_internal(label: tuple) -> bool:
 
 
 def queue() -> Graph:
-    """A small graph with clusters by hand: c1 holds code and a guide, c2 code alone."""
     graph = Graph()
     node(graph, "app:a.py", "File", "a.py", path="a.py", repo="app")
     node(graph, "app:b.py", "File", "b.py", path="b.py", repo="app")
@@ -33,7 +29,7 @@ def queue() -> Graph:
         node(graph, f"plan:p{i}#s", "PlanStep", "Write the tests")
         link(graph, f"plan:p{i}", "has_step", f"plan:p{i}#s")
     node(graph, "app:dist/x.js", "File", "x.js", path="dist/x.js")
-    link(graph, "doc:guide.md#use", "mentions", "doc:guide.md")  # its own section does not count
+    link(graph, "doc:guide.md#use", "mentions", "doc:guide.md")
     link(graph, "doc:lonely.md", "mentions", "doc:guide.md")
     link(graph, "app:a.py", "imports", "app:b.py")
     link(graph, "doc:guide.md", "mentions", "app:a.py")
@@ -84,7 +80,7 @@ def test_review_rules_find_each_kind_of_item():
     edge = next(i for i in found["ambiguous_match"] if i["detail"].get("edge"))
     assert edge["evidence"] == ["doc:guide.md#use", "app:b.py", "lib:b.py"] and edge["detail"]["path"] == "b.py"
     noise = {(i["detail"]["kind"], i["detail"]["where"]) for i in found["bulk_noise"]}
-    assert noise == {("image", "img"), ("step", None)}  # one generated file is not bulk
+    assert noise == {("image", "img"), ("step", None)}
     assert review.counts(items) == {rule: len(found[rule]) for rule in review.RULES}
 
 
@@ -96,7 +92,6 @@ def test_review_fingerprints_hold_across_builds_and_hide_nothing_of_the_cluster_
     node(graph, "doc:other.md", "Document", "Other", path="docs/other.md")
     graph.clusters.members["doc:other.md"] = ("c1", None)
     again = {i["fingerprint"]: i for i in review.compute(graph)}
-    # every item but the cluster's (keyed by its id) keeps its fingerprint; the new document adds one
     assert set(first) - set(again) == {review.fingerprint("cluster_without_knowledge", "c2")}
     assert set(again) - set(first) == {
         review.fingerprint("cluster_without_knowledge", "c9"),
@@ -124,11 +119,9 @@ def test_review_reader_sees_items_through_their_nodes():
     assert len(dupes) == 1 and set(dupes[0]["evidence"]) == {"problem:1", "problem:2"}
     assert dupes[0]["detail"]["count"] == 2 and "required" not in dupes[0]["detail"]
     assert all("clusters" not in i for i in shown)
-    # a duplicate pair with one hidden node is no item for the reader
     stored = next(i for i in items if i["rule"] == "possible_duplicate")
     alone = {**labels, "problem:2": (2, 0, "U", None)}
     assert review.visible_item(stored, alone, visible_to_internal) is None
-    # an item whose required node is hidden is absent; absent labels (another audience) count as hidden
     edge = next(i for i in items if i["detail"].get("edge"))
     assert review.visible_item(edge, {k: v for k, v in labels.items() if k != "app:b.py"}, visible_to_internal) is None
 
@@ -143,7 +136,6 @@ def decided(graph: Graph, src: str, rel: str, dst: str, number: int = 9) -> None
 
 
 def fixable() -> Graph:
-    """``queue()`` with what each rule's fix can name: files by path, a symbol, a directory's README, an archive."""
     graph = queue()
     node(graph, "app:src/x/util.py", "File", "util.py", path="src/x/util.py", repo="app")
     node(graph, "app:src/x/util.py::parse", "Symbol", "parse", file="app:src/x/util.py")
@@ -171,7 +163,7 @@ def test_review_items_carry_the_fix_of_their_rule():
     mention = {i["evidence"][0]: i for i in found["dangling_mention"]}
     util = review.decision("link", "doc:guide.md", "mentions", "app:src/x/util.py", "")
     assert [{**d, "reason": ""} for d in mention["doc:guide.md"]["detail"]["fix"]] == [util]
-    assert [d["dst"] for d in mention["app:a.py"]["detail"]["fix"]] == ["app:src/x/util.py"]  # a part of the fix
+    assert [d["dst"] for d in mention["app:a.py"]["detail"]["fix"]] == ["app:src/x/util.py"]
     ambiguous = next(i for i in found["ambiguous_match"] if not i["detail"].get("edge"))
     assert [d["dst"] for d in ambiguous["detail"]["fix"]] == ["app:src/x/util.py::parse"]
     docs = {i["evidence"][0]: i["detail"].get("fix") for i in found["unmentioned_document"]}
@@ -181,7 +173,7 @@ def test_review_items_carry_the_fix_of_their_rule():
     assert [(d["kind"], d["src"], d["dst"]) for d in docs["app:docs/api/calls.md"]] == [
         ("link", "app:docs/README.md", "app:docs/api/calls.md")
     ]
-    assert docs["doc:lonely.md"] is None  # docs/ of no repo has no README for it
+    assert docs["doc:lonely.md"] is None
     (dupe,) = found["possible_duplicate"]
     assert [(d["kind"], d["src"], d["dst"]) for d in dupe["detail"]["fix"]] == [("merge", "problem:1", "problem:2")]
     noise = {i["detail"]["kind"]: i["detail"]["fix"] for i in found["bulk_noise"]}
@@ -195,18 +187,17 @@ def test_review_leaves_out_what_decisions_deprecated_merged_or_linked():
     graph = fixable()
     deprecate(graph, "app:docs/old/notes.md")
     deprecate(graph, "problem:2")
-    del graph.nodes["problem:3"]  # merged: an alias, no node of the graph
+    del graph.nodes["problem:3"]
     deprecate(graph, "app:img/0.png")
     decided(graph, "doc:guide.md", "mentions", "app:src/x/util.py")
     decided(graph, "doc:guide.md", "mentions", "app:src/x/util.py::parse")
-    decided(graph, "doc:guide.md#use", "mentions", "lib:b.py")  # the edge item's source linked to one file
+    decided(graph, "doc:guide.md#use", "mentions", "lib:b.py")
     found = by_rule(review.compute(graph))
     assert [i["evidence"][0] for i in found["dangling_mention"]] == ["app:a.py"]
     assert not found["ambiguous_match"]
     assert "app:docs/old/notes.md" not in {i["evidence"][0] for i in found["unmentioned_document"]}
     assert not found["possible_duplicate"]
-    assert {i["detail"]["kind"] for i in found["bulk_noise"]} == {"step"}  # two images left are no bulk
-    # a deprecated mentioning item has no mention items, a deprecated code node no cluster item
+    assert {i["detail"]["kind"] for i in found["bulk_noise"]} == {"step"}
     deprecate(graph, "app:a.py")
     deprecate(graph, "lib:b.py")
     found = by_rule(review.compute(graph))
@@ -222,7 +213,7 @@ def test_review_reader_sees_a_fix_only_through_every_node_it_names():
     hidden = {**labels, "app:docs/README.md": (2, 0, "U", None)}
     assert "fix" not in review.visible_item(calls, hidden, visible_to_internal)["detail"]
     dupe = next(i for i in items if i["rule"] == "possible_duplicate")
-    assert "fix" not in review.visible_item(dupe, labels, visible_to_internal)["detail"]  # problem:3 is cut
+    assert "fix" not in review.visible_item(dupe, labels, visible_to_internal)["detail"]
 
 
 def test_review_skips_unfixable_mentions_of_history_and_each_repos_own_file_at_one_path():
@@ -238,12 +229,12 @@ def test_review_skips_unfixable_mentions_of_history_and_each_repos_own_file_at_o
     for nid in ("app:commit:abc", "app:pr:7", "chats:message:3", "h:file:plans/completed/p.yaml"):
         graph.mentions[nid] = gone
     graph.mentions["h:file:plans/active/q.yaml"] = gone
-    graph.mentions["app:pr:7"] = {"dangling": 1, "samples": {"dangling": ["x/util.py"]}}  # a moved file: a fix
+    graph.mentions["app:pr:7"] = {"dangling": 1, "samples": {"dangling": ["x/util.py"]}}
     graph.mentions["chats:message:3"] = {"ambiguous": 1, "samples": {"ambiguous": ["Run"]}}
     found = by_rule(review.compute(graph))
     dangling = {i["evidence"][0]: i for i in found["dangling_mention"]}
     assert {"app:commit:abc", "chats:message:3", "h:file:plans/completed/p.yaml"}.isdisjoint(dangling)
-    assert "h:file:plans/active/q.yaml" in dangling  # a living plan is edited, so it stays open
+    assert "h:file:plans/active/q.yaml" in dangling
     assert [d["dst"] for d in dangling["app:pr:7"]["detail"]["fix"]] == ["app:src/x/util.py"]
     assert "chats:message:3" not in {i["evidence"][0] for i in found["ambiguous_match"]}
     dupes = {frozenset(i["evidence"]) for i in found["possible_duplicate"]}
@@ -286,7 +277,7 @@ def test_the_passages_of_a_long_section_are_searched_but_never_review_items(tmp_
     sync_build(project)
     store = built.view_of(project)
     keys = [k for k, _ in built.rows_of(project).keyed]
-    assert any(PASSAGE_MARK in k for k in keys)  # the section is indexed as passages too
+    assert any(PASSAGE_MARK in k for k in keys)
     items = store.review_items()
     assert items and all(PASSAGE_MARK not in i["fingerprint"] for i in items)
     assert all(PASSAGE_MARK not in e for i in items for e in i["evidence"])
@@ -295,7 +286,6 @@ def test_the_passages_of_a_long_section_are_searched_but_never_review_items(tmp_
 
 
 def claim(graph: Graph, src: str, rel: str, dst: str, item: str, conf: float = 0.6, **extra) -> str:
-    """An edge the entity step extracted from ``item``, with the words the model quoted."""
     link(graph, src, rel, dst)
     eid = edge_id(src, rel, dst)
     graph.edges[eid].update(status="extracted", conf=conf, props={"model": "m", "item": item, "evidence": "q", **extra})
@@ -303,7 +293,6 @@ def claim(graph: Graph, src: str, rel: str, dst: str, item: str, conf: float = 0
 
 
 def claims() -> Graph:
-    """``queue()`` with entities two documents state: where the search service runs, by two answers."""
     graph = queue()
     node(graph, "doc:ops.md", "Document", "Ops", path="docs/ops.md")
     graph.clusters.members["doc:ops.md"] = ("c1", None)
@@ -342,7 +331,7 @@ def test_conflicting_claim_opens_an_item_with_both_edges_and_their_documents():
 
 
 def test_conflicting_claim_needs_two_documents_extracted_edges_over_the_conf_and_no_decision():
-    one = claims()  # both objects stated by one document: an answer that lists two, no conflict
+    one = claims()
     claim(one, "entity:service:search", "runs_on", "entity:host:beta", "doc:guide.md")
     assert not by_rule(review.compute(one))["conflicting_claim"]
     low = claims()
@@ -351,7 +340,7 @@ def test_conflicting_claim_needs_two_documents_extracted_edges_over_the_conf_and
     parsed = claims()
     parsed.edges[edge_id("entity:service:search", "runs_on", "entity:host:beta")]["status"] = "parsed"
     assert not by_rule(review.compute(parsed))["conflicting_claim"]
-    for rel in sorted(review.CLAIM_SKIP):  # what the entity step joins itself states no claim
+    for rel in sorted(review.CLAIM_SKIP):
         own = queue()
         for nid in ("entity:a", "entity:b", "entity:c"):
             node(own, nid, "Thing", nid)
@@ -371,12 +360,12 @@ def test_conflicting_claim_needs_two_documents_extracted_edges_over_the_conf_and
 def test_conflicting_claim_reads_the_documents_of_every_derivation_and_caps_the_pairs():
     graph = claims()
     beta = edge_id("entity:service:search", "runs_on", "entity:host:beta")
-    graph.edges[beta]["props"]["item"] = "doc:guide.md"  # the props of one answer; the derivations name both
+    graph.edges[beta]["props"]["item"] = "doc:guide.md"
     graph.units = {u: {"item_id": i} for u, i in (("doc:guide.md#", "doc:guide.md"), ("doc:ops.md#", "doc:ops.md"))}
     graph.derivations[beta] = [{"units": ["doc:guide.md#"], "needs": []}, {"units": ["doc:ops.md#"], "needs": []}]
     (item,) = by_rule(review.compute(graph))["conflicting_claim"]
     assert item["evidence"][3:] == ["doc:guide.md", "doc:ops.md"]
-    assert "evidence" not in item["detail"]["claims"][1]  # the quote of guide.md is not one of ops.md
+    assert "evidence" not in item["detail"]["claims"][1]
     many = queue()
     node(many, "entity:s", "Service", "S")
     for i in range(10):
@@ -389,7 +378,7 @@ def test_conflicting_claim_reads_the_documents_of_every_derivation_and_caps_the_
 def test_conflicting_claim_keeps_its_fingerprint_across_builds():
     first = {i["fingerprint"] for i in by_rule(review.compute(claims()))["conflicting_claim"]}
     graph = claims()
-    graph.edges = dict(reversed(graph.edges.items()))  # another build: another order, another document added
+    graph.edges = dict(reversed(graph.edges.items()))
     node(graph, "doc:new.md", "Document", "New", path="docs/new.md")
     graph.clusters.clusters["c9"] = graph.clusters.clusters.pop("c2")
     graph.clusters.members["lib:b.py"] = ("c9", None)
@@ -412,7 +401,7 @@ def test_a_build_reads_the_conflicting_claims_after_folding_and_keeps_their_fing
     from tests.kg.test_entity_links import node_of
     from tests.kg.test_entity_links import setup as entity_setup
 
-    answers = {  # two documents, one subject in two spellings, two objects of depends_on
+    answers = {
         "Intro": {
             "nodes": [node_of("Concept", "Search Server"), node_of("Concept", "Postgres")],
             "edges": [{"src": "Search Server", "rel": "depends_on", "dst": "Postgres", "evidence": "it needs pg"}],

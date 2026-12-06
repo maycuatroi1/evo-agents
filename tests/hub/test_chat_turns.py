@@ -1,8 +1,3 @@
-"""The turn of a chat run in its thread (``chats.service.turns``; plan hub-ideas-from-orca, criterion a3): what its
-agent does now under the message it took, the hub's message that says it failed, was lost or was stopped naming the
-run, the diffstat on the last message of a run that changed files, and none of it for a reader who may not read the run.
-"""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -35,7 +30,6 @@ from tests.hub.test_chat_runs import (  # noqa: F401 (app_key, client and hub ar
 
 
 def called(client, worker: dict, run_id: int, first: int, *calls: dict) -> None:
-    """Tool calls (ACP's tool_call events) of the agent of run ``run_id``, numbered from ``first``."""
     at = datetime.now(UTC).isoformat()
     events = [{"seq": first + n, "at": at, "kind": "tool_call", "body": body} for n, body in enumerate(calls)]
     response = client.post(f"/v1/worker/runs/{run_id}/events", json={"events": events}, headers=worker["headers"])
@@ -80,7 +74,6 @@ def test_a_failed_chat_runs_hub_message_carries_its_turn_for_who_may_read_the_ru
     assert turn["started_at"] is not None and turn["finished_at"] is not None
     assert thread(client, hub["other"], chat["id"], mention["id"])[0]["turn"] is None, "the person's message has none"
 
-    # the hub's sink no longer carries the project's default label: the runs of no plan read as none on the hub
     closed = [{**sink, "clearance": {"level": "public", "location": "any"}} for sink in OPEN_SINKS]
     body = {**credentials_api.registration(credentials_api.DISPATCHED), "sinks": closed}
     assert client.put(f"/v1/projects/{PROJECT}", json=body, headers=hub["admin"]).status_code == 200

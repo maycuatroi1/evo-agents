@@ -1,17 +1,3 @@
-"""``evo-agents hub secret set|list|bind|delete`` and ``evo-agents hub run credentials``, as a signed-in member runs
-them, and the refusal ``hub run send`` prints for a worker that takes runs dispatched from the web only.
-
-The checks step 12 of the worker-credentials plan names: ``secret set`` has no flag that takes the value and reads it
-from stdin when stdin is not a terminal, else asks for it with getpass; every argument is checked before the value is
-read; no command prints a value, not even in an error; ``secret list --json`` and ``run credentials --json`` print the
-keys the contract declares (seam hub-cli-v1); ``run credentials`` lists each lease of a run with its name, provider,
-target, worker and times, revoked ones included, for the run's owner alone; and ``run send`` prints why a worker set to
-take runs dispatched from the web only refuses a token's message to the run it holds (a dispatch names no worker any
-more: the hub places each run of an agent on its pool, plan agent-dedicated-pools).
-
-The parsing of arguments and values runs without Postgres; everything that needs the hub skips without
-EVO_HUB_TEST_DSN."""
-
 import io
 import json
 import secrets
@@ -33,20 +19,15 @@ needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 
 
 def sample(prefix: str) -> str:
-    """A value drawn for this test, so that finding it anywhere cannot be a coincidence."""
     return prefix + secrets.token_hex(16)
 
 
 class Unread(io.StringIO):
-    """A stdin that is not a terminal and fails the test when read: the command was to stop before the value."""
-
     def read(self, *args):
         raise AssertionError("the value was read")
 
 
 class Terminal(io.StringIO):
-    """A stdin that is a terminal; the value comes from getpass, never from reading it."""
-
     def isatty(self) -> bool:
         return True
 
@@ -55,7 +36,6 @@ class Terminal(io.StringIO):
 
 
 def run_cli(monkeypatch, capsys, home, *args: str, stdin=None) -> SimpleNamespace:
-    """``evo-agents ARGS`` in this process, as the member whose credentials ``home`` holds, with ``stdin``."""
     with monkeypatch.context() as patched:
         patched.setenv("HOME", str(home))
         patched.setattr(sys, "stdin", Unread() if stdin is None else stdin)
@@ -66,7 +46,6 @@ def run_cli(monkeypatch, capsys, home, *args: str, stdin=None) -> SimpleNamespac
 
 @pytest.fixture
 def asked(monkeypatch):
-    """getpass as a person at a terminal answers it: each prompt recorded, the answer the test sets."""
     prompts: list[str] = []
     answer = SimpleNamespace(value="")
 
@@ -76,9 +55,6 @@ def asked(monkeypatch):
 
     monkeypatch.setattr(values.getpass, "getpass", getpass)
     return SimpleNamespace(prompts=prompts, answer=answer)
-
-
-# Without a hub
 
 
 def test_set_takes_no_value_on_its_command_line():
@@ -193,7 +169,7 @@ def test_without_a_sign_in_the_value_is_not_asked_for(monkeypatch, capsys, tmp_p
 def test_a_value_the_hub_would_refuse_is_refused_without_being_shown(
     monkeypatch, capsys, tmp_path, kind, value, problem
 ):
-    home = write_credentials(tmp_path / "home", HUB_URL, "owner", "evh_unused")  # never reached: refused before
+    home = write_credentials(tmp_path / "home", HUB_URL, "owner", "evh_unused")
     target = ("--env-var", "API") if kind == "env" else ("--url-prefix", "https://gitlab.example.org/group")
     if kind == "forge":
         target += ("--expires", "2027-01-31")
@@ -262,8 +238,6 @@ def test_the_commands_of_secrets_and_leases_are_in_the_contract():
     }
 
 
-# Against a hub
-
 if pg.DSN:
     import httpx
     from cryptography.hazmat.primitives import serialization
@@ -278,7 +252,6 @@ if pg.DSN:
 
 @pytest.fixture(scope="module")
 def app_key():
-    """The GitHub App's key pair for this module: the private PEM the hub signs with, the public one the fake checks."""
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     private = key.private_bytes(
         serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL, serialization.NoEncryption()
@@ -289,8 +262,6 @@ def app_key():
 
 @pytest.fixture
 def hub(hub_db, tmp_path, github, app_key):
-    """The hub under uvicorn with its sealing key and GitHub App, project evo-agents and plan credentials-smoke of
-    ``tests.hub.test_credentials_api``, and a home signed in to it for owner and someone-else."""
     app = create_app(leases_api.hub_config(hub_db, tmp_path, github, app_key))
     with serving(app) as url, httpx.Client(base_url=url, timeout=10) as client:
         headers = leases_api.members(client, github)
@@ -401,8 +372,6 @@ def test_set_list_and_delete_a_secret_without_ever_printing_its_value(hub, monke
     for result in (piped, typed, again, table):
         nowhere(result, oauth, replaced, glpat)
 
-    # the value stored is what was piped or typed, the final line break dropped: what a run's worker gets, from the
-    # account pool of the run's agent
     leases_api.account_pool(hub.client, "claude-oauth")
     worker = leases_api.worker_of(hub.client, hub.headers["owner"], "desk")
     run_id = leases_api.step_run(hub.client, hub.headers["owner"], "evo-agents", worker)
@@ -411,7 +380,6 @@ def test_set_list_and_delete_a_secret_without_ever_printing_its_value(hub, monke
     dump = live.table_dump(hub.db)
     assert oauth not in dump and replaced not in dump and glpat not in dump
 
-    # the hub's refusals come back as its message, and never with the value
     refusals = (
         (("--worker", "nobodys"), "nobodys is not a worker of yours"),
         (("--project", "nope"), "nope"),
@@ -516,7 +484,7 @@ def test_run_credentials_lists_each_lease_of_a_run_for_its_owner_alone(hub, monk
     oauth, glpat = sample("oauth-"), sample("glpat-")
     leases_api.env_secret(hub.client, hub.headers["owner"], "claude-oauth", "CLAUDE_CODE_OAUTH_TOKEN", oauth)
     leases_api.git_secret(hub.client, hub.headers["owner"], "gitlab-kb", GITLAB_KB, glpat)
-    leases_api.account_pool(hub.client, "claude-oauth")  # the model account of the run's agent
+    leases_api.account_pool(hub.client, "claude-oauth")
     worker = leases_api.worker_of(hub.client, hub.headers["owner"], "mac-mini")
     run_id = leases_api.plan_run(hub.client, hub.headers["owner"], worker)
 
@@ -547,7 +515,6 @@ def test_run_credentials_lists_each_lease_of_a_run_for_its_owner_alone(hub, monk
         nowhere(result, oauth, glpat, token)
     assert oauth not in json.dumps(printed) and glpat not in json.dumps(printed) and token not in json.dumps(printed)
 
-    # given back, each shows when; the next ask leases them again, as new rows for the token
     assert leases_api.give_back(hub.client, worker["headers"], run_id).status_code == 200
     after = ok(run_of(hub, monkeypatch, capsys, "owner", "credentials", str(run_id)))
     states = [line.split()[-3:] for line in after.out.splitlines()[1:-1]]

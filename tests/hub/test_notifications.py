@@ -1,12 +1,3 @@
-"""Notifications on the hub: the notices a plan run's worker sends, the ones the hub sends when a plan run ends, the
-outbox with a delivery per channel that is on, the job that delivers them through the channel registry, and the
-routes a member reads them with.
-
-The checks step 4 of the plan-runs-and-decisions plan names for notifications: a fake channel in the registry gets
-its delivery and is tried again when it fails. Around it: the web is delivered at once, the fifth failure fails the
-delivery, a kind without a class or a channel turned off fails at once, the member's list, count and read, and the
-audit row of a read that names ids and no text."""
-
 from types import SimpleNamespace
 
 import pytest
@@ -38,7 +29,6 @@ PUSHED = {
     "branch": "main",
     "commits": [SHA, "b" * 40],
 }
-# A notice that asks for attention, so its member's channels get it: a push only reports (``runs.REPORT_NOTICE_KINDS``).
 FAILED = {**PUSHED, "kind": "run_failed", "title": "Step 3 of fleet failed", "body": "Its verify exited 1."}
 
 
@@ -50,15 +40,12 @@ def client(hub_db, tmp_path, github):
 
 @pytest.fixture
 def hub(client, github) -> dict:
-    """test_plan_runs' ``hub``: the project, its members, and the plan fleet pushed by owner."""
     headers = members(client, github)
     push(client, headers["owner"], plan_body())
     return headers
 
 
 class FakeChannel(notice_channels.Channel):
-    """Records what it is handed; fails while ``failures`` says so."""
-
     sent: list = []
     failures = 0
 
@@ -96,7 +83,6 @@ def notice(client, worker: dict, run_id: int, **body):
 
 
 def alert(client, worker: dict, run_id: int, **body):
-    """A notice of FAILED, which reaches the member's channels."""
     return notice(client, worker, run_id, **{**FAILED, **body})
 
 
@@ -120,7 +106,6 @@ def due_now(db) -> None:
 
 
 def due_in(db, *where) -> list[tuple]:
-    """Seconds until each delivery that matches ``where`` is due."""
     return sql(db, select(extract("epoch", DELIVERIES.c.next_at - func.now())).where(*where))
 
 
@@ -141,8 +126,6 @@ def read(client, headers, **body):
 
 
 def test_mark_unread(client, hub, hub_db):
-    """A read notice goes back to unread by id, only the member's own; the audit names ids; ``attention`` counts the
-    open decisions that block a run or came after ``since``."""
     worker, run = started(client, hub)
     first = alert(client, worker, run["id"]).json()
     ask = {
@@ -155,10 +138,8 @@ def test_mark_unread(client, hub, hub_db):
     unread = "/v1/me/notifications/unread"
     marked = client.post(unread, json={"ids": [first["id"], 999999]}, headers=hub["owner"])
     assert marked.status_code == 200 and marked.json() == {"marked": 1, "unread": 1}
-    assert (
-        client.post(unread, json={"ids": [first["id"]]}, headers=hub["owner"]).json()["marked"] == 0
-    )  # unread already
-    assert client.post(unread, json={"ids": [first["id"]]}, headers=hub["other"]).json()["marked"] == 0  # not theirs
+    assert client.post(unread, json={"ids": [first["id"]]}, headers=hub["owner"]).json()["marked"] == 0
+    assert client.post(unread, json={"ids": [first["id"]]}, headers=hub["other"]).json()["marked"] == 0
     for body in ({}, {"ids": []}):
         assert client.post(unread, json=body, headers=hub["owner"]).status_code == 422, body
     assert [row[:3] for row in audit_rows(hub_db, "notification")][-1:] == [
@@ -170,13 +151,9 @@ def test_mark_unread(client, hub, hub_db):
         assert response.status_code == 200, response.text
         return response.json()["count"]
 
-    # the run is running, so the open decision counts only when it was opened after the last visit
     assert attention(since="2999-01-01T00:00:00Z") == 0 and attention() == 0
-    assert attention(since="2000-01-01T00:00:00Z") == 1  # opened after the last visit
+    assert attention(since="2000-01-01T00:00:00Z") == 1
     assert client.get("/v1/me/notifications/attention", headers=hub["other"]).json() == {"count": 0}
-
-
-# Notices
 
 
 def test_a_notice_notifies_the_owner_with_a_delivery_per_channel_that_is_on(client, hub, hub_db, fake):
@@ -199,7 +176,6 @@ def test_a_notice_notifies_the_owner_with_a_delivery_per_channel_that_is_on(clie
     assert sent["details"] == {"repo": "agent-skills", "branch": "main", "commits": [SHA, "b" * 40]}
     assert (sent["body"], sent["read_at"], sent["decision_state"]) == ("Its verify exited 1.", None, None)
     assert sent["report"] is False
-    # the web and the owner's channel that is on; not the one turned off, nor anyone else's
     assert deliveries(hub_db) == [("web", "pending", 0, None), ("fake", "pending", 0, None)]
     run_events = tables.run_events
     events = sql(
@@ -217,7 +193,7 @@ def test_a_notice_notifies_the_owner_with_a_delivery_per_channel_that_is_on(clie
         {"kind": "deploy"},
         {"title": "two\nlines"},
         {"title": ""},
-        {"repo": "evo-cli"},  # not a repo of the run
+        {"repo": "evo-cli"},
         {"commits": ["abc"]},
         {"body": "é" * (8 * 1024 + 1)},
     ],
@@ -236,7 +212,7 @@ def test_only_the_worker_holding_a_plan_run_sends_its_notices(client, hub, hub_d
     assert client.post(f"/v1/worker/runs/{run['id']}/notices", json=PUSHED, headers=as_member).status_code == 403
     (single,) = dispatch_steps(client, hub["owner"], [2], plan_id="rollout").json()
     assert claim(client, other)["id"] == single["id"]
-    assert notice(client, other, single["id"], repo=None).status_code == 404  # a run of one step sends no notice
+    assert notice(client, other, single["id"], repo=None).status_code == 404
     assert sql(hub_db, NOTIFICATION_COUNT) == [(0,)]
 
 
@@ -255,7 +231,6 @@ def test_a_plan_run_that_finishes_or_fails_notifies_its_owner(client, hub, hub_d
         "details": {"plan_id": PLAN, "steps": ["2", "3", "4"]},
     }
 
-    # a plan with a step left: done sends nothing, failed sends run_failed
     push(client, hub["owner"], plan_body("second"))
     second = client.post(f"/v1/projects/{PROJECT}/plan-runs", json={"plan_id": "second"}, headers=hub["owner"]).json()
     assert claim(client, worker)["id"] == second["id"]
@@ -271,9 +246,6 @@ def test_a_plan_run_that_finishes_or_fails_notifies_its_owner(client, hub, hub_d
     assert sql(hub_db, NOTIFICATION_COUNT) == [(2,)]
 
 
-# Delivery
-
-
 def test_the_job_delivers_on_the_web_at_once_and_tries_a_failing_channel_again(client, hub, hub_db, fake):
     add_channel(hub_db, OWNER, "fake", config={"chat_id": 42})
     worker, run = started(client, hub)
@@ -284,12 +256,12 @@ def test_the_job_delivers_on_the_web_at_once_and_tries_a_failing_channel_again(c
     assert web == ("web", "delivered", 1, None)
     assert channel == ("fake", "pending", 1, "RuntimeError: the fake service answered 503 for chat 42")
     ((wait,),) = due_in(hub_db, DELIVERIES.c.channel_id.is_not(None))
-    assert 50 < wait <= 60  # tried again after a minute
-    assert deliver(client) == {"delivered": 0, "retried": 0, "failed": 0}  # not due yet
+    assert 50 < wait <= 60
+    assert deliver(client) == {"delivered": 0, "retried": 0, "failed": 0}
     due_now(hub_db)
     assert deliver(client) == {"delivered": 0, "retried": 1, "failed": 0}
     ((wait,),) = due_in(hub_db, DELIVERIES.c.state == "pending")
-    assert 110 < wait <= 120  # then after two
+    assert 110 < wait <= 120
     due_now(hub_db)
     assert deliver(client) == {"delivered": 1, "retried": 0, "failed": 0}
     assert deliveries(hub_db)[1][:3] == ("fake", "delivered", 3)
@@ -307,7 +279,7 @@ def test_the_job_delivers_on_the_web_at_once_and_tries_a_failing_channel_again(c
 
 def test_the_fifth_failure_fails_a_delivery_and_a_channel_without_a_class_fails_at_once(client, hub, hub_db, fake):
     add_channel(hub_db, OWNER, "fake")
-    add_channel(hub_db, OWNER, "pager")  # no class in the registry
+    add_channel(hub_db, OWNER, "pager")
     worker, run = started(client, hub)
     alert(client, worker, run["id"])
     fake.failures = 10
@@ -320,10 +292,9 @@ def test_the_fifth_failure_fails_a_delivery_and_a_channel_without_a_class_fails_
     assert deliver(client) == {"delivered": 0, "retried": 0, "failed": 1}
     assert deliveries(hub_db)[1] == ("fake", "failed", 5, "RuntimeError: the fake service answered 503 for chat None")
     due_now(hub_db)
-    assert deliver(client) == {"delivered": 0, "retried": 0, "failed": 0}  # a failed delivery is never tried again
+    assert deliver(client) == {"delivered": 0, "retried": 0, "failed": 0}
     assert fake.sent == []
 
-    # a channel turned off after the notification was stored fails its delivery instead of sending
     channel = add_channel(hub_db, "someone-else", "fake")
     notification = client.portal.call(_notify, client.app.state.engine, user_id(hub_db, "someone-else"))
     sql(hub_db, update(CHANNELS).values(enabled=False).where(CHANNELS.c.id == channel))
@@ -337,8 +308,6 @@ def test_the_fifth_failure_fails_a_delivery_and_a_channel_without_a_class_fails_
 
 
 class BrokenChannel(notice_channels.Channel):
-    """Its ``prepare`` runs a statement the database refuses."""
-
     async def prepare(self, conn, notification):
         await conn.execute(select(literal(1) / literal(0)))
         return notification
@@ -353,27 +322,25 @@ def test_notification_db_error_fails_its_own_delivery_and_the_pass_goes_on(clien
     add_channel(hub_db, OWNER, "fake")
     worker, run = started(client, hub)
     alert(client, worker, run["id"])
-    # prepare's statement fails in a savepoint: its delivery is tried again, the web and the fake one go out
     assert deliver(client) == {"delivered": 2, "retried": 1, "failed": 0}
     web, broken, sent = deliveries(hub_db)
     assert (web[:2], sent[:2]) == (("web", "delivered"), ("fake", "delivered"))
     assert broken[:3] == ("broken", "pending", 1) and "DivisionByZero" in broken[3]
 
-    # a database error outside any savepoint ends the delivery's transaction: that delivery alone fails its try
     alert(client, worker, run["id"])
     real = notice_deliveries._deliver_one
     first = []
 
     async def failing(conn, delivery_id, instances, config):
         if not first:
-            first.append(delivery_id)  # the broken channel's delivery of the first notice, due again
+            first.append(delivery_id)
             await conn.execute(select(func.cast(literal("x"), Integer)))
         return await real(conn, delivery_id, instances, config)
 
     monkeypatch.setattr(notice_deliveries, "_deliver_one", failing)
     due_now(hub_db)
     report = deliver(client)
-    assert report["delivered"] == 2 and report["retried"] == 2  # the web and fake ones of the second notice
+    assert report["delivered"] == 2 and report["retried"] == 2
     (state, attempts, error), *_ = sql(
         hub_db,
         select(DELIVERIES.c.state, DELIVERIES.c.attempts, DELIVERIES.c.last_error).where(DELIVERIES.c.id == first[0]),
@@ -382,7 +349,6 @@ def test_notification_db_error_fails_its_own_delivery_and_the_pass_goes_on(clien
 
 
 async def _notify(engine, member: int) -> int:
-    """A notice for ``member``, stored through the outbox."""
     async with engine.begin() as conn:
         return await NOTIFIER.notify(
             conn, user_id=member, kind="notice", notice_kind="run_failed", title="Plan run of fleet failed"
@@ -426,9 +392,6 @@ def test_the_web_session_the_outbox_reads_is_the_one_security_issues():
     assert notice_models.WEB_SESSION == security.WEB
 
 
-# The member's notifications
-
-
 def test_a_member_lists_counts_and_reads_their_notifications(client, hub, hub_db):
     worker, run = started(client, hub)
     first = alert(client, worker, run["id"]).json()
@@ -441,21 +404,19 @@ def test_a_member_lists_counts_and_reads_their_notifications(client, hub, hub_db
     assert asked.status_code == 201, asked.text
     second = notice(client, worker, run["id"], kind="merge_default_branch", title="Merged into main").json()
     page = listed(client, hub["owner"])
-    # the open decision first, then the newest first
     assert [item["kind"] for item in page["notifications"]] == ["decision", "notice", "notice"]
     assert [item["id"] for item in page["notifications"][1:]] == [second["id"], first["id"]]
     assert page["total"] == 3 and page["notifications"][0]["decision_state"] == "open"
     assert listed(client, hub["owner"], kind="notice")["total"] == 2
     assert listed(client, hub["owner"], project="elsewhere")["total"] == 0
     assert listed(client, hub["owner"], limit=1, offset=1)["notifications"][0]["id"] == second["id"]
-    # the merge only reports: it is read already (criterion a4)
     assert count(client, hub["owner"]) == {"unread": 2, "open_decisions": 1, "open_proposals": 0}
     assert count(client, hub["other"]) == {"unread": 0, "open_decisions": 0, "open_proposals": 0}
 
     marked = read(client, hub["owner"], ids=[first["id"], 999999])
     assert marked.status_code == 200 and marked.json() == {"read": 1, "unread": 1}
-    assert read(client, hub["owner"], ids=[first["id"]]).json() == {"read": 0, "unread": 1}  # read already
-    assert read(client, hub["other"], ids=[second["id"]]).json() == {"read": 0, "unread": 0}  # not theirs
+    assert read(client, hub["owner"], ids=[first["id"]]).json() == {"read": 0, "unread": 1}
+    assert read(client, hub["other"], ids=[second["id"]]).json() == {"read": 0, "unread": 0}
     assert [item["kind"] for item in listed(client, hub["owner"], unread=True)["notifications"]] == ["decision"]
     for body in ({}, {"ids": [first["id"]], "all": True}, {"ids": []}, {"all": False}):
         assert read(client, hub["owner"], **body).status_code == 422, body
@@ -464,15 +425,13 @@ def test_a_member_lists_counts_and_reads_their_notifications(client, hub, hub_db
         "unread": 0,
         "open_decisions": 1,
         "open_proposals": 0,
-    }  # read, still to be answered
-    # the audit names the notifications, never their text
+    }
     assert [row[:3] for row in audit_rows(hub_db, "notification")] == [
         ("notification.read", f"notifications:{first['id']}", OWNER),
         ("notification.read", "notifications:all count=1", OWNER),
     ]
     assert listed(client, hub["owner"])["notifications"][0]["read_at"] is not None
 
-    # without a grant on the project, its notifications are not shown
     grants = f"/v1/admin/projects/{PROJECT}/grants/{OWNER}"
     assert client.delete(grants, headers=hub["admin"]).status_code in (200, 204)
     assert listed(client, hub["owner"])["total"] == 0
@@ -494,7 +453,6 @@ def test_an_answered_decision_is_listed_by_age_and_the_project_filter_keeps_the_
     answered = client.post(answer, json={"option": "yes"}, headers=hub["owner"])
     assert answered.status_code == 200, answered.text
     page = listed(client, hub["owner"], project=PROJECT)
-    # no decision is open any more: the newest first, the answered decision among the notices
     assert [(item["kind"], item["decision_state"]) for item in page["notifications"]] == [
         ("notice", None),
         ("decision", "answered"),
@@ -514,14 +472,13 @@ def test_the_list_finds_words_of_a_title_or_body_and_keeps_one_runs_own(client, 
     merged = notice(client, worker, run["id"], kind="merge_default_branch", title="Merged into main").json()
     assert [item["id"] for item in listed(client, hub["owner"], q="merged")["notifications"]] == [merged["id"]]
     assert [item["id"] for item in listed(client, hub["owner"], q=" CATALOG ")["notifications"]] == [pushed["id"]]
-    # the words are taken as they are: % and _ match only themselves
     assert [item["id"] for item in listed(client, hub["owner"], q="100%")["notifications"]] == [pushed["id"]]
     assert listed(client, hub["owner"], q="%")["total"] == 1
     assert listed(client, hub["owner"], q="_")["total"] == 0
     assert listed(client, hub["owner"], q="   ")["total"] == 2
     assert listed(client, hub["owner"], run=run["id"])["total"] == 2
     assert listed(client, hub["owner"], run=run["id"] + 1)["total"] == 0
-    assert listed(client, hub["other"], q="merged")["total"] == 0  # not theirs
+    assert listed(client, hub["other"], q="merged")["total"] == 0
     too_long = client.get("/v1/me/notifications", params={"q": "x" * 201}, headers=hub["owner"])
     assert too_long.status_code == 422
 
@@ -532,11 +489,7 @@ def test_a_notification_is_one_line_of_at_most_200_characters():
     assert len(long) == 200 and long.endswith("...")
 
 
-# Notices that only report (plan hub-attention-runtime, criterion a4)
-
-
 def _store(client, **fields) -> int:
-    """A notification stored through ``NOTIFIER.notify``, as the hub's own senders store theirs; its id."""
 
     async def store():
         async with client.app.state.engine.begin() as conn:
@@ -550,7 +503,6 @@ def _project_id(db) -> int:
 
 
 def _reports(client, hub, hub_db, worker, run) -> dict[str, int]:
-    """One notice of each kind that only reports, to the owner of ``run``: their ids by kind."""
     owner, project = user_id(hub_db, OWNER), _project_id(hub_db)
     common = {"user_id": owner, "kind": "notice", "project_id": project, "run_id": run["id"]}
     return {
@@ -578,7 +530,6 @@ def test_report_notices_are_read_wait_for_a_channels_digest_and_are_still_listed
         title="Was the merge of !4 fine?",
         details={"ask": "sample", "sample_id": 1},
     )
-    # what only reports is not counted unread: the failed run and the merge that asks are
     assert count(client, hub["owner"]) == {"unread": 2, "open_decisions": 0, "open_proposals": 0}
     page = listed(client, hub["owner"])
     shown = {item["id"]: item for item in page["notifications"]}
@@ -591,7 +542,6 @@ def test_report_notices_are_read_wait_for_a_channels_digest_and_are_still_listed
     assert (shown[asking]["report"], shown[asking]["read_at"]) == (False, None)
     assert {item["id"] for item in listed(client, hub["owner"], unread=True)["notifications"]} == {failed["id"], asking}
 
-    # a report goes to no device, and a chat channel keeps it for its digest (the hub's tier of these kinds)
     of = DELIVERIES.c.notification_id
     for notification_id in ids.values():
         found = select(DELIVERIES.c.channel_id.is_not(None), DELIVERIES.c.device_id, DELIVERIES.c.state)
@@ -599,7 +549,7 @@ def test_report_notices_are_read_wait_for_a_channels_digest_and_are_still_listed
             (False, None, "pending"),
             (True, None, "digest"),
         ]
-    assert deliver(client) == {"delivered": 8, "retried": 0, "failed": 0}  # 4 reports and 2 others, on the web and fake
+    assert deliver(client) == {"delivered": 8, "retried": 0, "failed": 0}
     assert sorted(outgoing.id for outgoing, _ in fake.sent) == sorted([failed["id"], asking])
 
 

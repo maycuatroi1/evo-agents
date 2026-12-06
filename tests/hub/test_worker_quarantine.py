@@ -1,15 +1,10 @@
-"""The quarantine of a worker that loses runs (plan runs-survive-bad-machines, criterion a2; docs/workers.md,
-Quarantine): a worker that lost 2 runs within 60 minutes claims no new run for 30 minutes, a loss of the whole hub
-counts for none, the owner hears of it once through machine_stopped, GET /v1/workers and ``worker list`` show it, and
-no dispatch loses three attempts on one worker in a row."""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
-pytest.importorskip("sqlalchemy")  # macOS and Windows install no hub-server extra; the quarantine reads with it
+pytest.importorskip("sqlalchemy")
 
 from evo_agents.hub.server.workers.repository.quarantine import (
     QUARANTINE_SECONDS,
@@ -29,7 +24,6 @@ def lost(minutes_ago: float, held_for: float = 20) -> Held:
 
 
 def kept(minutes_ago: float = 0, held_for: float = 120) -> Held:
-    """A run held from ``held_for`` minutes before ``minutes_ago`` to then, or still held at 0."""
     end = NOW - timedelta(minutes=minutes_ago)
     return Held(end - timedelta(minutes=held_for), None if minutes_ago == 0 else end, False)
 
@@ -43,9 +37,9 @@ def test_two_losses_within_the_window_quarantine_the_worker_from_the_last_of_the
 @pytest.mark.parametrize(
     "held",
     [
-        [lost(5)],  # one loss
-        [lost(5), lost(5 + QUARANTINE_WINDOW_SECONDS / 60 + 1)],  # two, further apart than the window
-        [lost(QUARANTINE_SECONDS / 60 + 1), lost(QUARANTINE_SECONDS / 60 + 10)],  # its quarantine ended
+        [lost(5)],
+        [lost(5), lost(5 + QUARANTINE_WINDOW_SECONDS / 60 + 1)],
+        [lost(QUARANTINE_SECONDS / 60 + 1), lost(QUARANTINE_SECONDS / 60 + 10)],
     ],
 )
 def test_no_quarantine_for_one_loss_losses_far_apart_or_one_that_ended(held):
@@ -53,10 +47,8 @@ def test_no_quarantine_for_one_loss_losses_far_apart_or_one_that_ended(held):
 
 
 def test_a_loss_of_the_whole_hub_counts_for_none():
-    # Two workers of three that held runs lost runs together: the hub's deploy, not their machines.
     hub_wide = {1: [lost(5), lost(6)], 2: [lost(7), lost(8)], 3: [kept()]}
     assert judge(hub_wide, [1, 2], NOW) == {}
-    # Two of four is not more than half: each machine lost its own.
     machines = {**hub_wide, 4: [kept()]}
     assert set(judge(machines, [1, 2], NOW)) == {1, 2}
 
@@ -71,8 +63,6 @@ def test_worker_list_shows_the_quarantine_and_an_older_hub_shows_none():
     assert "quarantined until " + until in describe({**row, "quarantined_until": until, "lost_runs": 2}, NOW)
     assert "quarantined" not in describe(row, NOW)
 
-
-# The hub's side, on Postgres.
 
 hub_only = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 
@@ -89,7 +79,6 @@ if pg.DSN:
 
 
 def lose(client, db, worker: dict, run_id: int) -> None:  # noqa: F811
-    """``worker`` claims run ``run_id``, runs it, and stops extending its lease; the reaper loses it."""
     assert h.claim(client, worker)["id"] == run_id
     h.moved(client, worker, run_id, "running")
     h.expire(db, run_id)
@@ -102,7 +91,6 @@ def next_of(db, run_id: int) -> int:
 
 
 def ended_long_ago(db, *run_ids: int) -> None:
-    """The losses of ``run_ids`` as if they were three hours old: any quarantine they opened is over."""
     r = tables.runs
     sql(db, update(r).where(r.c.id.in_(run_ids)).values(finished_at=func.now() - timedelta(hours=3)))
 
@@ -117,7 +105,7 @@ def test_a_worker_that_lost_two_runs_claims_none_and_shows_and_tells_it(client, 
     lose(client, db, mac, first)
     lose(client, db, mac, second)
 
-    h.steady(db, mac)  # steady, and still kept from new runs
+    h.steady(db, mac)
     assert h.claim(client, mac) is None
     shown = client.get(f"/v1/workers/{mac['id']}", headers=hub["owner"]).json()
     assert shown["quarantined_until"] is not None and shown["lost_runs"] == 2
@@ -148,7 +136,7 @@ def test_no_worker_gets_a_third_attempt_of_a_run_it_lost_twice(client, hub, hub_
     h.steady(db, mac)
     lose(client, db, mac, second)
     third = next_of(db, second)
-    ended_long_ago(db, first, second)  # out of quarantine, and steady
+    ended_long_ago(db, first, second)
     h.steady(db, mac)
     assert h.claim(client, mac) is None
     lab = h.add_worker(client, hub["owner"], "lab-02")
@@ -159,7 +147,7 @@ def test_no_worker_gets_a_third_attempt_of_a_run_it_lost_twice(client, hub, hub_
 def test_a_pinned_attempt_lost_twice_moves_to_another_ready_node(client, hub, hub_db):  # noqa: F811
     db = hub_db
     mac = h.add_worker(client, hub["owner"], "mac-mini")
-    lab = h.add_worker(client, hub["owner"], "lab-02")  # a ready node of the same agent's pool
+    lab = h.add_worker(client, hub["owner"], "lab-02")
     first, second = h.lost_once(client, hub, db, mac, steps=(4,), pinned=True)
     assert h.of_run(db, second, "pinned_worker_id") == [(mac["id"],)], "one loss: it waits for mac-mini"
     h.steady(db, mac)

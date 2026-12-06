@@ -1,13 +1,3 @@
-"""Runtimes of plugins on the hub, as criterion a6 of the plan hub-agent-plugins names it: the hub checks a dispatch's
-runtime against the runtimes its project registers (the core's, and <plugin>/<name> of the plugins it enabled that
-declare one with acp), 422 otherwise; a worker claims a run of a plugin's runtime only when its owner accepted the
-plugin (workers.plugins, PATCH /v1/workers/{id}), its daemon says it runs plugins' runtimes and its heartbeat reports
-the runtime available, which it learns from the declarations the answer to its heartbeat carries; a worker that has
-not accepted the plugin leaves the run queued, never failed; a run asking for any never takes a plugin's runtime; the
-claim hands the declaration; the runtime axis of an agent profile names plugins' runtimes too; a run whose plugin was
-disabled before its claim fails there, saying why. Runs of the core's runtimes are claimed as before
-(``tests.hub.test_runs``)."""
-
 from __future__ import annotations
 
 import hashlib
@@ -69,15 +59,12 @@ FOUND = {"available": True, "version": None, "reason": None, "models": ["small",
 def install(
     db, *, runtimes=(FAKE,), name: str = "sandbox", version: str = "1.0.0", contributes=None, permissions=None
 ) -> int:
-    """Plugin ``name`` installed at ``version``, declaring ``runtimes`` (or ``contributes`` whole) and asking for
-    ``permissions``, as the store would hold it."""
     p, v, users = tables.plugins, tables.plugin_versions, tables.users
     contributes = {"runtimes": list(runtimes)} if contributes is None else contributes
     data = manifest(id=name, version=version, permissions=permissions, config=None, contributes=contributes)
     with live.engine(db).begin() as conn:
         admin_id = conn.execute(select(users.c.id).where(users.c.login == live.ADMIN)).scalar_one()
         plugin_id = conn.execute(insert(p).values(name=name, publisher="acme").returning(p.c.id)).scalar_one()
-        # the bundle's digest as the store holds it: the hub reads a version's manifest once per plugin and digest
         sha = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
         row = {"plugin_id": plugin_id, "version": version, "sha256": sha, "size": 10, "r2_key": f"blobs/sha256/{sha}"}
         row |= {"publisher": "acme", "tier": "isolated", "manifest": data, "signature": {"kind": "ed25519"}}
@@ -96,8 +83,6 @@ def client(hub_db, tmp_path, github):
 
 @pytest.fixture
 def hub(client, github, hub_db) -> dict:
-    """The members of ``tests.hub.test_runs``, owner an admin of the project, and plugin sandbox installed with its
-    runtime fake, not enabled yet."""
     headers = members(client, github)
     granted = client.put(f"/v1/admin/projects/{PROJECT}/grants/{OWNER}", json=ADMIN_GRANT, headers=headers["admin"])
     assert granted.status_code == 200, granted.text
@@ -111,7 +96,6 @@ def enable(client, headers, name: str = "sandbox") -> None:
 
 
 def beat(client, worker: dict, *, features=FEATURES, runs_held=()) -> dict:
-    """A heartbeat of a daemon that says ``features``, reporting the worker's runtimes."""
     body = {
         "runtimes": worker["runtimes"],
         "checkouts": worker["checkouts"],
@@ -138,9 +122,6 @@ def state_of(db, run_id: int) -> str:
     return of_run(db, run_id, "state")[0][0]
 
 
-# The registry
-
-
 def test_a_dispatch_of_a_runtime_the_project_does_not_register_is_422_and_one_it_registers_is_queued(
     client, hub, hub_db
 ):
@@ -149,7 +130,7 @@ def test_a_dispatch_of_a_runtime_the_project_does_not_register_is_422_and_one_it
         f"runtime {RUNTIME} is not registered in project {PROJECT}: plugin sandbox is not enabled in project "
         f"{PROJECT}, or declares no runtime fake; it takes claude-code, opencode, codex; nothing was dispatched"
     )
-    for name in ("gemini", "Bad Name", "sandbox/fake/x"):  # neither of the core nor <plugin>/<name>
+    for name in ("gemini", "Bad Name", "sandbox/fake/x"):
         assert dispatch(client, hub["owner"], [2], runtime=name).status_code == 422, name
     assert not live.sql(hub_db, select(tables.runs.c.id)), "nothing was dispatched"
     enable(client, hub["owner"])
@@ -173,9 +154,6 @@ def test_a_plan_run_and_a_rerun_check_the_runtime_against_the_registry_too(clien
     assert "is not registered in project" in message(control(client, hub["owner"], run["id"], "rerun"), 422)
 
 
-# Which worker claims a run of a plugin's runtime
-
-
 def test_only_a_worker_whose_owner_accepted_the_plugin_and_whose_daemon_runs_it_claims_the_run(client, hub, hub_db):
     enable(client, hub["owner"])
     (run,) = dispatched(client, hub["owner"], [2], runtime=RUNTIME)
@@ -188,7 +166,7 @@ def test_only_a_worker_whose_owner_accepted_the_plugin_and_whose_daemon_runs_it_
     new = add_worker(client, hub["owner"], "new-daemon")
     answer = beat(client, new)
     assert answer["settings"]["plugins"] == [] and answer["plugin_runtimes"] == []
-    new["runtimes"] = {**RUNTIMES, RUNTIME: FOUND}  # as if it found the program anyway
+    new["runtimes"] = {**RUNTIMES, RUNTIME: FOUND}
     beat(client, new)
     assert claim(client, new) is None, "its owner did not accept the plugin"
     assert state_of(hub_db, run["id"]) == "queued", "the run waits; it does not fail"
@@ -242,12 +220,7 @@ def test_a_run_whose_plugin_was_disabled_before_its_claim_fails_there_saying_why
     assert error.startswith(f"runtime {RUNTIME} is no longer registered in project {PROJECT}: plugin sandbox was ")
 
 
-# The runtime axis of an agent profile
-
-
 def profile(client, headers, handle: str, runtimes: list[str]):
-    """POST of profile ``handle`` whose runtime axis allows ``runtimes``; one made gets an account pool of the owner's,
-    which its runs need."""
     body = {"handle": handle, "name": handle, "permissions": {"runtime": {"mode": "allowlist", "allow": runtimes}}}
     response = client.post(f"/v1/projects/{PROJECT}/agents", json=body, headers=headers)
     if response.status_code == 201:
@@ -273,7 +246,6 @@ def test_the_runtime_axis_of_an_agent_profile_names_and_limits_plugins_runtimes(
     )
     (run,) = dispatched(client, hub["owner"], [2], runtime=RUNTIME, profile="fake-only")
     (core,) = dispatched(client, hub["owner"], [4], profile="core-only")
-    # a node of each agent's pool
     worker = add_worker(client, hub["owner"], "mac-mini", runtimes={**RUNTIMES, RUNTIME: FOUND}, pool="fake-only")
     assert set_plugins(client, hub["owner"], worker, ["sandbox"]).status_code == 200
     beat(client, worker)
@@ -289,9 +261,6 @@ def test_the_runtime_axis_of_an_agent_profile_names_and_limits_plugins_runtimes(
     assert runtimes_of == {run["id"]: RUNTIME, core["id"]: "claude-code"}
 
 
-# The worker's plugins
-
-
 def test_the_plugins_of_a_worker_are_its_owners_bounded_and_audited(client, hub, hub_db):
     worker = add_worker(client, hub["owner"], "mac-mini")
     shown = client.get(f"/v1/workers/{worker['id']}", headers=hub["owner"]).json()
@@ -302,7 +271,7 @@ def test_the_plugins_of_a_worker_are_its_owners_bounded_and_audited(client, hub,
     assert set_plugins(client, hub["owner"], worker, [f"p{i}" for i in range(17)]).status_code == 422
     assert set_plugins(client, hub["other"], worker, ["sandbox"]).status_code == 404
     assert set_plugins(client, hub["admin"], worker, ["sandbox"]).status_code == 403
-    assert set_plugins(client, hub["owner"], worker, ["sandbox", "srs-docs"]).status_code == 200  # nothing changes
+    assert set_plugins(client, hub["owner"], worker, ["sandbox", "srs-docs"]).status_code == 200
     assert set_plugins(client, hub["owner"], worker, []).json()["plugins"] == []
     rows = [row for row in audit_rows(hub_db, "worker") if row[0] == "worker.update"]
     assert [row[1].rsplit(" ", 1)[1] for row in rows] == [

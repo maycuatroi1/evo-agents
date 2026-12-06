@@ -1,13 +1,3 @@
-"""The owner's secrets on the hub: PUT, GET and DELETE /v1/secrets (``evo_agents.hub.server.credentials.service.secrets``).
-
-The checks step 4 of the worker-credentials plan names: GET never carries a value; a project where the caller is not
-a writer is 403; another member's worker is 403; an env_var of DENIED_ENV, or with one of its prefixes, is 422; a hub
-admin does not see another owner's secrets; without EVO_HUB_SECRETS_KEY a write is 503; and the audit holds no value.
-Around them: the value is sealed under its owner, name and kind and opens to what was written; a git secret keeps its
-url_prefix in the form of normalize_origin with oauth2 as the default username; PUT replaces a secret whole; DELETE
-drops the sealed value and the bindings and revokes the leases; a web session writes only with X-Evo-CSRF; no log
-record and no table holds a value."""
-
 import json
 import logging
 import secrets
@@ -57,7 +47,6 @@ SECRET_FIELDS = {
 
 
 def sample(prefix: str = "sk-sample-") -> str:
-    """A value drawn for this test, so that finding it anywhere cannot be a coincidence."""
     return prefix + secrets.token_hex(16)
 
 
@@ -76,8 +65,6 @@ def client(config):
 
 @pytest.fixture
 def hub(client, github, hub_db):
-    """Projects demo and docs, where the owner is a writer, and notes, where the owner is a reader; another member, a
-    writer on demo; a hub admin who is a writer on demo and holds no grant on docs."""
     for name in ("demo", "docs", "notes"):
         add_project(hub_db, name)
     admin = bearer(live.sign_in(client, github, ADMIN, ADMIN_ID)["token"])
@@ -137,7 +124,6 @@ def user_id(db, login: str) -> int:
 
 
 def stored(db, owner: str, name: str) -> list[tuple]:
-    """(id, kind, env_var, url_prefix, username, sealed, nonce, key_id, deleted_at) of every row of the secret."""
     rows, users = tables.secrets, tables.users
     return sql(
         db,
@@ -159,7 +145,6 @@ def stored(db, owner: str, name: str) -> list[tuple]:
 
 
 def opened(config, db, owner: str, name: str) -> str:
-    """The value the live secret ``name`` of ``owner`` holds, opened as the hub opens it."""
     (row,) = [row for row in stored(db, owner, name) if row[8] is None]
     _, kind, *_, sealed, nonce, key_id, _ = row
     return Sealer(config.secrets_key).open(Sealed(sealed, nonce, key_id), secret_aad(user_id(db, owner), name, kind))
@@ -193,9 +178,6 @@ def count(db, table, *where) -> list[tuple]:
     return sql(db, select(func.count()).select_from(table).where(*where))
 
 
-# Writing and reading
-
-
 def test_a_secret_is_sealed_under_its_owner_name_and_kind_and_get_never_carries_its_value(client, hub, hub_db, config):
     value = sample()
     answer = written(client, hub["owner"], "claude-oauth", env_secret(value, projects=["demo", "docs", "demo"]))
@@ -214,7 +196,6 @@ def test_a_secret_is_sealed_under_its_owner_name_and_kind_and_get_never_carries_
     (secret,) = listed(client, hub["owner"])
     assert secret == {key: answer[key] for key in SECRET_FIELDS}
 
-    # the row holds the value sealed: it opens to what was written, and only as this owner's secret of this name
     (row,) = stored(hub_db, OWNER, "claude-oauth")
     assert value.encode() not in bytes(row[5])
     assert len(row[6]) == 12 and row[7] == Sealer(config.secrets_key).key_id
@@ -258,7 +239,6 @@ def test_a_git_secret_keeps_its_url_prefix_normalized_and_oauth2_as_the_default_
         assert password not in refused.text
     assert stored(hub_db, OWNER, "gitlab-bad") == []
 
-    # a git value is one line, as git's credential protocol reads it; no value holds a NUL
     assert put(client, hub["owner"], "gitlab-bad", git_secret("line one\nline two")).status_code == 422
     assert put(client, hub["owner"], "nul", env_secret("a\x00b")).status_code == 422
 
@@ -294,7 +274,7 @@ def test_a_put_replaces_the_secret_whole(client, hub, hub_db, config):
 
 
 def test_a_secret_needs_a_value_of_1_to_max_bytes_a_future_end_and_the_fields_of_its_kind(client, hub, hub_db):
-    big = "é" * (MAX_SECRET_BYTES // 2 + 1)  # fewer characters than the limit, more bytes
+    big = "é" * (MAX_SECRET_BYTES // 2 + 1)
     refused = put(client, hub["owner"], "big", env_secret(big))
     assert refused.status_code == 422 and f"{MAX_SECRET_BYTES} bytes" in refused.json()["message"]
     assert big not in refused.text
@@ -307,7 +287,7 @@ def test_a_secret_needs_a_value_of_1_to_max_bytes_a_future_end_and_the_fields_of
     past = (datetime.now(UTC) - timedelta(minutes=1)).isoformat()
     refused = put(client, hub["owner"], "old", env_secret(sample(), expires_at=past))
     assert refused.status_code == 422 and "past" in refused.json()["message"]
-    naive = (datetime.now() + timedelta(days=1)).replace(tzinfo=None).isoformat()  # no time zone: refused
+    naive = (datetime.now() + timedelta(days=1)).replace(tzinfo=None).isoformat()
     assert put(client, hub["owner"], "old", env_secret(sample(), expires_at=naive)).status_code == 422
 
     for body, says in (
@@ -319,7 +299,7 @@ def test_a_secret_needs_a_value_of_1_to_max_bytes_a_future_end_and_the_fields_of
     ):
         refused = put(client, hub["owner"], "mixed", body)
         assert refused.status_code == 422 and says in refused.json()["message"], refused.text
-    assert put(client, hub["owner"], "Upper", env_secret(sample())).status_code == 422  # names are lower case
+    assert put(client, hub["owner"], "Upper", env_secret(sample())).status_code == 422
     assert put(client, hub["owner"], "kind", {**env_secret(sample()), "kind": "file"}).status_code == 422
     assert {row[0] for row in sql(hub_db, select(tables.secrets.c.name))} == {"exact"}
 
@@ -336,16 +316,12 @@ def test_an_env_var_that_steers_the_shell_git_or_the_worker_is_422(client, hub, 
     assert count(hub_db, tables.secrets) == [(0,)]
 
 
-# Projects and workers
-
-
 def test_a_project_without_the_writer_role_is_403_and_one_out_of_sight_404(client, hub, hub_db):
     refused = put(client, hub["owner"], "token", env_secret(sample(), projects=["demo", "notes"]))
     assert refused.status_code == 403
     assert "writer role" in refused.json()["message"] and "notes" in refused.json()["message"]
     assert put(client, hub["other"], "token", env_secret(sample(), projects=["docs"])).status_code == 404
     assert put(client, hub["owner"], "token", env_secret(sample(), projects=["nowhere"])).status_code == 404
-    # a hub admin manages every project but holds no role on docs: no secret for it
     refused = put(client, hub["admin"], "token", env_secret(sample(), projects=["docs"]))
     assert refused.status_code == 403 and "you hold no role" in refused.json()["message"]
     assert count(hub_db, tables.secrets) == [(0,)]
@@ -364,9 +340,9 @@ def test_workers_are_the_callers_own_that_are_not_revoked_and_anyone_elses_is_40
     assert bindings(hub_db, "token") == [("demo", "box"), ("demo", "desk"), ("docs", "box"), ("docs", "desk")]
 
     for headers, workers in (
-        (hub["owner"], ["box", "other-box"]),  # another member's worker
-        (hub["owner"], ["nowhere"]),  # no worker by that name
-        (hub["admin"], ["box"]),  # a hub admin binds only to workers of their own
+        (hub["owner"], ["box", "other-box"]),
+        (hub["owner"], ["nowhere"]),
+        (hub["admin"], ["box"]),
     ):
         refused = put(client, headers, "token", env_secret(sample(), workers=workers))
         assert refused.status_code == 403, refused.text
@@ -376,10 +352,9 @@ def test_workers_are_the_callers_own_that_are_not_revoked_and_anyone_elses_is_40
     assert client.post(f"/v1/workers/{desk['worker']['id']}/revoke", headers=hub["owner"]).status_code == 200
     refused = put(client, hub["owner"], "token", env_secret(sample(), workers=["desk"]))
     assert refused.status_code == 403 and "not revoked" in refused.json()["message"]
-    assert written(client, hub["owner"], "token", env_secret(sample()))["workers"] == []  # any of the owner's
+    assert written(client, hub["owner"], "token", env_secret(sample()))["workers"] == []
     assert bindings(hub_db, "token") == [("demo", None)]
 
-    # a worker token is no credential for an owner's routes
     worker = bearer(other_box["token"])
     assert client.get("/v1/secrets", headers=worker).status_code == 403
     assert put(client, worker, "token", env_secret(sample())).status_code == 403
@@ -419,9 +394,6 @@ def test_a_secret_without_a_project_is_personal_bound_to_nothing_and_takes_no_wo
     assert bindings(hub_db, "cred-ai-openai") == [("demo", None)]
 
 
-# Who sees what
-
-
 def test_a_hub_admin_sees_only_their_own_secrets_and_the_stats_only_count(client, hub, hub_db):
     owners_value, admins_value = sample("owner-"), sample("admin-")
     written(client, hub["owner"], "claude-oauth", env_secret(owners_value))
@@ -431,7 +403,6 @@ def test_a_hub_admin_sees_only_their_own_secrets_and_the_stats_only_count(client
     assert [secret["name"] for secret in listed(client, hub["admin"])] == ["admin-token"]
     assert [secret["name"] for secret in listed(client, hub["owner"])] == ["claude-oauth", "gitlab-ops"]
     assert listed(client, hub["other"]) == []
-    # another owner's secret of the same name is another secret; deleting someone else's is 404
     assert client.delete("/v1/secrets/claude-oauth", headers=hub["admin"]).status_code == 404
     assert client.delete("/v1/secrets/claude-oauth", headers=hub["other"]).status_code == 404
     assert written(client, hub["other"], "claude-oauth", env_secret(sample()))["created"] is True
@@ -441,9 +412,6 @@ def test_a_hub_admin_sees_only_their_own_secrets_and_the_stats_only_count(client
     assert stats.status_code == 200
     assert (stats.json()["secrets"], stats.json()["secret_bindings"]) == (4, 4)
     assert owners_value not in stats.text and admins_value not in stats.text
-
-
-# Deleting
 
 
 def test_a_delete_drops_the_sealed_value_and_bindings_revokes_the_leases_and_frees_the_name(
@@ -487,7 +455,6 @@ def test_a_delete_drops_the_sealed_value_and_bindings_revokes_the_leases_and_fre
     assert revoked[live_lease] is not None and revoked[ended_lease] == given_back
     assert client.delete("/v1/secrets/claude-oauth", headers=hub["owner"]).status_code == 404
 
-    # the name is free again: a new secret, a new row
     again = written(client, hub["owner"], "claude-oauth", env_secret(sample()))
     assert again["created"] is True and again["workers"] == []
     assert len(stored(hub_db, OWNER, "claude-oauth")) == 2
@@ -506,17 +473,14 @@ def test_a_member_keeps_a_bounded_number_of_secrets(client, hub, hub_db, monkeyp
     written(client, hub["owner"], "two", env_secret(sample(), env_var="OTHER_TOKEN"))
     refused = put(client, hub["owner"], "three", env_secret(sample()))
     assert refused.status_code == 409 and "2 secrets" in refused.json()["message"]
-    assert written(client, hub["owner"], "two", env_secret(sample()))["created"] is False  # a replacement counts once
-    assert written(client, hub["other"], "three", env_secret(sample()))["created"] is True  # per member
-    assert client.delete("/v1/secrets/one", headers=hub["owner"]).status_code == 204  # a deleted one does not count
+    assert written(client, hub["owner"], "two", env_secret(sample()))["created"] is False
+    assert written(client, hub["other"], "three", env_secret(sample()))["created"] is True
+    assert client.delete("/v1/secrets/one", headers=hub["owner"]).status_code == 204
     assert written(client, hub["owner"], "three", env_secret(sample()))["created"] is True
 
 
-# The key
-
-
 def test_without_the_secrets_key_a_write_is_503_and_keeps_nothing(hub_db, tmp_path, github):
-    config = live.hub_config(hub_db, tmp_path, github)  # no EVO_HUB_SECRETS_KEY
+    config = live.hub_config(hub_db, tmp_path, github)
     with TestClient(create_app(config), base_url="https://hub.test") as client:
         add_project(hub_db, "demo")
         admin = bearer(live.sign_in(client, github, ADMIN, ADMIN_ID)["token"])
@@ -526,13 +490,10 @@ def test_without_the_secrets_key_a_write_is_503_and_keeps_nothing(hub_db, tmp_pa
         refused = put(client, owner, "claude-oauth", env_secret(value))
         assert refused.status_code == 503 and refused.json()["error"] == "unavailable"
         assert "EVO_HUB_SECRETS_KEY" in refused.json()["message"] and value not in refused.text
-        assert listed(client, owner) == []  # reading needs no key
+        assert listed(client, owner) == []
         assert client.delete("/v1/secrets/claude-oauth", headers=owner).status_code == 404
         assert count(hub_db, tables.secrets) == [(0,)]
         assert count(hub_db, tables.audit, tables.audit.c.action.like("secret.%")) == [(0,)]
-
-
-# The web
 
 
 def test_a_web_session_writes_only_with_its_csrf_header(client, hub, github, hub_db):
@@ -547,9 +508,6 @@ def test_a_web_session_writes_only_with_its_csrf_header(client, hub, github, hub
     refused = client.delete("/v1/secrets/claude-oauth", headers=cookie(session))
     assert refused.status_code == 403 and "X-Evo-CSRF" in refused.json()["message"]
     assert client.delete("/v1/secrets/claude-oauth", headers={**cookie(session), **csrf}).status_code == 204
-
-
-# The audit and the logs
 
 
 def test_neither_the_audit_nor_a_log_record_holds_a_value(client, hub, hub_db, caplog):
@@ -573,7 +531,6 @@ def test_neither_the_audit_nor_a_log_record_holds_a_value(client, hub, hub_db, c
     ]
     trail = client.get("/v1/admin/audit", params={"action": "secret.put"}, headers=hub["admin"])
     assert trail.status_code == 200, trail.text
-    # the audit is a hub admin's to read, and a secret's name is its owner's alone: the audit names it by id
     deletes = client.get("/v1/admin/audit", params={"action": "secret.delete"}, headers=hub["admin"]).text
     for name in names:
         assert name not in trail.text and name not in deletes

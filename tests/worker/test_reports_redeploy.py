@@ -1,8 +1,3 @@
-"""A run's reports (``runner.reports``) while the hub is redeployed: the proxy in front of it answers 404 for a moment
-before the new hub takes requests. That 404 is not the hub's, so the report is sent again until the hub takes it;
-only the hub's own 404 says the run is not this worker's. Runs #119 and #483 were dropped by a proxy's 404 and ended
-lost while their agents worked."""
-
 import asyncio
 import logging
 from types import SimpleNamespace
@@ -22,9 +17,6 @@ from tests.worker.test_sender import RUN_ID, bad_gateway, hub_not_found, proxy_n
 
 
 class StateHub:
-    """``POST /v1/worker/runs/{id}/state``: each call takes the next of ``answers``; with none left, it takes the
-    move and answers the run's new state."""
-
     def __init__(self, answers: list):
         self.answers = list(answers)
         self.calls: list[str] = []
@@ -52,7 +44,6 @@ class StateHub:
 
 
 async def report(hub: StateHub, state: str) -> tuple[dict, SimpleNamespace, list]:
-    """Report ``state`` of run RUN_ID to ``hub``: the hub's answer, the run, and what reached the daemon's fatal."""
     fatals: list = []
     url = await hub.start()
     try:

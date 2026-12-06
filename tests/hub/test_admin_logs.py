@@ -1,9 +1,3 @@
-"""The log files of the hub's services (``evo_agents.hub.log_files``) and GET /v1/admin/logs, which reads them.
-
-Hub admins only, each read with an audit row, each line masked again on its way out. The files outlive a container:
-one recreated beside the old one writes a file of its own in the same directory, and the old lines are still read;
-the pruning keeps a service's directory within its cap."""
-
 import logging
 import os
 import time
@@ -16,11 +10,10 @@ from evo_agents.hub.log import JsonFormatter
 from tests.hub import live
 
 LOGS = "/v1/admin/logs"
-HUB_TOKEN = "evh_" + "a1" * 20  # the shape of a hub token, which the masking knows
+HUB_TOKEN = "evh_" + "a1" * 20
 
 
 def container(monkeypatch, root, host: str, **limits) -> logging.Logger:
-    """A logger of a process of the api in the container ``host``, writing to the files under ``root``."""
     monkeypatch.setattr(log_files.socket, "gethostname", lambda: host)
     handler = log_files.FileHandler(log_files.Settings(root, "api", **limits))
     handler.setFormatter(JsonFormatter())
@@ -47,7 +40,6 @@ def test_only_hub_admins_read_logs(client, hub_db, tmp_path):
 
     folder = tmp_path / "logs" / "api"
     folder.mkdir(parents=True)
-    # a line written raw, as one logged before its secret was known would be
     (folder / "api-host-1-20261204T000000000000Z.log").write_text(
         '{"ts": "2001-01-01T00:00:00.000+00:00", "msg": "called long ago"}\n'
         f'{{"ts": "{time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime())}.000+00:00", "msg": "called with {HUB_TOKEN}"}}\n'
@@ -62,7 +54,6 @@ def test_only_hub_admins_read_logs(client, hub_db, tmp_path):
     lines = answer.json()["lines"]
     assert [line["process"] for line in lines] == ["api-host-1"], "the line older than since is left out"
     assert HUB_TOKEN not in lines[0]["text"] and "evh_***" in lines[0]["text"]
-    # a search for the secret finds nothing: the masked line is searched
     assert client.get(LOGS, params={"service": "api", "grep": HUB_TOKEN}, headers=admin).json()["lines"] == []
     assert client.get(LOGS, params={"service": "api", "since": "15d"}, headers=admin).status_code == 422
 
@@ -77,8 +68,8 @@ def test_logs_survive_a_new_container(monkeypatch, tmp_path):
     root = tmp_path / "logs"
     old = container(monkeypatch, root, "c0ffee")
     old.info("before the deploy")
-    old.handlers[0].close()  # the old container is gone; its file stays on the volume
-    time.sleep(0.01)  # a line's time is in milliseconds
+    old.handlers[0].close()
+    time.sleep(0.01)
 
     new = container(monkeypatch, root, "beef42")
     new.info("after the deploy")
@@ -91,7 +82,6 @@ def test_logs_survive_a_new_container(monkeypatch, tmp_path):
     newest, truncated = log_files.read(root / "api", timedelta(hours=1), 1)
     assert "after the deploy" in newest[0].text and truncated
 
-    # the pruning: a file older than the days goes, then the oldest until the directory fits its cap
     stale = root / "api" / "gone-1-20260101T000000000000Z.log"
     stale.write_text("x\n")
     os.utime(stale, (time.time() - 15 * 86400,) * 2)

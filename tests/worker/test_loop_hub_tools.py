@@ -1,9 +1,3 @@
-"""The hub's MCP server for the agent of a task run of a plugin's agent type (``evo_agents.worker.runtimes.hub_tools``),
-on Claude Code and on Codex: the brainstorm of @strategist and the use case of @ba the Loop hands out call the tools
-of the plugins canvas and srs, which a run on Codex had no way to reach (plan loop-engine, criterion a6; the checkpoint
-of step 1, answer 7). The adapters are the fakes of ``tests.worker.test_runtimes``; each test's configuration
-directories are its own."""
-
 from __future__ import annotations
 
 import asyncio
@@ -15,7 +9,7 @@ from tests.worker.test_agent_packs import _options
 from tests.worker.test_hub_mcp_server import RUN_ENV, SERVER, isolated
 from tests.worker.test_runtimes import _claude, _codex, _codex_samples, _collect, _context, _samples, needs
 
-TASK = {"kind": "task"}  # a task run's claim: always of an agent type
+TASK = {"kind": "task"}
 
 
 def test_loop_task_run_on_claude_code_gets_the_hubs_mcp_server_and_a_step_run_does_not(tmp_path):

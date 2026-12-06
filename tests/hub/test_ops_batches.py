@@ -1,9 +1,3 @@
-"""The queue of a project's operations events (plan hub-steward, criterion a7; ``evo_agents.hub.server.ops.repository.batches``): the
-events of a project whose default system turns ``ops`` on, and that no rule of tier 0 handled, gather by cause key into
-batches; a batch closes after ``debounce_minutes`` or at ``max_items``; an item tier 0 handled leaves its batch; a batch
-left with no item closes empty, with no run.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -35,8 +29,6 @@ def project_id(db) -> int:
 
 
 def system(db, ops: dict | None, *, default: bool = True) -> None:
-    """Give the project its system ``ops``, with ``ops`` as the key ops of its spec, its default unless ``default`` is
-    false."""
     spec = {"schema": "evo-agent-system/1", "name": "Ops", "nodes": [], "edges": []}
     if ops is not None:
         spec["ops"] = ops
@@ -62,7 +54,7 @@ def failed(client, db, run_id: int, cause: str, worker_id: int = 7) -> int:
     return record(client, db, hub_events.RUN_ENDED, **payload)
 
 
-NO_TIER0 = {"redelivered": 0, "orchestrated": 0, "read": 0, "stalled": 0, "queued_long": 0}  # tier 0 did nothing
+NO_TIER0 = {"redelivered": 0, "orchestrated": 0, "read": 0, "stalled": 0, "queued_long": 0}
 
 
 def run_pass(client, rules=None) -> dict:
@@ -165,7 +157,6 @@ def test_items_tier_0_handled_leave_and_an_emptied_batch_closes_without_a_run(cl
 
 
 def a_run(client, db, state: str) -> int:
-    """An author run of the project in state ``state``."""
     u = tables.users
     owner = sql(db, select(u.c.id).where(u.c.login == OWNER))[0][0]
     values = {"kind": "author", "project_id": project_id(db), "title": "Loop", "dispatched_by": owner}
@@ -210,8 +201,6 @@ def test_read_ops_defaults_and_bounds():
 
 
 def test_a_login_the_worker_holds_by_lease_is_no_item_and_a_failing_one_is(client, hub, hub_db):
-    """A worker whose runs authenticate with the hub's lease says ``leased`` for the runtime the machine has no login
-    of: no item. One whose lease failed with a 401, or whose run had no lease, says the machine's login again."""
     system(hub_db, {"enabled": True})
     run_pass(client)
     payload = {"worker_id": 7, "disk": "ok", "disk_free_pct": 40}
@@ -232,11 +221,9 @@ def test_a_login_the_worker_holds_by_lease_is_no_item_and_a_failing_one_is(clien
 
 
 def test_a_low_disk_of_workers_on_one_machine_is_one_batch_keyed_by_the_machine(client, hub, hub_db):
-    """The workers of one machine share its drive: their low disk alone gathers by the machine's name, one batch for
-    them all. A worker the hub knows no machine of, and a low disk with a failing login, stay by worker."""
     system(hub_db, {"enabled": True})
     run_pass(client)
-    one, two = (add_worker(client, hub["owner"], name, pool=None) for name in ("ea-one", "ea-two"))  # mac-mini.local
+    one, two = (add_worker(client, hub["owner"], name, pool=None) for name in ("ea-one", "ea-two"))
     low = {"disk": "low", "disk_free_pct": 5, "logins": {"claude-code": "ok"}}
     for worker in (one, two):
         record(client, hub_db, hub_events.WORKER_HEALTH, worker_id=worker["id"], **low)
@@ -253,7 +240,6 @@ def test_a_low_disk_of_workers_on_one_machine_is_one_batch_keyed_by_the_machine(
 
 
 def bound_secret(db, name: str, env_var: str) -> int:
-    """An env secret of owner, ``name`` for ``env_var``, bound to the project on any worker of theirs."""
     u, s = tables.users, tables.secrets
     owner_id = sql(db, select(u.c.id).where(u.c.login == OWNER))[0][0]
     sealed = {"sealed": b"x" * 32, "nonce": b"n" * 12, "key_id": "0123abcd"}
@@ -264,21 +250,17 @@ def bound_secret(db, name: str, env_var: str) -> int:
 
 
 def test_a_login_the_hub_would_lease_an_account_of_or_no_run_uses_is_no_item(client, hub, hub_db):
-    """The login of a runtime the hub leases the runs on the worker an account of is no item, though no run there took
-    one yet: on an agent's node, the model accounts of its account pool (claude-code here) and the other env secrets
-    bound to the project that reach it (ZHIPU_API_KEY for opencode); off it, any secret so bound. Nor is the login of a
-    runtime the worker does not offer. Any other login still is."""
     system(hub_db, {"enabled": True})
     run_pass(client)
     runtimes = {"claude-code": {"available": True}, "opencode": {"available": True}, "codex": {"available": False}}
-    worker = add_worker(client, hub["owner"], "node", runtimes=runtimes)  # a node of @evo-agents' pool
+    worker = add_worker(client, hub["owner"], "node", runtimes=runtimes)
     health = {"worker_id": worker["id"], "disk": "ok", "disk_free_pct": 40}
     out = {"claude-code": "unauthorized", "codex": "missing", "opencode": "unauthorized"}
     record(client, hub_db, hub_events.WORKER_HEALTH, **health, logins=out)
     assert run_pass(client)["queued"] == 1
     assert batches(hub_db)[-1][0] == f"worker.health|login:opencode:unauthorized|worker:{worker['id']}"
 
-    bound_secret(hub_db, "openai", "OPENAI_API_KEY")  # a model account: an agent's runs take their pool's alone
+    bound_secret(hub_db, "openai", "OPENAI_API_KEY")
     w = tables.workers
     sql(hub_db, update(w).values(runtimes={**runtimes, "codex": {"available": True}}).where(w.c.id == worker["id"]))
     out = {"claude-code": "unauthorized", "codex": "unauthorized", "opencode": "unauthorized"}
@@ -291,7 +273,7 @@ def test_a_login_the_hub_would_lease_an_account_of_or_no_run_uses_is_no_item(cli
     assert run_pass(client)["queued"] == 1
     assert batches(hub_db)[-1][0] == f"worker.health|login:codex:unauthorized|worker:{worker['id']}"
 
-    sql(hub_db, update(w).values(pool_id=None).where(w.c.id == worker["id"]))  # off the node: no pool, any binding
+    sql(hub_db, update(w).values(pool_id=None).where(w.c.id == worker["id"]))
     record(client, hub_db, hub_events.WORKER_HEALTH, **health, logins=out)
     assert run_pass(client)["queued"] == 1
     assert batches(hub_db)[-1][0] == f"worker.health|login:claude-code:unauthorized|worker:{worker['id']}"
@@ -308,21 +290,15 @@ def test_the_runtimes_an_account_logs_in():
 
 
 def test_a_pass_over_many_events_survives_psycopg_preparing_the_batch_insert(client, hub, hub_db):
-    """Production, 2026-12-02 from 22:54Z: a backlog of operations events made one reaper pass run ``enqueue`` more
-    than a dozen times on one connection; psycopg prepared the batch insert after its fifth run and Postgres planned it
-    generic, where ``ON CONFLICT ... WHERE state = $1`` matches no partial unique index, so every pass raised
-    InvalidColumnReference and the reaper stopped. The predicate is a literal, so the prepared insert still matches."""
     system(hub_db, {"enabled": True, "max_items": 1000})
     run_pass(client)
     for n in range(40):
-        failed(client, hub_db, 400 + n, "lease_lost", worker_id=1000 + n)  # a key of its own: one new batch each
+        failed(client, hub_db, 400 + n, "lease_lost", worker_id=1000 + n)
     assert run_pass(client)["queued"] == 40
     assert len(batches(hub_db)) == 40
 
 
 def test_the_other_upserts_on_a_partial_index_name_its_predicate_as_a_literal():
-    """The local run's insert and the facet's upsert, on partial unique indexes too, write their predicate as a literal,
-    so a prepared one still matches its index (the test above)."""
 
     class Conn:
         async def execute(self, statement):

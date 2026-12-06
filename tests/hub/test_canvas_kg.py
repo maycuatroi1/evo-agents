@@ -1,20 +1,3 @@
-"""The knowledge graph of a project on the hub that enables the core plugin canvas beside srs and tasks, as criterion
-a7 of plan living-lean-canvas names it: the worker's build reads the plugin's source (``evo_agents.hub.server.canvas.
-kg``) beside those of srs and tasks and the runs machines push.
-
-Checked here, end to end on the hub: making a canvas and editing a claim each queue a build, which joins the one that
-waits; the build holds the claim as a Claim node, its section with its text, the use case it links implementing it and
-the signal key it links measuring it; kg_path goes from the claim to the use case, the task that implements it and the
-plan step that implements the task; the claim carries the canvas's label and a member whose grant is below it sees
-none of it; a claim archived, and a canvas archived, leave the graph. The product, Northwind Pantry, is made up; the
-api and the worker run in this process and the blob store is moto's, as in ``tests.hub.test_kg``.
-
-As criterion a5 of plan problem-oriented-hub names it: the graph holds a problem of the project as a Problem node found
-by its code, and its section by the words of its statement; the plan that names it, the claim that links it and the
-goal that answers it each address it, kg_context of the plan lists it, and a write of a problem or a goal queues a
-build.
-"""
-
 from __future__ import annotations
 
 from importlib.metadata import EntryPoint
@@ -57,7 +40,6 @@ SIGNAL_KEY = f"signalkey:{STOCKOUTS}"
 
 @pytest.fixture
 def plugins_core(monkeypatch):
-    """The entry points of the core plugins with srs's, tasks's and canvas's, as the package installed declares them."""
     points = [point for point in core.entry_points(group=ENTRY_POINT_GROUP) if point.name not in CORE]
     points += list(CORE.values())
     monkeypatch.setattr(core, "entry_points", lambda *, group: list(points) if group == ENTRY_POINT_GROUP else [])
@@ -68,8 +50,6 @@ def plugins_core(monkeypatch):
 
 @pytest.fixture
 def hub(hub_db, tmp_path, s3, plugins_core):
-    """Project alpha of ``tests.hub.test_kg`` with an admin, owner, who enabled srs, tasks (granted plans:read) and
-    canvas, and declared the signal key of stock-outs."""
     client, found = open_hub(hub_db, tmp_path, s3)
     try:
         grant(client, found.admin, "owner", "admin", "internal")
@@ -97,7 +77,7 @@ def canvas_post(hub, path: str, body: dict, member: str = "alice", expect: int =
 
 def test_canvas_plugin_graph_on_the_hub_traces_a_claim_to_its_use_case_task_and_step(hub, tmp_path):
     put_plan(hub, PLAN)
-    machine(hub, tmp_path)  # the knowledge config, and a build of the plan
+    machine(hub, tmp_path)
     run_and_serve(hub)
     approve_sample(hub)
     links = {"use_cases": ["UC ORD-1"], "steps": ["rollout#1"]}
@@ -109,11 +89,11 @@ def test_canvas_plugin_graph_on_the_hub_traces_a_claim_to_its_use_case_task_and_
     assert queued(hub) == 0
 
     canvas_post(hub, "", {"slug": SLUG, "name": "Northwind Pantry"}, expect=201)
-    assert queued(hub) == 1  # making a canvas queued a build
+    assert queued(hub) == 1
     claim = {"cell": "solution", "text": "Ordering from the shelf with one tap cuts stock-outs"}
     claim |= {"use_cases": ["UC-ORD-001"], "signal_keys": [STOCKOUTS]}
     canvas_post(hub, f"/{SLUG}/edit", {"changes": [claim]})
-    assert queued(hub) == 1  # the edit's build joined the one that waits
+    assert queued(hub) == 1
     run_and_serve(hub)
     assert build_rows(hub)[0]["status"] == "succeeded", build_rows(hub)[0].get("error")
 
@@ -127,22 +107,20 @@ def test_canvas_plugin_graph_on_the_hub_traces_a_claim_to_its_use_case_task_and_
     assert {USE_CASE, TICKET, STEP} <= {step["id"] for step in chains["nodes"]}
     measured = tool_ok(hub, "kg_path", {"from": CLAIM, "to": SIGNAL_KEY})["structuredContent"]
     assert measured["found"] and measured["edges"][0]["rel"] == "measured_by"
-    for hidden in (CLAIM, f"{CANVAS}#CL-1", CANVAS, SIGNAL_KEY):  # carol's grant stops at public
+    for hidden in (CLAIM, f"{CANVAS}#CL-1", CANVAS, SIGNAL_KEY):
         assert call_tool(hub, "kg_node", {"id": hidden}, member="carol").json()["isError"], hidden
 
     canvas_post(hub, f"/{SLUG}/edit", {"changes": [{"claim": "CL-1", "base_rev": 1, "archived": True}]})
     assert queued(hub) == 1
     run_and_serve(hub)
-    assert call_tool(hub, "kg_node", {"id": CLAIM}).json()["isError"]  # an archived claim leaves the graph
+    assert call_tool(hub, "kg_node", {"id": CLAIM}).json()["isError"]
     assert node(hub, CANVAS)["kind"] == "Document"
     archived = hub.client.post(f"/v1/x/canvas/{PROJECT}/canvases/{SLUG}/archive", headers=hub.owner)
     assert archived.status_code == 200, archived.text
     assert queued(hub) == 1
     run_and_serve(hub)
-    assert call_tool(hub, "kg_node", {"id": CANVAS}).json()["isError"]  # so does an archived canvas
+    assert call_tool(hub, "kg_node", {"id": CANVAS}).json()["isError"]
 
-
-# Problems (plan problem-oriented-hub, criterion a5)
 
 PROBLEM = "problem:P-1"
 STOCK_OUTS = {
@@ -166,7 +144,7 @@ def test_problem_graph_on_the_hub_finds_a_problem_by_code_or_text_with_the_plan_
     made = hub.client.put(f"/v1/projects/{PROJECT}/problems/P-1", json=STOCK_OUTS, headers=hub.alice)
     assert made.status_code == 200, made.text
     put_plan(hub, RESTOCK)
-    machine(hub, tmp_path)  # the knowledge config, and a build of the plan and the problem
+    machine(hub, tmp_path)
     run_and_serve(hub)
     assert build_rows(hub)[0]["status"] == "succeeded", build_rows(hub)[0].get("error")
 
@@ -175,12 +153,12 @@ def test_problem_graph_on_the_hub_finds_a_problem_by_code_or_text_with_the_plan_
     by_code = tool_ok(hub, "kg_search", {"query": "P-1"})["structuredContent"]["results"]
     assert by_code[0]["id"] == PROBLEM
     by_text = tool_ok(hub, "kg_search", {"query": "cash and carry"})["structuredContent"]["results"]
-    assert "plugin.hub_problems:doc:problems#P-1" in [hit["id"] for hit in by_text]  # the section that defines it
+    assert "plugin.hub_problems:doc:problems#P-1" in [hit["id"] for hit in by_text]
     context = tool_ok(hub, "kg_context", {"ids": ["plan:restock"]})["structuredContent"]
     assert PROBLEM in [item["id"] for item in context["nodes"]]
     planned = tool_ok(hub, "kg_path", {"from": "plan:restock", "to": PROBLEM})["structuredContent"]
     assert planned["found"] and [edge["rel"] for edge in planned["edges"]] == ["addresses"]
-    assert call_tool(hub, "kg_node", {"id": PROBLEM}, member="carol").json()["isError"]  # below the project's label
+    assert call_tool(hub, "kg_node", {"id": PROBLEM}, member="carol").json()["isError"]
 
     canvas_post(hub, "", {"slug": SLUG, "name": "Northwind Pantry"}, expect=201)
     claim = {"cell": "problem", "text": "Shops run out of milk by Thursday", "problems": ["P-1"]}
@@ -188,7 +166,7 @@ def test_problem_graph_on_the_hub_finds_a_problem_by_code_or_text_with_the_plan_
     goal = {"statement": "No shop runs dry in a week", "problem": "P-1"}
     named = hub.client.put(f"/v1/projects/{PROJECT}/goals/G-1", json=goal, headers=hub.owner)
     assert named.status_code == 200, named.text
-    assert queued(hub) == 1  # the canvas, the claim and the goal joined one build
+    assert queued(hub) == 1
     run_and_serve(hub)
     for start in (CLAIM, "goal:G-1"):
         path = tool_ok(hub, "kg_path", {"from": start, "to": PROBLEM})["structuredContent"]
@@ -201,7 +179,7 @@ def test_problem_graph_on_the_hub_finds_a_problem_by_code_or_text_with_the_plan_
         headers=hub.alice,
     )
     assert closed.status_code == 200, closed.text
-    assert queued(hub) == 1  # a problem's write queues a build
+    assert queued(hub) == 1
     run_and_serve(hub)
     solved = tool_ok(hub, "kg_search", {"query": "second delivery on Wednesday"})["structuredContent"]["results"]
     assert "plugin.hub_problems:doc:problems#P-1" in [hit["id"] for hit in solved]
@@ -222,7 +200,7 @@ def test_problem_evidence_joins_the_graph_as_edges_of_the_problem_with_the_label
     run_and_serve(hub)
     added = hub.client.post(f"/v1/projects/{PROJECT}/problems/P-1/evidence", json=line, headers=hub.alice)
     assert added.status_code == 201, added.text
-    assert queued(hub) == 1  # an added line queues a build
+    assert queued(hub) == 1
     run_and_serve(hub)
     found = tool_ok(hub, "kg_search", {"query": "ring the depot"})["structuredContent"]["results"]
     assert "plugin.hub_problems:doc:evidence#P-1/E-1" in [hit["id"] for hit in found]
@@ -231,8 +209,6 @@ def test_problem_evidence_joins_the_graph_as_edges_of_the_problem_with_the_label
         "evidences"
     ]
 
-
-# Opportunities (plan opportunity-intake, criterion a1)
 
 DEPOT = {
     "statement": "Sell the shelf scanner to the depot",
@@ -252,7 +228,7 @@ def test_opportunity_graph_on_the_hub_finds_an_opportunity_by_code_or_text_and_l
     run_and_serve(hub)
     put = hub.client.put(f"/v1/projects/{PROJECT}/opportunities/O-1", json=DEPOT, headers=hub.alice)
     assert put.status_code == 200, put.text
-    assert queued(hub) == 1  # an opportunity's write queues a build
+    assert queued(hub) == 1
     run_and_serve(hub)
     assert build_rows(hub)[0]["status"] == "succeeded", build_rows(hub)[0].get("error")
     found = node(hub, "opportunity:O-1")
@@ -261,4 +237,4 @@ def test_opportunity_graph_on_the_hub_finds_an_opportunity_by_code_or_text_and_l
     assert "plugin.hub_opportunities:doc:opportunities#O-1" in [hit["id"] for hit in by_text]
     path = tool_ok(hub, "kg_path", {"from": "opportunity:O-1", "to": PROBLEM})["structuredContent"]
     assert path["found"] and [edge["rel"] for edge in path["edges"]] == ["answers"]
-    assert call_tool(hub, "kg_node", {"id": "opportunity:O-1"}, member="carol").json()["isError"]  # below the label
+    assert call_tool(hub, "kg_node", {"id": "opportunity:O-1"}, member="carol").json()["isError"]

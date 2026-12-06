@@ -1,18 +1,3 @@
-"""Agent systems of a project (``docs/hub.md``, Agent systems; plan multi-agent-systems, criterion a3):
-``evo_agents.hub.system.spec``, the routes of ``evo_agents.hub.server.systems``, ``evo-agents hub system`` and a
-profile's ``runs_on``.
-
-Checked here without a database: the spec takes the five node kinds and five edge kinds, refuses an edge whose ends do
-not fit its kind, a spec without exactly one entry, an unknown key and a second curator, and names the node or edge of
-each problem; the references are checked against the project (a missing or deleted profile, a version it never had, a
-graph it lacks, an entry agent of another system); a node without a version is pinned at the latest; YAML goes out and
-back; the CLI calls the routes, prints the problems of a refused put and takes the revision export wrote; ``hub agent
-create|edit --runs-on`` sends it. With a test database (``EVO_HUB_TEST_DSN``): an admin creates, reads, replaces and
-deletes a system by revision, with 409 ``revision_conflict`` and 422 problems; a member reads and cannot write; a
-profile is the entry agent of one system; the API shows the latest version next to the pinned one; a chat run of an
-entry agent takes the pinned version.
-"""
-
 from __future__ import annotations
 
 import json
@@ -69,9 +54,6 @@ def with_edge(edge: dict) -> dict:
     return {**SPEC, "edges": [*SPEC["edges"], edge]}
 
 
-# The spec
-
-
 def test_a_spec_of_every_node_and_edge_kind_has_no_problem_and_gets_the_default_limits():
     found, problems = system_spec.check(SPEC)
     assert problems == []
@@ -90,11 +72,11 @@ def test_a_spec_of_every_node_and_edge_kind_has_no_problem_and_gets_the_default_
 @pytest.mark.parametrize(
     "edge",
     [
-        {"from": "triage", "to": "in", "kind": "interacts"},  # to the entry
-        {"from": "docs", "to": "triage", "kind": "uses_kg"},  # from a kg
-        {"from": "curator", "to": "lead", "kind": "optimizes"},  # to the orchestrator
-        {"from": "triage", "to": "billing", "kind": "orchestrates"},  # not from the orchestrator
-        {"from": "lead", "to": "triage", "kind": "escalates"},  # from the orchestrator
+        {"from": "triage", "to": "in", "kind": "interacts"},
+        {"from": "docs", "to": "triage", "kind": "uses_kg"},
+        {"from": "curator", "to": "lead", "kind": "optimizes"},
+        {"from": "triage", "to": "billing", "kind": "orchestrates"},
+        {"from": "lead", "to": "triage", "kind": "escalates"},
     ],
 )
 def test_an_edge_whose_ends_do_not_fit_its_kind_is_an_error_on_that_edge(edge):
@@ -138,7 +120,7 @@ def test_limits_take_numbers_in_their_bounds():
         "idle_minutes_hub": 10,
         "idle_minutes_worker": 30,
     }
-    assert system_spec.check({**SPEC, "limits": {"trace_runs": 0}})[0]["limits"]["trace_runs"] == 0  # no limit
+    assert system_spec.check({**SPEC, "limits": {"trace_runs": 0}})[0]["limits"]["trace_runs"] == 0
     assert errors_of({**SPEC, "limits": {"trace_runs": -1, "daily_usd": "5", "trace_usd": -1}}) == [
         ("limits.trace_usd", None, None),
         ("limits.trace_runs", None, None),
@@ -185,9 +167,6 @@ def test_the_patterns_the_cli_checks_are_those_of_the_tables():
     assert system_spec.SLUG_PATTERN == tables_systems.SLUG_PATTERN
     assert system_spec.check_slug("validate") and system_spec.check_slug("Bad Slug")
     assert system_spec.check_slug("northwind-support") is None
-
-
-# The command line
 
 
 class FakeHub:
@@ -302,8 +281,6 @@ def test_agent_create_and_edit_send_runs_on(monkeypatch):
     assert calls[-1] == ("PATCH", {"runs_on": "worker", "if_version": 1})
 
 
-# The hub (needs a test database)
-
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 ADMIN_GRANT = {"role": "admin", "max_level": "internal"}
 
@@ -322,8 +299,6 @@ def client(hub_db, tmp_path, github, s3):
 
 @pytest.fixture
 def hub(client, github):
-    """The members of ``tests.hub.test_runs`` (owner an admin of the project, other a writer, reader a reader) and the
-    three agents of SPEC, made by the owner."""
     from tests.hub.test_runs import OWNER, PROJECT, members
 
     headers = members(client, github)

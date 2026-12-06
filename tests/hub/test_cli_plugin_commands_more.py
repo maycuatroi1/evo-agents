@@ -1,9 +1,3 @@
-"""What a plugin's command says beyond one route (``evo_agents.hub.cli.extensions``, ``docs/plugins.md``, Commands
-of the CLI): ``when`` switches route on an argument, ``values`` splits a flag into fields, ``group`` makes flags exclude
-each other, ``confirm`` calls nothing without its switch, ``output.render`` asks the route for its words, and the
-core plugins installed with the CLI ship theirs in ``cli.json``, which win over the list kept. No hub, no Postgres.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -91,7 +85,7 @@ def test_plugin_cli_render_text_prints_the_routes_words_and_json_the_answer(monk
 
 
 def test_plugin_cli_core_plugins_ship_their_commands_and_win_over_the_list_kept(monkeypatch, tmp_path):
-    if importlib.util.find_spec("evo_core_plugins") is None:  # the macOS and Windows jobs install '.[test,graphify]'
+    if importlib.util.find_spec("evo_core_plugins") is None:
         pytest.skip("install deploy/hub/core-plugins.txt: crm, pm and marketing are plugins of evo-agents-core-plugins")
     shipped = {plugin["id"]: plugin for plugin in cpc.bundled()}
     assert {"crm", "pm", "marketing"} <= set(shipped)

@@ -1,18 +1,3 @@
-"""The profiles of a run's browser identities on the worker (plan agent-browser, criterion a4), with the Chromium
-`evo-agents worker browser install` put in Playwright's cache: the tests that start it skip only on a machine where
-that command never ran.
-
-- An archive (``browser_archive``) holds a profile without its caches and what a process left, owned by no one;
-  ``check`` and ``unpack`` refuse what is not one, an archive that unpacks to more than its limit included, and an
-  unpacked profile has no Singleton* file.
-- A run's Chromium starts on its first identity's profile and with the cookies of the others; as the run ends, each
-  identity's profile goes back to the hub with the cookies of its own domains alone, from the version it started at.
-- A profile that does not unpack, that Chromium does not start on, or that a later Chromium saved sets the identity
-  needs_login, and the run goes on with an empty profile, noted in its log.
-- End to end, with the hub, the daemon and a fake login site on northwind.localhost: a run signs in and its profile is
-  saved, the next run of the identity on the same worker is signed in already, and the cookie of lumen.localhost the
-  first run picked up went nowhere. No cookie is in a log."""
-
 from __future__ import annotations
 
 import asyncio
@@ -48,10 +33,7 @@ if pg.DSN:
     from tests.hub.test_browser_identity import KEY, PATH
     from tests.worker.test_daemon import WORKER, finished_cleanly, make_stack, wait_until  # noqa: F401 (a fixture)
 
-LOGIN_WAIT = 20.0  # seconds a page has to load and its cookie to be set
-
-
-# The archive
+LOGIN_WAIT = 20.0
 
 
 def profile_dir(root: Path) -> Path:
@@ -131,7 +113,6 @@ def test_browser_profile_archive_refuses_what_pack_never_makes(tmp_path, monkeyp
     monkeypatch.setattr(browser_archive, "MAX_MEMBERS", 2)
     with pytest.raises(browser_archive.ProfileArchiveError, match="more than 2 files"):
         browser_archive.check(tar_of(member("a"), member("b"), member("c")))
-    # A header no member size counts, inflated past the limit and what two members' headers take: refused as it reads.
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w:gz", format=tarfile.PAX_FORMAT) as archive:
         info, data = member("Default/Cookies")
@@ -161,16 +142,10 @@ def test_browser_profile_cookie_domains_and_chromium_versions():
     assert profiles.cookie_param(lasting)["expires"] == 1_900_000_000.5
 
 
-# A fake login site, and a hub that keeps what the worker sends
-
-
 class LoginSite:
-    """http://<name>.localhost:<port>/: /login sets <name>_session (a token drawn for the site, kept an hour) and goes
-    to /home; every request is recorded with the cookies it carried."""
-
     def __init__(self):
         self.tokens: dict[str, str] = {}
-        self.seen: list[tuple[str, str, str]] = []  # (site, path, Cookie header)
+        self.seen: list[tuple[str, str, str]] = []
         site = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -221,9 +196,6 @@ def site():
 
 
 class FakeHub:
-    """The routes a run's browser identities take, as the hub answers them: each identity's lease, the saves and the
-    word that a profile did not open."""
-
     def __init__(self, identities: dict[int, dict]):
         self.identities = identities
         self.saved: dict[int, tuple[bytes, int, str | None]] = {}
@@ -261,7 +233,6 @@ async def cookies_of(session: browser_session.BrowserSession) -> dict[str, str]:
 
 
 async def visit(session: browser_session.BrowserSession, url: str, cookie: str | None = None) -> None:
-    """Open ``url`` in a new page of the session's Chromium, and wait for ``cookie`` to be set when one is named."""
     async with profiles.devtools(session.cdp, session.socket) as tools:
         await tools("Target.createTarget", {"url": url})
     deadline = time.monotonic() + LOGIN_WAIT
@@ -271,16 +242,12 @@ async def visit(session: browser_session.BrowserSession, url: str, cookie: str |
 
 
 async def saved_cookies(archive: bytes, where: Path, installed_chromium: install.Installed) -> dict[str, str]:
-    """The cookies of the profile ``archive``, as a Chromium started on it reads them."""
     browser_archive.unpack(archive, where)
     async with profiles.own_chromium(
         installed_chromium, where, where.parent / f"{where.name}.log", os.environ
     ) as tools:
         found = (await tools("Storage.getCookies")).get("cookies") or []
     return {cookie["name"]: cookie["value"] for cookie in found}
-
-
-# The run's Chromium and its identities
 
 
 def test_browser_profile_each_identity_saves_the_cookies_of_its_domains_and_the_next_run_starts_with_them(
@@ -301,7 +268,7 @@ def test_browser_profile_each_identity_saves_the_cookies_of_its_domains_and_the_
             for name in ("northwind", "lumen", "elsewhere"):
                 await visit(session, site.url(name, "/login"), f"{name}_session")
             await session.save()
-            await session.save()  # once
+            await session.save()
         finally:
             await session.close()
 
@@ -338,7 +305,7 @@ def test_browser_profile_each_identity_saves_the_cookies_of_its_domains_and_the_
 def test_browser_profile_that_does_not_open_sets_needs_login_and_the_run_starts_empty(installed, tmp_path):
     bad_default = tmp_path / "bad"
     bad_default.mkdir()
-    (bad_default / "Default").write_text("not a directory", encoding="utf-8")  # Chromium does not start on it
+    (bad_default / "Default").write_text("not a directory", encoding="utf-8")
     hub = FakeHub(
         {
             21: identity(
@@ -363,14 +330,14 @@ def test_browser_profile_that_does_not_open_sets_needs_login_and_the_run_starts_
     notes = asyncio.run(run([21, 22]))
     assert sorted(hub.needs_login) == [(21, "unopenable"), (22, "unopenable")]
     assert len(notes) == 2 and all("waits for a new login" in note for note in notes)
-    assert {key: base for key, (_, base, _) in hub.saved.items()} == {21: 3, 22: 2}  # what it signs into replaces them
+    assert {key: base for key, (_, base, _) in hub.saved.items()} == {21: 3, 22: 2}
 
     hub.needs_login.clear()
     hub.saved.clear()
     hub.identities[21].update(chromium_version=later, profile=base64.b64encode(b"saved by a later one").decode())
     notes = asyncio.run(run([21]))
     assert hub.needs_login == [(21, "newer_chromium")] and "a later version" in notes[0]
-    assert hub.saved == {}  # its profile stays for the Chromium that saved it
+    assert hub.saved == {}
 
 
 def test_browser_profile_the_hub_refuses_fails_the_run_with_cause_environment(installed, tmp_path):
@@ -383,9 +350,6 @@ def test_browser_profile_the_hub_refuses_fails_the_run_with_cause_environment(in
     assert failed.value.fields["cause"] == "environment" and "browser identity 31" in failed.value.error
     assert daemon.browsers == {} and session.process is None
     assert not browser_session.run_directory(daemon.home, 10).exists()
-
-
-# End to end
 
 
 BROWSE = """
@@ -456,8 +420,8 @@ def test_browser_profile_a_login_saved_by_a_run_is_there_for_the_next_run_on_the
     second = stack.dispatch([4], identities=["northwind-admin"])[0]
     run = stack.wait_state(second["id"], "done", "failed")
     assert run["state"] == "done", (run["error"], stack.daemon_output()[-6000:])
-    assert site.cookies("northwind", "/check") == [f"northwind_session={site.tokens['northwind']}"]  # signed in
-    assert site.cookies("lumen", "/check") == [""]  # the first run's cookie of lumen was not saved
+    assert site.cookies("northwind", "/check") == [f"northwind_session={site.tokens['northwind']}"]
+    assert site.cookies("lumen", "/check") == [""]
     assert listed()["version"] == 2
 
     finished_cleanly(stack, proc)

@@ -1,7 +1,3 @@
-"""The api reads a project's graph from an in-RAM snapshot made of the hub's tables (``evo_agents.hub.kg.serve.snapshots``,
-plan kg-centralized-on-hub criterion a4): it is loaded on first read, a build's notice on ``kg_graph`` swaps in the new
-one while a reader keeps the old one, and each reader sees it through its clearance and audience."""
-
 from __future__ import annotations
 
 import asyncio
@@ -25,7 +21,7 @@ from tests.hub.live import add_project
 from tests.hub.test_kg import Machine, doc, hub, push  # noqa: F401 (hub is a fixture)
 from tests.hub.test_kg_postgres_build import build, make_engine, project_id
 
-INTERNAL = (1, 0)  # the clearance (level, location) of a reader of internal, the label of the docs source
+INTERNAL = (1, 0)
 PUBLIC = (0, 0)
 
 
@@ -50,7 +46,7 @@ def test_a_snapshot_is_loaded_from_the_tables_of_the_latest_build(hub, tmp_path,
     got = asyncio.run(held(hub.db, project_id(hub)))
     assert got.build_id == first["id"] and got.snapshot.content_hash == first["content_hash"]
     assert "guide" in found(got.snapshot, "kiwi")
-    assert asyncio.run(held(hub.db, project_id(hub) + 1000)) is None  # a project without a build has no snapshot
+    assert asyncio.run(held(hub.db, project_id(hub) + 1000)) is None
 
 
 def test_a_notice_swaps_in_the_new_snapshot_while_a_reader_keeps_the_old_one(hub, tmp_path, caplog, monkeypatch):
@@ -80,7 +76,7 @@ def test_a_notice_swaps_in_the_new_snapshot_while_a_reader_keeps_the_old_one(hub
             second, _ = await asyncio.to_thread(build, hub, caplog)
             coordinator.notified(json.dumps({"project_id": pid, "branch_id": MAIN, "build_id": second["id"]}))
             assert await asyncio.to_thread(building.wait, 30)
-            during = await asyncio.wait_for(coordinator.get(pid), 1)  # the reader does not wait for the build
+            during = await asyncio.wait_for(coordinator.get(pid), 1)
             release.set()
             await asyncio.gather(*coordinator._tasks)
             return old, during, await coordinator.get(pid), second
@@ -93,20 +89,18 @@ def test_a_notice_swaps_in_the_new_snapshot_while_a_reader_keeps_the_old_one(hub
     assert during is old and old.build_id == first["id"] and "mango" not in found(old.snapshot, "mango")
     assert new.build_id == second["id"] and new.snapshot.content_hash == second["content_hash"]
     assert "mango" in found(new.snapshot, "mango")
-    assert "mango" not in found(old.snapshot, "mango")  # what a reader held before the swap stays as it was
+    assert "mango" not in found(old.snapshot, "mango")
 
 
 def test_a_private_chat_item_is_invisible_to_a_member_outside_its_audience(hub_db, tmp_path, monkeypatch):
     from tests.hub import test_kg_audience as aud
 
-    graph = aud.build(tmp_path, monkeypatch, 1, 2)  # chat items, each with the audience of its chat
+    graph = aud.build(tmp_path, monkeypatch, 1, 2)
     rows = graph.rows
     pid = add_project(hub_db, "aud")
     items = ("chat:text:m1", "chat:text:m2", "chat:text:m3", "chat:text:plan")
-    # what a reader within some chats reads of the items: the ones it may read, and the counts of what it sees
     reads = {
         frozenset(): ({"chat:text:plan"}, (2, 1, 1)),
-        # K-7, mentioned in chat one and in chat two, is read by a reader of either (its label guards)
         frozenset({"chat:1"}): ({"chat:text:m2", "chat:text:plan"}, (4, 3, 2)),
         frozenset({"chat:1", aud.GB}): ({"chat:text:m1", "chat:text:m2", "chat:text:plan"}, (6, 5, 3)),
     }
@@ -132,9 +126,9 @@ def test_a_private_chat_item_is_invisible_to_a_member_outside_its_audience(hub_d
 
     asyncio.run(keep())
     snap = asyncio.run(held(hub_db, pid)).snapshot
-    assert found(snap, "kiwi rollout") == set()  # a member in no chat
+    assert found(snap, "kiwi rollout") == set()
     one = found(snap, "kiwi rollout", audience=frozenset({"chat:1"}))
-    assert "#2 dave" in one and "#1 alice" not in one  # #1 was also sent to the agent of the other project
+    assert "#2 dave" in one and "#1 alice" not in one
     assert "#1 alice" in found(snap, "kiwi rollout", audience=frozenset({"chat:1", aud.GB}))
     assert "#3 alice" not in found(snap, "mango", audience=frozenset({"chat:1"}))
 
@@ -168,15 +162,11 @@ def test_each_reader_gets_a_view_of_its_own_over_the_one_snapshot(hub, tmp_path,
     assert first.snap is second.snap and first is not second
     assert (first.reader, first.ceiling) == (frozenset(), None)
     assert (second.reader, second.ceiling) == (frozenset({"chat:1"}), (0, 0))
-    first.reader = frozenset({"chat:2"})  # a session sets the reader of its own view
+    first.reader = frozenset({"chat:2"})
     assert second.reader == frozenset({"chat:1"})
 
 
 def aud_view_of(tmp_path, monkeypatch):
-    """The graph of aud with the items of chats 1 and 2 (``tests.hub.test_kg_audience``), built in memory, and the
-    ids of what each reader below sees of it: the plan and the source have no audience, #1 is in chat 1 and the grant
-    of aud-b, #2 in chat 1 alone, #3 in chat 2 and the grant, K-9 is mentioned by #1 alone, K-7 by #2 and #3 (a reader
-    of either reads it)."""
     from tests.hub import test_kg_audience as aud
     from tests.kg import built
 
@@ -203,7 +193,7 @@ def test_the_labelled_nodes_of_a_view_say_which_its_reader_sees(tmp_path, monkey
         found = list(labelled_nodes(view))
         assert {n.node_id for n in found} == every
         assert {n.node_id for n in found if n.seen} == seen
-        assert all((n.level, n.location) == INTERNAL for n in found)  # the label of the chat source
+        assert all((n.level, n.location) == INTERNAL for n in found)
         assert [n.within(INTERNAL) for n in found] == [n.seen for n in found]
         assert not any(n.within(PUBLIC) or n.within(None) for n in found)
         (one,) = labelled_nodes(view, node_id=aud.M2)
@@ -221,18 +211,18 @@ def test_the_entity_map_reads_of_a_view_hold_what_its_reader_sees_under_the_ceil
     for reader, seen in sees.items():
         view = snap.view(reader)
         for ceiling in (None, PUBLIC, INTERNAL, (9, 9)):
-            clears = ceiling is not None and ceiling >= INTERNAL  # every row is labelled internal
+            clears = ceiling is not None and ceiling >= INTERNAL
             assert {r[0] for r in reads.node_rows(view, ceiling)} == (seen if clears else set())
             assert [r[0] for r in reads.node_rows(view, ceiling, ("Code",))] == (
                 sorted(seen & {aud.K7, aud.K9}) if clears else []
             )
             found = list(reads.item_rows(view, ceiling))
-            assert [r[0] for r in found] == sorted(items)  # each item, the ones the reader does not see as 0
+            assert [r[0] for r in found] == sorted(items)
             assert {r[0] for r in found if r[3] == 1} == ({i for i in items if i in seen} if clears else set())
             assert set(reads.edge_rows(view, ceiling, "mentions")) == (
                 {(src, dst) for src, dst in mentions if src in seen and dst in seen} if clears else set()
             )
-        assert reads.cluster_rows(view) == []  # built without clusters
+        assert reads.cluster_rows(view) == []
 
 
 def test_the_coordinator_holds_the_most_recently_read_projects_and_no_finished_load(monkeypatch):
@@ -252,14 +242,11 @@ def test_the_coordinator_holds_the_most_recently_read_projects_and_no_finished_l
         return coordinator
 
     coordinator = asyncio.run(run())
-    assert loads == [1, 2, 3]  # 1 was read again before 3 came, so 2 went
+    assert loads == [1, 2, 3]
     assert list(coordinator._held) == [3, 1] and coordinator._loading == {}
 
 
 def test_a_read_right_after_a_build_waits_for_its_snapshot_and_not_past_fresh_wait(monkeypatch):
-    """A tool call right after a build answers from the snapshot of that build, which the notification began to load
-    (an archived node is gone at once); a load slower than FRESH_WAIT leaves the older snapshot answering, a read
-    coming once that load ran past FRESH_WAIT waits no more, and a plugin read (``held``) never waits."""
     newest, gate = [1], {}
 
     async def load(engine, project_id):
@@ -267,7 +254,7 @@ def test_a_read_right_after_a_build_waits_for_its_snapshot_and_not_past_fresh_wa
         if build in gate:
             await gate[build].wait()
         else:
-            await asyncio.sleep(0.2)  # a load of a small graph, still running as the next request comes
+            await asyncio.sleep(0.2)
         return kg_snapshots.Held(build, None)
 
     monkeypatch.setattr(kg_snapshots, "load", load)
@@ -278,16 +265,16 @@ def test_a_read_right_after_a_build_waits_for_its_snapshot_and_not_past_fresh_wa
         try:
             first = (await coordinator.get(7)).build_id
             newest[0] = 2
-            coordinator.notified(json.dumps({"project_id": 7}))  # the build of 2 notified
+            coordinator.notified(json.dumps({"project_id": 7}))
             fresh = (await coordinator.current(7, 2)).build_id
-            newest[0], gate[3] = 3, asyncio.Event()  # the load of 3 hangs past FRESH_WAIT
+            newest[0], gate[3] = 3, asyncio.Event()
             coordinator.notified(json.dumps({"project_id": 7}))
             plugin = (await asyncio.wait_for(coordinator.held(7, 3), 0.1)).build_id
             started = asyncio.get_running_loop().time()
             slow = (await coordinator.current(7, 3)).build_id
             waited = asyncio.get_running_loop().time() - started
             started = asyncio.get_running_loop().time()
-            later = (await coordinator.current(7, 3)).build_id  # the load of 3 still runs, past FRESH_WAIT already
+            later = (await coordinator.current(7, 3)).build_id
             again = asyncio.get_running_loop().time() - started
             gate[3].set()
             await asyncio.gather(*coordinator._tasks, *coordinator._loading.values())
@@ -296,14 +283,12 @@ def test_a_read_right_after_a_build_waits_for_its_snapshot_and_not_past_fresh_wa
             await coordinator.close()
 
     first, fresh, plugin, slow, waited, later, again, caught_up = asyncio.run(run())
-    assert (first, fresh) == (1, 2)  # the old code answered 1 here: the archived node still read
+    assert (first, fresh) == (1, 2)
     assert (plugin, slow, later, caught_up) == (2, 2, 2, 3) and 0.9 <= waited < 3
-    assert again < 0.1  # not another FRESH_WAIT for each read while a load of minutes runs
+    assert again < 0.1
 
 
 def test_loads_making_snapshots_leave_the_pool_to_the_workers_heartbeats(hub, tmp_path, caplog, monkeypatch):
-    """A snapshot is made with no connection held: loads of a large graph, which take minutes to make it, left the
-    workers' heartbeats and claims without a connection of the pool, and runs lost their lease."""
     from psycopg_pool import AsyncConnectionPool
     from sqlalchemy import literal, select
 
@@ -332,7 +317,7 @@ def test_loads_making_snapshots_leave_the_pool_to_the_workers_heartbeats(hub, tm
         try:
             for _ in range(kg_snapshots.READS):
                 assert await asyncio.to_thread(making.acquire, True, 30)
-            async with engine.begin() as conn:  # a heartbeat, while the snapshots are made
+            async with engine.begin() as conn:
                 beat = await conn.scalar(select(literal(1)))
             release.set()
             done = await asyncio.gather(*loads)
@@ -349,9 +334,6 @@ def test_loads_making_snapshots_leave_the_pool_to_the_workers_heartbeats(hub, tm
 
 
 def test_loads_putting_the_rows_together_leave_the_pool_to_the_workers_heartbeats(hub, tmp_path, caplog, monkeypatch):
-    """The rows of a large graph are put together for minutes (``kg_graph_rows.assemble_graph``) after they are read:
-    the connection that read them was still held, idle in its transaction, so the loads that follow an api start
-    took the pool from the heartbeats and claims, which timed out on it."""
     from psycopg_pool import AsyncConnectionPool
     from sqlalchemy import literal, select
 
@@ -382,7 +364,7 @@ def test_loads_putting_the_rows_together_leave_the_pool_to_the_workers_heartbeat
         try:
             for _ in range(kg_snapshots.READS):
                 assert await asyncio.to_thread(assembling.acquire, True, 30)
-            async with engine.begin() as conn:  # a heartbeat, while the rows are put together
+            async with engine.begin() as conn:
                 beat = await conn.scalar(select(literal(1)))
             release.set()
             await asyncio.gather(*loads)
@@ -397,10 +379,6 @@ def test_loads_putting_the_rows_together_leave_the_pool_to_the_workers_heartbeat
 
 
 def test_reading_a_graph_gives_the_event_loop_back_between_its_rows(hub, tmp_path, caplog, monkeypatch):
-    """The rows of a graph are fetched a batch at a time, the loop running other requests between two batches, and
-    their JSON is decoded in a thread: the api read and decoded a large graph's hundreds of thousands of rows in one
-    go on its event loop after each build, every request stalled for seconds, and the workers' heartbeats and
-    claims timed out waiting for a connection of the pool."""
     laptop = Machine(tmp_path, "laptop")
     laptop.sync("docs", *(doc(name, f"How the {name} of the kiwi app works.") for name in ("guide", "notes", "intro")))
     assert push(hub, laptop).ok
@@ -440,27 +418,22 @@ def test_reading_a_graph_gives_the_event_loop_back_between_its_rows(hub, tmp_pat
 
     rows = asyncio.run(run())
     assert len(rows.nodes) == len(seen) > 2
-    assert seen[0] < seen[-1]  # the loop ran between the first batch of nodes and the last
-    assert loads == {False}  # every row's JSON was decoded off the loop
+    assert seen[0] < seen[-1]
+    assert loads == {False}
     assert "guide" in found(Snapshot.from_stored(rows), "kiwi")
 
 
 def test_a_row_read_back_parses_once_into_what_the_build_wrote():
-    """A JSON row as Postgres keeps it (jsonb puts shorter keys first) parses, in one go, into the row ``_json`` wrote
-    with every object's keys sorted: the snapshot reads the same row whichever way the tables were read."""
     written = ["r", "key", {"rule": "x", "evidence": ["a"], "bounds": {"required": 1, "max": 2}, "id": 3.5}]
     kept = '["r", "key", {"id": 3.5, "rule": "x", "bounds": {"max": 2, "required": 1}, "evidence": ["a"]}]'
     back = kg_graph_rows._ROW_JSON.decode(kept)
     assert back == json.loads(kg_graph_rows._json(written))
-    assert repr(back) == repr(json.loads(kg_graph_rows._json(written)))  # the keys in the same order too
+    assert repr(back) == repr(json.loads(kg_graph_rows._json(written)))
 
 
 def test_a_load_runs_no_garbage_collection_and_leaves_the_snapshot_out_of_later_ones(
     hub, tmp_path, caplog, monkeypatch
 ):
-    """No full collection of the cyclic garbage collector runs while a snapshot is made, and the snapshot is frozen
-    out of the later ones: a large graph is millions of tracked objects, each full collection walked them all holding
-    the GIL, the api's event loop stalled for seconds, and the workers' heartbeats and claims timed out on the pool."""
     import gc
 
     laptop = Machine(tmp_path, "laptop")
@@ -484,16 +457,12 @@ def test_a_load_runs_no_garbage_collection_and_leaves_the_snapshot_out_of_later_
         assert gc.isenabled() and gc.get_threshold() == thresholds
     finally:
         gc.unfreeze()
-    assert collecting == [kg_snapshots.ONLY_YOUNG]  # no full one ran while the snapshot was made
-    assert collected == []  # and the later ones skip it
+    assert collecting == [kg_snapshots.ONLY_YOUNG]
+    assert collected == []
     assert "guide" in found(held.snapshot, "kiwi")
 
 
 def test_the_garbage_made_during_a_load_is_collected_not_frozen():
-    """The cyclic garbage the requests leave while a load runs is collected, by the young collections that go on or
-    as the load ends, before what is left is frozen: frozen, it would never be, and the api would grow by what each
-    load's requests left. A cycle that outlived a few young collections, in the old generation when it died, is
-    collected too."""
     import gc
     import weakref
 
@@ -504,15 +473,15 @@ def test_the_garbage_made_during_a_load_is_collected_not_frozen():
     try:
         with kg_snapshots.uncollected():
             node = Node()
-            node.me = node  # garbage only a collection frees
+            node.me = node
             gone = weakref.ref(node)
             del node
             old = Node()
             old.me = old
             aged = weakref.ref(old)
-            churn = [[] for _ in range(50_000)]  # the build allocating meanwhile: young collections age the cycle
+            churn = [[] for _ in range(50_000)]
             del old, churn
-        gc.collect()  # a frozen object is out of its reach
+        gc.collect()
         assert gone() is None and aged() is None
         assert gc.isenabled()
     finally:
@@ -520,10 +489,6 @@ def test_the_garbage_made_during_a_load_is_collected_not_frozen():
 
 
 def test_a_load_collects_and_freezes_as_it_goes_so_no_collection_walks_the_whole_snapshot(monkeypatch):
-    """The thread making a snapshot collects everything and freezes what is left each time about SETTLE objects were
-    made (``kg_snapshots.settle``), so no collection walks more than about that many: one at the end walked the whole
-    snapshot, 9 seconds of a stalled event loop for the hub's largest graph. The cyclic garbage that died before one
-    of them is collected, not frozen."""
     import gc
     import weakref
 
@@ -536,7 +501,7 @@ def test_a_load_collects_and_freezes_as_it_goes_so_no_collection_walks_the_whole
     collect = gc.collect
 
     def counted(*args):
-        walked.append(len(gc.get_objects()))  # the objects a full collection walks: all but the frozen ones
+        walked.append(len(gc.get_objects()))
         return collect(*args)
 
     monkeypatch.setattr(gc, "collect", counted)
@@ -544,10 +509,10 @@ def test_a_load_collects_and_freezes_as_it_goes_so_no_collection_walks_the_whole
 
     def build():
         cycle = Node()
-        cycle.me = cycle  # garbage only a collection frees, dead before the next one
+        cycle.me = cycle
         dead = weakref.ref(cycle)
         del cycle
-        return dead, [[] for _ in pacing.paced(range(made))]  # the snapshot: objects the collector tracks
+        return dead, [[] for _ in pacing.paced(range(made))]
 
     async def load():
         with kg_snapshots.uncollected(), pacing.pacing(kg_snapshots.settle):
@@ -560,13 +525,11 @@ def test_a_load_collects_and_freezes_as_it_goes_so_no_collection_walks_the_whole
         assert dead() is None
     finally:
         gc.unfreeze()
-    assert len(kept) == made and len(walked) > 3  # collected as it went, and once more at the end
-    assert max(walked) < 3 * kg_snapshots.SETTLE  # none walked the whole of it
+    assert len(kept) == made and len(walked) > 3
+    assert max(walked) < 3 * kg_snapshots.SETTLE
 
 
 def test_a_load_logs_how_long_each_phase_took_and_stalled_the_event_loop(hub, tmp_path, caplog, monkeypatch):
-    """A load logs the seconds of each phase and the longest time the event loop ran nothing else meanwhile, and the
-    collection before the freeze its own: on the hub, which phase holds up the heartbeats and claims is read there."""
     import gc
     import time
 
@@ -579,7 +542,7 @@ def test_a_load_logs_how_long_each_phase_took_and_stalled_the_event_loop(hub, tm
 
     async def blocking(*args):
         held = await made(*args)
-        time.sleep(0.4)  # on the loop as the made phase ends, with no await before it does: the watch is not awake
+        time.sleep(0.4)
         return held
 
     monkeypatch.setattr(kg_snapshots, "_made", blocking)
@@ -608,9 +571,6 @@ async def held_on_engine(db, pid: int):
 
 
 def test_a_plugin_read_of_a_project_not_in_memory_waits_for_no_load(hub, tmp_path, caplog, monkeypatch):
-    """A core plugin reads the graph holding its own transaction (``kg_snapshots.held_for``): a project the api holds
-    no snapshot of yet answers None at once and loads in the background, so plugin reads made meanwhile do not each
-    hold a connection, idle, for the minutes the snapshot takes to make."""
     from psycopg_pool import AsyncConnectionPool
     from sqlalchemy import literal, select
 
@@ -645,7 +605,7 @@ def test_a_plugin_read_of_a_project_not_in_memory_waits_for_no_load(hub, tmp_pat
         try:
             cold = await asyncio.gather(*(plugin_read() for _ in range(3)))
             assert await asyncio.to_thread(making.wait, 30)
-            async with engine.begin() as conn:  # a heartbeat, while the snapshot is made
+            async with engine.begin() as conn:
                 beat = await conn.scalar(select(literal(1)))
             release.set()
             await asyncio.gather(*coordinator._tasks)

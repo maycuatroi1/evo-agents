@@ -1,8 +1,3 @@
-"""A merge approval bound to a head and a scope at the hub (plan super-board-parity-2, criterion a3): a decision of
-category merge an agent asks with its pull request keeps the head and scope it was asked at, the hook's route opens the
-gate only at them, and the gate of autonomy asks again once the head of a merge it holds moved. A decision without one
-holds as before. The world is ``tests.hub.test_credentials_api``'s; the projects and people are fictional."""
-
 from __future__ import annotations
 
 from functools import partial
@@ -52,7 +47,6 @@ def act(client, worker, run_id: int, decision_id: int, **given) -> dict:
 
 @pytest.fixture
 def asking(client, hub):
-    """A plan run whose principal holds K5 at ask, claimed by its worker."""
     pref(client, hub["owner"], K5="ask")
     worker = autonomy_worker(client, hub["owner"])
     run_id, _ = plan_run(client, hub["owner"], worker)

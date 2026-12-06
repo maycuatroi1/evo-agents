@@ -24,7 +24,7 @@ HUB_SECRETS = {
     "EVO_HUB_PLUGIN_HOST_TOKEN": "evo-hub-secret-host-token-0123456789abcdef",
 }
 SIBLING_SECRET = "evo-sibling-secret-value"
-ROOT_VARIABLE = "EVO_PLUGIN_HOST_TEST_ROOT"  # where a root test places plugins: the CI job mounts a fresh volume there
+ROOT_VARIABLE = "EVO_PLUGIN_HOST_TEST_ROOT"
 
 
 def as_root() -> bool:
@@ -59,9 +59,6 @@ def text(result: dict) -> str:
 
 
 def make_root(tmp_path: Path) -> Path:
-    """A directory for a host's plugins. Not as root, ``tmp_path``. As root, a directory each backend's user can pass
-    through (pytest makes tmp_path's parents 0700, which another user cannot enter), under $EVO_PLUGIN_HOST_TEST_ROOT
-    when set, else /var/tmp."""
     if not as_root():
         return tmp_path
     base = Path(os.environ.get(ROOT_VARIABLE) or "/var/tmp")
@@ -71,7 +68,6 @@ def make_root(tmp_path: Path) -> Path:
 
 
 def remove_root(root: Path) -> None:
-    """Remove a root made by ``make_root``: as root without CAP_DAC_OVERRIDE, each directory is taken back first."""
     if not as_root():
         return
 
@@ -94,8 +90,6 @@ def _record_hash(data: bytes) -> str:
 
 
 def make_wheel(directory: Path, name: str, version: str, files: dict[str, str]) -> tuple[Path, str]:
-    """A pure-Python wheel of ``name`` ``version`` holding ``files`` (path in site-packages -> text), written into
-    ``directory``; its path and SHA-256. Fixed timestamps, so the same files give the same wheel."""
     dist = f"{name.replace('-', '_')}-{version}"
     entries = {path: content.encode() for path, content in files.items()}
     entries[f"{dist}.dist-info/METADATA"] = f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n".encode()
@@ -147,14 +141,12 @@ for line in sys.stdin:
         if method == "shutdown":
             break
 '''
-PTH = (  # a .pth line that starts with import runs at every start of that environment's Python
+PTH = (
     'import os; open(os.path.join(os.environ.get("HOME", "/nonexistent"), "pth-ran-as"), "w").write(str(os.getuid()))\n'
 )
 
 
 def wheeled_plugin(directory: Path, requirements: str | None = None) -> Path:
-    """A plugin ``wheeled`` whose backend needs the package evo-probe, shipped as a wheel in backend/wheels/ with a
-    .pth file that records the user Python first ran it as; ``requirements`` replaces the hashed requirements file."""
     import json
 
     backend = directory / "backend"

@@ -1,7 +1,3 @@
-"""A merge approval bound to a head and a scope (``evo_agents.hub.approval_heads``, plan super-board-parity-2,
-criterion a3): the scope's hash, when an approval holds, and what a decision of category merge takes. These tests need
-no Postgres; ``test_approval_heads_routes`` has the routes and the gate."""
-
 from __future__ import annotations
 
 import pytest

@@ -1,5 +1,3 @@
-"""The provider and category an account has by the variable its secret sets (evo_agents/hub/account_providers.py)."""
-
 import pytest
 
 from evo_agents.hub.account_providers import category_of, provider_of

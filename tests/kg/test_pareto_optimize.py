@@ -1,6 +1,3 @@
-"""The KG optimize loop's estimates and gate: clipped IPS over the 5% exploration channel (``evo_agents.kg.rank.core``) and
-the Pareto choice of a configuration by a paired bootstrap on the holdout (``evo_agents.hub.kg.runs.optimize``)."""
-
 import random
 
 import pytest
@@ -29,20 +26,19 @@ def test_clipped_ips_caps_a_rare_draw_and_its_weights_follow_the_inverse_chance(
     rare = [(1.0, 1e-6, 4)] + [(0.0, 0.05, 4)] * 9
     clipped = rank.clipped_ips(rare, clip=0.02)
     assert clipped["clipped"] == 1 and clipped["n"] == 10
-    assert clipped["ips"] == pytest.approx(50.0 / 10)  # weight 1 / 0.02, not 1e6
+    assert clipped["ips"] == pytest.approx(50.0 / 10)
     assert 0 < clipped["snips"] < 1 and clipped["ess"] < 10
     assert rank.clipped_ips([])["ips"] is None
 
 
 def test_ips_is_unbiased_for_the_chance_when_nothing_is_clipped():
     rng = random.Random(1)
-    true = 0.3  # the candidate is opened this often, wherever it goes
+    true = 0.3
     samples = []
     for _ in range(20000):
         p = rng.choice((0.05, 0.1, 0.2))
-        if rng.random() < p:  # explored with chance p: only then is it observed
+        if rng.random() < p:
             samples.append((1.0 if rng.random() < true else 0.0, p, 4))
-    # an observed sample stands for 1 / p of its kind: the weighted mean over the draws is the true reward
     assert rank.clipped_ips(samples, clip=0.01)["snips"] == pytest.approx(true, abs=0.03)
 
 
@@ -55,8 +51,6 @@ def series(rng, n, hit, tokens, ms):
 
 
 def paired(base, hit_gain=0.0, token_gain=0.0, ms_gain=0.0, seed=2):
-    """``base`` with each question moved a little the same way: a paired change the noise of the questions hides from
-    an unpaired test."""
     rng = random.Random(seed)
     out = {k: list(v) for k, v in base.items()}
     for i in range(len(out["hit@5"])):
@@ -79,7 +73,6 @@ def test_a_candidate_better_on_one_axis_and_no_worse_on_the_others_is_chosen():
 
 def test_a_candidate_that_degrades_any_axis_beyond_the_noise_is_never_applied():
     base = series(random.Random(0), 200, 0.6, 400, 20)
-    # much faster and cheaper, but it loses hits: the front would take it, the gate does not
     runs = {"now": base, "fast": paired(base, hit_gain=-0.4, token_gain=60, ms_gain=8)}
     found = opt.pareto_select("now", runs, samples=400)
     assert found["choice"] == "now" and not found["changed"]
@@ -106,7 +99,6 @@ def test_the_bootstrap_is_paired_and_seeded_and_refuses_other_questions():
 
 
 def _proposal(weight: float = 2.0) -> dict:
-    """What ``best_weight`` says from the tune split: move to ``weight``."""
     return {
         "weight": weight,
         "changed": True,
@@ -121,7 +113,6 @@ def _holdout(base: dict, **moved) -> dict:
 
 def test_the_loop_keeps_the_current_weight_when_the_candidate_is_worse_on_an_axis_beyond_noise():
     base = series(random.Random(0), 200, 0.6, 400, 20)
-    # the tune split liked weight 2, but on the holdout it loses hits while it is cheaper and faster
     runs = {
         "1": {"ids": [f"q{i}" for i in range(200)], **base},
         "2": _holdout(base, hit_gain=-0.4, token_gain=60, ms_gain=8),

@@ -1,11 +1,3 @@
-"""The model gateway (``evo_agents.hub.server.gateway.client.omniroute`` and ``gateway.service.sync``), plan model-providers, criteria a8
-and a4: the hub is the source of truth of the gateway's connections, made at start, after each write of a provider
-account and on a timer; /v1/health reports it; its credentials and the providers' keys reach it and nothing else.
-
-``FakeGateway`` stands for OmniRoute 3.8.52 as the hub uses it, read from its source and checked against the pinned
-image (test_gateway_image.py): the dashboard password signs in and sets the cookie auth_token, which every management
-route needs; a new connection is inactive; deleting a provider node deletes its connections. No Node runs here."""
-
 import asyncio
 import json
 import logging
@@ -62,12 +54,11 @@ URL = "http://gateway.test:20128"
 AGENT_BASE = f"/v1/projects/{PROJECT}/agents/auditor/provider-accounts"
 
 
-ZONE = timezone(timedelta(hours=7))  # an offset the client turns into Z
-ZOD_DATETIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z")  # zod's datetime(): no offset
+ZONE = timezone(timedelta(hours=7))
+ZOD_DATETIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z")
 
 
 def _refused_key(body: dict) -> list[dict]:
-    """What OmniRoute 3.8.52's createKeySchema refuses in ``body``, as its 400 lists it."""
     refused = []
     ends = body.get("expiresAt")
     if ends is not None and not ZOD_DATETIME.fullmatch(ends):
@@ -81,8 +72,6 @@ def _refused_key(body: dict) -> list[dict]:
 
 
 class FakeGateway:
-    """OmniRoute's management API, in memory. ``down`` makes every call fail; ``lose`` empties it, as a lost volume."""
-
     def __init__(self, secret: str = SECRET) -> None:
         self.password = derive(secret, "password")
         self.sessions: set[str] = set()
@@ -91,7 +80,7 @@ class FakeGateway:
         self.keys: dict[str, dict] = {}
         self.requests: list[httpx.Request] = []
         self.down = False
-        self.fail_with: int | None = None  # every management write answers this, echoing what it got
+        self.fail_with: int | None = None
 
     def lose(self) -> None:
         self.sessions.clear()
@@ -121,7 +110,7 @@ class FakeGateway:
         return self._manage(request)
 
     def _manage(self, request: httpx.Request) -> httpx.Response:
-        parts = request.url.path.strip("/").split("/")[1:]  # after api
+        parts = request.url.path.strip("/").split("/")[1:]
         method, body = request.method, _body(request)
         if parts[0] == "providers":
             return self._providers(method, parts[1:], body)
@@ -145,7 +134,7 @@ class FakeGateway:
             return httpx.Response(201, json={"connection": {**found, "apiKey": "sk-****"}})
         if rest[0] not in self.connections:
             return httpx.Response(404, json={"error": "Connection not found"})
-        if method == "PUT":  # providerSpecificData merges, as OmniRoute's does: a baseUrl set stays set
+        if method == "PUT":
             found = self.connections[rest[0]]
             specific = {**found.get("providerSpecificData", {}), **body.get("providerSpecificData", {})}
             found.update({**body, "providerSpecificData": specific})
@@ -180,7 +169,6 @@ class FakeGateway:
         return httpx.Response(200, json={"message": "Key deleted successfully"})
 
     def active(self) -> dict[str, bool]:
-        """The connections by name, with whether each is active."""
         return {c["name"]: c["isActive"] for c in self.connections.values()}
 
     def sent_keys(self) -> list[str]:
@@ -212,7 +200,7 @@ def _app(hub_db, tmp_path, github, gateway: FakeGateway | None, **changes):
     app.state.provider_transport = httpx.MockTransport(lambda request: httpx.Response(200, json=MODELS))
     app.state.provider_resolver = resolve
     app.state.gateway_transport = httpx.MockTransport(gateway) if gateway is not None else None
-    app.state.gateway_interval = 3600  # no round on a timer unless a test asks
+    app.state.gateway_interval = 3600
     return app
 
 
@@ -229,9 +217,6 @@ def settled(client) -> None:
 def poked(client) -> None:
     client.app.state.gateway_sync.poke()
     settled(client)
-
-
-# Reconcile: the hub's provider accounts become the gateway's connections
 
 
 def test_gateway_reconcile_makes_a_connection_of_each_usable_account_and_follows_every_write(
@@ -342,8 +327,6 @@ async def _pause() -> None:
 
 
 def test_gateway_reconcile_runs_no_round_while_another_api_holds_the_lock(client, hub, gateway, hub_db, monkeypatch):
-    """A deploy runs the old api and the new one side by side, both with the sync: a round runs only under its
-    advisory lock, so two never reconcile at once and make an account's connection twice."""
     monkeypatch.setattr(gateway_repo, "ROUND_LOCK_WAIT", 0.2)
     key, lock = sample(), func.hashtextextended(ROUND_LOCK, 0)
     with live.engine(hub_db).connect() as other:
@@ -381,9 +364,6 @@ def test_gateway_reconcile_is_off_without_the_secret_and_the_hub_runs_as_before(
         load_config({"EVO_HUB_DSN": "postgresql://h@db/h", "EVO_HUB_GATEWAY_SECRET": "short"})
 
 
-# Health
-
-
 def test_gateway_health_reports_ok_then_error_and_fails_the_check(client, gateway):
     found = client.get("/v1/health")
     assert found.status_code == 200 and found.json()["gateway"] == "ok"
@@ -398,15 +378,12 @@ def test_gateway_health_reports_off_without_the_secret_and_stays_healthy(hub_db,
     assert found.status_code == 200 and found.json()["gateway"] == "off" and found.json()["failed"] == []
 
 
-# Secrecy
-
-
 def test_gateway_secrecy_keys_and_credentials_reach_the_gateway_alone(client, hub, gateway, hub_db, caplog):
     caplog.set_level(logging.DEBUG)
     key = sample()
     written(client, hub["owner"], "or", account(key))
     settled(client)
-    gateway.fail_with = 500  # what it answers echoes the key, as some servers do
+    gateway.fail_with = 500
     client.patch(path("or"), json={"value": (rotated := sample())}, headers=hub["owner"])
     settled(client)
     error = client.app.state.gateway_sync.last_error
@@ -461,9 +438,6 @@ def test_gateway_secrecy_a_wrong_secret_does_not_sign_in_and_says_why(client):
 
     with pytest.raises(GatewayError, match="sign in.*another EVO_HUB_GATEWAY_SECRET.*HTTP 401"):
         client.portal.call(listed)
-
-
-# The compose file runs the image this client was written against
 
 
 def test_gateway_compose_pins_the_image_the_client_knows():

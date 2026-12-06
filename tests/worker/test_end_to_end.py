@@ -1,34 +1,3 @@
-"""The worker fleet end to end: the hub as it is deployed, ``evo-agents hub serve`` and ``evo-agents hub worker``
-(the job worker, whose reaper finds runs lost) in processes of their own, as web/e2e/hub_stack.py runs them, on a
-database of the test's own, with the fake GitHub and the fake S3 of the hub's tests. Each machine is a HOME of its own
-with the owner signed in, a checkout cloned from a bare repository on disk (the origin), and ``evo-agents worker
-run``, the real daemon, whose runtime is the fake adapter of ``tests.worker.fake_adapter``. The owner works through
-the CLI: ``evo-agents hub run dispatch``, ``logs --follow``, ``show``, ``send``, ``cancel``, ``takeover`` and
-``handback``.
-
-The checks step 18 of the worker-fleet plan names: a step dispatched from the CLI is claimed, its log reaches the hub
-and the CLI's stream, the daemon runs the verify commands again, commits and pushes, and approval auto marks the step
-done in the plan; a daemon killed with SIGKILL in the middle of a run stops extending its lease
-(EVO_HUB_RUN_LEASE_SECONDS is short here), the reaper finds the run lost and a second worker, in another HOME, takes
-the next attempt to done; a cancel stops the agent; a takeover moves the agent into tmux and a handback lets it go on
-headless (skipped without tmux; the Linux test job of ``.github/workflows/ci.yml`` installs it); a message the owner
-sends goes from the run's inbox to the runtime.
-
-The checks step 12 of the plan-runs-and-decisions plan names, for plan runs: a plan of three steps over two repos, each
-cloned from a bare origin of its own, runs in one plan run dispatched with ``hub run plan``, and the hub holds the
-evidence of each step; the agent asks a decision, the test answers it through the API and the run goes on in the same
-session; a step dispatched on its own while the plan run is active gets 409; a push to a default branch the plan names
-comes with a notice; with EVO_HUB_DECISION_WAIT_SECONDS short for the job worker, a run nobody answers is parked, and
-the answer resumes it on the same worker in the same session and worktrees; a daemon killed with SIGKILL in the middle
-of a plan run leaves its agent, which the next daemon to start stops, and the run, lost once its lease ran out, is
-tried again from the branches the first attempt pushed.
-
-With EVO_E2E_DAEMON_ROOT naming a source tree of another release (``git archive v0.9.0``, unpacked), each machine runs
-that release's daemon, and its fake adapter, against this checkout's hub and CLI: how the run-reliability plan checked
-that a daemon of 0.9.0 still claims, beats and ends its runs with this hub. Without it, every process is this
-checkout's.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -85,22 +54,21 @@ from tests.worker.test_interactive import screen, tmux, tmux_socket  # noqa: F40
 
 ROOT = Path(__file__).parents[2]
 REPO = "evo-agents"
-SECOND_REPO = "evo-cli"  # another repo of the project as registration() lists them, for the plan runs
-BRANCH = "feat/queue"  # the branch plan_body() gives the repo
-TWO_REPOS = "two-repos"  # the plan of the plan runs: three steps over REPO and SECOND_REPO
-PLAN_BRANCH = "feat/plan-run"  # its branch for REPO; it names main, the default branch, for SECOND_REPO
-# The last line of a done step's evidence: the worker's verify job, its tree, and how done came by its result.
+SECOND_REPO = "evo-cli"
+BRANCH = "feat/queue"
+TWO_REPOS = "two-repos"
+PLAN_BRANCH = "feat/plan-run"
 VERIFY_LINE = (
     r"Verify by the worker: job [0-9a-f]{12} on tree [0-9a-f]{12}, started \S+, \d+m\d{2}s of commands; "
     r"(reused by done, no run again|started before done, which waited on it|run by done)\."
 )
-DECISION_WAIT_SECONDS = 2  # EVO_HUB_DECISION_WAIT_SECONDS of the job worker in the test of a parked run
-ORPHAN_DEALT_WITH = "the agent a previous daemon left was dealt with"  # the line of worker.log on an orphan agent
-LEASE_SECONDS = 8  # EVO_HUB_RUN_LEASE_SECONDS of the hub here; the daemons beat every second
+DECISION_WAIT_SECONDS = 2
+ORPHAN_DEALT_WITH = "the agent a previous daemon left was dealt with"
+LEASE_SECONDS = 8
 WAIT = 120.0
-REAPER_EVERY = 2.0  # seconds between the reaper jobs the test defers once a lease may have run out
+REAPER_EVERY = 2.0
 TMUX = shutil.which("tmux")
-DAEMON_ROOT = Path(os.environ.get("EVO_E2E_DAEMON_ROOT") or ROOT)  # the source tree the machines' daemons run from
+DAEMON_ROOT = Path(os.environ.get("EVO_E2E_DAEMON_ROOT") or ROOT)
 
 
 def _spawn(command: list[str], env: dict, log_path: Path, root: Path = ROOT) -> subprocess.Popen:
@@ -120,9 +88,6 @@ def _stop(proc: subprocess.Popen | None, timeout: float = 30) -> None:
 
 
 class Hub:
-    """``hub serve`` and, once ``start_jobs`` is called, ``hub worker``, from this checkout, with a lease of
-    LEASE_SECONDS."""
-
     def __init__(self, db: pg.Database, tmp: Path, github, s3):
         self.db = db
         self.tmp = tmp
@@ -150,10 +115,6 @@ class Hub:
         )
 
     def start_api(self) -> None:
-        """``hub serve`` on a port of its own. free_port gives the port back, and hub serve binds it only after its
-        migrations: in between, another test's hub can take it and answer the health check in this one's place, with
-        a fake GitHub that issued none of this test's tokens. So the start waits for its own process to say it runs
-        on the port, and takes a new port when another hub had it."""
         for _ in range(3):
             start = self.api_log.stat().st_size if self.api_log.exists() else 0
             command = ["hub", "serve", "--host", "127.0.0.1", "--port", str(self.port)]
@@ -176,8 +137,6 @@ class Hub:
         wait_until(live_now, "hub serve to answer", 60, self.logs)
 
     def _bound(self, start: int) -> str | None:
-        """``running`` once the hub serve started last says it listens on its port, ``taken`` when it exited because
-        another process had the port; what it wrote before ``start`` belongs to an earlier try."""
         with open(self.api_log, "rb") as log:
             log.seek(start)
             written = log.read().decode("utf-8", errors="replace")
@@ -199,8 +158,6 @@ class Hub:
 
     @pytest.mark.wall_clock
     def reap_soon(self) -> None:
-        """Queue the reaper's job (hub.recover_runs) now, at most every REAPER_EVERY seconds, rather than wait for
-        the minute it runs at; the job worker takes it at once."""
         if time.monotonic() - self._reaped_at < REAPER_EVERY:
             return
         self._reaped_at = time.monotonic()
@@ -228,11 +185,6 @@ class Hub:
 
 
 class Machine:
-    """A machine of the owner's: a HOME with the owner signed in to the hub, a checkout of each of ``repos`` (evo-agents
-    alone by default) cloned from its origin, the harness registry pointing at them, and, once registered, the worker
-    ``name`` in ~/.evo/worker. The fake runtime follows ``scenarios`` (``tests.worker.fake_adapter``), and writes what
-    each ``cli`` and ``sh`` action did to commands.jsonl."""
-
     def __init__(
         self, world: World, name: str, scenarios: dict, socket: str | None = None, repos: tuple[str, ...] = (REPO,)
     ):
@@ -249,7 +201,7 @@ class Machine:
         self.scenarios_path = self.tmp / "scenarios.json"
         self.daemon_log = self.tmp / "daemon.out"
         self.daemons: list[subprocess.Popen] = []
-        bin_dir = self.tmp / "bin"  # git (and tmux) alone on PATH: the runtimes of this machine stay out of the test
+        bin_dir = self.tmp / "bin"
         bin_dir.mkdir(parents=True)
         os.symlink(shutil.which("git"), bin_dir / "git")
         self.scenarios(scenarios)
@@ -284,13 +236,10 @@ class Machine:
         }
         registry.write_text(json.dumps({"clusters": [cluster]}), encoding="utf-8")
 
-    # The CLI, as the owner on this machine
-
     def cli(self, *args: str) -> subprocess.CompletedProcess:
         return pg.cli(list(args), self.env)
 
     def run_cli(self, command: str, *args: str) -> subprocess.CompletedProcess:
-        """``evo-agents hub run COMMAND ARGS --project evo-agents``, which must succeed."""
         done = self.cli("hub", "run", command, *args, "--project", PROJECT)
         assert done.returncode == 0, f"hub run {command}: {done.stderr}"
         return done
@@ -302,22 +251,17 @@ class Machine:
         return run
 
     def dispatch_plan(self, plan_id: str) -> dict:
-        """``hub run plan PLAN``: one plan run of every step not done yet."""
         run = json.loads(self.run_cli("plan", plan_id, "--runtime", "claude-code", "--json").stdout)
         assert (run["kind"], run["state"], run["step_key"], run["dispatched_by"]) == ("plan", "queued", None, OWNER)
         return run
 
     def follow(self, run_id: int) -> subprocess.Popen:
-        """``hub run logs RUN --follow``: the run's server-sent events until it ends."""
         command = [sys.executable, "-m", "evo_agents", "hub", "run", "logs", str(run_id), "--follow"]
         return subprocess.Popen(
             [*command, "--project", PROJECT], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
         )
 
-    # The worker
-
     def register(self) -> None:
-        """The worker registered, a ready node of the pool of the project's default agent, where its runs go."""
         done = self.cli("worker", "register", "--name", self.name, "--project", PROJECT)
         assert done.returncode == 0, done.stderr
         token = (self.state / "token").read_text(encoding="utf-8").strip()
@@ -355,7 +299,6 @@ class Machine:
                 proc.wait(30)
 
     def wait_heartbeats(self, count: int) -> None:
-        """Wait until the hub has ``count`` more heartbeats of this worker than it has now."""
         worker_id = json.loads((self.state / "config.json").read_text(encoding="utf-8"))["worker_id"]
 
         def last() -> str | None:
@@ -381,11 +324,9 @@ class Machine:
         return self.messages_path.read_text(encoding="utf-8") if self.messages_path.exists() else ""
 
     def scenarios(self, scenarios: dict) -> None:
-        """What the fake runtime does from the next start of an agent on: it reads the file at each start."""
         self.scenarios_path.write_text(json.dumps(scenarios), encoding="utf-8")
 
     def commands(self) -> list[dict]:
-        """The ``cli`` and ``sh`` actions the fake agents ran, with their exit status and output."""
         if not self.commands_path.exists():
             return []
         return [json.loads(line) for line in self.commands_path.read_text(encoding="utf-8").splitlines()]
@@ -394,7 +335,6 @@ class Machine:
         return [json.loads(line) for line in self.starts_path.read_text(encoding="utf-8").splitlines()]
 
     def agent(self, run_id: int) -> dict | None:
-        """runs/<run>/agent.json, once it names the process group of the run's agent."""
         try:
             agent = json.loads((self.state / "runs" / str(run_id) / "agent.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -402,7 +342,6 @@ class Machine:
         return agent if agent.get("pgid") else None
 
     def orphan_dealt_with(self, run_id: int) -> dict:
-        """The line of worker.log that says what a daemon did with the agent of run ``run_id`` a killed one left."""
 
         def found() -> dict | None:
             for line in (self.state / "worker.log").read_text(encoding="utf-8").splitlines():
@@ -414,7 +353,6 @@ class Machine:
         return wait_until(found, f"worker.log to say what became of the agent of run {run_id}", WAIT, self.output)
 
     def finished_cleanly(self, proc: subprocess.Popen) -> None:
-        """The daemon stops on SIGTERM with exit status 0, and nothing it wrote holds a token."""
         assert self.stop_daemon(proc) == 0, self.output()
         log_text = (self.state / "worker.log").read_text(encoding="utf-8")
         for line in log_text.splitlines():
@@ -424,9 +362,6 @@ class Machine:
 
 
 class World:
-    """The hub with project evo-agents, owner a writer and the plan rollout pushed; a bare origin of evo-agents and of
-    evo-cli, each with one commit on main; the machines."""
-
     def __init__(self, tmp: Path, hub: Hub, client: httpx.Client, owner_token: str):
         self.tmp = tmp
         self.hub = hub
@@ -465,8 +400,6 @@ class World:
     def explain(self) -> str:
         daemons = "\n".join(f"--- daemon of {m.name}\n{m.output()[-5000:]}" for m in self.machines)
         return f"{daemons}\n{self.hub.logs()}"
-
-    # The hub, as the owner
 
     def run(self, run_id: int) -> dict:
         response = self.client.get(f"/v1/projects/{PROJECT}/runs/{run_id}", headers=self.owner)
@@ -514,9 +447,6 @@ class World:
         return next(item for item in response.json()["body"]["steps"] if item["id"] == key)
 
     def steady(self, worker: str) -> None:
-        """As if the heartbeats of ``worker`` had come for longer than runs.STEADY_SECONDS, none late: the clock of the
-        hub's steady rule, moved in its database rather than waited for. Its daemon's heartbeats, every second, keep
-        it so."""
         w = tables.workers
         since = func.now() - timedelta(seconds=runs.STEADY_SECONDS + 1)
         live.sql(self.hub.db, update(w).values(steady_since=since).where(w.c.name == worker))
@@ -526,10 +456,7 @@ class World:
         assert pushed.status_code == 200, pushed.text
 
     def texts(self, run_id: int) -> list[str]:
-        """The text of each event of the run that has one: what the daemon and the hub said of it."""
         return [e["body"]["text"] for e in self.events(run_id) if isinstance(e["body"].get("text"), str)]
-
-    # Decisions and notifications, as the owner
 
     def decisions(self, run_id: int) -> list[dict]:
         path = f"/v1/projects/{PROJECT}/decisions"
@@ -547,8 +474,6 @@ class World:
         response = self.client.get("/v1/me/notifications", params={"kind": kind}, headers=self.owner)
         assert response.status_code == 200, response.text
         return response.json()["notifications"]
-
-    # Git and secrets
 
     def origin_rev(self, ref: str, repo: str = REPO) -> str | None:
         done = subprocess.run(
@@ -587,7 +512,7 @@ def world(hub_db, tmp_path, github, s3):
         assert pushed.status_code == 200, pushed.text
         lend_account(client, hub_db, bearer(owner_token))
         made = World(tmp_path, hub, client, owner_token)
-        stack.callback(made.kill_daemons)  # before the hub stops
+        stack.callback(made.kill_daemons)
         yield made
         made.assert_no_token(hub.logs(), "the hub's logs")
 
@@ -597,8 +522,6 @@ def today() -> str:
 
 
 def finishing(*, marker: str, text: str = "hello\n") -> list[dict]:
-    """A turn that writes and commits feature.txt, leaves notes.txt for the worker to commit and asks for two verify
-    commands."""
     return [
         {"samples": True},
         {"write": {"feature.txt": text}},
@@ -629,14 +552,12 @@ def test_a_step_dispatched_from_the_cli_is_claimed_logged_verified_pushed_and_ma
     run = world.wait_state(run_id, "done", "failed")
     assert run["state"] == "done", (run["error"], world.explain())
 
-    # The stream the CLI followed carried the agent's words, the verify commands and every move, then ended.
     assert f"Run #{run_id} ended done; its last event is " in out.splitlines()[-1]
     assert "SECOND" in out, "the agent's message, from the runtime's sample events"
     assert "verify: `test -f feature.txt` exited 0" in out
     for move in ("queued -> leased by worker", "leased -> running by worker", "verifying -> done by worker"):
         assert move in out, move
 
-    # The run as `hub run show` prints it: on mac-mini, the commit on origin, both verify commands at 0.
     shown = json.loads(mac.run_cli("show", str(run_id), "--json").stdout)
     assert (shown["worker"], shown["runtime"], shown["attempt"]) == ("mac-mini", "claude-code", 1)
     assert shown["commit_sha"] == world.origin_rev(f"refs/heads/{BRANCH}")
@@ -649,7 +570,6 @@ def test_a_step_dispatched_from_the_cli_is_claimed_logged_verified_pushed_and_ma
     uploaded = wait_until(lambda: world.run(run_id)["diff_sha256"] and world.run(run_id), "the run's log and diff")
     assert uploaded["log_sha256"], "the log goes to the blob store at the end"
 
-    # Approval auto: the plan has the step done, with the run's evidence.
     step = world.step(2)
     assert (step["status"], step["done_at"]) == ("done", today())
     assert step["evidence"].startswith(f"run #{run_id} on worker mac-mini (claude-code, attempt 1): {REPO}@")
@@ -676,10 +596,10 @@ def test_a_daemon_killed_mid_run_loses_the_run_to_a_second_worker_in_another_hom
     world.wait_state(run_id, "running")
     wait_until(lambda: mac.record(run_id)["state"] == "running", "mac-mini to record the run running", WAIT)
 
-    first.send_signal(signal.SIGKILL)  # no report, no heartbeat: the lease runs out
+    first.send_signal(signal.SIGKILL)
     assert first.wait(30) == -signal.SIGKILL
     killed_at = time.monotonic()
-    second = lab.start_daemon()  # a claim waiting on the hub while the run is held by the dead daemon
+    second = lab.start_daemon()
 
     def reap_once_the_lease_may_be_over() -> None:
         if time.monotonic() - killed_at > LEASE_SECONDS:
@@ -690,7 +610,6 @@ def test_a_daemon_killed_mid_run_loses_the_run_to_a_second_worker_in_another_hom
     assert lost["error"] == "its worker mac-mini stopped extending the lease"
     assert world.moves(run_id) == [("leased", "worker"), ("running", "worker"), ("lost", "reaper")]
 
-    # The reaper commits the move before its other passes and logs the pass at its end: wait for the line, whole.
     def reaped() -> list[dict]:
         text = world.hub.jobs_log.read_text(encoding="utf-8")
         return [line for line in pg.log_lines(text[: text.rfind("\n") + 1]) if line.get("lost")]
@@ -698,7 +617,6 @@ def test_a_daemon_killed_mid_run_loses_the_run_to_a_second_worker_in_another_hom
     found = wait_until(reaped, "the job worker's reaper to log the pass that lost the run", WAIT, world.explain)
     assert found[0]["msg"] == "runs recovered", "the job worker's reaper found it"
 
-    # The reaper queued the next attempt of the step, and lab-02's waiting claim took it.
     retries = [run for run in world.runs_of_step(2) if run["parent_run_id"] == run_id]
     assert len(retries) == 1, world.runs_of_step(2)
     retry = world.wait_state(retries[0]["id"], "done", "failed")
@@ -710,7 +628,6 @@ def test_a_daemon_killed_mid_run_loses_the_run_to_a_second_worker_in_another_hom
     assert step["status"] == "done"
     assert step["evidence"].startswith(f"run #{retry['id']} on worker lab-02 (claude-code, attempt 2)")
 
-    # mac-mini comes back: it closes what the killed daemon left, and the run stays lost.
     again = mac.start_daemon()
     wait_until(
         lambda: mac.record(run_id).get("finished_at") is not None,
@@ -763,7 +680,7 @@ def test_the_owners_message_goes_from_the_inbox_to_the_runtime_and_a_cancel_stop
 
 @pytest.mark.skipif(TMUX is None, reason="tmux is not on PATH")
 def test_a_takeover_moves_the_agent_into_tmux_and_a_handback_lets_it_finish_headless(world, request):
-    socket = request.getfixturevalue("tmux_socket")  # a tmux server of the test's own
+    socket = request.getfixturevalue("tmux_socket")
     started = world.tmp / "started"
     scenarios = {
         "2": [{"touch": str(started)}, {"wait_for": str(world.tmp / "never")}],
@@ -809,11 +726,7 @@ def test_a_takeover_moves_the_agent_into_tmux_and_a_handback_lets_it_finish_head
     mac.finished_cleanly(proc)
 
 
-# Plan runs
-
-
 def two_repos_plan() -> dict:
-    """Three steps over evo-agents (on PLAN_BRANCH) and evo-cli (on main, its default branch, which the plan names)."""
     return {
         "id": TWO_REPOS,
         "title": "Two repos",
@@ -845,8 +758,6 @@ PLAN_FILES = {1: (REPO, "one.txt"), 2: (SECOND_REPO, "two.txt"), 3: (REPO, "thre
 
 
 def doing(key: int) -> list[dict]:
-    """The agent's work on step ``key`` of two_repos_plan(): write its file in the step's worktree, then report the
-    step done through ``evo-agents worker step`` with a verify command, which commits and pushes it."""
     repo, name = PLAN_FILES[key]
     word = name.removesuffix(".txt")
     return [
@@ -868,8 +779,6 @@ def doing(key: int) -> list[dict]:
 
 
 def asking(step: int) -> dict:
-    """``evo-agents worker ask``: an architecture decision of step ``step``, two options, no recommended (a deploy
-    question is the agent's own at A5, which the hub refuses: test_decisions' autonomy_gate)."""
     return {
         "cli": [
             "ask",
@@ -890,8 +799,6 @@ def asking(step: int) -> dict:
 
 
 def assert_step_done(world: World, key: int, run_id: int, attempt: int = 1) -> None:
-    """Step ``key`` of two_repos_plan() is done on the hub, with the evidence of run ``run_id``: its commit on origin,
-    both verify commands at 0 and the agent's words."""
     repo, name = PLAN_FILES[key]
     branch = PLAN_BRANCH if repo == REPO else "main"
     step = world.step(key, TWO_REPOS)
@@ -900,7 +807,6 @@ def assert_step_done(world: World, key: int, run_id: int, attempt: int = 1) -> N
     assert step["evidence"].startswith(head), step["evidence"]
     assert f" on {branch}." in step["evidence"].splitlines()[0]
     assert f"`test -f {name}` exit 0" in step["evidence"], step["evidence"]
-    # The agent's words, then the line of the worker's verify job that done ran or reused (verify_jobs.describe).
     *_, words, verified = step["evidence"].splitlines()
     assert words.endswith(f"Wrote {name}."), step["evidence"]
     assert re.fullmatch(VERIFY_LINE, verified), step["evidence"]
@@ -924,7 +830,6 @@ def test_waits_for_event_a_plan_run_does_three_steps_over_two_repos_and_goes_on_
     proc = mac.start_daemon()
     run_id = mac.dispatch_plan(TWO_REPOS)["id"]
 
-    # The agent did step 1, asked, and ended its turn: the run waits, its worker keeps it and its lease.
     run = world.wait_state(run_id, "waiting", "done", "failed")
     assert run["state"] == "waiting", (run["error"], world.explain())
     assert run["waiting_since"] is not None and run["lease_expires_at"] is not None and run["worker"] == "mac-mini"
@@ -936,20 +841,18 @@ def test_waits_for_event_a_plan_run_does_three_steps_over_two_repos_and_goes_on_
     assert world.origin_log(2, PLAN_BRANCH) == [f"run #{run_id} step 1: One", "first commit"]
     assert world.step(2, TWO_REPOS)["status"] == "pending"
 
-    # A step dispatched on its own while the plan run is active gets 409, and nothing is queued.
     alone = {"plan_id": TWO_REPOS, "steps": [2], "runtime": "claude-code"}
     refused = world.client.post(f"/v1/projects/{PROJECT}/runs", json=alone, headers=world.owner)
     assert refused.status_code == 409, refused.text
     assert f"plan {TWO_REPOS} has plan run #{run_id}, waiting" in refused.json()["message"]
     assert [item["id"] for item in world.runs_of_plan(TWO_REPOS)] == [run_id]
 
-    # The owner has the decision in the notifications, and answers it through the API.
     (decision,) = world.decisions(run_id)
     assert (decision["state"], decision["category"], decision["step_key"]) == ("open", "architecture", "2")
     assert [option["key"] for option in decision["options"]] == ["yes", "no"] and decision["recommended"] == "no"
     asked = [item for item in world.notifications("decision") if item["decision_id"] == decision["id"]]
     assert len(asked) == 1 and asked[0]["run_id"] == run_id and asked[0]["decision_state"] == "open"
-    mac.wait_heartbeats(2)  # the run keeps waiting, and no agent starts
+    mac.wait_heartbeats(2)
     assert world.run(run_id)["state"] == "waiting" and len(mac.starts()) == 1
     answered = world.answer(decision["id"], option="yes", text="Staging only, as the option says.")
     assert (answered["state"], answered["answer_option"], answered["answer_run_id"]) == ("answered", "yes", run_id)
@@ -965,7 +868,6 @@ def test_waits_for_event_a_plan_run_does_three_steps_over_two_repos_and_goes_on_
         ("done", "worker"),
     ]
 
-    # The answer went to the agent in the same session and directory.
     first, again = mac.starts()
     assert again["run"] == run_id and again["resume"] == first["session"]
     assert Path(again["cwd"]).resolve() == Path(first["cwd"]).resolve() == directory
@@ -973,7 +875,6 @@ def test_waits_for_event_a_plan_run_does_three_steps_over_two_repos_and_goes_on_
     assert "Chosen option: yes, Split." in again["prompt"] and "Staging only, as the option says." in again["prompt"]
     assert world.decisions(run_id)[0]["delivered_at"] is not None, "acknowledged once the agent had it"
 
-    # Every step is done with the evidence of the run, each repo's branch on origin holds its steps, in order.
     for key in (1, 2, 3):
         assert_step_done(world, key, run_id)
     assert world.origin_log(3, PLAN_BRANCH) == [
@@ -988,7 +889,6 @@ def test_waits_for_event_a_plan_run_does_three_steps_over_two_repos_and_goes_on_
     for command in mac.commands()[1:]:
         assert command["exit"] == 0, command
 
-    # The push to main of evo-cli came with a notice, and the end of the plan with another.
     notices = {item["notice_kind"]: item for item in world.notifications("notice") if item["run_id"] == run_id}
     assert set(notices) == {"push_default_branch", "plan_finished"}, notices
     pushed = notices["push_default_branch"]
@@ -1002,7 +902,7 @@ def test_waits_for_event_a_plan_run_does_three_steps_over_two_repos_and_goes_on_
 def test_a_plan_run_nobody_answers_in_time_is_parked_and_resumed_on_the_same_worker_in_its_session_and_worktrees(
     world,
 ):
-    world.hub.env["EVO_HUB_DECISION_WAIT_SECONDS"] = str(DECISION_WAIT_SECONDS)  # the reaper's, in the job worker
+    world.hub.env["EVO_HUB_DECISION_WAIT_SECONDS"] = str(DECISION_WAIT_SECONDS)
     world.hub.start_jobs()
     world.push_plan(two_repos_plan())
     scenarios = {
@@ -1027,8 +927,6 @@ def test_a_plan_run_nobody_answers_in_time_is_parked_and_resumed_on_the_same_wor
     session = run["session_id"]
     assert session
 
-    # Nobody answers within EVO_HUB_DECISION_WAIT_SECONDS: the job worker's reaper parks the run, and the worker lets
-    # go of it at its next heartbeat, with the session and the worktrees kept.
     parked = world.wait_state(run_id, "parked", poke=world.hub.reap_soon)
     assert (parked["lease_expires_at"], parked["waiting_since"]) == (None, None) and parked["parked_at"] is not None
     assert world.moves(run_id) == [
@@ -1053,7 +951,6 @@ def test_a_plan_run_nobody_answers_in_time_is_parked_and_resumed_on_the_same_wor
         world.explain,
     )
 
-    # The answer resumes it: a new plan run pinned to the same worker, which goes on in the session and the worktrees.
     (decision,) = world.decisions(run_id)
     answered = world.answer(decision["id"], option="yes")
     resumed_id = answered["answer_run_id"]
@@ -1085,7 +982,6 @@ def test_a_plan_run_nobody_answers_in_time_is_parked_and_resumed_on_the_same_wor
     ]
     assert any(f"Goes on from parked run #{run_id}" in text for text in world.texts(resumed_id))
 
-    # Step 1 is the parked run's, steps 2 and 3 the resumed run's; the draft went out with step 3.
     assert_step_done(world, 1, run_id)
     assert_step_done(world, 2, resumed_id)
     assert_step_done(world, 3, resumed_id)
@@ -1123,13 +1019,12 @@ def test_a_daemon_killed_mid_plan_run_leaves_an_agent_the_next_start_stops_and_t
     assert pushed is not None and world.origin_log(1, PLAN_BRANCH) == [f"run #{run_id} step 1: One"]
     assert world.step(2, TWO_REPOS)["status"] == "in_progress"
 
-    killed.send_signal(signal.SIGKILL)  # no report, no heartbeat; the agent's process group lives on
+    killed.send_signal(signal.SIGKILL)
     assert killed.wait(30) == -signal.SIGKILL
     time.sleep(0.5)
     assert group_alive(pgid), "the agent outlives a daemon killed with SIGKILL"
     killed_at = time.monotonic()
 
-    # The next start of the daemon stops that agent at once, while the hub still holds the run for this worker.
     mac.scenarios(
         {
             f"plan:{TWO_REPOS}": [
@@ -1145,10 +1040,8 @@ def test_a_daemon_killed_mid_plan_run_leaves_an_agent_the_next_start_stops_and_t
     record = mac.orphan_dealt_with(run_id)
     assert record["agent"] == f"process group {pgid} stopped on SIGTERM", record
     assert record["hub_state"] == "running" and record["worktree"].startswith("kept: the hub still holds the run")
-    # The hub gives the next attempt back to mac-mini, which lost the run, once its heartbeats are steady.
     world.steady("mac-mini")
 
-    # Nobody extends the run's lease: the reaper finds it lost and queues the next attempt of the plan run.
     def reap_once_the_lease_may_be_over() -> None:
         if time.monotonic() - killed_at > LEASE_SECONDS:
             world.hub.reap_soon()
@@ -1161,7 +1054,6 @@ def test_a_daemon_killed_mid_plan_run_leaves_an_agent_the_next_start_stops_and_t
     assert retry["state"] == "done", (retry["error"], world.explain())
     assert (retry["kind"], retry["attempt"], retry["worker"]) == ("plan", 2, "mac-mini")
 
-    # The next attempt started from the branch the first one pushed: step 1's commit and file, nothing of step 2.
     looked = next(item for item in mac.commands() if item["run"] == retry["id"])
     assert looked["stdout"].splitlines() == ["one", f"run #{run_id} step 1: One", "none"]
     started_from = f" at {pushed[:12]} (refs/remotes/origin/{PLAN_BRANCH})"

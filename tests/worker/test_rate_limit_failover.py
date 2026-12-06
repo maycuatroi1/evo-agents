@@ -1,20 +1,3 @@
-"""A headless agent whose account hits its usage limit, on the worker (``evo_agents.worker.runner.limits``), without
-Postgres: the daemon in this process with the fake runtime of ``tests.worker.fake_adapter``, which sends the
-``rate_limit_event`` Claude Code passes on raw, and the in-memory hub of ``tests.worker.fake_hub``. No model is called.
-
-The checks the claude-account-rotation plan names for its third step, on the worker's side: a rate_limit_event that is
-not rejected only reports the usage; a rejected one stops the agent and reports the limit with the run's lease; when
-the hub answers failover, the run takes its leases again and a new agent goes on in the same session with the new
-account's value and FAILOVER_PROMPT, and a note names the move by secret id; when it answers stop, when the hub is
-older than the route, or when the run holds no account of the hub, the run fails with cause rate_limit and the
-earliest reset. No value reaches the run's log. Around them, the parsing of the event (the shapes seen from Claude
-Code 2.1) and of a turn's error text.
-
-A turn that ends because the account failed to authenticate (a 401, run #58 of 2026-10-14) is reported as
-``unauthorized`` with the run's lease: on failover a new agent goes on in the same session with AUTH_FAILOVER_PROMPT;
-with no other account, or no account of the hub, the run fails with cause account_auth and an error that says to log
-in again, never "success"."""
-
 from __future__ import annotations
 
 import json
@@ -34,9 +17,8 @@ from tests.worker.fake_adapter import FakeAdapter
 from tests.worker.fake_hub import FakeHub
 from tests.worker.test_plan_runs import PLAN, machine, with_daemon  # noqa: F401 (machine, a fixture)
 
-RESET = 1935316800  # 2031-04-30T12:00:00Z
+RESET = 1935316800
 RESET_ISO = "2031-04-30T12:00:00+00:00"
-# What Claude Code 2.1 was seen to send (status allowed and allowed_warning); rejected has the same shape.
 ALLOWED = {
     "status": "allowed",
     "resetsAt": RESET,
@@ -70,9 +52,6 @@ def token() -> str:
 
 def oauth(lease_id: int, value: str, name: str) -> dict:
     return Lease(lease_id, "env", "secret", name, env_var=OAUTH_TOKEN, value=value).to_json()
-
-
-# The parsing
 
 
 def test_a_rate_limit_event_reads_as_the_report_the_hub_takes():
@@ -130,9 +109,6 @@ def test_a_turns_error_that_reads_as_a_refused_token_is_an_authentication_failur
     assert limit_of_text(refused) is None
 
 
-# The daemon
-
-
 def first_turn(env: Path) -> list[dict]:
     return [{"env": str(env)}, {"rate_limit": ALLOWED}, {"rate_limit": REJECTED}, {"sleep": 30}]
 
@@ -166,11 +142,9 @@ def test_a_rejected_limit_moves_the_run_to_another_account_in_the_same_session(m
 
     with_daemon(machine, body)
     run_id, hub = found["run"], found["hub"]
-    # the usage was reported, then the limit, each with the run's lease of the first account
     reported = [(item["status"], item["lease_id"]) for item in hub.rate_limits]
     assert reported == [("allowed", 1), ("rejected", 1)], hub.rate_limits
     assert hub.rate_limits[1]["resets_at"] == RESET_ISO and hub.rate_limits[1]["rate_limit_type"] == "five_hour"
-    # the second agent goes on in the session of the first, with the new account's value
     one, two = machine.starts()
     assert two["resume"] == one["session"] and two["prompt"] == FAILOVER_PROMPT
     assert json.loads(before.read_text())[OAUTH_TOKEN] == first
@@ -218,8 +192,6 @@ def test_a_hub_older_than_the_route_fails_the_run_with_rate_limit(machine, tmp_p
 
 
 def test_a_run_without_an_account_of_the_hub_reports_nothing_and_a_usage_limit_error_fails_it(machine):  # noqa: F811
-    """A machine logged in by itself, as in 0.13: the events are not reported and the agent is not stopped; a turn that
-    ends on the usage limit fails the run with cause rate_limit."""
     limit = {"status": "rejected", "resets_at": RESET_ISO}
     machine.scenarios({"1": [{"rate_limit": REJECTED}, {"fail": "Claude AI usage limit reached", "limit": limit}]})
     found = {}
@@ -327,9 +299,6 @@ def test_an_account_that_fails_to_authenticate_with_no_other_fails_the_run_with_
     assert len(machine.starts()) == 1
 
 
-# The login the worker's health says (worker.health): a runtime whose agents authenticate with the hub's lease
-
-
 @pytest.mark.parametrize(
     ("lease", "auth", "expected"),
     [(True, False, True), (False, False, False), (True, True, False)],
@@ -344,7 +313,7 @@ def test_the_health_says_leased_only_while_the_runtimes_agents_authenticate_with
     found = {}
 
     async def body(hub: FakeHub, daemon):
-        daemon.leased["claude-code"] = not expected  # what an earlier agent left
+        daemon.leased["claude-code"] = not expected
         run_id = hub.queue_step_run(PLAN, "1", "alpha", "feat/alpha")
         if lease:
             hub.leases[run_id] = {"leases": [oauth(1, token(), "claude-a")], "missing": []}
@@ -359,8 +328,6 @@ def test_the_health_says_leased_only_while_the_runtimes_agents_authenticate_with
 
 
 class NoAuthReport(FakeAdapter):
-    """A runtime that reports no refused login (Codex and opencode today): its leases say nothing of its login."""
-
     lease_auth_vars = ()
 
 
@@ -369,7 +336,7 @@ def test_a_runtime_that_reports_no_refused_login_keeps_the_machines_login_whatev
     found = {}
 
     async def body(hub: FakeHub, daemon):
-        daemon.leased["claude-code"] = True  # what an earlier agent left
+        daemon.leased["claude-code"] = True
         run_id = hub.queue_step_run(PLAN, "1", "alpha", "feat/alpha")
         hub.leases[run_id] = {"leases": [oauth(1, token(), "claude-a")], "missing": []}
         await until_ended(hub, run_id)

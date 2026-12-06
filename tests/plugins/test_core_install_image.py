@@ -1,17 +1,3 @@
-"""The hub's image with a core plugin of a hub's own (docs/hub-deployment.md, section Core plugins in the image), built
-as CI's job core-plugins-image builds it: the build argument EVO_HUB_EXTRA_CORE_PLUGINS names a wheel, which comes
-from an index that wants a credential, given in the build secret core_plugin_index (the compose file's
-EVO_HUB_CORE_PLUGIN_INDEX_URL). The hub of that image loads the plugin: ``core_install check`` lists it, and
-``evo-agents hub plugin list`` shows it installed by the image, against the image's api on a Postgres of its own. The
-credential is in no layer of the image, nor its configuration, nor ``docker history``, nor the build's log. A plugin
-that requires another core plugin API than the hub serves fails the build at ``check``, which names it.
-
-Docker runs everything. The index serves on the Docker host's network, where the build's steps reach it at 127.0.0.1
-(``docker build --network host``); Postgres, a fake GitHub that answers GET /user and the api run on a network of
-their own, and the CLI runs in the api's container, against 127.0.0.1. It takes a few minutes and Docker, so it runs
-only with EVO_TEST_HUB_IMAGE=1; with it set, a missing Docker fails the test.
-"""
-
 from __future__ import annotations
 
 import gzip
@@ -35,15 +21,13 @@ pytestmark = pytest.mark.skipif(
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCKERFILE = ROOT / "deploy/hub/Dockerfile"
-POSTGRES_IMAGE = "postgres:16.15-trixie"  # the dev stack's (deploy/hub/docker-compose.dev.yml)
+POSTGRES_IMAGE = "postgres:16.15-trixie"
 PLUGIN, VERSION, MODULE = "lumen-relay", "1.0.0", "lumen_relay"
 ADMIN, ADMIN_ID = "ci-admin", 4242
 INDEX_USER = "lumen-deploy"
 GZIP_MAGIC, ZSTD_MAGIC = b"\x1f\x8b", b"\x28\xb5\x2f\xfd"
 CHUNK = 1 << 20
 
-# The index: PEP 503 pages are the directory listings of /srv, each answered only with the credential's Basic header;
-# it prints a line for each request, which the test reads back.
 INDEX_SERVER = r"""
 import base64, functools, http.server, sys
 port, user, password = int(sys.argv[1]), sys.argv[2], sys.argv[3]
@@ -69,7 +53,6 @@ print("ready", flush=True)
 server.serve_forever()
 """
 
-# GitHub as the hub's sign-in asks it: GET /user with the one token it issued.
 GITHUB = r"""
 import http.server, json, sys
 port, login, user_id, token = int(sys.argv[1]), sys.argv[2], int(sys.argv[3]), sys.argv[4]
@@ -92,7 +75,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
 http.server.ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
 """
 
-# In the api's container: trade the fake GitHub's token for a hub token, sign the CLI in with it, list the plugins.
 SIGN_IN_AND_LIST = r"""
 token=$(python -c '
 import json, os, urllib.request
@@ -124,7 +106,6 @@ def docker(
 
 
 def python_image() -> str:
-    """The base image of the hub's Dockerfile, which the build pulls anyway."""
     return re.search(r"^ARG PYTHON_IMAGE=(\S+)$", DOCKERFILE.read_text(), flags=re.MULTILINE)[1]
 
 
@@ -147,7 +128,6 @@ def running(container: str) -> bool:
 
 
 def serve_index(directory: Path, name: str, password: str) -> int:
-    """Start the index on the Docker host's network; the port it listens on."""
     for _ in range(5):
         port = 20000 + secrets.randbelow(40000)
         docker("rm", "-f", name, check=False)
@@ -162,8 +142,6 @@ def serve_index(directory: Path, name: str, password: str) -> int:
 
 
 def search_stream(stream, needles: list[bytes], found: set[bytes]) -> None:
-    """Add to ``found`` each of ``needles`` the bytes of ``stream`` hold, read a chunk at a time, through gzip when
-    the stream is gzip; a zstd stream fails the test, which could not read it."""
     head = stream.read(4)
     if head.startswith(ZSTD_MAGIC):
         raise AssertionError("a layer of `docker save` is zstd, which this test cannot read")
@@ -182,14 +160,12 @@ def search_stream(stream, needles: list[bytes], found: set[bytes]) -> None:
 
 
 class _Prefixed:
-    """A file object that answers ``prefix`` first, then the rest of ``stream``."""
-
     def __init__(self, prefix: bytes, stream):
         self.prefix, self.stream = prefix, stream
 
     def read(self, size: int = -1) -> bytes:
         if self.prefix:
-            if 0 <= size < len(self.prefix):  # never more than asked for: gzip reads its 2-byte magic first
+            if 0 <= size < len(self.prefix):
                 out, self.prefix = self.prefix[:size], self.prefix[size:]
                 return out
             out, self.prefix = self.prefix, b""
@@ -198,8 +174,6 @@ class _Prefixed:
 
 
 def saved_image_holds(image: str, needles: list[bytes]) -> set[bytes]:
-    """Which of ``needles`` the archive of ``docker save`` holds: the image's configuration with its history, and every
-    file of every layer."""
     found: set[bytes] = set()
     with subprocess.Popen(["docker", "save", image], stdout=subprocess.PIPE) as proc:
         with tarfile.open(fileobj=proc.stdout, mode="r|") as archive:
@@ -212,7 +186,6 @@ def saved_image_holds(image: str, needles: list[bytes]) -> set[bytes]:
 
 @pytest.fixture
 def names():
-    """Names of this test's containers, network and image, all removed after it."""
     suffix = secrets.token_hex(4)
     made = {
         "image": f"evo-agents-hub:core-plugins-image-{suffix}",
@@ -236,7 +209,6 @@ def test_core_install_image_installs_a_plugin_from_a_private_index_and_keeps_no_
     shutil.copy(wheel, index / "mirror" / PLUGIN / wheel.name)
     port = serve_index(index, names["index"], password)
 
-    # The build: the argument names the wheel, the secret two indexes of the same server, both behind the credential.
     base = f"http://{INDEX_USER}:{password}@127.0.0.1:{port}"
     env = {**os.environ, "EVO_HUB_CORE_PLUGIN_INDEX_URL": f"{base}/simple\n{base}/mirror"}
     built = docker(
@@ -256,7 +228,6 @@ def test_core_install_image_installs_a_plugin_from_a_private_index_and_keeps_no_
     assert f"core plugin {PLUGIN} {VERSION}: entry point {PLUGIN} of {PLUGIN} {VERSION}" in build_log
     assert password not in build_log, "pip printed the index's credential in the build's log"
 
-    # No credential in the image: its history, its configuration, and every file of every layer.
     history = docker("history", "--no-trunc", "--format", "{{.CreatedBy}}", names["image"]).stdout
     config = docker("image", "inspect", names["image"]).stdout
     assert password not in history and password not in config
@@ -264,7 +235,6 @@ def test_core_install_image_installs_a_plugin_from_a_private_index_and_keeps_no_
     assert marker.encode() in found, "the search did not reach the plugin's file in the layers"
     assert password.encode() not in found, "a layer of the image holds the index's credential"
 
-    # The hub of the image loads it.
     checked = docker("run", "--rm", names["image"], "python", "-I", "-m", "evo_agents.plugins.core_install", "check")
     assert f"core plugin {PLUGIN} {VERSION}: entry point {PLUGIN} of {PLUGIN} {VERSION}" in checked.stdout
 
@@ -313,8 +283,6 @@ def test_core_install_image_installs_a_plugin_from_a_private_index_and_keeps_no_
 
 
 def test_core_install_image_build_fails_on_a_plugin_that_requires_another_api(tmp_path, names):
-    """The build of a hub whose extra plugin would not load fails at check, naming the plugin; the layers before
-    are those of the test above, so it costs little more than the step that fails."""
     assert shutil.which("docker"), "EVO_TEST_HUB_IMAGE=1 needs Docker"
     password = "evo-fake-index-credential-" + secrets.token_hex(12)
     index = tmp_path / "index"

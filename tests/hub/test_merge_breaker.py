@@ -1,16 +1,3 @@
-"""The breaker of each repo of the hub's merge queue on GitLab (``evo_agents.hub.server.merge.service.breaker``; plan
-gitlab-merge-queue, criterion a7), against Postgres and the fake GitLab of ``tests.hub.fake_gitlab``: the real GitLab
-is never called.
-
-The checks step 7 names: the breaker of a repo trips on a UAT or PROD check that failed or has no result, a rollback,
-a revert GitLab will not make, a target branch red too long, a revert rate over its baseline (or over the absolute
-threshold before one), and too many passes of the Judge found wrong; never on the number of merges. Tripped, it stops
-the merges and the deploys of that repo (a merge request ready or in its turn is ``paused``, one at its gates waits, a
-deploy job is not run again), while the rollback and the revert of the failure run to their end; the admins hear of
-it in the Inbox (notice merge_paused); only an admin resets it, over the route or ``evo-agents hub merge resume``. The
-world is ``tests.hub.test_merge_gate``'s; the projects and people are fictional.
-"""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -64,12 +51,8 @@ def audited(world, action: str) -> list[str]:
 
 
 def red_for(world, minutes: int) -> None:
-    """The hub saw the target branch of the repo turn red ``minutes`` ago."""
     b = tables.merge_breakers
     sql(world.db, update(b).values(red_since=func.now() - timedelta(minutes=minutes)).where(b.c.repo == REPO))
-
-
-# A UAT check that fails
 
 
 def test_merge_breaker_a_failed_uat_check_trips_it_pauses_the_queue_and_tells_the_admins(world):
@@ -80,7 +63,7 @@ def test_merge_breaker_a_failed_uat_check_trips_it_pauses_the_queue_and_tells_th
     judge_next(world)
     pipeline = on_dev(world, first, jobs=[("uat-smoke", "manual")])
     gate_pass(world)
-    assert breaker(world)["state"] == "armed" and by_iid(world)[2]["state"] == "ready"  # held by !1 (uat_check)
+    assert breaker(world)["state"] == "armed" and by_iid(world)[2]["state"] == "ready"
     fail_twice(world, pipeline, "uat-smoke")
     assert gate_pass(world)["tripped"] == 1
 
@@ -97,17 +80,16 @@ def test_merge_breaker_a_failed_uat_check_trips_it_pauses_the_queue_and_tells_th
         "repo": REPO,
         "branch": "dev",
         "cause": "uat_check",
-        "causes": ["uat_check", "revert_rate"],  # 1 of 1 merges reverted, before the repo has a baseline
+        "causes": ["uat_check", "revert_rate"],
         "paused": [2],
     }
     assert notice["link"] == f"/p/{PROJECT}/merge-queue" and notice["project"] == PROJECT
     assert f"evo-agents hub merge resume {REPO} --project {PROJECT}" in notice["body"]
-    assert paused_notices(world, "other") == []  # a writer is not asked
+    assert paused_notices(world, "other") == []
     assert audited(world, "merge.breaker") == [
         f"{PROJECT}/{REPO} cause=uat_check causes=uat_check,revert_rate paused=!2"
     ]
 
-    # The revert of the failure still runs: its gates, its turn, its merge, its check.
     assert world.project.reverted == [(first.sha, "evo-revert/1")]
     green(world, world.project.merge_requests[3], UNDONE)
     gate_pass(world)
@@ -116,10 +98,10 @@ def test_merge_breaker_a_failed_uat_check_trips_it_pauses_the_queue_and_tells_th
     on_dev(world, world.project.merge_requests[3], jobs=[("uat-smoke", "success")])
     gate_pass(world)
     entries = by_iid(world)
-    assert entries[3]["state"] == "done" and entries[2]["state"] == "paused"  # only an admin resets it
+    assert entries[3]["state"] == "done" and entries[2]["state"] == "paused"
     assert breaker(world)["state"] == "tripped" and second.state == "opened"
 
-    assert resume(world, "other").status_code == 403  # a writer
+    assert resume(world, "other").status_code == 403
     reset = resume(world)
     assert reset.status_code == 200, reset.text
     body = reset.json()
@@ -131,7 +113,7 @@ def test_merge_breaker_a_failed_uat_check_trips_it_pauses_the_queue_and_tells_th
     entry = by_iid(world)[2]
     assert entry["state"] == "ready" and entry["events"][0]["reason"].startswith("owner reset the breaker of")
     gate_pass(world)
-    assert by_iid(world)[2]["state"] == "testing" and breaker(world)["state"] == "armed"  # its turn, nothing new
+    assert by_iid(world)[2]["state"] == "testing" and breaker(world)["state"] == "armed"
     again = resume(world)
     assert again.status_code == 409 and "has not tripped" in again.json()["message"]
 
@@ -144,14 +126,14 @@ def test_merge_breaker_with_hold_until_merged_a_failed_check_stops_merges_during
     gate_pass(world)
     fail_twice(world, two, "uat-smoke")
     gate_pass(world)
-    assert breaker(world)["cause"] == "uat_check" and world.project.reverted == []  # !1's check runs: no culprit yet
+    assert breaker(world)["cause"] == "uat_check" and world.project.reverted == []
 
     third = labeled(world, "fix/three", "Fix three")
     judged = judge_runs(world)
     gate_pass(world)
     entry = by_iid(world)[3]
     assert entry["state"] == "gating" and entry["reason"] == "waits: the repo's breaker tripped: an admin resets it"
-    assert judge_runs(world) == judged and third.state == "opened"  # no Judge, no merge while it is tripped
+    assert judge_runs(world) == judged and third.state == "opened"
     fail_twice(world, one, "uat-smoke")
     gate_pass(world)
     entries = by_iid(world)
@@ -159,14 +141,11 @@ def test_merge_breaker_with_hold_until_merged_a_failed_check_stops_merges_during
     assert entries[3]["state"] == "gating" and breaker(world)["trips"] == 1
 
 
-# The target branch and PROD
-
-
 def test_merge_breaker_a_target_branch_red_too_long_trips_it_and_no_deploy_starts(world):
     policy(world, jobs=JOBS)
     first = merged(world, "fix/one", "Fix one")
     pipeline = on_dev(world, first)
-    pipeline["status"] = "failed"  # dev is red, whoever pushed
+    pipeline["status"] = "failed"
     gate_pass(world)
     found = breaker(world)
     assert found["state"] == "armed" and found["red_since"] is not None
@@ -178,7 +157,7 @@ def test_merge_breaker_a_target_branch_red_too_long_trips_it_and_no_deploy_start
     assert found["reason"] == "its target branch has been red for 31 minutes, over 30"
     assert by_iid(world)[1]["state"] == "releasing" and played(world) == ["uat-smoke"]
     gate_pass(world)
-    assert played(world) == ["uat-smoke"]  # no deploy while it is tripped
+    assert played(world) == ["uat-smoke"]
 
     pipeline["status"] = "success"
     reset = resume(world)
@@ -197,14 +176,14 @@ def test_merge_breaker_a_failed_prod_check_trips_it_and_the_rollback_and_the_rev
     ends(world, one, "deploy-prod", "success")
     gate_pass(world)
     fail_twice(world, one, "prod-smoke")
-    gate_pass(world)  # PROD goes back: the breaker trips before the turn of the same pass
+    gate_pass(world)
     found = breaker(world)
     assert (found["state"], found["cause"]) == ("tripped", "prod_check")
     assert found["reason"].startswith("the PROD check of !1 failed: job prod-smoke of pipeline")
     gate_pass(world)
     q = tables.merge_queue
     before = sql(world.db, select(q.c.before_sha).where(q.c.iid == 1))[0][0]
-    assert played(world)[-1] == f"rollback-prod@{before[:7]}"  # PROD goes back while it is tripped
+    assert played(world)[-1] == f"rollback-prod@{before[:7]}"
     ends(world, one, "rollback-prod", "success")
     gate_pass(world)
     assert by_iid(world)[1]["state"] == "reverting" and world.project.reverted == [(first.sha, "evo-revert/1")]
@@ -218,18 +197,15 @@ def test_merge_breaker_a_deploy_under_way_when_it_trips_is_not_run_again_and_pro
     gate_pass(world)
     ends(world, one, "uat-smoke", "success")
     one["status"] = "failed"
-    gate_pass(world)  # its deploy starts, and the hub sees dev red
+    gate_pass(world)
     assert played(world) == ["uat-smoke", "deploy-prod"]
     red_for(world, 45)
     ends(world, one, "deploy-prod", "failed")
     gate_pass(world)
     assert breaker(world)["cause"] == "target_red"
     entry = by_iid(world)[1]
-    assert entry["state"] == "rolling_back" and job(world, one, "deploy-prod")["status"] == "failed"  # no retry
+    assert entry["state"] == "rolling_back" and job(world, one, "deploy-prod")["status"] == "failed"
     assert entry["reason"].startswith("its prod deploy failed (job deploy-prod of pipeline")
-
-
-# The counts
 
 
 def test_merge_breaker_counts_from_its_reset_and_a_revert_gitlab_refuses_after_it_trips_it_again(world):
@@ -243,7 +219,7 @@ def test_merge_breaker_counts_from_its_reset_and_a_revert_gitlab_refuses_after_i
     revert = f"/v1/projects/{PROJECT}/merge-queue/{entry['id']}/revert"
     asked = world.client.post(revert, headers=world.headers["owner"])
     assert asked.status_code == 200, asked.text
-    gate_pass(world)  # an admin's revert: 1 of 1 merges reverted, over 10% before a baseline
+    gate_pass(world)
     found = breaker(world)
     assert (found["state"], found["cause"]) == ("tripped", "revert_rate")
     assert found["reason"] == (
@@ -253,9 +229,9 @@ def test_merge_breaker_counts_from_its_reset_and_a_revert_gitlab_refuses_after_i
     assert world.project.reverted == [] and "GitLab would not revert it" in by_iid(world)[1]["reason"]
     assert resume(world).status_code == 200
     gate_pass(world)
-    assert breaker(world)["state"] == "armed"  # what happened before the reset trips it no more
+    assert breaker(world)["state"] == "armed"
 
-    assert world.client.post(revert, headers=world.headers["owner"]).status_code == 200  # an admin tries again
+    assert world.client.post(revert, headers=world.headers["owner"]).status_code == 200
     gate_pass(world)
     found = breaker(world)
     assert (found["state"], found["cause"], found["trips"]) == ("tripped", "revert", 2)
@@ -264,7 +240,7 @@ def test_merge_breaker_counts_from_its_reset_and_a_revert_gitlab_refuses_after_i
         "; 1 of its 1 merges of the last 14 days were reverted (100%), over breaker."
         "revert_rate_max 10%, the repo having no baseline yet"
     )
-    notice = paused_notices(world)[0]  # the newest first
+    notice = paused_notices(world)[0]
     assert notice["details"]["causes"] == ["revert", "revert_rate"] and notice["read_at"] is None
 
 
@@ -283,7 +259,7 @@ def test_merge_breaker_the_third_pass_of_the_judge_found_wrong_in_seven_days_tri
         )
         assert answer.status_code == 200, answer.text
     gate_pass(world)
-    assert breaker(world)["state"] == "armed"  # two allowed (breaker.judge_misses_7d)
+    assert breaker(world)["state"] == "armed"
     answer = world.client.post(
         f"/v1/projects/{PROJECT}/merge-queue/samples/{samples[2]['id']}",
         json={"result": "faulty"},
@@ -297,7 +273,6 @@ def test_merge_breaker_the_third_pass_of_the_judge_found_wrong_in_seven_days_tri
 
 
 def _merges(world, project_id: int, start: int, rows: list[tuple[str, datetime]]) -> None:
-    """Merge requests of the repo the queue merged at each time, ``reverted`` or ``done`` with every check passed."""
     q = tables.merge_queue
     values = [
         {
@@ -318,19 +293,19 @@ def _merges(world, project_id: int, start: int, rows: list[tuple[str, datetime]]
 
 def test_merge_breaker_measures_the_revert_rate_against_the_baseline_and_never_counts_the_merges_of_a_day(world):
     a = tables.autonomy_policies
-    sql(world.db, update(a).values(created_at=func.now() - timedelta(days=40)))  # the repo in auto for 40 days
+    sql(world.db, update(a).values(created_at=func.now() - timedelta(days=40)))
     project_id = sql(world.db, select(tables.projects.c.id).where(tables.projects.c.name == PROJECT))[0][0]
     now = datetime.now(UTC)
     first_days = [("reverted" if day == 0 else "done", now - timedelta(days=39 - day)) for day in range(10)]
-    _merges(world, project_id, 100, first_days)  # the baseline: 1 of 10 reverted, 10%
+    _merges(world, project_id, 100, first_days)
     pairs = []
-    for index in range(7):  # 7 reverted, each followed by a merge that passed: none in a row
+    for index in range(7):
         at = now - timedelta(days=5, minutes=-2 * index)
         pairs += [("reverted", at), ("done", at + timedelta(minutes=1))]
     _merges(world, project_id, 200, pairs)
-    _merges(world, project_id, 300, [("done", now - timedelta(minutes=5 + index)) for index in range(22)])  # a day
+    _merges(world, project_id, 300, [("done", now - timedelta(minutes=5 + index)) for index in range(22)])
     gate_pass(world)
-    assert breaker(world)["state"] == "armed"  # 7 of 36 is 19%, under 2 x 10%; 36 merges trip nothing
+    assert breaker(world)["state"] == "armed"
     at = now - timedelta(days=4)
     _merges(world, project_id, 400, [("reverted", at), ("done", at + timedelta(minutes=1))])
     gate_pass(world)
@@ -340,9 +315,6 @@ def test_merge_breaker_measures_the_revert_rate_against_the_baseline_and_never_c
         "8 of its 38 merges of the last 14 days were reverted (21%), over breaker.revert_rate_factor 2 times the "
         "repo's baseline 10%"
     )
-
-
-# The command line
 
 
 def test_merge_breaker_from_the_command_line(world, hub_db, tmp_path, github, monkeypatch, capsys):

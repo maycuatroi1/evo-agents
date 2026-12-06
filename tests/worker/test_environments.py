@@ -1,14 +1,3 @@
-"""Where a run's agent runs on the worker (``evo_agents.worker.environments``), as criterion a7 of the plan
-hub-agent-plugins names it: the host is the default and changes no command; a plugin's environment runs the agent's
-program in a container of its image, pinned by its digest, with the run's worktree, its checkouts' git directories and
-a home of the run mounted at their own paths, and only the run's own variables passed in, by name; the preflight finds
-the engine, asks it to answer and pulls the image, and a worker without what the run needs fails the run before its
-agent starts with cause environment.
-
-Most tests drive a fake engine (FAKE_ENGINE, a script named docker) that answers info, image inspect, pull, ps and rm,
-and runs ``run`` on this machine with nothing but the variables its command names, as a container would. The last
-test runs a real container when this machine has Docker or Podman that answers, and skips otherwise."""
-
 from __future__ import annotations
 
 import asyncio
@@ -37,7 +26,7 @@ from evo_agents.worker.environments import (
     worker_label,
 )
 
-DIGEST = "sha256:bdf57e528e45e4433820e045b29b4597825a1c9e38353532d90a01445013f82e"  # busybox 1.37, every platform
+DIGEST = "sha256:bdf57e528e45e4433820e045b29b4597825a1c9e38353532d90a01445013f82e"
 IMAGE = f"docker.io/library/busybox:1.37@{DIGEST}"
 DECLARATION = {
     "environment": "sandbox/box",
@@ -52,12 +41,8 @@ DECLARATION = {
         {"type": "volume", "target": "/cache", "name": "cache", "read_only": True},
     ],
 }
-OWNER_SECRET = "owner-secret-" + "7" * 16  # in the daemon's environment: never in a container
+OWNER_SECRET = "owner-secret-" + "7" * 16
 LEASED_VALUE = "leased-" + "3" * 20
-# A container engine for the tests: what it was asked goes to FAKE_ENGINE_LOG, one JSON line each. The image is there
-# when the file FAKE_ENGINE_IMAGES names exists, which a pull makes. `run` executes the program on this machine in its
-# --workdir, with the variables its -e and --env name and nothing else of the client's, plus PATH and the FAKE_ACP_
-# settings of the fake ACP agent, as an image would bake them in.
 FAKE_ENGINE = r"""
 import json, os, sys
 args = sys.argv[1:]
@@ -118,8 +103,6 @@ sys.exit(2)
 
 
 class Engine:
-    """The fake engine of a test: its program (named docker), its log and its file of images."""
-
     def __init__(self, tmp: Path):
         bin_dir = tmp / "engine-bin"
         bin_dir.mkdir(exist_ok=True)
@@ -148,7 +131,6 @@ def git(*args: str, cwd: Path) -> str:
 
 
 def checkout_with_worktree(tmp: Path) -> tuple[Path, Path]:
-    """A checkout with one commit, and a worktree of it on a branch: (checkout, worktree)."""
     checkout = tmp / "checkout"
     checkout.mkdir()
     git("init", "--quiet", "--initial-branch", "main", cwd=checkout)
@@ -171,9 +153,6 @@ def context_of(environment, worktree: Path, env: dict, leased=()) -> RunContext:
     return RunContext(
         run={"id": 7}, worktree=worktree, prompt="", env=env, leased=frozenset(leased), environment=environment
     )
-
-
-# The host and the choice of a provider
 
 
 def test_environment_host_is_the_default_and_changes_no_command(tmp_path):
@@ -218,17 +197,14 @@ def test_environment_engine_is_the_one_named_else_docker_else_podman(tmp_path):
     assert worker_label(tmp_path) == worker_label(tmp_path / ".") != worker_label(tmp_path / "other")
 
 
-# What goes into a container
-
-
 def test_environment_container_passes_only_the_runs_own_variables(tmp_path):
     base = {"PATH": "/usr/bin", "HOME": "/Users/me", "OWNER_SECRET": OWNER_SECRET, "SHARED": "same"}
     env = {
         **base,
-        "EVO_RUN_ID": "7",  # the run's own
-        "FAKE_API_KEY": LEASED_VALUE,  # a lease's
-        "SHARED": "same",  # a lease's too, though the daemon has the same value
-        "GIT_CONFIG_COUNT": "1",  # the run's git configuration names a helper of this worker
+        "EVO_RUN_ID": "7",
+        "FAKE_API_KEY": LEASED_VALUE,
+        "SHARED": "same",
+        "GIT_CONFIG_COUNT": "1",
         "GIT_CONFIG_KEY_0": "credential.helper",
         "GIT_CONFIG_VALUE_0": "!evo-agents worker git-credential --run 7",
         "EVO_WORKER_HOME": "/Users/me/.evo-worker",
@@ -325,9 +301,6 @@ def test_environment_git_dirs_are_the_checkouts_a_worktree_belongs_to(tmp_path):
     assert git_dirs(checkout) == [], "a checkout's own .git is inside it"
 
 
-# The preflight
-
-
 def test_environment_preflight_names_what_a_container_cannot_take(tmp_path):
     engine = Engine(tmp_path)
     box = container(tmp_path, {"PATH": os.defpath, **engine.env}, network="none")
@@ -372,9 +345,6 @@ def test_environment_preflight_finds_the_engine_asks_it_and_pulls_the_image_by_i
     assert pulled[-1] == ["pull", IMAGE]
 
 
-# Releasing
-
-
 def test_environment_release_removes_the_runs_containers_left_and_the_next_daemon_does_too(tmp_path, monkeypatch):
     engine = Engine(tmp_path)
     env = {**os.environ, **engine.env, "FAKE_ENGINE_LEFT": "abc123 def456"}
@@ -402,9 +372,6 @@ def test_environment_release_removes_the_runs_containers_left_and_the_next_daemo
     said = asyncio.run(orphans.stop(agent))
     assert said == "nothing to stop: no process group was noted; 1 container(s) of environment sandbox/box removed"
     assert asyncio.run(orphans.stop({"pid": None, "pgid": None})) == "nothing to stop: no process group was noted"
-
-
-# A real container
 
 
 def _usable_engine() -> str | None:
@@ -462,11 +429,7 @@ def test_environment_container_runs_in_a_real_engine_with_its_worktree_and_only_
     assert left.stdout.split() == [], "the run's containers are gone"
 
 
-# The adapters, in a container
-
-
 def _boxed(adapter, tmp_path: Path, engine: Engine):
-    """``adapter`` whose run's agent runs in the container of DECLARATION, through ``engine``."""
     base = {**adapter.context.env, **engine.env, "OWNER_SECRET": OWNER_SECRET}
     box = container(tmp_path, base)
     adapter.context = replace(adapter.context, env=base, environment=box)

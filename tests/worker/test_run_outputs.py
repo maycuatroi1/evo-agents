@@ -1,12 +1,3 @@
-"""The outputs of a worker's run (step 2 of the run-outputs plan): the files its agent sends with ``evo-agents worker
-output``, the images Claude Code's adapter takes out of the results of tools, the files left in .evo-run/outputs/, and
-the files ``worker ask --attach`` and ``worker chat post --attach`` carry, on their way to the hub.
-
-The adapter's part runs without a daemon; the rest runs a plan run with the daemon in this process, the fake runtime
-of ``tests.worker.fake_adapter`` and the in-memory hub of ``tests.worker.fake_hub``, which answers the routes of the
-outputs as the hub does (uploads, presigned PUTs, outputs, settings, limits, the switch of tool images).
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -47,8 +38,6 @@ def image_block(data: bytes, media_type: str = "image/png") -> dict:
 
 
 def screenshot(call: str, data: bytes = PNG) -> dict:
-    """A tool's result as Claude Code wrote a browser's screenshot in the transcript of run #84: text, the image, and a
-    text naming where it keeps the image."""
     return {
         "tool_result": {
             "id": call,
@@ -63,9 +52,6 @@ def screenshot(call: str, data: bytes = PNG) -> dict:
 
 def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
-
-
-# The adapter: images out of a tool's result
 
 
 def test_a_tool_result_keeps_its_text_and_links_to_each_image_once_never_holding_its_base64():
@@ -126,20 +112,16 @@ def test_headless_and_interactive_runs_take_the_images_of_tool_results_the_same_
 
     content = screenshot("toolu_5")["tool_result"]["content"]
     block = sdk.ToolResultBlock(tool_use_id="toolu_5", content=content, is_error=False)
-    message = sdk.UserMessage(content=[block], parent_tool_use_id="toolu_agent")  # a subagent's, as the main thread's
+    message = sdk.UserMessage(content=[block], parent_tool_use_id="toolu_agent")
     [headless] = claude_code.events_of(message)
     record = {
         "type": "user",
         "message": {"content": [{"type": "tool_result", "tool_use_id": "toolu_5", "content": content}]},
     }
     [driven] = interactive.claude_transcript_events(record)
-    # the stream names the subagent's Agent call (``_meta``); a transcript of a session a person drives does not
     assert headless.body.pop("_meta") == {"parentToolCallId": "toolu_agent"}
     assert headless.body == driven.body and headless.files == driven.files
     assert [f.sha256 for f in headless.files] == [sha(PNG)]
-
-
-# The pieces of the daemon
 
 
 def test_text_is_redacted_with_the_leases_the_daemon_holds(tmp_path):
@@ -172,7 +154,7 @@ def test_the_queue_keeps_a_copy_and_answers_the_command_that_waits(tmp_path):
     source.write_bytes(PNG)
     item_id = queue.put_file(source, name="shot.png", media_type="image/png", caption="Login", wait=True)
     queue.put_scan()
-    source.unlink()  # the agent may remove it: the queue holds a copy
+    source.unlink()
     first, scan = queue.items()
     assert first.id == item_id and first.waits and not first.scan and scan.scan
     assert queue.data(first) == PNG
@@ -190,16 +172,10 @@ def test_the_commands_refuse_outside_a_run(monkeypatch, tmp_path, capsys):
     assert "works only inside a run of this worker" in capsys.readouterr().err
 
 
-# The daemon's sending of one run, with a hub of its own
-
-
 class OutputsHub:
-    """The outputs routes as the hub answers them, held to ``max_outputs``; each PUT takes ``put_seconds``, or waits
-    forever with ``stuck``."""
-
     def __init__(self, max_outputs: int = 500, put_seconds: float = 0.0, stuck: bool = False):
         self.max_outputs, self.put_seconds, self.stuck = max_outputs, put_seconds, stuck
-        self.names: list[str] = []  # the outputs recorded, in order
+        self.names: list[str] = []
         self.held: set[str] = set()
 
     async def output_settings(self, run_id):
@@ -226,7 +202,6 @@ class OutputsHub:
 
 
 def run_of(tmp_path, hub: OutputsHub) -> SimpleNamespace:
-    """What ``Outputs`` reads of a run: its id, worktree, daemon (home, hub, hard stop) and its notes."""
     notes: list[str] = []
     daemon = SimpleNamespace(home=WorkerHome(tmp_path / "worker"), hub=hub, hard_stop=asyncio.Event())
     run = SimpleNamespace(id=1, worktree=tmp_path / "run", daemon=daemon, notes=notes)
@@ -241,7 +216,7 @@ def test_a_look_while_the_run_runs_sends_new_files_once_they_stopped_changing(tm
     base = run.worktree / outputs.OUTPUTS_DIR
 
     async def look(sent: Outputs) -> None:
-        sent.next_look = 0  # a look is due
+        sent.next_look = 0
         await sent._round()
 
     async def go():
@@ -250,13 +225,13 @@ def test_a_look_while_the_run_runs_sends_new_files_once_they_stopped_changing(tm
         (base / "trace.zip").write_bytes(b"part one")
         await look(sent)
         assert hub.names == [], "a file is sent only once two looks found it the same"
-        (base / "trace.zip").write_bytes(b"part one, part two")  # still being written
+        (base / "trace.zip").write_bytes(b"part one, part two")
         (base / "late.json").write_text("{}")
         await look(sent)
         assert hub.names == ["shot.png"]
         await look(sent)
         assert hub.names == ["shot.png", "late.json", "trace.zip"]
-        (base / "shot.png").write_bytes(OTHER_PNG)  # changed after it went: not by a look, at a step or the end
+        (base / "shot.png").write_bytes(OTHER_PNG)
         await look(sent)
         await look(sent)
         assert hub.names == ["shot.png", "late.json", "trace.zip"]
@@ -281,7 +256,7 @@ def test_smaller_files_go_first_and_the_run_s_limit_is_said_once(tmp_path):
         sent = Outputs(run)
         sent.next_look = float("inf")
         waited = sent.queue.put_file(sent_by_hand, name="summary.md", media_type="text/markdown", wait=True)
-        await sent.scan()  # files queued in the order of their names
+        await sent.scan()
         await sent._round()
         return sent.queue.answer(waited)
 
@@ -303,7 +278,7 @@ def test_the_end_waits_as_long_as_what_is_left_needs_at_the_run_s_rate_within_it
         for n in range(files):
             (base_of(run) / f"shot-{n}.png").write_bytes(secrets.token_bytes(1000))
         sent = Outputs(run)
-        if rate is not None:  # what the run measured before its end
+        if rate is not None:
             sent.put_bytes, sent.put_seconds = int(rate), 1.0
         sent.start()
         loop = asyncio.get_running_loop()
@@ -315,22 +290,18 @@ def test_the_end_waits_as_long_as_what_is_left_needs_at_the_run_s_rate_within_it
 
     async def go():
         monkeypatch.setattr(run_outputs, "MOST_GRACE", 5.0)
-        # A slow hub (0.05 s a file, 20 kB/s) and 10 kB left: past the floor of 0.05 s, the end waits for all of it.
         hub = OutputsHub(put_seconds=0.05)
         took, sent = await settle(hub, 10, rate=20_000, grace=0.05)
         assert len(hub.names) == 10 and 0.4 < took < 5.0, (took, hub.names)
         assert not [text for text in sent.run.notes if "were not sent" in text], sent.run.notes
-        # A light run on a fast hub ends as soon as its queue is empty, well before the floor.
         hub = OutputsHub()
         took, _ = await settle(hub, 2, rate=None, grace=30.0)
         assert len(hub.names) == 2 and took < 5.0, took
-        # A hub that does not take the bytes: the measured rate asks 75 s, the ceiling ends the wait at 0.8 s.
         monkeypatch.setattr(run_outputs, "MOST_GRACE", 0.8)
         hub = OutputsHub(stuck=True)
         took, sent = await settle(hub, 50, rate=1000, grace=0.05)
         assert hub.names == [] and 0.7 < took < 3.0, took
         assert sent.waited >= 0.7
-        # The daemon's hard stop ends the wait at once.
         hub = OutputsHub(stuck=True)
         run = run_of(tmp_path / "stop", hub)
         (base_of(run) / "shot.png").write_bytes(PNG)
@@ -347,12 +318,7 @@ def test_the_end_waits_as_long_as_what_is_left_needs_at_the_run_s_rate_within_it
     asyncio.run(go())
 
 
-# A plan run
-
-
 def run_plan(machine, scenarios: dict, setup=None, *, answer: str | None = None) -> tuple[int, FakeHub]:
-    """Run the plan of ``plan_body`` with ``scenarios``; ``setup(hub, run_id)`` before the daemon claims it (nothing
-    awaits in between), and ``answer`` the option of decision 1 when the run waits for it."""
     machine.scenarios(scenarios)
     found = {}
 
@@ -395,7 +361,7 @@ def test_sent_files_tool_images_and_the_outputs_directory_reach_the_hub_each_onc
             },
             {"cli": ["step", "1", "in_progress", "--repo", "alpha"]},
             screenshot("toolu_shot"),
-            screenshot("toolu_again"),  # the same screenshot: one output, of the first call
+            screenshot("toolu_again"),
             {"write": {"alpha/a.txt": "a\n"}},
             {"cli": ["step", "1", "done", "--verify", "test -f a.txt"]},
             {"write": {f"{run_dir}/late.txt": "left at the end"}},
@@ -422,11 +388,9 @@ def test_sent_files_tool_images_and_the_outputs_directory_reach_the_hub_each_onc
     tool = by_name[f"image-{sha(PNG)[:12]}.png"]
     assert (tool["source"], tool["tool_call_id"], hub.output_data(tool)) == ("tool", "toolu_shot", PNG)
 
-    # A file of text goes through the redaction of the run's events: the lease's value never leaves the machine.
     notes = hub.output_data(by_name["notes.md"])
     assert token not in notes.decode() and b"the token ***" in notes
 
-    # The events of the tool link to the output, and none holds the image's base64.
     for call in ("toolu_shot", "toolu_again"):
         [update] = tool_updates(hub, run_id, call)
         links = [item["content"] for item in update["content"] if item["content"]["type"] == "resource_link"]
@@ -478,7 +442,7 @@ def test_past_a_limit_the_command_says_why_and_exits_1_and_a_tool_image_is_left_
         f"plan:{PLAN}": [
             {"sh": "printf '0123456789abcdef' > big.txt; printf 'one' > one.txt; printf 'two' > two.txt"},
             {"cli": ["output", "big.txt"]},
-            {"cli": ["chat", "post", "One file", "--chat", "7", "--attach", "one.txt"]},  # waits until the hub has it
+            {"cli": ["chat", "post", "One file", "--chat", "7", "--attach", "one.txt"]},
             {"cli": ["output", "two.txt"]},
             screenshot("toolu_one"),
             screenshot("toolu_two", OTHER_PNG),
@@ -541,7 +505,7 @@ SENT_ONE = {
 
 def test_a_hub_that_does_not_answer_gets_the_outputs_later(machine):
     def down(hub, run_id):
-        hub.outputs_down = 1  # the first call of the outputs answers 503: the worker sends again with its backoff
+        hub.outputs_down = 1
 
     run_id, hub = run_plan(machine, SENT_ONE, down)
     assert [o["name"] for o in hub.run_outputs(run_id)] == ["shot.png"]
@@ -551,7 +515,7 @@ def test_a_hub_that_does_not_answer_gets_the_outputs_later(machine):
 
 def test_a_hub_without_outputs_never_fails_the_run(machine):
     def older(hub, run_id):
-        hub.output_routes = False  # 404: a hub older than the outputs
+        hub.output_routes = False
 
     run_id, hub = run_plan(machine, SENT_ONE, older)
     sent = machine.commands()[1]

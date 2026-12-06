@@ -1,20 +1,3 @@
-"""The hub runtime (``evo_agents.hub.server.hub_runtime.core`` and ``hub_runtime.tools``), as criteria a6 and a13 of plan
-multi-agent-systems name them.
-
-a6: an agent whose profile runs on the hub (``runs_on: hub``) answers in chat through the hub's model gateway: each
-turn is a run of runtime hub that a job of the hub's queue takes (``hub.hub_turn``), with no worker and no pool; its
-tools post, send an interactive answer and ask; the tool loop is bounded in rounds; a follow-up in the thread wakes the
-agent; each turn's tokens and cost reach run_spend, the run's usage and its invoke_agent span; a system's hub agents
-stop at its ``limits.daily_usd`` and its owner hears of it once; without a gateway the agent says the runtime is not
-configured. a13: an ask of a hub agent parks its run, and the end of the run asked wakes it with the answer.
-
-A member's task run of a hub agent (POST .../task-runs) queues for the hub runtime too, with no worker: one turn with
-the task as its prompt and the tools that need no thread, whose last answer is the task's output and goes to no chat;
-a task run that takes no turn, runs out of rounds or raises fails.
-
-The gateway is ``Relaying`` of test_gateway_runs.py, whose /v1/chat/completions answers what a test scripts.
-"""
-
 from __future__ import annotations
 
 import dataclasses
@@ -54,15 +37,12 @@ from tests.hub.test_provider_accounts import hub as hub  # noqa: F401  the fixtu
 KB, KB_AGENT = "lumen-kb", "kb-bot"
 QUESTION = "Which service of lumen-kb signs the export links?"
 ANSWER = "The export service signs them; it reads the key in kb/export/keys.py::load_key."
-USAGE = {"prompt_tokens": 100, "completion_tokens": 20}  # each answer of the scripted model
+USAGE = {"prompt_tokens": 100, "completion_tokens": 20}
 procrastinate_jobs = table("procrastinate_jobs", column("id"), column("task_name"), column("args", JSONB))
-KEY_COST = 0.0125  # what FakeGateway's usage of a key says it cost
+KEY_COST = 0.0125
 
 
 class Talking(Relaying):
-    """The gateway whose /v1/chat/completions answers the messages ``script`` holds, in order (a final answer once it
-    is empty), and keeps each request's body in ``asked``."""
-
     def __init__(self) -> None:
         super().__init__()
         self.script: list[dict] = []
@@ -97,8 +77,6 @@ def client(hub_db, tmp_path, github, gateway, s3):
 def hub_agent(
     client, db, headers, handle: str = "helper", project: str = PROJECT, account_name: str = "or", skills=None
 ) -> dict:
-    """Agent ``handle`` of ``project`` that runs on the hub on MODEL, with the provider account ``account_name`` in its
-    account pool, and no worker pool; with ``skills``, its skill axis allows those alone."""
     permissions = {"model": {"mode": "allowlist", "allow": [MODEL]}}
     if skills is not None:
         permissions["skill"] = {"mode": "allowlist", "allow": skills}
@@ -119,14 +97,12 @@ def hub_agent(
 
 @pytest.fixture
 def helper(client, hub, hub_db) -> dict:  # noqa: F811
-    """@helper of the project, on the hub, and the provider account of openrouter it reaches at the gateway."""
     written(client, hub["owner"], "or", account(sample(), models=["auto"]))
     settled(client)
     return hub_agent(client, hub_db, hub["owner"])
 
 
 def turn(client, gateway, run_id: int, **config_changes) -> dict:
-    """Take the turn of run ``run_id`` as the job ``hub.hub_turn`` does, through ``gateway``."""
     state = client.app.state
     config = dataclasses.replace(state.config, **config_changes) if config_changes else state.config
     transport = httpx.MockTransport(gateway)
@@ -186,9 +162,6 @@ def invoke_span(db, run_id: int) -> dict:
     return sql(db, query)[0][0]
 
 
-# A turn
-
-
 def test_a_hub_agent_answers_through_the_gateway_with_no_worker_and_records_what_it_spent(
     client, hub, hub_db, gateway, helper
 ):
@@ -235,7 +208,7 @@ def test_a_hub_agent_answers_through_the_gateway_with_no_worker_and_records_what
     assert results[0]["content"].startswith("posted message #")
     assert results[1]["content"].startswith("sent the interactive answer as output #")
     assert results[2]["content"].startswith("error: no tool no_such_tool")
-    assert gateway.keys == {}  # the turn's key is revoked
+    assert gateway.keys == {}
 
     shown = bodies(client, hub["owner"], chat, mention["id"])
     assert "Looking it up." in shown and "lumen-identity's token service signs them." in shown
@@ -251,9 +224,8 @@ def test_a_hub_agent_answers_through_the_gateway_with_no_worker_and_records_what
     attributes = invoke_span(hub_db, run_id)
     assert attributes["gen_ai.usage.input_tokens"] == 200 and attributes["gen_ai.usage.output_tokens"] == 40
     assert attributes["evo.cost_usd"] == pytest.approx(KEY_COST)
-    assert attributes["gen_ai.agent.name"] == "helper"  # what the span held stays
+    assert attributes["gen_ai.agent.name"] == "helper"
 
-    # a follow-up in the thread wakes the agent in a new run of the hub runtime
     sent(client, hub["owner"], chat["id"], "@helper and who rotates its key?", reply_to=mention["id"])
     (_, follow) = chat_runs_of(hub_db)
     assert run_row(hub_db, follow)[:4] == ("queued", "hub", "hub", None)
@@ -261,7 +233,7 @@ def test_a_hub_agent_answers_through_the_gateway_with_no_worker_and_records_what
     assert turn_jobs(hub_db) == [run_id, follow]
     assert turn(client, gateway, follow)["state"] == "done"
     assert "who rotates its key" in json.dumps(gateway.asked[-1]["messages"])
-    assert turn(client, gateway, follow) == {"run_id": follow, "state": None}  # a job run twice takes no turn
+    assert turn(client, gateway, follow) == {"run_id": follow, "state": None}
 
 
 def test_the_tool_loop_stops_after_its_rounds(client, hub, hub_db, gateway, helper, monkeypatch):
@@ -276,8 +248,6 @@ def test_the_tool_loop_stops_after_its_rounds(client, hub, hub_db, gateway, help
 
 
 def test_a_long_final_answer_of_a_hub_agent_goes_back_to_the_model_once(client, hub, hub_db, gateway, helper):
-    """As the worker's end-of-turn reply (``chats.service.length``): the long final answer is not posted, the model
-    hears why and writes it again in the next round, and the short one posts and spends the send-back."""
     chat = created(client, hub["owner"], agents=["helper"])
     mention = sent(client, hub["owner"], chat["id"], "@helper which service signs the export links?")
     (run_id,) = chat_runs_of(hub_db)
@@ -296,9 +266,6 @@ def test_a_long_final_answer_of_a_hub_agent_goes_back_to_the_model_once(client, 
 
 
 def test_the_next_attempt_of_a_lost_hub_run_keeps_its_gateway_provider(client, hub, hub_db, gateway, helper):
-    """A deploy that restarts the hub loses the turn it was taking: the retry answered "its model is not one the
-    hub's gateway serves" when it did not copy runs.gateway_provider (demo system, run 2943 of plan
-    multi-agent-systems step 11)."""
     chat = created(client, hub["owner"], agents=["helper"])
     sent(client, hub["owner"], chat["id"], "@helper which service signs the identity tokens?")
     (run_id,) = chat_runs_of(hub_db)
@@ -345,7 +312,7 @@ def test_a_system_at_its_daily_limit_stops_its_hub_agents_and_tells_its_owner_on
     chat = created(client, hub["owner"], agents=["helper"])
     sent(client, hub["owner"], chat["id"], "@helper first question")
     (first,) = chat_runs_of(hub_db)
-    assert turn(client, gateway, first)["state"] == "done"  # 0.0125 USD: past the limit
+    assert turn(client, gateway, first)["state"] == "done"
 
     for text in ("@helper second question", "@helper third question"):
         mention = sent(client, hub["owner"], chat["id"], text)
@@ -358,9 +325,6 @@ def test_a_system_at_its_daily_limit_stops_its_hub_agents_and_tells_its_owner_on
     owner = select(u.c.id).where(u.c.login == OWNER).scalar_subquery()
     told = sql(hub_db, select(n.c.title).where(n.c.notice_kind == "system_daily_cap", n.c.user_id == owner))
     assert told == [("System desk reached its daily limit",)]
-
-
-# An ask (a13)
 
 
 def test_an_ask_parks_the_hub_run_and_the_answer_wakes_it(client, hub, hub_db, gateway, helper):
@@ -381,7 +345,7 @@ def test_an_ask_parks_the_hub_run_and_the_answer_wakes_it(client, hub, hub_db, g
     ]
     asked = turn(client, gateway, parent)
     assert asked["state"] == "parked" and len(asked["asked"]) == 1
-    assert (asked["rounds"], len(gateway.asked)) == (1, 1)  # the ask ended the turn: no search after it
+    assert (asked["rounds"], len(gateway.asked)) == (1, 1)
     (child,) = asked["asked"]
     state, requested, _, worker_id, _, hop, spawned_by, _ = run_row(hub_db, child)
     assert (state, requested, worker_id, hop, spawned_by) == ("queued", "hub", None, 2, parent)
@@ -407,8 +371,6 @@ def test_an_ask_parks_the_hub_run_and_the_answer_wakes_it(client, hub, hub_db, g
 def test_a_deadlock_at_the_end_of_a_turn_runs_its_end_again_and_the_run_parks(
     client, hub, hub_db, gateway, helper, monkeypatch
 ):
-    """Runs #5134 and #5135 of 2026-11-11: two turns that parked at once queued the same jobs in opposite orders, and
-    the turn Postgres aborted failed its run with ConnectorException."""
     from procrastinate.exceptions import ConnectorException
     from psycopg.errors import DeadlockDetected
 
@@ -439,13 +401,10 @@ def test_a_deadlock_at_the_end_of_a_turn_runs_its_end_again_and_the_run_parks(
     assert moves.count("waiting") == 2 and "failed" not in moves
 
 
-# A member's task run of a hub agent
-
 TASK = "Name the service of lumen-kb that signs the export links."
 
 
 def hand_task(client, headers, **body) -> dict:
-    """A task run of @helper, handed through POST .../task-runs as a member hands one."""
     asset = "https://assets.lumenops.example/kb.pdf"
     body = {"task": TASK, "input": {"repo": "lumen-kb"}, "assets": [asset], "profile": "@helper"} | body
     response = client.post(f"/v1/projects/{PROJECT}/task-runs", json=body, headers=headers)
@@ -473,7 +432,7 @@ def test_a_task_run_of_a_hub_agent_is_a_turn_of_the_hub_runtime_whose_answer_is_
         None,
         MODEL,
     )
-    assert turn_jobs(hub_db) == [run_id]  # deferred with the dispatch, for no worker of the agent's pool
+    assert turn_jobs(hub_db) == [run_id]
 
     gateway.script = [
         {"content": None, "tool_calls": [tool_call("chat_post", {"body": "Looking."})]},
@@ -484,19 +443,19 @@ def test_a_task_run_of_a_hub_agent_is_a_turn_of_the_hub_runtime_whose_answer_is_
     first = gateway.asked[0]
     assert first["model"] == MODEL
     assert {tool["function"]["name"] for tool in first["tools"]} == set(hub_tools.TASK_NAMES)
-    assert [message["role"] for message in first["messages"]] == ["system", "user"]  # no chat, no inbox
+    assert [message["role"] for message in first["messages"]] == ["system", "user"]
     system, user = first["messages"][0]["content"], first["messages"][1]["content"]
     assert system.startswith("Be brief.") and system.endswith(hub_runtime.ON_HUB_TASK)
     assert f"# The task\n{TASK}" in user and '"repo": "lumen-kb"' in user and "- https://assets.lumenops" in user
     (result,) = [message for message in gateway.asked[1]["messages"] if message["role"] == "tool"]
-    assert result["content"].startswith("error: no tool chat_post")  # a tool that needs a thread is not offered
-    assert gateway.keys == {}  # the turn's key is revoked
+    assert result["content"].startswith("error: no tool chat_post")
+    assert gateway.keys == {}
 
     shown = task_view(client, hub["owner"], run_id)
     assert shown["state"] == "done" and shown["finished_at"] is not None
     assert shown["output"] == f"run #{run_id} on the hub (hub, attempt 1).\n{ANSWER}"
     assert shown["usage"]["gateway"]["prompt_tokens"] == 200
-    assert sql(hub_db, select(tables.chat_messages.c.id)) == []  # it replies in no chat
+    assert sql(hub_db, select(tables.chat_messages.c.id)) == []
     rs = tables.run_spend
     assert sql(hub_db, select(rs.c.run_id, rs.c.input_tokens, rs.c.output_tokens)) == [(run_id, 200, 40)]
     response = client.get(f"/v1/projects/{PROJECT}/runs/{run_id}/events", headers=hub["owner"])
@@ -529,15 +488,9 @@ def test_a_task_run_of_a_hub_agent_fails_when_it_takes_no_turn_runs_out_of_round
     assert sql(hub_db, select(tables.chat_messages.c.id)) == []
 
 
-# Skills
-
-
 def test_a_hub_agent_lists_and_reads_the_skills_its_skill_axis_allows_in_chat_and_task_runs(
     client, hub, hub_db, gateway, helper, tmp_path
 ):
-    """Plan creative-flow-skills-enterprise, step 1 (a1): the system prompt names the skills the profile's skill axis
-    allows, skill_read hands back a SKILL.md and one file of it, recorded as the turn's tool events, and refuses a skill
-    outside the axis or a file over MAX_SKILL_FILE; an agent with no such skill keeps its prompt and its tools."""
     from evo_agents.hub.skills import pack
     from tests.hub.test_skills_api import publish, write_skill
 

@@ -1,10 +1,3 @@
-"""The image of a group chat (``evo_agents.hub.server.chats.service.images``), as criterion a3 of the plan
-agent-direct-chats names it: any member of a group chat sets its image or takes it off, a PNG, JPEG or WebP image of at
-most 512 KiB checked by its first bytes; only members read it (404 for anyone else, as for the chat), with an ETag and a
-URL that changes with it in Chat and ChatSummary (``image_url``, null without one); a direct chat takes none; the chat's
-row holds the blob, so the collection of unreferenced blobs leaves it, and the old image is released when it is replaced
-or taken off; each change is audited and is an event of the chat. Migration 0051 adds the columns and the event kind."""
-
 from __future__ import annotations
 
 import base64
@@ -33,7 +26,7 @@ from tests.hub.live import sql
 from tests.hub.test_migrate import ALL, columns, move_to, one, query, seed
 from tests.hub.test_runs import OTHER, OWNER, audit_rows
 
-hub = group_chats.hub  # project evo-agents, owner its admin, someone-else a writer, the agent @reviewer
+hub = group_chats.hub
 created = group_chats.created
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + secrets.token_bytes(64)
@@ -83,7 +76,6 @@ def pending(db) -> list[tuple]:
 
 
 def collect(client):
-    """Delete the objects of the blobs recorded for deletion, as the hourly prune does."""
     return client.portal.call(partial(blob_gc.delete_pending, client.app.state.engine, client.app.state.blobs))
 
 
@@ -96,13 +88,10 @@ def chat_image(db, chat_id: int) -> tuple:
     return sql(db, select(c.c.image_sha256, c.c.image_size).where(c.c.id == chat_id))[0]
 
 
-# Setting and reading
-
-
 def test_a_member_sets_the_chat_image_and_only_members_read_it(client, hub, hub_db, s3):
     chat = created(client, hub["owner"], people=[OTHER], agents=["reviewer"])
     assert chat["image_url"] is None and summary(client, hub["owner"], chat["id"])["image_url"] is None
-    view = image_set(client, hub["other"], chat["id"], PNG)  # a member who did not create it
+    view = image_set(client, hub["other"], chat["id"], PNG)
     url = f"/v1/chats/{chat['id']}/image?v={sha(PNG)[:16]}"
     assert view["image_url"] == url and view["kind"] == "group"
     assert summary(client, hub["owner"], chat["id"])["image_url"] == url
@@ -117,10 +106,8 @@ def test_a_member_sets_the_chat_image_and_only_members_read_it(client, hub, hub_
     assert kept.status_code == 304 and kept.content == b"" and kept.headers["etag"] == f'"{sha(PNG)}"'
     assert s3.get(f"blobs/sha256/{sha(PNG)}") == PNG
     assert chat_image(hub_db, chat["id"]) == (sha(PNG), len(PNG))
-    assert (
-        sql(hub_db, select(tables.blobs.c.sha256).where(tables.blobs.c.sha256 == sha(PNG))) == []
-    )  # the chat holds it
-    for who in ("reader", "stranger", "admin"):  # not in it: a chat that does not exist, its image too
+    assert sql(hub_db, select(tables.blobs.c.sha256).where(tables.blobs.c.sha256 == sha(PNG))) == []
+    for who in ("reader", "stranger", "admin"):
         for answer in (
             client.get(url, headers=hub[who]),
             put_image(client, hub[who], chat["id"], JPEG),
@@ -178,12 +165,9 @@ def test_a_direct_chat_takes_no_image(client, hub, hub_db, s3):
     assert client.get(f"/v1/chats/{chat_id}/image", headers=hub["owner"]).status_code == 404
     assert summary(client, hub["owner"], chat_id)["image_url"] is None
     assert chat_image(hub_db, chat_id) == (None, None) and s3.keys("blobs/") == []
-    with pytest.raises(errors.CheckViolation):  # the database refuses one too
+    with pytest.raises(errors.CheckViolation):
         c = tables.chats
         sql(hub_db, c.update().values(image_sha256=sha(PNG), image_size=len(PNG)).where(c.c.id == chat_id))
-
-
-# The blob
 
 
 def test_replacing_or_taking_off_the_image_releases_the_old_blob(client, hub, hub_db, s3):
@@ -200,7 +184,7 @@ def test_replacing_or_taking_off_the_image_releases_the_old_blob(client, hub, hu
     assert pending(hub_db) == [(sha(JPEG), "chat-image")]
     collect(client)
     assert s3.keys("blobs/") == []
-    again = client.delete(f"/v1/chats/{chat['id']}/image", headers=hub["owner"])  # none to take off: no change
+    again = client.delete(f"/v1/chats/{chat['id']}/image", headers=hub["owner"])
     assert again.status_code == 200 and again.json()["image_url"] is None
     url = f"/v1/chats/{chat['id']}/image?v="
     assert image_events(client, hub["owner"], chat["id"]) == [
@@ -217,16 +201,15 @@ def test_an_image_another_chat_shows_is_kept_and_one_set_again_is_put_back(clien
     image_set(client, hub["owner"], first["id"], PNG)
     image_set(client, hub["owner"], second["id"], PNG)
     assert client.delete(f"/v1/chats/{first['id']}/image", headers=hub["owner"]).status_code == 200
-    assert pending(hub_db) == []  # the second chat still shows it
+    assert pending(hub_db) == []
     collect(client)
     assert s3.get(f"blobs/sha256/{sha(PNG)}") == PNG
     assert client.delete(f"/v1/chats/{second['id']}/image", headers=hub["owner"]).status_code == 200
     assert pending(hub_db) == [(sha(PNG), "chat-image")]
-    image_set(client, hub["owner"], first["id"], PNG)  # set again while its deletion waits: no longer pending
+    image_set(client, hub["owner"], first["id"], PNG)
     assert pending(hub_db) == []
     collect(client)
     assert client.get(f"/v1/chats/{first['id']}/image", headers=hub["owner"]).content == PNG
-    # once its object is gone, setting it again puts the bytes back
     assert client.delete(f"/v1/chats/{first['id']}/image", headers=hub["owner"]).status_code == 200
     collect(client)
     assert s3.get(f"blobs/sha256/{sha(PNG)}") is None
@@ -247,9 +230,6 @@ def test_the_blob_collection_counts_a_chat_image_as_a_reference(client, hub, hub
     assert client.portal.call(partial(referenced, client.app.state.engine)) == {sha(WEBP)}
 
 
-# Migration 0051
-
-
 @pytest.mark.empty_db
 def test_0051_gives_group_chats_an_image_and_chat_events_the_image_event(hub_db):
     move_to(hub_db, "0050")
@@ -263,7 +243,7 @@ def test_0051_gives_group_chats_an_image_and_chat_events_the_image_event(hub_db)
         profile_id = one(conn, insert(t.agent_profiles).values(profile).returning(t.agent_profiles.c.id))
         pair = {"title": "Reviewer", "created_by": ids["user"], "kind": "direct", "direct_user_id": ids["user"]}
         direct = one(conn, insert(chats).values({**pair, "direct_profile_id": profile_id}).returning(chats.c.id))
-        with pytest.raises(errors.CheckViolation):  # no image event before 0051
+        with pytest.raises(errors.CheckViolation):
             conn.execute(insert(t.chat_events).values(chat_id=group, seq=1, kind="image_changed", body={}))
     move_to(hub_db, "0051")
     assert {"image_sha256", "image_size"} <= columns(hub_db, "chats")
@@ -278,7 +258,7 @@ def test_0051_gives_group_chats_an_image_and_chat_events_the_image_event(hub_db)
         conn.execute(insert(t.chat_events).values(chat_id=group, seq=1, kind="image_changed", body=event))
         conn.execute(insert(t.chat_events).values(chat_id=group, seq=2, kind="message", body={"message_id": 1}))
     for bad, chat_id in (
-        (image, direct),  # a direct chat's face is its agent's
+        (image, direct),
         ({"image_sha256": "A" * 64, "image_size": 10}, group),
         ({"image_sha256": "a" * 64, "image_size": 0}, group),
         ({"image_sha256": None, "image_size": 10}, group),

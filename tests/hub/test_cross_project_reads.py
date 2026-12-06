@@ -1,15 +1,3 @@
-"""What of another project enters a chat run (``evo_agents.hub.server.agents.service.reads``, ``cross_labels``), as criterion
-b5 of the plan chat-first-home names it.
-
-b5: the agent of a chat run reads the memories (and the knowledge graph) of another project that the person at the
-origin of the chain reads; the hub returns only the items the hub sink of the run's project clears by label, leaves
-out the rest and says how many and why. The answer of an agent of another project, asked with ``agent ask``, passes
-the same check before it enters the asking run.
-
-Here the chat run is one of evo-agents, whose hub sink clears internal. lumen-kb clears customer for the hub and the
-owner reads it up to customer, so the owner may read what the run may not take.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -50,8 +38,6 @@ ABOVE = "level customer of project lumen-kb is above what hub sink 'hub' of proj
 
 
 def kb_above(client, hub, db, default: str = "internal") -> None:
-    """lumen-kb with a hub sink that clears customer, labelled ``default`` by default, with the agent kb-bot; the
-    owner is its admin up to customer."""
     body = {**registration(sinks=KB_SINKS), "default_label": {"level": default, "location": "any", "integrity": "U"}}
     assert client.put(f"/v1/projects/{KB}", json=body, headers=hub["admin"]).status_code == 200
     admin = {"role": "admin", "max_level": "customer"}
@@ -85,7 +71,6 @@ def test_read_refused_above_run_sink(client, hub, hub_db):
     kb_above(client, hub, hub_db)
     shared = memory(client, hub["owner"], "export-keys.md", "internal", "The export signing key lives in the vault.")
     held = memory(client, hub["owner"], "export-customer.md", "customer", "The export signing key of Northwind.")
-    # the owner reads both through lumen-kb's own hub sink
     params = {"q": "export signing key", "project": KB, "sink": "hub"}
     seen = client.get("/v1/memories/search", params=params, headers=hub["owner"])
     assert sorted(m["name"] for m in seen.json()["items"]) == ["export-customer.md", "export-keys.md"]
@@ -109,7 +94,6 @@ def test_read_refused_above_run_sink(client, hub, hub_db):
     assert (refused["shown"], refused["withheld"]) == (0, 1) and "Northwind" not in refused["text"]
     assert ABOVE in refused["why"]
 
-    # the run's own project is read with the evo-hub tools; a project the origin holds no grant on is not found
     own = in_chats(client, studio, run, "agent/reads", {"project": "evo-agents", "tool": "memory_search", "query": "x"})
     assert own.status_code == 422 and "evo-hub tools" in own.text
     other = in_chats(
@@ -119,8 +103,6 @@ def test_read_refused_above_run_sink(client, hub, hub_db):
 
 
 def test_delegated_answer_filtered_by_parent_sink(client, hub, hub_db):
-    """kb-bot's runs carry lumen-kb's default label, customer, which the hub sink of evo-agents does not clear: the
-    asking run learns that the run ended and why its answer was withheld, never the answer."""
     kb_above(client, hub, hub_db, default="customer")
     studio = chat_worker(client, hub["owner"], "studio")
     node = kb_node(client, hub["owner"], hub_db)

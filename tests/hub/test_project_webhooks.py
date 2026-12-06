@@ -1,13 +1,3 @@
-"""Outbound webhooks of a project (plan evo-creative-workspace, step 2, criterion a2; ``evo_agents.hub.webhook_events``
-and ``evo_agents.hub.server.webhooks``).
-
-The checks the step names: a project's admin alone sets its webhooks, whose secret is in the answers that make it
-alone and is stored sealed; the events run.state, chat.message, task.result and curator.proposal reach the outbox of
-the webhooks that take them, in the transaction that made them; a delivery is a POST signed with HMAC-SHA256 under
-the secret, retried with a backoff while its receiver fails, and failed after MAX_ATTEMPTS tries or when its webhook
-is turned off. A webhook's URL names a public host, and each try goes to an address of it that was checked public
-(``evo_agents.hub.server.webhooks.service.delivery``); a pass claims one delivery at a time."""
-
 from __future__ import annotations
 
 import hashlib
@@ -64,7 +54,6 @@ ADMIN_GRANT = {"role": "admin", "max_level": "internal"}
 
 @pytest.fixture
 def admin(client, hub) -> dict:  # noqa: F811
-    """The owner of ``hub``, made an admin of the project: the headers of a session that sets webhooks."""
     made = client.put(f"/v1/admin/projects/{PROJECT}/grants/{OWNER}", json=ADMIN_GRANT, headers=hub["admin"])
     assert made.status_code == 200, made.text
     return hub["owner"]
@@ -86,8 +75,6 @@ def outbox(db, event: str | None = None) -> list[tuple]:
 
 
 class Receiver:
-    """A receiver of webhooks behind httpx.MockTransport: what it got, answering ``status``."""
-
     def __init__(self, status: int = 200):
         self.status = status
         self.got: list[httpx.Request] = []
@@ -99,7 +86,6 @@ class Receiver:
 
 
 def deliver(client, receiver: Receiver, addresses: dict | None = None) -> dict:  # noqa: F811
-    """One pass of the deliveries, with the hosts resolving as ``addresses`` (ADDRESSES by default) says."""
     state, found = client.app.state, ADDRESSES if addresses is None else addresses
 
     async def resolve(host: str, port: int) -> list[str]:
@@ -118,15 +104,11 @@ def due_now(db) -> None:
 
 
 def run_state_delivery(client, hub, admin) -> tuple[dict, int]:  # noqa: F811
-    """A webhook taking run.state, and a run of step 2 claimed by the owner's worker: (the webhook, the run)."""
     hook = created(client, admin)
     worker = add_worker(client, hub["owner"], "mac-mini")
     (run,) = dispatched(client, hub["owner"], [2])
     assert claim(client, worker)["id"] == run["id"]
     return hook, run["id"]
-
-
-# Setting them
 
 
 def test_an_admin_sets_webhooks_and_the_secret_is_given_once_and_kept_sealed(client, hub, admin, hub_db):  # noqa: F811
@@ -142,7 +124,6 @@ def test_an_admin_sets_webhooks_and_the_secret_is_given_once_and_kept_sealed(cli
     listed = client.get(f"/v1/projects/{PROJECT}/webhooks", headers=admin).json()
     assert [item["id"] for item in listed] == [hook["id"]] and "secret" not in listed[0]
     assert hook["secret"] not in live.table_dump(hub_db)
-    # a log line masks it, as every token of the hub
     assert hook["secret"] not in secret_patterns.HUB_TOKEN.sub(r"\g<head>***", f"secret={hook['secret']}")
 
     changed = client.patch(
@@ -170,7 +151,7 @@ def test_an_admin_sets_webhooks_and_the_secret_is_given_once_and_kept_sealed(cli
 def test_only_the_admin_sets_or_reads_them_and_a_bad_webhook_is_422(client, hub, admin, hub_db):  # noqa: F811
     path = f"/v1/projects/{PROJECT}/webhooks"
     body = {"url": URL, "events": ["run.state"]}
-    for name in ("other", "reader"):  # a writer and a reader of the project
+    for name in ("other", "reader"):
         assert client.post(path, json=body, headers=hub[name]).status_code == 403
         assert client.get(path, headers=hub[name]).status_code == 403
     assert client.post(path, json=body, headers=hub["stranger"]).status_code == 404
@@ -201,16 +182,13 @@ def test_a_hub_without_a_secrets_key_makes_no_webhook(hub_db, tmp_path, github):
         assert refused.status_code == 503 and "EVO_HUB_SECRETS_KEY" in refused.json()["message"]
 
 
-# The events
-
-
 def test_run_state_and_chat_message_reach_the_webhooks_that_take_them(client, hub, admin, hub_db):  # noqa: F811
     chats = created(client, admin, events=("chat.message",))
     off = created(client, admin, events=("run.state",))
     assert client.patch(f"/v1/projects/{PROJECT}/webhooks/{off['id']}", json={"active": False}, headers=admin)
     hook, run_id = run_state_delivery(client, hub, admin)
     stored = outbox(hub_db, "run.state")
-    assert {row[0] for row in stored} == {hook["id"]}  # the one turned off takes none
+    assert {row[0] for row in stored} == {hook["id"]}
     assert stored[0][2] == {
         "run_id": run_id,
         "run_kind": "step",
@@ -248,9 +226,6 @@ def test_a_proposal_of_the_curator_reaches_the_webhooks_that_take_it(review, hub
     }
 
 
-# Their delivery
-
-
 def test_a_delivery_is_signed_with_the_webhooks_secret(client, hub, admin, hub_db):  # noqa: F811
     hook, run_id = run_state_delivery(client, hub, admin)
     receiver = Receiver()
@@ -267,7 +242,7 @@ def test_a_delivery_is_signed_with_the_webhooks_secret(client, hub, admin, hub_d
     assert (body["event"], body["project"], body["data"]["run_id"]) == ("run.state", PROJECT, run_id)
     assert request.headers[webhook_events.DELIVERY_HEADER] == str(body["id"])
     assert [row[3] for row in outbox(hub_db)] == ["delivered"]
-    assert deliver(client, receiver) == {"delivered": 0, "retry": 0, "failed": 0}  # at least once, not again
+    assert deliver(client, receiver) == {"delivered": 0, "retry": 0, "failed": 0}
     assert hook["secret"] not in live.table_dump(hub_db)
 
 
@@ -278,7 +253,7 @@ def test_a_failing_receiver_is_tried_again_with_a_backoff_then_failed(client, hu
     d = tables.webhook_deliveries
     query = select(d.c.state, d.c.attempts, d.c.last_status, d.c.last_error, d.c.next_at > func.now())
     assert sql(hub_db, query) == [("pending", 1, 500, "answered HTTP 500", True)]
-    assert deliver(client, receiver) == {"delivered": 0, "retry": 0, "failed": 0}  # not due yet
+    assert deliver(client, receiver) == {"delivered": 0, "retry": 0, "failed": 0}
     assert (
         webhook_events.backoff(1) < webhook_events.backoff(2) <= timedelta(seconds=webhook_events.BACKOFF_MAX_SECONDS)
     )
@@ -302,7 +277,6 @@ def test_a_webhook_turned_off_fails_what_it_left_pending(client, hub, admin, hub
 
 
 def again(db) -> None:
-    """The pending deliveries due now, with no try yet: a test tries one more often than MAX_ATTEMPTS."""
     due_now(db)
     sql(db, update(tables.webhook_deliveries).values(attempts=0))
 
@@ -317,8 +291,8 @@ def test_a_host_that_resolves_to_a_private_address_is_not_called(client, hub, ad
         ((error,),) = sql(hub_db, select(d.c.last_error))
         assert error.startswith("refused: hooks.lumenops.example resolves to"), error
     again(hub_db)
-    assert deliver(client, receiver, {}) == {"delivered": 0, "retry": 1, "failed": 0}  # it does not resolve
-    h = tables.project_webhooks  # a URL stored before the check, or by hand, is checked again at each try
+    assert deliver(client, receiver, {}) == {"delivered": 0, "retry": 1, "failed": 0}
+    h = tables.project_webhooks
     for url in PRIVATE_URLS:
         sql(hub_db, update(h).values(url=url).where(h.c.id == hook["id"]))
         again(hub_db)
@@ -338,7 +312,7 @@ def test_a_pass_claims_one_delivery_at_a_time_for_longer_than_a_try(client, hub,
     assert pending >= 2
     first = client.portal.call(lambda: webhook_delivery._claim(engine))
     ((ahead,),) = sql(hub_db, select(d.c.next_at - func.now()).where(d.c.id == first.id))
-    assert ahead > timedelta(seconds=webhook_delivery.TIMEOUT)  # a second pass cannot take it while it is tried
-    assert sql(hub_db, due) == [(pending - 1,)]  # the others stay due for another pass
+    assert ahead > timedelta(seconds=webhook_delivery.TIMEOUT)
+    assert sql(hub_db, due) == [(pending - 1,)]
     second = client.portal.call(lambda: webhook_delivery._claim(engine))
     assert second.id != first.id

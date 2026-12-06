@@ -1,17 +1,3 @@
-"""Schemas 0009 and 0010: the workers, pairings, runs, run events and inbox of ``docs/workers.md``, and the plan runs,
-decisions and notifications of ``docs/notifications.md``, in Postgres.
-
-The checks step 3 of the worker-fleet plan names: a database with rows in it goes up to 0009, down to 0008 with the
-schema 0008 had and without the worker tokens, and up again; a second active run of one step is refused by the
-partial unique index; an UPDATE of run_events is refused by the trigger. Two processes migrating at once are
-``tests.hub.test_migrate``'s, which apply every revision, 0009 and 0010 included. Around them: the states, event
-kinds, runtimes, modes and approvals of the tables are those of ``evo_agents.hub.runs.core``, the claim and the reaper find
-their rows through an index, and the constraints refuse rows the protocol rules out.
-
-The checks step 2 of the plan-runs-and-decisions plan names: a plan run has no step key and a run of one step must
-have one; a second active plan run of one plan is refused by the partial unique index; a timeout of 24 hours is taken
-only by a plan run; and a database with runs goes up to 0010, down to 0009 with the schema 0009 had, and up again."""
-
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -36,31 +22,24 @@ from tests.hub.test_migrate import ALEMBIC_VERSION, SNAPSHOT, move_to, one, quer
 from tests.hub.test_migrate import tables as table_names
 
 PLAN = "worker-fleet"
-UNCLAIMED = ("queued", "cancelled", "failed")  # the states a run no worker claimed may be in
+UNCLAIMED = ("queued", "cancelled", "failed")
 REPOS = [{"repo": "evo-agents", "branch": "feat/plan-runs"}, {"repo": "evo-agents-harness", "branch": "main"}]
 DAY = 24 * 3600
 
 
 def later(**delta):
-    """``now()`` plus ``delta``, as the database reads its clock when the statement runs."""
     return func.now() + timedelta(**delta)
 
 
 def new_id(conn, table, **values) -> int:
-    """Insert one row of ``table`` and return its id."""
     return one(conn, insert(table).values(values).returning(table.c.id))
 
 
 def count(table, *where):
-    """The statement that counts the rows of ``table``, or those of them that match ``where``."""
     return select(func.count()).select_from(table).where(*where)
 
 
 def add_run(conn, ids, state: str = "queued", step: str = "3", kind: str = "step", **columns) -> int:
-    """A run of ``step`` in ``state``, with what that state requires: a claimed run has a worker, a runtime and
-    leased_at, a held one a lease, a final one finished_at, a failed one an error, a waiting one waiting_since and a
-    parked one parked_at. A plan run (``kind`` plan) has repos instead of a step key and a repo. Columns of 0010 are
-    named only when the run needs them, so the same helper writes runs at 0009."""
     now = datetime.now(UTC)
     row = {
         "project_id": ids["project"],
@@ -90,56 +69,53 @@ def add_run(conn, ids, state: str = "queued", step: str = "3", kind: str = "step
         row["parked_at"] = now
     if kind == "plan":
         row |= {"kind": "plan", "step_key": None, "repo": None, "branch": None, "repos": REPOS}
-    elif kind == "review":  # on no plan, queued by a schedule (0014)
+    elif kind == "review":
         row |= {"kind": "review", "plan_id": None, "plan_revision": None, "step_key": None, "repo": None}
         row |= {"branch": None, "repos": REPOS, "dispatched_via": "schedule", "schedule_night": now.date()}
-    elif kind in ("judge", "replay", "probe"):  # the Judge (0017), a replay (0056) or a probe (0131) of a change
+    elif kind in ("judge", "replay", "probe"):
         row |= {"kind": kind, "step_key": None, "repo": None, "branch": None, "repos": REPOS}
         row |= {"dispatched_via": "schedule", "schedule_night": now.date()}
-    elif kind == "history":  # the night's reading of the history with a model, on no plan and no repo (0059)
+    elif kind == "history":
         row |= {"kind": "history", "plan_id": None, "plan_revision": None, "step_key": None, "repo": None}
         row |= {"branch": None, "repos": None, "dispatched_via": "schedule", "schedule_night": now.date()}
-    elif kind == "author":  # a plan written from a member's request, on no plan when it writes a new one (0020)
+    elif kind == "author":
         row |= {"kind": "author", "plan_id": None, "plan_revision": None, "step_key": None, "repo": None}
         row |= {"branch": None, "repos": REPOS, "request": "Plan the chat of an author run."}
-    elif kind == "chat":  # one turn of an agent mentioned in a group chat, on no plan (0032): its columns name the chat
+    elif kind == "chat":
         row |= {"kind": "chat", "plan_id": None, "plan_revision": None, "step_key": None, "repo": None}
         row |= {"branch": "chat/1", "repos": REPOS, "hop": 1}
-    elif kind == "local":  # a session on a member's machine: no worker, lease or finish but its own (0033)
+    elif kind == "local":
         row |= {"kind": "local", "worker_id": None, "leased_at": None, "lease_expires_at": None, "finished_at": None}
         row |= {"runtime": "claude-code", "repo": None, "branch": None, "session_id": f"session-{state}"}
         row |= {"machine": "mac", "cwd": "/work/evo", "claude_email": "a@example.com", "last_activity_at": now}
         if state == "ended":
             row["finished_at"] = now
-    elif kind == "task":  # the work a plugin hands an agent type of its own, on no plan, its text the request (0042)
+    elif kind == "task":
         row |= {"kind": "task", "plan_id": None, "plan_revision": None, "step_key": None, "repo": None}
         row |= {"branch": "task/1", "repos": REPOS, "request": "Fix the wait.", "pulls": []}
-    elif kind == "question":  # a read-only question of a core plugin to an agent type of its own, on no plan (0100)
+    elif kind == "question":
         row |= {"kind": "question", "plan_id": None, "plan_revision": None, "step_key": None, "repo": None}
         row |= {"branch": None, "repos": REPOS, "request": "Where does the wait start?"}
-    elif kind == "browser":  # the login session of a browser identity: no plan, no agent (0118)
+    elif kind == "browser":
         row |= {"kind": "browser", "plan_id": None, "plan_revision": None, "step_key": None, "repo": None}
         row |= {"branch": None, "repos": REPOS, "browser": True}
-    elif kind == "release":  # a cut or a fix of a release cycle, on no plan, dispatched by its schedule (0067)
+    elif kind == "release":
         row |= {"kind": "release", "plan_id": None, "plan_revision": None, "step_key": None, "repo": None}
         row |= {"branch": None, "repos": REPOS, "dispatched_via": "release"}
-    elif kind == "evolve":  # the Curator's evolution of a harness or an agent's config, on no plan or repo (0257)
+    elif kind == "evolve":
         row |= {"kind": "evolve", "plan_id": None, "plan_revision": None, "step_key": None, "repo": None}
         row |= {"branch": None, "repos": None}
-    elif kind == "command":  # the shell command of a cron job, no agent, on no plan, its line the request (0244)
+    elif kind == "command":
         row |= {"kind": "command", "plan_id": None, "plan_revision": None, "step_key": None, "repo": None}
         row |= {"branch": None, "repos": None, "request": "make backup", "timeout_s": 600}
     elif kind != "step":
         row["kind"] = kind
     row |= columns
-    # a dispatch asked for the runtime a queued run has, or for any one a worker then picked
     row.setdefault("requested_runtime", "any" if row.get("worker_id") is not None else row["runtime"])
-    # None is SQL NULL, in the JSONB column repos too, where SQLAlchemy would write the JSON null
     return new_id(conn, tables.runs, **{name: null() if value is None else value for name, value in row.items()})
 
 
 def add_agent_type(conn, ids) -> int:
-    """Agent type triager of plugin sandbox, enabled in the seeded project under its own profile; its id."""
     axes = ("credential", "tool", "skill", "worker", "project", "model", "runtime", "environment")
     plugin = new_id(conn, tables.plugins, name="sandbox", publisher="acme")
     profile = new_id(
@@ -186,7 +162,6 @@ def add_worker(conn, ids, name: str, token_hash: str) -> int:
 
 
 def add_plan(conn, ids, plan_id: str, steps: list | None = None, digest: str = "sha256:" + "e" * 64) -> None:
-    """The plan ``plan_id`` at revision 1 in the project of ``ids``, with ``steps``: two pending ones unless named."""
     steps = steps or [{"id": 1, "status": "pending"}, {"id": 2, "status": "pending"}]
     row = {"project_id": ids["project"], "plan_id": plan_id, "area": "active", "label": {}, "digest": digest}
     body = {"id": plan_id, "steps": steps}
@@ -195,9 +170,6 @@ def add_plan(conn, ids, plan_id: str, steps: list | None = None, digest: str = "
 
 
 def seed_runs(conn, ids: dict | None = None) -> dict:
-    """``test_migrate.seed`` (a user, a machine token, the project demo, ...) unless ``ids`` names what an earlier one
-    wrote, then a plan at revision 1, two workers of the user, a spare worker token, a pairing, a queued run of step
-    3 and a done run of step 2 with events and a message."""
     ids = seed(conn) if ids is None else dict(ids)
     steps = [{"id": 2, "status": "done"}, {"id": 3, "status": "pending"}]
     add_plan(conn, ids, PLAN, steps, digest="sha256:" + "f" * 64)
@@ -239,7 +211,6 @@ def seed_runs(conn, ids: dict | None = None) -> dict:
 
 @pytest.fixture
 def db(hub_db):
-    """A migrated database with ``seed_runs`` in it, and a connection to it as its owner, in autocommit."""
     migrate(hub_db.dsn)
     with live.connect(hub_db) as conn:
         yield conn, seed_runs(conn)
@@ -262,8 +233,6 @@ def test_0009_goes_up_with_rows_down_to_the_schema_of_0008_and_up_again(hub_db):
             )
         )
 
-    # Back at 0008: the schema is the one 0008 had, which release 0.2.3 accepts; the worker tokens are gone, and the
-    # audit rows written with one keep their actor.
     move_to(hub_db, "0008", down=True)
     assert query(hub_db, SNAPSHOT) == at_0008
     assert not table_names(hub_db) & pg.RUN_TABLES
@@ -278,14 +247,14 @@ def test_0009_goes_up_with_rows_down_to_the_schema_of_0008_and_up_again(hub_db):
                 user_id=ids["user"], kind="worker", token_hash="9" * 64, host="mac", expires_at=later(days=1)
             )
         )
-    with live.connect(hub_db) as conn:  # the audit trail is append-only again
+    with live.connect(hub_db) as conn:
         with pytest.raises(errors.RestrictViolation):
             conn.execute(update(audit).values(target="edited"))
 
     move_to(hub_db, "0009")
     assert query(hub_db, select(ALEMBIC_VERSION.c.version_num)) == [("0009",)]
     assert query(hub_db, SNAPSHOT) == at_0009
-    with live.connect(hub_db) as conn:  # the plan and its revision stayed; workers and runs come back
+    with live.connect(hub_db) as conn:
         ids["worker"] = add_worker(conn, ids, "mac-mini", "b" * 64)
         add_run(conn, ids, "running")
 
@@ -297,9 +266,8 @@ def test_a_step_has_at_most_one_active_run(db, state):
     if state in runs.ACTIVE_STATES:
         with pytest.raises(errors.UniqueViolation, match="runs_active_step_key"):
             add_run(conn, ids, step="9")
-    else:  # a final run leaves the step free for the next attempt or a rerun
+    else:
         add_run(conn, ids, step="9", attempt=2, parent_run_id=first)
-    # the index is per step of one plan: another step of the same plan always takes a run
     add_run(conn, ids, step="10")
 
 
@@ -310,7 +278,6 @@ def test_run_events_are_never_updated(db):
         conn.execute(update(events).values(body={}).where(events.c.run_id == ids["done_run"]))
     with pytest.raises(errors.RestrictViolation):
         conn.execute(update(events).values(truncated=True))
-    # pruning deletes them, and they go with their run
     conn.execute(delete(events).where(events.c.run_id == ids["done_run"], events.c.seq == 1))
     assert one(conn, count(events)) == 1
     conn.execute(delete(tables.runs).where(tables.runs.c.id == ids["done_run"]))
@@ -330,40 +297,40 @@ def test_the_tables_take_every_state_kind_runtime_mode_and_approval_of_the_runs_
         project_id=ids["project"],
         kind="night_shift",
         owner_id=ids["user"],
-    )  # a schedule names no worker since 0194: its runs go to the pool of the project's default agent
-    for state in ("queued", *runs.TERMINAL_STATES):  # a project has one review run active at a time
+    )
+    for state in ("queued", *runs.TERMINAL_STATES):
         add_run(conn, ids, state, kind="review", schedule_id=schedule)
-    for state in ("queued", *runs.TERMINAL_STATES):  # and one judge run (0017)
+    for state in ("queued", *runs.TERMINAL_STATES):
         add_run(conn, ids, state, kind="judge", schedule_id=schedule)
-    for state in ("queued", *runs.TERMINAL_STATES):  # and one replay run (0056)
+    for state in ("queued", *runs.TERMINAL_STATES):
         add_run(conn, ids, state, kind="replay", schedule_id=schedule)
-    for state in ("queued", *runs.TERMINAL_STATES):  # and one history run (0059)
+    for state in ("queued", *runs.TERMINAL_STATES):
         add_run(conn, ids, state, kind="history", schedule_id=schedule)
-    for state in ("queued", *runs.TERMINAL_STATES):  # and one probe run (0131)
+    for state in ("queued", *runs.TERMINAL_STATES):
         add_run(conn, ids, state, kind="probe", schedule_id=schedule)
-    for state in runs.RUN_STATES:  # author runs, as many as their owners dispatch (0020)
+    for state in runs.RUN_STATES:
         add_run(conn, ids, state, kind="author")
     chat_id = new_id(conn, tables.chats, title="Release talk", created_by=ids["user"])
     message = new_id(conn, tables.chat_messages, chat_id=chat_id, seq=1, body="@reviewer look", label=[])
-    for state in runs.RUN_STATES:  # chat runs, one a mention (0032)
+    for state in runs.RUN_STATES:
         add_run(conn, ids, state, kind="chat", chat_id=chat_id, chat_message_id=message)
-    for state in runs.LOCAL_STATES:  # local runs, a session each (0033)
+    for state in runs.LOCAL_STATES:
         add_run(conn, ids, state, kind="local")
     agent_type = add_agent_type(conn, ids)
-    for state in runs.RUN_STATES:  # task runs, the work a plugin hands an agent type of its own (0042)
+    for state in runs.RUN_STATES:
         add_run(conn, ids, state, kind="task", agent_type_id=agent_type)
-    for state in ("queued", *runs.TERMINAL_STATES):  # question runs, one attempt each (0100)
+    for state in ("queued", *runs.TERMINAL_STATES):
         add_run(conn, ids, state, kind="question", agent_type_id=agent_type)
-    for state in ("queued", *runs.TERMINAL_STATES):  # a project has one release run active at a time (0067)
+    for state in ("queued", *runs.TERMINAL_STATES):
         add_run(conn, ids, state, kind="release")
-    for state in ("queued", *runs.TERMINAL_STATES):  # the login session of a browser identity, on no plan (0118)
+    for state in ("queued", *runs.TERMINAL_STATES):
         add_run(conn, ids, state, kind="browser")
-    for state in ("queued", *runs.TERMINAL_STATES):  # the shell command of a cron job (0244)
+    for state in ("queued", *runs.TERMINAL_STATES):
         add_run(conn, ids, state, kind="command")
-    for state in ("queued", *runs.TERMINAL_STATES):  # a project has one evolve run active at a time (0257)
+    for state in ("queued", *runs.TERMINAL_STATES):
         add_run(conn, ids, state, kind="evolve")
     assert query_kinds(conn) == set(runs.SHOWN_KINDS)
-    for runtime in ("any", *runs.RUNTIMES, "sandbox/fake"):  # a plugin's runtime, <plugin>/<name> (0039)
+    for runtime in ("any", *runs.RUNTIMES, "sandbox/fake"):
         for mode in runs.MODES:
             for approval in runs.APPROVALS:
                 step = f"{runtime}-{mode}-{approval}"
@@ -389,9 +356,6 @@ def query_kinds(conn) -> set[str]:
 
 
 class Explain(Executable, ClauseElement):
-    """The plan Postgres picks for a Core statement, a line of it per row. SQLAlchemy has no construct for EXPLAIN:
-    this one puts the keyword before the statement compiled as usual."""
-
     inherit_cache = False
 
     def __init__(self, statement):
@@ -404,9 +368,6 @@ def _explain(element, compiler, **kw):
 
 
 class Analyze(Executable, ClauseElement):
-    """Statistics of a table's rows for the planner. SQLAlchemy has no construct for ANALYZE: this one puts the
-    keyword before the quoted name of the table."""
-
     inherit_cache = False
 
     def __init__(self, table):
@@ -424,10 +385,10 @@ def explained(conn, statement) -> str:
 
 def test_the_claim_and_the_reaper_read_through_an_index(db):
     conn, ids = db
-    for number in range(300):  # a history of finished runs the claim and the reaper must not walk through
+    for number in range(300):
         add_run(conn, ids, "done", step=f"old-{number}")
     conn.execute(Analyze(tables.runs))
-    conn.execute(select(func.set_config("enable_seqscan", "off", False)))  # for the session, as SET does
+    conn.execute(select(func.set_config("enable_seqscan", "off", False)))
     run = tables.runs
     claim = (
         select(run.c.id)
@@ -455,14 +416,8 @@ def test_the_claim_and_the_reaper_read_through_an_index(db):
         assert index in plan, plan
 
 
-# The rows of the constraint tests are written before the fixture has run: a Ref stands for the id of a row it
-# wrote, and each case is a function of the fixture's ids that returns the statement.
-
-
 @dataclass(frozen=True)
 class Ref:
-    """The id ``ids[key]`` of a row the fixture wrote."""
-
     key: str
 
 
@@ -483,7 +438,6 @@ DELIVERY = Ref("delivery")
 
 
 def resolved(value, ids):
-    """``value`` with each Ref in it, alone or in a list, replaced by the id it stands for."""
     if isinstance(value, Ref):
         return ids[value.key]
     if isinstance(value, list):
@@ -492,12 +446,10 @@ def resolved(value, ids):
 
 
 def insert_of(table, **values):
-    """The INSERT of a row of ``table`` with ``values``."""
     return lambda ids: insert(table).values({name: resolved(value, ids) for name, value in values.items()})
 
 
 def update_of(table, row: Ref, **values):
-    """The UPDATE that sets ``values`` on the row ``row`` of ``table``."""
     return lambda ids: (
         update(table)
         .values({name: resolved(value, ids) for name, value in values.items()})
@@ -506,19 +458,15 @@ def update_of(table, row: Ref, **values):
 
 
 def delete_of(table, row: Ref):
-    """The DELETE of the row ``row`` of ``table``."""
     return lambda ids: delete(table).where(table.c.id == ids[row.key])
 
 
 def spare_worker(**values):
-    """The INSERT of a worker on the spare token, with ``values`` instead of its defaults."""
     row = {"owner_id": USER, "token_id": SPARE_TOKEN, "name": "spare", "hostname": "spare", "os": "linux"}
     return insert_of(tables.workers, **{**row, "arch": "x86_64", "agent_version": "0.3.0", **values})
 
 
 def pairing(selector: str, name: str, **values):
-    """The INSERT of a pairing of the user for the project, its code hashed, for five minutes unless ``values`` say
-    otherwise."""
     row = {"code_selector": selector, "code_hash": "2" * 64, "owner_id": USER, "name": name, "projects": [PROJECT]}
     return insert_of(tables.worker_pairings, **{**row, "expires_at": later(minutes=5), **values})
 
@@ -526,7 +474,6 @@ def pairing(selector: str, name: str, **values):
 @pytest.mark.parametrize(
     "statement, error",
     [
-        # tokens: worker is the one new kind
         pytest.param(
             insert_of(
                 tables.tokens, user_id=USER, kind="robot", token_hash="1" * 64, host="pc", expires_at=later(days=1)
@@ -539,7 +486,6 @@ def pairing(selector: str, name: str, **values):
             errors.CheckViolation,
             id="worker-token-without-host",
         ),
-        # workers
         pytest.param(spare_worker(name="MAC-MINI"), errors.UniqueViolation, id="worker-name-taken-in-other-case"),
         pytest.param(spare_worker(token_id=WORKER_TOKEN), errors.UniqueViolation, id="worker-token-taken"),
         pytest.param(spare_worker(name="my mac"), errors.CheckViolation, id="worker-name-with-space"),
@@ -557,7 +503,6 @@ def pairing(selector: str, name: str, **values):
         ),
         pytest.param(delete_of(tables.workers, WORKER), errors.ForeignKeyViolation, id="worker-with-runs-deleted"),
         pytest.param(delete_of(tables.tokens, WORKER_TOKEN), errors.ForeignKeyViolation, id="worker-token-deleted"),
-        # pairings: an unused code holds its selector, the first four characters of the code
         pytest.param(pairing("ABCD", "again"), errors.UniqueViolation, id="pairing-selector-taken"),
         pytest.param(pairing("WXYZ", "plain", code_hash="ABCD-EFGH"), errors.CheckViolation, id="pairing-code-plain"),
         pytest.param(pairing("ABCDEFGH", "long-selector"), errors.CheckViolation, id="pairing-selector-long"),
@@ -578,12 +523,9 @@ def pairing(selector: str, name: str, **values):
         pytest.param(
             update_of(tables.worker_pairings, PAIRING, slots=17), errors.CheckViolation, id="pairing-slots-17"
         ),
-        # runs
         pytest.param(update_of(tables.runs, RUN, timeout_s=299), errors.CheckViolation, id="timeout-299"),
         pytest.param(update_of(tables.runs, RUN, timeout_s=14401), errors.CheckViolation, id="timeout-14401"),
-        pytest.param(
-            update_of(tables.runs, RUN, attempt=2), errors.CheckViolation, id="attempt-2-retrying-no-run"
-        ),  # names no run it retries
+        pytest.param(update_of(tables.runs, RUN, attempt=2), errors.CheckViolation, id="attempt-2-retrying-no-run"),
         pytest.param(
             update_of(tables.runs, RUN, attempt=4, parent_run_id=DONE_RUN), errors.CheckViolation, id="attempt-4"
         ),
@@ -600,7 +542,7 @@ def pairing(selector: str, name: str, **values):
                 leased_at=func.now(),
                 lease_expires_at=later(minutes=5),
             ),
-            errors.CheckViolation,  # claimed by no worker
+            errors.CheckViolation,
             id="leased-without-worker",
         ),
         pytest.param(
@@ -612,20 +554,16 @@ def pairing(selector: str, name: str, **values):
                 leased_at=func.now(),
                 lease_expires_at=later(minutes=5),
             ),
-            errors.CheckViolation,  # still runtime any
+            errors.CheckViolation,
             id="leased-runtime-any",
         ),
         pytest.param(
             update_of(tables.runs, RUN, state="running", worker_id=WORKER, runtime="codex", leased_at=func.now()),
-            errors.CheckViolation,  # held without a lease
+            errors.CheckViolation,
             id="running-without-lease",
         ),
-        pytest.param(
-            update_of(tables.runs, RUN, state="done"), errors.CheckViolation, id="done-never-claimed"
-        ),  # never claimed
-        pytest.param(
-            update_of(tables.runs, RUN, runtime="codex"), errors.CheckViolation, id="queued-runtime-changed"
-        ),  # queued: as it was asked for
+        pytest.param(update_of(tables.runs, RUN, state="done"), errors.CheckViolation, id="done-never-claimed"),
+        pytest.param(update_of(tables.runs, RUN, runtime="codex"), errors.CheckViolation, id="queued-runtime-changed"),
         pytest.param(
             update_of(tables.runs, DONE_RUN, requested_runtime="opencode"),
             errors.CheckViolation,
@@ -646,7 +584,7 @@ def pairing(selector: str, name: str, **values):
         ),
         pytest.param(
             update_of(tables.runs, DONE_RUN, pinned_worker_id=OTHER_WORKER),
-            errors.CheckViolation,  # claimed by a worker other than the one it is pinned to
+            errors.CheckViolation,
             id="pinned-to-other-worker",
         ),
         pytest.param(
@@ -671,7 +609,7 @@ def pairing(selector: str, name: str, **values):
         pytest.param(update_of(tables.runs, RUN, title="two\nlines"), errors.CheckViolation, id="title-two-lines"),
         pytest.param(
             update_of(tables.runs, RUN, takeover_requested_at=func.now()), errors.CheckViolation, id="takeover-queued"
-        ),  # queued
+        ),
         pytest.param(
             update_of(tables.runs, DONE_RUN, handback_requested_at=func.now()),
             errors.CheckViolation,
@@ -682,7 +620,6 @@ def pairing(selector: str, name: str, **values):
             errors.ForeignKeyViolation,
             id="plan-with-runs-deleted",
         ),
-        # events and inbox
         pytest.param(
             insert_of(tables.run_events, run_id=RUN, seq=1, kind="stdout", body={}),
             errors.CheckViolation,
@@ -700,7 +637,7 @@ def pairing(selector: str, name: str, **values):
         ),
         pytest.param(
             insert_of(tables.run_inbox, run_id=RUN, sent_by=USER, body="é" * (runs.MAX_INBOX_BYTES // 2 + 1)),
-            errors.CheckViolation,  # 32770 bytes, past the 32 KiB of schema 0261
+            errors.CheckViolation,
             id="message-32770-bytes",
         ),
         pytest.param(
@@ -720,7 +657,7 @@ def test_constraints_refuse_bad_rows(db, statement, error):
 
 
 @pytest.mark.parametrize("slots", [0, 17])
-def test_a_worker_has_one_to_sixteen_slots(db, slots):  # eight until schema 0026
+def test_a_worker_has_one_to_sixteen_slots(db, slots):
     conn, ids = db
     refused = spare_worker(slots=slots)(ids)
     with pytest.raises(errors.CheckViolation):
@@ -740,7 +677,6 @@ def test_constraints_accept_good_rows(db):
     )
     the_run = run.c.id == ids["run"]
     for statement in (
-        # a run through its states as the worker reports them, pinned to the worker that claims it
         update(run)
         .values(
             state="leased",
@@ -783,7 +719,6 @@ def test_constraints_accept_good_rows(db):
         )
         .where(the_run),
         update(run).values(state="done", finished_at=func.now()).where(the_run),
-        # a lost run, the attempt that retries it, and its failure while queued, as the reaper writes them
         update(run).values(state="lost", finished_at=func.now()).where(run.c.id == lost),
         insert(run).values(
             project_id=ids["project"],
@@ -803,7 +738,6 @@ def test_constraints_accept_good_rows(db):
         update(run)
         .values(state="failed", finished_at=func.now(), error="the lease of the last attempt ran out")
         .where(run.c.parent_run_id == lost),
-        # events of the worker, one of them cut, and a message of 32 KiB the worker has
         insert(events).values(
             [
                 {
@@ -826,7 +760,6 @@ def test_constraints_accept_good_rows(db):
         ),
         insert(inbox).values(run_id=ids["run"], sent_by=ids["user"], body="é" * (runs.MAX_INBOX_BYTES // 2)),
         update(inbox).values(delivered_at=func.now()).where(inbox.c.run_id == ids["run"]),
-        # a revoked worker's name may be used again, in any case, and labels take letters, digits and ._-
         update(workers).values(revoked_at=func.now()).where(workers.c.id == ids["worker"]),
         insert(workers).values(
             owner_id=ids["user"],
@@ -842,7 +775,6 @@ def test_constraints_accept_good_rows(db):
         update(workers)
         .values(labels=[], last_heartbeat_at=func.now(), drained_at=func.now())
         .where(workers.c.id == ids["other_worker"]),
-        # a pairing that made a worker, and another with the same code, locked by five wrong tries
         update(pairings)
         .values(used_at=func.now(), worker_id=ids["other_worker"])
         .where(pairings.c.id == ids["pairing"]),
@@ -870,8 +802,6 @@ def test_constraints_accept_good_rows(db):
     assert one(conn, count(workers, workers.c.owner_id == ids["user"], workers.c.revoked_at.is_(None))) == 2
 
 
-# Schema 0010: plan runs, decisions and notifications
-
 OPTIONS = [
     {"key": "a", "label": "Keep SQLite", "recommended": True},
     {"key": "b", "label": "Move to Postgres", "description": "Needs a container in the dev compose."},
@@ -879,7 +809,6 @@ OPTIONS = [
 
 
 def add_decision(conn, ids, run: int, **columns) -> int:
-    """An open decision of the plan run ``run`` of the plan ``PLAN``, unless ``columns`` say otherwise."""
     row = {
         "run_id": run,
         "project_id": ids["project"],
@@ -895,9 +824,6 @@ def add_decision(conn, ids, run: int, **columns) -> int:
 
 @pytest.fixture
 def plan_db(db):
-    """``db`` and what 0010 adds: the plan rollout with a running plan run of it, its open decision, the owner's
-    notification of that decision, a Telegram channel of the owner, and a delivery of the notification to it and one to
-    the web."""
     conn, ids = db
     add_plan(conn, ids, "rollout")
     ids["plan_run"] = add_run(conn, ids, "running", kind="plan", plan_id="rollout", timeout_s=DAY)
@@ -935,7 +861,6 @@ def test_a_plan_run_has_no_step_key_and_a_run_of_one_step_needs_one(plan_db):
         add_run(conn, ids, step=None)
     with pytest.raises(errors.CheckViolation, match="runs_kind_step_key_check"):
         conn.execute(update(run).values(step_key=None).where(run.c.id == ids["run"]))
-    # a run of one step has its repo and no repos, a plan run the other way round
     with pytest.raises(errors.CheckViolation, match="runs_kind_repo_check"):
         add_run(conn, ids, step="5", repo=None)
     with pytest.raises(errors.CheckViolation, match="runs_kind_repos_check"):
@@ -944,7 +869,6 @@ def test_a_plan_run_has_no_step_key_and_a_run_of_one_step_needs_one(plan_db):
         add_run(conn, ids, kind="plan", repo="evo-agents")
     with pytest.raises(errors.CheckViolation, match="runs_kind_repos_check"):
         add_run(conn, ids, kind="plan", repos=None)
-    # a run written as 0.3.0 writes it, without a kind, is a run of one step
     unmarked = add_run(conn, ids, step="5")
     assert one(conn, select(run.c.kind).where(run.c.id == unmarked)) == "step"
 
@@ -953,13 +877,11 @@ def test_a_plan_run_has_no_step_key_and_a_run_of_one_step_needs_one(plan_db):
 def test_a_plan_has_at_most_one_active_plan_run(db, state):
     conn, ids = db
     first = add_run(conn, ids, state, kind="plan")
-    if state in runs.ACTIVE_STATES:  # parked included: answering it queues the run that resumes it
+    if state in runs.ACTIVE_STATES:
         with pytest.raises(errors.UniqueViolation, match="runs_active_plan_key"):
             add_run(conn, ids, kind="plan")
-    else:  # a final plan run leaves the plan free for the next attempt or a new plan run
+    else:
         add_run(conn, ids, kind="plan", attempt=2, parent_run_id=first)
-    # the index is per plan: another plan takes a plan run of its own. A run of one step of the same plan is the
-    # api's to refuse, under its lock of the plan, not the index's.
     add_plan(conn, ids, "other")
     add_run(conn, ids, kind="plan", plan_id="other")
     add_run(conn, ids, step="9")
@@ -988,7 +910,6 @@ def test_0010_goes_up_with_runs_down_to_the_schema_of_0009_and_up_again(hub_db):
         held = add_run(conn, ids, "running", step="4")
     move_to(hub_db, "0010")
     assert table_names(hub_db) >= pg.NOTIFICATION_TABLES
-    # the runs of 0009 are runs of one step, with their step key and repo, and no agent time counted yet
     run = tables.runs
     listed = select(run.c.id, run.c.kind, run.c.step_key, run.c.repo, run.c.repos, run.c.run_seconds, run.c.model)
     assert query(hub_db, listed.order_by(run.c.id)) == [
@@ -1018,12 +939,9 @@ def test_0010_goes_up_with_runs_down_to_the_schema_of_0009_and_up_again(hub_db):
         conn.execute(insert(tables.notification_deliveries).values(notification_id=notification))
         conn.execute(insert(tables.run_events).values(run_id=resumed, seq=1, kind="system", body={"x": 1}))
         conn.execute(insert(tables.run_inbox).values(run_id=resumed, sent_by=ids["user"], body="B"))
-        # runs of one step that only the protocol of 0010 could leave waiting or parked
         waiting = add_run(conn, ids, "waiting", step="6")
         parked_step = add_run(conn, ids, "parked", step="7")
 
-    # Back at 0009: the schema is the one 0009 had, which release 0.3.0 runs on. The plan runs went, with their events,
-    # messages, decisions and notifications; the runs of one step stayed, in states 0.3.0 knows.
     move_to(hub_db, "0009", down=True)
     assert query(hub_db, SNAPSHOT) == at_0009
     assert not table_names(hub_db) & pg.NOTIFICATION_TABLES
@@ -1040,24 +958,20 @@ def test_0010_goes_up_with_runs_down_to_the_schema_of_0009_and_up_again(hub_db):
     plans = tables.plans
     assert query(hub_db, select(plans.c.plan_id).order_by(plans.c.plan_id)) == [("rollout",), (PLAN,)]
 
-    move_to(hub_db, "0010")  # not to the head, which later revisions move on
+    move_to(hub_db, "0010")
     assert query(hub_db, SNAPSHOT) == at_0010
-    with live.connect(hub_db) as conn:  # the plan stayed, and takes a plan run again
+    with live.connect(hub_db) as conn:
         add_run(conn, ids, "running", kind="plan", plan_id="rollout")
 
 
 def options_of(options):
-    """The UPDATE of the open decision's options to ``options``."""
     return update_of(tables.decisions, DECISION, options=options)
 
 
 @pytest.mark.parametrize(
     "statement, error",
     [
-        # runs
-        pytest.param(
-            update_of(tables.runs, RUN, kind="plan"), errors.CheckViolation, id="kind-plan-with-step-key"
-        ),  # a step key and no repos
+        pytest.param(update_of(tables.runs, RUN, kind="plan"), errors.CheckViolation, id="kind-plan-with-step-key"),
         pytest.param(update_of(tables.runs, PLAN_RUN, repos=[]), errors.CheckViolation, id="repos-empty"),
         pytest.param(
             update_of(tables.runs, PLAN_RUN, repos={"repo": "evo-agents"}), errors.CheckViolation, id="repos-object"
@@ -1081,12 +995,10 @@ def options_of(options):
         pytest.param(
             update_of(tables.runs, PLAN_RUN, run_seconds=-1), errors.CheckViolation, id="run-seconds-negative"
         ),
-        pytest.param(
-            update_of(tables.runs, PLAN_RUN, state="waiting"), errors.CheckViolation, id="waiting-since-when"
-        ),  # since when?
+        pytest.param(update_of(tables.runs, PLAN_RUN, state="waiting"), errors.CheckViolation, id="waiting-since-when"),
         pytest.param(
             update_of(tables.runs, PLAN_RUN, state="waiting", waiting_since=func.now(), lease_expires_at=None),
-            errors.CheckViolation,  # waiting is held: it keeps its lease
+            errors.CheckViolation,
             id="waiting-without-lease",
         ),
         pytest.param(
@@ -1101,7 +1013,7 @@ def options_of(options):
             update_of(
                 tables.runs,
                 RUN,
-                kind="judge",  # of the merge queue, on no plan (0081)
+                kind="judge",
                 plan_id=None,
                 plan_revision=None,
                 step_key=None,
@@ -1112,13 +1024,12 @@ def options_of(options):
             ),
             errors.CheckViolation,
             id="judge-run-resumes",
-        ),  # a step run goes on from another since 0277 (a follow-up), a judge run never does
+        ),
         pytest.param(
             update_of(tables.runs, PLAN_RUN, resume_of_run_id=999999),
             errors.ForeignKeyViolation,
             id="resumes-missing-run",
         ),
-        # decisions
         pytest.param(
             update_of(tables.decisions, DECISION, category="refactor"), errors.CheckViolation, id="category-refactor"
         ),
@@ -1169,7 +1080,7 @@ def options_of(options):
         ),
         pytest.param(
             update_of(tables.decisions, DECISION, state="answered", answered_at=func.now(), answered_by=USER),
-            errors.CheckViolation,  # answered with nothing
+            errors.CheckViolation,
             id="answered-with-nothing",
         ),
         pytest.param(
@@ -1181,12 +1092,12 @@ def options_of(options):
                 answered_by=USER,
                 answer_option="c",
             ),
-            errors.CheckViolation,  # not an option of the decision
+            errors.CheckViolation,
             id="answer-not-an-option",
         ),
         pytest.param(
             update_of(tables.decisions, DECISION, state="answered", answer_option="b", answered_by=USER),
-            errors.CheckViolation,  # when?
+            errors.CheckViolation,
             id="answered-when",
         ),
         pytest.param(
@@ -1215,13 +1126,12 @@ def options_of(options):
         ),
         pytest.param(
             update_of(tables.decisions, DECISION, delivered_at=func.now()),
-            errors.CheckViolation,  # no answer yet
+            errors.CheckViolation,
             id="delivered-unanswered",
         ),
         pytest.param(
             update_of(tables.decisions, DECISION, run_id=999999), errors.ForeignKeyViolation, id="decision-run-missing"
         ),
-        # notifications
         pytest.param(
             update_of(tables.notifications, NOTIFICATION, kind="mail"), errors.CheckViolation, id="notification-mail"
         ),
@@ -1275,10 +1185,9 @@ def options_of(options):
         ),
         pytest.param(
             insert_of(tables.notifications, user_id=USER, kind="decision", decision_id=DECISION, title="Again"),
-            errors.UniqueViolation,  # a decision notifies a member once
+            errors.UniqueViolation,
             id="decision-notified-twice",
         ),
-        # channels and deliveries
         pytest.param(
             insert_of(tables.notification_channels, user_id=USER, kind="web"), errors.CheckViolation, id="channel-web"
         ),
@@ -1318,7 +1227,7 @@ def options_of(options):
         ),
         pytest.param(
             insert_of(tables.notification_deliveries, notification_id=NOTIFICATION),
-            errors.UniqueViolation,  # the web once
+            errors.UniqueViolation,
             id="web-delivery-twice",
         ),
         pytest.param(
@@ -1369,7 +1278,6 @@ def test_constraints_of_0010_accept_good_rows(plan_db):
         literal(options, JSONB),
     ).where(run.c.resume_of_run_id == ids["plan_run"])
     for statement in (
-        # the plan run through waiting and parked, as the worker and the reaper move it
         update(run)
         .values(
             state="waiting",
@@ -1384,8 +1292,6 @@ def test_constraints_of_0010_accept_good_rows(plan_db):
         update(run)
         .values(state="parked", parked_at=func.now(), lease_expires_at=None, waiting_since=None)
         .where(the_run),
-        # the owner answers with an option and text of their own: the parked run is done, and the run that resumes it
-        # is queued on the same worker
         update(decisions)
         .values(
             state="answered",
@@ -1418,7 +1324,6 @@ def test_constraints_of_0010_accept_good_rows(plan_db):
         ),
         update(decisions).values(delivered_at=func.now()).where(the_decision),
         update(notifications).values(read_at=func.now()).where(notifications.c.id == ids["notification"]),
-        # the deliveries: the web at once, Telegram after a failed try
         update(deliveries)
         .values(state="delivered", delivered_at=func.now())
         .where(deliveries.c.id == ids["web_delivery"]),
@@ -1426,7 +1331,6 @@ def test_constraints_of_0010_accept_good_rows(plan_db):
         .values(attempts=1, next_at=later(minutes=2), last_error="telegram answered 429")
         .where(deliveries.c.id == ids["delivery"]),
         update(deliveries).values(state="failed", attempts=5).where(deliveries.c.id == ids["delivery"]),
-        # a notice of a push to a default branch, read later, on the web only
         insert(notifications).values(
             user_id=ids["user"],
             kind="notice",
@@ -1439,7 +1343,6 @@ def test_constraints_of_0010_accept_good_rows(plan_db):
             link="/",
         ),
         insert(channels).values(user_id=ids["user"], kind="mail", enabled=False),
-        # a decision without a step or context, open, and one the reaper let expire
         insert(decisions).from_select(["run_id", "project_id", "plan_id", "category", "question", "options"], asked),
         update(decisions).values(state="expired").where(decisions.c.step_key.is_(None)),
     ):
@@ -1452,7 +1355,6 @@ def test_constraints_of_0010_accept_good_rows(plan_db):
     assert conn.execute(rows).all() == [("plan", "done", None, True), ("plan", "queued", ids["plan_run"], True)]
     unread = count(notifications, notifications.c.user_id == ids["user"], notifications.c.read_at.is_(None))
     assert one(conn, unread) == 1
-    # a run, its decisions and their notifications go together
     conn.execute(delete(run).where(run.c.resume_of_run_id == ids["plan_run"]))
     conn.execute(delete(run).where(the_run))
     for gone in (decisions, notifications, deliveries):
@@ -1462,7 +1364,7 @@ def test_constraints_of_0010_accept_good_rows(plan_db):
 def test_an_author_run_holds_a_request_of_1_to_16_kib_and_no_other_kind_does(db):
     conn, ids = db
     add_run(conn, ids, kind="author")
-    assert add_run(conn, ids, kind="author", plan_id=PLAN, plan_revision=1)  # an author run may name its plan
+    assert add_run(conn, ids, kind="author", plan_id=PLAN, plan_revision=1)
     for columns in (
         {"kind": "author", "request": None},
         {"kind": "author", "request": ""},

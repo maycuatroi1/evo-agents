@@ -1,11 +1,6 @@
 """A stand-in for Northwind Chat, the chat service of the sample core plugin northwind-chat
 (``tests/fixtures/core_plugins/northwind_chat``): its API takes the messages the plugin sends, in memory, and the
-tests build the updates the service would send the plugin's webhook. Modelled on the fake Bot API of Telegram's tests
-(``web/e2e/fake_telegram.py`` keeps a copy for the Playwright stack).
-
-``transport()`` goes into ``northwind_chat.server.TRANSPORT``. ``refuse`` makes the next sends answer that status
-(429 with a retry_after, 403 for a chat that blocked the bot).
-"""
+tests build the updates the service would send the plugin's webhook."""
 
 from __future__ import annotations
 
@@ -55,12 +50,10 @@ def text(
     message_id: str | None = None,
     file: dict | None = None,
 ) -> dict:
-    """An update of a chat user's message: its id in the group when given, and a file ({name, data} in base64)."""
     found = {"group_id": group_id, "user_id": user_id, "text": body}
     extra = {"reply_to": reply_to, "message_id": message_id, "file": file}
     return {**found, **{key: value for key, value in extra.items() if value is not None}}
 
 
 def button(data: str, *, group_id: str = GROUP, user_id: str = USER) -> dict:
-    """An update of a chat user's press of a button."""
     return {"group_id": group_id, "user_id": user_id, "data": data}

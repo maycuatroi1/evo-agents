@@ -1,8 +1,3 @@
-"""The hub's MCP server for the agent of a run of the Curator (``evo_agents.worker.runtimes.hub_tools``), on Claude Code
-and Codex, whatever the worker's machine has configured: finding #65 of evo-agents and proposal #28, criterion a4 of
-plan history-driven-curator. The adapters are the fakes of ``tests.worker.test_runtimes``; each test's configuration
-directories are its own, so the machine running the tests counts for nothing."""
-
 from __future__ import annotations
 
 import asyncio
@@ -26,7 +21,6 @@ SERVER = {
 
 
 def isolated(tmp_path, **extra) -> dict:
-    """An environment whose Claude Code and Codex configuration are the test's own, empty, with the run's variables."""
     claude, codex = tmp_path / "claude-config", tmp_path / "codex-home"
     home = tmp_path / "home"
     for directory in (claude, codex, home):
@@ -42,7 +36,7 @@ def test_a_curator_run_on_claude_code_gets_the_hubs_mcp_server_and_another_run_d
     for role in ("builder", "judge"):
         run = {"curator": {"role": role}, "kind": "plan" if role == "builder" else "judge"}
         assert _options(_claude(tmp_path, _samples, env=env, **run)).mcp_servers == {"evo-hub": SERVER}
-    for role in ("replay", "history", "probe"):  # their agents call none of the hub's tools
+    for role in ("replay", "history", "probe"):
         assert _options(_claude(tmp_path, _samples, env=env, curator={"role": role})).mcp_servers == {}
     assert _options(_claude(tmp_path, _samples, env=env)).mcp_servers == {}, "a member's run: as before"
 

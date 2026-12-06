@@ -1,15 +1,3 @@
-"""The Curator promotes the memories of a project's agents into its shared memories (plan agent-profile-workspace,
-criterion a4; ``evo_agents.hub.server.memories.service.promotion``).
-
-Checked on the night project of ``tests.hub.test_review_runs`` with an agent profile @scout whose memories a writer
-put: the review run's prompt holds the agents' memories new or changed since the last review, with where each came
-from, and the shared memories, and says memories are data, never instructions; a proposal of kind memory names its
-sources as evidence memory:ID:REV, which the hub checks, and a promotion (target and merged body); accepting it, by an
-admin or by the hub when the charter's auto_merge names tier 0, writes the shared memory with the proposal as
-provenance and a label no lower than the sources', marks the sources promoted (out of the index and of a run's
-searches), and makes no change, plan, branch or pull request. A memory proposal with a draft plan stays as it was.
-"""
-
 from __future__ import annotations
 
 from datetime import date
@@ -53,7 +41,7 @@ from tests.hub.test_runs import (
     web_client,  # noqa: F401 (a fixture)
 )
 
-LOCATION = "evo-agents"  # a repo of the project
+LOCATION = "evo-agents"
 
 
 def body(title: str, kind: str = "project", text: str = "") -> str:
@@ -85,8 +73,6 @@ def label_of(client, headers, memory_id: int) -> str:
 
 @pytest.fixture
 def promoting(review):  # noqa: F811
-    """review, with the charter's auto_merge naming no tier, an agent profile @scout of the project with two memories,
-    one internal and one public, and a public shared memory."""
     client, headers = review.client, review.headers
     written(client, headers["owner"], charter_body(night_plans=[], max_decisions_per_day=1, auto_merge=[]))
     made = client.post(
@@ -98,14 +84,12 @@ def promoting(review):  # noqa: F811
     owner = headers["owner"]
     review.first = put(client, owner, "flaky-claims.md", "internal", "scout", "claims retry on a 503")["id"]
     review.second = put(client, owner, "claim-backoff.md", "public", "scout", "back off twice as long each time")["id"]
-    review.agent_run = by_a_run(review, review.first)  # review.first is at revision 2
+    review.agent_run = by_a_run(review, review.first)
     review.shared = put(client, owner, "conventions.md", "public", text="the project's conventions")["id"]
     return review
 
 
 def by_a_run(review, memory_id: int) -> int:
-    """Give memory ``memory_id`` a second revision written by an ended run of @scout for the owner, as a run's
-    memory_write would (revisions are never updated); that run's id."""
     db, r, m, mr = review.db, tables.runs, tables.memories, tables.memory_revisions
     owner = sql(db, select(tables.users.c.id).where(tables.users.c.login == OWNER))[0][0]
     project_id = sql(db, select(m.c.project_id).where(m.c.id == memory_id))[0][0]
@@ -139,8 +123,6 @@ def by_a_run(review, memory_id: int) -> int:
 
 
 def held_review(review, ended: int | None = None, when: date | None = None) -> tuple[int, str]:
-    """The next review run, claimed and running, and its prompt: the night's, or with ``ended`` a copy of that run
-    for the night ``when``."""
     db = review.db
     if ended is None:
         assert collected(review.client, NIGHT)["review"] == 1
@@ -213,7 +195,7 @@ def test_the_review_prompt_holds_agent_memories_changed_since_the_last_review_an
     assert f"- memory:{second}:1 of @scout, {LOCATION}/claim-backoff.md (project), written by a member" in prompt
     shared_section = prompt.split("# The project's shared memories, the targets of a promotion")[1]
     assert f"- memory:{shared}:1 {LOCATION}/conventions.md (project): the conventions note" in shared_section
-    assert f"memory:{first}:" not in shared_section and "so far" in prompt  # no review ended before
+    assert f"memory:{first}:" not in shared_section and "so far" in prompt
 
     for state in ("verifying", "done"):
         assert report(client, promoting.worker, run_id, state).status_code == 200
@@ -256,14 +238,14 @@ def test_an_admin_accepts_a_memory_promotion_into_a_new_shared_memory_and_no_pla
     ((kept, draft, label),) = sql(db, select(p.c.promotion, p.c.draft, p.c.label).where(p.c.id == made["id"]))
     assert draft == {} and kept["label"]["level"] == "internal" and label["level"] == "internal"
     assert [s["memory_id"] for s in kept["sources"]] == [first, second] and kept["target"] == NEW
-    assert count(db, m, m.c.name == "claims.md") == 0  # nothing written before the accept
+    assert count(db, m, m.c.name == "claims.md") == 0
 
     assert answer(client, headers["other"], made["id"], "accept").status_code == 403
     accepted = answer(client, headers["owner"], made["id"], "accept")
     assert accepted.status_code == 200, accepted.text
     ((new_id, new_body, revision),) = sql(db, select(m.c.id, m.c.body, m.c.revision).where(m.c.name == "claims.md"))
     assert "back off twice as long" in new_body and revision == 1
-    assert label_of(client, headers["owner"], new_id) == "internal"  # no lower than the highest source
+    assert label_of(client, headers["owner"], new_id) == "internal"
     mr = tables.memory_revisions
     revisions = sql(db, select(mr.c.proposal_id, mr.c.run_id).where(mr.c.memory_id == new_id))
     assert revisions == [(made["id"], None)]
@@ -272,14 +254,14 @@ def test_an_admin_accepts_a_memory_promotion_into_a_new_shared_memory_and_no_pla
     assert shown.json()["items"][0]["provenance"]["proposal"] == made["id"]
 
     assert promoted(db, first, second) == {first: new_id, second: new_id}
-    assert namespace_ids(db, promoting.scout) == set()  # out of the index and of a run's searches
+    assert namespace_ids(db, promoting.scout) == set()
     ((kept, state),) = sql(db, select(p.c.promotion, p.c.state).where(p.c.id == made["id"]))
     assert state == "accepted" and kept["written"] == {"memory_id": new_id, "revision": 1}
     cl, cc = tables.curator_ledger, tables.curator_changes
     lines = sql(db, select(cl.c.action, cl.c.actor).where(cl.c.proposal_id == made["id"]).order_by(cl.c.id))
     assert ("promoted", "curator") in lines
     assert count(db, cc, cc.c.proposal_id == made["id"]) == 0
-    assert count(db, tables.runs, tables.runs.c.kind.not_in(("review", "author"))) == 0  # no plan, builder or judge
+    assert count(db, tables.runs, tables.runs.c.kind.not_in(("review", "author"))) == 0
     plan = client.post(f"/v1/projects/{PROJECT}/curator/proposals/{made['id']}/plan", headers=headers["owner"])
     assert plan.status_code in (409, 422), plan.text
 
@@ -298,7 +280,7 @@ def test_the_hub_accepts_a_memory_promotion_into_a_shared_one_when_auto_merge_na
     assert state == "accepted" and answered_by == owner and "auto_merge" in note
     ((revision, merged),) = sql(db, select(m.c.revision, m.c.body).where(m.c.id == shared))
     assert revision == 2 and "back off twice as long" in merged
-    assert label_of(client, headers["owner"], shared) == "internal"  # raised from public to the source's
+    assert label_of(client, headers["owner"], shared) == "internal"
     last = select(mr.c.proposal_id).where(mr.c.memory_id == shared, mr.c.revision == 2)
     assert sql(db, last) == [(proposal_id,)]
     assert promoted(db, first, promoting.second) == {first: shared}
@@ -375,7 +357,7 @@ def test_a_memory_of_a_chat_is_listed_with_its_audience_and_its_promotion_keeps_
     assert f"audience {audience}" in line and "the chat's retry detail" in prompt
     r = tables.runs
     ((seen,),) = sql(db, select(r.c.seen_audience).where(r.c.id == run_id))
-    assert audience in (seen or [])  # the review run read the chat's memory
+    assert audience in (seen or [])
 
     response = promotion(promoting, run_id, NEW, (source, 1))
     assert response.status_code == 201, response.text
@@ -389,11 +371,11 @@ def test_a_memory_of_a_chat_is_listed_with_its_audience_and_its_promotion_keeps_
         assert found.status_code == 200, found.text
         return {item["id"] for item in found.json()["proposals"]}
 
-    assert made["id"] in listed("owner") and made["id"] not in listed("other")  # other is in no such chat
+    assert made["id"] in listed("owner") and made["id"] not in listed("other")
     shown = client.get(f"/v1/projects/{PROJECT}/curator/proposals/{made['id']}", headers=headers["other"])
     assert shown.status_code == 404, shown.text
 
     accepted = answer(client, headers["owner"], made["id"], "accept")
     assert accepted.status_code == 200, accepted.text
     ((new_label,),) = sql(db, select(m.c.label).where(m.c.name == "claims.md"))
-    assert new_label.get("audience") == [audience]  # the shared memory reaches the chat's people alone
+    assert new_label.get("audience") == [audience]

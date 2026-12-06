@@ -1,11 +1,3 @@
-"""One line of proof for each acceptance criterion a step names (step 4 of the super-board-parity-2 plan).
-
-A step whose ``acceptance`` names criteria of the plan's (``[a4, a9]``) is reported done with one proof per
-criterion: a test, a command or ``n/a`` with a reason. Its prompts state the criteria in the plan's words and how to
-report them (``golden/step-prompts-acceptance.json``, a new golden beside ``step-prompts-0.3.0.json``, which a step
-without acceptance still matches); the plan's step keeps the proofs; and a Judge reads the criterion with the locator
-of its proof, never the Builder's reason. Without Postgres or a server."""
-
 import copy
 import json
 from pathlib import Path
@@ -41,7 +33,7 @@ def plan_with_acceptance() -> dict:
         {"id": "a12", "criterion": "Not named by the step."},
     ]
     target = step(plan, 2)
-    target["acceptance"] = ["a4", "a9", "a77"]  # a77 is not a criterion of the plan: no proof for it
+    target["acceptance"] = ["a4", "a9", "a77"]
     return plan
 
 
@@ -56,9 +48,6 @@ def acceptance_prompts() -> dict[str, str]:
         "step-run": build_prompt(plan, target, plan_repo(plan, target)),
         "step-session": build_step_session_prompt(plan, target, plan.get("repos") or [], {}),
     }
-
-
-# Parsing a proof
 
 
 @pytest.mark.parametrize(
@@ -102,9 +91,6 @@ def test_acceptance_proof_from_a_result_file():
             proofs.from_result(bad)
 
 
-# The criteria a step names
-
-
 def test_acceptance_proof_criteria_are_the_plans_ids_the_step_names():
     plan = plan_with_acceptance()
     assert proofs.criteria(plan, step(plan, 2)) == [("a4", A4), ("a9", A9)]
@@ -140,9 +126,6 @@ def test_acceptance_proof_of_a_test_must_be_in_the_worktree(tmp_path):
     assert proofs.missing_test(proofs.parse("a4=pytest -q"), tmp_path) is None
 
 
-# Where the proofs are kept
-
-
 def test_acceptance_proof_the_plan_schema_keeps_proofs_on_a_step():
     plan = plan_with_acceptance()
     target = step(plan, 2)
@@ -172,11 +155,7 @@ def test_acceptance_proof_a_step_report_takes_them_structured():
             StepProof.model_validate(bad)
 
 
-# What the prompts say
-
-
 def test_acceptance_proof_prompts_state_the_criteria_and_how_to_report():
-    """Changed on purpose against step-prompts-0.3.0: a new golden holds the prompts of a step with acceptance."""
     made = acceptance_prompts()
     assert made == json.loads(GOLDEN.read_text(encoding="utf-8"))
     for prompt in made.values():
@@ -198,9 +177,6 @@ def test_acceptance_proof_a_step_without_acceptance_keeps_the_0_3_0_prompt():
 def test_acceptance_proof_the_record_rule_tells_a_plan_run_how_to_report():
     rule = record_rule.record_rule("4", "the step")
     assert "--proof ID=VALUE" in rule and "path::test_name" in rule and "n/a: why" in rule
-
-
-# What a Judge reads
 
 
 def test_acceptance_proof_the_judge_reads_the_criterion_and_the_locator_alone():
@@ -236,8 +212,6 @@ def test_acceptance_proof_the_curator_judge_reads_the_criterion_and_the_locator_
     assert f"- a4: {A4}" in prompt and "Proof: command `pytest -q -k acceptance_proof`" in prompt
     assert SECRET_REASON not in prompt
 
-
-# A criterion that names a use case's (plan delivered-means-verified, criterion a4)
 
 UC = "UC ORD-1 ac2 holds: the order shows in My orders."
 

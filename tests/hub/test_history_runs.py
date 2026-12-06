@@ -1,16 +1,3 @@
-"""The night's history run on the hub (``evo_agents.hub.server.history``) and schema 0059, on a hub with a blob store:
-test_runs' members of project evo-agents, owner an admin with a charter who holds the pool of the project's default
-agent, where the night shift runs, and its node night-mac, which runs every kind of run; and the transcripts of the
-owner's sessions, whose deterministic facets the job hub.analyze_facets made.
-
-Step 4 of plan history-driven-curator, criterion a3 (its part with a model): one history run a night, after the night's
-review run and never before it, on the cheapest model of the reviewer's runtime within the charter's own cap (which a
-charter validates as its other caps); batches of the sessions and runs without a facet of the model, the latest first,
-each an excerpt cut around its errors and corrections, read and written with the run's own key alone; a facet of
-content that changed since left, an item without one waiting for the next night; the facets grouped again each night,
-named and joined by the model, and only a cluster of 3 sessions or more in the night's figures; the routes and the
-command line that read them. Criterion a13: only additions to the contract."""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -62,7 +49,6 @@ LABEL = {"level": "internal", "location": "any", "integrity": "U"}
 
 
 def heartbeat(client, worker: dict, models=None) -> dict:
-    """``worker`` after a heartbeat that says its daemon runs every kind of run, Claude Code listing ``models``."""
     runtime = {"available": True, "version": "2.1.289", **({"models": models} if models else {})}
     body = {
         "runtimes": {"claude-code": runtime},
@@ -100,14 +86,12 @@ def upload(lab, session: str, lines: list | None = None, who: str = "owner") -> 
 
 
 def sessions(lab) -> None:
-    """Two sessions of the owner with transcripts, their deterministic facets made."""
     upload(lab, FIRST)
     upload(lab, SECOND, [*session_lines("Write the docs of the queue."), said("không, viết ngắn thôi", 20)])
     assert analyzed(lab.client, later(lab.db)) == {"transcript": 2}
 
 
 def reviewed(lab, now: datetime = NIGHT) -> int:
-    """The night's review run, queued by curator.collect, run and ended; its id."""
     assert collected(lab.client, now)["review"] == 1
     spec = claim(lab.client, lab.worker)
     assert spec["kind"] == "review"
@@ -116,7 +100,6 @@ def reviewed(lab, now: datetime = NIGHT) -> int:
 
 
 def history_run(lab, now: datetime = NIGHT) -> dict:
-    """The night's history run, queued by the night shift once the review ended, claimed and running; its spec."""
     reviewed(lab, now)
     assert fire(lab.client, now + timedelta(minutes=1)).get("history") == 1
     spec = claim(lab.client, lab.worker)
@@ -155,9 +138,6 @@ def llm_of(db, session: str) -> dict:
     return dict(zip(keys, rows[0], strict=True))
 
 
-# The night shift
-
-
 def test_the_history_run_comes_once_a_night_right_after_the_review_run_on_the_cheapest_model(lab):
     sessions(lab)
     review_id = reviewed(lab)
@@ -191,7 +171,7 @@ def test_the_history_run_comes_once_a_night_right_after_the_review_run_on_the_ch
 
 
 def test_no_history_run_before_the_nights_review_run_nor_without_work_or_money(lab):
-    written(lab.client, lab.headers["owner"], lab_charter(review={"budget_usd": 0.001}))  # no review run fits
+    written(lab.client, lab.headers["owner"], lab_charter(review={"budget_usd": 0.001}))
     sessions(lab)
     assert fire(lab.client, NIGHT) == {"no_plan": 1}, "no review run tonight, so no history run either"
     written(lab.client, lab.headers["owner"], lab_charter(history={"budget_usd": 0}))
@@ -231,9 +211,6 @@ def test_a_charter_checks_the_history_runs_cap_as_its_other_caps(lab, changes, w
 def test_the_charter_shows_the_history_settings_with_their_defaults(lab):
     shown = lab.client.get(f"/v1/projects/{PROJECT}/curator/charter", headers=lab.headers["owner"]).json()
     assert shown["history"] == {"budget_usd": None, "model": None}
-
-
-# The batches and the report
 
 
 def test_batches_take_the_runs_own_key_and_hand_the_latest_items_with_their_excerpts(lab):
@@ -303,7 +280,6 @@ def test_a_report_keeps_each_facet_leaves_a_stale_one_and_lets_an_item_without_o
 
 
 def upload_more(lab) -> None:
-    """FIRST grows by a turn of the person."""
     longer = [*session_lines(), said("không, chạy lại test đó thôi", 15)]
     path = transcript(lab.tmp_path, longer, name="longer.jsonl")
     start = transcript(lab.tmp_path, name="first.jsonl").stat().st_size
@@ -329,11 +305,7 @@ def test_a_review_run_and_its_log_are_items_too_and_a_history_run_never_is(lab):
     assert reader["llm"]["items"] == 1, "but it is no item of the model"
 
 
-# The clusters
-
-
 def put_facets(lab, entries: list[tuple[str, str, dict]]) -> None:
-    """Facets of sessions with a facet of the model, without transcripts: (session, member, facet of the model)."""
     project_id = sql(lab.db, select(tables.projects.c.id).where(tables.projects.c.name == PROJECT))[0][0]
     users = dict(sql(lab.db, select(tables.users.c.login, tables.users.c.id)))
     start = datetime(2026, 10, 1, tzinfo=UTC)
@@ -350,7 +322,6 @@ def session(n: int) -> str:
 
 
 def clustered(lab) -> None:
-    """Three sessions of fixes not verified by two members, one of debugging not verified, two of docs."""
     fix, debug, docs = {}, {"task_type": "debug"}, {"task_type": "docs", "failure_modes": []}
     put_facets(
         lab,
@@ -462,9 +433,6 @@ def test_a_history_run_that_fails_tells_its_owner_and_keeps_what_it_wrote(lab):
     assert llm_of(lab.db, SECOND)["llm"] is not None
 
 
-# Schema 0059
-
-
 def test_the_rows_of_0059_hold_together_and_it_goes_down_to_0058_and_up_again(lab):
     clustered(lab)
     reviewed(lab)
@@ -493,10 +461,10 @@ def test_the_rows_of_0059_hold_together_and_it_goes_down_to_0058_and_up_again(la
         sql(lab.db, insert(r).values(**{**copy, "plan_id": "fleet", "plan_revision": 1}))
     move_to(lab.db, "0058", down=True)
     assert sql(lab.db, select(func.to_regclass("public.facet_clusters"))) == [(None,)]
-    move_to(lab.db, "head")  # not 0059: the night's collection reads the columns of every later revision
+    move_to(lab.db, "head")
     assert sql(lab.db, select(func.count()).select_from(c)) == [(0,)]
     assert sql(lab.db, select(func.count()).select_from(f).where(f.c.llm.is_not(None))) == [(0,)]
     sql(lab.db, delete(tables.curator_figures))
-    home_node(lab.client, lab.db, lab.headers["owner"], lab.worker)  # 0189 down dropped the agents' pools: join again
+    home_node(lab.client, lab.db, lab.headers["owner"], lab.worker)
     assert collected(lab.client, NEXT_NIGHT)["review"] == 1
     assert sql(lab.db, select(func.count()).select_from(c).where(c.c.sessions > 0)) == [(0,)], "their facets went too"

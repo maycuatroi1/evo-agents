@@ -1,11 +1,3 @@
-"""The health of a knowledge graph as the hub models it, without a database: what a build covers and the files of its
-git sources (``evo_agents.hub.kg.eval.coverage``, ``evo_agents.kg.health``), the files against a default branch, what the
-facets say agents got from the graph, the lens kg_health and its metrics in the ledger, and the retrieval evaluation
-of a graph from its own commits (``evo_agents.hub.kg.eval.health``).
-
-Graphs are built from a small harness with a git repo (``tests.kg.projects``) under the test's directory; nothing
-touches ~/.evo/kg."""
-
 from __future__ import annotations
 
 import hashlib
@@ -34,13 +26,10 @@ from tests.kg.hub_graph import hub_session
 from tests.kg.projects import commit, git, make_project, write
 from tests.kg.test_clusters import needs_engine
 
-LENS_RULES = (*(rule for rule in RULES if rule not in ONTOLOGY_RULES), "ontology")  # the ontology's count as one
+LENS_RULES = (*(rule for rule in RULES if rule not in ONTOLOGY_RULES), "ontology")
 
 SHA = "4f1c2e7a9b3d5f60718293a4b5c6d7e8f9012345"
 NOW = datetime(2026, 10, 19, 12, 0, tzinfo=UTC)
-
-
-# What a build covers
 
 
 def test_a_builds_coverage_keeps_the_mentions_of_each_source_the_commit_read_and_the_call_reach():
@@ -121,8 +110,6 @@ def test_a_test_path_is_one_of_tests(path, test):
 
 @pytest.fixture
 def demo(tmp_path, monkeypatch):
-    """The demo project of tests.kg.projects (a harness and a git repo app of Python and markdown), synced and built
-    in memory as the hub builds it (``tests.kg.built``), in a kg home of the test's own."""
     monkeypatch.setenv("EVO_KG_HOME", str(tmp_path / "home"))
     project = make_project(tmp_path, tmp_path / "home")
     report = built.sync_build(project)
@@ -130,9 +117,9 @@ def demo(tmp_path, monkeypatch):
 
 
 def test_a_built_graph_says_which_python_methods_no_call_reaches_and_which_files_each_git_source_holds(demo):
-    report = demo.report  # in memory, as the hub builds (``kg_build``)
+    report = demo.report
     reach = graph_rows.call_reach(built.rows_of(demo.project))
-    assert reach == {  # rank_results is called by search, search by Server.handle; nothing calls handle
+    assert reach == {
         "functions": 2,
         "uncalled_functions": 0,
         "uncalled_function_ratio": 0.0,
@@ -155,18 +142,15 @@ def test_a_git_source_of_more_files_than_a_build_keeps_says_its_list_is_cut(demo
     assert found["truncated"] is True and list(found["files"]) == ["app/__init__.py", "app/search.py"]
 
 
-# Against the default branch
-
-
 def test_files_compare_with_the_default_branch_as_the_source_reads_its_tree():
     tree = {
         "app/a.py": "a1",
         "app/b.py": "b2",
         "app/new.py": "n1",
         "logo.png": "p1",
-        "node_modules/x.js": "x1",  # DEFAULT_EXCLUDE
-        ".claude/CLAUDE.md": "c1",  # DEFAULT_EXCLUDE, lifted by allow
-        "fixtures/big.json": "f1",  # the source's exclude
+        "node_modules/x.js": "x1",
+        ".claude/CLAUDE.md": "c1",
+        "fixtures/big.json": "f1",
     }
     held = {"app/a.py": "a1", "app/b.py": "b1", "app/gone.py": "g1", ".claude/CLAUDE.md": "c1"}
     source = {"id": "app", "exclude": ["fixtures/*"], "allow": [".claude/CLAUDE.md"]}
@@ -178,7 +162,7 @@ def test_files_compare_with_the_default_branch_as_the_source_reads_its_tree():
         "deleted": 1,
         "samples": {"missing": ["app/new.py", "logo.png"], "stale": ["app/b.py"], "deleted": ["app/gone.py"]},
     }
-    selected_only = graph_health.compare_files({**source, "assets": False}, tree, held)  # a png is not selected
+    selected_only = graph_health.compare_files({**source, "assets": False}, tree, held)
     assert selected_only["tree_files"] == 4 and selected_only["samples"]["missing"] == ["app/new.py"]
     samples = selected_only["samples"]
     assert graph_health.file_evidence("evo-agents", samples) == [
@@ -192,12 +176,9 @@ def test_files_compare_with_the_default_branch_as_the_source_reads_its_tree():
 def test_the_lag_of_a_graph_is_the_age_of_the_oldest_commit_it_has_not_read():
     assert kg_coverage.lag_hours("2026-10-18T12:00:00Z", NOW) == 24.0
     assert kg_coverage.lag_hours("2026-10-19T11:30:00+00:00", NOW) == 0.5
-    assert kg_coverage.lag_hours("2026-10-20T00:00:00Z", NOW) == 0.0  # a clock ahead
+    assert kg_coverage.lag_hours("2026-10-20T00:00:00Z", NOW) == 0.0
     assert kg_coverage.lag_hours(None, NOW) is None and kg_coverage.lag_hours("yesterday", NOW) is None
-    assert kg_coverage.lag_hours("2026-10-18T12:00:00", NOW) is None  # no zone: not read
-
-
-# What agents got from the graph
+    assert kg_coverage.lag_hours("2026-10-18T12:00:00", NOW) is None
 
 
 def kg_body(**numbers) -> dict:
@@ -254,13 +235,13 @@ def test_retrieval_adds_up_what_the_facets_say_of_the_graphs_lookups():
                 click_ranks={"3": 1, "x": 4},
             ),
         ),
-        ("session:c", None),  # a digest's facet knows nothing of kg
-        ("session:d", kg_body()),  # no call of the graph
+        ("session:c", None),
+        ("session:d", kg_body()),
     ]
     assert kg_coverage.retrieval(bodies) == {
         "used": 3,
         "calls": 9,
-        "lookups": 8,  # kg_status names no file: not a lookup
+        "lookups": 8,
         "empty": 3,
         "searches": 3,
         "fallbacks": 2,
@@ -272,7 +253,7 @@ def test_retrieval_adds_up_what_the_facets_say_of_the_graphs_lookups():
         "in_top_rate": 0.5,
         "misses": 2,
         "evidence": ["session:a", "run:7:1"],
-        "tokens_per_lookup": {"p50": 100, "p90": 900},  # of 20, 50, 100, 200, 300, 900
+        "tokens_per_lookup": {"p50": 100, "p90": 900},
         "answered": 2,
         "tokens_to_answer": {"p50": 200, "p90": 400},
         "lookups_to_answer": {"p50": 1, "p90": 2},
@@ -295,9 +276,6 @@ def test_retrieval_adds_up_what_the_facets_say_of_the_graphs_lookups():
         nothing["used"] == 0 and nothing["empty_rate"] == 0.0 and nothing["tokens_per_lookup"] == {"p50": 0, "p90": 0}
     )
     assert kg_coverage.percentile([5], 0.9) == 5 and kg_coverage.percentile([1, 2, 3, 4], 0.5) == 2
-
-
-# The lens and the ledger
 
 
 def health_figures(
@@ -361,7 +339,7 @@ def test_the_lens_kg_health_has_its_figure_and_metrics_in_the_ledger():
         25.0,
         50.0,
         *[0.0] * len(LENS_RULES),
-    ]  # no queue yet
+    ]
     assert len(ledger.LENS_METRICS["kg_health"]) <= ledger.MAX_METRICS, "a trigger holds every metric of the lens"
     before["kg_health"]["review"] = {"build_id": 7, "open": {"dangling_mention": 2, "bulk_noise": 1}}
     assert ledger.read_metric(before, "kg_review_dangling_mention") == 2.0
@@ -383,16 +361,16 @@ def test_the_lens_kg_health_has_its_figure_and_metrics_in_the_ledger():
 def test_a_level_of_the_graph_compares_as_it_is_and_a_count_per_session_or_run():
     before = night(4, behind=3, missing=2, empty=4, fallbacks=2, edited=4, in_top=1)
     trigger = ledger.trigger_of(before, "kg_health", [])
-    busier = night(8, behind=3, missing=2, empty=4, fallbacks=2, edited=4, in_top=1)  # twice the activity
+    busier = night(8, behind=3, missing=2, empty=4, fallbacks=2, edited=4, in_top=1)
     outcome = ledger.outcome_of(trigger, busier)
     changes = {item["key"]: item["change"] for item in outcome["metrics"]}
     assert changes == {
-        "kg_behind": "same",  # still 3 commits behind, however busy the span
+        "kg_behind": "same",
         "kg_files_off": "same",
-        "kg_empty": "better",  # 4 empty lookups over twice the sessions
+        "kg_empty": "better",
         "kg_fallbacks": "better",
         "kg_misses": "better",
-        "kg_lookup_tokens_p50": "same",  # a size and a share compare as they are
+        "kg_lookup_tokens_p50": "same",
         "kg_lookup_tokens_p90": "same",
         "kg_answer_tokens": "same",
         "kg_grep_after": "same",
@@ -421,15 +399,11 @@ def test_open_review_items_are_a_level_of_the_graph_with_no_evidence_of_their_ow
     after["kg_health"]["sources"][0]["evidence"] = ["code:app:lagging.py"]
     outcome = ledger.outcome_of(trigger, after)
     changes = {item["key"]: item["change"] for item in outcome["metrics"]}
-    assert changes["kg_review_possible_duplicate"] == "worse"  # 9 open against 2
+    assert changes["kg_review_possible_duplicate"] == "worse"
     assert changes["kg_behind"] == "same" and changes["kg_review_bulk_noise"] == "same"
     assert outcome["result"] == "revert"
     assert "kg_review_possible_duplicate" in ledger.LEVEL_METRICS
-    # the sources' evidence is for the sources' metrics, not for the queue's
     assert ledger.worse_evidence(after, outcome) == []
-
-
-# The retrieval evaluation
 
 
 def plan(sha: str, **step) -> dict:
@@ -460,7 +434,7 @@ def test_the_eval_asks_the_done_steps_whose_commits_the_graph_read(demo):
     session = hub_session(demo.project, "agent")
     scored = kg_health_eval.score(questions, skipped, available, session, sources=sources)
     left_out = kg_health_eval.plan_questions("demo", bodies, commits, leave_out={"demo#1"})
-    assert left_out[0] == [] and left_out[2] == 0  # a step the question set holds is asked as the set asks it
+    assert left_out[0] == [] and left_out[2] == 0
     assert scored["types"] == ["plan-step"] and scored["questions"] == 1 and scored["plan_steps"] == 1
     assert scored["skipped"] == 2 and scored["skipped_by"] == {"no_repo": 1, "not_in_graph": 1}
     assert scored["dropped"] == round(2 / 3, 4) and scored["answers_from"] == {"commits": 1}
@@ -500,7 +474,7 @@ def test_a_stored_question_with_some_answer_files_gone_is_scored_on_those_that_r
 
 
 def test_a_step_whose_commits_change_more_than_twenty_files_is_still_asked(demo):
-    for index in range(21):  # more than kg eval-questions takes by default (DEFAULT_MAX_FILES, 20)
+    for index in range(21):
         write(demo.app / f"many/f{index}.py", f"X = {index}\n")
     commit(demo.app, "many files")
     built.sync_build(demo.project)
@@ -510,13 +484,10 @@ def test_a_step_whose_commits_change_more_than_twenty_files_is_still_asked(demo)
     scored = kg_health_eval.score(questions, skipped, available, hub_session(demo.project, "agent"))
     assert available == 1 and skipped == [] and len(questions[0].files) == 21
     row = scored["methods"]["kg_search"]
-    # 21 answers: Recall@5 is at most 5/21, the capped Recall@5 reads the 5 it could find
     assert row["recall@5"] <= 5 / 21 and row["capped_recall@5"] >= row["recall@5"]
 
 
 class FakeGraph:
-    """A store of a few nodes and the ``changes`` edges of its commits, as GraphCommits reads one."""
-
     def __init__(self, nodes: list[dict], changes: dict[str, list[str]]):
         self.by_id = {node["id"]: node for node in nodes}
         self.changes = changes
@@ -578,7 +549,7 @@ def test_the_eval_asks_the_holdout_part_of_the_set_of_its_project_and_scores_eac
     other = Question("elsewhere", "x", "where", "other", "app", (("app", "x.py"),))
     question_set = QuestionSet([*asked, other], "demo", 2)
     holdout = kg_health_eval.holdout_questions(question_set, "demo")
-    assert [q.id for q in holdout] == holdout_ids  # the tune part and another project's questions stay out
+    assert [q.id for q in holdout] == holdout_ids
 
     class OneHit:
         def call(self, tool, params):
@@ -597,20 +568,18 @@ def test_the_eval_asks_the_holdout_part_of_the_set_of_its_project_and_scores_eac
     assert scored["methods"]["kg_search"]["n"] == len(holdout) + 1
     assert kg_health_eval.hit_percent(scored) == 100.0
     assert kg_health_eval.tokens_per_file(scored) == scored["methods"]["kg_search"]["tokens_per_file"] > 0
-    assert scored["holdout"] is None  # no id named as the holdout: the signals read all the questions
+    assert scored["holdout"] is None
 
     held = kg_health_eval.score(
         [*holdout, step], [], 1, OneHit(), plan_steps=1, question_set=about, holdout=[q.id for q in holdout]
     )
     assert held["holdout"]["kg_search"]["n"] == len(holdout) and held["holdout"]["kg_search"]["recall@5"] == 1.0
-    assert held["methods"]["kg_search"]["recall@5"] < 1.0  # the plan step's half answer counts over all only
+    assert held["methods"]["kg_search"]["recall@5"] < 1.0
     assert kg_health_eval.tokens_per_file(held) == held["holdout"]["kg_search"]["tokens_per_file"]
     assert kg_health_eval.tokens_per_file(held) < held["methods"]["kg_search"]["tokens_per_file"]
 
 
 class FileBlobs:
-    """A blob store holding one file: the artifact a build uploaded."""
-
     def __init__(self, path: Path):
         self.data = path.read_bytes()
         self.sha256 = hashlib.sha256(self.data).hexdigest()
@@ -642,31 +611,29 @@ def test_the_eval_reads_the_hubs_artifact_as_the_owner_through_the_hub_sink_and_
     first = kg_health._evaluate("demo", access, "agent", [graph], plans, None, loaded=loaded)
     assert first["sink"] == "agent" and first["set"] is None
     assert first["build_id"] == 7 and first["content_hash"] == graph.content_hash and first["questions"] == 1
-    assert first["methods"]["kg_search"]["n"] == 1 and blobs.fetched == 0  # the snapshot, no artifact
+    assert first["methods"]["kg_search"]["n"] == 1 and blobs.fetched == 0
 
     def no_score(*args):
         raise AssertionError("the same questions of the same graph are not asked again")
 
     monkeypatch.setattr(kg_health_eval, "score", no_score)
     again = kg_health._evaluate("demo", access, "agent", [graph], plans, first, loaded=loaded)
-    assert again == first  # the score it had
+    assert again == first
     assert first["audience"] == kg_health.audience_digest(frozenset())
 
     monkeypatch.undo()
-    heard = frozenset({"chat:7"})  # the owner's audience: a chat they are cleared for
+    heard = frozenset({"chat:7"})
     read = kg_health._evaluate("demo", access, "agent", [graph], plans, first, None, heard, loaded)
-    assert read["audience"] == kg_health.audience_digest(heard) != first["audience"]  # asked again with it
+    assert read["audience"] == kg_health.audience_digest(heard) != first["audience"]
 
 
 def artifact(demo, tmp_path: Path) -> Path:
-    """A file in place of the artifact the build uploaded: the snapshot is read, so it is never fetched."""
     staged = tmp_path / "artifact.bin"
     staged.write_bytes(demo.report.content_hash.encode())
     return staged
 
 
 def held(demo, build_id: int) -> Held:
-    """The snapshot the hub holds of the demo's build, as if build ``build_id`` wrote its rows."""
     return Held(build_id, Snapshot.from_stored(built.rows_of(demo.project)))
 
 
@@ -692,9 +659,6 @@ def test_the_review_counts_read_the_hubs_artifact_as_the_owner_and_leave_the_dis
     fewer = kg_health._review("demo", access, "agent", [graph], {one["fingerprint"]}, loaded)
     assert fewer["open"][one["rule"]] == found["open"][one["rule"]] - 1
     assert kg_coverage.review_open({"review": fewer}, one["rule"]) == fewer["open"][one["rule"]]
-
-
-# The command line
 
 
 def test_the_health_command_prints_a_row_a_source_and_the_score():

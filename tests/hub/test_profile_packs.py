@@ -1,13 +1,3 @@
-"""Agent packs of plugins on agent profiles, on the hub, as criterion a8 of the plan hub-agent-plugins names it: a
-profile attaches packs of the plugins its project enabled, each pinned at a version of its plugin the hub holds as a
-bundle that declares the pack; editing them raises the profile's version, and the pin holds when the plugin moves on;
-the default profile attaches none; a worker claims a run whose profile attaches packs only when its daemon says it
-builds them and its owner accepted each plugin, else the run waits, queued; the claim hands each pack with a presigned
-GET of its bundle; a run whose pack the hub can no longer hand fails at the claim, saying why. Each run goes to a node
-of its agent's pool (plan agent-dedicated-pools), which a dispatch no longer names. What the worker builds from a pack
-is ``tests.worker.test_agent_packs``'s.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -49,20 +39,16 @@ def client(hub_db, tmp_path, github, s3):
 
 @pytest.fixture
 def hub(client, github, hub_db) -> dict:
-    """The members of ``tests.hub.test_runs``, owner an admin of the project, and plugin sandbox 1.0.0 installed with
-    its pack review, not enabled yet; the triage of failed runs is off."""
     headers = members(client, github)
     granted = client.put(f"/v1/admin/projects/{PROJECT}/grants/{OWNER}", json=ADMIN_GRANT, headers=headers["admin"])
     assert granted.status_code == 200, granted.text
     headers["plugin_id"] = install(hub_db, contributes={"agent_packs": [REVIEW]})
-    with live.engine(hub_db).begin() as conn:  # a run that fails here is no thread for the triage chat to claim
+    with live.engine(hub_db).begin() as conn:
         conn.execute(update(tables.projects).values(triage_enabled=False))
     return headers
 
 
 def add_version(db, plugin_id: int, version: str, *, contributes=None, image: bool = False, **changes) -> str:
-    """Version ``version`` of plugin sandbox held by the hub, as a bundle (or, with ``image``, as a core plugin that
-    comes with the hub's image), declaring ``contributes`` (pack review by default); its digest."""
     v, users = tables.plugin_versions, tables.users
     contributes = {"agent_packs": [REVIEW]} if contributes is None else contributes
     data = manifest(id="sandbox", version=version, permissions=None, config=None, contributes=contributes, **changes)
@@ -71,7 +57,7 @@ def add_version(db, plugin_id: int, version: str, *, contributes=None, image: bo
         admin_id = conn.execute(select(users.c.id).where(users.c.login == live.ADMIN)).scalar_one()
         row = {"plugin_id": plugin_id, "version": version, "sha256": sha, "size": 20, "manifest": data}
         row |= {"r2_key": f"image:{sha}" if image else f"blobs/sha256/{sha}", "publisher": "acme", "tier": "isolated"}
-        if image:  # as plugin_store._image_version writes a core plugin of the image
+        if image:
             row |= {"signature": {}, "signature_kind": "image", "signed_by": "image:x", "published_by": None}
         else:
             row |= {"signature": {"kind": "ed25519"}, "signature_kind": "ed25519", "signed_by": "ed25519:0123"}
@@ -86,13 +72,11 @@ def digest_of(db, plugin_id: int, version: str) -> str:
 
 
 def agent(client, headers, handle: str, packs: list[dict] | None = None, **body):
-    """POST of profile ``handle`` that attaches ``packs``."""
     body = {"handle": handle, "name": handle, **body, **({} if packs is None else {"packs": packs})}
     return client.post(f"/v1/projects/{PROJECT}/agents", json=body, headers=headers)
 
 
 def made(client, headers, handle: str, packs: list[dict]) -> dict:
-    """Profile ``handle`` (``agent``), with an account pool of the owner's, which its runs need."""
     response = agent(client, headers, handle, packs)
     assert response.status_code == 201, response.text
     give_account_pool(live.database_of(client), PROJECT, handle, OWNER)
@@ -108,15 +92,10 @@ def pinned(version: str = "1.0.0", name: str = "review") -> dict:
 
 
 def accepting(client, headers, name: str, *, features=FEATURES, pool: str = "reviewer") -> dict:
-    """A worker whose owner accepted plugin sandbox and whose daemon says ``features``: a ready node of the pool of
-    agent ``pool`` (@reviewer's by default)."""
     worker = add_worker(client, headers, name, pool=pool)
     assert set_plugins(client, headers, worker, ["sandbox"]).status_code == 200
     beat(client, worker, features=features)
     return worker
-
-
-# Attaching
 
 
 def test_profile_pack_is_attached_at_a_pinned_version_and_editing_the_packs_raises_the_version(client, hub, hub_db):
@@ -147,7 +126,6 @@ def test_profile_pack_is_attached_at_a_pinned_version_and_editing_the_packs_rais
         1: [{"plugin": "sandbox", "name": "review", "version": "1.0.0"}],
     }
 
-    # The plugin moves on: the pin holds until an edit moves it.
     with live.engine(hub_db).begin() as conn:
         conn.execute(update(tables.plugins).values(installed_version="1.1.0").where(tables.plugins.c.name == "sandbox"))
     kept = client.get(f"/v1/projects/{PROJECT}/agents/reviewer/versions", headers=hub["reader"]).json()
@@ -234,9 +212,6 @@ def test_profile_pack_list_names_the_packs_of_the_projects_plugins_at_the_versio
     assert client.get(path, headers=hub["stranger"]).status_code == 404
 
 
-# Claiming
-
-
 def test_profile_pack_only_a_worker_that_builds_packs_and_accepted_the_plugin_claims_the_run(client, hub, hub_db, s3):
     enable(client, hub["owner"])
     made(client, hub["owner"], "reviewer", [{"plugin": "sandbox", "name": "review"}])
@@ -248,7 +223,7 @@ def test_profile_pack_only_a_worker_that_builds_packs_and_accepted_the_plugin_cl
     assert claim(client, new) is None, "its owner did not accept the plugin"
     assert state_of(hub_db, run["id"]) == "queued", "the run waits; it does not fail"
     (plain,) = dispatched(client, hub["owner"], [4])
-    join_pool(client, old, PROJECT)  # a node of the default agent's pool now
+    join_pool(client, old, PROJECT)
     assert claim(client, old)["id"] == plain["id"], "a run that attaches no pack goes to any worker, as before"
 
     assert set_plugins(client, hub["owner"], new, ["sandbox"]).status_code == 200
@@ -291,7 +266,7 @@ def test_profile_pack_a_run_whose_pack_the_hub_cannot_hand_fails_at_its_claim_sa
 
     (gone,) = dispatched(client, hub["owner"], [2], profile="newer")
     v = tables.plugin_versions
-    with live.engine(hub_db).begin() as conn:  # sandbox's alone: the core plugins of the image may have a 1.1.0 too
+    with live.engine(hub_db).begin() as conn:
         conn.execute(v.delete().where(v.c.plugin_id == hub["plugin_id"], v.c.version == "1.1.0"))
     assert claim(client, worker) is None
     ((state, error),) = of_run(hub_db, gone["id"], "state", "error")
@@ -324,9 +299,6 @@ def test_profile_pack_a_hub_without_a_blob_store_fails_the_run_at_its_claim(hub_
         assert claim(client, worker) is None
     ((state, error),) = of_run(hub_db, run["id"], "state", "error")
     assert state == "failed" and error.startswith("the hub has no blob store, so it cannot hand the worker the bundles")
-
-
-# Without a hub
 
 
 def test_profile_pack_unfit_says_why_a_worker_cannot_build_a_profiles_packs():

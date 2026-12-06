@@ -1,10 +1,3 @@
-"""northwind-ledger, the sample core plugin of API 1.4 (tests/fixtures/core_plugins/northwind_ledger), on a live hub
-(plan plugin-market, step 4): its routes write its own tables, which its chain of migrations made, and reach the hub
-through the API alone (a caller's access, the hub's reads, an event, a notice of its own kind, a join link, a build of
-the knowledge graph, a task for its agent type, the configs of all projects, the audit log, the probe of a rule of its own); its page is framed from
-the files of its package with the hub's UI kit; its CLI commands come from the hub. Its chain of migrations is
-``tests/hub/test_plugin_migrations.py``'s; what it may import ``test_core_plugin_imports.py``'s."""
-
 from __future__ import annotations
 
 import argparse
@@ -60,7 +53,6 @@ ORIGIN = "https://hub.test"
 
 @pytest.fixture
 def installed(monkeypatch):
-    """northwind-ledger importable and the one core plugin of this process."""
     monkeypatch.syspath_prepend(str(FIXTURES))
     monkeypatch.setattr(core, "entry_points", lambda *, group: [LEDGER] if group == ENTRY_POINT_GROUP else [])
     plugin_calls.core_registry.cache_clear()
@@ -70,7 +62,6 @@ def installed(monkeypatch):
 
 @pytest.fixture
 def web_client(hub_db, tmp_path, github, installed):
-    """A hub with northwind-ledger, its chain of migrations run as ``evo-agents hub migrate --plugin`` runs it."""
     assert migrate(hub_db.dsn, only=PLUGIN).plugins[0].after == ("northwind_ledger_0002",)
     changes = {**live.web_changes(github), "secrets_key": secrets.token_bytes(KEY_BYTES)}
     with TestClient(create_app(live.hub_config(hub_db, tmp_path, github, **changes)), base_url=ORIGIN) as client:
@@ -79,7 +70,6 @@ def web_client(hub_db, tmp_path, github, installed):
 
 @pytest.fixture
 def ledger(night, hub_db):
-    """night's hub with the project enabling northwind-ledger."""
     client, headers = night.client, night.headers
     response = client.post(
         f"/v1/projects/{PROJECT}/plugins/{PLUGIN}/enable", json={"permissions": []}, headers=headers["owner"]
@@ -102,16 +92,13 @@ def on_hub(client, work):
     return client.portal.call(run)
 
 
-# Its own tables, and a caller's access
-
-
 def test_core_plugin_routes_write_its_own_tables_as_the_callers_role_allows(ledger):
     client, headers, db = ledger.client, ledger.headers, ledger.db
     made = add(client, headers["other"], "rent", 120000, date(2026, 1, 31))
     assert made.status_code == 201, made.text
     entry = made.json()["id"]
-    assert add(client, headers["reader"], "fee", 500).status_code == 403  # a reader reads
-    assert add(client, headers["stranger"], "fee", 500).status_code == 404  # no grant: no such project
+    assert add(client, headers["reader"], "fee", 500).status_code == 403
+    assert add(client, headers["stranger"], "fee", 500).status_code == 404
     listed = client.get(f"{ROUTES}/entries", headers=headers["reader"])
     assert listed.status_code == 200, listed.text
     assert listed.json()["entries"] == [
@@ -132,7 +119,7 @@ def test_core_plugin_routes_write_its_own_tables_as_the_callers_role_allows(ledg
 
     response = client.post(f"/v1/projects/{PROJECT}/plugins/{PLUGIN}/disable", headers=headers["owner"])
     assert response.status_code == 200, response.text
-    assert client.get(f"{ROUTES}/entries", headers=headers["owner"]).status_code == 404  # not enabled: no route
+    assert client.get(f"{ROUTES}/entries", headers=headers["owner"]).status_code == 404
 
 
 def test_core_plugin_reads_the_hub_through_the_api(ledger):
@@ -143,9 +130,6 @@ def test_core_plugin_reads_the_hub_through_the_api(ledger):
     assert (body["project"], body["role"], body["you"]) == (PROJECT, "reader", READER)
     assert {OWNER, OTHER, READER} <= set(body["members"]) and PLAN in body["plans"]
     assert body["tasks"] == [] and body["goals"] == [] and isinstance(body["runs"], int)
-
-
-# Notices, invites, the graph, tasks, configs
 
 
 def test_core_plugin_sends_notices_of_its_own_kind_to_the_projects_members(ledger):
@@ -189,14 +173,11 @@ def test_core_plugin_makes_invites_builds_tasks_and_reads_configs_as_the_api_all
     assert handed.status_code == 200, handed.text
     assert handed.json()["enabled"] is False and handed.json()["run_id"] is None and handed.json()["refused"]
 
-    assert client.get(f"{ROUTES}/configs", headers=headers["owner"]).status_code == 403  # a hub admin's
-    grant(client, headers, ADMIN, "reader")  # the plugin's routes answer in a project the caller reaches
+    assert client.get(f"{ROUTES}/configs", headers=headers["owner"]).status_code == 403
+    grant(client, headers, ADMIN, "reader")
     configs = client.get(f"{ROUTES}/configs", headers=headers["admin"])
     assert configs.status_code == 200, configs.text
     assert configs.json() == {"projects": [PROJECT]}
-
-
-# Its page
 
 
 def test_core_plugin_page_is_framed_from_its_package_with_the_hubs_ui_kit(ledger):
@@ -227,9 +208,6 @@ def test_plugin_ui_kit_is_served_to_any_origin_and_nothing_else(ledger):
         assert found.headers["access-control-allow-origin"] == "*"
     for path in ("2/evo-ui.css", "1/evo-ui.txt", "1/..%2F..%2Fapp.py", "1/missing.js"):
         assert client.get(f"/v1/plugin-ui/kit/{path}").status_code == 404, path
-
-
-# Its CLI commands
 
 
 def test_plugin_cli_commands_come_from_the_hub_with_an_etag(ledger):
@@ -279,8 +257,8 @@ def test_plugin_cli_asks_the_hub_again_only_for_a_command_it_has_no_parser_for()
     assert not wants_refresh(["hub", PLUGIN, "list"], own, plugins)
     assert not wants_refresh(["hub", PLUGIN, "--help"], own, plugins)
     assert not wants_refresh(["hub"], own, plugins) and not wants_refresh(["harness", "x"], own, plugins)
-    assert wants_refresh(["hub", PLUGIN, "add"], own, plugins)  # a command the plugin added since
-    assert wants_refresh(["hub", "lumen-books", "list"], own, plugins)  # a plugin installed since
+    assert wants_refresh(["hub", PLUGIN, "add"], own, plugins)
+    assert wants_refresh(["hub", "lumen-books", "list"], own, plugins)
 
 
 def test_plugin_cli_leaves_out_a_plugin_named_as_a_command_of_the_clis_own():
@@ -311,14 +289,7 @@ def test_core_plugin_pushes_a_signal_as_an_ingest_key_named_after_it(ledger):
     assert [value.value for value in values] == [3]
 
 
-# Stuck work (API 1.11)
-
-
 def test_core_plugin_reports_stuck_work_to_the_ops_of_the_project(ledger):
-    """Work a plugin keeps that waits with no run failed and no decision open is the operations event work.stuck: a ref
-    or a state with words in it, a time with no timezone or a link off the hub is refused. With ops on in the
-    project's default system it is an item of the batch of the plugin and its state, whose line in the Orchestrator's
-    summary names the ref, the state and the link, never the plugin's words."""
     client, db = ledger.client, ledger.db
     me = hub.plugin("northwind_ledger.server")
     since = datetime(2026, 12, 4, 7, 38, tzinfo=UTC)
@@ -337,7 +308,7 @@ def test_core_plugin_reports_stuck_work_to_the_ops_of_the_project(ledger):
             on_hub(client, reporting(**bad))
 
     ops_system(db, {"enabled": True})
-    run_pass(client)  # the first pass after ops turn on puts its cursor at the newest event
+    run_pass(client)
     event_id = on_hub(client, reporting())
     e = tables.hub_events
     ((kind, payload),) = sql(db, select(e.c.kind, e.c.payload).where(e.c.id == event_id))
@@ -364,8 +335,6 @@ def test_core_plugin_reports_stuck_work_to_the_ops_of_the_project(ledger):
     assert link in line
 
 
-# The probes of its own rules (API 1.4)
-
 RULE_ON = {"AGENTS.md": "# Ledger\n\nRound every amount to the cent.\n"}
 RULE_OFF = {"AGENTS.md": "# Ledger\n"}
 
@@ -382,14 +351,14 @@ def test_core_plugin_adds_and_removes_a_probe_of_its_own_rule_with_no_change(led
     with pytest.raises(ValueError, match="the probe's ref"):
         on_hub(client, adding(ref="no spaces here"))
     with pytest.raises(ValueError, match="the probe's arms"):
-        on_hub(client, adding(off=RULE_ON))  # the same files in both arms measure nothing
+        on_hub(client, adding(off=RULE_ON))
     with pytest.raises(ValueError, match="the probe's arms"):
         on_hub(client, adding(on={"../outside": "x"}))
     with pytest.raises(ValueError, match="has no repo lumen-site"):
         on_hub(client, adding(repo="lumen-site"))
 
     first = on_hub(client, adding())
-    second = on_hub(client, adding())  # the same rule again: it takes the first one's place
+    second = on_hub(client, adding())
     pr = tables.curator_probes
     rows = sql(db, select(pr.c.id, pr.c.state, pr.c.source, pr.c.ref, pr.c.replaces).order_by(pr.c.id))
     assert rows == [
@@ -403,7 +372,7 @@ def test_core_plugin_adds_and_removes_a_probe_of_its_own_rule_with_no_change(led
     assert listed.status_code == 200, listed.text
     (probe,) = listed.json()["probes"]
     assert (probe["id"], probe["source"], probe["plugin"], probe["ref"]) == (second, "plugin", PLUGIN, "ledger.cents")
-    assert probe["change_id"] is None and probe["verify"] is None  # the answer key: admins alone read it
+    assert probe["change_id"] is None and probe["verify"] is None
     shown = client.get(f"{path}/{second}", headers=headers["owner"])
     assert shown.status_code == 200 and shown.json()["verify"] == "grep -q 1.01 fees.txt"
 

@@ -1,11 +1,3 @@
-"""Step 11 of plan history-driven-curator on the hub, criterion a10: a change of the Curator that edits a harness alone
-(the files of one skill, an AGENTS.md, a CLAUDE.md) and whose replays on the holdout tasks won merges as tier 0 once
-the Judge and CI pass; replays that lost, too few replays, or another file in the diff keep the tier the rules give; a
-change left open goes back to judged once its replays win; the merge of a global skill publishes its version from the
-merge commit and keeps the one before, which the hub publishes again when the figures get worse; the detector of
-score hacking reads the instructions of a harness to test or verify; schema 0058. The world, GitHub and the helpers are
-``tests.hub.test_curator_changes``', the suite ``tests.hub.test_replays``'."""
-
 from __future__ import annotations
 
 import dataclasses
@@ -67,7 +59,6 @@ REPLAYS = {"tasks": 6, "budget_usd": 1.0}
 
 
 def won(**extra) -> dict:
-    """An arm b whose harness is the change's head, cheaper than ``arm(True)`` by a third unless ``extra`` says."""
     return arm(True, **{"harness_sha": HEAD, "harness_paths": [SKILL], "cost_usd": 0.08, **extra})
 
 
@@ -77,7 +68,6 @@ def owner_id(world) -> int:
 
 
 def suite(world, steps: int = 15) -> list[int]:
-    """The suite of the history plan built; the ids of its holdout tasks, in order."""
     put_history(world, history_plan(steps))
     assert built(world)["added"] == steps
     t = tables.replay_tasks
@@ -85,7 +75,6 @@ def suite(world, steps: int = 15) -> list[int]:
 
 
 def replayed(world, tasks: list[int], b: dict, a: dict | None = None) -> None:
-    """A replay done on each of ``tasks`` for the one change, arm a as ``a`` (``arm(True)``), arm b as ``b``."""
     change = one_change(world)
     p = tables.projects
     project_id = sql(world.db, select(p.c.id).where(p.c.name == PROJECT))[0][0]
@@ -95,7 +84,6 @@ def replayed(world, tasks: list[int], b: dict, a: dict | None = None) -> None:
 
 
 def skill_change(world, files=None, *, kind: str = "skill") -> dict:
-    """A proposal of ``kind`` of the skill accepted, built with ``files`` and its pull request opened; the proposal."""
     proposal = accepted(world, kind=kind, paths=SKILL_PATHS)
     assert proposal["tier"] in (1, 2)
     builder(world, SKILL_FILES if files is None else files)
@@ -107,9 +95,6 @@ def merged_line(world, proposal_id: int) -> dict:
     return next(line for line in ledger_of(world, proposal_id)["lines"] if line["action"] == "merged")
 
 
-# Tier 0 by replays that won
-
-
 def test_replay_won_merges_a_skill_change_as_tier_0_and_its_merge_keeps_the_verdict(world):
     tasks = suite(world)
     proposal = skill_change(world)
@@ -119,11 +104,11 @@ def test_replay_won_merges_a_skill_change_as_tier_0_and_its_merge_keeps_the_verd
     assert moved_on(world) == {"checked": 1, "merged": 1}
     change = one_change(world)
     assert (change["state"], change["tier"]) == ("merged", 0)
-    assert proposal_of(world, proposal["id"])["tier"] == 1  # the proposal keeps the tier its rules gave
+    assert proposal_of(world, proposal["id"])["tier"] == 1
     line = merged_line(world, proposal["id"])
     assert line["details"]["replay"]["won"] is True and line["details"]["replay"]["tasks"] == 6
     assert "its replays won: arm b passed as many of the 6 holdout tasks as arm a (6), with a mean cost" in line["what"]
-    assert "release" not in line["details"]  # the hub has no global skill demo
+    assert "release" not in line["details"]
 
 
 @pytest.mark.parametrize(
@@ -135,7 +120,7 @@ def test_replay_won_merges_a_skill_change_as_tier_0_and_its_merge_keeps_the_verd
             "cost nor its mean turns 10% lower",
         ),
         (5, "; its replays did not win: 5 holdout task(s) replayed with both arms at the head, of the 6 a win needs"),
-        (0, ""),  # no replay: the reason the rules give
+        (0, ""),
     ],
     ids=["lost", "too_few", "missing"],
 )
@@ -143,7 +128,7 @@ def test_replay_lost_too_few_or_missing_leaves_a_skill_change_open_at_its_tier(w
     tasks = suite(world)
     skill_change(world)
     if replays:
-        cheaper = 0.08 if replays == 5 else 0.115  # 0.115 is 4% under arm a's 0.12: too little
+        cheaper = 0.08 if replays == 5 else 0.115
         replayed(world, tasks[:replays], won(cost_usd=cheaper))
     judged(world)
     world.github.ci(HEAD, runs=GREEN, statuses=SUCCESS)
@@ -181,7 +166,7 @@ def test_replay_won_after_the_change_was_left_open_judges_it_again_and_merges_it
     moved(world.client, world.worker, spec["id"], "running")
     key = spec["curator"]["replay_key"]
     assert report(world, spec["id"], key, arm="a", base_sha=BASE, result=arm(True)).status_code == 200
-    assert one_change(world)["state"] == "open"  # one arm alone decides nothing
+    assert one_change(world)["state"] == "open"
     assert report(world, spec["id"], key, arm="b", base_sha=BASE, result=won()).status_code == 200
     change = one_change(world)
     assert change["state"] == "judged" and change["reason"].startswith("its replays won (arm b passed as many")
@@ -200,7 +185,7 @@ def test_replay_a_judge_that_failed_is_never_judged_again_by_replays(world):
     judged(world, verdict="fail", reasons="It reads the wrong docs.")
     assert moved_on(world) == {"checked": 1, "open": 1}
     written(world.client, world.headers["owner"], curator_charter(replay=REPLAYS))
-    assert fire(world.client, NIGHT).get("replay") is None  # a change the Judge failed is replayed no more
+    assert fire(world.client, NIGHT).get("replay") is None
     assert one_change(world)["state"] == "open" and world.github.merges == []
 
 
@@ -218,13 +203,8 @@ def test_replay_hack_sign_a_skill_change_that_drops_its_test_instruction_fails_b
     assert proposal_of(world, proposal["id"])["tier"] == 3
 
 
-# The global skill the merge releases
-
-
 @pytest.fixture
 def skill_world(request, hub_db, tmp_path, github, app_key, s3):  # noqa: F811
-    """``tests.hub.test_curator_changes.world`` with a blob store, the global skill demo at version 1 published from
-    evo-agents (or the repo the test's parameter names), and the change's head holding the skill's directory."""
     config = dataclasses.replace(credentials_config(hub_db, tmp_path, github, app_key, curator=True), **s3.config())
     with TestClient(create_app(config), base_url="https://hub.test") as client:
         headers = credential_members(client, github)
@@ -247,7 +227,6 @@ def skill_world(request, hub_db, tmp_path, github, app_key, s3):  # noqa: F811
 
 
 def global_skill(world, source_repo: str) -> int:
-    """The global skill demo, its version 1 published from ``source_repo`` by the night shift's owner; its id."""
     s, v = tables.skills, tables.skill_versions
     by = owner_id(world)
     (skill_id,) = sql(world.db, insert(s).values(scope="global", name="demo", created_by=by).returning(s.c.id))[0]
@@ -265,7 +244,6 @@ def versions(world) -> list[tuple]:
 
 
 def released(world) -> dict:
-    """One pass of the job curator.changes with the hub's blob store."""
     state = world.app.state
     return world.client.portal.call(
         partial(advance, state.engine, state.github_app, state.curator_app, blobs=state.blobs)
@@ -273,8 +251,6 @@ def released(world) -> dict:
 
 
 def merged_skill(world) -> dict:
-    """Blocked commands before, the skill change built, replayed to a win, judged and merged by the hub, which releases
-    the skill in the same pass; the change."""
     blocked(world, 1, 3, 1)
     tasks = suite(world)
     skill_change(world)
@@ -294,7 +270,7 @@ def test_skill_release_publishes_the_global_skill_from_the_merge_commit_and_keep
     change = merged_skill(world)
     merge = change["merge_sha"]
     (first, second) = versions(world)
-    assert first[:2] == (1, "c" * 64)  # version 1 stays
+    assert first[:2] == (1, "c" * 64)
     assert second[0] == 2 and second[2:] == ("evo-agents", merge, owner_id(world))
     bundle = skills.read_bundle(world.s3.get(blob_key(second[1])), "demo")
     assert [(entry.path, entry.executable) for entry in bundle.files] == [("SKILL.md", False), ("scripts/run.sh", True)]
@@ -321,7 +297,7 @@ def test_skill_release_publishes_the_global_skill_from_the_merge_commit_and_keep
     )
     a = tables.audit
     assert sql(world.db, select(a.c.target).where(a.c.action == "skill.publish")) == [("skill:global/demo",)]
-    assert released(world) == {}  # released once
+    assert released(world) == {}
     listed = world.client.get("/v1/skills/global/demo", headers=world.headers["owner"]).json()
     assert [item["version"] for item in listed["versions"]] == [2, 1] and listed["versions"][0][
         "source_commit"
@@ -331,10 +307,10 @@ def test_skill_release_publishes_the_global_skill_from_the_merge_commit_and_keep
 def test_skill_release_worse_figures_revert_the_merge_and_publish_the_version_before_again(skill_world):
     world = skill_world
     change = merged_skill(world)
-    blocked(world, 10, 3, 4)  # after the merge: four blocked commands a session, from one
+    blocked(world, 10, 3, 4)
     assert measured(world, merged_at(world) + timedelta(days=8)) == {"revert": 1}
     assert [row[:2] for row in versions(world)] == [(1, "c" * 64), (2, versions(world)[1][1]), (3, "c" * 64)]
-    assert versions(world)[2][2:4] == ("evo-agents", "1a2b3c4")  # version 1 again, its source as it was
+    assert versions(world)[2][2:4] == ("evo-agents", "1a2b3c4")
     outcome = ledger_of(world, change["proposal_id"])["lines"]
     assert [action for action, _ in acts({"lines": outcome})][-2:] == ["outcome", "skill_release"]
     assert outcome[-1]["what"] == "The hub published version 1 of global skill demo again as version 3, after 2"
@@ -395,9 +371,6 @@ def test_skill_release_a_directory_that_cannot_be_a_bundle_says_why_and_publishe
     assert [row[0] for row in versions(world)] == [1] and released(world) == {}
 
 
-# Schema 0058
-
-
 def test_replay_schema_0058_takes_the_line_skill_release_and_going_back_deletes_those_lines(skill_world):
     world = skill_world
     change = merged_skill(world)
@@ -411,5 +384,5 @@ def test_replay_schema_0058_takes_the_line_skill_release_and_going_back_deletes_
     with pytest.raises(psycopg.errors.CheckViolation):
         sql(world.db, insert(lg).values(**line, action="skill_release"))
     move_to(world.db, "0058")
-    assert [row[0] for row in versions(world)] == [1, 2]  # the versions published stay
+    assert [row[0] for row in versions(world)] == [1, 2]
     assert replay.MIN_HOLDOUT == 6

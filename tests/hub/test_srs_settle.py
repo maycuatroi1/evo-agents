@@ -1,22 +1,3 @@
-"""The settle chat of a version (``evo_agents.hub.server.srs.service.settle``), as criterion a7 of plan
-srs-conflicts-and-tasks names it.
-
-When @ba's review of a version ends with a finding of level decide open, the hub opens one chat for that version, of
-kind settle, with no model asked: the plugin's events contribution takes the end of the task run (a core plugin needs
-no runs:dispatch for it) and the delivery opens the chat; a second delivery finds it. The hub invites by rule: the
-version's author, the roles ba, qa and dev of the plugin's config, the author of the version that holds a code a
-source names, the author of a plan a source names, the authors of the newest commits of a file a source names
-(through their emails), and the assignees of the tasks of the use case the finding is about. Someone with no account,
-no grant or a grant below the chat's label is named in the first message with why. The first message lists the
-findings and mentions @ba, whose run goes to the worker of the type's run_as; every message of a person in the chat
-wakes @ba without an @, a reader's too, while a group chat routes as before. @ba records who settled what, with the
-link of the message, and proposes the next version as the author of the version the chat is for, whoever woke it.
-
-The graph lookup is the hub's ``kg.unknown_refs``, replaced here by a graph of a few nodes and paths whose file has
-known commit authors (``graph``); the last test builds a real graph and reads the newest authors of a file from it. The
-stack is ``tests.hub.test_ba_agent``'s.
-"""
-
 from __future__ import annotations
 
 import os
@@ -76,8 +57,8 @@ from tests.kg import built as memory
 from tests.kg.hub_graph import graph_of
 from tests.kg.projects import make_project
 
-DAO, EVE = "dao", "eve"  # the author of plan rollout, and the assignee of a task of UC ORD-2
-STRANGER_EMAIL = "lumen.dev@northwind.example"  # an author of a commit whom no member lists
+DAO, EVE = "dao", "eve"
+STRANGER_EMAIL = "lumen.dev@northwind.example"
 FILE = "lumen-docs:docs/billing.md"
 NODES = {"plan:rollout/step:1"}
 SETTLE_CHATS = tables.srs.settle_chats
@@ -85,8 +66,6 @@ SETTLE_CHATS = tables.srs.settle_chats
 
 @pytest.fixture
 def graph(monkeypatch) -> list[tuple]:
-    """The project's graph on the hub holds NODES and FILE, whose newest commits are by a stranger and by dao (by his
-    GitHub noreply address); each lookup's ids and paths."""
     asked = []
 
     async def unknown_refs(state, user, project, sink, ids, paths):
@@ -121,9 +100,6 @@ def messages(client, headers, chat_id: int) -> list[dict]:
 
 
 def team(client, hub, github) -> dict:
-    """``hub`` with dao and eve, writers who signed in, the roles of srs's config (ba owner; qa reader; dev a login
-    with no account and the hub admin, who holds no grant), tasks on, plan rollout written by dao, billing written by
-    someone-else and a task of UC ORD-2 assigned to eve."""
     for login, number in ((DAO, 811), (EVE, 812)):
         hub[login] = live.bearer(live.sign_in(client, github, login, number)["token"])
         granted(client, hub, login, WRITER)
@@ -144,8 +120,6 @@ def team(client, hub, github) -> dict:
 
 
 def reviewed(client, hub, findings_of=("decide",)) -> tuple[dict, int]:
-    """@ba on under owner, demo-shop v1 sent to review by chi, and @ba's review recording a finding of each level of
-    ``findings_of`` before its run ends done: (owner's studio, the review run)."""
     enable_ba(client, hub)
     studio = owners_worker(client, hub, slots=6)
     submitted(client, hub["chi"], 1)
@@ -169,16 +143,11 @@ def reviewed(client, hub, findings_of=("decide",)) -> tuple[dict, int]:
 
 
 def opened_chat(client, hub, hub_db, github) -> tuple[dict, int, int]:
-    """The settle chat of demo-shop v1 opened by the delivery of the end of @ba's review: (studio, chat, its first
-    message)."""
     team(client, hub, github)
     studio, _ = reviewed(client, hub)
     deliver(client)
     [(chat_id, root_id, _)] = settle_rows(hub_db)
     return studio, chat_id, root_id
-
-
-# Opening the chat
 
 
 def test_srs_settle_chat_opens_once_when_the_review_ends_with_a_decide_finding_and_invites_by_the_rules(
@@ -196,7 +165,7 @@ def test_srs_settle_chat_opens_once_when_the_review_ends_with_a_decide_finding_a
     assert settle_rows(hub_db) == [], "the chat opens when the event is delivered, after the run's end"
 
     deliver(client)
-    assert deliveries(hub_db) == [("reviews", "delivered", 1)]  # srs is granted no runs:dispatch
+    assert deliveries(hub_db) == [("reviews", "delivered", 1)]
     [(chat_id, root_id, agent_run)] = settle_rows(hub_db)
     chat = client.get(f"/v1/chats/{chat_id}", headers=hub["chi"]).json()
     assert (chat["kind"], chat["title"], chat["created_by"]) == ("settle", "Conflicts of demo-shop v1", CHI)
@@ -222,17 +191,14 @@ def test_srs_settle_chat_opens_once_when_the_review_ends_with_a_decide_finding_a
     assert f"{ADMIN} (role dev): no grant on project {PROJECT}" in body
     assert f"{STRANGER_EMAIL} (an author of the newest commits of a file finding #{decide} names)" in body
     assert body.endswith("\n\n@ba") and '"Đã chốt: ..."' in body
-    # @ba's first run, on a worker of run_as, owner, whom a run a message of the hub wakes acts for, at hop 1
     r = tables.runs
     run = sql(hub_db, select(r.c.chat_id, r.c.chat_message_id, r.c.hop, r.c.dispatched_by).where(r.c.id == agent_run))
     assert run[0][:3] == (chat_id, root_id, 1)
     assert [row[2] for row in runs_of(hub_db, "chat")] == [OWNER]
-    # the open decide finding links the chat, and the gate names it
     link = f"/chats/{chat_id}?message={root_id}"
     assert [row["chat_link"] for row in client.get(f"{DOC}/findings", headers=hub["reader"]).json()] == [link, None]
     held = review(client, hub["other"], 1)
     assert held.status_code == 409 and f"#{decide} (contradiction, BR ORD2-1, chat {link})" in held.json()["message"]
-    # a delivery again, or a call again, finds the chat it opened
     project_id = sql(hub_db, select(tables.projects.c.id).where(tables.projects.c.name == PROJECT))[0][0]
     engine = client.app.state.engine
 
@@ -252,7 +218,6 @@ def test_srs_settle_chat_opens_for_no_review_without_an_open_decide_finding_nor_
     studio, review_run = reviewed(client, hub, ("advisory",))
     deliver(client)
     assert deliveries(hub_db) == [("reviews", "delivered", 1)] and settle_rows(hub_db) == []
-    # sent back and submitted again, the version's second round has a review of its own, which finds a conflict
     assert review(client, hub["other"], 1, "request_changes", body="Retries?").status_code == 200
     submitted(client, hub["chi"], 1)
     second = running(client, studio, "task")["id"]
@@ -299,9 +264,6 @@ def test_srs_settle_a_failure_opening_the_chat_leaves_the_run_ended_and_the_deli
     assert settle_rows(hub_db) == []
 
 
-# In the chat
-
-
 def test_srs_settle_chat_wakes_ba_at_every_message_of_a_member_a_readers_too_while_a_group_chat_routes_as_before(
     client, hub, hub_db, github, graph
 ):
@@ -312,17 +274,15 @@ def test_srs_settle_chat_wakes_ba_at_every_message_of_a_member_a_readers_too_whi
     assert (name, via, refusal) == ("ba", "settle", None) and run_id not in (None, first_run)
     answered = sent(client, hub["chi"], chat_id, "Keep 3, billing is another product.", reply_to=root_id)
     [(via, chis)] = [(m["via"], m["run_id"]) for m in answered["mentions"]]
-    assert via == "settle" and chis not in (None, first_run, run_id)  # a session of chi's in the first thread
+    assert via == "settle" and chis not in (None, first_run, run_id)
     again = sent(client, hub["chi"], chat_id, "And the notice rule stays.", reply_to=root_id)
-    assert [(m["via"], m["run_id"]) for m in again["mentions"]] == [("settle", chis)]  # in its inbox
+    assert [(m["via"], m["run_id"]) for m in again["mentions"]] == [("settle", chis)]
     mentioned = sent(client, hub["other"], chat_id, "@ba what does billing say exactly?")
-    assert [(m["via"], m["refusal"]) for m in mentioned["mentions"]] == [("handle", None)]  # one run, not two
-    # a run of the reader's: dispatched by run_as, owner, for the reader
+    assert [(m["via"], m["refusal"]) for m in mentioned["mentions"]] == [("handle", None)]
     r = tables.runs
     assert sql(hub_db, select(r.c.dispatched_by).where(r.c.id == run_id)) == sql(
         hub_db, select(tables.users.c.id).where(tables.users.c.login == OWNER)
     )
-    # a group chat with @ba routes as before: no run without an @, and a reader's @ba is refused
     group = created(client, hub["other"], "SRS", people=[READER], agents=("ba",))
     assert sent(client, hub["other"], group["id"], "what about retries?")["mentions"] == []
     refused = sent(client, hub["reader"], group["id"], "@ba what about retries?")["mentions"]
@@ -368,7 +328,6 @@ def test_srs_settle_ba_records_the_settling_and_proposes_the_next_version_as_the
     assert not error and f"written as {CHI}, who therefore does not approve it" in text, text
     proposed = version(client, hub["reader"], 2)
     assert (proposed["state"], proposed["author"], proposed["drafted_by_run"]) == ("in_review", CHI, readers["id"])
-    # an objection within 24 hours reopens it, and it holds approval again
     text, error = tool(client, agent, "srs__finding", action="reopen", document="demo-shop", finding=decide)
     assert not error and "is open again" in text, text
     assert client.get(f"{DOC}/findings", headers=hub["chi"]).json()[0]["chat_link"] == link
@@ -378,7 +337,7 @@ def test_srs_settle_proposal_outside_a_settle_chat_stays_the_mentioners(client, 
     studio, chat_id, _ = opened_chat(client, hub, hub_db, github)
     group = created(client, hub["other"], "SRS", people=[OWNER], agents=("ba",))
     sent(client, hub["other"], group["id"], "@ba add a line about billing")
-    running(client, studio, "chat")  # the first run of the settle chat, for chi
+    running(client, studio, "chat")
     spec = running(client, studio, "chat")
     retries = item(client, hub["chi"], "BR ORD2-1")
     text, error = tool(
@@ -391,9 +350,6 @@ def test_srs_settle_proposal_outside_a_settle_chat_stays_the_mentioners(client, 
         changes=[{"key": retries["key"], "body": retries["body"] + "\n- One more line."}],
     )
     assert not error and f"written as {OTHER}" in text, text
-
-
-# The authors of a file's newest commits, from a built graph
 
 
 def _commit_as(repo: Path, email: str, when: str, text: str) -> None:
@@ -409,8 +365,6 @@ def test_srs_settle_graph_gives_the_authors_of_the_three_newest_commits_of_a_fil
     monkeypatch.setenv("EVO_KG_HOME", str(home))
     project = make_project(tmp_path, home)
     app = tmp_path / "demo-app"
-    # three newer than the first commit, in other time zones: by UTC nam's, then lan's (04:00), then mai's (00:00),
-    # where the text of their local times would put mai's before lan's
     _commit_as(app, "nam@lumen.example", "2026-10-05T08:00:00+00:00", "# Guide\n\nOne.\n")
     _commit_as(app, "lan@lumen.example", "2026-10-04T23:00:00-05:00", "# Guide\n\nTwo.\n")
     _commit_as(app, "mai@lumen.example", "2026-10-05T07:00:00+07:00", "# Guide\n\nThree.\n")
@@ -423,7 +377,7 @@ def test_srs_settle_graph_gives_the_authors_of_the_three_newest_commits_of_a_fil
     session = HubSession(project.name, project.policy, wide, "wide", view, built, built)
     lacking, missing, authors = session.unknown(["app:file:docs/guide.md", "app:file:none.md"], ["app:app/x.py"])
     assert (lacking, missing) == (["app:file:none.md"], ["app:app/x.py"])
-    assert authors == ["nam@lumen.example", "lan@lumen.example", "mai@lumen.example"]  # not t@, the first's
+    assert authors == ["nam@lumen.example", "lan@lumen.example", "mai@lumen.example"]
     assert session.unknown([], ["docs/guide.md"])[2] == authors
     assert session.unknown([], ["app:app/search.py"])[2] == ["t@example.test"]
     node = view.node([c for c in view.alive_ids("nodes") if ":commit:" in c][0])

@@ -1,11 +1,3 @@
-"""``evo-agents hub secret copy``: a secret goes from one hub to another sealed from hub to hub (plan
-customer-hub-ops-from-cli, step 3, acceptance a3).
-
-Two hubs under uvicorn, each on a database of its own, and one machine signed in to both. The value is in no output of
-the CLI, no body it sends or receives, no log line of either hub and no table in clear; the hub it reaches keeps it
-sealed under its own key, with the same kind and target, bound to the project given; each hub writes its audit row; a
-request is used once, refused once past its end, and only the secret's owner can have it sealed."""
-
 import json
 import logging
 import secrets
@@ -41,8 +33,6 @@ NAME = "gitlab-kb"
 
 
 async def direct_fetch(url: str, token: str) -> dict:
-    """GET the request's key of the hub at ``url`` as ``transfers.fetch_key`` does, without its check that the host is
-    public: both test hubs listen on 127.0.0.1."""
     async with httpx.AsyncClient(timeout=10, follow_redirects=False) as client:
         answer = await client.get(f"{url}/v1/secret-transfers/{token}/key")
         answer.raise_for_status()
@@ -51,8 +41,6 @@ async def direct_fetch(url: str, token: str) -> dict:
 
 @pytest.fixture
 def hubs(hub_db, hub_template, tmp_path, github, app_key):  # noqa: F811
-    """The hub a secret comes from and the hub it goes to, each with project evo-agents, and a home signed in to both
-    as the owner: ~/.evo/hub for the first, ~/.evo/hub-target for the second."""
     other_db = pg.clone_database(hub_template)
     try:
         source_app = create_app(leases_api.hub_config(hub_db, tmp_path / "source", github, app_key))
@@ -88,7 +76,6 @@ def hubs(hub_db, hub_template, tmp_path, github, app_key):  # noqa: F811
 
 @pytest.fixture
 def carried(monkeypatch):
-    """Every request the CLI sends and every answer it gets: (method, url, body sent, status, body received)."""
     seen: list[tuple] = []
     send = hub_client._send
 
@@ -123,7 +110,6 @@ def test_secret_copy_never_holds_plaintext(hubs, monkeypatch, capsys, caplog, ca
         f"Copied secret {NAME} (git, {GITLAB_KB} as oauth2) from {hubs.source.url} to {hubs.target.url}" in copied.out
     )
 
-    # the value is nowhere outside the two hubs' sealed columns: not printed, not sent or received, not logged
     assert value not in copied.out and value not in copied.err
     paths = [(method, url.split("/v1/", 1)[1].split("/")[0]) for method, url, *_ in carried]
     assert ("POST", "secret-transfers") in paths and ("POST", "secrets") in paths
@@ -133,7 +119,6 @@ def test_secret_copy_never_holds_plaintext(hubs, monkeypatch, capsys, caplog, ca
     assert all(value not in repr(record.__dict__) for record in caplog.records)
     assert value not in live.table_dump(hubs.source.db) and value not in live.table_dump(hubs.target.db)
 
-    # the hub it reached keeps it sealed under its own key, as the owner's secret of the same kind and target
     listed = hubs.target.client.get("/v1/secrets", headers=hubs.target.headers["owner"]).json()
     (secret,) = [s for s in listed if s["name"] == NAME]
     assert (secret["kind"], secret["url_prefix"], secret["username"]) == ("git", GITLAB_KB, "oauth2")
@@ -145,7 +130,6 @@ def test_secret_copy_never_holds_plaintext(hubs, monkeypatch, capsys, caplog, ca
     opened = hubs.target.app.state.sealer.open(Sealed(sealed, nonce, key_id), secret_aad(owner_id, NAME, "git"))
     assert opened == value
 
-    # each hub wrote its audit row, naming the secret by id and the other hub, never the value or the name
     a = tables.audit
     (out,) = live.sql(hubs.source.db, select(a.c.target).where(a.c.action == "secret.copy_out"))
     (into,) = live.sql(hubs.target.db, select(a.c.target).where(a.c.action == "secret.copy_in"))
@@ -153,7 +137,6 @@ def test_secret_copy_never_holds_plaintext(hubs, monkeypatch, capsys, caplog, ca
     assert into[0].startswith("secret:") and f"from={hubs.source.url}" in into[0]
     assert NAME not in out[0] + into[0]
 
-    # a request opens one value once: the same sealed value again is refused
     ((token, used_at),) = live.sql(
         hubs.target.db, select(tables.secret_transfers.c.token, tables.secret_transfers.c.used_at)
     )
@@ -167,7 +150,6 @@ def test_secret_copy_never_holds_plaintext(hubs, monkeypatch, capsys, caplog, ca
     assert again.status_code == 409 and "used already" in again.json()["message"]
     assert hubs.target.client.get(f"/v1/secret-transfers/{token}/key").status_code == 404
 
-    # only the owner has it sealed: another member of the hub it comes from gets no secret of that name
     opened = hubs.target.client.post(
         "/v1/secret-transfers", json={"name": NAME, "source": hubs.source.url}, headers=hubs.target.headers["other"]
     )
@@ -179,7 +161,6 @@ def test_secret_copy_never_holds_plaintext(hubs, monkeypatch, capsys, caplog, ca
     )
     assert theirs.status_code == 404 and value not in theirs.text
 
-    # a request past its end is refused, at its key and at its use
     late = hubs.target.client.post(
         "/v1/secret-transfers", json={"name": NAME, "source": hubs.source.url}, headers=hubs.target.headers["owner"]
     ).json()

@@ -1,7 +1,3 @@
-"""The agent's side of a login on the worker (plan agent-browser, criterion a8): ``evo-agents worker browser state`` writes
-the cookies of the run's Chromium into the run's own directory and refuses a worktree; ``worker browser login`` notes
-the decision it asked for the daemon, which saves the profile at the owner's Done and at nothing else."""
-
 from __future__ import annotations
 
 import asyncio
@@ -36,8 +32,6 @@ COOKIE = {
 
 
 class Run:
-    """The context of a browser command inside run RUN of ``home``: its hub is ``hub``, when given."""
-
     def __init__(self, home, args, hub=None):
         self.home, self.args, self.hub, self.run_id = home, args, hub, RUN
         self.config = self.token = None
@@ -51,7 +45,6 @@ class Run:
 
 
 def ran(command, context) -> int:
-    """Run ``command`` in ``context`` and print its result, as the command line does."""
     result = command.run(context)
     result.show(sys.stdout, False)
     return result.status
@@ -107,7 +100,7 @@ def test_browser_state_is_a_playwright_storage_state_readable_by_its_owner_only(
     state.write(path, found)
     assert json.loads(path.read_text(encoding="utf-8")) == found
     assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
-    state.write(path, {"cookies": [], "origins": []})  # replaced, not appended
+    state.write(path, {"cookies": [], "origins": []})
     assert json.loads(path.read_text(encoding="utf-8"))["cookies"] == []
 
 
@@ -153,7 +146,7 @@ def test_browser_login_command_notes_the_decision_for_the_daemon_and_a_step_run_
     assert json.loads(home.decisions_path(RUN).read_text(encoding="utf-8").splitlines()[-1]) == {"id": 41}
     assert "End your turn" in capsys.readouterr().out
     assert ran(LOGIN, Run(home, args, Hub())) == 0
-    assert "ends" in capsys.readouterr().out and logins.read(home, RUN) == {41: 3}  # nothing noted for the failure
+    assert "ends" in capsys.readouterr().out and logins.read(home, RUN) == {41: 3}
     with pytest.raises(WorkerStateError, match="http or https"):
         ran(LOGIN, Run(home, types.SimpleNamespace(identity="x", url="ftp://x", reason="r"), Hub()))
 
@@ -215,6 +208,6 @@ def test_login_decision_done_saves_the_profile_and_restarts_chromium_and_skip_sa
     assert any("did not restart cleanly" in line for line in notes)
 
     checkpoints.clear()
-    asyncio.run(Agent.login_answered(agent(None), [answer(41, "done")]))  # a run without a browser
-    asyncio.run(Agent.login_answered(agent(Browser()), [answer(99, "done")]))  # not a login the agent asked
+    asyncio.run(Agent.login_answered(agent(None), [answer(41, "done")]))
+    asyncio.run(Agent.login_answered(agent(Browser()), [answer(99, "done")]))
     assert checkpoints == []

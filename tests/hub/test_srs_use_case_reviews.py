@@ -1,7 +1,3 @@
-"""The review of single use cases of a version in review, on the hub (``evo_agents.hub.server.srs.service.use_case_reviews``,
-``reviews.review_use_case``), as criteria a1 to a4 of the plan srs-use-case-review name them. The sample is
-``tests/hub/fixtures/srs/demo-shop-srs.md``: chi writes version 1, whose three use cases are all to review."""
-
 from __future__ import annotations
 
 import pytest
@@ -71,9 +67,9 @@ def test_use_case_reviews_every_use_case_approved_approves_the_version_and_submi
 
 def test_use_case_reviews_the_conditions_of_a_version_review_hold(client, hub):
     imported(client, hub["chi"])
-    assert one(client, hub["other"], 1, "UC ORD-1").status_code == 409  # a draft
+    assert one(client, hub["other"], 1, "UC ORD-1").status_code == 409
     submitted(client, hub["chi"], 1)
-    assert one(client, hub["chi"], 1, "UC ORD-1").status_code == 403  # its author
+    assert one(client, hub["chi"], 1, "UC ORD-1").status_code == 403
     assert one(client, hub["reader"], 1, "UC ORD-1").status_code == 403
     missing = one(client, hub["other"], 1, "UC ORD-9")
     assert missing.status_code in (404, 422)
@@ -92,11 +88,9 @@ def test_use_case_reviews_a_request_for_changes_blocks_every_approval_and_a_late
     assert states(client, hub["chi"], 1)["UC ORD-2"] == "changes_requested"
     for ref in ("UC ORD-1", "UC RET-1"):
         assert one(client, hub["owner"], 1, ref).json()["state"] == "in_review"
-    # a version-wide approval is recorded and still blocked by the request
     wide = whole(client, hub["owner"], 1)
     assert wide.status_code == 200 and wide.json()["state"] == "in_review"
     assert states(client, hub["chi"], 1)["UC ORD-2"] == "changes_requested"
-    # the same person approves later: the request no longer counts, the history stays
     final = one(client, hub["other"], 1, "UC ORD-2")
     assert final.json()["state"] == "approved"
     (case,) = [c for c in final.json()["use_cases"] if c["code"] == "UC ORD-2"]
@@ -114,7 +108,7 @@ def test_use_case_reviews_a_version_wide_request_for_changes_returns_the_version
 def test_use_case_reviews_a_later_version_needs_only_what_it_changes(client, hub, hub_db):
     imported(client, hub["chi"])
     submitted(client, hub["chi"], 1)
-    assert whole(client, hub["other"], 1).json()["state"] == "approved"  # version-wide: counts for every use case
+    assert whole(client, hub["other"], 1).json()["state"] == "approved"
     cart = item(client, hub["chi"], "BR ORD1-1")
     saved(client, hub["chi"], 1, {"key": cart["key"], "body": "- A cart holds at most 40 lines."})
     submitted(client, hub["chi"], 2)
@@ -141,7 +135,6 @@ def test_use_case_reviews_a_policy_of_two_roles_is_filled_per_use_case_or_by_a_v
     assert [r["role"] for r in both.json()["use_cases"][0]["reviews"]] == ["ba", "qa"]
     for ref in ("UC ORD-2", "UC RET-1"):
         assert one(client, hub["other"], 1, ref).json()["state"] == "in_review"
-    # qa approves the version as a whole: it counts for the use cases still short of it
     wide = whole(client, hub["owner"], 1)
     assert wide.status_code == 200 and wide.json()["state"] == "approved", wide.text
 
@@ -200,10 +193,9 @@ def test_use_case_reviews_an_open_decide_finding_holds_its_own_use_case_and_neve
     studio, run_id, agent = reviewing(client, hub)
     held = one(client, hub["other"], 1, "UC ORD-1")
     assert held.status_code == 409 and f"(run #{run_id}) is running" in held.json()["message"], held.text
-    decide = recorded(client, agent, item="BR ORD2-1")  # a business rule of UC ORD-2
+    decide = recorded(client, agent, item="BR ORD2-1")
     whole_doc = recorded(client, agent, item=None, summary="The whole document lacks a payment provider")
     moved(client, studio, run_id, "verifying", "done", summary="Two findings.")
-    # a finding about no item holds every use case, until it is settled
     held_all = one(client, hub["other"], 1, "UC RET-1")
     assert held_all.status_code == 409 and "UC RET-1 r1 of version 1" in held_all.json()["message"], held_all.text
     waived = client.post(f"{DOC}/findings/{whole_doc}/waive", json={"reason": "Chosen later"}, headers=hub["owner"])
@@ -212,7 +204,6 @@ def test_use_case_reviews_an_open_decide_finding_holds_its_own_use_case_and_neve
     message = gated.json()["message"]
     assert gated.status_code == 409 and f"#{decide} (contradiction, BR ORD2-1)" in message and "UC ORD-2 r1" in message
     assert states(client, hub["chi"], 1)["UC ORD-2"] == "pending", "a held approval records nothing"
-    # the finding is about UC ORD-2: UC ORD-1 is approved, the version stays in review
     free = one(client, hub["other"], 1, "UC ORD-1")
     assert free.status_code == 200 and free.json()["state"] == "in_review", free.text
     assert states(client, hub["chi"], 1)["UC ORD-1"] == "approved"
@@ -240,7 +231,6 @@ def test_use_case_reviews_each_use_case_approved_emits_its_event_once_before_the
         None,
         [first["release_id"]],
     )
-    # approved into the baseline: no review of that revision is taken again, so no second event
     again = one(client, hub["owner"], 1, "UC ORD-1", "request_changes", body="Again")
     assert again.status_code == 409 and "UC ORD-1 r1 is approved already" in again.json()["message"], again.text
     assert states(client, hub["chi"], 1)["UC ORD-1"] == "approved"

@@ -1,23 +1,3 @@
-"""A core plugin built on the API imports nothing of evo_agents but the API module, and writes no raw SQL (criteria a3
-and a8 of the plan external-core-plugins, as API 1.3 of the plan plugin-market changed them): ``python -m pytest tests/plugins/test_core_plugin_imports.py`` reads every ``.py``
-of each package of PACKAGES with ``ast``, without importing it: the sample plugins of tests/fixtures/core_plugins.
-telegram, chats, crm, pm and marketing, which left evo-agents for the repository evo-agents-core-plugins, run a copy
-of this check there (``plugin_tests/test_api_imports.py``).
-
-- ``import`` and ``from ... import`` of ``evo_agents`` or below name ``evo_agents.hub.server.core_plugin_api`` alone
-  (``from evo_agents.hub.server import core_plugin_api`` included), or a module of the plugin's own package (a core
-  plugin under ``evo_agents/core_plugins`` imports its own modules by their full name), and what they take from the API
-  is a name of its ``__all__``;
-- SQLAlchemy is there for the plugin's own tables, in Core (API 1.3): nothing takes ``text`` from it or calls
-  ``sqlalchemy.text`` or ``exec_driver_sql``, so no SQL is written by hand, and the hub's tables, which only
-  ``evo_agents`` holds, are out of reach; a plugin reads the hub through the API;
-- a call of ``importlib.import_module`` or ``__import__`` names no module of evo_agents.
-
-import-linter cannot keep this: it analyses the package evo_agents, and of a package outside it sees the top-level
-name alone. A repository of core plugins copies this file into its own checks (``docs/plugins.md``, The core plugin
-API). Standard library only.
-"""
-
 from __future__ import annotations
 
 import ast
@@ -28,18 +8,17 @@ API = "evo_agents.hub.server.core_plugin_api"
 API_INIT = ROOT / "evo_agents" / "hub" / "server" / "core_plugin_api" / "__init__.py"
 FIXTURES = ROOT / "tests" / "fixtures" / "core_plugins"
 CORE = ROOT / "evo_agents" / "core_plugins"
-PACKAGES = (  # the packages built on the API alone: the samples
+PACKAGES = (
     FIXTURES / "northwind_chat",
     FIXTURES / "lumen_relay",
     FIXTURES / "northwind_ledger",
 )
-RAW_SQL = {"text", "TextClause"}  # what of sqlalchemy writes SQL by hand
+RAW_SQL = {"text", "TextClause"}
 RAW_CALLS = {"exec_driver_sql"}
 DYNAMIC = {("importlib", "import_module"), (None, "import_module"), (None, "__import__")}
 
 
 def public_names(init: Path = API_INIT) -> frozenset[str]:
-    """The names of the API's ``__all__``, read from its source."""
     for node in ast.parse(init.read_text(encoding="utf-8")).body:
         if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == "__all__" for t in node.targets):
             return frozenset(ast.literal_eval(node.value))
@@ -47,14 +26,12 @@ def public_names(init: Path = API_INIT) -> frozenset[str]:
 
 
 def _of_evo_agents(module: str, own: str | None = None) -> bool:
-    """Whether ``module`` is of evo_agents, the plugin's own package ``own`` (a dotted name) left out."""
     if own is not None and (module == own or module.startswith(own + ".")):
         return False
     return module == "evo_agents" or module.startswith("evo_agents.")
 
 
 def own_package(package: Path) -> str | None:
-    """The dotted name of ``package`` when it is a package of evo_agents (a core plugin of evo_agents/core_plugins)."""
     relative = package.resolve().relative_to(ROOT) if package.resolve().is_relative_to(ROOT) else None
     if relative is None or relative.parts[:1] != ("evo_agents",):
         return None
@@ -70,8 +47,6 @@ def _call_name(func) -> tuple[str | None, str | None]:
 
 
 def problems(source: str, where: str, names: frozenset[str], own: str | None = None) -> list[str]:
-    """What the module ``source`` (at ``where``) imports that a plugin on the API may not; ``own`` is the dotted name
-    of the plugin's package when it is one of evo_agents, whose modules it may import."""
     found = []
     for node in ast.walk(ast.parse(source, filename=where)):
         line = f"{where}:{getattr(node, 'lineno', 0)}"
@@ -148,7 +123,7 @@ def test_the_check_finds_every_other_import():
         ]
     )
     found = problems(source, "bad.py", names)
-    assert [entry.split(" ", 1)[0] for entry in found] == [  # ast.walk goes statement by statement, then deeper
+    assert [entry.split(" ", 1)[0] for entry in found] == [
         "bad.py:3",
         "bad.py:4",
         "bad.py:5",
@@ -165,7 +140,7 @@ def test_the_check_finds_every_other_import():
 
 def test_a_core_plugin_of_evo_agents_imports_its_own_modules_and_no_other_of_evo_agents():
     names = public_names()
-    own = own_package(CORE / "lumen")  # a core plugin evo-agents would ship on the API
+    own = own_package(CORE / "lumen")
     assert own == "evo_agents.core_plugins.lumen" and own_package(FIXTURES / "northwind_ledger") is None
     source = "\n".join(
         [

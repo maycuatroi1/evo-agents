@@ -1,11 +1,3 @@
-"""The traces of an agent system (``evo_agents.hub.server.systems``), as criterion a5
-of plan multi-agent-systems names it: a person's message to the entry agent opens a trace in any chat, a direct chat
-included; the runs it wakes join it through mentions and asks; each turn and each ask or mention is a span named as
-OpenTelemetry GenAI names them; an edge the spec lacks is off_design, and an agent the spec lacks an external node; a
-trace follows its chat's audience and withholds the content of another project's spans; metrics per node and edge;
-a live stream on the process's LISTEN. Invariant a2: a mention off the edges still runs.
-"""
-
 from __future__ import annotations
 
 import json
@@ -110,7 +102,6 @@ def test_a_persons_message_to_the_entry_agent_opens_a_trace_its_runs_join_and_of
     assert first["attributes"]["gen_ai.agent.name"] == "reviewer"
     assert first["attributes"]["gen_ai.conversation.id"] == str(chat["id"])
 
-    # on the edge review -> fix
     handed = mentioned(client, studio, parent, "fixer", "fix the retry loop")
     child = handed["run_id"]
     assert child is not None
@@ -128,7 +119,6 @@ def test_a_persons_message_to_the_entry_agent_opens_a_trace_its_runs_join_and_of
     moved(client, studio, parent, "verifying", "done")
     assert invoked(hub_db, parent)["status"] == "ok" and invoked(hub_db, parent)["ended_at"] is not None
 
-    # off the edges (fix -> review): it runs, recorded off design with no reason (a2)
     assert claim(client, fixer)["id"] == child
     moved(client, fixer, child, "running", session_id="sess-fix")
     back = mentioned(client, fixer, child, "reviewer", "review the fix again")
@@ -137,7 +127,6 @@ def test_a_persons_message_to_the_entry_agent_opens_a_trace_its_runs_join_and_of
     assert (third["node"], third["from_node"], third["off_design"], third["reason"]) == ("review", "fix", True, None)
     assert third["trace_id"] == trace_id
 
-    # the API: the trace, its spans and metrics
     listed = client.get(traces_path(), headers=hub["owner"])
     assert listed.status_code == 200, listed.text
     (summary,) = listed.json()
@@ -145,7 +134,6 @@ def test_a_persons_message_to_the_entry_agent_opens_a_trace_its_runs_join_and_of
     shown = client.get(f"{traces_path()}/{trace_id}", headers=hub["owner"]).json()
     assert [s["name"] for s in shown["spans"]].count("invoke_agent") == 3
     assert {s["tool"] for s in shown["spans"] if s["name"] == "execute_tool"} == {"chat_mention"}
-    # the state of each span's run now, for Observe's working and waiting nodes; none for a tool span
     states = {s["run_id"]: s["run_state"] for s in shown["spans"] if s["name"] == "invoke_agent"}
     assert states == {parent: "done", child: "running", back["run_id"]: "queued"}
     assert {s["run_state"] for s in shown["spans"] if s["name"] == "execute_tool"} == {None}
@@ -169,7 +157,6 @@ def test_a_direct_chat_opens_a_trace_that_follows_its_audience(client, hub, hub_
     assert run is not None and run["kind"] == "chat"
     t = tables.system_traces
     assert sql(hub_db, select(t.c.chat_id)) == [(direct["id"],)]
-    # owner reads it; someone-else, a writer of the project outside the chat, does not; a stranger is refused
     assert len(client.get(traces_path(), headers=hub["owner"]).json()) == 1
     assert client.get(traces_path(), headers=hub["other"]).json() == []
     (trace_id,) = sql(hub_db, select(t.c.id))[0]
@@ -180,7 +167,7 @@ def test_a_direct_chat_opens_a_trace_that_follows_its_audience(client, hub, hub_
 def test_an_external_agent_is_an_off_design_node_and_its_content_is_withheld_without_a_grant(client, hub, hub_db):
     from tests.hub.test_agent_delegation import KB, KB_AGENT, kb_node, kb_project
 
-    kb_project(client, hub, hub_db, role=None)  # someone-else holds no grant on lumen-kb
+    kb_project(client, hub, hub_db, role=None)
     put_system(client, hub["owner"])
     studio = chat_worker(client, hub["owner"], "studio", slots=2)
     kb_node(client, hub["owner"], hub_db)
@@ -247,9 +234,6 @@ def test_an_agent_in_no_system_runs_with_no_trace_and_no_system_section(client, 
     assert spans_of(hub_db) == []
 
 
-# The live stream
-
-
 def test_the_trace_stream_wakes_on_a_span_written(hub_db, tmp_path, github, monkeypatch):
     import httpx
 
@@ -260,7 +244,7 @@ def test_the_trace_stream_wakes_on_a_span_written(hub_db, tmp_path, github, monk
     from tests.hub.test_run_stream import members, serving, wait_for
     from tests.hub.test_runs import OWNER
 
-    monkeypatch.setattr(system_trace_views, "STREAM_POLL_SECONDS", 60.0)  # only the notification wakes it in time
+    monkeypatch.setattr(system_trace_views, "STREAM_POLL_SECONDS", 60.0)
     app = create_app(live.hub_config(hub_db, tmp_path, github))
     with serving(app) as url, httpx.Client(base_url=url, timeout=10) as http:
         headers = members(http, github)
@@ -302,9 +286,6 @@ def test_the_trace_stream_wakes_on_a_span_written(hub_db, tmp_path, github, monk
             assert json.loads(event["data"])["id"] == trace_id
 
 
-# A plan run in a system (plan run-plan-in-system): a1 the dispatch, a2 its trace holds the plan
-
-
 def push_plan(client, headers, body: dict | None = None, **extra) -> dict:
     body = body or credentials_api.plan_body()
     pushed = client.put(f"/v1/projects/{PROJECT}/plans/{body['id']}", json={"body": body, **extra}, headers=headers)
@@ -318,7 +299,6 @@ def system_dispatch(client, headers, system: str = SLUG, plan_id: str = credenti
 
 
 def listed_trace(client, headers) -> dict | None:
-    """The trace GET .../plans shows for the plan."""
     listed = client.get(f"/v1/projects/{PROJECT}/plans", headers=headers)
     assert listed.status_code == 200, listed.text
     (plan,) = [plan for plan in listed.json() if plan["plan_id"] == credentials_api.PLAN]
@@ -353,7 +333,7 @@ def test_a_system_dispatch_writes_the_callers_message_to_the_entry_agent_and_its
     assert "mark it in_progress with plan_step" in text and "goes back to pending" in text
     mentions = tables.chat_mentions
     query = select(mentions.c.name, mentions.c.run_id).where(mentions.c.message_id == found["message_id"])
-    assert sql(hub_db, query) == [("reviewer", found["run_id"])]  # the entry agent alone, as its direct chat's agent
+    assert sql(hub_db, query) == [("reviewer", found["run_id"])]
 
     run = claim(client, studio)
     assert (run["id"], run["kind"]) == (found["run_id"], "chat")
@@ -411,7 +391,7 @@ def test_a_plan_trace_holds_the_plan_runs_and_step_runs_until_its_runs_end(clien
     trace = {"id": found["trace_id"], "system": SLUG, "run_id": found["run_id"], "state": "queued"}
     assert ready["trace"] == trace
     assert all(named in step["reason"] for step in ready["steps"])
-    assert listed_trace(client, hub["owner"]) == trace  # the plans list shows it too: its chat runs name no plan
+    assert listed_trace(client, hub["owner"]) == trace
 
     assert claim(client, studio)["id"] == found["run_id"]
     moved(client, studio, found["run_id"], "running", session_id="sess-1")
@@ -421,7 +401,7 @@ def test_a_plan_trace_holds_the_plan_runs_and_step_runs_until_its_runs_end(clien
     assert listed_trace(client, hub["owner"]) is None
     run = client.post(plan, json={"plan_id": credentials_api.PLAN}, headers=hub["owner"])
     assert run.status_code == 201, run.text
-    held = system_dispatch(client, hub["owner"])  # and a plan run holds the plan from a system
+    held = system_dispatch(client, hub["owner"])
     assert held.status_code == 409 and f"plan run #{run.json()['id']}" in held.text, held.text
 
 

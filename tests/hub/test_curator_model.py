@@ -1,6 +1,3 @@
-"""The night shift's model without Postgres (``evo_agents.hub.curator.core``): the window, the night a moment belongs to, and
-what a run's usage says it cost."""
-
 from datetime import date, datetime
 
 import pytest
@@ -46,10 +43,10 @@ def test_a_schedule_time_of_day_is_hh_mm(text):
 @pytest.mark.parametrize(
     "usage, cost",
     [
-        ({"total_cost_usd": 0.42, "input_tokens": 9}, 0.42),  # Claude Code: the session's running total
-        ({"cost": 0.15, "input": 3}, 0.15),  # opencode
+        ({"total_cost_usd": 0.42, "input_tokens": 9}, 0.42),
+        ({"cost": 0.15, "input": 3}, 0.15),
         ({"total_cost_usd": 0.42, "cost": 9.0}, 0.42),
-        ({"inputTokens": 900, "outputTokens": 40}, 0.0),  # Codex reports tokens, never a cost
+        ({"inputTokens": 900, "outputTokens": 40}, 0.0),
         ({"total_cost_usd": -1}, 0.0),
         ({"total_cost_usd": True}, 0.0),
         ({"total_cost_usd": "0.42"}, 0.0),

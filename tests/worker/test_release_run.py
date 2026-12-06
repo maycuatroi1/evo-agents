@@ -1,17 +1,3 @@
-"""Release runs on the worker, without Postgres: the daemon in this process with the fake runtime, the in-memory hub,
-and the checkout alpha of ``tests.worker.test_plan_runs`` (``evo_agents.worker.runner.release``).
-
-What step 2 of the plan daily-release names on the worker (criterion a2): the daemon says it runs release runs; a
-release run's agent works in EVO_RUN_KIND release, one headless turn, in a worktree of the release's repo at the commit
-its claim names, on a branch of the run; at its end the daemon commits what the agent left and pushes HEAD to
-release/<version>, the version the agent wrote in .evo-run/result.json, never a default branch and never a tag, and
-tells the hub of the push with the agent's Decision line; a release run pushes no other branch (``gitops.check_push``);
-without a version it pushes nothing and fails; Claude Code gives it no question tool.
-
-A release run is guarded as a run of the Curator is: its agent gets no credential helper, and the run's socket hands
-it no token of the run's leases, while the daemon pushes release/<version> with them; and its preflight fails a push
-that only this machine's own credentials would make."""
-
 from __future__ import annotations
 
 import json
@@ -179,7 +165,7 @@ def test_a_release_runs_agent_gets_no_credential_of_the_run_and_the_daemon_alone
 
     async def body(hub, daemon):
         run_id = hub.queue_release_run("alpha", machine.seeds["alpha"])
-        hub.leases[run_id] = {"leases": [lease.to_json()], "missing": []}  # before the daemon claims it
+        hub.leases[run_id] = {"leases": [lease.to_json()], "missing": []}
         assert await hub.wait_state(run_id, "done", "failed", timeout=WAIT) == "done", hub.texts(run_id)
         assert ("ask", run_id) in hub.credential_calls, "the run took its leases"
         (asked,) = [

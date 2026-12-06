@@ -1,7 +1,3 @@
-"""The runtimes a plugin declares (``evo_agents.plugins.runtimes``): an ACP agent's command, its models and the secrets
-its agent needs, read from the manifest, registered as <plugin>/<name>, and sent to a worker as a declaration it reads
-back whole or refuses."""
-
 from __future__ import annotations
 
 import pytest

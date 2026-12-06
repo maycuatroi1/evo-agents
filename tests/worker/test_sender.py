@@ -1,8 +1,3 @@
-"""The events of a run on their way to the hub (``runner.sender``) while the hub is redeployed: the proxy in front of
-it answers 502 for a few seconds, then 404 for a moment before the new hub takes requests. Neither is the hub's
-answer, so the events wait in the spool and are sent again from the last ack; only the hub's own 404 (its
-``{error, message}`` body: the run is not this worker's) ends the sending and drops what is left."""
-
 import asyncio
 import logging
 from datetime import UTC, datetime
@@ -29,7 +24,6 @@ def bad_gateway() -> web.Response:
 
 
 def proxy_not_found() -> web.Response:
-    """What the proxy answers while no hub is registered behind it: plain text, not the hub's error body."""
     return web.Response(status=404, text="404 page not found")
 
 
@@ -40,13 +34,10 @@ def hub_not_found() -> web.Response:
 
 
 class EventsHub:
-    """``POST /v1/worker/runs/{id}/events``: each call takes the next of ``answers``; with none left, it stores the
-    events that follow the ones stored, as the hub does, and answers ``ack_seq``."""
-
     def __init__(self, answers: list):
         self.answers = list(answers)
         self.stored: list[int] = []
-        self.firsts: list[int] = []  # the first seq of each batch the worker sent
+        self.firsts: list[int] = []
         self.url = ""
         self._runner: web.AppRunner | None = None
 
@@ -84,8 +75,6 @@ async def eventually(check, what: str, seconds: float = 5.0) -> None:
 
 
 async def send(tmp_path, hub: EventsHub, script) -> tuple[Sender, list]:
-    """Run a Sender for a spool of run RUN_ID against ``hub`` while ``script(sender, spool)`` writes events; close
-    it and wait until it settles. The Sender and the problems it handed to the daemon's ``fatal``."""
     fatals: list = []
     url = await hub.start()
     try:
@@ -120,7 +109,7 @@ def test_a_502_then_a_404_of_the_proxy_keep_the_events_in_the_spool_until_the_hu
             spool.append("agent_message_chunk", {"text": f"chunk {number}"}, AT)
         sender.poke()
         await eventually(lambda: spool.ack_seq == 3, "the first events to be acknowledged")
-        hub.answers += [bad_gateway, proxy_not_found]  # the hub is being redeployed
+        hub.answers += [bad_gateway, proxy_not_found]
         for number in range(4, 9):
             spool.append("agent_message_chunk", {"text": f"chunk {number}"}, AT)
         sender.poke()
@@ -159,7 +148,6 @@ def test_the_hubs_own_404_ends_the_sending_and_drops_the_events(tmp_path, caplog
 
 
 def proxy_forbidden() -> web.Response:
-    """What an auth gateway or a WAF in front of the hub answers: an HTML page, not the hub's error body."""
     return web.Response(status=403, text="<html><body>403 Forbidden</body></html>", content_type="text/html")
 
 

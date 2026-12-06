@@ -46,8 +46,6 @@ def post(monkeypatch, capsys, payload) -> tuple[int, str, str]:
 
 
 def as_claude_code_sends(name: str, result: dict, session_id: str) -> dict:
-    """A PostToolUse payload shaped like the captured sample around a real server result: the content blocks of what
-    kg serve sends an MCP client, with their _meta."""
     payload = sample()
     payload["session_id"] = session_id
     payload["tool_name"] = TOOL + name
@@ -56,7 +54,6 @@ def as_claude_code_sends(name: str, result: dict, session_id: str) -> dict:
 
 
 def as_claude_code_sends_data(name: str, result: dict, session_id: str) -> dict:
-    """The same around a result that kept its structuredContent, which Claude Code sends as a JSON string."""
     payload = as_claude_code_sends(name, result, session_id)
     payload["tool_response"] = json.dumps(result["structuredContent"], ensure_ascii=False, separators=(",", ":"))
     return payload
@@ -76,7 +73,7 @@ def test_post_tool_reads_the_captured_sample(fake_project, kg_env, monkeypatch, 
     code, out, err = post(monkeypatch, capsys, payload)
     assert (code, out, err) == (0, "", "")
     record = sessions.read_session(payload["session_id"])
-    assert record["level"] == "internal"  # join of internal and public
+    assert record["level"] == "internal"
     assert record["location"] == "any" and record["integrity"] == "U"
     assert record["projects"] == ["proj"]
     assert record["results_read"] == 2
@@ -85,7 +82,6 @@ def test_post_tool_reads_the_captured_sample(fake_project, kg_env, monkeypatch, 
 
 
 def test_post_tool_reads_the_captured_sample_of_a_text_result(kg_env, monkeypatch, capsys, unbound):
-    # Captured from Claude Code 2.1.296 calling kg serve's kg_context: content blocks, the labels in _meta.
     payload = json.loads(TEXT_SAMPLE.read_text(encoding="utf-8"))
     (block,) = payload["tool_response"]
     read = block["_meta"][sessions.READ_META]
@@ -126,7 +122,6 @@ def test_post_tool_joins_across_calls(tmp_path, kg_env, monkeypatch, capsys, unb
     assert second["level"] == "customer"
     assert second["results_read"] == first["results_read"] + len(symbols["structuredContent"]["results"])
 
-    # A later public read never lowers the label, nor does one from a server that sent its structuredContent.
     assert post(monkeypatch, capsys, as_claude_code_sends("kg_search", plans, sid))[0] == 0
     assert post(monkeypatch, capsys, as_claude_code_sends_data("kg_search", plans, sid))[0] == 0
     third = sessions.read_session(sid)
@@ -138,7 +133,6 @@ def test_post_tool_counts_what_a_truncated_result_reveals(tmp_path, kg_env, monk
     project = built(tmp_path, kg_env)
     session = hub_session(project, "wide")
     monkeypatch.setattr(serve, "CAP_CHARS", 300)
-    # The use case comes from the public harness; the symbol implementing it from the customer repo.
     card = session.call("kg_node", {"id": "usecase:KB-01"})
     data = card["structuredContent"]
     assert data["truncated"] and data["project"] == "demo" and data["label"]["level"] == "customer"
@@ -146,9 +140,9 @@ def test_post_tool_counts_what_a_truncated_result_reveals(tmp_path, kg_env, monk
     assert post(monkeypatch, capsys, as_claude_code_sends("kg_node", card, sid))[0] == 0
     record = sessions.read_session(sid)
     counted = card["content"][0]["_meta"][sessions.READ_META]["results_read"]
-    assert record["level"] == "customer" and record["results_read"] == counted > 0  # counted before the cut
+    assert record["level"] == "customer" and record["results_read"] == counted > 0
 
-    status = hub_session(project, "wide").call("kg_status", {})  # what it describes raises the label, as reads do
+    status = hub_session(project, "wide").call("kg_status", {})
     assert status["structuredContent"]["label"]["level"] == "customer"
     assert post(monkeypatch, capsys, as_claude_code_sends("kg_status", status, sid))[0] == 0
     assert sessions.read_session(sid)["level"] == record["level"]
@@ -163,7 +157,7 @@ def test_post_tool_unknown_level_ranks_highest(kg_env, monkeypatch, capsys, unbo
     assert post(monkeypatch, capsys, sample())[0] == 0
     record = sessions.read_session(payload["session_id"])
     assert record["level"] == "restricted" and record["results_read"] == 4
-    assert record["projects"] == []  # no project in the result and none bound here
+    assert record["projects"] == []
 
 
 @pytest.mark.parametrize(
@@ -227,8 +221,8 @@ def test_post_tool_leaves_a_record_it_cannot_read_as_it_is(kg_env, monkeypatch, 
     path = sessions.session_path(payload["session_id"])
     before = {"unreadable": path.read_text(encoding="utf-8"), "not-json": '{"level": "secr', "not-an-object": "[]"}
     before = before[trouble]
-    path.write_bytes(before.encode("utf-8"))  # as bytes: write_text on Windows would turn each \n into \r\n
-    if trouble == "unreadable":  # as when the file belongs to another user; patched, since root reads any file
+    path.write_bytes(before.encode("utf-8"))
+    if trouble == "unreadable":
         read_text = Path.read_text
 
         def refuse(self, *args, **kwargs):
@@ -241,7 +235,7 @@ def test_post_tool_leaves_a_record_it_cannot_read_as_it_is(kg_env, monkeypatch, 
     assert (code, out) == (0, "")
     expected = {"unreadable": "PermissionError", "not-json": "JSONDecodeError", "not-an-object": "ValueError"}
     assert err.startswith(f"evo-kg post-tool hook skipped: {expected[trouble]}")
-    assert path.read_bytes().decode("utf-8") == before  # never started again from this one result
+    assert path.read_bytes().decode("utf-8") == before
     assert sorted(p.name for p in path.parent.iterdir()) == [".lock", path.name]
 
 
@@ -256,7 +250,7 @@ def test_post_tool_file_permissions(kg_env, monkeypatch, capsys, unbound):
     if os.name != "nt":
         assert stat.S_IMODE(folder.stat().st_mode) == 0o700
         assert stat.S_IMODE(path.stat().st_mode) == 0o600
-    assert sorted(p.name for p in folder.iterdir()) == [".lock", path.name]  # no temporary file left behind
+    assert sorted(p.name for p in folder.iterdir()) == [".lock", path.name]
 
 
 @pytest.mark.parametrize(
@@ -279,7 +273,7 @@ def test_post_tool_session_ids_never_share_a_file(kg_env, unbound):
     ids = ["a/b", "a_b", "a.b", "x" * 300, "x" * 301, "0f6e2a4c-1b7d-4e39-9a58-2c3d4e5f6a7b"]
     names = [sessions.safe_session_id(i) for i in ids]
     assert len(set(names)) == len(ids)
-    assert names[-1] == ids[-1]  # a UUID is kept as is
+    assert names[-1] == ids[-1]
     assert sessions.safe_session_id("") is None and sessions.safe_session_id(None) is None
     assert sessions.session_path(42) is None
 
@@ -292,7 +286,7 @@ def test_post_tool_label_shows_in_session_start(tmp_path, kg_env, monkeypatch, c
     assert post(monkeypatch, capsys, as_claude_code_sends("kg_search", found, sid))[0] == 0
 
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(project.harness.root))
-    sign_in(monkeypatch, project)  # the note reads the hub's kg_status
+    sign_in(monkeypatch, project)
     stdin = json.dumps({"session_id": sid, "hook_event_name": "SessionStart", "source": "resume"})
     code, out, _ = run_hook(monkeypatch, capsys, "session-start", stdin)
     note = json.loads(out)["hookSpecificOutput"]["additionalContext"]
@@ -310,8 +304,8 @@ def test_session_start_and_kg_status_name_the_commit_each_git_source_read(
     read = git(app, "rev-parse", "HEAD").strip()
     write(app / "docs/later.md", "# Later\n")
     commit(app, "later")
-    git(app, "update-ref", "refs/remotes/origin/main", "HEAD")  # as a clone that fetched main has it
-    git(app, "reset", "--hard", read)  # the checkout one commit behind it
+    git(app, "update-ref", "refs/remotes/origin/main", "HEAD")
+    git(app, "reset", "--hard", read)
     sync_build(project)
     monkeypatch.setattr(gitcli, "fetch", lambda *a, **kw: pytest.fail("fetched outside a sync"))
 
@@ -322,8 +316,8 @@ def test_session_start_and_kg_status_name_the_commit_each_git_source_read(
     note = json.loads(out)["hookSpecificOutput"]["additionalContext"]
     assert code == 0
     behind = f"commits read: 1 source, 0 current; behind: app {read[:7]} (1 behind origin/main)"
-    assert behind in note.splitlines()  # as the sync counted it
-    assert "http" not in note and read not in note  # names and numbers only
+    assert behind in note.splitlines()
+    assert "http" not in note and read not in note
 
     status = hub_status(project, "wide")
     (found,) = status["structuredContent"]["reads"]
@@ -375,7 +369,7 @@ def test_session_start_says_nothing_when_the_hub_cannot_be_asked_in_time(
 
     monkeypatch.setattr(client, "Hub", lambda url, token, **kwargs: Slow())
     assert run_hook(monkeypatch, capsys, "session-start", "{}") == (0, "", "")
-    assert timeouts == [PROBE_TIMEOUT] and hub.asked == []  # no graph of this machine answers instead
+    assert timeouts == [PROBE_TIMEOUT] and hub.asked == []
 
 
 SINK = """  sinks:
@@ -410,10 +404,6 @@ SEARCH_FILE = (
 
 @pytest.fixture
 def linked(tmp_path, kg_env, monkeypatch):
-    """Build the demo project in memory with a test of search(), its policy declaring the Claude Code sink, bound
-    through CLAUDE_PROJECT_DIR, on a hub this machine is signed in to (``tests.kg.hub_graph.GraphHub``, which answers
-    grep-links as the hub does). app/search.py: rank_results at line 1, search at 5, which calls it; Server.handle
-    and the test call search; step 1 of plan demo names app/search.py."""
 
     def make(extra=None, **kw):
         project = make_project(tmp_path, kg_env, **kw)
@@ -430,14 +420,13 @@ def linked(tmp_path, kg_env, monkeypatch):
         monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(project.harness.root))
         monkeypatch.delenv("EVO_KG_PROJECT", raising=False)
         monkeypatch.delenv("EVO_KG_GREP_HINTS", raising=False)
-        monkeypatch.setattr(post_search, "BUDGET", 30.0)  # a loaded CI runner can take past 1s
+        monkeypatch.setattr(post_search, "BUDGET", 30.0)
         return project
 
     return make
 
 
 def bash(cwd, command, stdout, **response):
-    """A PostToolUse event of a Bash command, as Claude Code sends it."""
     return json.dumps(
         {
             "hook_event_name": "PostToolUse",
@@ -462,7 +451,6 @@ def grep_tool(cwd, response, **tool_input):
 
 
 def note(stdin_text: str, only: str | None = None) -> str | None:
-    """What the hook adds for one event, as the hub answers it."""
     return kg_grep_hook.note(stdin_text, only=only)
 
 
@@ -481,7 +469,6 @@ def test_post_search_names_callers_tests_and_plan_steps_of_a_matched_definition(
     app = tmp_path / "demo-app"
     command = 'grep -rn "def search" .'
     assert link_lines(note(bash(app, command, "./app/search.py:5:def search(query):\n"))) == [SEARCH]
-    # Every line of a search in one file is that file's; rg and grep answer each for its own command.
     rg = bash(app, "rg -n 'def search' app/search.py", "5:def search(query):\n")
     assert link_lines(note(rg, only="rg")) == [SEARCH]
     assert note(rg, only="grep") is None
@@ -491,9 +478,7 @@ def test_post_search_places_a_line_in_the_symbol_that_calls_what_it_holds(linked
     linked()
     app = tmp_path / "demo-app"
     out = "app/search.py:1:def rank_results(items):\napp/search.py:6:    return rank_results([query])\n"
-    # The definition first, then the symbol the call sits in: search calls rank_results, which line 6 holds.
     assert link_lines(note(bash(app, "grep -rn rank_results app", out))) == [RANK, SEARCH]
-    # A line the symbol around it does not explain stays with the file.
     out = "app/search.py:6:    return sorted_differently([query])\n"
     assert link_lines(note(bash(app, "grep -rn sorted_differently app", out))) == [SEARCH_FILE]
 
@@ -501,12 +486,8 @@ def test_post_search_places_a_line_in_the_symbol_that_calls_what_it_holds(linked
 def test_post_search_does_not_trust_line_numbers_of_a_file_that_moved(linked, tmp_path):
     linked()
     app = tmp_path / "demo-app"
-    # rank_results starts at line 3 of the checkout, at line 1 of the commit the graph read: it is found by its name,
-    # and line 6, which the graph would put in search, is placed nowhere (the file's line goes, since a symbol of the
-    # file already names its tests and steps).
     out = "app/search.py:3:def rank_results(items):\napp/search.py:6:    return rank_results([query])\n"
     assert link_lines(note(bash(app, "grep -rn rank_results app", out))) == [RANK]
-    # Where nothing says the file moved, line 6 is search's.
     out = "app/search.py:6:    return rank_results([query])\n"
     assert link_lines(note(bash(app, "grep -rn rank_results app", out))) == [SEARCH]
 
@@ -526,16 +507,14 @@ def test_post_search_reads_file_lists_counts_headings_and_the_grep_tool(linked, 
     assert link_lines(note(grep_tool(harness, files))) == [SEARCH_FILE]
     content = {"mode": "content", "numFiles": 1, "content": f"{app}/app/search.py:5:def search(query):", "numLines": 1}
     assert link_lines(note(grep_tool(harness, content, path=str(app)))) == [SEARCH]
-    # A path relative to where the command runs after its cd.
     cd = bash(harness, "cd ../demo-app && grep -rn 'def search' app | head -5", "app/search.py:5:def search(query):\n")
     assert link_lines(note(cd, only="grep")) == [SEARCH]
 
 
 def test_post_search_reads_past_the_colon_of_a_windows_drive(monkeypatch):
-    # The Grep tool names files by absolute path, which starts with a drive on Windows: C:\ or C:/ ends no path.
     monkeypatch.setattr(post_search, "WINDOWS", True)
     listed = post_search.parse_line(r"C:\work\app\search.py", None, False)
-    assert listed.path is None and listed.whole == r"C:\work\app\search.py"  # the whole line is the path
+    assert listed.path is None and listed.whole == r"C:\work\app\search.py"
     counted = post_search.parse_line(r"C:\work\app\search.py:2", None, True)
     assert (counted.path, counted.text) == (r"C:\work\app\search.py", "2")
     matched = post_search.parse_line("C:/work/app/search.py:def search(query):", False, False)
@@ -548,13 +527,13 @@ def test_post_search_says_nothing_when_there_is_nothing_to_add(linked, tmp_path)
     linked()
     app = tmp_path / "demo-app"
     for event in (
-        bash(app, "grep -rn nothing .", ""),  # no match
-        bash(app, "grep -rn intro docs", "docs/guide.md:3:Intro to the app.\n"),  # nothing links to the guide
-        bash(app, "cat app/search.py | grep -n search", "5:def search(query):\n"),  # grep filters another output
-        bash(app, "grep -rnv search app", "app/search.py:1:def rank_results(items):\n"),  # lines that do not match
-        bash(app, "grep -rL search app", "app/__init__.py\n"),  # files without a match
+        bash(app, "grep -rn nothing .", ""),
+        bash(app, "grep -rn intro docs", "docs/guide.md:3:Intro to the app.\n"),
+        bash(app, "cat app/search.py | grep -n search", "5:def search(query):\n"),
+        bash(app, "grep -rnv search app", "app/search.py:1:def rank_results(items):\n"),
+        bash(app, "grep -rL search app", "app/__init__.py\n"),
         bash(app, "rg --json search app", '{"type":"match"}\n'),
-        bash(app, "grep -rn search /elsewhere", "/elsewhere/app/search.py:5:def search(query):\n"),  # outside
+        bash(app, "grep -rn search /elsewhere", "/elsewhere/app/search.py:5:def search(query):\n"),
         bash(app, "grep -rn search app", "app/search.py:5:def search(query):\n", interrupted=True),
         bash(app, "ls app", "search.py\n"),
         grep_tool(app, {"mode": "files_with_matches", "numFiles": 0, "filenames": []}),
@@ -566,21 +545,20 @@ def test_post_search_says_nothing_when_there_is_nothing_to_add(linked, tmp_path)
 
 
 def test_post_search_hides_what_the_sink_may_not_see(linked, tmp_path):
-    linked(app_level="customer")  # the app repo is customer, the sink is cleared for internal
+    linked(app_level="customer")
     app = tmp_path / "demo-app"
     assert note(bash(app, 'grep -rn "def search" .', "./app/search.py:5:def search(query):\n")) is None
 
 
 def test_grep_links_reads_a_snapshot_as_the_reader_is_cleared(linked):
     project = linked(app_level="customer")
-    view = view_of(project)  # the snapshot the hub reads, no store file
+    view = view_of(project)
     hits = [(("app", "app/search.py"), 5, "def search(query):")]
     wide, agent = hub_session(project, "wide").clearance, hub_session(project, "agent").clearance
     assert grep_links.link_lines(view, wide, hits) == [SEARCH]
-    assert grep_links.link_lines(view, agent, hits) == []  # the app repo is above the agent sink
-    assert grep_links.link_lines(view, None, hits) == []  # an undeclared sink
+    assert grep_links.link_lines(view, agent, hits) == []
+    assert grep_links.link_lines(view, None, hits) == []
     assert grep_links.link_lines(view, wide, [(("app", "app/missing.py"), 1, "def search(query):")]) == []
-    # The files past MAX_FILES of a request are not read.
     others = [(("app", f"app/other_{n}.py"), None, "") for n in range(grep_links.MAX_FILES)]
     assert grep_links.link_lines(view, wide, [*others, *hits]) == []
     assert grep_links.link_lines(view, wide, [*others[1:], *hits]) == [SEARCH]
@@ -590,7 +568,7 @@ def test_post_search_follows_no_proposed_edge(linked, tmp_path):
     project = linked()
     held = in_memory.HELD[project.root]
     caller = "symbol:app:app/server.py::Server.handle"
-    edges = tuple((*e[:5], "proposed", *e[6:]) if e[1] == caller else e for e in held.rows.edges)  # EDGE_COLUMNS
+    edges = tuple((*e[:5], "proposed", *e[6:]) if e[1] == caller else e for e in held.rows.edges)
     held.rows = dataclasses.replace(held.rows, edges=edges)
     out = "./app/search.py:5:def search(query):\n"
     assert link_lines(note(bash(tmp_path / "demo-app", 'grep -rn "def search" .', out))) == [
@@ -621,11 +599,9 @@ def test_post_search_survives_the_spool_cutting_a_long_result(linked, tmp_path, 
     stdout = filler + "app/search.py:5:def search(query):\n" + filler
     event = bash(app, "grep -rn search .", stdout)
     payload = {**json.loads(event), "session_id": "s1", "tool_use_id": "t1"}
-    # evo-hub's PostToolUse hook keeps the head and the tail of the result: the matched definition is cut out...
     cut = spool.post_tool_use(payload, {}, time.time())
     shown = cut["hookSpecificOutput"]["updatedToolOutput"]["stdout"]
     assert "app/search.py:5" not in shown and len(shown) < len(stdout)
-    # ...and this hook, which read the whole result, still names it, beside the result rather than in it.
     found = note(event)
     assert link_lines(found) == [SEARCH]
     assert "updatedToolOutput" not in found
@@ -640,7 +616,6 @@ def test_post_search_past_the_deadline_prints_nothing_and_says_why_on_stderr(lin
     assert main(["kg", "hook", "post-search", "--only", "grep"]) == 0
     out, err = capsys.readouterr()
     assert out == "" and "out of time" in err
-    # The request gets what is left of the budget, and a hub that answers past it is not waited for.
     timeouts = []
 
     class Slow:
@@ -745,11 +720,9 @@ def test_post_search_reads_the_project_from_its_cache_until_a_file_it_read_chang
     with monkeypatch.context() as patched:
         patched.setattr("evo_agents.kg.project.resolve_project", no_resolve)
         assert link_lines(note(event)) == [SEARCH]
-    # knowledge.yaml no longer declares the sink: the cache is stale, and the hub answers nothing for the sink.
     knowledge = project.knowledge_path
     knowledge.write_text(knowledge.read_text().replace(SINK, "  sinks:\n", 1))
     assert note(event) is None
-    # A directory that belongs to no project is kept too.
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
     assert note(event) is None
     with monkeypatch.context() as patched:
@@ -760,7 +733,6 @@ def test_post_search_reads_the_project_from_its_cache_until_a_file_it_read_chang
 def test_post_search_from_the_cache_imports_neither_the_harness_nor_yaml(linked, tmp_path, kg_env):
     project = linked()
     event = bash(tmp_path / "demo-app", 'grep -rn "def search" .', "./app/search.py:5:def search(query):\n")
-    # A hub of its own in the child process, which answers one line and keeps what it was asked.
     code = (
         "import json, sys\nfrom evo_agents.cli import main\nfrom evo_agents.hub import client\n"
         "asked = []\n"
@@ -781,8 +753,8 @@ def test_post_search_from_the_cache_imports_neither_the_harness_nor_yaml(linked,
         for _ in range(2)
     ]
     first, second = (json.loads(run.stderr) for run in runs)
-    assert first[0] == ["yaml", "evo_agents.harness", "evo_agents.kg.project"]  # the first run resolves
-    assert second[0] == []  # no harness, no YAML and no graph file on this machine
+    assert first[0] == ["yaml", "evo_agents.harness", "evo_agents.kg.project"]
+    assert second[0] == []
     body = {
         "sink": post_search.SINK,
         "files": [{"repo": "app", "path": "app/search.py"}],
@@ -844,7 +816,6 @@ def test_grep_command_reads_what_shapes_the_output(command, expected):
 
 
 def test_grep_command_follows_cd_and_leaves_outputs_it_cannot_read():
-    # The directory as this system names it (\work\app on Windows), as the hook joins it with what a result names.
     assert grep_command.parse("cd ../app && rg -n x", "/work/harness").base == os.path.normpath("/work/app")
     assert grep_command.parse("cd $HOME && rg -n x", "/work").base is None
     for command in ("cat f | grep x", "rg --files", "rg --json x", "grep -rL x .", "grep -vn x f", "ls", "", None):

@@ -1,11 +1,3 @@
-"""The claim of a run under an agent profile that is not its project's default (``runs.AGENT_HOME``,
-``runs.service.profiles.claim_clause``, ``own_home``): one that runs on Claude Code goes only to a daemon that gives its
-agent a config dir of its own, and its claim says ``own_home``; a run under the project's default profile, and one
-that runs on another runtime, go to any daemon as before. Each run goes to a node of its agent's pool (plan
-agent-dedicated-pools), where the worker is moved for the run of each agent, and takes its model account from the
-agent's account pool, so the claim of every run of an agent says ``own_home``, the default agent's too
-(``accounts.repository.pool_runs.is_pooled``); the default agent's says ``owner_setup`` as well, so its agent keeps the owner's setup."""
-
 import pytest
 
 from tests.hub import pg
@@ -27,7 +19,7 @@ app_key, config, hub, client = (
 )
 __all__ = ["admin"]
 
-OLD = [feature for feature in runs.WORKER_FEATURES if feature != runs.AGENT_HOME]  # a daemon from before the feature
+OLD = [feature for feature in runs.WORKER_FEATURES if feature != runs.AGENT_HOME]
 FEATURES = list(runs.WORKER_FEATURES)
 
 
@@ -71,13 +63,11 @@ def test_claim_of_another_profile_run_on_codex_needs_no_feature_agent_home(clien
     spec = claim(client, both)
     assert (spec["id"], spec["runtime"], spec["own_home"]) == (asked["id"], "codex", True)
     done(client, both, asked["id"])
-    # asking any runtime, the claim picks codex, the profile's only one
     join_pool(client, both, "codex-only")
     anyone = dispatched(client, admin["owner"], "lumen-kb-docs", profile="codex-only")
     spec = claim(client, both)
     assert (spec["id"], spec["runtime"]) == (anyone["id"], "codex")
     done(client, both, anyone["id"])
-    # asking any runtime under a profile that allows all, the claim would pick claude-code: not for an old daemon
     join_pool(client, both, "reviewer")
     claude = dispatched(client, admin["owner"], profile="reviewer")
     assert claim(client, both) is None

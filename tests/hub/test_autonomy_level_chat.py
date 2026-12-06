@@ -1,9 +1,3 @@
-"""The principal and the autonomy snapshot of a chat run (``evo_agents.hub.server.autonomy.service.runs.of_message``), as
-criterion a4 of plan autonomy-levels names it: the person who wrote the message that mentions the agent; for an agent
-type that runs as a member, both, the stricter of them (an intern who mentions an agent run as their lead keeps the
-intern's level); for a mention by an agent, the principal of that agent's run, within its snapshot.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -53,8 +47,8 @@ def test_autonomy_level_principal_of_a_chat_run_is_the_writer_and_of_an_agent_me
 def test_autonomy_level_principal_and_snapshot_of_run_as_intern_at_the_leads_agent_is_the_interns_level(
     client, hub, hub_db
 ):
-    pref(client, hub["owner"], "A4")  # the lead, whom the agent type runs as
-    pref(client, hub["other"], "A1")  # the intern
+    pref(client, hub["owner"], "A4")
+    pref(client, hub["other"], "A1")
     chat = created(client, hub["owner"], people=[OTHER], agents=["reviewer"])
     mention = sent(client, hub["other"], chat["id"], "@reviewer look at the flaky test")
     project_id = sql(hub_db, select(tables.projects.c.id).where(tables.projects.c.name == PROJECT))[0][0]
@@ -75,6 +69,5 @@ def test_autonomy_level_principal_and_snapshot_of_run_as_intern_at_the_leads_age
         [OWNER],
     )
     assert held["restricted"] and held["classes"]["K6"]["mode"] == "deny"
-    # the run_as alone, without the intern, would have been A4
     alone = on_db(hub_db, lambda conn: run_autonomy.stamp(conn, values, run_autonomy.For(user_id=lead)))
     assert alone["autonomy"]["level"] == "A4"

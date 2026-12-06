@@ -1,15 +1,3 @@
-"""Author runs on the hub: dispatching one (POST /v1/projects/{p}/author-runs), who may, and with what request and
-runtime; the claim of one, with the skill create-exec-plan the hub holds at that moment; how one ends.
-
-The checks step 1 of the hub-plan-authoring plan names on the hub, in the pools of the agents (plan
-agent-dedicated-pools): a writer dispatches an author run, which goes to the pool of the project's default agent, with
-a request of at most 16 KiB of UTF-8 (422 over it), claude-code (422 for another runtime, saying why) and a model; a
-reader gets 403, and a dispatch that names a worker 422; only a node of the pool claims it, and only with a checkout of
-the project's harness and a daemon that says it runs author runs, so an older daemon never does; the claim hands the
-latest global version of create-exec-plan with a presigned GET of its bundle, and the prompt names that version and
-the author mode; a hub without the skill fails the run at its claim, saying so; the run ends done without verify
-results and writes no plan."""
-
 import hashlib
 
 import pytest
@@ -44,14 +32,14 @@ from tests.hub.test_runs import (
 )
 from tests.hub.test_skills_api import download, publish
 
-HARNESS = "evo-agents-harness"  # the harness path tests.hub.test_plans.registration gives the project
+HARNESS = "evo-agents-harness"
 CHECKOUTS = {
     f"{PROJECT}/{name}": {"path": f"/src/{name}", "branch": "main"} for name in (HARNESS, "evo-agents", "agent-skills")
 }
 NO_HARNESS = {key: value for key, value in CHECKOUTS.items() if not key.endswith(HARNESS)}
 REQUEST = "Members write plans on the hub with an agent.\n\nThe agent asks in a chat, never in a terminal."
 KINDS = list(runs.RUN_KINDS)
-OLD_KINDS = ["step", "plan", "review", "judge"]  # a daemon of 0.8.0
+OLD_KINDS = ["step", "plan", "review", "judge"]
 
 
 @pytest.fixture
@@ -63,15 +51,12 @@ def client(hub_db, tmp_path, github, s3):
 
 @pytest.fixture
 def hub(client, github) -> dict:
-    """The project, members and plan of ``tests.hub.test_runs.hub``."""
     return members(client, github)
 
 
 def beat(
     client, worker: dict, kinds: list[str] | None, checkouts: dict | None = None, features: list[str] | None = None
 ) -> None:
-    """A heartbeat of ``worker`` whose daemon says it runs ``kinds`` (None: an old daemon that names none), and does
-    ``features`` when given."""
     body = {
         "runtimes": worker["runtimes"],
         "checkouts": worker["checkouts"] if checkouts is None else checkouts,
@@ -87,15 +72,12 @@ def beat(
 
 
 def author_worker(client, headers, name: str, *, kinds=KINDS, checkouts=CHECKOUTS, pool: str | None = PROJECT) -> dict:
-    """A worker whose daemon says it runs ``kinds``: a ready node of the pool of agent ``pool`` (the project's default
-    agent's by default; None for a worker of no pool)."""
     worker = add_worker(client, headers, name, checkouts=checkouts, pool=pool)
     beat(client, worker, kinds)
     return worker
 
 
 def dispatch_author(client, headers, **extra):
-    """An author run dispatched, on the pool of its agent: the hub places it, so the body names no worker."""
     body = {"request": REQUEST, **extra}
     return client.post(f"/v1/projects/{PROJECT}/author-runs", json=body, headers=headers)
 
@@ -121,9 +103,6 @@ def publish_skill(client, hub, tmp_path, text: str) -> tuple[bytes, dict]:
 
 def author_runs(db) -> int:
     return count_runs(db, tables.runs.c.kind == "author")[0][0]
-
-
-# Dispatching
 
 
 def test_a_writer_dispatches_an_author_run_to_the_pool_of_the_agent_and_a_reader_gets_403(client, hub, hub_db):
@@ -202,8 +181,6 @@ def test_an_author_run_on_another_runtime_or_with_a_request_over_16_kib_is_422_s
 
 
 def test_an_author_run_of_a_project_registered_without_its_harness_is_409(client, hub, hub_db):
-    """Which worker may take the run is the claim's to say, the harness's checkout and the daemon's kinds included: the
-    dispatch names no worker."""
     sql(
         hub_db,
         update(tables.projects)
@@ -217,21 +194,18 @@ def test_an_author_run_of_a_project_registered_without_its_harness_is_409(client
     assert author_runs(hub_db) == 0
 
 
-# The claim
-
-
 def test_only_a_node_of_the_pool_with_an_author_daemon_and_the_harness_claims_an_author_run_with_the_latest_skill(
     client, hub, hub_db, tmp_path
 ):
     publish_skill(client, hub, tmp_path, "Version one.")
     data, published = publish_skill(client, hub, tmp_path, "Version two: the author mode.")
     assert published["latest"]["version"] == 2
-    mine = author_worker(client, hub["other"], "mac-mini")  # a node of the pool, whoever owns it
+    mine = author_worker(client, hub["other"], "mac-mini")
     outside = author_worker(client, hub["owner"], "their-mac", pool=None)
     run_id = dispatched_author(client, hub["owner"])["id"]
 
     assert claim(client, outside) is None, "a worker of no pool never gets the run, even the dispatcher's own"
-    beat(client, mine, None)  # the daemon of 0.8.0 names no kind
+    beat(client, mine, None)
     assert claim(client, mine) is None
     beat(client, mine, OLD_KINDS)
     assert claim(client, mine) is None
@@ -265,8 +239,8 @@ def test_an_author_runs_prompt_asks_decisions_only_on_a_daemon_that_says_author_
     publish_skill(client, hub, tmp_path, "The author mode.")
     new = author_worker(client, hub["owner"], "new-box")
     beat(client, new, KINDS, features=[runs.SESSION_PER_STEP, runs.AUTHOR_DECISIONS])
-    old = author_worker(client, hub["owner"], "old-box")  # a daemon of this release's predecessor says none
-    asks = dispatched_author(client, hub["owner"])["id"]  # the oldest run first: the new daemon claims first
+    old = author_worker(client, hub["owner"], "old-box")
+    asks = dispatched_author(client, hub["owner"])["id"]
     chats = dispatched_author(client, hub["owner"])["id"]
 
     spec = claim(client, new)

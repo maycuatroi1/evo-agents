@@ -1,13 +1,3 @@
-"""Memories as the web reads them: a web session reads by the grant's max level alone (``visible_by_grant``), a
-machine token through a sink as before, and neither ever above the grant. A reader whose grant reaches internal
-never receives a customer memory, by listing, searching its exact name, asking for its id or its history; another
-member's user and feedback memories answer 404 exactly as a memory that does not exist; a revision whose label the
-reader could not read is left out of the history.
-
-The read rule without a sink is the hub's one grant-only rule (``ProjectRules.visible_by_grant`` and its
-``grant_label``, which the knowledge graph pages read with too), so its tests live here. It runs without Postgres;
-everything that needs the hub skips without EVO_HUB_TEST_DSN."""
-
 import itertools
 import re
 
@@ -26,9 +16,6 @@ SINKS = [
 ]
 
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
-
-
-# The read rule without a sink
 
 
 def rules() -> ProjectRules:
@@ -60,7 +47,6 @@ def test_visible_by_grant_lets_through_whatever_a_sink_does_and_more_only_up_to_
     for label, max_level, sink in itertools.product(LABELS, LEVELS, [s["id"] for s in SINKS]):
         if project.visible(label, max_level, sink):
             assert project.visible_by_grant(label, max_level), (label, max_level, sink)
-    # Where the sink narrows, the grant alone does not: a customer label, a customer grant, Claude Code's sink.
     customer = {"level": "customer", "location": "any", "projects": ["demo"]}
     assert not project.visible(customer, "customer", AGENT_SINK)
     assert project.visible_by_grant(customer, "customer")
@@ -71,11 +57,9 @@ def test_visible_by_grant_fails_closed_on_labels_it_cannot_read():
     project = rules()
     for broken in (None, "internal", [], {"level": "public", "projects": "demo"}, {"projects": [1]}):
         assert not project.visible_by_grant(broken, "secret"), broken
-    # A level or location the ladder lacks reads as the highest: only a grant of the top level sees it.
     assert not project.visible_by_grant({"level": "galaxy"}, "customer")
     assert project.visible_by_grant({"level": "galaxy"}, "secret")
-    assert project.visible_by_grant({"level": "public", "location": "mars"}, "public")  # every location is granted
-    # Without projects a label belongs to this project; integrity never narrows a grant.
+    assert project.visible_by_grant({"level": "public", "location": "mars"}, "public")
     assert project.visible_by_grant({"level": "public"}, "public")
     assert project.visible_by_grant({"level": "public", "integrity": "U"}, "public")
     assert project.grant_label(None) is None and project.grant_label("nope") is None
@@ -83,8 +67,6 @@ def test_visible_by_grant_fails_closed_on_labels_it_cannot_read():
 
 @pytest.mark.parametrize("max_level", LEVELS)
 def test_the_grant_label_reaches_its_level_everywhere_in_its_project_and_the_sink_rule_meets_it(max_level):
-    """The label the knowledge graph pages read with: the grant's level, every location, this project alone; for any
-    sink, the sink rule's ceiling is that label met with the sink's clearance."""
     project = rules()
     grant = project.grant_label(max_level)
     assert (grant.level, grant.location, grant.projects) == (LEVELS.index(max_level), 1, frozenset({"demo"}))
@@ -111,11 +93,9 @@ def test_a_web_session_reads_through_no_sink_and_a_machine_token_through_claude_
 
     assert _through(principal(WEB), None) is None
     assert _through(principal(MACHINE), None) == AGENT_SINK
-    assert _through(principal(WEB), "export") == "export"  # a sink the caller names always narrows
+    assert _through(principal(WEB), "export") == "export"
     assert _through(principal(MACHINE), "hub") == "hub"
 
-
-# The server
 
 PROJECT = {
     "levels": LEVELS,
@@ -145,7 +125,6 @@ def client(hub_db, tmp_path, github):
 
 @pytest.fixture
 def who(client, hub_db) -> dict:
-    """Headers by login and credential: ``who[login]`` a machine token, ``who[login, "web"]`` a web session."""
     from evo_agents.hub.server.security import SESSION_COOKIE, WEB
 
     logins = (live.ADMIN, *GRANTS, "stranger")
@@ -170,7 +149,6 @@ def put(client, headers, **fields) -> dict:
         "body": "---\nname: Note\n---\nthe note\n",
         **fields,
     }
-    # Through the hub sink, which clears every level here: the writer reads back whatever it writes.
     response = client.put("/v1/memories", params={"sink": "hub"}, json=body, headers=headers)
     assert response.status_code == 200, response.text
     return response.json()
@@ -189,14 +167,13 @@ def searched(client, headers, q: str, **params) -> list[str]:
 
 
 def same_as_missing(client, headers, path: str, hidden_id: int) -> None:
-    """``path`` with ``hidden_id`` answers exactly as the same path with an id that does not exist."""
     hidden = client.get(path.format(hidden_id), headers=headers)
     missing = client.get(path.format(999_999), headers=headers)
     assert hidden.status_code == missing.status_code == 404, hidden.text
     assert hidden.json()["error"] == missing.json()["error"] == "not_found"
 
     def normalized(message: str, value: int) -> str:
-        return re.sub(rf"\b{value}\b", "N", message, count=1)  # the first number the message names is the id
+        return re.sub(rf"\b{value}\b", "N", message, count=1)
 
     assert normalized(hidden.json()["message"], hidden_id) == normalized(missing.json()["message"], 999_999)
 
@@ -211,7 +188,6 @@ def test_a_reader_never_receives_a_memory_above_the_grant_even_by_its_exact_name
         label = {"level": level, "location": "domestic-only"}
         ids[level] = put(client, who["alice"], name=name, body=f"# {level}\nkangaroo {level}\n", label=label)["id"]
 
-    # A web session reads by the grant alone.
     assert listed(client, who["carol", "web"], project="demo") == ["internal-plan.md", "public-plan.md"]
     assert listed(client, who["dave", "web"], project="demo") == [
         "customer-plan.md",
@@ -220,25 +196,19 @@ def test_a_reader_never_receives_a_memory_above_the_grant_even_by_its_exact_name
     ]
     assert listed(client, who["erin", "web"], project="demo") == ["public-plan.md"]
     assert listed(client, who["alice", "web"]) == sorted(LABELLED.values())
-    # Searching the exact name, or the words only it holds, finds nothing above the grant.
     for q in ("customer-plan.md", "customer", '"kangaroo customer"', "secret"):
         assert searched(client, who["carol", "web"], q, project="demo") == [], q
     assert searched(client, who["carol", "web"], "kangaroo") == ["internal-plan.md", "public-plan.md"]
-    # Asked for by id, or for its history, it answers as a memory that does not exist.
     for level in ("customer", "secret"):
         for path in ("/v1/memories/{}", "/v1/memories/{}/revisions", "/v1/memories/{}/revisions/1"):
             same_as_missing(client, who["carol", "web"], path, ids[level])
     assert client.get(f"/v1/memories/{ids['internal']}", headers=who["carol", "web"]).status_code == 200
 
-    # A machine token still reads through Claude Code's sink, which clears internal: the grant reaching customer
-    # does not let a customer memory into a session.
     assert listed(client, who["dave"], project="demo") == ["internal-plan.md", "public-plan.md"]
     assert client.get(f"/v1/memories/{ids['customer']}", headers=who["dave"]).status_code == 404
     assert client.get(f"/v1/memories/{ids['customer']}", headers=who["dave", "web"]).status_code == 200
-    # A sink the caller names narrows a web session too.
     assert listed(client, who["dave", "web"], project="demo", sink="export") == []
     assert listed(client, who["dave", "web"], project="demo", sink=AGENT_SINK) == ["internal-plan.md", "public-plan.md"]
-    # A hub admin without a grant reads nothing; a member of no project does not see the project.
     assert listed(client, who[live.ADMIN, "web"], project="demo") == []
     assert client.get("/v1/memories", params={"project": "demo"}, headers=who["stranger", "web"]).status_code == 404
     same_as_missing(client, who["stranger", "web"], "/v1/memories/{}", ids["public"])
@@ -302,7 +272,6 @@ def test_the_history_leaves_out_revisions_above_the_readers_grant(client, who):
     old = client.get(f"/v1/memories/{memory_id}/revisions/1", headers=who["dave", "web"])
     assert old.status_code == 200 and old.json()["body"] == "draft naming the customer ACME\n"
 
-    # carol's grant reaches internal: the customer revision is not in the history, and asking for it is a 404.
     assert [r["revision"] for r in history("carol")["items"]] == [3, 2]
     same_as_missing(client, who["carol", "web"], f"/v1/memories/{memory_id}/revisions/{{}}", 1)
     hidden = client.get(f"/v1/memories/{memory_id}/revisions/1", headers=who["carol", "web"])
@@ -310,10 +279,8 @@ def test_the_history_leaves_out_revisions_above_the_readers_grant(client, who):
     older = client.get(f"/v1/memories/{memory_id}/revisions/2", headers=who["carol", "web"])
     assert older.status_code == 200 and older.json()["body"] == "cleaned: no customer name\n"
     assert client.get(f"/v1/memories/{memory_id}/revisions/4", headers=who["dave", "web"]).status_code == 404
-    # erin's grant reaches public: the memory itself is hidden, and so its whole history.
     same_as_missing(client, who["erin", "web"], "/v1/memories/{}/revisions", memory_id)
 
-    # Pages, the latest first.
     page = history("carol", limit=1)
     assert [r["revision"] for r in page["items"]] == [3] and page["next_before"] == 3
     page = history("carol", limit=1, before=3)
@@ -321,7 +288,6 @@ def test_the_history_leaves_out_revisions_above_the_readers_grant(client, who):
     page = history("carol", limit=1, before=2)
     assert page["items"] == [] and page["next_before"] is None
 
-    # A deletion is a revision too: a tombstone without a body.
     deleted = client.delete(f"/v1/memories/{memory_id}?if_revision=3", headers=who["alice"])
     assert deleted.status_code == 200, deleted.text
     tombstone = history("carol")["items"][0]
@@ -344,9 +310,6 @@ def test_search_narrows_to_a_location_and_answers_every_reader_alike(client, who
 
 @needs_pg
 def test_a_run_scope_reads_and_writes_the_memories_of_its_project_alone(client, who, hub_db):
-    """The agent of a run reaches these routes, through the hub's /mcp, as its owner with the run's scope
-    (``RunScope``): the memories of the run's project, under the grant as the scope caps it, and never a personal
-    memory or one of another project, by listing, searching, asking for an id, deleting or writing."""
     from dataclasses import replace
     from functools import partial
 
@@ -373,7 +336,7 @@ def test_a_run_scope_reads_and_writes_the_memories_of_its_project_alone(client, 
     assert personal.status_code == 200, personal.text
     ids["personal"] = personal.json()["id"]
     everything = ["customer-note.md", "diary.md", "internal-note.md", "other-note.md"]
-    assert searched(client, who["alice"], "quokka", sink="hub") == everything  # alice's own machine token
+    assert searched(client, who["alice"], "quokka", sink="hub") == everything
 
     from sqlalchemy import select
 
@@ -402,7 +365,6 @@ def test_a_run_scope_reads_and_writes_the_memories_of_its_project_alone(client, 
     def names(found) -> list[str]:
         return sorted(memory.name for memory in found.items)
 
-    # The grant reaches secret and the hub sink clears it; the scope stops at internal.
     assert names(call(memories.list_memories, sink="hub")) == ["internal-note.md"]
     assert names(call(memories.search_memories, q="quokka", sink="hub")) == ["internal-note.md"]
     assert names(call(memories.search_memories, q="quokka", scope="personal", sink="hub")) == []
@@ -426,7 +388,6 @@ def test_a_run_scope_reads_and_writes_the_memories_of_its_project_alone(client, 
     stored = live.sql(hub_db, select(tables.memories.c.name))
     assert sorted(row[0] for row in stored) == sorted([*everything, "agent.md"])
 
-    # The scope caps the grant, role and level alike: a reader's scope writes nothing.
     reader = replace(agent, scope=RunScope(7, "demo", "reader", "public"))
     assert refused(memories.put, user=reader, body=MemoryIn(**{**note, "name": "r.md"}), sink="hub").status_code == 403
     assert names(call(memories.list_memories, user=reader, sink="hub")) == []

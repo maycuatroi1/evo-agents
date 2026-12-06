@@ -1,9 +1,3 @@
-"""The guards of private names on a machine (``evo_agents.private_names``, ``evo_agents.guard_check``,
-``docs/guard.md``): the matcher finds a hashed term in any case and inside joined words, a commit message, a push and
-the text of a ``gh`` command bound for a guarded repo are refused, and the same text bound elsewhere passes. The names
-are fictional (northwind, lumen).
-"""
-
 from __future__ import annotations
 
 import json
@@ -34,7 +28,6 @@ def policy_file(tmp_path, monkeypatch) -> Path:
 
 
 def git(cwd: Path, *args: str, check: bool = True, **kw) -> subprocess.CompletedProcess:
-    # without the git config of a worker run pytest may run inside: its hooksPath would run the real guard
     env = {
         name: value
         for name, value in os.environ.items()
@@ -49,7 +42,6 @@ def git(cwd: Path, *args: str, check: bool = True, **kw) -> subprocess.Completed
 
 @pytest.fixture
 def repo(tmp_path) -> Path:
-    """A checkout whose origin is the guarded repo, with one commit on its remote-tracking main."""
     work = tmp_path / "work"
     work.mkdir()
     git(work, "init", "-q", "-b", "main")
@@ -74,7 +66,7 @@ def test_the_matcher_finds_a_hashed_term_by_its_words_in_any_case_and_inside_joi
         "firgb",
     ]
     assert not found.find("northern winds, illumination, operations")
-    assert not found.find("lumen\nops, (lumen): ops, lumen ...  ops")  # the words of a term never across a line
+    assert not found.find("lumen\nops, (lumen): ops, lumen ...  ops")
     data = policy("Northwind").to_json()
     assert "northwind" not in json.dumps(data).lower()
     assert Policy.from_json(data).digest() == data["digest"]
@@ -126,8 +118,6 @@ def test_the_commit_msg_and_pre_push_hooks_refuse_a_name_bound_for_a_guarded_rep
 
 
 def test_a_repo_that_declares_en_refuses_vietnamese_commit_messages_and_not_lines(repo, tmp_path, monkeypatch):
-    """The language a target declares applies to commit messages at the commit-msg hook and in a push, never to the
-    lines a commit adds; a repo without a language lets them through."""
     path = tmp_path / "policy.json"
     found = Policy(targets=[TARGET], languages={TARGET: "en"})
     path.write_text(json.dumps(found.to_json()))
@@ -227,8 +217,6 @@ def test_refusal_shows_each_name_as_written_and_never_the_policy():
 
 
 def test_a_push_to_the_guarded_remote_reads_a_commit_another_remote_has_other_remote(repo, policy_file, monkeypatch):
-    """A commit a fork already has was never checked against the guarded origin: the push to origin still reads it,
-    from the push remote of a bare ``git push`` and from the remote a pre-push hook names."""
     git(repo, "remote", "add", "fork", "git@github.com:someone/fork.git")
     (repo / "c.txt").write_text("lumen ops in the fork\n")
     git(repo, "add", ".")
@@ -241,7 +229,7 @@ def test_a_push_to_the_guarded_remote_reads_a_commit_another_remote_has_other_re
     monkeypatch.chdir(repo)
     stdin = f"refs/heads/main {head} refs/heads/main {guard_check.ZERO}\n"
     assert guard_check.hook("pre-push", ["origin", "git@github.com:acme/public.git"], stdin) == guard_check.REFUSED
-    unknown = "1" * 40  # the remote moved to a commit this checkout never fetched: what origin has is read instead
+    unknown = "1" * 40
     stdin = f"refs/heads/main {head} refs/heads/main {unknown}\n"
     assert guard_check.hook("pre-push", ["origin", "git@github.com:acme/public.git"], stdin) == guard_check.REFUSED
 

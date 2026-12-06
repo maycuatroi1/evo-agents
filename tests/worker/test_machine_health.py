@@ -1,6 +1,3 @@
-"""The machine's figures in the daemon's heartbeat (plan worker-machine-health, criterion a1): the machine key, the CPU,
-the memory and the drive's size, and a field that cannot be read left null while the heartbeat goes on."""
-
 import hashlib
 from pathlib import Path
 
@@ -50,7 +47,7 @@ def test_unreadable_proc_leaves_fields_null(tmp_path, monkeypatch):
         "held": False,
         "held_since": None,
     }
-    assert health.total_gb(tmp_path / "gone" / "deeper") is not None  # the nearest existing parent
+    assert health.total_gb(tmp_path / "gone" / "deeper") is not None
     assert health.machine_key(tmp_path / "no-machine-id") in (None, health.machine_key(tmp_path / "other"))
 
 

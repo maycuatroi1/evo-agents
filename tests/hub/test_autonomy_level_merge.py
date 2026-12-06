@@ -1,11 +1,3 @@
-"""K5 and K6 at the merge queue and the deploy to PROD (``evo_agents.hub.server.autonomy.service.gates``), as criterion a6 of
-plan autonomy-levels names them: the hub reads the mode of the principal of the run that made a merge request before it
-merges it (K5) and before it deploys its merge to PROD (K6). deny leaves the act undone with a reason that names the
-class, the mode and the source, and writes the audit row ``autonomy.refused``; ask opens a decision of category
-``autonomy`` to the principal and acts once they approve; notify acts, then sends the notice ``autonomy``. A principal
-at A5 merges as before (``tests.hub.test_merge_gate``). The world is ``tests.hub.test_merge_gate``'s; the projects and
-people are fictional."""
-
 from __future__ import annotations
 
 import pytest
@@ -44,7 +36,6 @@ def pref(world, **classes) -> None:
 
 
 def through_the_gates(world):
-    """A plan's merge request, its run done, through every gate up to the Judge's verdict; (the run, the request)."""
     run_id = plan_done(world)
     assert gate_pass(world) == {"opened": 1}
     (merge_request,) = world.project.merge_requests.values()
@@ -96,7 +87,7 @@ def test_autonomy_level_merge_under_ask_waits_for_the_principal_then_merges_once
     asked = select(d.c.options, d.c.recommended_reason).where(d.c.id == decision_id)
     ((options, reason),) = sql(world.db, asked)
     assert reason is None and not any(o.get("recommended") for o in options), "the principal chose to be asked"
-    gate_pass(world)  # still open: it waits, and asks no second time
+    gate_pass(world)
     assert one(world)["state"] == "judging" and len(autonomy_decisions(world)) == 1
     ((target, *_),) = audit_rows(world.db, "autonomy.asked")
     assert target == f"run:{run_id} K5 {MERGE_KEY} decision:{decision_id}"
@@ -133,8 +124,6 @@ def test_autonomy_level_merge_under_notify_merges_then_tells_the_principal(world
 
 
 def merged_by_a_run(world, **classes):
-    """The policy deploys lumen-kb-docs to PROD at once; a plan's merge request of a run whose principal holds
-    ``classes``, merged and its UAT check passed on dev; (the run, its pipeline on dev)."""
     policy(world, jobs=JOBS)
     pref(world, **classes)
     run_id, merge_request = through_the_gates(world)
@@ -154,7 +143,7 @@ def test_autonomy_level_deploy_under_deny_leaves_prod_undeployed_with_the_reason
     assert "K6 (deploy, publish, tag a release) is deny" in entry["reason"] and f"pref:{OWNER}" in entry["reason"]
     gate_pass(world)
     assert "deploy-prod" not in played(world)
-    ((target, *_),) = audit_rows(world.db, "autonomy.refused")  # once, however many passes
+    ((target, *_),) = audit_rows(world.db, "autonomy.refused")
     assert target == f"run:{run_id} K6 deploy {REPO}!1 mode=deny"
 
 
