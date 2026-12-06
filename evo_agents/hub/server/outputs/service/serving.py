@@ -1,14 +1,4 @@
-"""The answer of the bytes of an output, or of an attached file, for a caller who may read them: the Content-Type
-``outputs.served_type`` gives, ``nosniff``, the Content-Security-Policy of ``outputs.content_policy`` (HTML and SVG
-get an opaque origin and reach nothing), ``Cross-Origin-Resource-Policy: same-origin``, a Content-Disposition with a
-safe name (an attachment with ``download=true``, and always for a type no viewer of the web shows), its SHA-256 as
-ETag (304 for If-None-Match), and one byte range of a Range header (206, or 416 for one outside the file), so a
-video seeks. The bytes stream from the blob store as it reads them; a store that does not answer is 503.
-
-An interactive answer (``outputs.check_interactive``) is served under ``outputs.INTERACTIVE_POLICY`` when ``cdn``
-says so (the chat's route, for a chat that is not restricted), else under HTML_POLICY, and kept no longer than a
-revalidation (NO_CACHE), so a chat that became restricted takes back the CDNs at once.
-"""
+"""Serving the bytes of an output or an attachment with safe headers and one byte range."""
 
 from __future__ import annotations
 
@@ -35,7 +25,7 @@ def _matches(if_none_match: str | None, etag: str) -> bool:
 
 def _headers(row, download: bool, cdn: bool) -> dict[str, str]:
     attachment = download or not outputs.inline(row.media_type)
-    interactive = bool(getattr(row, "interactive", False))  # an attachment (``attachments``) is never one
+    interactive = bool(getattr(row, "interactive", False))
     return {
         "Content-Security-Policy": outputs.content_policy(row.media_type, interactive=cdn and interactive),
         "X-Content-Type-Options": "nosniff",

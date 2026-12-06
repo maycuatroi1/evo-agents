@@ -1,44 +1,4 @@
-"""The thread of a proposal of the Curator in the project's triage chat, where the project's agent answers it for the
-owner, and what the routes it answers through do (``routes.threads``), behind ``evo-agents worker curator answer``.
-
-A charter whose ``answer_by`` is ``agent`` (``evo_agents.hub.curator.core.ANSWERERS``) has the hub open a thread for each
-proposal a review run records open (``proposals.record_proposal``) and ask again in it when a deferred proposal opens
-again (``collect.reopen_deferred``): ``on_open``, in a savepoint of the caller's transaction, so nothing that goes wrong
-in it undoes the proposal or its reopening. The thread is the one of ``triage.asking_thread``, in the project's triage
-chat ("Triage: <project>"), with the review run's owner, the member the night shift dispatches as, put in it. Its first
-message holds the proposal's facts: its tier and why, its summary, paths and evidence, its draft plan, what accepting it
-makes, and its links; it names the skill SKILL the agent follows and mentions the project's default agent, which starts
-a chat run for the owner at hop 1, as the thread of a failed run does. A proposal has one thread (``proposal_threads``):
-once it opens again after a defer, the hub writes in that thread again and mentions the agent once more
-(``triage.asking_reply``). An owner who is no admin of the project gets the thread without the mention, since only an
-admin's answer counts. With answer_by ``owner`` (the default), the project's triage off or the hub's chats off, the hub
-opens no thread and the proposal waits for an admin as before.
-
-POST /v1/worker/runs/{id}/curator/answer takes the worker token of the worker that holds a chat run (404 for another,
-as the triage routes do), whose thread is a proposal's (404 for any other chat run), and answers that proposal (403 for
-another) for the chat run's dispatcher, the person at the origin of its chain, who must hold the admin role on the
-project (403), while the charter still has answer_by ``agent`` (409) and the proposal is open or deferred (409). It
-answers through ``proposals.answer_proposal_as``, as an admin's answer on the web does, so accepting a proposal of a tier
-the charter's ``planned_tiers`` names makes the Curator's plan. The note, the reason, is required. The audit row
-(``curator.proposal``) and the ledger line name the agent and the chat run, the hub posts a ``Decision:`` line in the
-thread in the agent's name, and the morning brief lists the answers of the agent (``brief``). The admins' answer route
-stays as it is.
-
-When the hub leaves a change of such a proposal open for its owner with a pull request (``changes._reopen``: a tier the
-charter's ``auto_merge`` does not name, a sign, CI that failed, K5 refusing), it says so in the proposal's thread with
-the reason and the pull request (``on_left_open``, in a savepoint of the caller's transaction), and mentions the agent
-when the Judge passed the change and the owner is an admin. POST /v1/worker/runs/{id}/curator/merge, behind
-``evo-agents worker curator merge``, then merges that pull request for the owner, in the same frame as an answer (the
-thread's proposal, 403 for a change of another; an owner who is no admin, 403; answer_by ``agent``, 409), with the
-workers' App at the head the Judge passed, as the hub merges one (``changes.merge_read``, ``changes.merge_at_head``),
-only when ``judge.agent_merge_decision`` allows it on what the hub reads from GitHub then: the change left ``open``,
-its Judge passed, its head the one judged, every sign of its files one of a protected path, its pull request open
-into the default branch and mergeable, the repo's ruleset checked, CI as the charter asks; and when the project's night
-shift is not paused and K5 of the chat run's principal lets it (``autonomy_gates``). Anything else is refused, 409 with
-the reason (503 while GitHub does not answer). The merge writes what the hub's own does (``changes.record_merge``),
-with the agent and the chat run in the audit row, the ledger line and the owner's notice, posts a ``Decision:`` line in
-the thread, and the morning brief lists it.
-"""
+"""The thread of a Curator proposal in the project's triage chat, where the project's agent answers it for the owner."""
 
 from __future__ import annotations
 
@@ -202,7 +162,7 @@ async def on_open(conn: AsyncConnection, proposal_id: int, *, again: bool = Fals
     try:
         async with conn.begin_nested():
             return await _ask(conn, proposal_id, again=again)
-    except Exception as exc:  # a thread is a help: the proposal waits for an admin without it
+    except Exception as exc:
         log.warning(
             "curator thread not opened", extra={"proposal_id": proposal_id, "error": f"{type(exc).__name__}: {exc}"}
         )
@@ -261,7 +221,7 @@ async def on_left_open(conn: AsyncConnection, change_id: int) -> Thread | None:
     try:
         async with conn.begin_nested():
             return await _left(conn, change_id)
-    except Exception as exc:  # a thread is a help: the change waits for its owner without it
+    except Exception as exc:
         log.warning("curator thread not told", extra={"change_id": change_id, "error": f"{type(exc).__name__}: {exc}"})
         return None
 
@@ -376,7 +336,7 @@ async def _merge_now(
         moved = locked is None or _not_left(locked) is not None or locked.head_sha != change.head_sha
         if moved:
             return f"change #{change.id} moved while the hub read GitHub: run the command again", 0, None
-        if await night_paused(conn, change.project_id):  # paused while the hub read GitHub
+        if await night_paused(conn, change.project_id):
             return changes.PAUSED, 0, None
         act = changes.merge_act(change, read)
         said = await autonomy_gates.check(conn, frame.chat_run_id, "K5", **act)

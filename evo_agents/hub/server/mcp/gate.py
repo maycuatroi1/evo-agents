@@ -1,30 +1,4 @@
-"""The gate of the hub's /mcp (``evo_agents.hub.server.mcp.core``): ``McpGate`` takes every request for /mcp before the
-router does:
-
-
-- /mcp and /mcp/ are the one endpoint, and /mcp is answered in place: the mount alone would redirect it to /mcp/
-  with a 307. Any other path under /mcp is 404, and any method but POST 405;
-- the Host must be the host of EVO_HUB_PUBLIC_URL (of --host and --port too, unless the server listens on every
-  interface) or a loopback name, else 421; an Origin, when one is sent, must be the public URL's or a loopback one,
-  else 403. This is the DNS rebinding check of the SDK, which only takes localhost by default and checks the same
-  lists again;
-- the caller needs a live machine token as ``Authorization: Bearer``, else 401: the web session cookie is not taken;
-- or the live token of a worker with X-Evo-Run, the id of a run that worker holds now (``runs.HELD_STATES``, waiting
-  among them) and whose owner still holds a grant on its project; else 403, as for a worker token without the header.
-  The caller is then the agent of that run: its owner, the member who dispatched it (on a shared worker another member
-  than the worker's), with a ``RunScope`` (``security``), the run's project alone, the owner's grant there capped at
-  writer, and never a hub admin, so ``projects.project_access`` holds every tool to
-  it. Once the run leaves the held states, its id opens nothing. The agent of a judge run gets the code graph's tools
-  and hub_projects alone (JUDGE_TOOLS): never a run's events, a plan, a memory or a digest, which the Builder it judges
-  wrote or could have written for it; the agent of a replay run gets none of the tools (REPLAY_TOOLS), which hold the
-  project as it is now. ``tools/list`` shows a run's agent only what it may call (``mcp_tools.offered``): a judge run
-  JUDGE_TOOLS, a replay run none, any other run all but ask_member. X-Evo-Run with a machine token is 400;
-- X-Evo-Project names the session's project and X-Evo-Sink its sink (default claude-code@anthropic); a malformed one is
-  400. The session of a run's agent is the run's project: X-Evo-Project naming another is 403.
-
-Every refusal is the API's JSON error with the request id. Only then does the SDK see the request, with the caller in
-``request.state``.
-"""
+"""McpGate: checks path, host, origin, token, run and session headers of every /mcp request before the SDK."""
 
 from __future__ import annotations
 
@@ -57,14 +31,14 @@ from evo_agents.hub.server.security import (
 
 log = logging.getLogger(__name__)
 
-ENDPOINT = MOUNT + "/"  # the path the mounted app answers at
-MAX_BODY = DEFAULT_MAX_REQUEST_BODY_SIZE  # 4 MiB: a memory escaped as JSON fits several times over
+ENDPOINT = MOUNT + "/"
+MAX_BODY = DEFAULT_MAX_REQUEST_BODY_SIZE
 LOOPBACK = ("127.0.0.1", "localhost", "[::1]")
 EVERY_INTERFACE = ("0.0.0.0", "::", "")
-SESSION = "evo_mcp"  # the key of McpSession in request.state
+SESSION = "evo_mcp"
 _PROJECT = re.compile(PROJECT_NAME)
 _SINK = re.compile(r"[^\x00-\x1f\x7f]{1,100}")
-_RUN = re.compile(r"[1-9][0-9]{0,17}")  # a run's id, within bigint
+_RUN = re.compile(r"[1-9][0-9]{0,17}")
 RUN_ONLY = (
     f"a worker token opens {MOUNT} only for the agent of a run its worker holds, named in {RUN_HEADER}: "
     "`evo-agents hub mcp` sends it inside a run"
@@ -75,7 +49,7 @@ RUN_ONLY = (
 class McpSession:
     project: str | None
     sink: str
-    local_run: int | None = None  # X-Evo-Local-Run: the local run of the session, for plan_step
+    local_run: int | None = None
 
 
 def transport_security(config: HubConfig) -> TransportSecuritySettings:
@@ -119,7 +93,7 @@ class McpGate:
         if refusal is not None:
             await refusal(scope, receive, send)
             return
-        # A copy: the access line of RequestContext keeps the path as sent. The state is shared, so is the caller.
+        # a copy: the access line of RequestContext keeps the path as sent; the state, and so the caller, is shared
         await self.app({**scope, "path": ENDPOINT, "raw_path": ENDPOINT.encode()}, receive, send)
 
     async def _check(self, request: Request):
@@ -149,7 +123,7 @@ class McpGate:
         if project is not None and not _PROJECT.fullmatch(project):
             return error_response(request, 400, f"{PROJECT_HEADER} must be the name of a project on the hub")
         scope = request.state.principal.scope
-        if scope is not None:  # the agent of a run: its session is the run's project
+        if scope is not None:
             if project is not None and project != scope.project:
                 message = (
                     f"run {scope.run_id} is of project {scope.project}: its agent cannot open a session of {project}"
@@ -163,9 +137,7 @@ class McpGate:
         declared = request.headers.get("content-length")
         if declared is not None and (not declared.isdigit() or int(declared) > MAX_BODY):
             return error_response(request, 413, f"an MCP message is at most {MAX_BODY // (1024 * 1024)} MiB")
-        local = request.headers.get(
-            LOCAL_RUN_HEADER
-        )  # a value that is no run id is no run: the step is written as ever
+        local = request.headers.get(LOCAL_RUN_HEADER)
         local_run = int(local) if local is not None and _RUN.fullmatch(local) and scope is None else None
         setattr(request.state, SESSION, McpSession(project, sink, local_run))
         return None
@@ -181,24 +153,23 @@ class McpGate:
         token = token.strip()
         kind = WORKER if token.startswith(PREFIXES[WORKER]) else MACHINE
         run = request.headers.get(RUN_HEADER)
-        # Decided by the kind of token and the header alone, before the database.
         if kind == WORKER and run is None:
             return error_response(request, 403, RUN_ONLY)
         if kind != WORKER and run is not None:
             return error_response(request, 400, f"{RUN_HEADER} goes with a worker token: a machine token is no run's")
         if run is not None and not _RUN.fullmatch(run):
             return error_response(request, 400, f"{RUN_HEADER} must be the id of a run")
-        run_id = None if run is None else int(run)  # given with a worker token alone
+        run_id = None if run is None else int(run)
         config, engine = request.app.state.config, request.app.state.engine
         try:
             principal = await authenticate(engine, token, kind, config)
             if principal is not None and run_id is not None:
                 async with engine.begin() as conn:
                     principal = await run_principal(conn, principal, run_id)
-        except (psycopg.OperationalError, sa_exc.OperationalError) as exc:  # PoolTimeout is one; bugs stay 500s
+        except (psycopg.OperationalError, sa_exc.OperationalError) as exc:
             log.warning("cannot check a credential: database unavailable", extra={"error": type(exc).__name__})
             return error_response(request, 503, "the hub database is unavailable; try again shortly")
-        except HTTPException as exc:  # a run its worker does not hold
+        except HTTPException as exc:
             log.warning("mcp request refused: run not held", extra={"run_id": run_id, "reason": http_detail(exc)})
             return error_response(request, exc.status_code, http_detail(exc))
         if principal is None:

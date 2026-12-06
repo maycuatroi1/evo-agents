@@ -33,7 +33,7 @@ from evo_agents.hub.server.security import Principal, holds
 
 log = logging.getLogger(__name__)
 
-PLAN = "curator.plan"  # an accepted proposal became a plan: "<project>/<plan> proposal:<id> change:<id> branch=<b>"
+PLAN = "curator.plan"
 
 
 class CuratorAdmins(ProjectScope):
@@ -122,7 +122,7 @@ async def _make_plan(conn: AsyncConnection, access: ProjectAccess, user: Princip
         body, plan_id, branch, rows = await _plan_body(conn, access, proposal, draft, named)
         schema_checked(body, plan_id)
         label = access.push_label(proposal.label)
-        async with conn.begin_nested():  # a store refused after its insert takes nothing with it
+        async with conn.begin_nested():
             stored = await store(
                 conn,
                 access,
@@ -166,7 +166,7 @@ async def plan_from_proposal(conn: AsyncConnection, access: ProjectAccess, user:
     return change_id
 
 
-STUCK_STATES = ("open", "closed")  # the states of a change with no plan that may be planned again
+STUCK_STATES = ("open", "closed")
 
 
 def _stuck(found) -> bool:

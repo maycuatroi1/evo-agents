@@ -8,16 +8,16 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from evo_agents.hub.server.signals.models import PRINTABLE  # the regex of projects.PRINTABLE, in a leaf module
+from evo_agents.hub.server.signals.models import PRINTABLE
 from evo_agents.hub.skills import MAX_BUNDLE
 
-PUBLISH = "skill.publish"  # audit action; the target is skill:global/<name> or skill:project/<project>/<name>
-AUDIENCE = "skill.audience"  # audit action; the target is skill:global/<name> audience=<was>-><is>
+PUBLISH = "skill.publish"
+AUDIENCE = "skill.audience"
 SCOPES = ("global", "project")
-AUDIENCES = ("everyone", "admins")  # who reads a global skill: every signed-in member, or hub admins alone
+AUDIENCES = ("everyone", "admins")
 EVERYONE, ADMINS = AUDIENCES
 MAX_SOURCE_REPO = 200
-SKILL_NAME = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"  # evo_agents.hub.skills.NAME
+SKILL_NAME = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
 UNAVAILABLE = "the blob store did not answer; no version was created, try again shortly"
 AUDIENCE_TEXT = "who reads a global skill: every signed-in member, or hub admins alone; a project skill is everyone's"
 

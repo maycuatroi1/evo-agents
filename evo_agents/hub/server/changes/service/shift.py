@@ -1,4 +1,4 @@
-"""The night shift's side of the Curator's changes (``evo_agents.hub.server.changes.service.job`` describes the design): it
+"""The night shift's side of the Curator's changes (``docs/curator.md`` describes the design): it
 queues the judge run of a change waiting for one and the Builder of a planned change, and moves a change on when a run
 of it ends."""
 
@@ -31,8 +31,8 @@ from evo_agents.hub.server.runs.service.views import lock_plan, plan_activity
 
 log = logging.getLogger(__name__)
 
-BUILD = "curator.build"  # the night shift queued a change's Builder: "<project>/<plan> run:<id> change:<id>"
-JUDGE = "curator.judge"  # the night shift queued a change's judge run: "<project>/<plan> run:<id> change:<id> ..."
+BUILD = "curator.build"
+JUDGE = "curator.judge"
 
 
 async def _owner_secret(conn: AsyncConnection, owner_id: int, project_id: int, name: str | None) -> bool:
@@ -121,7 +121,7 @@ async def _build_wait(conn: AsyncConnection, due, gate, change, runtime: str, *,
         )
     why, repos = None, await change_repos.repo_names(conn, change)
     forge = forge_named(change.forge)
-    if forge is not None and forge.waits_on_rulesets:  # the ruleset of each of its repos (``service.repos``)
+    if forge is not None and forge.waits_on_rulesets:
         why = await change_repos.ruleset_waits(conn, due.project_id, repos, curator_app=curator_app)
     elif forge is not None and forge.pushes_with_git_secret:
         why = await _git_secret_wait(conn, due, change)
@@ -175,12 +175,12 @@ async def queue_builder(conn: AsyncConnection, due, gate, *, curator_app: bool, 
             )
             try:
                 run_id = await insert_run(conn, values)
-            except IntegrityError:  # another run of the plan got in first
+            except IntegrityError:
                 why = f"a run of its plan {change.plan_id} got in first: the night shift builds it once that run ends"
             else:
                 await _builder_queued(conn, due, gate, change, run_id)
                 return run_id
-        assert why is not None  # _build_wait gives the plan or why it waits
+        assert why is not None
         skipped.append(await _waits(conn, change, why))
     log.info("no curator change to build", extra={"project": due.project, "why": "; ".join(skipped)})
     return None
@@ -198,8 +198,8 @@ async def queue_judge(conn: AsyncConnection, due, gate) -> int | None:
     await lock_plan(conn, due.project_id, waiting.plan_id)
     activity = await plan_activity(conn, due.project_id, waiting.plan_id)
     if activity.plan_run is not None or activity.steps:
-        return None  # a Builder of the change still runs: never both at once
-    row = await repo_store.next_to_judge(conn, waiting.id)  # a change in several repos: one repo at a time
+        return None
+    row = await repo_store.next_to_judge(conn, waiting.id)
     repo, head_sha = (row.repo, row.head_sha) if row is not None else (waiting.repo, waiting.head_sha)
     usable = {name for name in runs.RUNTIMES if duty.runtime(name) is not None and name not in gate.avoid}
     cleared = judge.codex_cleared(access.rules, waiting.proposal_label)
@@ -207,7 +207,7 @@ async def queue_judge(conn: AsyncConnection, due, gate) -> int | None:
         charter.get("judge") or {}, charter.get("builder") or {}, codex_allowed=cleared, worker_runtimes=usable
     )
     problems = duty.unfit(due.project, "judge", [repo], runtime)
-    if runtime in gate.avoid:  # its dependency waits its backoff, and no other runtime is on duty
+    if runtime in gate.avoid:
         problems = [f"{runtime} is held off: it failed of an infra cause"]
     if problems:
         log.info("no judge run yet", extra={"project": due.project, "why": "; ".join(problems)})
@@ -226,7 +226,7 @@ async def queue_judge(conn: AsyncConnection, due, gate) -> int | None:
     values["max_attempts"] = 1  # a judge run that ends without a verdict is tried again by the change, not the reaper
     try:
         run_id = await insert_run(conn, values)
-    except IntegrityError:  # another judge run of the project is active
+    except IntegrityError:
         return None
     await set_change(conn, waiting.id, state="judging", judge_run_id=run_id, reason=None)
     if row is not None:

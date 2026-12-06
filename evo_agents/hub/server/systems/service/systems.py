@@ -1,11 +1,4 @@
-"""Who may read and write the agent systems of a project, and what a read or a write of one gives (``docs/hub.md``,
-Agent systems; ``evo_agents.hub.system.spec``).
-
-Every member of the project reads its systems; writing one needs the admin role on it. A spec is checked
-(``system_spec.check`` and ``check_refs``) and pinned (``system_spec.pin``) before it is written: a pinned node that
-names no version is pinned at its profile's latest. Writes are audited as ``system.*``. A write refused with the system
-as the hub holds it raises ``Refused``, which the route answers with ``SystemConflict``.
-"""
+"""Who may read and write the agent systems of a project, and what a read or a write gives."""
 
 from __future__ import annotations
 
@@ -223,7 +216,7 @@ async def put(
             return SystemWritten(**out.model_dump(), created=False, changed=False)
         await write_spec(conn, user, access, slug, found, held, refs)
         written = await system_store.one(conn, access.project_id, slug)
-        assert written is not None  # write_spec wrote it in this transaction
+        assert written is not None
         refs = await system_store.refs(conn, access.project_id)
         out = _out(access, written, written.spec, written.revision, refs)
         return SystemWritten(**out.model_dump(), created=held is None, changed=True)

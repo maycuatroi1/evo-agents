@@ -1,19 +1,4 @@
-"""Signing in on the web with GitHub's web application flow, and the session cookie it ends with.
-
-GET /v1/auth/web/login makes a state and a PKCE S256 verifier, keeps both in a signed cookie that lives for
-LOGIN_WINDOW seconds and goes only to the callback, and redirects to GitHub with redirect_uri set to
-EVO_HUB_PUBLIC_URL + CALLBACK. Its ``next`` is the page of the hub to come back to, an invite link's for one; the
-cookie keeps it when ``return_path`` takes it as a relative path inside the hub, and any other value is ignored.
-GET /v1/auth/web/callback compares the state GitHub returns with the cookie's in constant time, exchanges the code
-with the client secret and the verifier, asks GitHub whose token it got, drops that token, and sets the session
-cookie (HttpOnly, Secure, SameSite=Lax, Path=/) on a new ``web`` row of tokens before redirecting to that page, or
-to / without one. A state that does not match answers 400 and creates nothing; either way the login cookie
-is spent. POST /v1/auth/web/logout revokes the session and deletes the cookie, and GET /v1/auth/web/csrf hands out
-the X-Evo-CSRF value the session's writes need.
-
-Every route here answers 503 until the client id and secret, the session secret and the public URL are all set;
-the CLI's device flow does not depend on any of them but the client id.
-"""
+"""Signing in on the web with GitHub's web application flow, and the session cookie."""
 
 from __future__ import annotations
 
@@ -49,13 +34,13 @@ log = logging.getLogger(__name__)
 
 CALLBACK = "/v1/auth/web/callback"
 LOGIN_COOKIE = "evo_hub_login"
-LOGIN_WINDOW = 600  # seconds between leaving for GitHub and coming back
+LOGIN_WINDOW_SECONDS = 600
 LOGIN_PURPOSE = "web-login"
-SCOPE = "read:user"  # reading the login needs nothing more
+SCOPE = "read:user"
 AFTER_LOGIN = "/"
 RESTART = "start again at /v1/auth/web/login"
 _ERROR_CODE = re.compile(r"[a-z_]{1,64}")
-_RETURN_PATH = re.compile(r"/(?![/\\])[\x21-\x7e]{0,2047}")  # one "/", then printable ASCII without spaces
+_RETURN_PATH = re.compile(r"/(?![/\\])[\x21-\x7e]{0,2047}")
 
 router = APIRouter(prefix="/v1/auth/web", tags=["auth"])
 UNCONFIGURED = {503: {"model": ErrorBody, "description": "web sign-in is not configured"}}
@@ -86,7 +71,7 @@ def return_path(value: object) -> str | None:
 
 def _set_login_cookie(response: Response, value: str) -> None:
     response.set_cookie(
-        LOGIN_COOKIE, value, max_age=LOGIN_WINDOW, path=CALLBACK, secure=True, httponly=True, samesite="lax"
+        LOGIN_COOKIE, value, max_age=LOGIN_WINDOW_SECONDS, path=CALLBACK, secure=True, httponly=True, samesite="lax"
     )
 
 
@@ -122,7 +107,7 @@ async def web_login(
     payload = {"state": state, "verifier": verifier}
     if return_path(next_path):
         payload["next"] = next_path
-    _set_login_cookie(response, sign(config.session_secret, LOGIN_PURPOSE, payload, LOGIN_WINDOW))
+    _set_login_cookie(response, sign(config.session_secret, LOGIN_PURPOSE, payload, LOGIN_WINDOW_SECONDS))
     return response
 
 

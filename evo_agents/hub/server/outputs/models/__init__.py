@@ -1,15 +1,4 @@
-"""The shapes of the outputs of runs (``evo_agents.hub.outputs``): the ``RunOutput`` every answer carries and the URL
-its reader fetches the bytes from, what a machine sends, the settings and limits a project and a run answer, and the
-parameters and answers of the routes of the bytes. The notification settings of a member (the notices they turned
-off, tiers, quiet hours) are in ``notices``, apart: they take the kinds of ``push_tiers``, which reaches the rest of
-the server, and what imports ``RunOutput`` needs none of that.
-
-An output's ``url`` is a path of this hub that answers its bytes to whoever may read what listed it: the run's
-readers for the outputs of a run (GET /v1/projects/{p}/runs/{id}/outputs/{oid}/content), the decision's readers for
-the outputs a question carries (GET /v1/projects/{p}/decisions/{id}/outputs/{oid}/content), and the chat's members
-who read the message for those a chat message carries (GET /v1/chats/{id}/outputs/{oid}/content). ``?download=true``
-asks for it as an attachment (``service.content``).
-"""
+"""The shapes of the outputs of runs."""
 
 from __future__ import annotations
 

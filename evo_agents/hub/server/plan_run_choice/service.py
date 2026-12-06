@@ -39,7 +39,7 @@ async def _entry_usable(conn: AsyncConnection, project_id: int, slug: str) -> bo
 
 async def checked(conn: AsyncConnection, user: Principal, access: ProjectAccess, row) -> PlanRunChoice:
     if row is None:
-        return PlanRunChoice(saved=False, defaulted=[], updated_at=None)  # pyright: ignore[reportCallIssue]  # each field has its default
+        return PlanRunChoice(saved=False, defaulted=[], updated_at=None)  # pyright: ignore[reportCallIssue]
     values = {name: getattr(row, name) for name in FIELDS}
     defaulted = []
     if values["target"] == SYSTEM and not await _entry_usable(conn, access.project_id, values["system"]):

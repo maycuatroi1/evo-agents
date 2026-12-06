@@ -1,11 +1,4 @@
-"""What the routes of the memories do: the read rule, the write rule and the fences of a run, the paging of a listing
-and the history of a memory, each request in one transaction (``UnitOfWork``) that reads and writes through the
-repository.
-
-A refusal is a domain error with the message the API has always given. A write whose ``if_revision`` is not the
-revision the hub holds raises ``Stale``, a 409 carrying the current version when the caller may see it, which the
-route answers with that version; nothing is written before it, so the transaction rolls back.
-"""
+"""The read and write rules of /v1/memories, each request in one transaction."""
 
 from __future__ import annotations
 
@@ -113,7 +106,7 @@ async def _accesses(conn: AsyncConnection, user: Principal, project: str | None)
 def _reached(user: Principal, accesses: dict[str, ProjectAccess], scope, project, location, reach) -> tuple[dict, dict]:
     narrowed = accesses[project].project_id if project is not None and project in accesses else None
     shape = {
-        "personal": user.scope is None,  # the agent of a run reads no personal memory
+        "personal": user.scope is None,
         "scope": scope is not None,
         "project": narrowed is not None,
         "location": location is not None,
@@ -131,7 +124,7 @@ def _reached(user: Principal, accesses: dict[str, ProjectAccess], scope, project
 
 
 def _size(memory: Memory) -> int:
-    return len(memory.body)  # characters: a cheap bound of the page, which needs no exactness
+    return len(memory.body)
 
 
 def _not_found(memory_id: int) -> str:
@@ -196,7 +189,7 @@ async def listed(
         *reach, project = await agents.reach(conn, user, agent, project)
         accesses = await _accesses(conn, user, project)
         if project is not None and not accesses:
-            return Page(items=[], next_cursor=None)  # a hub admin without a grant
+            return Page(items=[], next_cursor=None)
         shape, bound = _reached(user, accesses, scope, project, location, reach)
         items: list[Memory] = []
         budget, scanned, following, reader = PAGE_BYTES, 0, None, Reader(conn, user)
@@ -236,7 +229,7 @@ async def search(
         *reach, project = await agents.reach(conn, user, agent, project)
         accesses = await _accesses(conn, user, project)
         if project is not None and not accesses:
-            return Results(items=[])  # a hub admin without a grant
+            return Results(items=[])
         shape, bound = _reached(user, accesses, scope, project, location, reach)
         found: list[Found] = []
         budget, reader = PAGE_BYTES, Reader(conn, user)
@@ -286,7 +279,7 @@ async def _target(conn: AsyncConnection, body: MemoryIn, user: Principal) -> tup
         return None, None
     access = await project_access(conn, user, body.project)
     if not holds(access.role, "writer"):
-        access.push_label(None)  # raises the write rule's 403, which checks the role first
+        access.push_label(None)
     if body.location != HARNESS and not await repository.has_repo(conn, access.project_id, body.location):
         raise Unprocessable(
             f"location must be {HARNESS} or a repo of project {body.project}: see `evo-agents hub project list --json`"
@@ -384,7 +377,7 @@ async def put(engine: AsyncEngine, user: Principal, body: MemoryIn, sink: str) -
         try:
             memory_id = await _store(conn, user, body, project_id, profile_id, held, label)
             memory = await _written(conn, user, project_id, memory_id, PUT)
-        except sa_exc.IntegrityError as exc:  # the checks above match the schema's; this is a backstop
+        except sa_exc.IntegrityError as exc:
             if not isinstance(exc.orig, psycopg.errors.IntegrityError):
                 raise
             log.warning("memory write refused by the schema", extra={"constraint": exc.orig.diag.constraint_name})
@@ -399,7 +392,7 @@ async def delete(engine: AsyncEngine, user: Principal, memory_id: int, if_revisi
         row, access = await readable(conn, user, memory_id, sink, lock=True)
         held = row.memory
         if access is not None:
-            access.push_label(held.label)  # the write rule
+            access.push_label(held.label)
         await agents.check_write(conn, user, held.type, held.id, row.profile_id, held.project or "")
         if held.deleted:
             return Written(**held.model_dump(), created=False, changed=False)
@@ -418,7 +411,7 @@ async def lower_audience(engine: AsyncEngine, user: Principal, memory_id: int, b
         if access is None or not holds(access.role, "admin"):
             where = f"project {held.project}" if access else "a project, and a personal memory is in none"
             raise Forbidden(f"lowering the audience of a memory needs the admin role on {where}")
-        access.push_label(held.label)  # the write rule
+        access.push_label(held.label)
         current, wanted = label_audience(held.label), frozenset(body.audience)
         if not wanted <= current:
             raise Unprocessable("the audience may only lose principals here: a write of the memory adds them")
@@ -475,7 +468,7 @@ async def revisions(
                 oldest_seen = True
                 break
         if not oldest_seen and before is not None and before > 1:
-            following = before  # the limit or the scan bound ended this page
+            following = before
     return Revisions(memory_id=memory_id, items=items, next_before=following)
 
 

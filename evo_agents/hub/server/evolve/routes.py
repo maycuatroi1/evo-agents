@@ -1,6 +1,4 @@
-"""The evolve routes of the Curator: each hands the request's parts and the app's engine to the service
-(``service.start``, ``service.views``, ``service.worker``), which opens the transaction; the package's docstring says
-what they do."""
+"""The evolve routes of the Curator; each hands the request to the service, which opens the transaction."""
 
 from __future__ import annotations
 

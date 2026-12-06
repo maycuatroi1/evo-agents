@@ -1,10 +1,4 @@
-"""The rows of a project's cron jobs and their fires (``evo_agents.hub.tables.areas.cron``; ``docs/hub.md``, Cron jobs): one
-job as the hub holds it now, a project's jobs, writing a job by revision, its pause, its fires and the last fire of
-each job. The routes of ``evo_agents.hub.server.cron.service.jobs`` check who may; these only read and write, SQLAlchemy Core
-on ``evo_agents.hub.tables.core``.
-
-Outside ``evo_agents.hub.server``: the hub's job worker, which fires the jobs, imports it.
-"""
+"""The SQL of a project's cron jobs and their fires; the hub's job worker imports it too."""
 
 from __future__ import annotations
 
@@ -19,7 +13,7 @@ from sqlalchemy.orm import aliased
 
 from evo_agents.hub.tables import core as tables
 
-WORK = ("profile_id", "chat_id", "prompt", "plan_id", "command", "repo", "timeout_minutes")  # what a kind starts
+WORK = ("profile_id", "chat_id", "prompt", "plan_id", "command", "repo", "timeout_minutes")
 FIRE_KEYS = ("id", "scheduled_for", "manual", "outcome", "reason", "run_id", "created_at", "handled_at")
 
 
@@ -33,7 +27,7 @@ class Job:
     timezone: str
     kind: str
     profile_id: int | None
-    agent: str | None  # the handle of the profile
+    agent: str | None
     chat_id: int | None
     prompt: str | None
     plan_id: str | None
@@ -41,7 +35,7 @@ class Job:
     repo: str | None
     timeout_minutes: int | None
     owner_id: int
-    owner: str  # the owner's login
+    owner: str
     revision: int
     updated_by: str | None
     created_at: datetime
@@ -49,7 +43,7 @@ class Job:
     paused_at: datetime | None
     paused_by: str | None
     paused_reason: str | None
-    resumed_at: datetime | None  # when it was resumed last; None: never
+    resumed_at: datetime | None
 
     def work(self) -> dict:
         return {key: getattr(self, key) for key in WORK}

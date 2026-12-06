@@ -1,13 +1,4 @@
-"""The networks of a project (``tables.project_networks``) and what a worker's daemon found of them
-(``workers.networks``), plan workers-know-their-networks.
-
-- An admin of a project lists, sets and deletes its networks (``listed``, ``put``, ``remove``).
-- The heartbeat answer names the networks a worker probes (``to_probe``): those of every project it takes runs for,
-  the projects it serves (``worker_projects``), its pool serves (``worker_pool_projects``), or whose agent's pool it is
-  a node of.
-- The heartbeat's report of those probes is judged against the networks as the hub holds them (``judged``) and kept in
-  ``workers.networks``, which the placement reads for the label net=<name> (``placement.network_labels``).
-"""
+"""The SQL of a project's networks and what a worker's daemon found of them."""
 
 from __future__ import annotations
 

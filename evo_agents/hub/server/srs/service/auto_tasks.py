@@ -1,51 +1,4 @@
-"""The tasks of an approved use case, and of an approved version (criterion a8 of plan srs-conflicts-and-tasks).
-
-Each use case is approved on its own: a review that makes it approved releases its revision into the document's
-approved baseline (``revisions``) and emits ``srs.use_case.approved`` with the release. ``released`` takes that release
-when the hub delivers the event and, when the project enables the plugin tasks, does to the project's tasks what the
-release did to the use case, as below for a version: a frame task when the use case is new to the baseline (or a
-comment on the open frame task it has already, made by an earlier approval), comments on the open tasks of a use case
-that changed, with the comparison of the version of the release before and this one, and cancellations of those of a
-use case removed. The releases one review made form a batch: the last of them handled hands one run of @ba that splits
-every frame task the batch made. It is idempotent by release: its ``tasks`` column is claimed first. A version's approval comes after the approval of every use case it needs reviewed, so
-``approved`` no longer touches use cases: it keeps its row of srs_approval_tasks and nothing more.
-
-What follows is what the approval of a version did before use cases were approved one by one. When a version of a
-document is approved and the project enables the plugin tasks, ``approved`` compared it with the
-version approved before it (none the first time) and kept the project's tasks in step with its use cases:
-
-- a use case new in the version gets one frame task, titled with its code and title and linked to it: of type story
-  when the project has that type (its first type otherwise), in the first status, carrying the document's label, made
-  by the approver. Its external_key (``tables.areas.srs.frame_task_key``: the document, the version, the use case's code) is
-  how a second call finds it, so a call again or a replay makes no second one;
-- a use case that changed, itself or a business rule under it (added, changed, moved or dropped), gets a comment of
-  the approver on each open task linked to it (one whose status is not of group done or cancelled), with the link of
-  the comparison of the two versions;
-- a use case the version dropped moves each open task linked to it to the first status of group cancelled; the
-  task's history names the hub, with the reason. A project whose statuses have no such group keeps the task, which
-  gets a comment saying so.
-
-A frame task made and a task cancelled each emit ``tasks.status`` (cause ``srs_approval``, the document and version
-its source; ``evo_agents.hub.tasks.status``), in the same transaction.
-
-Then the hub hands @ba a task run (``task_dispatch.hand_own_task``) that splits each open frame task of the document
-with no child task yet into child tasks (``split_task``, the skill srs-tasks of @ba's pack), which it makes with
-``tasks__create``, the frame task their parent, linked to the use case: that tool acts, for this run alone, for the
-approver, whom srs_approval_tasks keeps for the run (``approved_by``, ``split_run_id``). When the agent type ba is not
-on, is past its cap, or no frame task waits, there is no run and the outcome says why.
-
-Everything goes through ``approved``, which takes (the document, the version approved, the version approved before,
-the approver): the data the event ``srs.version.approved`` carries (plan loop-engine, criterion a3). The approval
-emits that event (``events.version_approved``) and no longer calls ``approved``: the plugin's events contribution
-``approvals`` (``handlers.on_version_approved``) calls it with the event's payload when the hub delivers it, in the
-delivery's transaction, in every project that enables the plugin tasks, whether its Loop is on or off. It is
-idempotent by (document, version approved): srs_approval_tasks holds one row a version, claimed first, so a second
-call, an event delivered twice included, makes no task, comment or run.
-
-The plugin srs imports no other core plugin: it reads the config of the plugin tasks with the hub's config layers and
-writes the rows of its tasks through the hub's tables (``tables.tasks``, in ``repository.tasks``), as the plugin tasks
-reads srs's items.
-"""
+"""The tasks of an approved use case, and of an approved version, kept in step by the plugin tasks."""
 
 from __future__ import annotations
 
@@ -71,14 +24,14 @@ from evo_agents.plugins import config as plugin_config
 
 log = logging.getLogger(__name__)
 
-TASKS = "tasks"  # the plugin whose tasks an approval keeps (evo_agents.hub.server.tasks)
+TASKS = "tasks"
 USE_CASE, BUSINESS_RULE = "use_case", "business_rule"
-CANCELLED = "cancelled"  # the group of the status a task of a dropped use case moves to
-FINISHED_GROUPS = ("done", CANCELLED)  # evo_agents.hub.server.tasks.FINISHED: a task nobody works on any more
-FRAME_TYPE = "story"  # a frame task's type, when the project has it
-MAX_FRAMES = 50  # the frame tasks one split run names
-APPROVED_STATES = ("approved", "superseded")  # of a version that was approved, now or before a newer one
-BY_USE_CASE = (  # the outcome of a version's approval: its use cases were each approved, and handled, before it
+CANCELLED = "cancelled"
+FINISHED_GROUPS = ("done", CANCELLED)
+FRAME_TYPE = "story"
+MAX_FRAMES = 50
+APPROVED_STATES = ("approved", "superseded")
+BY_USE_CASE = (
     "every use case of the version was approved on its own before it, and its tasks kept then (srs.use_case.approved)"
 )
 
@@ -86,11 +39,11 @@ BY_USE_CASE = (  # the outcome of a version's approval: its use cases were each 
 @dataclass(frozen=True)
 class TasksConfig:
     prefix: str
-    first: str  # the status a new task takes
-    cancelled: str | None  # the first status of group cancelled
-    finished: tuple[str, ...]  # the statuses of groups done and cancelled
-    type: str  # a frame task's
-    groups: tuple[tuple[str, str], ...] = ()  # (status, its group) of each status
+    first: str
+    cancelled: str | None
+    finished: tuple[str, ...]
+    type: str
+    groups: tuple[tuple[str, str], ...] = ()
 
     def ref(self, number: int) -> str:
         return f"{self.prefix}-{number}"
@@ -134,7 +87,7 @@ class _Approval:
     approver_id: int
     approver: str
     config: TasksConfig
-    release: tuple[str, int] | None = None  # (code, rev) of the use case a release approved
+    release: tuple[str, int] | None = None
 
     @property
     def number(self) -> int:
@@ -341,8 +294,7 @@ def split_task(
 async def _split(
     conn: AsyncConnection, work: _Approval, only: list[int] | None = None
 ) -> tuple[int | None, str | None]:
-    # Imported here: task_dispatch's own imports go round a cycle (agent_packs, runs, claims) when it is the first
-    # module of the server a process loads, which a job that imports this module first would make it.
+    # imported here: task_dispatch's imports go round a cycle when it is the first server module loaded
     from evo_agents.hub.server.runs.service.task_dispatch import hand_own_task
 
     frames = await _frames_to_split(conn, work, only)
@@ -452,7 +404,7 @@ async def released(conn: AsyncConnection, release_id: int, batch: list[int] | No
         work = replace(work, release=work.release if cases == 1 else ("", cases))
         outcome.split_run_id, outcome.no_split = await _split(conn, work, frames)
         split = {"split_run_id": outcome.split_run_id, "no_split": outcome.no_split}
-        for other in set(batch or []) - {release_id}:  # the batch's split run, on each release that made a frame
+        for other in set(batch or []) - {release_id}:
             await rows.add_to_release(conn, other, split)
     elif frames is None:
         outcome.no_split = PENDING_SPLIT

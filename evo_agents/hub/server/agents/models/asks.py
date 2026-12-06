@@ -13,10 +13,10 @@ from evo_agents.hub.server.chats.models.agents import Handle
 from evo_agents.hub.server.systems.models.work_status import Outcome
 from evo_agents.hub.system import context as system_context
 
-ANSWER_IN_THREAD = 2048  # bytes of the answer the asking run's thread shows; the agent gets it whole
+ANSWER_IN_THREAD = 2048
 THREAD_CUT_MARK = "\n[cut by the hub: {omitted} of {total} bytes left out; message #{message} has the whole answer]"
-LAST_REPLY_SCAN = 200  # the last messages of a run last_reply reads to step over the lines of its pushes, one a repo
-CHAIN_MOST = 50  # the runs of a session last_reply goes back through
+LAST_REPLY_SCAN = 200
+CHAIN_MOST = 50
 NOT_HANDED = (
     "run {run} was handed no work by an ask, a mention or a reassignment: `agent answer` records the outcome of the "
     "work another agent handed this run's session"

@@ -1,17 +1,4 @@
-"""The revisions of each use case of a document, and its approved baseline (srs_use_case_revisions and
-srs_use_case_releases, migration 0226).
-
-- A use case has revisions r1 and up. ``record`` writes one, in the transaction of the save, each time a version changes
-  how the use case reads (``fingerprints``: its title, code, fields and body, and the business rules under it with
-  theirs; not its place), and one with no fingerprint when a version drops it. Its author is the version's.
-- ``history`` reads a document's revisions and releases at once: the revision of a use case at a version (``at``), its
-  newest release (``release``: the document's approved baseline holds the use case at that revision, or no longer
-  holds it when the release is a removal), and who wrote a revision of it since that release (``authors``), who may not
-  review it.
-- ``release`` keeps an approved revision as the use case's newest release, never one older than the release it has.
-- A writer sends a revision to review on its own (``submit``), and a request for changes takes it back (``unsubmit``);
-  @ba's review of that round is kept on the revision (``review_run``).
-"""
+"""The revisions of each use case of a document, and its approved baseline."""
 
 from __future__ import annotations
 
@@ -28,7 +15,7 @@ from evo_agents.hub.server.srs.models.doc import Document
 from evo_agents.hub.tables import core as tables
 
 USE_CASE, BUSINESS_RULE = "use_case", "business_rule"
-ADDED, CHANGED, REMOVED = "added", "changed", "removed"  # tables.areas.srs.RELEASE_CHANGES
+ADDED, CHANGED, REMOVED = "added", "changed", "removed"
 
 
 def _own(item) -> list:

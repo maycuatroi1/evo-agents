@@ -1,9 +1,4 @@
-"""The notices of group chats (``evo_agents.hub.chats``): to a person someone mentioned in a chat (chat_mention) or
-added to one (chat_added), never to the one who did it, through the outbox of ``notifications``. In a restricted chat
-(``chats.service.access``) a notice names the chat and links to it, nothing more: no sender, no text. A notice is kept
-in the project of one of the chat's agents, a restricted one first (``ChatAccess.notice_project``), so a member who
-loses the grant on it stops getting it; one of a chat without agents is kept in no project.
-"""
+"""The notices of group chats: mentions and new chats."""
 
 from __future__ import annotations
 
@@ -14,7 +9,7 @@ from evo_agents.hub.server.chats.models.access import ChatAccess
 from evo_agents.hub.server.chats.repository import bridges
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 
-EXCERPT_CHARS = 1000  # of a message in the notice of a mention
+EXCERPT_CHARS = 1000
 
 
 async def notice_mention(conn: AsyncConnection, chat: ChatAccess, user_id: int, message_id: int, body: str) -> int:

@@ -63,7 +63,7 @@ async def add_email(engine: AsyncEngine, user: Principal, login: str | None, ema
         if await repository.count(conn, member_id) >= MAX_EMAILS:
             raise HTTPException(422, f"{name} holds {MAX_EMAILS} emails, the most a member does: remove one first")
         new = await repository.add(conn, member_id, email)
-        if new is None:  # another member took it since the check
+        if new is None:
             raise HTTPException(409, f"{email} is the email of another member on this hub")
         await _audit(conn, user, audit.EMAIL_ADD, new.id, name)
     return UserEmail(id=new.id, email=new.email, login=name, created_at=new.created_at), True

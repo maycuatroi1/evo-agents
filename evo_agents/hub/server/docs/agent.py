@@ -1,12 +1,4 @@
-"""The tool of the feature docs on the hub's /mcp: ``docs__read``, which reads the documents of the project.
-
-The hub lists it in a session whose project has the feature on, and checks its arguments against the manifest's
-schema first. It reads for a person: the agent of a chat run for the person who mentioned the agent (the origin of the
-chain, ``chats.models.runs.ChatRun.dispatcher_id``), the agent of any other run for the member who dispatched it, anyone else
-for themselves. A document is read when that person sees it through the session's sink and, when the run's worker is
-another member's, when that member does too: what the tool answers reaches the machine the agent runs on. A refusal is
-the tool's error text.
-"""
+"""The ``docs__read`` tool of the hub's /mcp."""
 
 from __future__ import annotations
 
@@ -101,7 +93,7 @@ async def _document(conn: AsyncConnection, who: Reader, slug: str, number: int |
 
 async def read(params: dict, context: CoreContext) -> dict:
     arguments = params.get("arguments") or {}
-    assert context.engine is not None  # the hub hands a tool its engine
+    assert context.engine is not None
     try:
         async with UnitOfWork(context.engine) as conn:
             who = await reader(conn, params, context)

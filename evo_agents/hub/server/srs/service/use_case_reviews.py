@@ -1,35 +1,4 @@
-"""The review of single use cases of a version in review (plan srs-use-case-review), and of a use case sent to review on
-its own.
-
-A version that goes to review has *use cases to review*: those it adds, those it changes (the use case itself, or a
-business rule under it added, changed or dropped) and those it drops, compared with the version approved last; when no
-version of the document was approved yet, every use case. A use case the approved baseline holds and the version
-dropped is one too (``revisions``). A use case that only moved needs no review, and nothing else of the document
-(section, screen, NFR, CBR, glossary, approval page, revision history) is reviewed on its own.
-
-Each use case has revisions, r1 and up (``revisions``): a review is of the revision the use case has in the version it
-was recorded on. A writer approves or asks for changes on one use case (``srs_use_case_reviews``), as a reviewer of the
-version would (``reviews``). The reviews that *count* for a version V of a use case are:
-
-- those recorded on a version M after the one approved last (M up to V) where the use case has the revision it has at
-  V;
-- of a reviewer, the latest one, which replaces their earlier ones (all stay in the table);
-- of a reviewer who may still review that use case: a writer of the project who wrote no revision of it since its newest
-  release (``revisions.History.authors``), unless the config's ``self_approval`` is on. Writing a revision of one use
-  case bars nobody from the others;
-- of a reviewer who may decide it when the config's ``owners`` names owners of its group (``ORD`` of ``UC ORD-3``,
-  ``code_group``): one of those owners, or an admin of the project (``may_decide``). A version-wide approval counts
-  for such a use case under the same rule.
-
-A use case is ``approved`` when the approved baseline holds it at the revision it has at V (or holds a removal of it,
-for one V drops), ``superseded`` when the baseline holds a newer revision of it, else ``changes_requested`` while one
-counted review asks for changes, else ``approved`` when its counted approvals and the version-wide approvals of the
-round (each counts for every use case, for its role) satisfy the config's ``approval_policy`` of the document's kind
-(``approved_by``), else ``pending``. A review that makes a use case approved releases its revision into the baseline
-(``events.use_cases_released``). The version is approved by the review that makes every use case to review approved or
-superseded, while nothing of the whole document holds it; a version with no use case to review is approved by
-version-wide reviews alone. Nothing here writes a version's state: ``reviews`` does.
-"""
+"""The review of single use cases of a version in review, and of a use case sent to review on its own."""
 
 from __future__ import annotations
 
@@ -51,8 +20,8 @@ APPROVE, REQUEST_CHANGES = "approve", "request_changes"
 USE_CASE, BUSINESS_RULE = "use_case", "business_rule"
 ADDED, CHANGED, REMOVED = "added", "changed", "removed"
 PENDING, APPROVED, CHANGES_REQUESTED, SUPERSEDED = "pending", "approved", "changes_requested", "superseded"
-DONE = (APPROVED, SUPERSEDED)  # the states of a use case that no longer holds its version
-REVIEWED_STATES = ("draft", "in_review")  # a version in another state lists no use case to review
+DONE = (APPROVED, SUPERSEDED)
+REVIEWED_STATES = ("draft", "in_review")
 
 
 def owners_of(settings: Settings, code: str | None) -> tuple[str, ...]:
@@ -80,7 +49,7 @@ class Case:
     key: str
     code: str | None
     title: str
-    change: str  # added, changed, removed
+    change: str
 
 
 @dataclass(frozen=True)
@@ -100,7 +69,7 @@ class CaseState:
     author_id: int | None = None
     authors: frozenset[int] = frozenset()
     author_logins: tuple[str, ...] = ()
-    owners: tuple[str, ...] = ()  # who alone, with the project's admins, review it (the config's owners); empty: anyone
+    owners: tuple[str, ...] = ()
 
 
 def case_name(case: Case | CaseState) -> str:
@@ -210,7 +179,7 @@ async def states(
     known: History | None = None,
 ) -> list[CaseState]:
     if held.state == "approved" and held.number == doc.approved_version:
-        doc = replace(doc, approved_version=await _approved_before(conn, doc, held))  # what it was approved against
+        doc = replace(doc, approved_version=await _approved_before(conn, doc, held))
     elif held.state not in REVIEWED_STATES or held.number <= (doc.approved_version or 0):
         return []
     old = (
@@ -227,7 +196,7 @@ async def states(
     roles = await _roles(conn, project_id, ids)
     writers = {user_id for user_id, role in roles.items() if holds(role, "writer")}
     admins = {user_id for user_id, role in roles.items() if holds(role, "admin")}
-    latest = {(key, review.reviewer_id): review for key, review in rows}  # a later review replaces the earlier one
+    latest = {(key, review.reviewer_id): review for key, review in rows}
     policy = settings.policy.get(doc.kind)
     found = []
     for case in cases:

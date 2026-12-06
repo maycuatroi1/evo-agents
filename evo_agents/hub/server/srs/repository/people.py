@@ -73,7 +73,7 @@ async def replace_waiting(conn: AsyncConnection, user_id: int, kind: str, detail
             ~n.c.details.has_key("case_key"),
             d.c.state.in_(("pending", "digest")),
             d.c.edit_of.is_(None),
-            or_(d.c.channel_id.is_not(None), d.c.device_id.is_not(None)),  # the web's delivery is no message
+            or_(d.c.channel_id.is_not(None), d.c.device_id.is_not(None)),
             *held,
         )
         .with_for_update(of=d, skip_locked=True)

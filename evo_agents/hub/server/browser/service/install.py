@@ -1,25 +1,4 @@
-"""An owner's Install browser of a worker: Chromium put on it from the hub, as `evo-agents worker browser install` does.
-
-POST /v1/workers/{id}/browser-install asks the worker's daemon to install Chromium; POST
-/v1/workers/{id}/browser-install/cancel withdraws the request. Both take the rights and the refusals of drain
-(``evo_agents.hub.server.workers.routes.workers``): the owner or a hub admin, 404 for anyone else, 409 for a revoked worker; and the
-hub refuses a request with 409 and why when the worker's daemon does not say browser_install in its features, or when
-its heartbeat lists the feature browser already. Asking again while a request is open, or cancelling when none is,
-changes nothing and is not audited; every other request and cancel is.
-
-The heartbeat answer carries the open request (``browser_install``) to a daemon that says browser_install, which
-installs Chromium next to the runs it holds (none is stopped, and claims go on), and the hub ends the request on the
-heartbeat that shows it ended (``settle``): installed, the heartbeat lists the feature browser; failed, as the daemon
-reports it in browser_install for this request, with its error; impossible, when the daemon no longer says
-browser_install. The worker keeps the last request with how and when it ended (workers.browser_install_*), which GET
-/v1/workers shows.
-
-The hub opens a request on its own too (``ask_for_queued``, on each pass of the reaper): for a queued run dispatched
-with browser that no worker can take, the nearest worker of the run's owner that lacks nothing but Chromium, and whose
-daemon says browser_install, gets one, audited with no actor and the run in its target, and the run waits for it
-(``queue_fit``) instead of asking the owner to install Chromium. Not a worker whose last request ended without
-Chromium (cancelled, failed or impossible) less than REASK_AFTER ago: its diagnosis says how that ended.
-"""
+"""An owner's Install browser of a worker: Chromium put on it from the hub."""
 
 from __future__ import annotations
 
@@ -146,7 +125,7 @@ async def _ask(conn: AsyncConnection, worker_id: int, run) -> bool:
 
 
 async def ask_for_queued(engine: AsyncEngine, batch: int = ASK_BATCH) -> int:
-    from evo_agents.hub.server.runs.service import queue_fit  # it reads this module's columns
+    from evo_agents.hub.server.runs.service import queue_fit
 
     async with engine.begin() as conn:
         queued = await repository.queued_with_browser(conn, batch)
@@ -154,9 +133,9 @@ async def ask_for_queued(engine: AsyncEngine, batch: int = ASK_BATCH) -> int:
     for run_id in queued:
         async with engine.begin() as conn:
             found = await queue_fit.queue_fit(conn, run_id)
-            if found.diagnosis is None:  # a worker takes it, or waits for nothing anyone does
+            if found.diagnosis is None:
                 continue
-            run: Any = found.run  # the run's row, as queue_fit reads it
+            run: Any = found.run
             now = datetime.now(UTC)
             lacking = [
                 v for v in found.verdicts if v.blocked_by == ["browser"] and askable(v.row, run.dispatched_by, now)

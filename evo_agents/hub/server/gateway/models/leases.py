@@ -10,8 +10,8 @@ from pydantic import SecretStr
 
 from evo_agents.hub.server.gateway.models.accounts import Account
 
-GRACE = 300  # seconds a run's key outlives its timeout: the heartbeat that ends it, and the sweep after
-TOKEN_PREFIX = "evr_"  # a run's token to the hub's gateway route
+GRACE_SECONDS = 300
+TOKEN_PREFIX = "evr_"
 SWEEP_BATCH = 100
 
 
@@ -24,8 +24,8 @@ class Prepared:
     base_url: str
     accounts: list[Account] = field(default_factory=list)
     reasons: list[str] = field(default_factory=list)
-    held: int | None = None  # the key row the run holds already for these accounts
-    key_id: str | None = None  # a key made now
+    held: int | None = None
+    key_id: str | None = None
     key: SecretStr = field(default=SecretStr(""), repr=False)
     expires_at: datetime | None = None
 

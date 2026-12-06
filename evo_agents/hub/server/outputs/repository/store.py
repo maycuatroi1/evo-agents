@@ -127,7 +127,7 @@ async def last_message(conn: AsyncConnection, run_id: int):
         select(cm.c.id, cm.c.chat_id)
         .join_from(cm, r, r.c.chat_id == cm.c.chat_id)
         .where(r.c.id == run_id, cm.c.run_id == run_id)
-        .where(or_(cm.c.author_profile_id.is_(None), cm.c.author_profile_id == r.c.profile_id))  # not a forward
+        .where(or_(cm.c.author_profile_id.is_(None), cm.c.author_profile_id == r.c.profile_id))
         .order_by(cm.c.seq.desc())
         .limit(1)
     )

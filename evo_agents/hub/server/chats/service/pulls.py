@@ -1,19 +1,4 @@
-"""The pull request of a chat run's branch, and the repos a chat run's agent opens (``chats.service.agents`` has the
-run and its agent).
-
-- POST /v1/worker/runs/{id}/chat/pulls: the worker pushed the run's branch of a repo (chat runs only): the hub opens a
-  draft pull request of it on GitHub with the workers' App, or finds the one open, titled as the session (its first
-  run), and the agent's message in the thread links it; a repo elsewhere, or a hub without the App, gets the message
-  without one.
-- POST .../chat/repos: the worker opened a repo of the project in the chat run, as its agent asked (``evo-agents
-  worker repo open``, a daemon of ``runs.LAZY_CHAT_REPOS``; chat runs only): the hub adds it to the run's repos, on
-  the run's branch, so the run's leases (``credentials``) and ``chat/pulls`` take it, and the runs after it in the
-  session start with it. Only a repo of the project the worker has a checkout of (422 for a repo the project does not
-  list, 409 for one the worker has no checkout of, or past ``runs.MAX_RUN_REPOS``); one the run works in already is
-  answered as it is (``added`` false).
-
-A repo opened is audited as run.open_repo, as the worker, in the run's project.
-"""
+"""The pull request of a chat run's branch, and the repos a chat run's agent opens."""
 
 from __future__ import annotations
 
@@ -64,7 +49,6 @@ async def _pushed_run(
 async def pushed(engine: AsyncEngine, app, user: Principal, run_id: int, body: ChatPushed) -> ChatPull:
     async with engine.begin() as conn:
         run, found, origin, default = await _pushed_run(conn, user, run_id, body)
-        # the session's title: its first run's, which the branch names
         first = rules.session_of(body.branch) or run_id
         title = await store.run_title(conn, first) or body.branch
         signed = await trailers.block(conn, run_id)
@@ -72,7 +56,7 @@ async def pushed(engine: AsyncEngine, app, user: Principal, run_id: int, body: C
     target = github_repo(origin) if origin else None
     url, number, opened, problem, draft, made = None, None, False, None, True, None
     if target is not None and app is not None:
-        # The handle in code spans: a bare @handle on GitHub would mention the GitHub user of that login
+        # in code spans: a bare @handle on GitHub would mention the GitHub user of that login
         text = (
             f"Opened by the hub for `@{run.profile.handle}`, from chat {found.chat_id} (run #{run_id}). Not merged."
             + signed
@@ -112,7 +96,6 @@ async def _refuse_checkout(conn: AsyncConnection, run: AgentRun, worker, name: s
     project = run.profile.project
     if f"{project}/{name}" in (worker.checkouts or {}):
         return
-    # a daemon that clones what it lacks clones it first, from the origin a project lists for it
     if runs.CLONES_CHECKOUTS not in (worker.features or ()):
         why = "the run cannot open it here"
     elif not await repo_origins(conn, run.project_id, run.principal.user_id, [name]):
@@ -149,6 +132,5 @@ async def open_repo(engine: AsyncEngine, user: Principal, run_id: int, body: Cha
                 target=f"{project}/chat run:{run_id} repo={name}",
                 project_id=run.project_id,
             )
-        # a chat run has its branch; cast, so a run without one still fails as before, when ChatRepo validates it
         branch = cast(str, run.branch)
         return ChatRepo(repo=name, branch=branch, added=added, repos=[RunRepo(**entry) for entry in repos])

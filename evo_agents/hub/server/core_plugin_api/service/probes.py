@@ -15,7 +15,7 @@ from evo_agents.hub.server.core_plugin_api.repository.probes import default_labe
 from evo_agents.hub.server.core_plugin_api.service.reads import enabled_project
 from evo_agents.hub.server.probes.service import probes
 
-MAX_PROBE_REF_CHARS = shape.MAX_REF_CHARS  # (1.4) the key of the plugin's rule a probe names
+MAX_PROBE_REF_CHARS = shape.MAX_REF_CHARS
 REPLACED = "replaced by a new probe of the plugin's rule"
 REMOVED = "removed by its plugin"
 

@@ -1,11 +1,4 @@
-"""An agent's message to a chat people read is sent back once when it is long or dense with bare ids
-(``chat_runs.length_problem``), as a ``system`` event of the run's log, with the run's row locked by the caller:
-
-- ``sent_back``: the hub did not post the message and told the agent why; the agent writes it again.
-- ``sent_back_passed``: the next message of the run, whatever it holds, which posted; the send-back is spent.
-- ``long``: the agent posted a message over the limits with ``evo-agents worker chat post --long``, because the person
-  asked for detail; the event names the message, its characters and its bare ids.
-"""
+"""Send an agent's message back once when it is too long or dense with bare ids for people to read."""
 
 from __future__ import annotations
 

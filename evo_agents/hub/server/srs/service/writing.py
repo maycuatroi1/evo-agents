@@ -1,8 +1,4 @@
-"""What the routes of srs write (``routes``), each in the caller's transaction, as the member ``user`` through the sink
-``sink``: an import, a saved version, items retired, a version or a use case sent to review, a review of either, a
-version withdrawn, a document archived or unarchived, a comment, a thread resolved or reopened, and a finding settled
-or waived. Each answers the API's model (``models.api``); ``jobs`` is the hub's job queue, which a write the knowledge
-graph reads queues a build on."""
+"""What the routes of srs write, each in the caller's transaction, as the member through the sink."""
 
 from __future__ import annotations
 
@@ -120,8 +116,8 @@ async def submit_version(
     settings = await store.settings(conn, access)
     sent = await reviews.submit(conn, access, doc, number, settings)
     if await review_entered(conn, access, doc, sent) is not None:
-        sent = await store.version(conn, doc, number)  # with @ba's review run of the round
-        if not settings.wait_for_ba:  # @ba's review is advice: the reviewers need not wait for it
+        sent = await store.version(conn, doc, number)
+        if not settings.wait_for_ba:
             await notices.tell_reviewers(conn, access.project_id, doc, sent)
     else:
         await notices.tell_reviewers(conn, access.project_id, doc, sent)
@@ -161,10 +157,10 @@ async def review_version(
 ) -> SrsVersion:
     access = await project_access(conn, user, project)
     doc = await store.document(conn, access, slug, sink, lock=True)
-    settings = await store.settings(conn, access)  # with self_approval on, the author reviews it too
+    settings = await store.settings(conn, access)
     asked = reviews.ReviewRequest(body.decision, body.role, body.body)
     decided = await reviews.review(conn, access, user, doc, number, asked, settings)
-    if decided.state == "approved":  # the knowledge graph reads the version approved last (``kg``)
+    if decided.state == "approved":
         await queue_if_configured(jobs, conn, access.project_id, access.name)
     return version_model(decided)
 
@@ -185,7 +181,7 @@ async def review_use_case(
     settings = await store.settings(conn, access)
     asked = reviews.ReviewRequest(body.decision, body.role, body.body)
     decided, cases = await reviews.review_use_case(conn, access, user, doc, number, ref, asked, settings)
-    if body.decision == "approve":  # the knowledge graph reads the approved baseline (``kg``)
+    if body.decision == "approve":
         await queue_if_configured(jobs, conn, access.project_id, access.name)
     return cases_model(decided, cases, (access.name, slug))
 
@@ -220,7 +216,7 @@ async def add_comment(
     )
     await threads.told(conn, access, doc, thread, row)
     if await threads.asked(conn, access, doc, thread, row) is not None:
-        row = next(one for one in await reviews.comments(conn, doc) if one.id == row.id)  # with the run it asked
+        row = next(one for one in await reviews.comments(conn, doc) if one.id == row.id)
     content = (await store.snapshot(conn, await store.version(conn, doc))).doc
     return comment_model(row, threads.anchor(content, row.item, row.quote))
 
@@ -265,7 +261,7 @@ async def waive_finding(
     doc = await store.document(conn, access, slug, sink, lock=True)
     waived = findings.Settling(findings.WAIVED, body.reason, user.user_id)
     row = await findings.settle(conn, access, doc, finding_id, waived)
-    if row.level == findings.DECIDE:  # the last one waived lets the reviewers know (``notices``)
+    if row.level == findings.DECIDE:
         await notices.findings_settled(conn, access.project_id, doc)
     return finding_model(row, await findings.code_documents(conn, access, sink, [row]))
 

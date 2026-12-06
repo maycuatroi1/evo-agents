@@ -1,13 +1,4 @@
-"""What is wrong with a document, as the hub checks it when it is imported, saved and submitted.
-
-Errors that refuse a save (``doc.SAVE_CHECKS``): a code that does not match its kind's pattern, a code twice in the
-document. ``writes`` adds those only the hub's tables tell: a code another item of the project holds or held, a code
-changed, a coded item dropped by a member who is not an admin. Errors that block submitting a version: a business rule
-outside every use case, a use case without an actor or another field the config requires (``required_use_case_fields``),
-a link to an item the version does not have or a screen that is none. Warnings only show: a business rule whose code
-does not match its use case's, a business rule naming a step its use case does not have, and what reading the Markdown
-noted (a heading that skips a level, one the template does not name, coded rows kept as text).
-"""
+"""What is wrong with a document, as the hub checks it when it is imported, saved and submitted."""
 
 from __future__ import annotations
 

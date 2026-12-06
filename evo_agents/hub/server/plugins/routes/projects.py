@@ -1,15 +1,4 @@
-"""The plugins of a project: GET /v1/projects/{p}/plugins and .../plugins/{name}, POST .../plugins/{name}/enable and
-/disable (``service.grants``), and the project's and its agent profiles' layers of a plugin's
-config: GET and POST .../plugins/{name}/config, GET .../config/versions, POST .../config/rollback and GET
-.../config/effective, each for the project's layer, or with ``agent`` for an agent profile's
-(``service.configs``). GET .../runs/{id}/plugins says what a run ran with.
-
-Every member of the project reads; someone without a grant gets the 404 of ``project_access``, a hub admin without
-one a 403. Enabling, disabling and writing a layer need the admin role on the project: a writer or a reader gets 403.
-A layer is written for a plugin the project enabled (409 otherwise), checked against the schema of the installed
-version. The effective config is that of runs under ``agent``, the project's default profile when none is named,
-that give no layer of their own: what a run that names no agent gets.
-"""
+"""The plugins of a project: enabling, disabling and the project's and agent profiles' layers of their config."""
 
 from __future__ import annotations
 

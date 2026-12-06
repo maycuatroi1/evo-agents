@@ -62,7 +62,7 @@ async def member(conn: AsyncConnection, app_id: int, app: str, subject: str, han
     user_id = await repository.create_user(conn, login)
     if user_id is not None:
         await org_store.place_user(conn, user_id)
-    else:  # a row of that login: an admin's grant before the first sign-in is claimed, anyone else's is not
+    else:
         row = await repository.claimable(conn, login)
         if row is None:
             raise HTTPException(409, f"login {login} is another member's: sign in with another login")

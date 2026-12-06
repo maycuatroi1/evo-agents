@@ -11,10 +11,8 @@ from evo_agents.hub.server.plugin_api.models.records import Reach
 PERMISSION = "records:use"
 HEADER = "X-Evo-On-Behalf-Of"
 PREFIX = "evd_"
-CHAT_RUN = "chat"  # the kind of a chat run (``runs.kind``)
-AGENT_SINK = (
-    "claude-code@anthropic"  # evo_agents.hub.memory.core.AGENT_SINK: where an agent without a sink reads through
-)
+CHAT_RUN = "chat"
+AGENT_SINK = "claude-code@anthropic"
 SLACK = timedelta(seconds=60)
 
 

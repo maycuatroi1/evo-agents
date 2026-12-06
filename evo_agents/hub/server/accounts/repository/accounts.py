@@ -71,7 +71,7 @@ async def covering_shares(conn: AsyncConnection, secret_id: int, shares) -> set[
     covering = select(cs.c.id).where(
         cs.c.secret_id == secret_id,
         *shares,
-        cs.c.run_id.is_(None),  # one for a single run lends the account to no run of theirs but that one
+        cs.c.run_id.is_(None),
     )
     return set((await conn.execute(covering)).scalars())
 
@@ -99,7 +99,7 @@ async def lent(conn: AsyncConnection, principal_id: int, shares) -> list:
         .join(p, p.c.id == csp.c.project_id)
         .where(
             *shares,
-            cs.c.run_id.is_(None),  # one for a single run lends the account to no run of theirs but that one
+            cs.c.run_id.is_(None),
             s.c.owner_id != principal_id,
             s.c.kind == "env",
             s.c.deleted_at.is_(None),

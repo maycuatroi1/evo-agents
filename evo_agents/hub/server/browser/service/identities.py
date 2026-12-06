@@ -1,9 +1,4 @@
-"""What the browser identities of a project allow: who sees, creates, deletes and sets the default one, which worker
-and agent profile an identity may name, and the audit row of every write (``audit.BROWSER_*``).
-
-These deal in metadata alone: no answer, log line or audit row holds a cookie, a profile, a key or a hash of one.
-Deleting an identity takes its keys from the row and records its blobs for deletion (``service.profiles``).
-"""
+"""What the browser identities of a project allow, and the audit row of every write."""
 
 from __future__ import annotations
 
@@ -233,7 +228,7 @@ async def retire_profile_identities(conn: AsyncConnection, profile_id: int) -> i
     ids = await repository.of_profile(conn, profile_id)
     for identity_id in ids:
         row = await locked(conn, identity_id)
-        assert row is not None  # an id of_profile just listed, its row locked
+        assert row is not None
         if row.held_by_run is not None:
             raise Conflict(
                 f"run {row.held_by_run} holds the browser identity {row.name} of the agent: delete it after the run ends",

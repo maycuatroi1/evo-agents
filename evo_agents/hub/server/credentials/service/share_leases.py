@@ -1,64 +1,4 @@
-"""Which secrets a run may be leased (``docs/credentials.md``, sections "Accounts" and "Sharing"): the own secrets of
-the member who dispatched it (``own_secrets``) and those another member shared with its principal or with that member
-(``shared_secrets``), read in the transactions of ``credentials.lease_credentials`` and ``rate_limits``; and what the
-hub takes back when a share ends.
-
-The principal of a run is the member it acts for (runs.principal_id, ``run_autonomy``), the member who dispatched it
-for a run without one (a local run, one queued before schema 0113). Each lease records the principal it was made for
-(credential_leases.principal_id), so the cost of the runs that took an account splits by principal
-(``accounts.service.views``). A share's level is source 6 of the run's autonomy from the lease that lends it on
-(``run_autonomy.share_levels``).
-
-A share covers a run when it is not revoked, its end has not passed, it is for the run's project, it is for every run
-or for this one (or a run this one resumes: ``for_run``), and its grantee is the principal or the member who dispatched
-the run (``user``), a live unit holding the live primary seat of either or a unit above that seat (``unit``), or anyone
-(``all``): the run is leased the dispatcher's own secrets, so what was shared with the dispatcher goes with them. Its
-secret is live, of a kind the hub leases, not the dispatcher's own (``own_secrets`` leases those), and still bound to
-the project on any worker of its owner, unless the share is for one run: that is the value an admin of the project gave for another
-member's run, which they keep as their secret for it alone (``credential_answers``), bound nowhere; it counts as on
-this worker when it is bound to this one. ``accounts.service.choice`` takes the secret of a share for one run for its variable
-before any other, since it was given for that run. A run of the Curator and a release run never take a shared secret: their charter and their runtime's login
-are their own.
-
-A run that holds a lease under a share keeps being lent it. Otherwise the share lends only when each of these holds,
-and the first that does not is the share's refusal, which goes to the run's events naming the share by its id, never
-the secret's name or value (``note_refusals``), when the run got nothing else for the variable or origin:
-
-- its owner has not paused the account and it does not cool down: while it waits, the owner's runs go first (they
-  take a cooling account as a last resort, ``accounts.service.choice._fallback``; a run under a share never does);
-- the highest usage among the windows of accounts.last_usage whose reset has not passed is under the share's
-  usage_ceiling_pct (``peak_usage``); an account whose usage is unknown is lent. The CLI reports a window's usage as a
-  fraction of its limit (0.35), the ceiling is a percent (1 to 100): ``peak_usage`` gives whole percent, a fraction
-  above 1 read as the limit reached, as the web's usage bars read it;
-- fewer than max_running runs hold a lease under the share now;
-- the cost of the runs that took a lease under the share this month (UTC, as ``accounts.service.views`` counts a run's cost),
-  plus an estimate for each run holding one that reported no cost yet and for this run, is within budget_usd. The
-  estimate is the mean cost of the share's runs this month that reported one, else ESTIMATE_USD, and never under
-  MIN_ESTIMATE_USD: a run is never taken to cost nothing.
-
-The principal's own secrets come first: ``accounts.service.choice`` takes a shared account only when none of the principal's
-own for the variable is ready, and ``credentials`` a shared git secret for an origin only when none of the
-principal's own covers it.
-
-The project's read secret is a git secret its owner shares with everyone (``all``) on the project: any member's run
-there, a bot's or that of a member with no git secret of their own, clones and fetches with it, and ``credentials``
-takes it for an origin last, after the dispatcher's own and one shared with them, so a push goes through those. The hub
-cannot tell a token that reads from one that writes: its owner gives one that only reads (``docs/credentials.md``).
-
-A run that goes on from another (a resume, a follow-up in the same session: ``resume_chain``) is leased again the
-secrets an earlier run of its chain was leased for the same principal (``carried_secrets``), wherever it lands and
-whatever narrowed the bindings or the profile since, while the secret is live and the share it came under is.
-
-A KG run on a node of the shared KG pool (``kg_shared_pool.holding``: a review with no repo of a project with no repo
-that the pool's owner created) whose charter gives no model login, as a project fed by uploads alone has none, is
-leased the pool owner's own env secrets for MODEL_ENV_VARS bound to that pool, whatever project each binding names
-(``kg_pool_logins``), one per variable as ``accounts.service.choice`` chooses. No other run takes them, and no run of a
-project another member created.
-
-A share revoked ends the leases still out under it at once (``credential_shares.revoke_share``, with
-``end_share_leases``). A share that ended, or no longer covers a run, ends that run's leases under it at the run's next
-ask (``end_unlent``), and on every pass of the reaper for any run (``end_lapsed``).
-"""
+"""Which secrets a run may be leased: its dispatcher's own and those shared with it (docs/credentials.md)."""
 
 from __future__ import annotations
 
@@ -80,14 +20,14 @@ from evo_agents.hub.server.orgs.repository import chart as org_store
 from evo_agents.hub.server.workers.repository import placement as worker_placement
 from evo_agents.hub.tables import core as tables
 
-ESTIMATE_USD = Decimal("1.00")  # what a run under a share is taken to cost before any of its runs reported a cost
+ESTIMATE_USD = Decimal("1.00")
 MIN_ESTIMATE_USD = Decimal("0.01")
 
 
 @dataclass(frozen=True)
 class Refusal:
     share_id: int
-    kind: str  # the secret's: env or git
+    kind: str
     env_var: str | None
     url_prefix: str | None
     text: str
@@ -112,7 +52,7 @@ def _secret_columns():
 
 
 def _live(refreshable: bool):
-    s, a = tables.secrets, tables.accounts.alias("signed_in")  # apart from the accounts row ``shared_secrets`` joins
+    s, a = tables.secrets, tables.accounts.alias("signed_in")
     live = s.c.expires_at > func.now()
     if refreshable:
         signed_in = exists().where(a.c.secret_id == s.c.id, a.c.oauth_sealed.is_not(None))
@@ -284,11 +224,10 @@ async def shared_secrets(
             for_run(run.id),
             exists().where(csp.c.share_id == cs.c.id, csp.c.project_id == run.project_id),
             await _grantees(conn, run),
-            s.c.owner_id != run.owner_id,  # the dispatcher's own come from own_secrets
+            s.c.owner_id != run.owner_id,
             s.c.kind.in_(kinds),
             s.c.deleted_at.is_(None),
             _live(refreshable),
-            # a share for one run lends a secret its owner keeps for that run alone, bound nowhere
             or_(cs.c.run_id.is_not(None), exists().where(b.c.secret_id == s.c.id, b.c.project_id == run.project_id)),
         )
         .order_by(s.c.name, s.c.id, cs.c.run_id.is_(None), cs.c.id)
@@ -301,7 +240,7 @@ async def shared_secrets(
     kept = set((await conn.execute(held)).scalars())
     lent, refused, seen = [], [], set()
     for row in rows:
-        if row.id in seen:  # lent already under another share
+        if row.id in seen:
             continue
         why = None if row.share_id in kept else await _refusal(conn, run.id, row)
         if why is None:
@@ -407,7 +346,7 @@ async def _refusal(conn: AsyncConnection, run_id: int, row) -> str | None:
 
 async def note_refusals(conn: AsyncConnection, run_id: int, refused: list[Refusal], env_vars, missing) -> None:
     from evo_agents.hub.credentials.core import matches
-    from evo_agents.hub.server.runs.service.state import write_event  # it imports the routes that import this module
+    from evo_agents.hub.server.runs.service.state import write_event
 
     for refusal in refused:
         if refusal.kind == "env" and refusal.env_var in env_vars:
@@ -427,8 +366,7 @@ async def end_unlent(conn: AsyncConnection, run_id: int, worker_id: int, lent: s
         .where(
             cl.c.run_id == run_id,
             cl.c.worker_id == worker_id,
-            cl.c.provider
-            != "gateway",  # the accounts a gateway key reaches end with the key (``gateway.service.leases``)
+            cl.c.provider != "gateway",
             cl.c.share_id.not_in(lent) if lent else cl.c.share_id.is_not(None),
             cl.c.revoked_at.is_(None),
         )

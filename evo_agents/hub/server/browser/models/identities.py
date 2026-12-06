@@ -13,7 +13,7 @@ from evo_agents.hub.credentials.core import SECRET_NAME
 from evo_agents.hub.server.errors import ErrorBody
 
 MAX_DOMAINS = 50
-MAX_IDENTITIES = 200  # live identities of one project, its members' included
+MAX_IDENTITIES = 200
 DOMAIN = r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$"
 OWNERS = ("member", "project", "agent")
 STATUSES = ("active", "needs_login", "disabled")

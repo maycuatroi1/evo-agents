@@ -1,5 +1,5 @@
 """The Curator's ledger: its one writer (``append``), the lines the hub adds as a proposal moves on, and what GET
-.../proposals/{id}/ledger answers; ``evo_agents.hub.server.curator.routes.ledger`` describes them and re-exports them."""
+.../proposals/{id}/ledger answers, which ``evo_agents.hub.server.curator.routes.ledger`` re-exports."""
 
 from __future__ import annotations
 
@@ -268,12 +268,12 @@ async def change_moved(conn: AsyncConnection, change_id: int, old: str, new: str
     if new == "open" and old != "open":
         await append(conn, **line, **pull, action="left_open", actor="curator", what=row.reason or "left open")
         return
-    if new == "closed" and extra.get("actor") == "curator":  # its branch changes nothing (``changes``)
+    if new == "closed" and extra.get("actor") == "curator":
         await append(
             conn, **line, action="closed", actor="curator", what=f"The hub closed change #{row.id}: {row.reason}"
         )
         return
-    if new == "closed" and extra.get("actor") == "agent":  # its Builder dropped it (``changes.routes.drop_change``)
+    if new == "closed" and extra.get("actor") == "agent":
         run_id = extra["run_id"]
         await append(
             conn,
@@ -290,7 +290,7 @@ async def change_moved(conn: AsyncConnection, change_id: int, old: str, new: str
         who = extra.get("login") or "A member"
         what = f"{who} closed pull request #{row.pr_number} without a merge"
         details = {"github_login": extra["login"]} if extra.get("login") else None
-        if row.pr_number is None:  # an admin closed on the hub a change left open with none
+        if row.pr_number is None:
             what, details = f"{who} closed change #{row.id}: {row.reason}", None
         await append(
             conn,
@@ -308,19 +308,18 @@ async def _merged(conn: AsyncConnection, row, line: dict, pull: dict, extra: dic
     actor = extra.get("actor") or "curator"
     who = "The hub" if actor == "curator" else (extra.get("login") or "A member")
     what = f"{who} merged pull request #{row.pr_number} into {row.base_branch} as {row.merge_sha}"
-    if extra.get("merge_request"):  # its merge queue on GitLab merged it
+    if extra.get("merge_request"):
         what = f"{who}'s merge queue merged !{extra['merge_request']} into {extra.get('into')} as {row.merge_sha}"
     details = {"github_login": extra["login"]} if extra.get("login") else {}
-    if extra.get("agent"):  # the agent of the proposal's thread, for its owner (``curator.service.threads``)
+    if extra.get("agent"):
         what = f"{extra['agent']} merged pull request #{row.pr_number} into {row.base_branch} as {row.merge_sha}"
         what += f" for {extra.get('login')} (chat run {extra.get('chat_run')})"
         details = {"agent": extra["agent"], "chat_run": extra.get("chat_run")}
     if actor == "curator":
         details, what = await _replayed_merge(conn, row, details, what)
-    # it reads the proposals of the routes that import this module
     from evo_agents.hub.server.playbook import service as playbook
 
-    await playbook.retire_due(conn, row.project_id)  # the entries that held until this proposal landed
+    await playbook.retire_due(conn, row.project_id)
     await append(
         conn,
         **line,
@@ -339,7 +338,7 @@ async def _merged(conn: AsyncConnection, row, line: dict, pull: dict, extra: dic
 
 async def _replayed_merge(conn: AsyncConnection, row, details: dict, what: str) -> tuple[dict, str]:
     from evo_agents.hub.server.changes.service import tiers as change_tiers
-    from evo_agents.hub.server.releases.service import skill_release  # skill_release writes through this module
+    from evo_agents.hub.server.releases.service import skill_release
 
     found = await change_tiers.replay_verdict(conn, row.id, row.head_sha)
     if not found["won"]:
@@ -379,7 +378,7 @@ async def outcome_due_at(conn: AsyncConnection, proposal_id: int, project_id: in
 
 
 async def show_ledger(engine: AsyncEngine, user: Principal, project: str, proposal_id: int, sink: str | None) -> Ledger:
-    from evo_agents.hub.server.proposals.service.reads import readable_proposal  # it writes lines through this module
+    from evo_agents.hub.server.proposals.service.reads import readable_proposal
     from evo_agents.hub.server.proposals.service.record import require_reader
 
     async with UnitOfWork(engine) as conn:

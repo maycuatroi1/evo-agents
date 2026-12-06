@@ -10,7 +10,7 @@ from evo_agents.hub.server.credentials.models.shares import CredentialShare
 from evo_agents.hub.server.credentials.repository.share_views import share_of, share_query
 from evo_agents.hub.tables import core as tables
 
-NOW = func.now()  # what terms_ack_at of a share whose owner acknowledged the terms warning takes
+NOW = func.now()
 
 
 async def own_secret(conn: AsyncConnection, owner_id: int, name: str, *, lock: bool = False):

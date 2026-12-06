@@ -1,28 +1,4 @@
-"""How the hub follows the CI of the tags of an open release cycle, a pass of the job ``hub.release_schedules`` after
-its checks and its landings (``evo_agents.hub.releases.ci`` describes what it reads and decides).
-
-Each pass, for each open cycle: first the tags of the repo under the schedule's prefix (git's ls-refs, as the check
-reads them), and a tag of a version greater than every tag the cycle follows and its base tag, which a person pushed,
-becomes a tag the cycle follows. Then the newest tag it follows, while its CI is pending or running: the run of the
-workflow for it and, once that completed, its jobs and the logs of those that failed (``releases.service.actions``), read
-outside any transaction; then, under the cycle's row lock, with the cycle still open:
-
-- passed (success, and the job publish succeeded): the cycle is published, and its owner gets a notice of kind release
-  with the version, the link of the workflow run and the version's page on PyPI;
-- failed of the infrastructure alone, and run again fewer than INFRA_RERUNS times: its failed jobs run again, and the
-  hub waits for that new attempt;
-- failed otherwise: the failures are kept on the tag; the cycle stops when a test id failed at the tag it followed
-  before too (same_test), else a fix run of the tag is queued with what is left of the cap (``releases.service.cycles.queue_run``,
-  which stops the cycle on its budget instead);
-- no run of the workflow NO_RUN_MINUTES after the hub began to follow the tag: the hub follows it again from now, as
-  a retry of the cycle (``service.cycles.retry``, kind no_run), and once those are used up, for a CI it could not
-  read, or for a run going MAX_RUN_HOURS, the cycle stops (timeout); a run that ended cancelled, or red with no job failed, stops it too (ci).
-
-An installation that does not grant actions keeps the CI unread: the tag says why (``actions_permission``), the owner
-is told once, and the deadlines still count. A red tag a fix run was not queued for (another release run was active)
-gets it on a later pass. ``red_tag`` is what the check of the schedule reads of its newest tag the same way, to open a
-cycle that starts with the fix of a red tag.
-"""
+"""How the hub follows the CI of the tags of an open release cycle (``docs/releases.md``, section Following the CI)."""
 
 from __future__ import annotations
 
@@ -288,7 +264,7 @@ async def watch(engine: AsyncEngine, app: GitHubApp | None, row, *, now: datetim
     if not tags:
         return "followed" if followed else "waiting"
     tag = tags[-1]
-    if tag.ci_state == "failed":  # a fix not queued yet: another release run was active
+    if tag.ci_state == "failed":
         async with engine.begin() as conn:
             locked = await _locked(conn, row.id, tag.id)
             return "waiting" if locked is None else await _red(conn, row, locked)

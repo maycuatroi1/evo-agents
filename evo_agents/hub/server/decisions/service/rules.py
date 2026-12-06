@@ -1,18 +1,4 @@
-"""Answer rules of a project (plan decisions-without-owner-waits, a4): a person who answers a decision with
-``as_rule`` keeps the answer as a rule of the project (table decision_rules: the category, the question, the option
-chosen, the words given, who set it), and the hub answers each later decision of the same category that asks the same
-thing (``likeness``) with it, at once, in the person's place: ``answered_via`` rule, ``rule_id`` the rule. The option of
-the same key is chosen, else the one of the same label, else none and the rule's words alone. The person asked gets a
-notice naming the rule, and may reverse the answer as one of the autopilot (``reversals``); ``evo-agents hub decision
-rules --drop ID`` drops the rule.
-
-A rule set on a decision of a run the Loop handed out for a work item closes that work item (``item_key``, its key
-without the round): the Loop hands out no run for it while the rule stands (``loop.admit``, reason out_of_scope).
-
-What no rule answers, nor sets: the categories the autopilot never answers (``autopilot.NEVER``: merge, deploy,
-credential, access, data deleted, live migration, a message sent out, money spent, and the hub's own), a credential
-request, a merge approval, a wait, an option that waits or ends the run, and a decision of a local session.
-"""
+"""Answer rules: an answer kept to answer later decisions that ask the same thing."""
 
 from __future__ import annotations
 
@@ -39,7 +25,7 @@ from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger("evo_agents.hub.server.decisions")
 
-VIA = "rule"  # the decision's answered_via when a rule answered it
+VIA = "rule"
 
 
 def refusal(decision_id: int, category: str, request, kind: str, chosen: dict | None) -> None:

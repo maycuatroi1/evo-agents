@@ -26,8 +26,8 @@ from evo_agents.hub.server.runs.service.views import busy, lock_plan, plan_activ
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.server.systems.repository import store as system_store
 
-MAX_TITLE_CHARS = 200  # of a step's title in the message
-STEPS_ROOM = chats.MAX_MESSAGE_BYTES - 2048  # the bytes the list of pending steps may take, the rest of the text kept
+MAX_TITLE_CHARS = 200
+STEPS_ROOM = chats.MAX_MESSAGE_BYTES - 2048
 NOT_SENT = "nothing was sent"
 
 
@@ -123,7 +123,7 @@ async def dispatch_to_system(
     text = dispatch_text(plan_id, held.revision, link, slug, steps)
     chat_id, _ = await direct_chat(conn, user, entry)
     chat = await chat_access(conn, user, chat_id)
-    skip = frozenset(chats.mention_names(text))  # the entry agent takes it as its direct chat's agent, and no other
+    skip = frozenset(chats.mention_names(text))
     message_id = await deliver_message(conn, chat, user, ChatMessageIn(body=text, reply_to=None), skip=skip)
     run_id, trace_id = await _woken(conn, message_id, entry, system)
     revision = await STORE.take_plan(conn, trace_id, plan_id, held.revision)

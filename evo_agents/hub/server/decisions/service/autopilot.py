@@ -1,12 +1,4 @@
-"""The autopilot of decisions: a project whose policy sets ``decisions.autopilot.after_minutes`` has the hub answer,
-in the person's place, an open decision nobody answered within that many minutes, when the agent recommended an
-option and said the act can be undone and how (``reversible`` with ``undo``), and its category is one of
-``decisions.autopilot.categories``. The hub never answers a decision of a class category
-(``autonomy.AUTOPILOT_NEVER``: merge, deploy, credential, access, data deleted, live migration, a message sent out,
-money spent), a wait, a decision of the hub's own, one the person put off (an option that waits), nor one of a local
-session, and never chooses an option that ends the run. The answer reaches the run as a person's would (a parked run resumes), the decision keeps
-``answered_via='autopilot'``, the person asked gets a notice naming ``evo-agents hub decision reverse``, and the audit
-row decision.answer ends ``by=autopilot`` with why."""
+"""The autopilot: the hub answers an open, reversible decision nobody answered in time."""
 
 from __future__ import annotations
 
@@ -30,8 +22,8 @@ from evo_agents.hub.server.runs.service.run_events import write_user_message
 
 log = logging.getLogger("evo_agents.hub.server.decisions")
 
-VIA = "autopilot"  # the decision's answered_via when the autopilot answered it
-NEVER = (*autonomy.AUTOPILOT_NEVER, *runs.HUB_DECISION_CATEGORIES)  # what the autopilot leaves to a person always
+VIA = "autopilot"
+NEVER = (*autonomy.AUTOPILOT_NEVER, *runs.HUB_DECISION_CATEGORIES)
 
 
 def settings(policy: dict) -> tuple[int | None, list[str]]:
@@ -97,7 +89,7 @@ async def answer_by_autopilot(
     if run_state != "parked" and run_state not in runs.MESSAGE_STATES:
         return False
     option = recommended(row.options)
-    assert option is not None  # qualifies() checked it
+    assert option is not None
     hub = await repository.hub_row(conn, decision_id)
     why = await repository.recommended_reason(conn, decision_id)
     words = reason(minutes, option, why)

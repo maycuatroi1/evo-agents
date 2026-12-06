@@ -1,26 +1,4 @@
-"""App sessions: a first-party app signs in its own users, who have no GitHub account, as members of the hub.
-
-A hub admin registers the app with POST /v1/admin/auth-apps {name}, which answers its secret, ``evk_...``, once; the
-hub keeps it sealed under EVO_HUB_SECRETS_KEY (``sealing.auth_app_aad``), lists the apps with GET and revokes one with
-DELETE /v1/admin/auth-apps/{name}, which revokes every session it opened too.
-
-POST /v1/auth/app-session {app, subject, login} trades the identity the app's enterprise sign-in gives a person for an
-interactive session of that one member. The request is public (``security.PUBLIC_PATHS``): its credential is the app's
-signature, SIGNATURE_HEADER ``sha256=<hex>``, the HMAC-SHA256 under the app's secret of TIMESTAMP_HEADER, a ``.`` and the
-raw body, made within WINDOW seconds of the hub's clock. An unknown or revoked app and a wrong or stale signature get
-the same 401. ``subject`` is the stable identity of the person at the app (the subject of its sign-in): the same app
-and subject find the same users row every time (``tables.app_identities``). The first sign-in creates the row with no
-GitHub account (``github_id`` NULL) and the login ``<login>_<app>``: no GitHub login holds ``_``, so a GitHub sign-in
-never claims it, and a hub admin can grant that login a role before the person first signs in, as for a GitHub login.
-The login stays as it was made; another subject asking for a login taken gets 409.
-
-The answer is a session ``eva_...`` (``security.APP``), sent as ``Authorization: Bearer``: a web session of the member
-(``tokens`` kind web, host ``app:<name>``), so the hub applies to it everything it applies to that person signed in on
-the web: their own grants, the labels of their chats, their autonomy and ceilings, the quota of their accounts, and the
-rules that only a web session passes (``runs.web_only_steering``, a worker's ``dispatch_from`` web). It needs no CSRF
-header, being no cookie. It lives as any web session (``security.TOKEN_TTL`` without use) and ends with POST
-/v1/auth/logout. Every sign-in adds an audit row ``auth.login`` of target ``app:<name>``.
-"""
+"""App sessions: a first-party app signs its own users in as hub members."""
 
 from __future__ import annotations
 

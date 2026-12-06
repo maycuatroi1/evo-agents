@@ -11,7 +11,7 @@ from evo_agents.hub.server.credentials.models.sealing import NONCE_BYTES, TAG_BY
 KIND = "browser-profile"
 FORMAT = b"\x01"  # the first byte of a sealed profile: this layout, AES-256-GCM under the version's data key
 OVERHEAD = len(FORMAT) + NONCE_BYTES + TAG_BYTES
-MAX_ARCHIVE_BYTES = KIND_LIMITS[KIND] - OVERHEAD  # so the sealed blob stays within its kind's limit
+MAX_ARCHIVE_BYTES = KIND_LIMITS[KIND] - OVERHEAD
 VERSION_COLUMNS = ("sha256", "size", "sealed_key", "key_nonce", "key_id")
 
 

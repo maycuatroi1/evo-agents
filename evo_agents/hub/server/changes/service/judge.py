@@ -1,4 +1,4 @@
-"""A judge run of a change of the Curator (``evo_agents.hub.server.changes.service.job`` describes the design): what it
+"""A judge run of a change of the Curator (``docs/curator.md`` describes the design): what it
 reads, with the run's own key, and the verdict it posts (the routes: ``evo_agents.hub.server.changes.routes``)."""
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ async def held_judge(conn: AsyncConnection, user: Principal, run_id: int, key: s
             f"({judge.JUDGE_KEY_HEADER}), which its claim handed the daemon; the worker token alone reads no hidden "
             "check and writes no verdict",
         )
-    return row, await change_repos.in_focus(conn, change)  # a change in several repos: the repo it judges now
+    return row, await change_repos.in_focus(conn, change)
 
 
 async def _judged_by(conn: AsyncConnection, user: Principal, run_id: int) -> Change | None:
@@ -120,7 +120,7 @@ async def _held_or_judged(conn: AsyncConnection, user: Principal, run_id: int, k
 
 def _verdict_of(run_id: int, body: VerdictIn, change, expected: list[str], hidden_count: int) -> tuple:
     signs = [sign.model_dump() for sign in body.signs]
-    head = change.head_sha or body.head_sha  # GitLab: the tip the Judge read is the one judged
+    head = change.head_sha or body.head_sha
     verify = [item.model_dump(exclude_none=True) for item in body.verify]
     hidden = [item.model_dump(exclude_none=True) for item in body.hidden]
     passed, failures = judge.final_verdict(
@@ -145,7 +145,7 @@ def _verdict_of(run_id: int, body: VerdictIn, change, expected: list[str], hidde
         run_id=run_id,
         head=body.head_sha,
     )
-    if dimension["verdict"] != "pass" and not signs:  # with signs the Judge did not start, nor the pass
+    if dimension["verdict"] != "pass" and not signs:
         passed = False
         failures.append(f"the Judge failed {security_pass.DIMENSION}: {dimension['reason']}")
     verdict = {
@@ -201,7 +201,7 @@ async def record_verdict(state, user: Principal, run_id: int, body: VerdictIn, k
         elif facts is not None:
             charter = await charter_of(conn, row.project_id)
             values["tier"] = await change_tiers.retier(conn, change, facts, charter)
-        if getattr(change, "repo_row_id", None) is not None:  # on its repo's row; the change judged once each is
+        if getattr(change, "repo_row_id", None) is not None:
             await change_repos.judged_repo(conn, change, values)
         else:
             await set_change(conn, change.id, **values)

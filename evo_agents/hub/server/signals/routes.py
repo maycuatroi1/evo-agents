@@ -1,7 +1,4 @@
-"""The routes of the signals of a project: the batches an ingest key or a member pushes (``push_router``, whose auth
-the route reads itself), the members' reads of them (``router``), and the registry of keys and the ingest keys
-(``keys_router``). Each route of a project reads its scope (``service.READERS``, ``service.KEY_READERS`` and the
-like) and hands the request to the service."""
+"""The routes of a project's signals, signal keys and ingest keys."""
 
 from __future__ import annotations
 
@@ -58,7 +55,7 @@ class BoundedRoute(APIRoute):
                 if size > limit:
                     raise HTTPException(413, TOO_LARGE)
                 chunks.append(chunk)
-            request._body = b"".join(chunks)  # what Request.body() returns from now on
+            request._body = b"".join(chunks)  # Starlette's Request.body() returns this cache from now on
             return await handler(request)
 
         return bounded

@@ -1,13 +1,4 @@
-"""What the end of a run says to its owner: the triage thread a failed run opens (``triage``) and the notices
-``run_failed`` and ``plan_finished`` (``NOTIFIER.notify``), which ``runs.service.state.record_move`` asks for.
-
-A plan run that ends ``failed`` sends the notice ``run_failed``, and one that ends ``done`` with every step of its plan
-done the notice ``plan_finished``; one that ends ``done`` because a new run resumes it sends nothing. A run of one step
-or an author run sends ``run_failed`` when its worker failed it with a cause of ``runs.PREFLIGHT_CAUSES`` (a repo the
-project lists no origin for, a credential or a program missing), which only the owner can mend. When the failure opened
-a triage thread, the notice links to the thread; the notices sent are the same. With no thread (the project's triage
-off, the chats feature off, a thread that could not be opened) the notice is the one a failure always had.
-"""
+"""What the end of a run tells its owner: the triage thread of a failed run and its notices."""
 
 from __future__ import annotations
 

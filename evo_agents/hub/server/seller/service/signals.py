@@ -52,7 +52,7 @@ async def _signal_pusher(conn: AsyncConnection, project_id: int) -> signals.Push
             project_id=project_id,
             name=SIGNAL_INGEST_KEY,
             max_level=rules.default_label.get("level"),
-            token_hash=signals.hash_token(signals.new_ingest_token()),  # nobody reads it: the hub writes itself
+            token_hash=signals.hash_token(signals.new_ingest_token()),
             created_by=owner,
         )
     return signals.Pusher(project_id, rules, "ingest", live.id, SIGNAL_INGEST_KEY, live.max_level)
@@ -90,5 +90,5 @@ async def push_signals_logged(engine: AsyncEngine, config: HubConfig) -> None:
         return
     try:
         await push_signals(engine, config)
-    except Exception:  # the order is paid either way; the daily job writes them again
+    except Exception:
         log.warning("the seller's signals could not be written", exc_info=True)

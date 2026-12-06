@@ -1,24 +1,4 @@
-"""Installing a free plugin from a market or a GitHub release (plan plugin-market, criterion a6), and a project
-admin's request that a hub admin install one.
-
-- POST /v1/market/{source}/{plugin}/install (hub admins): install the latest release of a market's free isolated
-  plugin, or ``version``, or upgrade the installed one to it;
-- POST /v1/plugins/install-github (hub admins): the same from the release of a GitHub repo, ``OWNER/REPO`` and a tag
-  or the latest, whose signer the admin names (``sigstore:OWNER/REPO/.github/workflows/ci.yml`` by default, as the
-  plugin template signs);
-- POST /v1/market/{source}/{plugin}/request (a project's admins): ask the hub admins to install it; each gets a notice
-  ``market_install_request`` linking to the plugin's page in the market.
-
-An install downloads the release's bundle ``<id>-<version>.tar.gz`` and its signature ``<id>-<version>.tar.gz
-.sigstore.json`` (or ``.sig.json``) from GitHub, checks that the bundle is the entry's plugin at the release's version
-by the entry's publisher and that the signer the market names signed it (``evo_agents.plugins.market``). A signer the
-hub does not trust for that publisher yet is a 409 unless the admin confirms it (``trust_publisher``): the hub then
-trusts it from now on (``plugin_publishers``, audited as plugin.publisher.add), unless EVO_HUB_PLUGIN_PUBLISHERS_LOCKED
-or the publisher is a core publisher. Then it runs the store's own path: the bundle into the blob store, checked again
-against the publishers it now trusts and this release (``plugin_store.check_bundle``), recorded as a version
-(plugin.publish) and installed or upgraded (plugin.install, plugin.upgrade). A core plugin is never installed from a
-market: it ships in the hub's image. The open requests of the plugin are marked installed.
-"""
+"""Installing a free plugin from a market or a GitHub release, and asking a hub admin to."""
 
 from __future__ import annotations
 
@@ -304,8 +284,6 @@ async def request_install(
                 title=f"{user.login} asks for {item['name']} in {body.project}",
                 body=f"{item['name']} ({plugin}) of market {row.repo}, by {item['publisher']['id']}",
                 notice_kind=NOTICE,
-                # Of no project: a hub admin need hold no grant on it to read it (the Inbox shows a project's notices
-                # to its members only); the project is in the title and the details.
                 details={"source": source, "plugin": plugin, "project": body.project},
                 link=f"/market/{source}/{plugin}",
             )

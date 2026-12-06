@@ -1,17 +1,4 @@
-"""The checks and decisions of the feature docs (``evo_agents.hub.server.docs``): who reads and writes the documents
-of a project, which of them a reader sees, and what a save writes; the repository reads and writes the tables.
-
-A document carries a label (the project's default, or one an admin gave it when creating it), and every version and
-image of it is read under that label: through the sink X-Evo-Sink names, else the project's hub sink, as plans are
-read (``ProjectAccess.visible``). A document the member cannot see answers the 404 of one that does not exist.
-
-``save`` writes the next version of a document, creating it at version 1 when the project has none of that slug,
-through ``repository.DocumentStore`` (a ``VersionedStore``: the row lock, ``base_version`` and a save that changes
-nothing are its). A version's body is Markdown or, with format ``html``, a page of its own that shows no image of the
-project (it embeds its images). Every image a version names must be an image of the project (``docs_images``),
-uploaded before. A save that writes a version queues a build of the project's knowledge graph when it has one on the
-hub (``repository.kg_documents`` is what the build reads).
-"""
+"""Who reads and writes a project's documents, and what a save writes."""
 
 from __future__ import annotations
 
@@ -74,7 +61,7 @@ def cdn_allowed(access: ProjectAccess) -> bool:
         return False
     try:
         clearance = {"level": rules.levels[sink.level], "location": rules.locations[sink.location]}
-    except (IndexError, TypeError):  # a sink the ladder does not hold: fail closed, as telegram.restricted does
+    except (IndexError, TypeError):  # a sink the ladder does not hold: fail closed
         return False
     return not telegram.restricted(clearance, rules.levels, rules.locations)
 

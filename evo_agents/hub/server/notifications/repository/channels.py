@@ -1,7 +1,4 @@
-"""The members' channels in SQL: whether the web session a channel or a link code is bound to lives, a member's
-channel found by its config or its kind, a channel bound (made or replaced) and deleted, the state it keeps, the
-one-time link codes (channel_link_codes, schema 0063), the rules of a project and of a decision a channel is judged
-by, what a channel reads of a decision and a proposal, and the notification a channel delivered as a message."""
+"""The SQL of members' channels and the web sessions they are bound to."""
 
 from __future__ import annotations
 

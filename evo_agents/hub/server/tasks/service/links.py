@@ -1,18 +1,4 @@
-"""What a task links to: finding the target a member names (``srs_item``, ``plan_step``, ``run``, ``pull``), and
-showing each link with what it points at now (``shown``, ``progress``, ``codes``).
-
-- ``srs_item``: a coded item of the plugin srs (a use case, a business rule, a screen, an NFR, a common rule), named
-  by any code or alias it holds (compared as ``srs_codes.code_key`` holds them) while the project enables srs. The link
-  keeps the item's id, so a new code or title keeps it; it shows the item's code and its title in the latest version
-  that has it. A project that turned srs off shows no such link.
-- ``plan_step``: a step of a plan of the project, by plan id and step id; its title and status are read from the plan
-  the hub holds each time, with the latest runs of that step.
-- ``run``: a run of the project, with its kind and state.
-- ``pull``: a pull or merge request, by URL.
-
-A target the member cannot see (a document or a plan whose label is above the sink's clearance) is not linked; a link
-to one shows ``hidden`` and nothing of it.
-"""
+"""What a task links to: finding the target a member names, and showing each link as it is now."""
 
 from __future__ import annotations
 

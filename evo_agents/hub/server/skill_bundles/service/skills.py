@@ -57,7 +57,7 @@ def _no_grant(project: str) -> HTTPException:
 async def _readable(conn: AsyncConnection, config, user: Principal, project: str | None) -> Place:
     if project is None:
         return Place("global", None, None, audiences(config, user))
-    if not user.reaches(project):  # the agent of a run reads the skills of the run's project alone
+    if not user.reaches(project):
         raise _no_grant(project)
     project_id = await repo.granted_project(conn, user.user_id, project)
     if project_id is None:
@@ -78,7 +78,7 @@ async def writable(conn: AsyncConnection, user: Principal, project: str | None) 
         raise
     if not holds(access.role, "writer"):
         raise HTTPException(403, f"publishing skills of project {project} needs the writer role on it")
-    access.push_label()  # the write rule: a hub sink that clears the project's default label
+    access.push_label()
     return Place("project", access.project_id, project)
 
 
@@ -184,7 +184,7 @@ async def _contents(store: BlobStore, name: str, body: PublishRequest):
         fetched = await asyncio.to_thread(store.fetch, blob_key(body.sha256), bundle, MAX_BUNDLE)
     except BlobStoreUnavailable:
         raise HTTPException(503, UNAVAILABLE) from None
-    if fetched != (body.sha256, body.size):  # None when missing; a size over MAX_BUNDLE when larger
+    if fetched != (body.sha256, body.size):
         log.error("a committed bundle is missing or altered in the blob store", extra={"sha256": body.sha256})
         raise HTTPException(
             503, "the blob store does not hold this bundle as committed; no version was created, tell a hub admin"
@@ -212,7 +212,7 @@ async def publish(
         place = await writable(conn, user, project)  # the grant may have changed while the bundle was read
         await _committed(conn, place, body)
         await repo.add_skill(conn, place, name, user.user_id, body.audience or EVERYONE)
-        found = await repo.find(conn, place, name, lock=True)  # the version numbers follow one at a time
+        found = await repo.find(conn, place, name, lock=True)
         skill_id, held = found.id, found.name  # pyright: ignore[reportOptionalMemberAccess]
         if held != name:
             raise HTTPException(422, f"the {place.describe()} have {held}, a name differing only in case")
@@ -273,7 +273,7 @@ async def bundle(
         raise _not_found(place, name)
     store = configured(blobs, config)  # after the read check: who may not read the skill learns nothing of the store
     number, sha256, size = row
-    expires_at = datetime.now(UTC) + GET_TTL  # taken before signing, so never later than the URL
+    expires_at = datetime.now(UTC) + GET_TTL
     # a skill name is [A-Za-z0-9._-], safe in a header as it is
     filename = f"{found.name}-v{number}.tar.gz"  # pyright: ignore[reportOptionalMemberAccess]
     url = await asyncio.to_thread(store.presign_get, sha256, filename=filename)

@@ -1,8 +1,4 @@
-"""Who reads the bytes of an attached file: the readers of a run (``views.readable_run``, by sink) a file of a message
-to the run or an upload of their own not sent yet; a member of a chat who clears the label of the message that carries
-it, or its uploader before it is sent; the worker that claimed a run a file of a message its inbox took, or of a chat
-message the run's agent may read (``chat_read``). Anyone else gets the 404 of a file that does not exist. The bytes are
-served as an output's are (``outputs.service.serving.serve``)."""
+"""Who may read the bytes of an attached file."""
 
 from __future__ import annotations
 
@@ -61,7 +57,7 @@ async def of_chat(
             if not reader.sees(labels[0]):
                 raise no_file(attachment_id)
             row = _found(await repository.file(conn, attachment_id), attachment_id)
-        else:  # an upload not sent yet: its uploader's alone
+        else:
             row = _found(await repository.unsent_file(conn, attachment_id, chat_id, user.user_id), attachment_id)
     return await serve(request, row, download, range_, if_none_match)
 

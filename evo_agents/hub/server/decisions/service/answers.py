@@ -34,10 +34,9 @@ from evo_agents.hub.server.runs.service.run_events import write_user_message
 from evo_agents.hub.server.runs.service.state import write_event
 from evo_agents.hub.server.security import Principal
 
-log = logging.getLogger("evo_agents.hub.server.decisions")  # the name its log lines have always had
+log = logging.getLogger("evo_agents.hub.server.decisions")
 
-QUESTION_IN_MESSAGE = 500  # characters of the question the answer's inbox message repeats
-# What the answer's inbox message adds when the option chosen ends the run (``resume.end_by_answer``).
+QUESTION_IN_MESSAGE = 500
 ENDS_RUN_LINE = (
     "This option ends the run: take up no more work and ask nothing more. Write in .evo-run/result.json what is done, "
     "what is left and why, then end your turn: the run ends done, the steps of its plan left as they are."
@@ -64,7 +63,7 @@ def answer_target(
 
 
 async def card_moved(conn: AsyncConnection, decision_id: int) -> None:
-    from evo_agents.hub.server.work_cards import decision_moved  # it hands work through modules that import this one
+    from evo_agents.hub.server.work_cards import decision_moved
 
     await decision_moved(conn, decision_id)
 
@@ -178,7 +177,7 @@ def chosen_option(decision_id: int, options: list[dict], key: str | None) -> dic
 
 
 def _takes_answer(decision_id: int, run_id: int, run_state: str, kind: str) -> None:
-    if kind == "local":  # the session takes the answer at its next turn, whatever it does now, but not once it is over
+    if kind == "local":
         if run_state == "ended":
             raise Conflict(
                 f"run {run_id} of decision {decision_id} is a local run that ended: no session can take an answer"
@@ -253,14 +252,13 @@ async def _answer(
 ) -> Answered:
     project = access.name
     plan_id, key, behalf = await asked_of(conn, user, access, decision_id)
-    if via is not None and behalf is not None:  # a channel speaks for the person asked alone
+    if via is not None and behalf is not None:
         raise Forbidden(
             f"through a channel only the person decision {decision_id} is asked of answers it: an admin answers it on "
             "the hub",
         )
     check_dispatcher(access)
-    # Answers of the plan's decisions, and its dispatches, one at a time: the run a decision belongs to stays put
-    # until the transaction ends. The run's row before the decision's, as every move of a run takes them.
+    # lock order: the run's row before the decision's, as every move of a run takes them
     run_id, run_state, kind = await resume.lock_run_of(conn, access.project_id, plan_id, decision_id)
     state, category, question, options, request, merged_into = await repository.locked(conn, decision_id)
     if state != "open":
@@ -272,7 +270,7 @@ async def _answer(
         )
     asked = credential_answers.checked(decision_id, request, body)
     chosen = chosen_option(decision_id, options, asked.option)
-    if behalf is not None:  # an admin answers another member's run: its log and its dispatcher say so
+    if behalf is not None:
         did = f"answered decision #{decision_id} of it" + ("" if asked.option is None else f" with {asked.option}")
         await admin_acts.record_act(conn, user, access, run_id, behalf, "answer", did, decision_id=decision_id)
     if body.as_rule:
@@ -285,18 +283,18 @@ async def _answer(
         target = answer_target(project, plan_id, key, decision_id, run_id, body.option, kind) + " held"
         return await _hold(conn, user, access, decision_id, run_id, chosen, body, target, via)
     words = body.text
-    if credential_answers.acts(request, asked):  # before a resume, which copies what the run may do
+    if credential_answers.acts(request, asked):
         given = await credential_answers.give(
             conn, user, sealer, access, project, decision_id, run_id, request, asked, behalf=behalf
         )
         words = credential_answers.with_sentence(body.text, given)
     await _record_answer(conn, user, decision_id, asked.option, words, via)
     rule_id = await _keep_rule(conn, user, access, decision_id, run_id, category, question, chosen, body)
-    if kind == "local" and run_state == "waiting":  # the session waited for this: it goes on once none is open
+    if kind == "local" and run_state == "waiting":
         await _go_on_local(conn, run_id)
     text = answer_message(decision_id, category, question, chosen, words)
     ended = None
-    if chosen is not None and resume.ends_run(chosen):  # the owner stops the run: none resumes it (end_by_answer)
+    if chosen is not None and resume.ends_run(chosen):
         ended = await resume.end_by_answer(conn, user, run_id, run_state, decision_id, chosen, user.login)
         inbox_run = run_id
     elif await resume.resumes(conn, run_id, run_state, kind):
@@ -322,7 +320,7 @@ async def _answer(
 
 
 def rules_refusal(decision_id: int, category: str, request, kind: str, chosen: dict | None) -> None:
-    from evo_agents.hub.server.decisions.service import rules  # it answers through this module
+    from evo_agents.hub.server.decisions.service import rules
 
     rules.refusal(decision_id, category, request, kind, chosen)
 
@@ -340,7 +338,7 @@ async def _keep_rule(
 ) -> int | None:
     if not body.as_rule:
         return None
-    from evo_agents.hub.server.decisions.service import rules  # it answers through this module
+    from evo_agents.hub.server.decisions.service import rules
 
     rule_id = await rules.keep(conn, user, access, decision_id, run_id, category, question, chosen, body.text)
     await repository.set_rule(conn, decision_id, rule_id)
@@ -348,7 +346,7 @@ async def _keep_rule(
 
 
 async def _twins_answered(conn: AsyncConnection, decision_id: int) -> None:
-    from evo_agents.hub.server.decisions.service import twins  # it answers through this module
+    from evo_agents.hub.server.decisions.service import twins
 
     await twins.answer_twins(conn, decision_id)
 
@@ -398,12 +396,12 @@ async def _hub_does(
     if category == runs.LOOP_DECISION_CATEGORY:
         from evo_agents.hub.server.loop.stall import (
             answer_loop,
-        )  # it hands out runs through the routes that import this
+        )
 
         await answer_loop(conn, user, decision_id, option, text)
         return
     from evo_agents.hub.server.releases.service.answer import (
-        answer_stop,  # it queues runs through the routes that import this
+        answer_stop,
     )
 
     await answer_stop(conn, user, decision_id, option)

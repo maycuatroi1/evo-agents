@@ -1,7 +1,4 @@
-"""The models of the worker API (``evo_agents.hub.server.workers.routes.workers``): what a pairing, a join and a
-registration take, what a worker shows (GET /v1/workers, GET /v1/workers/{id}) and what PATCH /v1/workers/{id}
-changes, with the bounds of names, labels and one-line texts that other modules of the hub check the same way, and the
-texts of the refusals more than one module gives."""
+"""The models of the worker API."""
 
 from __future__ import annotations
 
@@ -17,13 +14,13 @@ from evo_agents.hub.server.runs.models.browser import WORKER_HELP, BrowserReport
 from evo_agents.hub.server.runs.models.placement import PLACEMENT_LABEL, normalized
 from evo_agents.plugins.manifest import PLUGIN_ID
 
-WORKER_NAME = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"  # as the workers table accepts it
+WORKER_NAME = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
 LABEL = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$"
-TAINT = PLACEMENT_LABEL  # a word or key=value, as a run tolerates it
-PROJECT_NAME = r"^[a-z0-9][a-z0-9-]{0,99}$"  # as evo_agents.hub.server.base.models.PROJECT_NAME
-LINE = r"^[^\x00-\x1f\x7f]+$"  # one line, without control characters
+TAINT = PLACEMENT_LABEL
+PROJECT_NAME = r"^[a-z0-9][a-z0-9-]{0,99}$"
+LINE = r"^[^\x00-\x1f\x7f]+$"
 MAX_LABELS = 16
-MAX_ID = 2**63 - 1  # bigint
+MAX_ID = 2**63 - 1
 NO_WORKER = "you have no worker {id} on this hub: see GET /v1/workers"
 DISPATCH_FROM_SESSION = (
     "who may dispatch to a worker is set from a web session only, so a token that leaked cannot open the worker "

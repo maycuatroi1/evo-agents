@@ -1,5 +1,4 @@
-"""The routes of session digests: each hands the request's parts and the app's engine to ``service.sessions``, which
-opens the transaction; the package's docstring says what they do."""
+"""The routes of session digests; each hands the request to ``service.sessions``."""
 
 from __future__ import annotations
 

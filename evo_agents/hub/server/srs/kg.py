@@ -1,37 +1,4 @@
-"""The plugin's source of its project's knowledge graph, the contribution ``documents`` to extension point kg_sources
-(``evo_agents.hub.kg.sources.plugins``): the approved baseline of each document, never a draft nor a version in review. The
-baseline (``baseline``) is the version approved last with each use case the reviews approved since in place of its own:
-the revision of it the newest release holds (``revisions``), with the business rules under it as that revision reads; a
-use case approved but absent from that version joins it under its parent heading (at the top when that heading is not
-there), and one whose removal was approved leaves it. A document with no approved version but approved use cases has
-those alone.
-
-A document is the item ``plugin.srs:document:<slug>`` of kind ``doc``, a Document of the graph, with the document's
-title and label and the time its version was approved. Each heading item is a fragment, a Section, keyed by the item's
-key, so a section keeps its node when it is renamed, moved or renumbered; its text is the heading's block as the
-version exports it, its coded table rows included. A use case is a UseCase node and a business rule, an NFR or a common
-business rule a Requirement node, with the id the link stage gives a mention of its code (``evo_agents.hub.tables.areas.srs.
-kg_node_id``: ``usecase:UC ORD-1``, ``requirement:BR ORD1-2``), so a plan step, a document or a binding that names the
-code reaches the very node. The node holds its code alone: a mention of the code in a document of a lower label
-shows the node at that label (``evo_agents.kg.pipeline.stages.declared``), so its title, aliases, actors and steps stay
-in its section, which keeps the document's label and which search finds by them. Declared edges: the item's section
-``defines`` it (a table row's heading, for a row), a business rule is ``child_of`` the use case above it, and a use
-case ``mentions`` the section of each screen it uses.
-
-A use case is a node whether or not a version of its document was approved, with its approval: ``props.approval`` is
-``approved`` for a use case of the baseline (``props.rev``, its revision there), else ``draft`` or ``in_review`` as the
-state of the newest version that holds it (``in_review`` too for a revision sent to review on its own), which is read
-for those use cases alone (a document with no approved version is an item with no
-fragment and the nodes of its use cases). A node holds the codes it is also known by as ``props.aliases`` (the old
-number of a use case, ``UC 41``), and an identifier of the source maps each alias to the code (``alias_entries``), so a
-mention of either, in a commit, a pull request or a comment of the code, reaches the one node ``usecase:<code>``.
-
-A document links its page on the hub's web (``uri``, ``document_url``) when the hub knows its public URL
-(``EVO_HUB_PUBLIC_URL``), so its node and its sections' evidence lead a member from the graph to the document.
-
-The identifiers are the template's code patterns of use cases and requirements (the config's ``code_patterns`` where
-they replace them), turned into patterns that find a code inside text (``mention_pattern``).
-"""
+"""The plugin's source of its project's knowledge graph: the approved baseline of each document."""
 
 from __future__ import annotations
 
@@ -51,10 +18,10 @@ from evo_agents.hub.server.srs.repository import revisions, store
 from evo_agents.hub.tables.areas.srs import KG_NODE_KINDS, kg_node_id
 from evo_agents.kg.ids import utc_text
 
-DOCUMENT = "document"  # the kind in an item's id: plugin.srs:document:<slug>
-PATTERN_CHARS = 500  # the longest pattern of an identifier (evo_agents.hub.kg.sources.plugins.MAX_PATTERN_CHARS)
-ALIAS_ENTRIES = 40  # the identifiers that alias codes take, of the 50 a source may answer (MAX_IDENTIFIERS)
-PENDING_STATES = ("draft", "in_review")  # the states of a version whose use cases are not approved yet
+DOCUMENT = "document"
+PATTERN_CHARS = 500
+ALIAS_ENTRIES = 40
+PENDING_STATES = ("draft", "in_review")
 
 
 def mention_pattern(pattern: str) -> str:
@@ -250,7 +217,7 @@ async def baseline(
         released[key] = (source, parent)
         revs[key] = release.rev
     if approved is not None:
-        for item in approved.doc.items:  # a use case of the version approved last with no release keeps its revision
+        for item in approved.doc.items:
             revision = known.at(item.key or "", approved.version.number)
             if item.kind == "use_case" and item.key and item.key not in revs and item.key not in released:
                 if revision is not None:

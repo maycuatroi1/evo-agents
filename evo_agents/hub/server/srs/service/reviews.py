@@ -1,46 +1,4 @@
-"""Deciding versions and documents, and keeping comments.
-
-- ``submit``: a writer sends a draft to review once it has no error (``checks``); its review round goes up by one,
-  and the round has no review run of @ba until ``auto_review`` hands one.
-- ``review``: a writer approves a version in review or asks for changes. Nobody who wrote a version since the one
-  approved last (the version under review included) reviews it, admins included, unless the config's ``self_approval``
-  is on: then the author reviews it as any writer does. The agent of a run never reviews one, the switch on or off.
-  An approval goes through the gate of ``findings.approval_hold`` first: no open finding of level decide in the
-  document, and no review of @ba of the version's current round still queued or running (409 otherwise), unless the
-  config's ``wait_for_ba`` is off: then nothing of @ba holds an approval. A request for changes is never held, and
-  sends the version back to draft. When the config's ``owners`` names owners of the groups of the use cases the version
-  needs reviewed, a member who is not an admin and may decide none of them (``use_case_reviews.may_decide``) does not
-  review the version, and a version-wide approval counts for a use case only as its owner's or an admin's would. An approval counts for a role the reviewer holds in the
-  config's ``roles``; the version is approved once every role the ``approval_policy`` of the document's kind requires
-  approved it in this round, or after one approval when it requires none. Approving it supersedes every older version
-  but a withdrawn one, and emits ``srs.version.approved`` in the same transaction (``events.version_approved``), from
-  which the plugin keeps the project's tasks in step (``auto_tasks``).
-- ``review_use_case``: a writer approves or asks for changes on one use case of a version in review, or of a version
-  whose revision of it was sent to review on its own (plan srs-use-case-review, ``use_case_reviews``). The author rule
-  is the use case's: nobody who wrote a revision of it since its newest release reviews it, and writing one use case
-  bars nobody from the others. With the config's ``owners`` naming owners of its group, only those owners and the
-  project's admins review it. A later review of theirs replaces the earlier one. An approval goes through the gate
-  narrowed to the use case (``findings.Case``), unless ``wait_for_ba`` is off; a request for changes needs a note, is never held, takes a revision sent
-  on its own back out of review, and leaves the version in review, where it blocks every approval (a version-wide one is
-  still recorded). A review that makes the use case approved releases its revision into the approved baseline at once
-  (``events.use_cases_released``), whatever becomes of the version. The version is approved by the review that makes
-  every use case it adds, changes or drops since the version approved last approved or superseded, while nothing of the
-  whole document holds it (``findings.held_now``); a version with no such use case is approved by version-wide reviews
-  alone, as before.
-- ``submit_use_case``: a writer sends the revision a use case has in the latest version to review on its own, while
-  that version is not in review: a revision not approved yet, not in review already, with no error of the use case or
-  of a business rule under it.
-- ``withdraw``: the author of a version in review, or an admin of the project, takes it out of review for good: it is
-  withdrawn, and never submitted, reviewed or approved again; a reason given is a comment on it. The agent of a run
-  never withdraws one.
-- ``archive``: an admin of the project archives a document, or unarchives it. An archived document is out of the list
-  of documents (unless asked for), of @ba's search and of the knowledge graph, still read by its slug, and takes no
-  write (``store.writable``); its codes stay held and its slug taken. The agent of a run never archives one.
-- ``admin``: what only an admin of the project does, never the agent of a run: archiving, unarchiving, and retiring
-  coded items by their codes (``routes``, ``retire_items``).
-- ``comments``, ``comment``, ``resolve``: threads on a document, a version or an item; writers write them and close
-  them, readers read them.
-"""
+"""Deciding versions, use cases and documents, and keeping comments."""
 
 from __future__ import annotations
 

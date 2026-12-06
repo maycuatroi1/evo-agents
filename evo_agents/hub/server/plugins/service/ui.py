@@ -74,14 +74,14 @@ def suffix_of(path: str) -> str:
 async def page_file(state, blobs: Callable[[], BlobStore], plugin: str, project: str, ticket: str, path: str):
     secret = state.config.session_secret
     suffix = suffix_of(path)
-    if not secret or not ticket_live(ticket) or suffix not in UI_TYPES:  # before the database is asked
+    if not secret or not ticket_live(ticket) or suffix not in UI_TYPES:
         raise HTTPException(404, NO_PAGE)
     async with state.engine.begin() as conn:
         row = await enabled_version(conn, plugin, project)
     core = row is not None and row.tier == "core" and bool((row.manifest or {}).get("ui"))
     if row is None or not (core or (row.tier == "isolated" and row.signature_kind != IMAGE)):
         raise HTTPException(404, NO_PAGE)
-    if not ticket_ok(secret, plugin, project, row.sha256, ticket):  # made for the bundle installed now
+    if not ticket_ok(secret, plugin, project, row.sha256, ticket):
         raise HTTPException(404, NO_PAGE)
     if core:
         data = await asyncio.to_thread(core_page_file, plugin, path)

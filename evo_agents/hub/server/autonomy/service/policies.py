@@ -1,12 +1,4 @@
-"""The autonomy policy of a project, kept as revisions (plan gitlab-merge-queue, criterion a2; the keys in
-``evo_agents.hub.autonomy.core``): reading a revision, the list of them and the keys two of them differ in, and writing the
-next one.
-
-Writes of one project's policy wait for each other (a transaction-level advisory lock). Each revision adds an audit
-row ``policy.set`` naming the revision and the keys whose value it changed, never a value. A revision that turns
-``loop.enabled`` on or off turns the project's Loop on or off in the same transaction (``evo_agents.hub.server.loop.
-state``). ``effective_policy`` is what the hub's own jobs read.
-"""
+"""A project's autonomy policy, kept as revisions."""
 
 from __future__ import annotations
 

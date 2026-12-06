@@ -1,7 +1,4 @@
-"""What a work card does: its message posted once (``post_card``), the streams told when it changed (``refresh``,
-``run_moved``, ``decision_moved``), the work set by the trace's coordinator (``set_work``, ``set_run_work``), read
-(``shown``) and marked handled by a member (``mark_handled``). Each refusal is the package's (``models``); every query
-is the repository's (``CardStore``)."""
+"""Posting, refreshing, setting and marking handled a trace's work card."""
 
 from __future__ import annotations
 
@@ -33,7 +30,7 @@ from evo_agents.hub.server.work_cards.models import (
 from evo_agents.hub.server.work_cards.repository import STORE
 from evo_agents.hub.server.work_chats import service as work_chats
 
-log = logging.getLogger("evo_agents.hub.server.work_cards")  # the name the module had before it was a package
+log = logging.getLogger("evo_agents.hub.server.work_cards")
 
 
 async def post_card(conn: AsyncConnection, trace: work_chats.Trace) -> int | None:
@@ -57,7 +54,7 @@ async def refresh(conn: AsyncConnection, trace_id: int) -> bool:
         return False
     await STORE.set_state(conn, trace_id, state)
     await write_event(conn, row.chat_id, chats.MESSAGE_CHANGED, {"message_id": row.card_message_id})
-    await system_traces.touch(conn, trace_id)  # the Observe of the system shows the work too
+    await system_traces.touch(conn, trace_id)
     return True
 
 
@@ -80,7 +77,7 @@ async def set_work(conn: AsyncConnection, run: AgentRun, body: WorkSetIn) -> Wor
         raise HTTPException(403, NOT_COORDINATOR.format(handle=run.profile.handle))
     given = body.model_dump(exclude_none=True)
     values = {COLUMNS.get(name, name): value for name, value in given.items()}
-    if body.outcome is not None:  # a new outcome stands for itself: no mark of handled, no left of an older one
+    if body.outcome is not None:
         values |= {"handled_by": None, "handled_at": None, "outcome_left": body.left}
     await STORE.set_work(conn, trace.id, values)
     await audit.record(

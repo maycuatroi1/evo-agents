@@ -1,17 +1,4 @@
-"""Direct chats (``chats.DIRECT``): PUT /v1/chats/direct/{handle} opens the caller's chat with one agent, the one
-there is (200) or one made now (201). ``docs/hub.md`` (Group chats, Direct chats) is the design.
-
-A person has one direct chat with each agent, held by the key chats_direct_key of (person, agent): two requests at once
-make one chat, the second inserting nothing and finding the first's. Making one takes the checks of adding the agent to
-a chat (``chats.service.members.addable_agent``: 404 for an agent the caller cannot see, 403 without the writer role on
-its project, 409 for a deleted one), a person and an agent of different names, and the caller clearing the label of the
-agent's project (409 otherwise). A direct chat there is opens without them, so the one of an agent deleted since still
-reads; ``chats.service.access`` decides who reads it, as for any chat. Its title is the agent's name when it was made;
-it is audited as chat.create in the agent's project, naming the chat and the agent.
-
-Its members never change (``chats.service.members.refuse_direct``). A message of its person that mentions no agent of
-the chat is work for its agent, as if it mentioned it (``direct_mention``, from ``chats.service.messages``).
-"""
+"""Direct chats: a person's chat with one agent."""
 
 from __future__ import annotations
 

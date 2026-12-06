@@ -1,7 +1,4 @@
-"""Reading the findings and proposals of a project, and the owner's answer to a proposal: ``answer_proposal_as``,
-which the answer route, the Telegram channel and the project's agent answer through
-(``evo_agents.hub.server.proposals.service.record`` says what each does; the routes:
-``evo_agents.hub.server.proposals.routes.reads``)."""
+"""Reading findings and proposals, and the owner's answer to a proposal."""
 
 from __future__ import annotations
 
@@ -41,7 +38,7 @@ from evo_agents.hub.server.runs.service.views import visible_plans
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.hub.server.systems.service import curation as system_curation
 
-PROPOSAL = "curator.proposal"  # the owner answered: "<project> proposal:<id> run:<id> answer=<accept|reject|defer>"
+PROPOSAL = "curator.proposal"
 MAX_OFFSET = 100_000
 
 
@@ -188,7 +185,7 @@ async def answer_proposal_as(
         await system_curation.apply(conn, access, user, proposal_id, row.run_id, row.system_change)
     elif body.action == "accept" and row.tier in await planned_tiers_of(conn, access.project_id):
         from evo_agents.hub.server.proposal_plans.service import (
-            plan_from_proposal,  # it reads proposals through this module
+            plan_from_proposal,
         )
 
         await plan_from_proposal(conn, access, user, row)

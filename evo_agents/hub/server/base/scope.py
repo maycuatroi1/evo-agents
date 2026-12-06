@@ -1,13 +1,4 @@
-"""A caller's scope in one project, as a FastAPI dependency: ``ProjectScope(role, noun)`` opens the request's
-transaction (``UnitOfWork``), finds the project through ``project_access`` (404 without a grant, as for every route
-of a project) and checks the role the routes it guards need, then yields a ``Scope``: the connection, the principal,
-their access and the request. The transaction commits once the handler returns, before the response is sent
-(``scope="function"`` of ``Depends``), and rolls back when it raises.
-
-A reader needs a grant on the project (403 for a hub admin without one). A writer or an admin needs that role, and is
-never the agent of a run: @builder proposes the write, which a member of the role approves. Each refusal names what
-the routes guard (``Noun``).
-"""
+"""A caller's scope in one project as a FastAPI dependency: the transaction, the grant and the role checked."""
 
 from __future__ import annotations
 
@@ -27,7 +18,7 @@ from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import CurrentUser, Principal, holds
 
 Role = Literal["reader", "writer", "admin"]
-APPROVER = {"writer": "a writer", "admin": "an admin"}  # who approves what @builder proposes, by the role it needs
+APPROVER = {"writer": "a writer", "admin": "an admin"}
 
 
 @dataclass(frozen=True)

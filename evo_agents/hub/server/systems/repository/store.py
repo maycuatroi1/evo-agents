@@ -1,11 +1,4 @@
-"""Agent systems in the database (``evo_agents.hub.tables.areas.systems``): a system as the hub holds it, its revisions, what
-of the project its spec names, and the version a system pins for its entry agent, for the routes of
-``agent_systems`` and for the chat runs (``chats.service.runs``).
-
-A spec is checked (``system_spec.check`` and ``check_refs``) and pinned (``system_spec.pin``) before it is written; the
-store writes it whole as the next revision, with its revision row and the profile that is its entry agent, in the
-caller's transaction.
-"""
+"""Agent systems in the database: a system, its revisions and the version it pins for its entry agent."""
 
 from __future__ import annotations
 
@@ -31,15 +24,15 @@ class System:
     updated_by: str | None
     created_at: datetime
     updated_at: datetime
-    is_default: bool = False  # the project's default system
-    ops_paused_at: datetime | None = None  # its ops hold their batches since then
+    is_default: bool = False
+    ops_paused_at: datetime | None = None
     ops_paused_reason: str | None = None
 
 
 @dataclass(frozen=True)
 class Refs:
     profiles: dict[str, system_spec.ProfileRef]
-    ids: dict[str, int]  # the id of each profile, by handle
+    ids: dict[str, int]
     graphs: set[str]
     entries: dict[str, str]
 

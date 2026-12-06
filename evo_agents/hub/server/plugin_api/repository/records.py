@@ -1,20 +1,4 @@
-"""The records an isolated plugin keeps on the hub (``docs/plugins.md``, section Records), in Postgres, by project,
-plugin and collection (``tables.plugin_records``, schema 0169).
-
-A record is a JSON object under a key of a collection, with a revision that counts its writes, the level of the project's
-ladder it carries, whether its writer alone is its audience, who wrote it last and when. The hub filters every read by
-``Reach``, what one call may reach: the person the call is for with their grant's highest level, the sink the call reads
-through (the agent of a run reads through its sink's clearance, a member on the web by their grant alone), and for the
-record the audience it names. A record the call may not see is a record that does not exist: ``get`` and ``delete`` find
-none, ``listing`` leaves it out, and ``put`` over it cannot tell its key from one that is taken. A call for no person
-(a job, an event) reaches the levels up to the one the admin of the project set when enabling the plugin, the audience
-of a record not counted.
-
-The rules are ``evo_agents.hub.access.ProjectRules`` over the label ``{level, projects: [project]}`` of each record, as for
-every other object of a project; nothing here chooses who a call is for, which ``evo_agents.hub.server.plugin_api.routes.records``
-and ``plugin_delegation`` decide from the request. The rules and limits of a record (``Reach``, ``RecordError``, the names and sizes) are in
-``evo_agents.hub.server.plugin_api.models.records``.
-"""
+"""The queries of an isolated plugin's records (``docs/plugins.md``, Records), filtered by what a call may reach."""
 
 from __future__ import annotations
 

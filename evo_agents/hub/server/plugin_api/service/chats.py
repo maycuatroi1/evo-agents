@@ -1,11 +1,4 @@
-"""The group chats an isolated plugin posts in and reads (``routes.chats``), in the name of the admin who granted it
-its permissions (``service.access.acting``), while the hub has the feature chats on (404 otherwise).
-
-The chat is one its author is in (404 otherwise, 403 for one whose label they no longer clear, as for the member), that
-holds an agent of the project, and whose every project of an agent grants the plugin the permission the route needs
-(403 otherwise): a plugin never posts in a chat of people alone, or in one an agent of a project that did not grant it
-takes part in. Posting needs its author to hold writer on the project (403), reading reader.
-"""
+"""The group chats an isolated plugin posts in and reads, in the name of the admin who granted it."""
 
 from __future__ import annotations
 

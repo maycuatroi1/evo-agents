@@ -1,11 +1,4 @@
-"""The org chart as the tables hold it (plan org-chart, criteria a1 and a2): reading it into an ``org.Chart``, the views
-GET /v1/org answers, a person's effective ceiling, and the seat every new users row gets.
-
-Every user holds a seat from the moment their users row exists: schema 0099 gave each one a primary member seat at
-the root, and ``place_user`` gives one to each row made later (a first sign-in, a grant to a login that never signed
-in), in the transaction that makes the row. The writes of the chart are ``evo_agents.hub.server.orgs.service.writes``; they all
-hold ``lock`` until their transaction ends, so two writes never read the chart the other is changing.
-"""
+"""The SQL of the org chart: reading it, its views and a person's effective ceiling."""
 
 from __future__ import annotations
 
@@ -114,7 +107,7 @@ async def profile_by_handle(conn: AsyncConnection, handle: str, project: str):
 @dataclass(frozen=True)
 class Names:
     logins: dict[int, str]
-    profiles: dict[int, tuple[str, str]]  # id: (handle, project)
+    profiles: dict[int, tuple[str, str]]
 
 
 async def names(conn: AsyncConnection, chart: org.Chart) -> Names:
@@ -237,5 +230,5 @@ async def merge_user(conn: AsyncConnection, into: int, holder_id: int) -> None:
     )
     await conn.execute(update(s).values(user_id=into, updated_at=func.now()).where(s.c.user_id == holder_id))
     await conn.execute(update(s).values(sponsor_id=into).where(s.c.sponsor_id == holder_id))
-    stops = tables.autonomy_stops  # a stop of the login holds on the account that took it
+    stops = tables.autonomy_stops
     await conn.execute(update(stops).values(user_id=into).where(stops.c.user_id == holder_id))

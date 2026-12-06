@@ -1,8 +1,4 @@
-"""What the repository reads of the plugin tasks, as values: a task (``TaskRow``) and who stands in its slots
-(``People``), its history (``EventRow``) and comments (``CommentRow``), a sprint (``SprintRow``), a member a task may
-name (``MemberRow``), a blocker (``BlockerRow``) and what it waits on (``Waiting``), a link's target (``Target``) and a
-link as a task shows it (``LinkView``, with a plan step as the plan holds it now, ``StepState``).
-"""
+"""What the repository of the plugin tasks reads, as values."""
 
 from __future__ import annotations
 
@@ -12,9 +8,9 @@ from datetime import date, datetime
 from evo_agents.hub.server.tasks.models.values import SLOTS
 
 MANUAL, DECISION = "manual", "decision"
-KINDS = (MANUAL, DECISION)  # of a blocker: set by hand, or an open decision of a run of the task
+KINDS = (MANUAL, DECISION)
 WAITING_KINDS = ("member", "task", "text")
-DONE = "done"  # a plan step's status once it is finished
+DONE = "done"
 
 
 @dataclass(frozen=True)
@@ -118,7 +114,7 @@ class Target:
     step_id: str | None = None
     run_id: int | None = None
     url: str | None = None
-    name: str | None = field(default=None, compare=False)  # how the history names it
+    name: str | None = field(default=None, compare=False)
 
     def columns(self) -> dict:
         return {

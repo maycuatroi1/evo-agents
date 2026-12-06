@@ -1,18 +1,4 @@
-"""What changes a group chat (``evo_agents.hub.chats``) in the database: its members, its messages with their mentions,
-the reactions on them, the events its stream sends and the notices it sends, each in the caller's transaction.
-
-Every change writes one event of the chat (chat_events), numbered by the chat (``chats.event_seq``, counted under its
-row lock, so a reader never sees a number before the ones below it), and notifies CHANNEL with the chat's id once the
-transaction commits, which wakes the chat's streams (``chats.service.events.ChatStreams``) on the api process's
-one LISTEN. A message is numbered by the event that brought it; ``chats.service.posting`` stores it with
-``message_row`` and hands it to the plugins, the builds of the knowledge graph and the bridges in the same transaction.
-What changes the progress of a chat run under its messages (``chats.service.progress``) wakes them with no event
-(``wake``).
-
-``status_reaction`` is how a run of an agent marks the message that started it as the run moves (``chats.
-STATUS_REACTIONS``): by rule, with no model. A run calls it in the transaction that moves it, so this module imports
-neither the notifications nor the runs (``chats.service.notices`` sends the notices).
-"""
+"""The writes that change a group chat: members, messages, mentions, reactions, events and notices."""
 
 from __future__ import annotations
 
@@ -30,7 +16,7 @@ from evo_agents.hub.server.chats.repository import bridge_events as chat_bridge_
 from evo_agents.hub.server.chats.repository.views import profiles_by_id
 from evo_agents.hub.tables import core as tables
 
-CHANNEL = "evo_chat_events"  # notified with a chat's id when an event of it is written, so its streams look again
+CHANNEL = "evo_chat_events"
 
 
 async def next_seq(conn: AsyncConnection, chat_id: int) -> int:

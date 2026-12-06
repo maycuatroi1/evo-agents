@@ -1,9 +1,4 @@
-"""The answers of the hub's MCP tools about a project's whole history (``mcp_tools.HISTORY_READ_TOOLS``), as text a model
-reads, the numbers before the words, and as data: history_sessions, history_search and transcript_lines
-(``service.search``), history_clusters (``service.runs``), curator_findings (``earlier``) and curator_playbook
-(``playbook``). ``evo_agents.hub.server.mcp.core`` hands each call here once the caller may read the project, and puts the
-text through the envelope of ``kg serve``. What the routes refuse comes back as their HTTPException.
-"""
+"""The answers of the hub's MCP tools that read a project's whole history, as text and as data."""
 
 from __future__ import annotations
 
@@ -166,7 +161,7 @@ async def _clusters(request: Request, project: str, user: Principal, arguments: 
             head = f"{len(found.items)} of {found.total} sessions and runs of cluster {arguments['key']}, the latest first:"
             data = {**found.model_dump(mode="json"), "summary": f"cluster {arguments['key']}"}
             return "\n".join([head, *(item_line(item) for item in found.items)]), data
-        access = await readers.history_access(conn, user, project, sink)  # as GET .../curator/history/clusters reads
+        access = await readers.history_access(conn, user, project, sink)
         kept, hidden, counted = await runs.clusters_of(conn, access.project_id)
     lines = [
         f"{len(kept)} clusters of {history_model.MIN_CLUSTER_SESSIONS} sessions or more in project {project}, the "

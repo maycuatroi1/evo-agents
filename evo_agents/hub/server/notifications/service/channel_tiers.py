@@ -1,30 +1,4 @@
-"""The tiers of chat channels: which of a member's chat channels get a notification, at once or in the channel's
-digest. ``docs/notifications.md`` (Channel tiers) is the design.
-
-A chat channel is a row of notification_channels whose kind the hub sends (``chat_kinds``): a kind of CHANNELS but the
-web and the push devices, or one a core plugin contributes to the channels. Each kind of notification (decision,
-proposal, a kind of notice of the hub's, a kind a core plugin's manifest contributes to ``notice_kinds``) is of one
-tier on each of them for a member: ``now``, a delivery due at once; ``digest``, a delivery kept for the channel's digest
-(state ``digest``, which the job of deliveries never takes); ``off``, no delivery there. The Inbox gets every
-notification whatever its tiers, and push keeps its own tiers (``evo_agents.hub.server.push.service.tiers``).
-
-The tier of one notification on one channel is, in this order: the member's choice for the kind on the channel's kind
-(notification_preferences.channel_tiers); the default the admins of the notification's project chose
-(project_notification_defaults); the hub's (``hub_default``): now for a decision asked of the member, a release that
-went wrong, a notice whose details ask something and the kinds of DEFAULT_NOW; off for DEFAULT_OFF; for a core plugin's
-kind its manifest's ``default_tier``, digest when it names none; digest for every other.
-
-Before the tiers, ``routing`` keeps a notification off every chat channel of the member when its project is one they
-turned off (``channel_off_projects``), when its kind is one of NOT_ON_CHANNELS, and, with its devices too, when its
-details say the member gets it only as a watcher (``details.audience`` WATCHER) and they watch only their own work
-(``watch`` mine, the default). A notice that names the piece of work it belongs to (``details.group``) is due on its
-channels COALESCE_WINDOW after it is stored, while the member gathers notices (``coalesce_notices``, the default), so
-those of the same group that come meanwhile go out with it as one message (``service.coalesce``).
-
-GET and PUT /v1/projects/{project}/notification-defaults read and set a project's defaults: any member reads them, an
-admin of the project sets them, audited ``notification.settings`` as a member's settings are. A member's own choices
-are set with their notification settings (``evo_agents.hub.server.outputs.service.notices``).
-"""
+"""The tiers of chat channels: which channels get a notification, at once or in their digest."""
 
 from __future__ import annotations
 
@@ -64,7 +38,7 @@ from evo_agents.hub.tables.areas.push import KINDS as DEVICE_KINDS
 
 log = logging.getLogger(__name__)
 
-PENDING = "pending"  # the state of a delivery due at once
+PENDING = "pending"
 
 
 def plugin_kinds() -> dict[str, str]:

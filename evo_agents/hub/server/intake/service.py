@@ -43,7 +43,7 @@ from evo_agents.plugins import config as plugin_config
 
 log = logging.getLogger(__name__)
 
-READERS = project_problems.READERS  # 404 without a grant (``project_access``), 403 for a hub admin without one
+READERS = project_problems.READERS
 WRITERS = project_problems.WRITERS
 
 
@@ -155,7 +155,7 @@ def schema_reasons(document: Any) -> list[str]:
 class Candidate:
     def __init__(self, at: int, raw: dict, lines: list[evidence.ProblemEvidenceWrite], held):
         self.at, self.raw, self.lines, self.held = at, raw, lines, held
-        self.code: str | None = None  # a new problem's, once given
+        self.code: str | None = None
 
     @property
     def new(self) -> bool:

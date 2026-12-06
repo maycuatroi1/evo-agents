@@ -1,9 +1,4 @@
-"""The request and answer bodies of the plans of a project, a plan as the hub holds it (``Held``), the refusal of a
-write that says more than a message (``PlanError``), and the names and limits the routes share.
-
-``Conflict`` and ``Written`` are in the package itself (``evo_agents.hub.server.plans``): the OpenAPI document names
-them by their module, so they keep the name they have always had.
-"""
+"""The request and answer bodies of the plans of a project, and the names and limits the routes share."""
 
 from __future__ import annotations
 
@@ -27,7 +22,7 @@ PLAN_COMPLETE = "plan.complete"
 PLAN_ABANDON = "plan.abandon"
 PLAN_REOPEN = "plan.reopen"
 SHOWN_PROBLEMS = 5
-PROBLEMS_PATH = "problems"  # where in a plan its problems are, as a warning or a refusal names it
+PROBLEMS_PATH = "problems"
 NO_PROBLEMS = (
     "the plan names no problem of the project it solves: add problems: [P-<number>], as `evo-agents hub problem list` "
     "lists them"
@@ -143,8 +138,7 @@ class Revision(RevisionFields):
     )
 
 
-# One revision with its body keeps the keys of 0.8.0, which consumers of `hub plan show --revision` pin exactly (seam
-# hub-cli-v1); the author run that wrote a revision is in the history (Revision.run_id).
+# Consumers of `hub plan show --revision` pin these keys exactly (seam hub-cli-v1).
 class RevisionBody(RevisionFields):
     label: dict
     body: dict

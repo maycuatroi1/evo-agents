@@ -1,18 +1,4 @@
-"""What the routes of provider accounts share, a member's (``provider_accounts``) and an agent's
-(``agent_accounts``): the account as its owner sees it, the endpoint a write names, checked, the models it
-lists, and the text of an audit row (the writes of its ``provider_accounts`` and ``accounts`` rows are in
-``repository.provider_accounts``).
-
-``endpoint`` takes the provider's entry in the catalog (``evo_agents.hub.model.catalog``): an entry the gateway serves
-(``via`` gateway; the Claude subscription signs in instead), whose base URL and API format are the defaults a write may
-change. A custom entry (custom-openai, custom-anthropic) has no base URL, so a write gives one. ``checked_url`` checks
-it as ``public_endpoint`` says, its addresses included. ``listed_models`` takes the models a write typed, adds the
-catalog's default model for ``models_from`` catalog, and those the endpoint lists for ``models_from`` endpoint, which
-calls it with the key (``probe``); a write whose endpoint refuses the key gets 422 with the sanitized error.
-
-The app's state may carry ``provider_transport`` (an httpx transport) and ``provider_resolver`` (an async function of
-host and port to addresses): tests set them; the hub runs with neither, so it calls the network and its resolver.
-"""
+"""What the routes of a member's and an agent's provider accounts share."""
 
 from __future__ import annotations
 

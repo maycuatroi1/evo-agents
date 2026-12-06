@@ -1,7 +1,4 @@
-"""Session digests: who may push the digest of a session (``put``), list the project's (``listed``) and read one
-(``shown``), and their retention (``prune_digests``); the package's docstring says the rules. The routes call
-``put``, ``list_digests`` and ``show_digest`` with the app's engine, and each opens the request's transaction
-(``UnitOfWork``); /mcp calls ``listed`` and ``shown`` in its own."""
+"""Who may push, list and read session digests, and their retention."""
 
 from __future__ import annotations
 

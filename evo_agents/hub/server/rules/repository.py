@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub import rules, signals
 from evo_agents.hub.tables import core as tables
 
-ORDER = {"active": 0, "proposed": 1, "retired": 2}  # how a listing sorts the statuses
+ORDER = {"active": 0, "proposed": 1, "retired": 2}
 
 
 def _recurrence_count():
@@ -209,7 +209,7 @@ async def add_ingest_key(conn: AsyncConnection, project_id: int, max_level: str 
         "project_id": project_id,
         "name": rules.INGEST_KEY,
         "max_level": max_level,
-        "token_hash": signals.hash_token(signals.new_ingest_token()),  # nobody reads it: the hub writes itself
+        "token_hash": signals.hash_token(signals.new_ingest_token()),
         "created_by": owner,
     }
     return (await conn.execute(insert(k).values(**values).returning(k.c.id, k.c.max_level))).one()

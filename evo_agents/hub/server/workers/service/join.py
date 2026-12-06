@@ -1,15 +1,4 @@
-"""POST /v1/worker/join, the one public worker route: a machine trades a pairing code (``pairings``) or a pool's join
-token (``pool_tokens``) for the ``evw_`` token of a new worker, shown once.
-
-Both refuse alike: an unknown, wrong, expired, used or locked code and an unknown, expired, revoked or used-up token
-get 403, whose message names none of these, and every refusal counts against the address in the app's sliding window
-(``request.app.state.join_limit``: on Redis when the cache is shared, else the process's ``RefusalLimit``), so an
-address refused JOIN_REFUSALS times within JOIN_WINDOW
-gets 429 with Retry-After, whichever it sent. A code joins the worker its pairing describes; a token joins a new node
-of its pool, named by ``pool_tokens.node_name``, with the pool's slots and projects. Either way the owner must still
-hold the writer role on every project the worker serves (409 otherwise), and the join adds an audit row naming the
-worker and the pairing, or the pool and the join token's id, never the code or the token.
-"""
+"""POST /v1/worker/join: a machine trades a pairing code or a pool's join token for a worker token."""
 
 from __future__ import annotations
 
@@ -64,7 +53,7 @@ async def join_pairing(engine: AsyncEngine, secret: str, code: str, body: JoinRe
             await pairings.count_wrong_try(conn, row.id)
             tries_left = MAX_WRONG_TRIES - row.attempts - 1
             log.warning("wrong pairing code", extra={"pairing_id": row.id, "tries_left": tries_left})
-    raise Refused(REFUSED_CODE)  # after the commit: the wrong try counted stays
+    raise Refused(REFUSED_CODE)
 
 
 async def check_writes(conn: AsyncConnection, owner_id: int, project_ids, whose: str, remedy: str) -> None:
@@ -90,7 +79,6 @@ async def join(conn: AsyncConnection, pairing, host: JoinRequest) -> WorkerCrede
     )
     await pairings.mark_used(conn, pairing_id, worker_id)
     target = f"worker:{worker_id} name={name} pairing:{pairing_id}"
-    # the actor is the pairing's owner, the token the one the join issued: no Principal made the request
     await audit.record(conn, actor_id=owner_id, token_id=issued.token_id, action=audit.WORKER_JOIN, target=target)
     log.info("worker joined", extra={"worker_id": worker_id, "pairing_id": pairing_id, "token_id": issued.token_id})
     return await credential_of(conn, issued, worker_id)

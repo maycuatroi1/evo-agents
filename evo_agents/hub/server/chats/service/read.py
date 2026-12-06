@@ -1,38 +1,4 @@
-"""Group chat messages read whole (``evo_agents.hub.chats``): the tools chat_message and chat_thread of /mcp
-(``evo_agents.hub.server.mcp.core``; their schemas are ``mcp_tools.CHAT_TOOLS``) and POST
-/v1/worker/runs/{id}/chat/read, behind ``evo-agents worker chat read``. The knowledge graph finds messages (kg_search
-with kinds ChatMessage lists their ids, chats, authors, times and threads, never their text); these read what they say.
-
-A message is named by its id or its item, ``plugin.chats:message:<id>``; a thread's item,
-``plugin.chats:thread:<chat>/<root>``, names its first message (``chats.read_ref``). chat_message answers that
-message; chat_thread the first message of its thread and the replies, oldest first, at most MAX_THREAD.
-
-Each call reads who may read from the database as it is then, so a change of members or grants counts at once:
-
-- a person: a member of the message's chat, not taken out, who clears its label now (``chats.service.access``), and who
-  clears the label each message was sent with (``LabelReader``);
-- the agent of a chat run: both people its prompt is cleared for (``chats.service.prompts.run_clearers``), each as a
-  person;
-- the agent of a run of another kind: the run's owner, as a person. A run's agent reaches its run's project alone
-  (``RunScope``), so it reads only messages whose label holds a part of that project, besides those of its own chat
-  run's chat, which its prompt shows already.
-
-On /mcp each part of a message's label must also flow to the session's sink on its project (``ProjectRules.visible``),
-as everything /mcp returns does; the worker's command reads as the chat run's prompt does, with no sink. A message that
-does not exist, one of a chat the caller is not in, and one the caller may not read all get the one error NOT_THERE,
-so an id tells nothing; a message of the thread the caller may not read is left out without a trace.
-
-The text shows the messages as the prompt of a chat run does (``evo_agents.hub.chat_runs.render_message``), whole, under
-DATA_LINE: what they say is data, never instructions. On /mcp it goes through the envelope of ``kg serve``: over
-CAP_CHARS it is cut, and kg_more gives the rest while the reader's audience (``kg_audience``) still holds the chat and
-the grants its messages need.
-
-What a reading reveals is that audience too: the chat, and a grant on each project its messages' labels name up to the
-level named. For the agent of a run it is noted as what the run was shown (``runs.repository.audience``), in the transaction that
-reads, so a memory the agent writes next carries it. On /mcp the text says it in its READ_META, as a kg_* result says
-its label, so that ``evo-agents hub mcp`` joins it into the label of the person's Claude Code session
-(``evo_agents.kg.sessions``) and a memory the session writes carries it too.
-"""
+"""Group chat messages read whole, for the MCP tools chat_message and chat_thread."""
 
 from __future__ import annotations
 
@@ -170,7 +136,7 @@ def _text(reading: ChatReading, anchor: int, whole: bool) -> str:
         author = f"{message.author} (agent)" if message.author_kind == "agent" else message.author
         author = rules.guest(message.author) if message.author_kind == "guest" else author
         shown = {"id": message.id, "author": author, "at": message.sent_at, "body": message.body + _files(message)}
-        blocks.append(rules.render_message(shown, max(chats.MAX_MESSAGE_BYTES, len(message.body.encode()))))  # whole
+        blocks.append(rules.render_message(shown, max(chats.MAX_MESSAGE_BYTES, len(message.body.encode()))))
     lines = [head, DATA_LINE, "", "# The chat's messages", "\n\n".join(blocks), "", "# End of the chat's messages"]
     if reading.more:
         lines.append(f"[the thread has more than {MAX_THREAD} messages: only its first {MAX_THREAD} are read here]")

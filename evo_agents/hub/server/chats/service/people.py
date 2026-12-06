@@ -1,17 +1,4 @@
-"""Whom a person may add to a group chat (``evo_agents.hub.chats``): GET /v1/chats/people, the list New chat and a
-chat's Members search and pick from.
-
-The people are those the caller sees already: everyone who holds a grant on a project the caller holds one on, and
-everyone in a chat the caller is in, the caller left out, by login ignoring case, at most ``MAX_CANDIDATES``. A person
-outside both is still added by login (``chats.service.members.person``); the list only spares typing one.
-
-Given the handles of a chat's agents (``agents``, those it starts with or has), each person says why they could not be
-in it (``why``): the words ``chats.service.access.uncleared`` gives when the hub refuses it, which name only projects
-the caller holds a grant on. A handle of no agent, or of one whose project the caller holds no grant on, counts for
-nothing, and neither does a project whose part the caller would share with the person they add
-(``chats.models.access.shares_part``: the writer role and a grant that clears it). Reading the list changes nothing and
-is not audited.
-"""
+"""Whom a person may add to a group chat: GET /v1/chats/people."""
 
 from __future__ import annotations
 

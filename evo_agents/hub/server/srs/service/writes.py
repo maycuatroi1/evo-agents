@@ -1,17 +1,4 @@
-"""Keeping a version: matching the items of new content to those a document holds, giving codes to screens that have
-none, the checks only the tables tell, and writing the version with its items, codes, texts and links.
-
-- ``match_keys`` gives each item of new content the key of the item it continues: by code or alias first, a screen
-  without a code by its title, an item without a code by its kind and its path of headings. The rest are new.
-- ``give_screen_codes`` gives every screen without a code ``SCR-<n>``, n one more than the largest the project ever
-  gave, dropped screens included.
-- ``store_problems`` finds what refuses the save: a code another item of the project holds or held, a code an item
-  had changed, a coded item dropped by a member who is not an admin of the project.
-- ``unheld_problems`` says why no item of the latest version holds a code an admin asked to retire.
-- ``write_version`` writes the next version of a document, under its row lock, as one straight line: the version
-  built on the latest one, through ``repository.versions.VersionStore``. A dropped item keeps its codes, so no item
-  gets them again. Each use case the version adds, changes or drops takes its next revision (``revisions.record``).
-"""
+"""Keeping a version: matching items to the document's keys, giving screen codes, the table checks, and the write."""
 
 from __future__ import annotations
 
@@ -28,7 +15,7 @@ from evo_agents.hub.server.srs.repository import versions
 from evo_agents.hub.server.srs.repository.store import Snapshot
 from evo_agents.hub.server.srs.repository.versions import HeldCode, Writer, held_codes, sha256
 
-KEY_BYTES = 6  # an item's key: 12 hex characters, unique in its document
+KEY_BYTES = 6
 
 
 def new_key() -> str:
@@ -177,7 +164,7 @@ async def write_version(
         if refused:
             raise SrsError(422, f"the version is not saved: {refused[0].message}", refused)
         fresh = [item for item in doc.items if not item.key]
-        for item in fresh:  # keys first: the content's SHA-256 names every item by its key
+        for item in fresh:
             item.key = new_key()
         gone = [latest.ids[item.key or ""] for item in dropped(doc, latest)] if latest else []
         return versions.NewVersion(writer, doc, content_sha256(doc), summary, fresh, gone)

@@ -13,9 +13,9 @@ from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.seller.models.api import Contact
 from evo_agents.hub.tables.areas import seller as tables_seller
 
-NOTICE = "market_license_expiring"  # evo_agents.hub.runs.core.NOTICE_KINDS
+NOTICE = "market_license_expiring"
 ORDER_NUMBER = re.compile(tables_seller.ORDER_NUMBER)
-LAPSED = "licence lapsed"  # how plugins.disabled_reason of a plugin turned off by its licence starts
+LAPSED = "licence lapsed"
 MARKET_PAGE = "/admin/market"
 NO_SEALER = (
     "buying a plugin needs EVO_HUB_SECRETS_KEY: the hub seals the order's secret with it; an operator sets it "

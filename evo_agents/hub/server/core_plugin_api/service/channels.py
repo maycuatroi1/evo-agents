@@ -1,7 +1,4 @@
-"""The members' channels of a core plugin through the API: finding the member a channel speaks for, linking and
-unlinking it, where a member's link stands, one-time link codes, the state a channel keeps, and what a channel's class
-sends of a notification. Private to ``core_plugin_api``; ``evo_agents.hub.server.notifications`` holds the members'
-channels (``service.member_channels``) and their queries (``repository.channels``)."""
+"""The members' channels of a core plugin: finding, linking and unlinking a member's channel and its state."""
 
 from __future__ import annotations
 
@@ -47,7 +44,7 @@ from evo_agents.hub.server.notifications.service import member_channels
 
 MAX_MATCH_KEYS = 8
 UNLINKED = "this channel is not linked any more: its member links it again"
-TURNED_OFF = "turned off"  # the reason of a channel turned off without one
+TURNED_OFF = "turned off"
 
 
 def _member(plugin: Plugin, kind: str, found: Found) -> Member:

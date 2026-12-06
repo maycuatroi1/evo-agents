@@ -1,11 +1,4 @@
-"""The ``seven_day`` window of each account with a weekly budget (``accounts.weekly_budget_usd``), as
-``evo_agents.hub.quota`` says: the cost of the runs that took the account since its week began, over the budget.
-
-A run took an account when it got a lease of it, of its value or through the model gateway (``views``), and counts in
-the week of its first such lease; its cost is the one its usage reports (``night_cost.usage_cost``), so an estimate.
-``choice`` weighs the window in quota-pacing, and ``views`` and ``pools`` show it in the account's last usage
-(``with_budgets``).
-"""
+"""The ``seven_day`` window of each account with a weekly budget: the cost of its runs this week over the budget."""
 
 from __future__ import annotations
 

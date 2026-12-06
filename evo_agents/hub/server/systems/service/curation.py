@@ -1,36 +1,4 @@
-"""The Curator's lens ``agent_system`` (plan multi-agent-systems, criterion a8; ``docs/curator.md``, The lens
-agent_system), for ``evo_agents.hub.server.proposals`` (``service.record`` and ``service.reads``) and ``collect``.
-
-An agent system whose curator node has an ``optimizes`` edge to an agent or a kg node asks the Curator to tune that
-target. The night's review run looks through the lens when a system of the project has such an edge and a trace in the
-window of the night's figures (``with_lens``): the charter's review.days, or since the previous review under
-review.trigger; its prompt (``prompt_section``) names each target with what the
-system's traces say of it in that window: an agent's turns, its failed turns and its escalations, what its runs cost,
-a graph's kg queries and those that came back empty, and the edges taken off the design, each with the ids of a few
-spans to cite as ``span:ID`` (``span_system``).
-
-A proposal of the lens carries kind ``agent_config`` and, in place of a draft plan, a system change (``SystemChangeIn``):
-the system and the node an optimizes edge reaches, then for an agent its new ``instructions``, ``skill`` axis or
-``model`` axis, and for a kg node the sources its named graph gets (``add``) or loses (``remove``), or a ``decision``
-on the project's graph (deprecate, merge or link). The hub checks it when the run records the proposal (``checked``,
-422 naming what is wrong): the node is an optimizes target of the system, the profile or the graph exists, the change
-is valid, and the evidence cites a span of that system. It keeps it in proposals.system_change with the version of the
-profile it read.
-
-Accepting it (``apply``, from ``proposals.service.reads.answer_proposal_as``) changes nothing by hand. For an agent the
-hub writes the next version of its profile, then the next revision of the system's spec, which pins that version at the
-target node; every other system that pins the profile keeps its version, and ``system_spec.check_refs`` warns it that
-a newer version exists. A profile that changed since the proposal was recorded makes the accept a 409 and nothing is
-written. For a kg node the hub changes the named graph's sources, or takes the decision, active at once with origin
-``curator`` and the review run, and queues a build. What it made goes back into proposals.system_change
-(``applied``). No plan, branch or pull request is made.
-
-An evolution of target agent_config (``evo_agents.hub.server.evolve``) evolves an agent an optimizes edge reaches
-(``evolve_target``) from its instructions and skill axis (``agent_baseline``). Its best candidate becomes the profile's
-next version the same way (``apply_evolved``), and only when it wins on the holdout split or regresses on none of its
-tasks (``holdout_verdict``) and the profile still holds what the evolution started from; otherwise nothing is written
-and the evolution keeps why.
-"""
+"""The Curator's lens ``agent_system`` (``docs/curator.md``)."""
 
 from __future__ import annotations
 
@@ -68,11 +36,11 @@ from evo_agents.schema.ontology import known_relations
 
 LENS = "agent_system"
 KIND = "agent_config"
-ORIGIN = "curator"  # kg_decision_events.origin of a decision an accepted proposal takes
-RESULTS = system_traces.KG_RESULTS  # how many results a kg query read; 0: it came back empty
+ORIGIN = "curator"
+RESULTS = system_traces.KG_RESULTS
 FAILED = ("error", "refused")
-SPAN_IDS = 5  # span ids the prompt lists for one count
-SECTION_BYTES = 8 * 1024  # the prompt's section of agent systems, at most
+SPAN_IDS = 5
+SECTION_BYTES = 8 * 1024
 WHERE = "the system change"
 Ref = str
 

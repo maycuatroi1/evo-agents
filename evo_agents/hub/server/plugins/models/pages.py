@@ -10,13 +10,10 @@ from pydantic import BaseModel, Field
 UI_PREFIX = "/v1/plugin-ui/"
 PAGES_DIR = "pages/"
 DEFAULT_ICON = "puzzle"
-TICKET_TTL = 12 * 3600  # seconds a ticket lasts past the hour it was made in
-TICKET_STEP = 3600  # tickets made within one hour are the same
-TICKET = re.compile(r"([0-9]{1,12})\.([0-9a-f]{32})")  # <expires>.<mac>
-PURPOSE = "plugin-ui"  # of the ticket's HMAC under the session secret (security.keyed_digest)
-# The areas of a project's menu a page's item may sit in (plugin.schema.json, $defs.page.area): the Business cycle,
-# the Development cycle and the folds after them. A value the manifest does not give, or one this release does not
-# know (a manifest stored by a release that did not check it), is none, which the web shows in apps.
+TICKET_TTL_SECONDS = 12 * 3600
+TICKET_STEP_SECONDS = 3600
+TICKET = re.compile(r"([0-9]{1,12})\.([0-9a-f]{32})")
+PURPOSE = "plugin-ui"
 AREAS = ("business", "development", "improvement", "knowledge", "apps")
 
 

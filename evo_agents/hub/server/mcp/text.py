@@ -1,13 +1,4 @@
-"""The text the hub's MCP tools ``digest_show`` and ``run_events`` give the model (``mcp.HubMcp``), kept under
-TEXT_CHARS characters, the lines that name a memory in what ``memory_search``, ``memory_get`` and ``memory_write``
-give it, and the lines of a problem in what ``problem_list`` and ``problem_show`` give it (``problem_line``,
-``problem_lines``), and of a rule in what ``rule_list`` and ``rule_show`` give it (``rule_line``, ``rule_lines``).
-
-The envelope of ``kg serve`` cuts a text over CAP_CHARS and gives the rest through kg_more, and the spool hook of the
-evo-hub plugin leaves the hub's tools whole, so these two keep under the cut themselves: the Curator's review reads
-them whole. ``digest_show`` leaves out the last items of a digest's longest lists (``fit_digest``) and ``run_events``
-stops before the event whose line would pass it (``event_lines``).
-"""
+"""The text the hub's MCP tools give the model, kept under the envelope's cut where the review reads it whole."""
 
 from __future__ import annotations
 
@@ -17,12 +8,11 @@ from evo_agents.hub import intakes, problems, rules
 from evo_agents.hub.memory.files import FRONTMATTER, frontmatter
 from evo_agents.kg.serve.core import CAP_CHARS
 
-# Characters of the text of digest_show and run_events, under the envelope's cut: the Curator's review reads them
-# whole, without kg_more, and the spool hook leaves the tools of evo-hub whole.
+# under the envelope's cut: the Curator's review reads them whole, without kg_more
 TEXT_CHARS = CAP_CHARS - 1_000
-EVENT_CHARS = 500  # characters of one event's line in run_events
-EVENT_ROOM = 200  # characters run_events keeps for its first and last lines
-EXCERPT = 200  # characters of a memory shown by memory_search
+EVENT_CHARS = 500
+EVENT_ROOM_CHARS = 200
+EXCERPT = 200
 
 
 def one_line(text: str, limit: int) -> str:
@@ -66,14 +56,14 @@ def fit_digest(body: dict, budget: int) -> tuple[dict, dict[str, int]]:
             ),
             reverse=True,
         )
-        if not sizes or sizes[0][0] <= 2:  # nothing left to take off
+        if not sizes or sizes[0][0] <= 2:
             break
         (size, key), floor = sizes[0], (sizes[1][0] if len(sizes) > 1 else 0)
         items = list(kept[key])
         while items and excess > 0:
             taken = len(json.dumps(items.pop(), ensure_ascii=False)) + 2
             excess, size = excess - taken, size - taken
-            if size <= floor:  # another list is the longest now
+            if size <= floor:
                 break
         kept[key] = items
     left_out = {key: len(value) - len(kept[key]) for key, value in body.items() if isinstance(value, list)}
@@ -93,7 +83,7 @@ def event_lines(events) -> list[str]:
     lines, used = [], 0
     for event in events:
         line = f"{event.seq} {event.at:%H:%M:%S} {event.kind}: {one_line(event_text(event.body), EVENT_CHARS)}"
-        if lines and used + len(line) + 1 > TEXT_CHARS - EVENT_ROOM:
+        if lines and used + len(line) + 1 > TEXT_CHARS - EVENT_ROOM_CHARS:
             break
         lines.append(line)
         used += len(line) + 1

@@ -1,7 +1,4 @@
-"""The outbox in SQL: a notification stored with its deliveries (``store``, ``add_deliveries``), the deliveries due
-(``due``), one locked with all a pass needs to judge it (``lock_due``), and the moves of a delivery: delivered, tried
-later, held for quiet hours, retried, failed, and the channel turned off. ``queue_edits`` gives each channel's message
-of a decision no longer open its edit."""
+"""The SQL of the outbox: notifications, their deliveries and how a delivery moves."""
 
 from __future__ import annotations
 
@@ -125,7 +122,7 @@ def _lock_due(delivery_id: int):
             tokens.c.revoked_at.is_(None),
             tokens.c.expires_at > func.now(),
         ),
-        and_(channels.c.token_id.is_(None), channels.c.linked_by.is_not(None)),  # a hub admin linked it
+        and_(channels.c.token_id.is_(None), channels.c.linked_by.is_not(None)),
     )
     return (
         select(

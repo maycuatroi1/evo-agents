@@ -13,7 +13,7 @@ from evo_agents.hub.memory.files import MAX_NAME
 from evo_agents.hub.server.base.models import PROJECT_NAME, StrictModel
 
 MAX_REVISION = 2**31 - 1
-MAX_LABEL_CHARS = 2000  # of a label as JSON
+MAX_LABEL_CHARS = 2000
 RuleRef = Annotated[str, Path(pattern=rules.REF, description="R-<number>")]
 Scope = Literal[rules.SCOPES]  # pyright: ignore[reportInvalidTypeForm]
 Status = Literal[rules.STATUSES]  # pyright: ignore[reportInvalidTypeForm]

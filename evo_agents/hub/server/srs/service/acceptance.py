@@ -1,15 +1,4 @@
-"""The results of the acceptance criteria of use cases (plan delivered-means-verified, criterion a1).
-
-A use case in a version has the criteria its expectation holds there (``models.acceptance``, ac1 and up), each with
-the digest of its words. A writer of the project, or the agent of a run as its owner, records a result of one: passed
-or failed, with at least one piece of evidence (a URL, a file they put in the hub's blob store, an output of a run of
-the project; 422 without) and the environment it was checked on; or clears it, which makes it unchecked again. A writer
-who is no run's agent waives it with a reason. Each is a new row (``srs_acceptance_results``), never changed after.
-
-A criterion's result is the newest row of its use case with its digest; a cleared one leaves it unchecked. So when a
-later version changes a criterion's words, the criterion is unchecked again and the results of the old words are
-history; a criterion that only moved keeps its result. Readers read them; nothing here touches the ledger of delivery.
-"""
+"""The results of the acceptance criteria of use cases, each a new row, keyed by the digest of the criterion's words."""
 
 from __future__ import annotations
 

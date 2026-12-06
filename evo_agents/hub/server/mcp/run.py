@@ -16,7 +16,7 @@ from evo_agents.hub.runs.core import HELD_STATES
 from evo_agents.hub.server.security import Principal, RunScope, admin_granted, admin_login, holds
 from evo_agents.hub.tables import core as tables
 
-MOUNT = "/mcp"  # where the hub mounts its MCP server (``evo_agents.hub.server.mcp.core``)
+MOUNT = "/mcp"
 NOT_HELD = (
     f"this worker does not hold run {{run}} now: it ended, or another worker holds it, and {MOUNT} opens for the "
     "agent of a run its worker holds only"
@@ -73,7 +73,6 @@ async def hub_principal(conn: AsyncConnection, run_id: int, kind: str) -> Princi
     if row is None or row.state not in HELD_STATES:
         raise HTTPException(403, f"the hub runtime does not hold run {run_id} now")
     scope, owner = _scoped(row, run_id)
-    # no token (None), as the hub's other machine principals: Principal types token_id int
     return Principal(**owner, admin=False, token_id=cast(int, None), kind=kind, token_hash="", scope=scope)
 
 

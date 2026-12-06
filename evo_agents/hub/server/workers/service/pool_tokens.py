@@ -24,7 +24,7 @@ from evo_agents.hub.server.workers.service.pools import pool_row, target
 log = logging.getLogger(__name__)
 
 TOKEN_BYTES = 32
-MAX_NODE_NAME = 100  # as WORKER_NAME takes it
+MAX_NODE_NAME = 100
 
 
 def new_join_token() -> str:

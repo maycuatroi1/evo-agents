@@ -1,7 +1,4 @@
-"""The label rule of a chat as values (``chats.service.access`` holds the module's design): the projects a chat's
-label names (``LabelProject``), whether one person clears a label (``LabelReader``), one person's access to one chat
-(``ChatAccess``), and the pure rules on them. Nothing here reads the database.
-"""
+"""The label rule of a chat as values: the projects a label names, who clears it, one person's access."""
 
 from __future__ import annotations
 
@@ -15,7 +12,7 @@ from evo_agents.hub.server.security import holds
 NOT_A_MEMBER = "no chat {id} that you are a member of: see `evo-agents hub chat list`"
 
 
-SHARED_WITH = "shared_with"  # the key of a label's part that names the people it was shared with, by id
+SHARED_WITH = "shared_with"
 
 
 def shared_with(item) -> frozenset[int]:
@@ -35,7 +32,7 @@ class LabelProject:
     clearance: dict | None
     channels: dict = field(default_factory=dict)
     chat_level: str | None = None
-    shared_with: tuple[int, ...] = ()  # the people of the chat a writer on the project shared its part with
+    shared_with: tuple[int, ...] = ()
 
     @property
     def rules(self) -> access.ProjectRules:
@@ -97,7 +94,7 @@ def with_override(projects: Iterable[LabelProject], override) -> list[LabelProje
     return [replace(project, chat_level=level if project.name in named else None) for project in projects]
 
 
-Grants = dict[tuple[int, int], tuple[str, str]]  # (user id, project id): (role, max level)
+Grants = dict[tuple[int, int], tuple[str, str]]
 
 
 @dataclass
@@ -143,8 +140,8 @@ class ChatAccess:
     user_id: int
     login: str
     projects: tuple[LabelProject, ...]
-    kind: str = chats.GROUP  # chats.CHAT_KINDS: a direct chat's members never change
-    label_override: dict | None = None  # chats.label_override: the level an admin set, and the projects it lowers
+    kind: str = chats.GROUP
+    label_override: dict | None = None
 
     @property
     def label_level(self) -> str | None:

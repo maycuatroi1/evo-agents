@@ -1,14 +1,4 @@
-"""Resuming a parked run: the run that resumes it, pinned to its worker in its session, as its owner answers one of its
-decisions (``answers``), a wait of its agent wakes (``run_waits``) or a message reaches a parked chat run
-(``run_events``); and the locks an answer takes, which a resume takes too (``lock_run_of``).
-
-An answer whose option ends the run (``ends_run``, ``evo-agents worker ask --end-option``) resumes nothing
-(``end_by_answer``): a parked run ends done at once, its other open decisions cancelled, and a run a worker holds is
-asked to finish (``finish_requested_at``), so the next heartbeat says ``finish`` and its worker ends it done once its
-agent's turn, which takes the answer, is over, the steps of its plan left as they are. Before this a plan run's owner
-who chose "end the run" saw the answer queue a resume, whose agent the worker sent back to the pending steps until it
-asked again (hub runs #17514, #17527).
-"""
+"""Resuming a parked run when its decision is answered, a wait wakes or a message arrives."""
 
 from __future__ import annotations
 
@@ -28,9 +18,9 @@ async def resume_parked(
     run_access_rules.refuse_new_run()
     token_id = None if user is None else user.token_id
     kind = await repository.run_kind(conn, parked_id)
-    if kind == "chat":  # a chat run goes on in its thread's session: the run is made as chat_runs makes one
+    if kind == "chat":
         from evo_agents.hub.server.chats.service.runs import (
-            go_on_parked,  # it queues runs through the routes that import this
+            go_on_parked,
         )
 
         return await go_on_parked(conn, parked_id, why, woken_by=woken_by, token_id=token_id)
@@ -89,7 +79,7 @@ async def end_by_answer(
 ) -> str:
     label = " ".join(str(option.get("label") or option["key"]).split())
     why = f"{who} chose {label!r} on decision #{decision_id}, which ends the run"
-    await ask_finish(conn, run_id)  # also for a parked run: its end sets back the steps it left in progress
+    await ask_finish(conn, run_id)
     if run_state == "parked":
         token_id = None if user is None else user.token_id
         actor = "owner" if user is not None else "reaper"

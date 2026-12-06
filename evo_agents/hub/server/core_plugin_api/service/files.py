@@ -1,15 +1,4 @@
-"""The files of a core plugin (API 1.9): images it keeps for a project in its own folder of the hub's blob store,
-``plugin-files/<plugin>/<project>/<name>`` (``evo_agents.hub.blobs.core.plugin_file_key``), never in a database.
-
-Each function takes where the hub is (the ``Request`` of the plugin's route, or the ``Context`` the hub gave its job,
-event or tool), the plugin's handle, which alone names the folder, and the project, which must enable the plugin now
-(404 otherwise, as the plugin's routes answer). A name is one part of letters, digits and ``._-``, so no name reaches
-another plugin's folder or another project's. A file is a PNG, JPEG, WebP or GIF image, by its first bytes, of at
-most MAX_FILE_BYTES, and its name ends with an extension of its type, from which ``list_files`` tells the type.
-
-The hub checks no member here: a route of the plugin checks its caller first (``project_access``), and every route
-under /v1/x/<plugin>/<project>/ answers only a member of the project. The store is called outside any transaction.
-"""
+"""The image files a core plugin keeps for a project in its own folder of the hub's blob store (API 1.9)."""
 
 from __future__ import annotations
 
@@ -48,7 +37,7 @@ from evo_agents.hub.server.plugins.service.extension import not_enabled
 
 log = logging.getLogger(__name__)
 
-SNIFFED = 16  # the first bytes that say a file's type
+SNIFFED = 16
 EXTENSIONS = {
     ".png": "image/png",
     ".jpg": "image/jpeg",

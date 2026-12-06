@@ -17,7 +17,7 @@ class Answered:
     profile_id: int | None
     author: str
     body: str
-    label: list  # as chat_messages.label holds it
+    label: list
     run_id: int | None
 
 
@@ -49,16 +49,15 @@ class Hand:
 
     @property
     def run_via(self) -> str:
-        # "machine": the dispatched_via of a token (credentials.DispatchedVia), as security.MACHINE names its kind
         return "machine" if self.route is not None else self.via
 
 
 CONTINUED = ("kind", "project_id", "title", "mode", "approval", "repos", "branch", "model", "chat_id")
 CONTINUED += ("profile_id", "profile_version", "session_id", "runtime", "principal_id", "autonomy")
 CONTINUED += ("gateway_provider", "priority")
-CONTINUED += ("spawned_by_run_id", "spawned_wait_id")  # a run another agent asked: the run that ends answers it
+CONTINUED += ("spawned_by_run_id", "spawned_wait_id")
 
-MISSED_MESSAGES = 5  # messages of the person in the thread that woke no agent, which the next run of the session takes
+MISSED_MESSAGES = 5
 
 
 @dataclass(frozen=True)
@@ -74,4 +73,4 @@ class ChatRun:
     hop: int
     error: str | None
     dispatched_by: int
-    failure_cause: str | None = None  # why it failed: lease_lost when the reaper failed its last attempt
+    failure_cause: str | None = None

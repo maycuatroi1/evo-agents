@@ -1,10 +1,4 @@
-"""What a stop of autonomy S4 holds (plan autonomy-levels, criterion a11; ``autonomy.service.stops`` writes the
-stops): while a stop holds, the hub queues no run whose principal it covers, a person's own (login), anyone with a
-live seat in a unit or a unit below it (unit), or anyone at all, a run without a principal included (all). The refusal
-is ``Stopped``, a 403 that names the stop, raised where a run is inserted (``runs.service.dispatch.insert_run``, which
-every dispatch, the Loop, the Curator's night shift and a release go through, and a chat run that goes on in a
-session).
-"""
+"""Refusing to queue a run whose principal an autonomy stop covers."""
 
 from __future__ import annotations
 

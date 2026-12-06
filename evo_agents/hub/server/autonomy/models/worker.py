@@ -9,8 +9,8 @@ from pydantic import BaseModel, Field
 
 from evo_agents.hub import approval_heads
 
-BACKUP_FRESH = timedelta(hours=24)  # the floor S2: a backup made within this long before a deletion
-SKEW = timedelta(minutes=5)  # how far in the future a backup's time may be, the clocks apart
+BACKUP_FRESH = timedelta(hours=24)
+SKEW = timedelta(minutes=5)
 
 
 class BackupIn(BaseModel):

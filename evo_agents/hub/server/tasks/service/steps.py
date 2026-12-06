@@ -1,15 +1,4 @@
-"""What the hub's ``plan.step`` event does to the tasks of a project linked to the step (``steps_done``), which the
-plugin's events contribution ``steps`` hands over (``events``).
-
-When a step turns done, every task of the project linked to it gets a row in its history: the hub (no actor) saw plan
-X step N go from its old status to done. When the config sets ``on_steps_done`` and every plan step a task links is
-done now, the task moves to that status, unless it is finished already (a status of group done or cancelled); the
-row of that move names the step that was the last, and the move emits ``tasks.status`` (cause ``steps_done``, the hub
-its actor; ``evo_agents.hub.tasks.status``). The plan is never changed.
-
-The hub delivers an event at least once, with the same delivery id on every try: a row written for a delivery names
-it, and a task that has its row already is passed over, so a second try writes nothing.
-"""
+"""What the hub's ``plan.step`` event does to the tasks linked to the step."""
 
 from __future__ import annotations
 
@@ -24,7 +13,7 @@ from evo_agents.hub.server.tasks.service.links import step_states
 from evo_agents.hub.server.tasks.service.project import settings
 from evo_agents.hub.tasks import status as task_status
 
-STEP = "plan_step"  # the field of a step's row in a task's history
+STEP = "plan_step"
 
 
 async def _all_done(conn: AsyncConnection, project_id: int, task_id: int) -> bool:
@@ -55,7 +44,7 @@ async def steps_done(conn: AsyncConnection, project_id: int, project: str, paylo
     try:
         config: Settings | None = await settings(conn, project_id, project)
     except TasksError:
-        config = None  # a config the hub cannot use moves no task; the rows are written all the same
+        config = None
     cause = f"plan {plan_id} step {step} is done"
     written = 0
     for row in await task_rows.linked_to_step(conn, project_id, plan_id, str(step)):

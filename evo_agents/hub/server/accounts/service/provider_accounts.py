@@ -1,37 +1,4 @@
-"""A member's provider accounts: an API key of a model provider with the endpoint it calls and the models it serves,
-under /v1/provider-accounts (``docs/credentials.md``, section "Provider accounts").
-
-PUT /v1/provider-accounts/{name} creates the caller's account of that name, or replaces it whole, key included. The
-name follows the rules of a secret's and shares their name space: a name one of the caller's secrets holds answers
-409. ``provider`` is the id of an entry of the catalog that the gateway serves; ``base_url`` and ``api_format`` are
-the catalog's when left out (a custom entry has no base URL, so a write gives one); the hub keeps a base URL only when
-every address its host resolves to is public (``public_endpoint``). The key is ``value``, or ``from_secret``: the name
-of one of the caller's env secrets, such as zhipu-glm for ZHIPU_API_KEY, whose value the hub opens and seals again
-under the new account, the env secret staying as it was and leased as before. ``models`` are the names typed;
-``models_from`` adds the catalog's default model (catalog) or every model the endpoint lists (endpoint, a call with the
-key). ``projects`` (the writer role on each), ``workers`` (the caller's own, not revoked; none for any of them),
-``expires_at``, ``weight``, ``priority`` and ``paused`` are those of any account.
-
-PATCH changes what it is given and keeps the rest: base_url, api_format, models (with models_from), projects, workers,
-expires_at (null drops the end), weight, priority and paused need no key; ``value`` or ``from_secret`` changes the
-key. The account keeps its id, so its weight, priority, rotation, the runs that took it and its shares go on. DELETE
-deletes it softly, as DELETE /v1/secrets does a secret: its sealed key and its bindings go, the leases and shares of it
-are revoked, the row stays for the audit lines that name it.
-
-POST /v1/provider-accounts/{name}/quota reads the quota a Z.ai account has left from Z.ai and keeps it as the
-account's last usage (``quota``): the windows read, or an error without the key, with status 200 either way.
-
-POST /v1/provider-accounts/probe tries an endpoint before it is saved, with the key of the body; POST
-/v1/provider-accounts/{name}/probe tries a saved one with its key. Both are the Test connection and Fetch models of
-the page: the hub calls the endpoint (``probe``) and answers whether it took the key, the models it listed and a
-sanitized error, with status 200 either way. GET lists the caller's accounts, GET of a name shows one; neither has
-the key, sealed or not.
-
-The key of a provider account is a secret of kind provider, sealed under the associated data of its owner, name and
-kind, and never leased raw to a run: ``credentials.LEASED_KINDS`` leaves the kind out. Each write adds one audit row,
-provider-account.put, .set or .delete, whose target names the account by its secret's id, its provider and the host of
-its base URL (``providers.audit_text``). No route, log line, audit row or error holds the key.
-"""
+"""A member's provider accounts: an API key of a model provider with its endpoint and models."""
 
 from __future__ import annotations
 
@@ -254,7 +221,7 @@ async def probe_stored(request: Request, user: Principal, name: str, body: Store
 
 
 async def quota(request: Request, user: Principal, name: str) -> ProviderQuota:
-    sealer_of(request)  # 503 without EVO_HUB_SECRETS_KEY
+    sealer_of(request)
     async with request.app.state.engine.begin() as conn:
         row = await _own(conn, user.user_id, name)
     return await refresh_for(request, row.id)

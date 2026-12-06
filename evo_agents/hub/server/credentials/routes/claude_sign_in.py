@@ -1,15 +1,4 @@
-"""Add or renew a Claude account from the web page, with no terminal (``docs/credentials.md``, section "Signing in on
-the web").
-
-POST /v1/accounts/claude-sign-in starts a sign-in: the hub draws a PKCE verifier and a state, seals them with the time
-for the caller alone (associated data ``claude-sign-in:{user id}``), and answers the page of claude.ai to open and the
-sealed flow, which the page keeps and sends back. Once the member approves, claude.ai shows a code (the redirect Claude
-Code uses when it cannot listen on localhost); the member pastes it, and POST /v1/accounts/claude-sign-in/finish opens
-the flow (the caller's own, younger than FLOW_TTL), checks the name and the bindings first, so a refusal spends no
-code, trades the code for the token `claude setup-token` makes (inference only, a year) and writes it as PUT
-/v1/secrets/{name} does: a new account, or a new token for one of the caller's Claude accounts, whose bindings stay
-unless the body names others. The verifier, the code and the token are in no response, log line or row in the clear.
-"""
+"""Add or renew a Claude account from the web page (docs/credentials.md, Signing in on the web)."""
 
 from __future__ import annotations
 
@@ -178,7 +167,7 @@ async def finish_sign_in(request: Request, body: SignInFinish, user: CurrentUser
         existing = _account_of(await owned_secrets(conn, user.user_id, body.name), body.name)
     kept = (existing.projects, existing.workers, existing.pools) if existing else ([], [], [])
     projects = unique_names(body.projects if body.projects is not None else list(kept[0]))
-    if body.workers is None and body.pools is None:  # the account's binding stays
+    if body.workers is None and body.pools is None:
         workers, pools = list(kept[1]), list(kept[2])
     else:
         workers, pools = unique_names(body.workers or []), unique_names(body.pools or [])
@@ -187,7 +176,6 @@ async def finish_sign_in(request: Request, body: SignInFinish, user: CurrentUser
     refusal = binding_refusal("env", workers, pools)
     if refusal is not None:
         raise HTTPException(422, refusal)
-    # The checks of the write, before the code is spent: a code buys one token, once.
     async with engine.connect() as conn:
         await writable_projects(conn, user, projects, "env")
         await own_workers(conn, user, workers)
@@ -205,7 +193,6 @@ async def finish_sign_in(request: Request, body: SignInFinish, user: CurrentUser
             "claude sign-in on the web refused", extra={"secret": body.name, "login": user.login, "why": str(exc)}
         )
         raise HTTPException(502, f"Claude did not give a token ({exc}): {RESTART}") from None
-    # A day before the token would fail, as `hub account login` stops leasing it.
     expires_at = (
         got.expires_at - timedelta(days=1) if got.expires_at - datetime.now(UTC) > timedelta(days=2) else got.expires_at
     )

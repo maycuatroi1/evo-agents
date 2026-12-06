@@ -1,22 +1,4 @@
-"""The image of a group chat (``evo_agents.hub.chats``): PUT, DELETE and GET /v1/chats/{id}/image.
-
-Any member of a group chat sets its image or takes it off: a PNG, JPEG or WebP image of at most
-``agent_profiles.AVATAR_MAX_BYTES``, sent as base64 in JSON and checked by its first bytes, as an agent's avatar is
-(413 over the size, 422 for anything else). Someone who is not a member gets the 404 of a chat that does not exist, as
-for every route of a chat. A direct chat takes no image (409): its face is its agent's avatar.
-
-The hub stores the image in the blob store, and the chat's row refers to it (``chats.image_sha256``), which
-``blob_gc`` counts as a reference, so the collection of unreferenced blobs leaves it. Setting another image or taking
-it off drops the old reference in a transaction holding the blob lock exclusively, and ``blob_gc.forget`` records the
-old blob for deletion when nothing else refers to it, another chat with the same image included; an image set again
-while its deletion is pending is put back first (``blob_gc.revive``). GET serves the image to the chat's members only,
-with its SHA-256 as ETag (304 when it matches); its URL (``Chat.image_url``, ``ChatSummary.image_url``) carries a part
-of it, so a browser keeps it until it changes.
-
-Each change is audited as chat.image ("chat:<id> image:<the first 16 of its SHA-256>", or ``image:none``) and is an
-image_changed event of the chat, so its other members' pages show it at once. Setting the image a chat has already
-changes nothing.
-"""
+"""The image of a group chat: PUT, DELETE and GET /v1/chats/{id}/image."""
 
 from __future__ import annotations
 

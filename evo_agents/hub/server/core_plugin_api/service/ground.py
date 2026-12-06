@@ -48,9 +48,9 @@ from evo_agents.hub.server.plugins.service.extension import not_enabled
 from evo_agents.hub.server.plugins.service.tokens import layer_config
 
 NOT_INSTALLED = "plugin {plugin} is not installed on this hub, or a hub admin turned it off"
-AUDIT_WORD = re.compile(r"[a-z][a-z0-9_]{0,63}")  # what follows the family of a plugin's audit action
+AUDIT_WORD = re.compile(r"[a-z][a-z0-9_]{0,63}")
 MAX_AUDIT_TARGET = 1024
-HUB_FAMILIES = audit_log.NAMED_FAMILIES | {"memory", "skill"}  # families whose target names a project or a memory
+HUB_FAMILIES = audit_log.NAMED_FAMILIES | {"memory", "skill"}
 
 
 def _package_of(value: str) -> str:

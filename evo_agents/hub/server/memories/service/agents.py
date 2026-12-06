@@ -1,27 +1,4 @@
-"""The memories of agents and the fences of memories in a run (plan agent-profile-workspace, criteria a1 and a2), for the
-service of ``evo_agents.hub.server.memories``.
-
-Namespaces: a memory of a project belongs to no agent (``memories.profile_id`` NULL: the project's shared memories and
-a person's own, as before) or to one agent profile of the project that is not its default. The agent of a run under
-such a profile (``RunScope.agent``) writes into its profile's namespace alone, and reads the shared memories with its
-own, never another profile's. A run under the default profile reads and writes as before. A member reads the memories
-of every agent of a project under the project's read rule, whatever their type, by id or by naming the agent
-(``?agent=``); a listing or a search that names no agent leaves them out, so ``evo-agents hub memory pull`` never
-brings them to a machine. A writer changes and deletes them like any memory of the project.
-
-Fences of a run, each a 403 whose message the agent reads through /mcp:
-
-- an agent under a profile that is not its project's default writes no shared memory: neither one at a name a shared
-  memory holds, nor a deletion of one; the Curator considers promoting an agent's memories into the shared ones;
-- a chat run, under any profile, neither reads nor writes memories of type user (the person's own); feedback stays
-  readable; an agent's own memories are never of type user;
-- a run at hop 2 or more (work an agent handed to another agent) writes no memory at all;
-- one run writes at most MAX_RUN_WRITES memories; changing one it wrote already is no new one.
-
-Provenance: each revision a run writes records the run, the profile and version it runs under, the person at its
-origin (the run's owner, runs.dispatched_by), its hop, and its chat and chat message (``provenance``). A revision of
-a shared memory an accepted proposal promoted agents' memories into names the proposal (``promotion``).
-"""
+"""Agents' memory namespaces, the fences a run's memory writes meet, and their provenance."""
 
 from __future__ import annotations
 

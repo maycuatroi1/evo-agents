@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from evo_agents.hub.server.runs.models.placement import POOL_KEY
 
-EMPTY_NOTICE = "agent_pool_empty"  # runs.NOTICE_KINDS
+EMPTY_NOTICE = "agent_pool_empty"
 
 
 @dataclass(frozen=True)

@@ -1,9 +1,4 @@
-"""Reminders of decisions nobody answers: once a decision has been open for the policy's
-``decisions.escalate_after_hours``, or its parked run comes within a day of the reaper's expiry, the hub reminds the
-person asked and asks the project's ``decisions.backup_answerers`` too (``remind_pass``, from the reaper). Each
-decision is reminded once, before it can expire; whoever answers first wins, as the decision takes one answer. A
-backup may answer a decision once it was reminded (``backup_may_answer``), but not a credential request, whose answer
-is the asked person's own secret, nor a decision of a local session."""
+"""Reminders of decisions nobody answers, to the person asked and the backup answerers."""
 
 from __future__ import annotations
 
@@ -24,9 +19,9 @@ from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger("evo_agents.hub.server.decisions")
 
-NOT_REMINDED = (runs.WAIT_DECISION_CATEGORY,)  # a wait is the hub's to answer: nobody is reminded of it
-NO_BACKUP = ("credential",)  # the person asked answers with a secret of their own: a backup is not asked
-EXPIRY_NOTICE = timedelta(days=1)  # how long before the reaper's expiry of a parked run its decisions are reminded
+NOT_REMINDED = (runs.WAIT_DECISION_CATEGORY,)
+NO_BACKUP = ("credential",)
+EXPIRY_NOTICE = timedelta(days=1)
 
 
 def section(policy: dict) -> dict:
@@ -67,7 +62,7 @@ async def remind(conn: AsyncConnection, decision_id: int, hours: int, backups: l
     await repository.reminded(conn, decision_id)
     name = (await repository.hub_row(conn, decision_id)).name
     question = NOTIFIER.one_line(row.question)
-    await NOTIFIER.notify(  # the person asked holds the decision's notification already: a notice tells them again
+    await NOTIFIER.notify(
         conn,
         user_id=row.asked,
         kind="notice",
@@ -91,7 +86,7 @@ async def remind(conn: AsyncConnection, decision_id: int, hours: int, backups: l
                 "place of the person asked. The first answer wins."
             )
             one = {"kind": "decision", "decision_id": decision_id}
-            if member.id in told:  # one it was escalated to holds the decision's notification already
+            if member.id in told:
                 one = {
                     "kind": "notice",
                     "notice_kind": runs.AUTONOMY_DECISION_CATEGORY,

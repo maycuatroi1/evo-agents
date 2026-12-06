@@ -1,7 +1,4 @@
-"""The SQL of the release cycles: one with its schedule's repo, project, owner and cost, the one of a schedule that is
-open or stopped, the open ones, the ended ones of a project, whether a run of one is active, and each move of its
-state (opened, stopped, asked, open again, closed, published), with the decision a stop asks and the retries it made
-on its own before it stops (``count_retry``)."""
+"""The SQL of the release cycles."""
 
 from __future__ import annotations
 

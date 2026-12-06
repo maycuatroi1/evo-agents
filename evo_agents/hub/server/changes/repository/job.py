@@ -16,7 +16,7 @@ NIGHT_SHIFT = "night_shift"
 
 async def due_changes(conn: AsyncConnection) -> list:
     c, pr, cr = tables.curator_changes, tables.project_repos, tables.curator_change_repos
-    several = exists().where(cr.c.change_id == c.c.id).label("several")  # a change in several repos (service.repos)
+    several = exists().where(cr.c.change_id == c.c.id).label("several")
     query = (
         select(c, pr.c.origin, several)
         .join_from(c, pr, (pr.c.project_id == c.c.project_id) & (pr.c.name == c.c.repo), isouter=True)

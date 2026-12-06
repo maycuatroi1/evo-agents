@@ -1,7 +1,4 @@
-"""What the routes of srs read (``routes``), each in the caller's transaction, as the member ``user`` through the sink
-``sink``: the documents, the review queue, a document, its versions, a version whole, an item, the difference
-between two versions, a version as Markdown, the comments and the findings. Each answers the API's model
-(``models.api``)."""
+"""What the routes of srs read, each in the caller's transaction, as the member through the sink."""
 
 from __future__ import annotations
 
@@ -92,7 +89,7 @@ async def _queued_cases(
 ) -> list[SrsQueuedUseCase]:
     admin = holds(access.role, "admin")
     under = findings.use_case_of(content)
-    intents = {  # Intent, or the Objective it replaced in older use cases
+    intents = {
         item.key: item.fields.get("intent") or item.fields.get("objective")
         for item in content.items
         if item.kind == "use_case"
@@ -139,7 +136,7 @@ async def _queued_version(
     snap = await store.snapshot(conn, row)
     wide = use_case_reviews.round_approvals(row)
     cases = await use_case_reviews.states(conn, access.project_id, doc, row, snap.doc, settings, wide)
-    if row.state != "in_review":  # a draft lists the use cases sent to review on their own alone
+    if row.state != "in_review":
         cases = [case for case in cases if case.submitted]
         if not cases:
             return None

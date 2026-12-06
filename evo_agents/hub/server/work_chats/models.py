@@ -6,8 +6,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 TITLE = "Work: {what}"
-TITLE_WORDS = 60  # characters of the trace's first message a work chat's title shows
-STEP_THREADS_SCAN = 500  # the latest runs of an agent in a work chat an ask of a plan step looks through for its thread
+TITLE_WORDS = 60
+STEP_THREADS_SCAN = 500
 
 
 @dataclass(frozen=True)

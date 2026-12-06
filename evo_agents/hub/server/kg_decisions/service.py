@@ -1,7 +1,4 @@
-"""The decisions on a project's knowledge graph: who may read and take them (``READERS``, ``WRITERS``), what the
-member sees of them (``listing``), a writer's decision or an agent's proposal (``create``), a step on one
-(``take_step``), the fixes a loop of the review queue takes (``apply_fixes``) and the MCP tool ``kg_propose``
-(``mcp_answer``)."""
+"""Who may read and take knowledge graph decisions, and taking them."""
 
 from __future__ import annotations
 
@@ -161,7 +158,7 @@ async def _event(
     came = f" origin={origin}" + (f" run={run_id}" if run_id is not None else "") if origin else ""
     target = f"{access.name} decision={row.number} action={action}{came}"
     await Auditor.of(conn, user, access).record(audit.KG_DECISION, target)
-    if build and action in ("decide", "accept", "undo"):  # the active decisions changed: the next build applies them
+    if build and action in ("decide", "accept", "undo"):
         await queue_if_configured(request.app.state.jobs, conn, access.project_id, access.name)
 
 
@@ -243,7 +240,7 @@ async def apply_fixes(
                 number=number, kind=fix.kind, state="active", src=fix.src, rel=fix.rel, dst=fix.dst, history=[event]
             )
             taken.append((fix, made))
-        if taken and not dry_run:  # the active decisions changed: the next build applies them
+        if taken and not dry_run:
             await queue_if_configured(request.app.state.jobs, conn, access.project_id, access.name)
     return taken, skipped, rev
 

@@ -190,13 +190,13 @@ async def register(engine: AsyncEngine, user: Principal, project: str, body: Reg
         if project_id is None:
             project_id = await create_project(conn, user, project, fields, desired["levels"][-1])
             created = project_id is not None
-            if not created:  # registered by another request a moment ago: this one updates it
+            if not created:
                 project_id = await repository.locked_id(conn, project, one=True)
         assert project_id is not None
         changed = created
         if not created:
             role = await repository.grant_role(conn, user.user_id, project_id)
-            role = scoped_grant(user, body.levels, role, None)[0] if role else None  # a run's agent: writer
+            role = scoped_grant(user, body.levels, role, None)[0] if role else None
             if not user.admin and role != "admin":
                 raise HTTPException(403, refusal(project))
             changed = await repository.held(conn, project_id) != desired
@@ -209,5 +209,5 @@ async def register(engine: AsyncEngine, user: Principal, project: str, body: Reg
             await repository.write_children(conn, project_id, desired)
             action = audit.PROJECT_REGISTER if created else audit.PROJECT_UPDATE
             await audit.record(conn, actor_id=user.user_id, token_id=user.token_id, action=action, target=project)
-        (info,) = await projects_of(conn, user, project)  # a hub admin or a project admin sees it
+        (info,) = await projects_of(conn, user, project)
     return Registered(**info.model_dump(), created=created, changed=changed)

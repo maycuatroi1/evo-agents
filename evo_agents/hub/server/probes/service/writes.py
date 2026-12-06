@@ -1,7 +1,4 @@
-"""The writes of a project's probes: an admin adds, edits, retires and requeues one (each audited as curator.probe),
-and the agent of a review run adds one to a merged change that has none, or in place of the change's probe the weekly
-report found not reproduced, or stale, two weeks in a row (``service.fixes.replace_assignment``). Each write the routes
-call takes the app's engine, opens the request's transaction (``UnitOfWork``) and logs what it wrote once that commits."""
+"""The writes of a project's probes."""
 
 from __future__ import annotations
 

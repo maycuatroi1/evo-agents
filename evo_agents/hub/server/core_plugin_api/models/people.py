@@ -27,8 +27,8 @@ class LabelReader:
     object with a label through a sink of the project, as the hub's routes check it."""
 
     project: str
-    max_level: str | None  # the caller's grant's, as ``project_access`` gave it
-    hub_sink: str | None  # the project's hub sink, which a read that names no sink goes through
+    max_level: str | None
+    hub_sink: str | None
     _rules: ProjectRules = field(repr=False, compare=False)
 
     def visible(self, label, sink: str | None = None) -> bool:
@@ -41,12 +41,12 @@ class LabelReader:
 @dataclass(frozen=True)
 class InviteRef:
     id: int
-    kind: str  # join, or register for the hub
+    kind: str
     role: str | None
-    for_login: str | None  # the GitHub login alone that may accept it, when it is bound to one
+    for_login: str | None
     created_at: datetime
     expires_at: datetime
-    accepted_by: str | None  # the login of the member who accepted it
+    accepted_by: str | None
     accepted_at: datetime | None
 
 
@@ -59,4 +59,4 @@ class RunActorRef:
     kind: str | None
     profile_id: int | None
     dispatcher_id: int | None
-    dispatcher: str | None  # their login
+    dispatcher: str | None

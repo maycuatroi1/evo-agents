@@ -73,7 +73,7 @@ async def chat_versions(conn: AsyncConnection, user_id: int, chat_id: int, key: 
         found.append(((row.seq, 0, row.id), version))
     seen: set[int] = set()
     for row in sorted(carried, key=lambda row: (row.seq, row.id)):
-        if row.id in seen:  # one output carried by two messages is one version, at the first
+        if row.id in seen:
             continue
         seen.add(row.id)
         url = chat_url(chat_id, row.id)
@@ -97,7 +97,7 @@ async def run_versions(conn: AsyncConnection, project: str, run_id: int, key: st
     found: list[tuple[tuple, DocVersion]] = []
     seen: set[int] = set()
     for row in sorted(attached, key=lambda row: (row.sent_at, row.id)):
-        if doc_key(row.name) != key or row.id in seen:  # a file two inbox rows took is one version
+        if doc_key(row.name) != key or row.id in seen:
             continue
         seen.add(row.id)
         url = f"/v1/projects/{quote(project, safe='')}/runs/{run_id}/attachments/{row.id}/content"

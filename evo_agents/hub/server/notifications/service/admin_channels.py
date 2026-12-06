@@ -1,10 +1,4 @@
-"""Members' channels a hub admin links and unlinks, for a member who does not reach the hub's web: PUT
-/v1/admin/users/{login}/channels/{kind} links the member's channel of a kind a core plugin serves (a chat of theirs)
-with the config its plugin keeps, bound to no session of theirs, so it speaks for the member until it is unlinked or
-linked again, their own link from the web among them (``member_channels.admin_link``). DELETE unlinks a member's
-channel of a kind, whoever linked it and whatever its session. Both are K12 writes for a run's credential
-(``route_autonomy``) and audited as ``<kind>.link`` and ``<kind>.unlink`` with ``by=admin``.
-"""
+"""Members' channels a hub admin links and unlinks for a member who does not reach the web."""
 
 from __future__ import annotations
 

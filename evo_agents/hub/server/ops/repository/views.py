@@ -1,10 +1,4 @@
-"""What the Inbox reads of the ops queue (plan hub-steward, criterion a12; ``docs/hub.md``, Agent systems): which of a
-member's notifications the Orchestrator of the project's default system holds, in a batch of the queue
-(``evo_agents.hub.server.ops.repository.batches``) that is gathering (``open``), waiting for its thread (``ready``), or in its thread
-(``running``), and the path of that thread. A notification no such batch holds waits on a person.
-
-A decision is held when an item of such a batch names it and is still pending; a notice when an item names its run.
-"""
+"""What the Inbox reads of the ops queue: which notifications a batch of the Orchestrator holds."""
 
 from __future__ import annotations
 

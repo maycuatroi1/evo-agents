@@ -1,9 +1,4 @@
-"""The default system of a project and the ops of a system (plan hub-steward, criteria a7 and a11; ``docs/hub.md``,
-Agent systems): what the routes of ``routes.ops`` read and change.
-
-Every member of the project reads; changing needs the admin role on it, and is audited as ``system.default``,
-``system.ops-pause`` or ``system.ops-resume``. Paused, the queue still gathers; a closed batch opens no thread.
-"""
+"""The default system of a project and the ops of a system."""
 
 from __future__ import annotations
 

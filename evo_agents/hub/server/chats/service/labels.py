@@ -1,18 +1,4 @@
-"""The level of a group chat's label (``chats.service.access``): PUT and DELETE /v1/chats/{id}/label.
-
-A chat's label is its agents' projects' default labels. An admin of every one of those projects may set the chat's own
-level, at or below each project's default level and on each one's ladder: the part of each project in the chat then
-carries that level, so its messages may leave the hub at it (a sink of kind channel,
-``chats.models.access.channel_allows``). The level set names the projects it lowers; a project whose agent joins later
-keeps its default label. DELETE takes the level off, and the label is its projects' default again.
-
-Someone who is not an admin of every project gets 403, a level a project's ladder lacks or above its default 422, a
-direct chat or a chat without agents 409. A change that would raise the label past a person in the chat, taking the
-level off say, is refused (409) and names who, as adding an agent is. A message keeps the label it was sent with: one
-sent before the change keeps the old label, one sent after it carries the new one, and who may be in the chat reads the
-new one. Setting the level a chat has already changes nothing; each change is audited as chat.label
-("chat:<id> label:<level>", or ``label:default``).
-"""
+"""The level of a group chat's label: PUT and DELETE /v1/chats/{id}/label."""
 
 from __future__ import annotations
 
@@ -73,7 +59,7 @@ async def _change(conn: AsyncConnection, user: Principal, chat: ChatAccess, leve
         return False
     people = await store.people_in(conn, chat.chat_id)
     projects = with_override(await projects_by_id(conn, [p.id for p in chat.projects]), override)
-    projects = with_shares(projects, await label_shares(conn, [chat.chat_id]), chat.chat_id)  # as the new level reads
+    projects = with_shares(projects, await label_shares(conn, [chat.chat_id]), chat.chat_id)
     refuse_uncleared(await uncleared(conn, people, projects), f"setting the level of chat {chat.chat_id}")
     await store.set_override(conn, chat.chat_id, override)
     target = f"chat:{chat.chat_id} label:{level or 'default'}"

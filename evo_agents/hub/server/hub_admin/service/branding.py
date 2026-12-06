@@ -40,7 +40,7 @@ from evo_agents.hub.server.hub_admin.service.settings import (
 )
 
 HUB = Place(BRANDING)
-IMAGES: dict[str, bytes] = {}  # SHA-256 -> the bytes of an image served, at most CACHED
+IMAGES: dict[str, bytes] = {}
 
 
 def url(asset: str, image: dict | None) -> str | None:

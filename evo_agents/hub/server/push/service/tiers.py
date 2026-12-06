@@ -1,35 +1,4 @@
-"""The tiers of notifications and the quiet hours of members (plan hub-mobile-phase-0, criterion a3), on
-notification_preferences (schema 0157), whose SQL ``push.repository`` holds. ``docs/notifications.md`` is the design;
-``output_notices`` has the routes that read and set them (GET and PUT /v1/me/notification-settings).
-
-**Tiers.** Each kind of notification (``all_kinds``: decision, proposal, each kind of notice of the hub's, and each
-kind a core plugin's manifest contributes to ``notice_kinds``) is of one tier for a member:
-interrupt, pushed to their devices; brief, only in Today and the Inbox; or off, in the Inbox alone. The tier decides
-push alone: every notification still goes to the Inbox and the web's bell, the member's chat channels have tiers of
-their own (``notifications.service.channel_tiers``), and a notice the member turned off (``output_notices.muted``)
-still is not sent at all. ``interrupts`` tells
-``NOTIFIER.notify`` whether a notification gets a delivery on each of its member's devices.
-
-A tier the member chose for a kind (``tiers``) holds for every notification of that kind. Without one, the hub's
-default (``default_tier``) holds: interrupt for a decision asked of the member (the person who answers it,
-``decisions.repository.asked_person``), for a run_failed of a run they dispatched (not one of CURATOR_KINDS, which the
-night shift queues on its own), for a release notice of a release that went wrong (any event but ``published``) and for
-merge_paused, the breaker of a merge queue that stopped a deploy, and for machine_stopped, a machine of the member's
-that stopped taking runs; brief for every other notification, those of a kind
-added later included. DEFAULT_INTERRUPTS are the kinds whose default is interrupt for some of their notifications.
-
-**Quiet hours.** A member may set quiet hours, from ``quiet_start`` to ``quiet_end`` (HH:MM, past midnight when the end
-is not after the start), in their time zone (an IANA name, the hub's EVO_HUB_WEB_TIME_ZONE until they choose one).
-The job hub.deliver_notifications asks ``held_until`` before it pushes to a device, and before it sends a message to a
-chat channel: inside the quiet hours a push or a message waits until they end, a decision's too, on each channel of
-the member's ``quiet_channels`` (PUSH for their devices, or a kind of chat channel; every one until they choose). Its run parked meanwhile costs nothing: the hub parks every run that waits
-(``runs.service.reaper.park_waiting``), and the answer resumes it in its session. The check runs at the delivery, not when the
-notification is stored, so quiet hours set or changed meanwhile hold. A push of a decision that is no longer open by
-then is not sent (``closed``).
-
-``digest_at`` is the local time of the member's summary push (DEFAULT_DIGEST_AT until they choose one), which the job
-of plan hub-mobile-phase-0 step 5 reads with ``preferences``.
-"""
+"""Notification tiers, quiet hours and the digest time that decide when a push is delivered."""
 
 from __future__ import annotations
 

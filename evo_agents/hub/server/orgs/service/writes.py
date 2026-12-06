@@ -1,19 +1,4 @@
-"""The writes of the org chart (plan org-chart, criterion a3): units created, edited and archived, seats added, edited
-and ended, and ceilings set, each by the rules of ``evo_agents.hub.org`` (403 naming why otherwise).
-
-Every write holds ``orgs.repository.chart.lock`` until its transaction ends and reads the chart under it, so two writes at once
-apply one after the other and neither breaks what the other checked: one root, no cycle, one live primary seat a
-person. A write raises the revision of the unit it changes, or of the unit of the seat it changes, by one, or adds a
-ceiling revision, and adds one audit row of an ``org.`` action (``autonomy.ceiling_set`` for a ceiling) naming the
-actor, the unit or seat, and each field's value before and after it. Units and seats are never deleted: a unit is
-archived, a seat ended. A ceiling revision is whole: its class overrides, environments and workers replace those of
-the revision before, and a lead sets no class above their own effective mode on it (``org.class_refusal``).
-
-A seat made primary takes the place of the person's primary seat before it, which stays live as a secondary seat. The
-writer must be one who may edit that seat too, unless it lies at the root, where everyone starts: a lead pulls a person
-from the root into their unit, never out of another lead's unit. A primary seat is never made secondary directly: the
-person would fall back to the root's level.
-"""
+"""The writes of the org chart: units, seats and ceilings."""
 
 from __future__ import annotations
 
@@ -184,7 +169,7 @@ async def archive_unit(w: Write, slug: str) -> str:
 class Holder:
     user_id: int | None
     profile_id: int | None
-    label: str  # "login=<l>" or "agent=<project>/<handle>"
+    label: str
 
 
 async def _holder(w: Write, body: SeatAdd) -> Holder:

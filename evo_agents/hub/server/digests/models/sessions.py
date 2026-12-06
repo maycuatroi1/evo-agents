@@ -14,8 +14,8 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.sessions import digest
 
-DIGEST_DAYS = 90  # a digest not pushed again for this long is deleted
-MAX_REQUEST = 2 * 1024 * 1024  # a digest at its limits, escaped as JSON at worst, fits
+DIGEST_DAYS = 90
+MAX_REQUEST = 2 * 1024 * 1024
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 200
 SCAN_ROWS = 10_000
@@ -45,7 +45,7 @@ class BoundedRoute(APIRoute):
                 if size > MAX_REQUEST:
                     raise HTTPException(413, TOO_LARGE)
                 chunks.append(chunk)
-            request._body = b"".join(chunks)  # what Request.body() returns from now on
+            request._body = b"".join(chunks)  # Starlette's Request.body() returns this cache from now on
             return await handler(request)
 
         return bounded

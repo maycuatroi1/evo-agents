@@ -18,7 +18,7 @@ from evo_agents.hub.credentials.core import (
 )
 
 GITHUB_GIT_USERNAME = "x-access-token"  # the user git sends with an installation token, as GitHub documents it
-MAX_TARGET_CHARS = 2000  # credential_leases.target
+MAX_TARGET_CHARS = 2000
 REFRESH = timedelta(seconds=GITHUB_TOKEN_REFRESH_SECONDS)
 NO_KEY = "this hub keeps no secrets and leases nothing: it needs {missing} (docs/credentials.md)"
 NO_APP = "no git secret covers it, and this hub has no GitHub App: {missing} not set (docs/credentials.md)"

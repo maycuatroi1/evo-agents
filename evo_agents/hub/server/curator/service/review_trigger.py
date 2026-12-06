@@ -1,9 +1,4 @@
-"""When the review run of a night shift is due under the charter's ``review.trigger`` (``curator.review_wait``), for
-``collect.ensure_figures``: the previous review, and the new evidence since it, without any model. The evidence is
-the runs of the project that failed of a cause of the agent's (``curator.is_agents``), the new traces of its agent
-systems with an optimizes edge (``system_curation.new_traces``) and the turns of a person that correct the agent, as
-the figures count them (``review.is_correction``).
-"""
+"""When a night shift's review run is due under the charter's review trigger."""
 
 from __future__ import annotations
 

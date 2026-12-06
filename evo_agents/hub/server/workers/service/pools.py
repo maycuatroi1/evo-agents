@@ -1,33 +1,4 @@
-"""Worker pools: machines a member adds with one join token instead of a pairing code each.
-
-A member creates a pool (POST /v1/worker-pools, with a web session and its CSRF header or with their machine token)
-naming it, unique among their pools in any case, with the projects its nodes serve (the writer role on each, as a
-pairing takes them), the slots each node holds, labels and taints, the codes of doctor findings the pool accepts, and
-the days a node stays offline before the hub revokes it (1 to 90, 7 by default). GET /v1/worker-pools lists the
-caller's pools, GET /v1/worker-pools/{name} shows one with its nodes, and PATCH /v1/worker-pools/{name} changes its
-settings: the nodes take the new slots and projects in their rows (``projects.serve`` for each, with its
-refusals) and the new labels through ``node_labels``, so each daemon learns them from its next heartbeat answer as it
-learns a worker's settings. DELETE /v1/worker-pools/{name} deletes a pool with no live node, and its join tokens; its
-revoked nodes stay revoked, in no pool. POST /v1/worker-pools/{name}/nodes makes a live worker of the pool's owner, or one
-another member shares with them, a node (``add_node``: an own worker takes the pool's slots, its projects added to the
-worker's own; a shared one keeps its owner's settings and must serve the pool's projects), and DELETE .../nodes/{worker} takes one
-out (``remove_node``); neither cuts a run the worker holds. A pool belongs to the member who made it, as a worker does; only they see or change it, and
-another member's pool is 404, as a name the hub never had. Each of its nodes is a worker of that member, shared or not
-by the rules of shared workers.
-
-A join token (POST /v1/worker-pools/{name}/tokens) is ``evj_`` and 32 random bytes in base64url, shown once: the hub
-keeps its hex SHA-256 alone. It lasts 1 hour to 30 days, takes 1 to 100 machines, and its owner revokes it with POST
-.../tokens/{id}/revoke; the nodes that joined with it stay. A machine sends it to POST /v1/worker/join instead of a code
-(``join``): ``pool_tokens.take_token`` finds it, locks it and its pool, and counts the join; a token that is unknown,
-expired, revoked or used up gets the same 403 as a wrong code, counted against the address as wrong codes are. The node
-is a new worker of the pool's owner (of the token's creator, an admin of the agent's project, for the pool of an
-agent) with an ``evw_`` token of its own, named ``pool_tokens.node_name`` (the pool's name and the machine's hostname, with a
-suffix when a live worker of the owner has that name already), with the pool's slots and projects; its labels are its
-own (none at first), the pool's and ``pool=<name>``.
-
-Every pool created or changed and every join token created or revoked adds an audit row naming the pool and the
-token's id, never the token, which never reaches a log line either.
-"""
+"""Worker pools: machines a member adds with one join token instead of a pairing code each."""
 
 from __future__ import annotations
 
@@ -140,7 +111,7 @@ async def create(engine: AsyncEngine, user: Principal, body: PoolRequest) -> Poo
         if await store.name_taken(conn, user.user_id, body.name):
             raise name_conflict(body.name)
         pool_id = await store.insert_pool(conn, user.user_id, values)
-        if pool_id is None:  # another request took the name meanwhile
+        if pool_id is None:
             raise name_conflict(body.name)
         await store.add_projects(conn, pool_id, project_ids)
         await Auditor(conn, None, user).record(audit.WORKER_POOL_CREATE, target(pool_id, body.name))
@@ -178,7 +149,7 @@ async def serve_projects(
 async def update(engine: AsyncEngine, user: Principal, name: str, body: PoolUpdate) -> Pool:
     async with UnitOfWork(engine) as conn:
         wanted = body.model_dump(exclude_none=True)
-        if "projects" in wanted:  # a set: the order says nothing
+        if "projects" in wanted:
             wanted["projects"] = sorted(set(wanted["projects"]))
         row = await pool_row(conn, user, name, lock=True)
         if row.agent_id is not None and "projects" in wanted:
@@ -188,7 +159,7 @@ async def update(engine: AsyncEngine, user: Principal, name: str, body: PoolUpda
         now = {field: list(value) if isinstance(value, list) else value for field, value in now.items()}
         now["projects"] = sorted(was_projects)
         changed = {field: value for field, value in wanted.items() if value != now[field]}
-        if changed:  # the values it has already: nothing changes, nothing is audited
+        if changed:
             if "projects" in changed:
                 await serve_projects(conn, user, row.id, owners_of(row, user), was_projects, changed["projects"])
             await store.set_pool(

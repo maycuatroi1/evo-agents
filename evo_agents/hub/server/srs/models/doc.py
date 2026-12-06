@@ -1,9 +1,4 @@
-"""A document in memory: its items in order, and the problems found in it. ``markdown`` reads and writes it, ``checks``
-finds its problems, ``store`` loads a version into it and ``writes`` keeps one.
-
-Items are in document order, each naming its parent by index in that order; a parent always comes before its
-children, and a table row (a cbr or nfr item, ``level`` None) follows the heading item whose body holds its table.
-"""
+"""A document in memory: its items in document order, each naming its parent by index, and its problems."""
 
 from __future__ import annotations
 
@@ -12,7 +7,6 @@ from dataclasses import dataclass, field
 from evo_agents.hub.tables.areas.srs import code_key
 
 ERROR, WARNING = "error", "warning"
-# Problems that refuse a save or an import: nothing is written while one holds. Every other error blocks submitting.
 SAVE_CHECKS = frozenset({"code_pattern", "code_duplicate", "code_taken", "code_changed", "coded_item_dropped"})
 
 

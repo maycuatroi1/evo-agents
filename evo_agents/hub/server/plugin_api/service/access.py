@@ -1,16 +1,4 @@
-"""Who a call of the plugin API acts as when it writes or reads what a member would (``docs/plugins.md``, section
-Permissions): the routes of tasks, docs, runs, srs and chats of the package.
-
-A route under /v1/plugin-api/ takes the token of a plugin's backend and no other credential (``task_dispatch``). Each
-of these routes acts in a project that enabled the plugin and granted it the permission the route needs, among what
-the installed version still asks for (``granted``; 403 otherwise, the same for a project that does not exist). What
-it writes and reads goes through the code a member's request runs, in the name of the admin who granted the plugin its
-permissions last (project_plugins.granted_by, ``acting``): their grant on the project as it is now, read through the
-project's hub sink, as a member's request without X-Evo-Sink is. A plugin writes nothing once that admin holds less
-than writer on the project (403): an admin of the project enables the plugin again, which grants it in their name.
-A route of a feature (tasks, docs, srs) answers 404 in a project that does not have it on (``feature_on``); the
-routes of chats, a feature of the whole hub, answer 404 while the hub has it off.
-"""
+"""Who a call of the plugin API acts as: the admin who granted the plugin its permissions."""
 
 from __future__ import annotations
 

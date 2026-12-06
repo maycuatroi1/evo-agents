@@ -258,7 +258,7 @@ async def _values(conn: AsyncConnection, access: ProjectAccess, body: ReleaseSch
         "tag_pattern": kept(body.tag_pattern, "tag_pattern", releases.DEFAULT_TAG_PATTERN),
         "workflow": kept(body.workflow, "workflow", releases.DEFAULT_WORKFLOW),
         "paths": list(kept(body.paths, "paths", list(releases.DEFAULT_PATHS))),
-        "check_command": kept(body.check_command, "check_command", None) or None,  # the empty text drops it
+        "check_command": kept(body.check_command, "check_command", None) or None,
         "pretag_workflow": kept(body.pretag_workflow, "pretag_workflow", None) or None,
     }
     await _time_zone(conn, values["timezone"])
@@ -337,9 +337,9 @@ async def resume(engine: AsyncEngine, user: Principal, project: str) -> ReleaseS
 async def run_now(engine: AsyncEngine, app, user: Principal, project: str) -> ReleaseCheck:
     async with engine.begin() as conn:
         access, row = await admin_schedule(conn, user, project, "checking")
-    with run_access_rules.release_dispatch():  # a run's token got here only with its owner's releases reach
+    with run_access_rules.release_dispatch():
         found = await check(engine, app, row.id, trigger="manual", requested_by=user.user_id)
-    if found is None:  # the schedule went in between: nothing was checked
+    if found is None:
         raise HTTPException(409, f"project {access.name} has no release schedule any more: nothing was checked")
     async with engine.begin() as conn:
         target = f"{access.name} check:{found.id}"

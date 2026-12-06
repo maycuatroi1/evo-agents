@@ -6,7 +6,7 @@ from __future__ import annotations
 from fastapi import Request
 from fastapi.routing import APIRoute
 
-STREAM_CACHE_CONTROL = "no-cache, no-transform"  # FastAPI's own is no-cache
+STREAM_CACHE_CONTROL = "no-cache, no-transform"
 
 
 class StreamRoute(APIRoute):
@@ -22,5 +22,5 @@ class StreamRoute(APIRoute):
         return streamed
 
 
-# The stream answers text/event-stream, and FastAPI would document its errors with that type too: they are JSON.
+# the stream answers text/event-stream, but its errors are JSON: FastAPI would document them with the stream's type
 JSON_ERROR = {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorBody"}}}}

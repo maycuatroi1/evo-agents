@@ -1,32 +1,4 @@
-"""A member's accounts and their policies: GET and PATCH under /v1/accounts, GET, PUT and DELETE under
-/v1/account-policies (``docs/credentials.md``, section "Accounts"; ``evo_agents.hub.accounts`` holds the rules).
-
-An account is one of the caller's env secrets (``evo_agents.hub.server.credentials.service.secrets``) seen as one a run may take among
-several for the same variable. GET /v1/accounts lists the caller's own, live: name, variable, bindings, weight,
-priority, when it was paused, until when it cools down and why, when a run last took it, its end, its state
-(``accounts.ACCOUNT_STATES``) and its figures (``views``: its last usage, its runs and their cost over 24
-hours and 7 days, the runs holding it, the same by principal) and its shares not revoked (``share_views``); never a
-value. A provider account (``provider_accounts``) is listed too, its variable read ``gateway:<prefix>``, with
-``gateway``: its catalog provider, the prefix of its models, the host of its base URL, its API format, how many models
-it serves and what the model gateway last said of it (cooling while a rate limit lasts, failing when its last test
-failed, with the gateway's error code alone as the reason, never its text). GET /v1/accounts/{name} gives one of them; with ``?owner=<login>``, one another member shared with the caller,
-whose figures are those of the caller's own runs alone and whose shares are those that lend it to the caller (a share
-not revoked covers them, or a run of theirs took it). GET /v1/shared-accounts lists the env accounts other members
-share with the caller for every run, with the projects their shares lend them on, as the account picker of a dispatch
-offers them by ``<login>/<name>`` (``runs.service.accounts``). PATCH /v1/accounts/{name} changes its weight or
-priority, pauses (``paused: true``) or resumes it, or gives it a weekly budget (``weekly_budget_usd``, null drops it,
-with ``weekly_reset_at``, the instant its weeks start from), which the hub turns into its ``seven_day`` usage window
-(``budgets``); a name that is not one of the caller's live env secrets is 404, whoever's it is.
-
-A policy is the caller's for one project: GET /v1/account-policies lists the caller's own; GET
-/v1/account-policies/{project} gives the caller's policy for a project they can see, the defaults
-(``accounts.DEFAULT_POLICY``, ``updated_at`` null) when they set none; PUT sets it whole, and needs the writer role on
-the project, as binding a secret to it does; DELETE drops it, the defaults holding again.
-
-Every member sees and changes their own accounts and policies alone, a hub admin too: the routes take the caller's
-id, never a login. Each write adds one audit row (``audit.ACCOUNT_SET``, ``ACCOUNT_POLICY_PUT``,
-``ACCOUNT_POLICY_DELETE``) naming the secret by its id (``secret:<id>``) and a policy by its project, never a value.
-"""
+"""A member's accounts and their policies, under /v1/accounts and /v1/account-policies."""
 
 from __future__ import annotations
 

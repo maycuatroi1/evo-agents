@@ -1,25 +1,4 @@
-"""Group chats (``evo_agents.hub.chats``): what is behind GET and POST /v1/chats, GET /v1/chats/{id}, GET and POST
-.../messages, POST and DELETE .../messages/{message}/reactions and POST .../read. ``chats.service.messages`` reads a
-message's mentions and hands the work, ``chats.service.members`` adds and removes people and agents,
-``chats.service.images`` sets a group chat's image, ``chats.service.events`` streams what happens,
-``chats.service.summaries`` puts the list together, and ``docs/hub.md`` (Group chats) is the design.
-
-A signed-in person creates a chat with a title and the people and agents it starts with, under the checks of
-``chats.service.members``; they are its creator and first member. Only members read a chat and write to it
-(``chats.service.access``), and each reads the messages whose label they clear. GET .../messages answers the chat with
-a page of its messages, the latest ``limit`` before ``before`` (a seq), oldest first, or those of one thread
-(``thread``, its first message's id).
-
-POST .../messages sends a message of at most ``chats.MAX_MESSAGE_BYTES``; ``reply_to`` puts it in the thread of the
-message it answers, and ``from_answer`` in the thread of the interactive answer it is sent from, to the agent that
-wrote the answer (``chats.service.answers``). A message these routes answer carries how far each run it handed work to
-is while that run is on its way (``chats.service.progress``): waiting for its worker, a step of its setup, working, as
-the reader may read the run.
-
-A member puts an emoji on a message and takes it off; a message carries at most ``chats.MAX_EMOJI_KINDS`` different
-ones. POST .../read says how far the member read, which the list's unread count starts from. Creating a chat and
-sending a message are audited (chat.create, chat.message), never with a title or a text.
-"""
+"""Group chats: listing, creating and reading them."""
 
 from __future__ import annotations
 
@@ -64,7 +43,6 @@ async def _starting(conn: AsyncConnection, user: Principal, body: ChatCreate):
     people = dict([await person(conn, login) for login in body.people if login.lower() != user.login.lower()])
     refuse_clash([user.login, *people.values()], [agent.handle for agent in agents])
     projects = await projects_by_id(conn, [agent.project_id for agent in agents])
-    # the creator clears every part, so as a writer on each agent's project they share it with the people they name
     refuse_uncleared(await uncleared(conn, {user.user_id: user.login}, projects), "the chat")
     return agents, people
 

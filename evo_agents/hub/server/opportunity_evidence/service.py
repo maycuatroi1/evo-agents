@@ -1,8 +1,4 @@
-"""The evidence of an opportunity: what a line shows as (``view``), what is wrong with lines added to an opportunity
-(``wrong_lines``), and what the routes (``read``, ``add``, ``confirm``), @builder's kind ``opportunity`` and the intake
-(``add_lines``, ``remove_proposed``) do with them. Each opens its transaction or writes in its caller's, waits for the
-lock of the project's opportunities before a write, and records each add, confirm or removal as an audit row
-``opportunity.evidence``."""
+"""Reading, adding and confirming the evidence of an opportunity."""
 
 from __future__ import annotations
 

@@ -1,22 +1,4 @@
-"""The traces of an agent system (``docs/hub.md``, Agent systems: reading a trace; ``system_traces``).
-
-- GET /v1/projects/{p}/systems/{slug}/traces: its traces, the newest first, that the caller may read.
-- GET .../systems/{slug}/traces/{id}: one trace, its spans in the order written, each with the tokens, cost, state
-  model and state of its run (run_spend, runs), the metrics of its nodes and edges, and its timeline by agent
-  (``systems.service.observe``).
-- GET .../systems/{slug}/metrics[?limit=N]: the metrics of each node and edge over its last N traces the caller may
-  read.
-- GET .../systems/{slug}/metrics/traces[?days=N]: the numbers of each trace the caller may read that started in the
-  last N days, and their spread (``system_trace_stats``): cost, runs, deepest hop, budget refusals, overrun of
-  limits.trace_usd, Orchestrator threads, off-design ratio per edge, p50 and p95.
-- GET .../systems/{slug}/work/summary[?hours=N]: the numbers of its work over the last N hours (``systems.service.observe``):
-  open, needing a person, failed, done, the median time to close, and the cost.
-- GET .../systems/{slug}/traces/stream: server-sent ``trace`` events (a ``TraceSummary``) each time a trace of the
-  system moves, built on the process's one LISTEN (``system_traces.CHANNEL``); a ``: ping`` keeps it open.
-
-Each route hands the app's engine and the request's parts to ``service.views``, which opens the transaction and says
-who reads which trace.
-"""
+"""The traces of an agent system."""
 
 from __future__ import annotations
 

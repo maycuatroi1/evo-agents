@@ -116,7 +116,7 @@ async def _cron_cards(conn: AsyncConnection, reader_id: int, rows) -> dict:
     ids = [row.id for row in rows if row.author_user_id is None and row.author_profile_id is None]
     if not ids:
         return {}
-    from evo_agents.hub.server.cron.service.offers import cards as cron_cards  # it posts through the chats service
+    from evo_agents.hub.server.cron.service.offers import cards as cron_cards
 
     return await cron_cards(conn, reader_id, ids)
 

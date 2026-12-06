@@ -49,7 +49,7 @@ class TaskStore:
                 r.c.agent_type_id.is_(None),
                 r.c.branch == task_runs.branch_of(task),
             )
-            .order_by(r.c.id.desc())  # its last attempt, or the run that resumed it
+            .order_by(r.c.id.desc())
             .limit(1)
         )
         row = (await conn.execute(query)).one_or_none()

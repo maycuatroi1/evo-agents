@@ -1,14 +1,4 @@
-"""A person's message sent from an interactive answer (``chats.service.messages``, ``outputs.check_interactive``): POST
-/v1/chats/{id}/messages with ``from_answer``, the answer's output id, which the web's frame of the answer sends when a
-button in it asks a question (``docs/hub.md``, Interactive answers).
-
-``answer_of`` finds the answer: an interactive output that a message of this chat carries and the sender reads (its
-label cleared), else 404 as if there were none. The message goes in that message's thread, to the agent whose profile
-wrote it, as a mention ``via`` ``chats.ANSWER`` (``answer_mention``), which ``chats.service.runs.hand_mentions`` hands
-as any mention: the next turn of the sender's session with that agent in the thread, by the agent's profile wherever its
-runs go. An agent no longer in the chat, or deleted, gets the refusal a mention of it gets. ``refuse_too_many`` holds a
-person to ``chats.ANSWER_PROMPTS`` such messages in ``chats.ANSWER_WINDOW`` seconds (429).
-"""
+"""A person's message sent from an interactive answer."""
 
 from __future__ import annotations
 

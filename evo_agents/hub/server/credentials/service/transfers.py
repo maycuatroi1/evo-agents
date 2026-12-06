@@ -1,25 +1,4 @@
-"""A copy of the owner's secret from one hub to another, the value sealed from hub to hub (``evo-agents hub secret
-copy``, ``docs/credentials.md``, section "Copy a secret to another hub").
-
-1. On the hub the secret goes to, POST /v1/secret-transfers opens a request for the caller's secret ``name`` from the
-   hub at ``source``: a random token, an X25519 key pair drawn for it alone (``sealing.transfer_keypair``), whose
-   private half the hub keeps sealed under its own key (``transfer_aad``) and never hands out, and an end
-   TRANSFER_SECONDS later. GET /v1/secret-transfers/{token}/key answers its public half to anyone who has the token,
-   while the request is open.
-2. On the hub the secret comes from, POST /v1/secrets/{name}/seal, by the secret's owner alone, fetches that public
-   key from the hub at ``to`` itself (``fetch_key``), never from the caller, so the caller cannot put a key of their own
-   in its place; it opens the value under its own key and seals it, with the secret's kind and target, to that key
-   (``sealing.seal_to``: X25519 with a key pair drawn for the one value, HKDF-SHA256, AES-256-GCM bound to the token and
-   the name). It answers the sealed value alone and writes the audit row secret.copy_out.
-3. On the hub the secret goes to, POST /v1/secret-transfers/{token} with that sealed value, by the member who opened
-   the request: the request is marked used and its private key dropped before anything else, so it opens one value
-   once, and a request used or past its end is refused (409). The hub opens the value with the private key and writes
-   it as the caller's secret ``name``, as PUT /v1/secrets/{name} does (``service.secrets.put``, its checks and its audit
-   row secret.put), bound to the request's project, on any worker of the caller; then the audit row secret.copy_in.
-
-The CLI carries the public key's token and the sealed value, never the value: no answer of either hub holds it, nor
-does any log line or audit row. A request expired unused loses its private key at the next request this hub opens.
-"""
+"""A copy of the owner's secret from one hub to another, sealed hub to hub (`evo-agents hub secret copy`)."""
 
 from __future__ import annotations
 
@@ -70,14 +49,14 @@ from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger(__name__)
 
-TRANSFER_SECONDS = 600  # how long a request stays open
-TOKEN_BYTES = 24  # 32 characters of base64url
+TRANSFER_SECONDS = 600
+TOKEN_BYTES = 24
 FETCH_TIMEOUT = 10.0
 MAX_KEY_ANSWER_BYTES = 4096
 NO_TRANSFER = "you have no request to copy a secret by this token on this hub: open one with POST /v1/secret-transfers"
 CLOSED = "this request to copy a secret is {why}: open another with POST /v1/secret-transfers"
 
-KeyFetch = Callable[[str, str], Awaitable[dict]]  # (hub URL, token) -> the answer of GET .../{token}/key
+KeyFetch = Callable[[str, str], Awaitable[dict]]
 
 
 def hub_url(text: str, field: str) -> str:

@@ -1,14 +1,4 @@
-"""Whether an agent takes work, and whether a person may give it some: the rules a mention in a chat
-(``chats.service.runs.hand_work``), an agent asking another agent (``agents.service.asks``, ``evo-agents worker agent ask``) and the list
-of the agents a person may chat with share, so that they never disagree.
-
-``work_home`` is the first: an agent takes work while it is not deleted and has a pool of its own
-(``agents.service.placement.home_of``), or runs on the hub (profile ``runs_on`` hub: a job of the hub takes its turns, no worker
-does, ``hub_runtime.core``), and ``takes_work`` reads the same for many agents at once. ``task_refusal`` is the
-second: the person must hold writer on the agent's project, or any grant there for the agent of a settle chat they are
-in (``attends``), and admin for an agent type a version of its plugin says takes work from the admins alone
-(``admins_only``). ``role_refusal`` is that rule on a role already read. The texts are the refusals the thread shows.
-"""
+"""Whether an agent takes work, and whether a person may give it some: one rule for mentions, asks and the chat list."""
 
 from __future__ import annotations
 

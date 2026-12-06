@@ -38,7 +38,7 @@ def due_schedules(now: datetime | None):
         .join(c, and_(c.c.project_id == newest.c.project_id, c.c.revision == newest.c.revision))
         .where(
             s.c.kind == NIGHT_SHIFT,
-            p.c.archived_at.is_(None),  # an archived project has no night shift (project_archive)
+            p.c.archived_at.is_(None),
             cast(ColumnElement[bool], feature_on("curator", s.c.project_id)),
         )
         .order_by(s.c.id)

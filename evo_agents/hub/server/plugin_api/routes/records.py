@@ -1,20 +1,4 @@
-"""The records of an isolated plugin over HTTP (``docs/plugins.md``, section Records).
-
-Two doors onto the one store (``evo_agents.hub.server.plugin_api.repository.records``), which run the same operations (``service.records``),
-in one transaction each:
-
-- ``/v1/plugin-api/projects/{project}/records/{collection}[/{key}]`` for the plugin's backend, with its plugin token
-  (``Authorization: Bearer evp_...``) and the delegation of the call it serves (``X-Evo-On-Behalf-Of``,
-  ``plugin_delegation``). The plugin is the token's: no path names one, so no backend reaches another plugin's records.
-- ``/v1/projects/{project}/plugins/{plugin}/records/{collection}[/{key}]`` for a member, a page's bridge or a run's
-  agent, with their own credential: they reach what their grant, and for an agent its sink, reach. A page's bridge
-  reaches only the records of its own plugin (``plugin_bridge``).
-
-GET a collection lists at most ``limit`` records after the key ``after``; GET a key reads one; PUT a key writes it
-(201 when new, else 200): ``revision`` 0 asks for a new record, a number for that very revision (409 when the record has
-moved on); DELETE a key deletes it (``?revision=`` likewise). A record the call may not see answers 404, as one that
-does not exist. Both need ``records:use`` in what the project granted the plugin.
-"""
+"""The records of an isolated plugin over HTTP, for its backend and for members (``docs/plugins.md``, Records)."""
 
 from __future__ import annotations
 

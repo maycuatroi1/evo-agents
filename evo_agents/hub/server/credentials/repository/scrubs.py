@@ -1,12 +1,4 @@
-"""The rows of a project a scrub masks a leaked value in, and the rows of secret_scrubs (``service.scrubs``).
-
-``FIELDS`` names, for each kind of ``models.scrubs.KINDS``, its table, the columns of text and of JSON that may hold
-the value, and which of its rows belong to a project. ``mask_rows`` reads only the rows whose columns hold one of the
-needles (``LIKE`` on the text, on the JSON as text), replaces each form of the value with ``***`` in Python and writes
-back the columns that changed, by primary key; it returns how many rows it changed. The rows of run_events are never
-updated (the trigger run_events_no_update), so a row of it that changed is deleted and inserted again whole, under
-the same key, as the prune of run events deletes them.
-"""
+"""The rows of a project a scrub masks a leaked value in, and the rows of secret_scrubs."""
 
 from __future__ import annotations
 
@@ -40,7 +32,7 @@ class Field:
     texts: tuple[str, ...]
     jsons: tuple[str, ...]
     scope: Callable
-    rewrite: bool = False  # its rows are never updated: a row that changed is deleted and inserted again
+    rewrite: bool = False
 
 
 FIELDS = (

@@ -1,31 +1,4 @@
-"""The routes of the outputs of runs on the hub (``evo_agents.hub.outputs``): what a machine sends, what readers list,
-deleting one, a project's switch of tool images, their bytes, and the notification settings of a member. Each handler
-passes the request's parts to the service.
-
-A machine sends the outputs of a run in two calls, its uploads (``.../output-uploads``, the presigned PUTs of the
-bytes the project does not hold yet) and the outputs (``.../outputs``, which commit those uploads and record the
-files), and reads how much the run may still take (``.../output-settings``):
-
-- the worker that claimed the run, with its token: POST /v1/worker/runs/{id}/output-uploads, POST
-  /v1/worker/runs/{id}/outputs and GET /v1/worker/runs/{id}/output-settings, while it holds the run and after, as its
-  log is taken (``run_events``);
-- the member whose local session it is, with their token: the same under /v1/projects/{p}/local-runs/{id}/.
-
-Readers of a run list its outputs with GET /v1/projects/{p}/runs/{id}/outputs and read one with GET .../outputs/{oid};
-its dispatcher, or an admin of the project, deletes one with DELETE .../outputs/{oid} (``service.run_outputs``).
-GET /v1/projects/{p}/output-settings answers any member the project's switch of tool images and the limits; PUT, for
-an admin of the project, switches it.
-
-The bytes (``service.content``, ``service.serving``):
-
-- GET /v1/projects/{p}/runs/{id}/outputs/{oid}/content, to the run's readers;
-- GET /v1/projects/{p}/decisions/{id}/outputs/{oid}/content, to the decision's readers, for an output the decision
-  carries;
-- GET /v1/chats/{id}/outputs/{oid}/content, to a member of the chat who reads a message of it that carries the output;
-- GET /v1/projects/{p}/runs/{id}/outputs/{oid}/link, to the run's readers: a presigned GET of the bytes.
-
-GET and PUT /v1/me/notification-settings read and set the caller's notification settings (``service.notices``).
-"""
+"""The routes of the outputs of runs and of a member's notification settings."""
 
 from __future__ import annotations
 

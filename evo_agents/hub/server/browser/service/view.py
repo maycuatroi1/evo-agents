@@ -1,9 +1,4 @@
-"""What the live view of a run's browser does (see ``routes.view``): the two ends of a run's channel, joined in this
-process's memory (``BrowserViews``), their checks, the relay of frames either way, and the audit of each view and of
-each time the viewer drives, in the viewer's name.
-
-The limits (``models.view``) are read from their module as they are used, so a test may change one.
-"""
+"""The live view of a run's browser: the two ends joined in this process's memory, the relay and its audit."""
 
 from __future__ import annotations
 
@@ -68,15 +63,15 @@ class Viewer(End):
         super().__init__(websocket)
         self.user = user
         self.project_id = project_id
-        self.target = target  # the run as audit names it
-        self.login = login  # the run waits on a login decision: the broker opens it in human mode
-        self.frames = 0  # screen frames relayed to it
-        self.inputs = 0  # events relayed from it to the worker
-        self.controlled = 0  # of those, since it got control
-        self.controlling = False  # the worker's STATE says human: browser.control start is audited
+        self.target = target
+        self.login = login
+        self.frames = 0
+        self.inputs = 0
+        self.controlled = 0
+        self.controlling = False
         self.how = ""
-        self.ended = asyncio.Event()  # set once, by the first end_view
-        self.closed = asyncio.Event()  # set once that end_view audited the view and closed the socket
+        self.ended = asyncio.Event()
+        self.closed = asyncio.Event()
         loop = asyncio.get_running_loop()
         self.opened = self.active = loop.time()
 
@@ -90,7 +85,7 @@ class Channel:
         self.worker: End | None = None
         self.worker_id: int | None = None
         self.viewer: Viewer | None = None
-        self.state: bytes | None = None  # the worker's last STATE frame, for a viewer that joins
+        self.state: bytes | None = None
         self.mode = frames.AGENT
 
     def view(self) -> bytes:
@@ -260,7 +255,7 @@ async def _from_viewer(views: BrowserViews, channel: Channel, viewer: Viewer) ->
     while not viewer.ended.is_set():
         try:
             message = await websocket.receive()
-        except RuntimeError:  # the viewer is gone already
+        except RuntimeError:
             message = {"type": "websocket.disconnect"}
         if message["type"] == "websocket.disconnect":
             await end_view(views, channel, viewer, "the viewer left", "viewer")
@@ -286,7 +281,7 @@ async def _from_viewer(views: BrowserViews, channel: Channel, viewer: Viewer) ->
         viewer.touch()
         worker = channel.worker
         if worker is None or channel.viewer is not viewer:
-            continue  # nobody to take it: an event the worker was not there for is lost
+            continue
         if await worker.send(data) and kind == frames.INPUT:  # pyright: ignore[reportArgumentType]
             viewer.inputs += 1
             if viewer.controlling:
@@ -321,7 +316,7 @@ async def serve_viewer(websocket: WebSocket, project: str, run_id: int) -> None:
         log.info("browser view refused", extra={"run_id": run_id, "end": "viewer", "code": refusal.code})
         await close(websocket, refusal.code, refusal.reason)
         return
-    if viewer is None:  # the viewer left before its hello
+    if viewer is None:
         return
     views: BrowserViews = websocket.app.state.browser_views
     channel = views.channel(run_id)

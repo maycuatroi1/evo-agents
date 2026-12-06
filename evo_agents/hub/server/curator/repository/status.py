@@ -69,7 +69,6 @@ def _open_proposal_labels():
     return select(p.c.project_id, p.c.label).where(one_of(p.c.project_id, name="projects"), p.c.state == "open")
 
 
-# Built once with bind parameters: GET /v1/me/overview runs them on every request (docs/hub.md, Data access).
 _NEWEST_CHARTERS = _newest_charters()
 _SCHEDULES_HELD = _schedules_held()
 _OPEN_PROPOSAL_LABELS = _open_proposal_labels()

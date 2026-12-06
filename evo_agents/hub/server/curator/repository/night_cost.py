@@ -1,8 +1,4 @@
-"""What a night of a project's night shift spent: how many runs its schedule queued, what they cost, and the run of the
-schedule queued or held now (``evo_agents.hub.server.curator``, which imports them back). A night's cost is that of its
-runs (their ``usage``), each agent session once at its largest total, as Claude Code reports a session's running
-total; ``kind_cost`` counts the runs of one kind alone, as the night shift caps its replays (``replays``).
-"""
+"""What a night of a project's night shift spent, and the run its schedule holds now."""
 
 from __future__ import annotations
 
@@ -16,7 +12,7 @@ from evo_agents.hub.curator import core as curator
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.tables import core as tables
 
-QUEUED_OR_HELD = ("queued", *runs.HELD_STATES)  # a schedule queues its next run once none of its runs is in these
+QUEUED_OR_HELD = ("queued", *runs.HELD_STATES)
 
 
 def usage_cost(usage):

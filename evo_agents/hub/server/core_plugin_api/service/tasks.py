@@ -1,13 +1,4 @@
-"""Reads and helpers of API 1.3 added while the core plugins of evo-agents moved onto the API (plan plugin-market,
-step 5). Private to ``core_plugin_api``, which exports each name of ``__all__``.
-
-The work on a project's tasks as the hub keeps it: each task with its texts, its sprint and its labels, the sprints
-with their times, the people of each task, its events, its latest comment and run, its open blockers and the open
-decisions of its runs, the SRS items it links with their current title, and the changes of the status of plan steps
-from one revision of a plan to the next. Beside them, how a reader sees labelled data (``read_visibility``), the
-config of another plugin a project enables (``enabled_plugin_config``), a message of the hub in a group chat
-(``post_in_chat``) and the member a call of one of the plugin's tools acts for (``tool_caller``). Each read names a
-project that enables the plugin (404 otherwise) and keeps to its tasks, whatever ids it is given."""
+"""Reads and helpers of API 1.3 for a project's tasks, sprints and the SRS items they link."""
 
 from __future__ import annotations
 

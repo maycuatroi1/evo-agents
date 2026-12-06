@@ -16,7 +16,7 @@ from evo_agents.hub.server.browser.models.profiles import MAX_ARCHIVE_BYTES
 from evo_agents.hub.server.errors import ErrorBody, error_response
 from evo_agents.hub.server.runs.models import MAX_ID
 
-CAUSES = ("unopenable", "newer_chromium")  # what a worker says; the hub sets it for a profile it cannot open too
+CAUSES = ("unopenable", "newer_chromium")
 NO_KEY = "this hub opens no browser profile: it needs {missing}, the key that seals them (docs/credentials.md)"
 TOO_LARGE = f"a browser profile is at most {MAX_ARCHIVE_BYTES // (1024 * 1024)} MiB packed; nothing was saved"
 REFUSALS: dict[int | str, dict[str, Any]] = {code: {"model": ErrorBody} for code in (403, 404, 409, 422)}
@@ -37,7 +37,7 @@ class ProfileRoute(APIRoute):
                 if size > MAX_ARCHIVE_BYTES:
                     return error_response(request, 413, TOO_LARGE)
                 chunks.append(chunk)
-            request._body = b"".join(chunks)  # what Request.body() returns from now on
+            request._body = b"".join(chunks)
             return await handler(request)
 
         return bounded
@@ -88,9 +88,9 @@ class Found:
     project_id: int
     project: str
     dispatched_by: int
-    identity: Any  # the identity's row
-    worker_id: int = 0  # the worker that holds the run
-    login: bool = False  # the run is a login session (``browser_login``)
+    identity: Any
+    worker_id: int = 0
+    login: bool = False
 
     @property
     def moves(self) -> bool:

@@ -15,7 +15,7 @@ from evo_agents.hub.server.runs.service import task_dispatch
 from evo_agents.hub.tasks import runs as task_runs
 
 MAX_REPLY_CHARS = 16_000
-MAX_TASK_MINUTES = task_runs.MAX_MINUTES  # (1.4) the most agent time a task handed to an agent type asks for
+MAX_TASK_MINUTES = task_runs.MAX_MINUTES
 
 
 async def enabled_agent_type(conn: AsyncConnection, plugin: Plugin, project: str, name: str) -> AgentTypeRef | None:

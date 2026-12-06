@@ -1,7 +1,4 @@
-"""Reading a project's whole history: its sessions and runs with the numbers of their facets (``list_history``), the
-words of its transcripts, run logs and group chats (``search_history``), the lines of a transcript around one
-(``transcript_lines``) and whether a line is evidence a review run may cite (``line_missing``). See the package's
-docstring."""
+"""Reading a project's whole history: sessions and runs, search over transcripts, logs and chats, lines."""
 
 from __future__ import annotations
 
@@ -251,7 +248,7 @@ async def search_history(
     if "run" in asked:
         runs_read = await run_reader(conn, user, access, sink)
         hits += await _run_hits(conn, access, runs_read, query, start, end, login, runtime)
-    if "chat" in asked and runtime is None:  # a chat has no runtime
+    if "chat" in asked and runtime is None:
         hits += await _chat_hits(conn, user, access, seen_through, query, start, end, login)
     floor = datetime.min.replace(tzinfo=UTC)
     hits.sort(key=lambda hit: (-hit.rank, -(hit.at or floor).timestamp()))

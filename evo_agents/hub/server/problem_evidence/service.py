@@ -1,7 +1,4 @@
-"""The evidence of a problem: what a line shows as (``view``), what is wrong with lines added to a problem
-(``wrong_lines``), and what the routes (``read``, ``add``, ``confirm``) and @builder's kind ``problem`` (``add_lines``,
-``remove_proposed``) do with them. Each opens its transaction or writes in its caller's, waits for the lock of the
-project's problems before a write, and records each add, confirm or removal as an audit row ``problem.evidence``."""
+"""Reading, adding and confirming the evidence of a problem."""
 
 from __future__ import annotations
 

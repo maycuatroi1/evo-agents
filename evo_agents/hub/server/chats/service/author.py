@@ -1,34 +1,4 @@
-"""The chat of an author run (``evo_agents.hub.author``): the agent's messages and its owner's, the wait for a reply,
-and its end. ``docs/workers.md`` (Author runs) is the protocol.
-
-POST /v1/worker/runs/{id}/chat takes the last message of a turn of the agent of an author run the worker holds (404
-for any other run but a chat run, whose message is its reply in the thread of its group chat, ``chats.service.runs``),
-at most ``author.MAX_CHAT_BYTES`` of UTF-8, and keeps it as a ``system`` event of the hub's own whose body holds
-``"chat": "agent"``, numbered in the run's log as every event is. The worker posts it before it reports ``waiting``. The
-owner's messages are the run's ``user_message`` events, which POST .../runs/{id}/messages writes (``run_events``): so
-the chat is in the order of the log, the agent's messages between the owner's. The owner's answer to a decision of the
-run (``decisions``), a ``user_message`` event that names the decision, is no message of the chat: the decision shows it.
-
-GET /v1/projects/{p}/runs/{id}/chat (a reader of the run, ``runs.readable_run``) returns the chat of an author run: its
-messages and those of the runs it resumes and that resume it (a parked run and the run a reply queued, through
-``resume_of_run_id``), oldest first, at most ``author.MAX_CHAT_MESSAGES`` of the latest; the run of them that takes
-the next message (the latest), its state, whose turn it is (``author.chat_status``) and the plan it wrote or revises.
-404 for a run of another kind, which has no chat. The chat lives as long as the run's log: the daily prune deletes the
-events of runs that ended EVO_HUB_RUN_LOG_DAYS ago.
-
-When the worker reports ``waiting`` for an author run (``runs.report_state``), the hub sends its owner the notice
-``author_waiting`` (``notify_waiting``) with the agent's last message, which the web shows and Telegram sends as its
-label rule lets it: a restricted project's message holds its name, the kind of thing that waits and the link alone
-(``minimal_message`` of the core plugin telegram's ``model``). The notices of the run its owner has not read yet are
-read then: one waits at a time. A run that moves to waiting with a decision of its own still open sends no notice: the
-decision's notification told its owner already, and Home lists the run through the decision.
-
-POST /v1/projects/{p}/runs/{id}/finish is the owner's end of the chat (another member 403, a run of another kind 409):
-a parked author run ends ``done`` at once; for one a worker holds, the hub records the ask (``finish_requested_at``),
-the next heartbeat says ``finish``, and the worker ends the run ``done`` once the agent's turn is over, never ``failed``
-or ``cancelled``. A queued run, whose agent has not started, is cancelled instead (409), and a run that ended takes no
-end (409). It is audited (run.finish), once per run.
-"""
+"""The chat of an author run: the agent's and owner's messages and the wait for a reply."""
 
 from __future__ import annotations
 
@@ -54,15 +24,14 @@ from evo_agents.hub.server.security import Principal
 async def post_chat(engine: AsyncEngine, user: Principal, run_id: int, text: str) -> tuple[int, str | None]:
     async with UnitOfWork(engine) as conn:
         _, row = await held_plan_run(conn, user, run_id, lock=True, kinds=runs.RUN_KINDS)
-        if row.kind == "chat":  # its reply in the thread of its group chat
-            # it reads runs through this module's package
+        if row.kind == "chat":
             from evo_agents.hub.server.chats.service.runs import agent_reply
 
             back = await length.sent_back(conn, run_id, text)
             if back is not None:
                 return await length.last_seq(conn, run_id), back
             seq = await agent_reply(conn, run_id, text)
-            await length.posted(conn, run_id, None, text)  # the send-back is spent
+            await length.posted(conn, run_id, None, text)
             return seq, None
         if row.kind != "author":
             raise HTTPException(404, f"run {run_id} is not an author run: only an author run has a chat")
@@ -71,7 +40,7 @@ async def post_chat(engine: AsyncEngine, user: Principal, run_id: int, text: str
 
 async def notify_waiting(conn: AsyncConnection, run_id: int) -> int | None:
     from evo_agents.hub.server.notifications.service.notifier import (
-        NOTIFIER,  # it reads runs through the routes that import this module
+        NOTIFIER,
     )
 
     found = await store.waiting_run(conn, run_id)

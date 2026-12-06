@@ -8,7 +8,7 @@ from datetime import timedelta
 from evo_agents.hub.runs import core as runs
 
 NOT_SAID = f"its daemon does not say {runs.BROWSER_INSTALL} in its features"
-REASK_AFTER = timedelta(hours=24)  # a request that ended without Chromium: the hub does not open another before
-UNFINISHED_AFTER = timedelta(minutes=30)  # an open request older than this no longer counts as a wait (queue_fit)
-ASK_BATCH = 50  # the queued runs with browser one pass of ``ask_for_queued`` reads
+REASK_AFTER = timedelta(hours=24)
+UNFINISHED_AFTER = timedelta(minutes=30)
+ASK_BATCH = 50
 WITHOUT_CHROMIUM = ("cancelled", "failed", "impossible")

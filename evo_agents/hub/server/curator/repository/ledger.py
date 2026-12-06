@@ -24,7 +24,7 @@ async def run_figures(conn: AsyncConnection, run_id: int):
     row = (
         await conn.execute(select(cf.c.figures, cf.c.night).where(cf.c.run_id == run_id).order_by(cf.c.id).limit(1))
     ).one_or_none()
-    if row is None:  # a run whose figures were counted, then queued again: the night's figures all the same
+    if row is None:
         run = (await conn.execute(select(r.c.project_id, r.c.schedule_night).where(r.c.id == run_id))).one()
         row = (
             await conn.execute(

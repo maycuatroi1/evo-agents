@@ -1,23 +1,4 @@
-"""Whom a call to the records API is for (``docs/plugins.md``, section Records).
-
-A backend touches the records of a project only on behalf of the caller of the call it is serving, within that
-caller's grant, or, for a job or an event with no caller, within the levels the admin of the project granted it when
-enabling the plugin (``project_plugins.records_level``).
-
-- The delegation. When the hub hands a backend a call whose caller holds a grant on the project, and the project granted
-  the plugin ``records:use``, it mints a lease: a random token ``evd_...`` whose SHA-256 the hub stores
-  (``plugin_record_leases``) with the plugin, the project, the caller, the run and sink the call came through, and the
-  highest level the caller reached then. The token goes to the backend as ``caller.token`` of the call. The backend
-  cannot make one: only the hub holds the table, and a token is checked against the plugin and the project of the
-  request, so another plugin's, or another project's, or an expired one opens nothing. It lives for the call's time
-  and a minute.
-- The use. A backend sends it as ``X-Evo-On-Behalf-Of`` along with its own plugin token. The hub then reads the
-  caller's grant again, so a grant revoked or lowered since is honoured: the call reaches the lower of the lease's
-  level and the grant's. A header that does not check out is a 403, never a call with no caller.
-- No header is a call with no caller: the records it reaches are those up to ``records_level``, none when the admin set
-  none, and its audience filter does not apply (nobody is its reader). A call with no caller cannot name its writer as a
-  record's audience.
-"""
+"""Whom a call to the records API is for: the lease ``X-Evo-On-Behalf-Of`` (``docs/plugins.md``, Records)."""
 
 from __future__ import annotations
 

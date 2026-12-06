@@ -1,21 +1,4 @@
-"""Agent packs of plugins for agent profiles (``evo_agents.plugins.agent_packs``; ``docs/plugins.md``, section Agent
-packs): GET /v1/projects/{p}/agent-packs, the packs a profile of the project may attach; the check of the packs a
-create or an edit of a profile attaches (``pinned``); and at a claim, each pack the run's profile attaches at the
-version it pins, with a presigned GET of its plugin's bundle for the worker (``tickets``).
-
-A profile attaches a pack of a plugin its project enabled (installed and turned on, ``plugin_calls.enabled_query``),
-at a version of that plugin the hub holds as a bundle: one that runs on this release (``compat.problem``) and whose
-manifest declares the pack. A core plugin that comes with the hub's image (builder's @builder) holds its packs in its
-package: the version the image ships now backs them, its bundle built from the package at a claim
-(``plugins.core.image_bundle``) and put in the blob store when it is not there yet; a version the image no longer
-ships backs none. Each pack once, at most ``profiles.MAX_PACKS``; a pin left without a version takes the version
-installed now.
-The pin holds when the plugin moves to another version: only an edit of the profile moves it, as a new version of
-the profile. The default profile attaches none, so a run that names no agent runs as before.
-
-At a claim, a run whose pack's plugin is no longer enabled in the run's project, whose pinned version the hub no
-longer holds, or that the hub cannot hand out for want of a blob store, fails as the reaper, saying why (``claims``).
-"""
+"""Agent packs of plugins that agent profiles attach, checked on write and handed to the worker at a claim."""
 
 from __future__ import annotations
 

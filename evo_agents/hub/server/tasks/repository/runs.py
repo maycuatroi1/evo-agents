@@ -1,7 +1,4 @@
-"""The queries of who a run of the hub acts for, which the tool ``tasks__create`` reads: a member by login
-(``user_id``), the kind and branch of a run (``run``), and who approved what a split run of @ba splits
-(``approver_of``).
-"""
+"""The queries of who a run of the hub acts for, which ``tasks__create`` reads."""
 
 from __future__ import annotations
 

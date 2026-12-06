@@ -1,25 +1,4 @@
-"""The plugin market on the hub (plan plugin-market, criterion a5): the markets a hub admin adds, and what every
-signed-in member reads of them.
-
-A market source is a GitHub repo holding ``market.json`` (``evo_agents.plugins.market``); the hub reads each through
-``evo_agents.hub.market_refresh`` every six hours and on a hub admin's refresh, and keeps the last index that read.
-The operator's market (EVO_HUB_MARKET_DEFAULT_SOURCE, maycuatroi1/evo-agents-market unless set) is there from the
-first read on, and only the variable removes it.
-
-- GET /v1/market (``q``, ``industry``, ``category``, ``source``): the plugins of every market, each with its
-  publisher and signer, price, latest release and its status on this hub: not installed, installed, an upgrade
-  waiting, in the hub's image (a core plugin), not in the image, a licence needed (a paid plugin), or unavailable
-  (no release that reads); with the industries and categories to filter by and each market's state;
-- GET /v1/market/{source}/{plugin}: one plugin, with the permissions its latest release asks for and whether the hub
-  trusts its signer already;
-- GET|POST /v1/market/sources, DELETE /v1/market/sources/{id}, POST /v1/market/sources/{id}/refresh: the markets,
-  for hub admins; a private repo's token is sealed with the hub's key (``market-source:{id}``) and never shown.
-
-Installing and asking for an install are ``evo_agents.hub.server.market.service.install``. The routes under
-/v1/market belong to the feature ``market`` (``evo_agents.hub.features``): a hub admin who turns it off gets 404 for
-them. Adding and removing a source are audited as market.source.add and market.source.remove, naming
-``market:<repo>``. ``evo-agents hub market`` is the client.
-"""
+"""The markets a hub admin adds, and what members read of them."""
 
 from __future__ import annotations
 

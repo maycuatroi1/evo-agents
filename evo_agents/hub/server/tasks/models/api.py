@@ -39,8 +39,8 @@ from evo_agents.hub.tables.areas.tasks import (
     SPRINT_STATES,
 )
 
-MAX_LINKS = 100  # of one kind, added at once
-MAX_PEOPLE = 50  # in one slot
+MAX_LINKS = 100
+MAX_PEOPLE = 50
 Login = Field(min_length=1, max_length=100)
 SprintName = Field(min_length=1, max_length=MAX_SPRINT_NAME_CHARS)
 

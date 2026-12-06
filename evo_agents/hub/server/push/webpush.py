@@ -1,15 +1,4 @@
-"""Web Push as the hub sends it: a message encrypted for one browser subscription (RFC 8291, the ``aes128gcm``
-content coding of RFC 8188) and the VAPID header that tells the push service which server sends it (RFC 8292).
-
-The hub's VAPID key pair is one P-256 key: EVO_HUB_VAPID_PRIVATE_KEY holds its private scalar, 32 bytes in base64url
-(``evo_agents.hub.config.core``), and the public key a browser subscribes with is derived from it (``public_key``), so the
-two can never disagree. ``vapid_authorization`` signs a JWT (ES256) for the origin of a subscription's endpoint, with
-the subject the push service may write to; ``encrypt`` makes the body a push service takes, a single record of at most
-RECORD_SIZE bytes, with a key pair of its own for each message.
-
-Which hosts may receive a message is ``endpoint_problem``'s to say: an https URL on a host of a known push service
-(PUSH_HOSTS), so a member cannot make the hub post to an address of its own network.
-"""
+"""Web Push as the hub sends it: RFC 8291 encryption and the RFC 8292 VAPID header."""
 
 from __future__ import annotations
 
@@ -28,16 +17,14 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-RECORD_SIZE = 4096  # the record size the hub writes, and the most a push service must take (RFC 8291, section 4)
-KEY_BYTES = 65  # an uncompressed P-256 point: 0x04, then x and y
-AUTH_BYTES = 16  # the subscription's authentication secret
+RECORD_SIZE = 4096  # the most a push service must take (RFC 8291, section 4)
+KEY_BYTES = 65
+AUTH_BYTES = 16
 SALT_BYTES = 16
-TAG_BYTES = 16  # AES-GCM's
-HEADER_BYTES = SALT_BYTES + 4 + 1 + KEY_BYTES  # salt, record size, key id length, key id (the sender's public key)
-MAX_PLAINTEXT = RECORD_SIZE - HEADER_BYTES - TAG_BYTES - 1  # 3993: one record, its padding delimiter included
+TAG_BYTES = 16
+HEADER_BYTES = SALT_BYTES + 4 + 1 + KEY_BYTES
+MAX_PLAINTEXT = RECORD_SIZE - HEADER_BYTES - TAG_BYTES - 1
 JWT_SECONDS = 12 * 3600  # how long a VAPID JWT lives; RFC 8292 caps it at 24 hours
-# The hosts of the push services browsers subscribe with: Chrome, Edge and other Chromium browsers (FCM), Firefox
-# (Mozilla autopush), Safari (Apple), and Edge on Windows (WNS). A host is one of them or under one of them.
 PUSH_HOSTS = (
     "fcm.googleapis.com",
     "android.googleapis.com",
@@ -82,7 +69,7 @@ def subscriber_key(p256dh: str) -> bytes:
     raw = unb64url(p256dh)
     if len(raw) != KEY_BYTES or raw[0] != 4:
         raise ValueError("keys.p256dh is an uncompressed P-256 public key, 65 bytes in base64url")
-    ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), raw)  # ValueError off the curve
+    ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), raw)
     return raw
 
 
@@ -141,7 +128,7 @@ def encrypt(
     salt = os.urandom(SALT_BYTES) if salt is None else salt
     sender_key = _point(sender.public_key())
     shared = sender.exchange(ec.ECDH(), ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), receiver))
-    # HKDF with the authentication secret as salt: the input keying material (RFC 8291, section 3.4)
+    # RFC 8291, section 3.4: HKDF salted with the authentication secret
     key_info = b"WebPush: info\x00" + receiver + sender_key
     ikm = _hmac(_hmac(secret, shared), key_info + b"\x01")
     prk = _hmac(salt, ikm)

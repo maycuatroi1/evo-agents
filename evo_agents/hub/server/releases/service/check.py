@@ -1,34 +1,5 @@
-"""The check of a project's release schedule, and the job ``hub.release_schedules`` that makes it once a local day
-(``evo_agents.hub.releases.core`` describes both).
-
-``check`` is one check of one schedule, for the job (trigger ``schedule``, the local day ``releases.due_day`` names) or
-for an admin's ``evo-agents hub release run`` (trigger ``manual``, the local day of now). It reads nothing of GitHub
-when the schedule is paused, has a cycle open, or its owner no longer holds the admin role on the project; else it reads
-the newest tag and the target's commit (``evo_agents.hub.server.releases.service.github``) outside any transaction, and the CI of
-the newest tag (``service.watch.red_tag``), then, under the schedule's row lock, looks at the gates again and records
-the check. A stopped cycle keeps the check busy until its owner answers, unless the newest tag is newer than any the
-cycle knows (its base tag and the tags it made) and no run of it is active: a release made outside the cycle superseded
-it, so the check closes it, cancels the decision that waits on it and its notification, says so in the cycle's thread of
-the triage chat, and goes on from that tag as if no cycle were there. A stopped cycle that waits on no open decision
-(none could be asked, or it was cancelled or expired) and has no run active is closed too, saying so in its thread:
-nobody can answer it any more, and it would keep the check busy for good. A newest tag whose CI is red (its run of the
-workflow completed, did not publish, and a job of it failed), whoever made it, opens a cycle that starts with a fix: the
-cycle follows that tag with the failures read, and its first run, of kind release in mode fix, fixes it forward, whether
-a packaging path changed or not. Otherwise, with a packaging path changed, it opens a cycle and queues its first run in
-mode cut. Either run is dispatched as the owner, pinned to no worker, with no cost cap, audited as release.dispatch
-with the owner as actor and no token. A CI the hub cannot read (the App's installation grants no actions) counts as not
-red, and the check's reason says why. The scheduled check of a day happens once: a check of that day that did not fail,
-or ERROR_TRIES that did, and the job passes the schedule over, and the unique index on the day
-(``release_checks_day_key``) holds when two passes meet. No model is called by any of this.
-
-``fire_release_schedules`` is the job's checks, run every minute by the hub's worker: each schedule whose local time
-came in the last CATCH_UP_MINUTES gets the check of that day, in its own transactions, one failing leaving the others
-their turn; ``release_pass`` is the whole job, those checks, then the landing of the release runs that are done
-(``evo_agents.hub.server.releases.service.land``), then the watch of the CI of the open cycles' tags
-(``evo_agents.hub.server.releases.service.watch``). ``cancel_queued`` and ``close_idle`` are what pausing does: the release runs
-of the project still queued are cancelled, and an open cycle left with no active run closes, with the pause as its
-reason.
-"""
+"""The check of a project's release schedule, and the job ``hub.release_schedules`` that makes it daily
+(``docs/releases.md``, section The daily check)."""
 
 from __future__ import annotations
 
@@ -114,13 +85,13 @@ async def _open(conn: AsyncConnection, row, day: date, reading: Reading) -> tupl
     budget = releases.run_budget()
     cycle = {"project_id": row.project_id, "schedule_id": row.id, "start": "cut", "owner_id": row.owner_id}
     cycle |= {"local_day": day, "target_ref": row.target_ref, **_read_values(reading)}
-    cycle["span"] = reading.span  # the range the claim of its cut run builds the prompt from
+    cycle["span"] = reading.span
     try:
         async with conn.begin_nested():
             cycle_id = await cycles_repo.insert_cycle(conn, cycle)
             run_id = await insert_run(conn, _cut_run(row, reading, budget))
             await runs_repo.insert_release_run(conn, run_id, cycle_id, "cut")
-    except IntegrityError:  # release_cycles_unfinished_key or runs_active_release_key
+    except IntegrityError:
         return None
     text = (
         f"Queued by the release schedule of project {row.project} for {day.isoformat()}, as {row.owner}: cycle "
@@ -282,7 +253,7 @@ async def fire_release_schedules(engine: AsyncEngine, app: GitHubApp | None, *, 
             continue
         try:
             found = await check(engine, app, row.id, trigger="schedule", local_day=day, now=now)
-        except Exception:  # one schedule failing leaves the others their turn
+        except Exception:
             log.exception("a release check failed", extra={"project": row.project, "schedule_id": row.id})
             outcomes["failed"] += 1
             continue

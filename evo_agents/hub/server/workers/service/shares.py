@@ -1,21 +1,4 @@
-"""Shared workers narrowed to units of the org chart (plan credential-sharing, criterion a5), under /v1/org/workers.
-
-- GET /v1/org/workers: the caller's live workers, every live worker for a hub admin, each with whether it is shared,
-  the units it is narrowed to and what the newest report of its doctor found (null until its daemon sends one).
-- PUT /v1/org/workers/{worker_id}/units/{slug}: narrow the worker to unit ``slug``, which must be live (422 otherwise,
-  ``credential_shares.live_unit``), and make it shared when it was not. A unit it is narrowed to already changes
-  nothing and is not audited. 409 with the reason when its newest doctor report is older than 48 hours, missing or
-  has a high finding (``doctor.share_refusal``).
-- DELETE /v1/org/workers/{worker_id}/units/{slug}: take the unit back (404 when the worker is not narrowed to it).
-  Taking back its last unit also turns sharing off, so narrowing a worker never ends with it shared with every writer.
-
-A shared worker with no unit takes the runs of every member holding writer on a project it serves, as before; with
-units, only those of its owner and of a member whose live primary seat is in one of them or below one
-(``evo_agents.hub.server.runs.service.worker_fit.unit_admits``). PATCH /v1/workers/{id} with ``shared`` still turns
-sharing on and off and keeps the units, which apply again once the worker is shared. Its owner and a hub admin write
-(404 for anyone else, as for a worker the hub never gave out; 409 for a revoked worker); the agent of a run never
-does. Each change adds an audit row worker.share or worker.unshare.
-"""
+"""Shared workers narrowed to units of the org chart."""
 
 from __future__ import annotations
 

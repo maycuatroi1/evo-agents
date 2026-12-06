@@ -24,8 +24,8 @@ from evo_agents.hub.tables.areas.docs import (
 )
 
 SHA256 = r"^[0-9a-f]{64}$"
-Format = Literal["markdown", "html"]  # tables.areas.docs.FORMATS
-SINK_HEADER = "X-Evo-Sink"  # evo_agents.hub.server.plans.SINK_HEADER
+Format = Literal["markdown", "html"]
+SINK_HEADER = "X-Evo-Sink"
 RACE = "another save of the document took the same version number at the same moment: nothing was written; try again"
 IMAGE_BODY = {
     "requestBody": {
@@ -54,7 +54,7 @@ class DocumentRow:
     created_at: datetime
     updated_by: str
     updated_at: datetime
-    format: str = "markdown"  # its latest version's
+    format: str = "markdown"
 
 
 @dataclass(frozen=True)

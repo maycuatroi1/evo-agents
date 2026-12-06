@@ -1,35 +1,4 @@
-"""Chat runs on the hub (``evo_agents.hub.chat_runs``): the run a mention of an agent in a group chat makes, the worker
-it goes to, the session it goes on in, the agent's messages in the thread and the reactions that follow the run.
-
-``hand_work`` is what a mention asks, of a person (``hand_mentions``, from ``chats.service.messages``) or of an agent
-(``chats.service.agents``): the run of the profile's agent for the person at the origin of the chain. Refused, with why,
-when that person is not a writer on the profile's project (in a settle chat, any grant on it wakes the chat's own agent:
-``chats.SETTLE``), when their primary seat in the org chart ended, or when no worker of the person can take it now (an
-operations event of the agent's project, ``mention.refused``, tells its Orchestrator, unless the mention is an ops
-thread's run's own: that event would come back to it as a batch of its own, ``ops_queue.ops_run``). When the ready nodes
-of the agent's pool only lack a free slot, the run queues for the first of them instead, by its priority
-(``Hand.priority``), and the thread says how many runs it waits behind. Each (thread, agent, person) is one session: a
-run of it that is queued or held takes the message in its inbox; one that ended done, or failed because the remote
-declined its push (``rules.goes_on``), is gone on from by a new run, pinned to its worker, in its session, with the
-message in its inbox; else a new session starts on the person's worker the profile allows, with the most of the
-project's repos checked out first, on the branch ``chat/<run>``, in the repos of the project that worker has a checkout
-of; on a daemon of ``runs.LAZY_CHAT_REPOS``, in the project's harness alone, and its agent opens the others it needs
-(``chats.service.pulls.open_repo``), which the runs after it in the session start with (``_continue_run``). Each run
-after the first takes its title from the message that woke it (``rules.turn_title``), not from the run before; the first
-run's stays the session's. The profile of an agent type that routes its chat runs to its ``run_as``
-(``chats.service.route``) takes the worker of that member instead, who must hold writer on the project, and its run's
-row is dispatched by them; the person stays the origin the hub's chat code acts for (``ChatRun.dispatcher_id``).
-
-A chat run's moves (``chat_run_moved``, from ``runs.service.state.record_move``) wake the chat's streams, whose progress of the
-run under its messages changed (``chats.service.progress``), and put the agent's reaction on the message that started it
-by rule (``chats.repository.store.status_reaction``); once it ended, the files it sent after its last message go under
-that message (``output_store.attach_leftovers``); a run that failed says why in the thread, and one that ended done with
-messages of its inbox untaken goes on in its session at once, with them. Its prompt is built when it is claimed
-(``chat_prompt``); on a daemon of ``runs.LAZY_CHAT_REPOS`` it lists every repo of the project, those open and those the
-message or the thread names first (``rules.ranked_repos``). The agent's reply at the end of each turn, and the messages
-of its commands, are messages of its profile in the thread (``post_agent``): a person it mentions gets the notice, an
-agent none, and no run.
-"""
+"""Chat runs on the hub: the run a mention of an agent in a group chat makes."""
 
 from __future__ import annotations
 
@@ -169,7 +138,7 @@ async def _to_inbox(conn: AsyncConnection, run_id: int, hand: Hand) -> None:
     text = rules.inbox_text(hand.author, hand.message_id, hand.body, await _quote(conn, run_id, hand))
     inbox_id = await store.insert_inbox(conn, run_id, hand.dispatcher_id, text)
     files = (await attachment_store.of_messages(conn, [hand.message_id])).get(hand.message_id, [])
-    await attachment_store.link_inbox(conn, inbox_id, files)  # the chat message's files go with it
+    await attachment_store.link_inbox(conn, inbox_id, files)
     event = {"text": text, "from": hand.dispatcher, "message_id": inbox_id, "chat_message_id": hand.message_id}
     await write_user_message(conn, run_id, event | ({"attachments": as_event(files)} if files else {}))
 
@@ -272,7 +241,7 @@ async def _start(conn: AsyncConnection, hand: Hand, worker) -> int:
     listed = await project_repos(conn, profile.project_id)
     checkouts, features = (None, ()) if worker is None else (worker.checkouts, worker.features)
     names = [name for name in listed if f"{profile.project}/{name}" in (checkouts or {})]
-    on_hub = profile.runs_on == runs.HUB_RUNTIME  # a job of the hub takes its turns, with no checkout (hub_runtime)
+    on_hub = profile.runs_on == runs.HUB_RUNTIME
     if worker is None and not on_hub:
         harness = await project_harness(conn, profile.project_id)
         names = [harness] if harness is not None else []
@@ -379,7 +348,7 @@ async def hand_work(conn: AsyncConnection, hand: Hand) -> tuple[int | None, str 
         except autonomy_hold.Stopped as exc:
             return None, exc.detail
     worker, why = await pick_worker(conn, hand)
-    if worker is None and why is not None:  # no node can take it, for a reason a free slot would not end
+    if worker is None and why is not None:
         asker = hand.asker_run_id if hand.asker_run_id is not None else run_access_rules.ACTING_RUN.get()
         if not await ops_queue.ops_run(conn, asker):  # an ops run's own refusal would wake it again, and again
             project_id, chat_id = hand.profile.project_id, hand.chat.chat_id
@@ -395,7 +364,7 @@ async def hand_work(conn: AsyncConnection, hand: Hand) -> tuple[int | None, str 
         return None, why
     try:
         run_id = await _start(conn, hand, worker)
-    except autonomy_hold.Stopped as exc:  # refused before anything was written
+    except autonomy_hold.Stopped as exc:
         return None, exc.detail
     if worker is not None and worker.holding >= worker.slots:
         await _say_queued(conn, hand, run_id, worker)
@@ -429,10 +398,10 @@ async def chat_run(conn: AsyncConnection, run_id: int) -> ChatRun | None:
     if row is None:
         return None
     person = row.author_user_id
-    if person is None and row.asked_by_run is not None:  # an agent's message: the origin of that agent's run
+    if person is None and row.asked_by_run is not None:
         person = await origin(conn, row.asked_by_run)
     person, login = person or row.dispatched_by, row.login
-    if person != row.dispatched_by:  # the run went to the workers of its agent type's run_as
+    if person != row.dispatched_by:
         login = await store.login_of(conn, person)
     head = (row.id, row.chat_id, row.chat_message_id, row.root_id, row.profile_id)
     return ChatRun(*head, person, login, row.via, row.hop, row.error, row.dispatched_by, row.failure_cause)
@@ -458,7 +427,7 @@ async def post_agent(
     target: str | None = None,
     output_ids: list[int] | None = None,
 ) -> tuple[int, list[dict]]:
-    from evo_agents.hub.server.chats.service.messages import resolve_mentions  # it hands work through this module
+    from evo_agents.hub.server.chats.service.messages import resolve_mentions
 
     origin = await _principal(conn, chat.user_id)
     kept, people, _ = await resolve_mentions(conn, chat, origin, chats.mention_names(body))
@@ -473,7 +442,7 @@ async def post_agent(
             continue
         if mention["profile_id"] is None:
             continue
-        if hand is None or mention["name"] != target:  # named, not asked
+        if hand is None or mention["name"] != target:
             mention["refusal"] = None
             continue
         if mention["refusal"] is not None:
@@ -484,9 +453,9 @@ async def post_agent(
     await link_message(conn, run_id, message_id, output_ids or [])
     for user_id in dict.fromkeys(people):
         await notice_mention(conn, chat, user_id, message_id, body)
-    from evo_agents.hub.server.work_chats.service import copy_out  # it hands work through this module
+    from evo_agents.hub.server.work_chats.service import copy_out
 
-    await copy_out(conn, chat, profile, run_id, message_id, root_id or message_id, body)  # the coordinator's words
+    await copy_out(conn, chat, profile, run_id, message_id, root_id or message_id, body)
     return message_id, kept
 
 
@@ -497,10 +466,10 @@ async def _hand_on(
     if problem is not None:
         return None, problem
     target = await by_id(conn, profile_id)
-    assert target is not None  # a mention names a profile the chat resolved (resolve_mentions)
+    assert target is not None
     found = None if run_id is None else await system_traces.of_run(conn, run_id)
     over = await system_traces.budget_problem(conn, found)
-    if over is not None and found is not None:  # budget_problem answers None for a run in no trace
+    if over is not None and found is not None:
         await system_traces.record_tool(
             conn, found, system_context.TOOL_MENTION, to_handle=target.handle, status="refused", reason=over
         )
@@ -518,7 +487,7 @@ async def _principal(conn: AsyncConnection, user_id: int):
 
 
 async def agent_reply(conn: AsyncConnection, run_id: int, text: str) -> int:
-    from evo_agents.hub.server.cron.service.offers import quiet_reply  # the cron package posts through this module
+    from evo_agents.hub.server.cron.service.offers import quiet_reply
 
     found = await chat_run(conn, run_id)
     profile = await run_profile(conn, run_id)
@@ -550,7 +519,7 @@ async def hub_reply(conn: AsyncConnection, chat_id: int, root_id: int | None, te
 
 async def chat_run_moved(conn: AsyncConnection, run_id: int, new: str, old: str | None = None) -> int | None:
     went_on = await _moved(conn, run_id, new, old)
-    from evo_agents.hub.server.work_cards import run_moved  # it reads the traces' work through this module
+    from evo_agents.hub.server.work_cards import run_moved
 
     await run_moved(conn, run_id)
     return went_on
@@ -559,36 +528,36 @@ async def chat_run_moved(conn: AsyncConnection, run_id: int, new: str, old: str 
 async def _moved(conn: AsyncConnection, run_id: int, new: str, old: str | None) -> int | None:
     if new in runs.TERMINAL_STATES:
         await system_traces.end_run(conn, run_id, new)
-    if old == "parked" and new == "done":  # it waited for an answer and a new run goes on in its session (go_on_parked)
+    if old == "parked" and new == "done":
         return None
     found = await chat_run(conn, run_id)
     if found is None:
         return None
     await wake(conn, found.chat_id)
     await chat_bridge_events.progress(conn, found.chat_id, found.message_id, run_id, new)
-    lost = new == "failed" and found.failure_cause == chats.LOST_CAUSE  # the reaper failed its last attempt
+    lost = new == "failed" and found.failure_cause == chats.LOST_CAUSE
     await status_reaction(conn, message_id=found.message_id, profile_id=found.profile_id, state=new, lost=lost)
-    if new in runs.TERMINAL_STATES:  # what it sent after its last message goes under that one
+    if new in runs.TERMINAL_STATES:
         await attach_leftovers(conn, run_id)
     profile = await run_profile(conn, run_id) if new in runs.TERMINAL_STATES else None
-    if new == "failed" and profile is not None:  # failed is a terminal state: profile is read
+    if new == "failed" and profile is not None:
         why = found.error or "its worker gave no reason"
         said = "was lost: its worker went away" if lost else f"failed: {why}"
         said_id = await hub_reply(conn, found.chat_id, found.root_id, f"Run #{run_id} of @{profile.handle} {said}")
-        await turn_store.mark_turn(conn, said_id, run_id)  # the thread draws it as the run's turn line (turns)
+        await turn_store.mark_turn(conn, said_id, run_id)
         from evo_agents.hub.server.orchestrator.service.threads import (
-            on_turn_failed,  # it hands work through this module
+            on_turn_failed,
         )
 
         await on_turn_failed(conn, run_id)
-    if new == "cancelled" and old in runs.HELD_STATES and profile is not None:  # stopped once its worker had it
+    if new == "cancelled" and old in runs.HELD_STATES and profile is not None:
         said_id = await hub_reply(conn, found.chat_id, found.root_id, f"Run #{run_id} of @{profile.handle} was stopped")
         await turn_store.mark_turn(conn, said_id, run_id)
     if new == "done" and (changed := await turn_store.changed_message(conn, run_id)) is not None:
-        await write_chat_event(conn, changed[0], chats.MESSAGE_CHANGED, {"message_id": changed[1]})  # its diffstat
+        await write_chat_event(conn, changed[0], chats.MESSAGE_CHANGED, {"message_id": changed[1]})
     went_on = await _go_on_untaken(conn, run_id, found) if new == "done" else None
-    if profile is not None and went_on is None and new != "lost":  # a lost run's next attempt, or itself, answers
-        from evo_agents.hub.server.agents.service.asks import answer_asker  # its route hands work through this module
+    if profile is not None and went_on is None and new != "lost":
+        from evo_agents.hub.server.agents.service.asks import answer_asker
 
         await answer_asker(conn, run_id, new, profile.handle)
     return went_on

@@ -1,7 +1,4 @@
-"""What the web's autonomy pages read (plan autonomy-levels, step 7; the routes are ``autonomy.routes.page``): the
-caller's own settings, with the figures of the last 30 days of each class the hub records, and every seat's effective
-mode of each class with the stops that hold. A run's agent reads none of these.
-"""
+"""What the web's autonomy pages read."""
 
 from __future__ import annotations
 
@@ -35,7 +32,7 @@ from evo_agents.hub.server.base.errors import Forbidden
 from evo_agents.hub.server.orgs.repository.chart import load, today
 from evo_agents.hub.server.security import Principal
 
-RECORDED = tuple(f"K{n}" for n in range(5, 13))  # the classes a gate of the hub or the worker's hook records
+RECORDED = tuple(f"K{n}" for n in range(5, 13))
 DECIDED = re.compile(r" (K\d+) mode=\S+ result=(\w+)")
 CATEGORY_CLASS = {category: klass for klass, held in autonomy_card.CLASS_CATEGORIES.items() for category in held}
 

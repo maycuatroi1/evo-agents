@@ -1,74 +1,4 @@
-"""What a review run writes, and the owner's answers: findings, proposals, their tiers, the Inbox items of tier 2, and
-the night's figures as members read them. ``evo_agents.hub.curator.review`` holds the model, ``evo_agents.hub.tiers`` the
-tier rules, and ``evo_agents.hub.server.collect`` the figures and the review run.
-
-POST /v1/worker/runs/{id}/findings and POST /v1/worker/runs/{id}/proposals take what the agent of a review run the
-worker holds records (404 for any other run, a plan run or a run of one step included), as the member who dispatched
-it, who must still hold writer on the project; each is stored with the project's default label. A finding has a lens of
-``review.LENSES``, a severity, a title, a markdown body, and 1 to MAX_EVIDENCE pieces of evidence. The hub resolves
-each piece before it stores anything (422 naming the first it cannot find): a session of the project, and the entry of
-the list that ``field`` and ``index`` name, in the session's facet when the hub made one (``evo_agents.hub.sessions.facets.job``),
-else in its digest; a line of a transcript of the project the hub holds and the owner may read (``transcript``); an
-event of a run of the project, of a plan the owner may read, a review run or a local run of the owner, whose ``seq`` the
-run has reached; a file of a repo of the project, ``graph`` or ``unmatched`` (kept: the graph may lag) when the project
-has a knowledge graph (``graph_view``). Each piece is kept with how the hub found it. A finding like a closed one of
-earlier nights whose evidence that one cited already is refused (409, ``earlier.closed_like``).
-
-A member's own session records findings and proposals the same way, outside any night (the curator skill): POST
-/v1/projects/{p}/curator/findings and .../curator/proposals take the same bodies with ``run_id``, the session's own
-local run (``runs.LOCAL_KIND``, registered by the evo-hub hooks), which must be the caller's, of that project, and not
-ended (404 otherwise); a machine or web credential only, never a worker's or a run's (403), and the writer role. The
-session's local run takes the place of the review run: its log gets the event, the caps per run hold, and its proposals
-get their tier, their ledger line and, with ``answer_by`` agent, their thread, as a review run's do. ``fix_of`` is the
-night's alone (422): a fix proposal answers a probe the night's review run was assigned. A session's open tier 2
-proposals become no Inbox items, since no review run of theirs ends; the member who recorded them answers them.
-
-A proposal names a lens, a kind of change (``tiers.CHANGE_KINDS``), a title, a markdown summary, the paths it would
-edit (``{repo, path}``, each a repo of the project), the findings it rests on (of the project) and evidence of its own,
-at least one of the two, and a draft plan: a plan of plan.schema.json in outcome steps, each step with ``what``,
-``verify`` and a non-empty ``acceptance`` list (422 otherwise, with what the schema says). The hub computes its tier
-with ``tiers.tier_of`` from the charter's protected paths, the paths, the paths the knowledge graph says those reach
-(when the project has one), why the graph cannot tell for some (``changes.service.tiers.unknown_paths``: at least tier 1), and
-the kind, and keeps the reasons. A proposal whose fingerprint is that of a proposal
-rejected in the last REJECTED_DAYS days is stored ``dropped``, with ``duplicate_of`` naming it, unless its evidence (its
-own and its findings') counts at least EVIDENCE_FACTOR times the rejected one's. A review run records at most
-MAX_FINDINGS findings and MAX_PROPOSALS proposals (409 after that).
-
-When a review run ends, its open tier 2 proposals become Inbox items of its owner (notifications of kind proposal),
-the most evidence first, as long as the day has room under the charter's ``max_decisions_per_day``: the proposals that
-became Inbox items on the same local day of the charter's time zone count against it; the others stay in the list
-alone. A review run that fails sends its owner the notice run_failed (``review_inbox.review_ended``).
-
-Readers of the project read the findings and proposals whose label their grant reaches through the sink X-Evo-Sink
-names (else the project's hub sink): GET /v1/projects/{p}/curator/findings and .../findings/{id},
-.../curator/proposals (filtered by state, tier, lens and run, newest first, with what each value of those filters
-would list) and .../proposals/{id}, whose ``change`` is the change accepting it made (``changes.Change``: its plan,
-branch, pull request and why it waits) when the caller may read that change's plan, and the night's figures with GET
-.../curator/figures (the latest night, or ``?night``). POST .../curator/proposals/{id}/answer is for
-the project's admins: accept, reject, or defer (for ``defer_days``, DEFAULT_DEFER_DAYS by default), with a note, while
-the proposal is open or deferred (409 otherwise); it reads the proposal's notifications and is audited as
-curator.proposal. Accepting a proposal of a tier the charter's ``planned_tiers`` names (``planned_tiers_of``: tiers 0
-to 2 unless it names others, tier 3 included) also makes its draft the Curator's plan, which the night shift builds on
-a branch of its own (``evo_agents.hub.server.proposal_plans``, whose POST .../proposals/{id}/plan does the same for an
-accepted proposal that has no change yet); a draft that cannot become one leaves a change open with the reason, and
-nothing of it runs. Accepting one of another tier records the answer alone. The hub merges a change of a tier the
-charter's ``auto_merge`` names alone (``evo_agents.hub.server.changes``). A deferred proposal opens again once its time
-has passed (the job curator.collect). With the charter's ``answer_by`` agent, a proposal recorded open, or open
-again, gets a thread in the project's triage chat whose agent answers it for the review run's owner
-(``evo_agents.hub.server.curator.service.threads``). A proposal of kind memory may promote agents' memories in place of a plan
-(``evo_agents.hub.server.memories.service.promotion``): accepting it writes a shared memory, and makes no plan. Recording a
-proposal and answering it each add a line to its ledger (``evo_agents.hub.server.curator.routes.ledger``), the first with the figures that set it off. A proposal of kind ``revert`` with
-``revert_of`` is the hub's own, made when the figures of a merged change got worse (``evo_agents.hub.server.outcomes``).
-The routes live in ``evo_agents.hub.server.proposals.routes`` (``record``, and ``reads``, which read findings and
-proposals and answer a proposal through ``service.reads``), the SQL in ``proposals.repository``, the models in
-``evo_agents.hub.server.proposals.models``.
-
-A proposal may carry a probe (``evo_agents.hub.server.probes``): a task in a repo it changes, from a base commit, and a
-one-line verify that exits 0 when an agent given the task does not repeat the mistake. One whose evidence cites an entry
-of ``corrections`` in the night's figures and whose paths include a file a probe arm can place
-(``evo_agents.hub.curator.probes.probe_path``) is refused without one (422). Accepting it gives the probe its change, and a
-proposal's view shows its active probe, the verify to the project's admins alone.
-"""
+"""Recording a review run's findings and proposals, their tiers and Inbox items (``docs/curator.md``)."""
 
 from __future__ import annotations
 
@@ -142,7 +72,7 @@ async def held_review_run(conn: AsyncConnection, user: Principal, run_id: int) -
     return _ReviewRun(run_id, row.project_id, row.name, owner)
 
 
-SESSION_KINDS = (MACHINE, WEB)  # the credentials a member's session records findings and proposals with
+SESSION_KINDS = (MACHINE, WEB)
 
 
 async def session_review_run(conn: AsyncConnection, user: Principal, project: str, run_id: int) -> _ReviewRun:
@@ -234,7 +164,7 @@ async def resolve(
                 raise _refused(where, f"run {item.run_id} has {row.event_seq} events, so none with seq {item.seq}")
             found.append({**stored, "resolved": "run_event"})
         elif item.kind == "span":
-            assert item.span_id is not None  # the model asks a span reference for its span_id
+            assert item.span_id is not None
             system = await system_curation.span_system(conn, run.project_id, item.span_id)
             if system is None:
                 raise _refused(where, f"no trace of an agent system of project {run.project} has span {item.span_id}")
@@ -245,7 +175,7 @@ async def resolve(
                 raise _refused(where, f"project {run.project} has no repo {item.repo} (its repos: {known})")
             target = f"{item.repo}:{item.path}"
             held = "repo" if graph is None else "unmatched" if target in graph.unmatched else "graph"
-            found.append({**stored, "resolved": held})  # a file the graph lacks yet is kept, not refused
+            found.append({**stored, "resolved": held})
     return found
 
 
@@ -438,7 +368,7 @@ async def record_proposal(request: Request, body: ProposalIn, held) -> Proposal:
             unknown=unknown,
             fix_of=body.fix_of,
             evolvable=tiers.evolvable_paths(charter),
-        )  # no diff yet (api None): a protected file reached makes it at most tier 2
+        )
         fingerprint = tiers.fingerprint(body.kind, paths, body.title)
         rejected = await store.rejected_like(conn, run.project_id, fingerprint)
         dropped = rejected is not None and tiers.drops(count, rejected.evidence_count)
@@ -482,7 +412,7 @@ async def record_proposal(request: Request, body: ProposalIn, held) -> Proposal:
         what = f"dropped as a repeat of rejected proposal #{rejected.id}" if dropped else f"tier {tier.tier}"
         event = {"text": f"proposal #{proposal_id} ({body.kind}, {what}): {body.title}", "proposal": proposal_id}
         await write_event(conn, run_id, event)
-        from evo_agents.hub.server.curator.service.threads import on_open  # it answers through this module
+        from evo_agents.hub.server.curator.service.threads import on_open
 
         await on_open(conn, proposal_id)
         row = await store.proposal_row(conn, proposal_id)

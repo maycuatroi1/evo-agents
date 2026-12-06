@@ -317,8 +317,8 @@ class Proposer:
     source: str
     source_ref: str | None
     writer: int
-    recorder: int | None  # who records a recurrence; None for the hub, from a run
-    thread: tuple[int, int] | None = None  # (chat, root message) of a chat run
+    recorder: int | None
+    thread: tuple[int, int] | None = None
     run_id: int | None = None
 
 

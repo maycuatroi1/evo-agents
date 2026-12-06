@@ -24,7 +24,7 @@ from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import holds
 
-log = logging.getLogger("evo_agents.hub.server.hub_admin.routes.dlp_policy")  # the name its log lines had
+log = logging.getLogger("evo_agents.hub.server.hub_admin.routes.dlp_policy")
 
 
 async def policy_of(conn: AsyncConnection, project_id: int) -> dlp.Policy:

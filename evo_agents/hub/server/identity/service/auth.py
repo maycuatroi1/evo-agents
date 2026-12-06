@@ -48,10 +48,10 @@ async def upsert_user(conn: AsyncConnection, user: GitHubUser) -> tuple[int, str
         holder = await repository.login_holder(conn, user.login)
         if holder is not None and holder.github_id != user.id:
             holder_id, holder_github_id = holder
-            if holder_github_id is None and own is None:  # granted before the first sign-in: claim it
+            if holder_github_id is None and own is None:
                 await repository.claim(conn, holder_id, user.id, user.login)
                 return holder_id, user.login
-            if holder_github_id is None:  # granted to the new login of a known account: merge the grants into it
+            if holder_github_id is None:
                 await repository.merge_grants(conn, own.id, holder_id)  # pyright: ignore[reportOptionalMemberAccess]
                 await org_store.merge_user(conn, own.id, holder_id)  # pyright: ignore[reportOptionalMemberAccess]
                 await repository.delete_user(conn, holder_id)
@@ -69,7 +69,7 @@ async def upsert_user(conn: AsyncConnection, user: GitHubUser) -> tuple[int, str
 
 async def sign_in(conn: AsyncConnection, config: HubConfig, user: GitHubUser, kind: str, host: str | None) -> SignedIn:
     user_id, login = await upsert_user(conn, user)
-    await bind_admin(conn, config.admins, user_id, login)  # the account keeps the role through a rename
+    await bind_admin(conn, config.admins, user_id, login)
     admin = await admin_of(conn, config, user_id)
     issued = await issue_token(conn, user_id, kind, host)
     target = f"machine:{host}" if kind == MACHINE else "web"

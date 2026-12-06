@@ -7,8 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-HELD_STATES = ("open", "ready", "running")  # ops_queue.BATCH_STATES of a batch the Orchestrator still has to settle
-HANDLERS = ("ops", "person")  # the Inbox's filter: held by a batch, or by none
+HELD_STATES = ("open", "ready", "running")
+HANDLERS = ("ops", "person")
 
 
 class OpsHolding(BaseModel):

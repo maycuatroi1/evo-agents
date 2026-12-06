@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-MAX_FILE_BYTES: int = 10 * 1024 * 1024  # 10 MiB, one file
+MAX_FILE_BYTES: int = 10 * 1024 * 1024
 FILE_TYPES: tuple[str, ...] = ("image/png", "image/jpeg", "image/webp", "image/gif")
 
 

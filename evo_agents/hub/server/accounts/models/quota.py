@@ -9,7 +9,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-QUOTA_REASON = "quota used up, as "  # the start of the reason of every cooldown a read of a quota set
+QUOTA_REASON = "quota used up, as "
 
 
 def quota_reason(label: str) -> str:
@@ -23,7 +23,7 @@ ZAI_REASON = quota_reason("Z.ai")
 class Quota:
     ok: bool
     usage: dict | None = None
-    status: int | None = None  # the endpoint's HTTP status; None when no answer came
+    status: int | None = None
     error: str | None = None
 
 

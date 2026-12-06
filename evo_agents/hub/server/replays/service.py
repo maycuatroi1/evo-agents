@@ -1,40 +1,4 @@
-"""The Curator's replays on the hub: the night shift's replay runs, what their workers report, and reading them.
-``evo_agents.hub.curator.replay`` holds the model and ``evo_agents.hub.curator.suite`` the job that builds each project's suite
-of replay tasks.
-
-The night shift (``curator.service.shift``) queues, after a judge run that waits and the Builder of a planned change,
-the replay run of the oldest change of the Curator that waits for one (``queue_replay``): a change built (its Builder
-ran, its branch is on origin), not merged or closed (``replay.REPLAY_STATES``) and not failed by the Judge (``passed``
-false), whose proposal is of kind skill or names a skill, an AGENTS.md or a CLAUDE.md (``replay.harness_path``), with no
-run of its plan active. It takes the tasks of the holdout split of the project's suite in the order they came in, those
-not found unusable whose repos the worker on duty has, up to the charter's ``replay.tasks`` per change, one replay run
-per task: a run of kind replay on the change's plan, pinned to the worker on duty, as the schedule's owner, with the
-runtime and model of the charter's Builder, and caps that keep the night's replay runs within ``replay.budget_usd`` (a
-charter without it, or with ``replay.tasks`` 0, replays nothing). A replay run that ends without both arms is replayed
-again, REPLAY_ATTEMPTS runs in all, then the replay fails with why (``replay_ended``); one whose worker refused it (no
-base commit for the task, no harness file in the change) fails at once, and a task whose commits are nowhere on origin
-is unusable from then on.
-
-The claim of a replay run tells its worker the replay, the task and the change's branch and head, and hands it the
-run's own key (``replay_claim``), which the hub keeps as a SHA-256: the worker posts each arm's result with POST
-/v1/worker/runs/{id}/replay with that key alone (``replay.REPLAY_KEY_HEADER``), so code on the worker's machine that
-reads the worker token writes no result. The first arm that names the task's base commit sets it on the task, once.
-The Judge reads none of this: its prompt and its tools hold no replay. A replay done gives a change the Judge passed
-and the hub left open its merge again (``_won_again``): once its replays win (``change_tiers.replay_verdict``), the
-change is ``judged`` again and the job reads its pull request once more, which merges it as tier 0 when its diff edits a
-harness alone (``evo_agents.hub.server.changes.service.tiers``).
-
-GET /v1/projects/{p}/curator/replay/tasks (reader) lists the project's suite, of ``split`` when given, the tasks of
-plans the caller may read through the project's hub sink; GET .../curator/changes/{id}/replay (reader) a change's
-replays with what each arm found, ``replay.compare`` of them and ``replay.verdict`` at the head of its pull request,
-whether they won. The MCP tool curator_replay answers both (``mcp.mcp_answer``); to the agent of a run, the suite's
-select split alone and no change's replays, and no replay run reads for it either (``views.agent_reads``).
-
-The package has four layers, which import-linter keeps in order (contract ``hub-replays-layers``): ``routes`` and
-``mcp`` (the HTTP routes and the MCP tool), then ``service`` (this module: queueing, the claim, the worker's report
-and the reads), ``repository`` (every SQL statement, on ``evo_agents.hub.tables.core``) and ``models`` (the Pydantic
-bodies, the audit action and the refusals).
-"""
+"""The night shift's replay runs, what their workers report, and reading them."""
 
 from __future__ import annotations
 
@@ -95,14 +59,14 @@ async def _replayable(conn: AsyncConnection, project_id: int) -> list:
 async def _next_task(conn: AsyncConnection, due, gate, change, wanted: int, runtime: str):
     done = await store.replays_of_change(conn, change.id)
     for row in done:
-        if row.state == "queued" and row.unusable is not None:  # another replay found its task unusable since
+        if row.state == "queued" and row.unusable is not None:
             why = f"the task is unusable: {row.unusable}"[: replay.MAX_REASON_CHARS]
             await store.fail_replay(conn, row.id, why)
     again = next((row for row in done if row.state == "queued" and row.unusable is None), None)
     if again is not None:
         task = await store.task(conn, again.task_id)
         return (task, again) if not gate.duty.unfit(due.project, "replay", [task.repo, change.repo], runtime) else None
-    counted = [row for row in done if row.unusable is None]  # a task found unusable gives its place to the next
+    counted = [row for row in done if row.unusable is None]
     if any(row.state == "running" for row in done) or len(counted) >= wanted:
         return None
     used = [row.task_id for row in done]
@@ -158,7 +122,7 @@ def _values(due, gate, change, held, task, runtime: str, budget: dict) -> dict:
         "mode": "headless",
         "approval": "auto",
         "timeout_s": budget["max_seconds"] + curator.BUDGET_GRACE_SECONDS,
-        "max_attempts": 1,  # a replay run that ends without both arms is replayed again by its replay, not the reaper
+        "max_attempts": 1,
         "repos": _repos(task, change),
         "schedule_id": due.id,
         "schedule_night": gate.night,
@@ -182,7 +146,7 @@ async def queue_replay(conn: AsyncConnection, due, gate) -> int | None:
         await lock_plan(conn, due.project_id, change.plan_id)
         activity = await plan_activity(conn, due.project_id, change.plan_id)
         if activity.plan_run is not None or activity.steps:
-            continue  # its Builder runs: the branch may still move
+            continue
         found = await _next_task(conn, due, gate, change, wanted, runtime)
         if found is None:
             continue
@@ -190,7 +154,7 @@ async def queue_replay(conn: AsyncConnection, due, gate) -> int | None:
         budget = {**gate.budget, "max_usd": round(left, 4)}
         try:
             run_id = await insert_run(conn, _values(due, gate, change, held, task, runtime, budget))
-        except IntegrityError:  # another replay run of the project is active
+        except IntegrityError:
             return None
         await _queued(conn, due, change, task, again, run_id, budget)
         return run_id
@@ -258,7 +222,7 @@ async def _arm(conn: AsyncConnection, row, body: ReplayReport, run_id: int) -> N
     if getattr(row, f"result_{body.arm}") is not None:
         raise Conflict(f"run {run_id} reported arm {body.arm} already")
     result = body.result
-    assert result is not None  # an arm's report has its result (ReplayReport)
+    assert result is not None
     other = row.result_b if body.arm == "a" else row.result_a
     values = {f"result_{body.arm}": result.model_dump(), "base_sha": row.base_sha or body.base_sha}
     if other is not None:

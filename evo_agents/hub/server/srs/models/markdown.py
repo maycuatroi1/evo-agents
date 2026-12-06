@@ -1,18 +1,4 @@
-"""Markdown in and out: a document read from the headings of a template (``parse``) and written back (``render``).
-
-Reading: every ATX heading (``#`` to ``######``, never inside a fenced code block) starts an item whose body is the
-text up to the next heading; the text before the first heading is the preamble. ``template.heading`` says what a
-heading makes. A use case's body gives its fields: the rows of its table of items (ID, Status, Objective, Actor,
-Trigger, Pre-condition, Post-condition), the ID's other codes as aliases, and the steps of its Activity Flow table. A
-screen's code is the comment ``<!-- srs: SCR-3 -->`` right after its heading, when there is one. In a section, the
-first run of table rows whose first cell is a code (``NFR-SEC-01`` anywhere, ``CBR 2`` under Common Business Rules)
-becomes one item per row; the table's head stays the section's body and what follows it the section's ``tail``.
-
-Writing gives the same structure back: the preamble, then each item's heading at its level (the screen's code comment
-after it with ``anchors``), its body, its rows and its tail, a blank line between blocks. ``normalize`` is the form two
-texts are compared in: trailing whitespace dropped, runs of blank lines as one, and the screens' comments left out
-when asked; a document read and written again gives its source back in that form.
-"""
+"""Markdown in and out: a document read from the headings of a template (``parse``) and written back (``render``)."""
 
 from __future__ import annotations
 
@@ -34,7 +20,7 @@ FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 SEPARATOR_CELL = re.compile(r":?-+:?")
 CELL_SPLIT = re.compile(r"(?<!\\)\|")
 ALIAS_SPLIT = re.compile(r"[(),;/]")
-ITEM_FIELDS = {  # the first cell of a row of a use case's table of items, lowercase -> its field
+ITEM_FIELDS = {
     "id": "id",
     "status": "status",
     "objective": "objective",
@@ -60,7 +46,7 @@ ITEM_FIELDS = {  # the first cell of a row of a use case's table of items, lower
     "expected outcome": "expectation",
     "acceptance criteria": "expectation",
 }
-HELD_FIELDS = frozenset({"steps"})  # what a row of the table of items never takes, its Activity Flow's
+HELD_FIELDS = frozenset({"steps"})
 
 
 def lines_of(text: str) -> list[str]:

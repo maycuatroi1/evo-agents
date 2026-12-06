@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 HOST_ROUTES = "/internal/plugin-host"  # outside /v1: the reverse proxy never sends it to the api
 BACKEND_STATES = ("placing", "starting", "running", "backoff")
 ISOLATIONS = ("uid", "process")
-MAX_ERROR_CHARS = 4000  # plugin_backends.error
+MAX_ERROR_CHARS = 4000
 
 
 class BackendPlugin(BaseModel):

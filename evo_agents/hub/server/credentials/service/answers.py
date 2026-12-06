@@ -1,31 +1,4 @@
-"""The answer to a credential request (``evo_agents.hub.credentials.requests``), which ``decisions.answer_decision``
-hands here in its transaction: the value the owner pasted becomes their secret of kind env for the run's project, and
-"let the run use my hub account" lets the run run as them (``runs.service.access``), as PUT /v1/secrets and PUT .../access do;
-"lease my secret" (FOUND, which the hub offers when it found the owner's secret for the variable) binds that secret to
-the run's project on the run's worker (``resolver.bind_chosen``).
-
-``checked`` reads the answer before anything changes: the value (``AnswerIn.secret``) goes only with an option that
-gives it (value or both, which a value with no option stands for), only to a decision that asks for a variable, and
-never inside the owner's words; an option that gives it needs it. ``give`` does what the option chose, for the run's
-owner alone (403 for anyone else the decision is asked of): the secret is written under the rules of PUT /v1/secrets
-(``env_name_refusal``, MAX_SECRET_BYTES, no NUL, MAX_SECRETS_PER_OWNER, the hub's key), and the run is let as by the
-access route. Its answer is the sentence the hub adds to the decision's answer: what was given, by name, never the
-value.
-
-An admin of the project who answers another member's request (``give_for_run``, ``runs.service.admin_acts``) gives the
-value alone, never the dispatcher's secret or account (403 for those options): it becomes the admin's own new secret
-of kind env of the name the request proposes (409 with nothing written when the admin keeps a secret of that name
-already, whatever it is for, since its value would be lost to the runs that lease it), bound to no project, and a share of it to the run's principal for the run's project and for that run alone
-(credential_shares.run_id, audited share.create) lends it to the run and the runs that resume it
-(``share_leases.for_run``), before any other secret for the variable. Nothing is written under the dispatcher's name.
-
-Which secret keeps the value: the owner's live secret of kind env for that variable bound to the run's project, the one
-of the name the request proposes first, else the first by name, whose value is replaced (its name, label and bindings
-stay; it ends when its owner says, not before). With none, the secret of the proposed name: replaced when it is the
-owner's env secret for that variable (bound to the run's project too, then), 409 when it is a secret of theirs for
-something else, and else made, bound to the run's project and, when the run is on a worker of the owner's, to that
-worker. Every value written is one audit row secret.put (``secret:<id> decision:<id>``), as PUT writes one.
-"""
+"""The answer to a credential request: a pasted value becomes a secret, or the run runs as its owner or leases a found one."""
 
 from __future__ import annotations
 
@@ -130,7 +103,6 @@ async def keep_value(
 ) -> Kept:
     env_var = request["env_var"]
     proposed = request.get("secret_name") or credential_requests.default_secret_name(env_var)
-    # One write of a member's secrets at a time, as PUT /v1/secrets takes them.
     await lock_owner(conn, user.user_id)
     found = await repository.same_secret(conn, user.user_id, project_id, env_var, proposed)
     bind = False
@@ -144,7 +116,7 @@ async def keep_value(
         worker_id = await _own_worker(conn, user, run_id)
         if created:
             await bind_secret(conn, secret_id, [project_id], [worker_id] if worker_id is not None else [])
-        else:  # the owner's secret for this variable, bound elsewhere: this project too, its other bindings kept
+        else:
             await repository.add_binding(conn, secret_id, project_id, worker_id)
     return Kept(name, created)
 
@@ -187,7 +159,7 @@ async def _write_value(
         key_id=sealed.key_id,
         expires_at=None,
     )
-    await drop_tokens(conn, secret_id)  # written whole: no OAuth tokens of the value it replaced
+    await drop_tokens(conn, secret_id)
     target = f"{audit_target(secret_id)} decision:{decision_id}"
     await audit.record(conn, actor_id=user.user_id, token_id=user.token_id, action=audit.SECRET_PUT, target=target)
     extra = {"secret": name, "kind": KIND, "login": user.login, "replaced": not created, "decision_id": decision_id}
@@ -228,7 +200,7 @@ async def give(
             f"binds it to project {project} on the run's worker, its other bindings kept."
         )
     if credential_requests.grants_account(asked.option):
-        from evo_agents.hub.server.runs.service.controls import let_run_as_owner  # it imports the routes of runs
+        from evo_agents.hub.server.runs.service.controls import let_run_as_owner
 
         if await let_run_as_owner(conn, user, access, project, run_id, f"by=decision:{decision_id}"):
             said.append(
@@ -271,10 +243,9 @@ async def give_for_run(
     if sealer is None:
         raise HTTPException(503, NO_KEY.format(missing="EVO_HUB_SECRETS_KEY"))
     name = request.get("secret_name") or credential_requests.default_secret_name(env_var)
-    # One write of a member's secrets at a time, as PUT /v1/secrets takes them.
     await lock_owner(conn, user.user_id)
     await _refuse_held(conn, user, access, name, decision_id, run_id)
-    await _named(conn, user, name, env_var, decision_id)  # none of that name: the room for one more
+    await _named(conn, user, name, env_var, decision_id)
     secret_id, _ = await _write_value(conn, sealer, user, name, env_var, None, asked.value, decision_id)
     share_id = await _lend_for_run(conn, user, access, run_id, secret_id)
     return (

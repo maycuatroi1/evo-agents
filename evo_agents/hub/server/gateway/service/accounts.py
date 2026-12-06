@@ -1,24 +1,4 @@
-"""Which provider accounts a run on a gateway model may use (``evo_agents.hub.gateway_runs``), by the rules of any
-account (``docs/credentials.md``, sections "Accounts" and "Sharing"), and the check a dispatch makes of them.
-
-The accounts are those of the run's prefix (the catalog's alias of their provider, or evo-<id> for an endpoint a member
-named) that are live, not paused and not past their end: the agent's own when the run goes under an agent with a name
-that has any bound to its project on the worker (its runs take those, whoever dispatches them, as for env accounts);
-else the dispatcher's own, bound to the run's project on any worker or on this one, then those shared with the run's
-principal that lend now (``share_leases.shared_secrets``, with its refusals). The run's profile must allow each by
-name (its credential axis). An account picked by hand is the only one. Before a worker holds the run, at its dispatch,
-the worker is the one it is pinned to, or any.
-
-Under quota-pacing (the policy of the run's account pool, else the dispatcher's for the project; an agent's own accounts
-follow DEFAULT_POLICY), ``paced_accounts`` narrows them to the one ``evo_agents.hub.accounts.pick`` gives, among those
-not cooling down when any is not: the run's key of the gateway reaches that account alone (``service.leases``).
-
-``check_dispatch`` answers the prefix a dispatch's model goes through the gateway with, or None. On claude-code and
-codex a model whose prefix the gateway serves always does; on opencode, or with runtime any, whose own model names
-read ``<provider>/<model>`` too, it does when the dispatcher, the agent or a share has an account of that prefix at
-all. A run that would go through the gateway with no account it may use is 422, saying why, and so is a plugin's
-runtime, which never does; one pinned to a worker whose daemon is older than GATEWAY_RUN_AGENT is 409.
-"""
+"""Which provider accounts a run on a gateway model may use, and the check a dispatch makes of them."""
 
 from __future__ import annotations
 
@@ -33,8 +13,6 @@ from evo_agents.hub.server.accounts.repository.choice import account_policy, poo
 from evo_agents.hub.server.accounts.service.budgets import budget_windows, with_budgets
 from evo_agents.hub.server.accounts.service.choice import DEFAULT_POLICY, pacing_of
 from evo_agents.hub.server.base.errors import Conflict, Unprocessable
-
-# share_leases as a module: it imports worker_placement, which reaches this one
 from evo_agents.hub.server.credentials.service import share_leases
 from evo_agents.hub.server.gateway.models.accounts import NOTHING, Account, Asker, Usable
 from evo_agents.hub.server.gateway.repository import accounts as repo
@@ -59,7 +37,7 @@ async def usable_accounts(
 ) -> Usable:
     usable = Usable()
     pooled, pool_id = await repo.account_pool(conn, asker.profile_id)
-    if pooled:  # an agent: its account pool alone, no account of the dispatcher's or a share's
+    if pooled:
         if pool_id is not None:
             rows = await repo.pool_rows(conn, pool_id, asker.project_id, prefix)
             _sort(asker, rows, usable, picked, agent=True)
@@ -123,7 +101,7 @@ async def prefix_for(conn: AsyncConnection, asker: Asker, runtime: str, model: s
     if runtime in ("opencode", "any") and not await repo.known(
         conn, asker.owner_id, asker.project_id, split[0], agent_owned=asker.agent_owned, profile_id=asker.profile_id
     ):
-        return None  # opencode's own name for a model of its providers
+        return None
     return split[0]
 
 

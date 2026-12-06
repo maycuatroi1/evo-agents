@@ -12,17 +12,17 @@ from pydantic import BaseModel, Field, StringConstraints
 from evo_agents.hub import org
 from evo_agents.hub.server.base.models import StrictModel
 
-LOGIN_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$"  # evo_agents.hub.server.base.models.LOGIN_NAME
-HANDLE_PATTERN = r"^[a-z0-9][a-z0-9-]{0,99}$"  # evo_agents.hub.profiles.HANDLE_PATTERN
+LOGIN_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$"
+HANDLE_PATTERN = r"^[a-z0-9][a-z0-9-]{0,99}$"
 Slug = Annotated[str, StringConstraints(pattern=org.SLUG_PATTERN)]
 LoginName = Annotated[str, StringConstraints(pattern=LOGIN_PATTERN)]
 Handle = Annotated[str, StringConstraints(pattern=HANDLE_PATTERN)]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=org.MAX_NAME_CHARS)]
 Note = Annotated[str, StringConstraints(max_length=org.MAX_NOTE_CHARS)]
 Level = Literal["A0", "A1", "A2", "A3", "A4", "A5"]
-PLACE_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$"  # an environment (host, <plugin>/<name>) or a worker's name
+PLACE_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$"
 Place = Annotated[str, StringConstraints(pattern=PLACE_PATTERN)]
-MAX_PLACES = 100  # environments or workers of one ceiling (schema 0112)
+MAX_PLACES = 100
 CLASSES_FIELD = "the class overrides, K1 to K12 each to deny, ask, notify or auto (with :condition where one fits)"
 ChildKind = Literal["team", "cohort"]
 Role = Literal["lead", "member", "intern", "agent"]

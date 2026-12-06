@@ -1,13 +1,4 @@
-"""Every SQL statement of the feature docs (``evo_agents.hub.server.docs``): the documents of a project, their versions
-and the images each shows, the images of a project, what the knowledge graph reads, and the members and runs the tool
-``docs__read`` reads for.
-
-A save writes through ``DocumentStore``, a ``VersionedStore`` keyed by slug: it takes the document's row lock first,
-so two saves of one document are one after the other; a save made on a version (``base_version``) is refused (409)
-unless that is the latest version, so an editor does not save over a version it never read, and with 0 unless the
-document does not exist yet, so a new one never lands on another of the same slug; a save whose title, body, format
-and images are those of the latest version writes nothing. The checks of who may save what are the service's.
-"""
+"""Every SQL statement of the feature docs."""
 
 from __future__ import annotations
 

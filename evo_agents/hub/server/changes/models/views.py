@@ -1,4 +1,4 @@
-"""The models of the Curator's changes (``evo_agents.hub.server.changes.service.job`` describes the design): the API's
+"""The models of the Curator's changes (``docs/curator.md`` describes the design): the API's
 shapes of a change and of a judge run's inputs and verdict, the judge run's key header, and the policy of a run of the
 Curator (``CuratorPolicy``)."""
 
@@ -80,7 +80,7 @@ class ChangeClose(BaseModel):
     reason: str = Field(min_length=1, max_length=2000, description="why it is closed: its reason and ledger say it")
 
 
-MAX_DROP_NOTE = 8000  # characters of what a Builder that drops its change measured, kept in the ledger line
+MAX_DROP_NOTE = 8000
 
 
 class ChangeDrop(BaseModel):
@@ -184,12 +184,12 @@ class VerdictIn(BaseModel):
     )
 
 
-READING_ROLES = ("reviewer", "judge")  # the Curator's runs that read their repos and push nothing
+READING_ROLES = ("reviewer", "judge")
 
 
 @dataclass(frozen=True)
 class CuratorPolicy:
-    role: str  # reviewer, builder, judge or replay
+    role: str
     git_secret: str | None
     env_secrets: tuple[str, ...]
     protected: tuple[str, ...]

@@ -1,14 +1,4 @@
-"""The hub's calls to GitHub: whose a token is, whether it was issued to this OAuth App, and the web flow's code
-exchange. The base URLs come from the configuration, so tests and Playwright can point the hub at a fake GitHub.
-
-Every call has a timeout (EVO_HUB_GITHUB_TIMEOUT) and never follows a redirect. GitHub not answering, answering
-5xx or rate limiting raises ``GitHubUnavailable``, which the API turns into a 502 naming GitHub; GitHub turning
-down a token or a code raises ``GitHubRefused``. Tokens, codes and the client secret travel only in headers and
-form bodies, never in a URL, and the one log line per call carries the method, the path and the status.
-``GitHubClient`` holds those rules; ``GitHub`` here and the GitHub App of
-``evo_agents.hub.server.forge.client.github_app`` build on it. The errors and shapes are in
-``evo_agents.hub.server.forge.models.github``.
-"""
+"""The hub's calls to GitHub: whose a token is and the OAuth code exchange."""
 
 from __future__ import annotations
 
@@ -31,7 +21,7 @@ from evo_agents.hub.server.forge.models.github import (
 
 log = logging.getLogger(__name__)
 
-_ERROR_CODE = re.compile(r"[a-z_]{1,64}")  # an OAuth error code, safe to repeat in a message
+_ERROR_CODE = re.compile(r"[a-z_]{1,64}")
 
 
 def _error_code(value) -> str:

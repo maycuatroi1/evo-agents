@@ -1,7 +1,4 @@
-"""The night's history run: queueing it (``queue_history``), its claim (``history_claim``), the batches its worker
-reads (``next_batch``) and what it reports (``report``), its end (``history_ended``), the clusters of the facets
-(``regroup``, ``clusters_of``, ``figures``) and where it stands (``status``, ``clusters``). See the package's
-docstring."""
+"""The night's history run: queueing, claim, batches, reports, and the clusters of the facets."""
 
 from __future__ import annotations
 
@@ -51,7 +48,7 @@ from evo_agents.hub.sessions.facets import job as facet_job
 
 log = logging.getLogger("evo_agents.hub.server.history")
 
-HISTORY = "curator.history"  # the night shift queued the night's history run: "<project> run:<id> night=<date>"
+HISTORY = "curator.history"
 SOURCES = {"claude-code": "Claude Code session", "codex": "Codex session"}
 
 
@@ -69,7 +66,7 @@ async def coverage(conn: AsyncConnection, reader: Reader) -> dict:
 
 
 async def waiting_items(conn: AsyncConnection, reader: Reader, now: datetime, limit: int) -> list:
-    scanned = limit * 20 + 200  # an owner who may read few of them waits for the next batch
+    scanned = limit * 20 + 200
     found = []
     for row in await repository.waiting_facets(conn, reader.access.project_id, now, scanned):
         if reader.reads(row):
@@ -101,7 +98,7 @@ async def _run_lines(engine: AsyncEngine, store, row) -> excerpts.Cutter:
             return builder.close()
         except facet_job.Unavailable:
             if await asyncio.to_thread(store.has_blob, row.log_sha256):
-                raise  # the log is there but cannot be read now: try again later
+                raise
             builder = excerpts.RunEntries()
     await facet_job.stored_events(engine, row.run_id, builder)
     return builder.close()
@@ -261,7 +258,7 @@ async def queue_history(conn: AsyncConnection, due, gate) -> int | None:
     budget = {**gate.budget, "max_usd": round(usd, 4)}
     try:
         run_id = await insert_run(conn, _values(due, gate, runtime, model, budget))
-    except IntegrityError as exc:  # another history run of the project is active
+    except IntegrityError as exc:
         if isinstance(exc.orig, psycopg.errors.UniqueViolation):
             return None
         raise

@@ -13,8 +13,8 @@ from evo_agents.hub import chats
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.runs.models.attachment_parts import Attachment
 
-CHAT_RUN = "chat"  # the kind of a chat run (``runs.kind``)
-MAX_THREAD = 500  # messages of a thread one call reads, the first ones
+CHAT_RUN = "chat"
+MAX_THREAD = 500
 READ_COMMAND = "evo-agents worker chat read"
 NOT_THERE = (
     'no chat message {id} that you can read: kg_search with kinds ["ChatMessage"] finds the messages of the chats '

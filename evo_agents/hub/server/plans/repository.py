@@ -1,14 +1,4 @@
-"""The plans of a project in the database: tables plans and plan_revisions (``PlanStore``), the query of a project's
-plans list (GET /v1/projects/{project}/plans), and the step counts over a plan body that the overview and the problems
-lists read too.
-
-The columns of the list are built in SQL over the jsonb body, so a list never reads a step's evidence or verify;
-``plans.glance`` cuts the goal and the steps further in Python.
-
-A plan keeps its revisions, but not as a ``RevisionedStore`` does: its row is locked (``FOR UPDATE``) rather than its
-project's records, it is named by its id rather than a number, its row holds the body itself, and a revision holds the
-whole body with a summary of the change and the run that wrote it.
-"""
+"""The plans of a project in the database, the plans list query and the step counts over a plan body."""
 
 from __future__ import annotations
 
@@ -51,9 +41,9 @@ def step_counts(body: ColumnElement) -> tuple[Label, Label]:
     )
 
 
-STEP_WHAT_CHARS = 200  # of a step's what, the list's fallback for its title (plans.glance)
-GOAL_READ_CHARS = 1000  # of a plan's goal, which plans.glance cuts further
-REPO_NAMES = "$.repos[*].repo"  # the names of a plan's repos, those that are objects with one
+STEP_WHAT_CHARS = 200
+GOAL_READ_CHARS = 1000
+REPO_NAMES = "$.repos[*].repo"
 
 
 def step_glances(body: ColumnElement) -> Label:
@@ -104,7 +94,6 @@ def listed(project_id, area) -> Select:
     return query.order_by(plans.c.plan_id)
 
 
-# GET .../plans, with an area and without one: :project_id, :area
 LISTED = {False: listed(bindparam("project_id"), bindparam("area")), True: listed(bindparam("project_id"), None)}
 
 
@@ -183,7 +172,7 @@ class PlanStore:
         harness = select(projects.c.harness_path).where(projects.c.id == project_id)
         harness_path = (await conn.execute(harness)).scalar()
         if harness_path:
-            names.add(PurePosixPath(harness_path).name)  # the harness repo goes by its directory name, as in the loader
+            names.add(PurePosixPath(harness_path).name)
         return names
 
 

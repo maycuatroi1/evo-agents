@@ -1,7 +1,4 @@
-"""The queries the chat API's answers are read with (``chats.service.views``): a chat's members, state and bridges,
-its messages (``message_select``) with their mentions, reactions, replies and bridges, and the list of a person's
-chats (``summaries_query``).
-"""
+"""The queries the chat API's answers are read with."""
 
 from __future__ import annotations
 

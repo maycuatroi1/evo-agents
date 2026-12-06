@@ -1,18 +1,4 @@
-"""The SQL of push notifications, in SQLAlchemy Core on ``evo_agents.hub.tables.core``: the push devices of members
-(schema 0156), adding, listing and removing a member's devices, which of them still reach their member, the
-deliveries a notification gets on them; and the notification preferences of members (schema 0157), their tiers, quiet
-hours and the choice to hide details, with what the hub's default tier of a notification reads. ``service`` decides
-with them, and ``evo_agents.hub.server.notifications`` has the outbox and the job these deliveries go through.
-
-A device reaches its member while the token that added it lives: the member's own, neither revoked nor expired
-(``device_live``). Adding a device of a kind with an address another member's device has moves it: an endpoint or a
-device token speaks for one member, the last who added it. Adding it again as the same member refreshes its params, its
-token and, when given, its label.
-
-Which notifications go to devices is the tier of the notification for its member (``service.tiers.interrupts``): one
-of the interrupt tier gets one delivery on each device of its member that reaches them (``device_deliveries``),
-besides the web's and the channels'.
-"""
+"""The SQL of push devices, deliveries and members' push preferences."""
 
 from __future__ import annotations
 
@@ -39,7 +25,7 @@ from evo_agents.hub.server.push.models import MAX_DEVICES, PREFERENCES
 from evo_agents.hub.tables import core as tables
 from evo_agents.hub.tables.areas.push import KINDS
 
-PG_TIMEZONES = table("pg_timezone_names", column("name", Text))  # the zones Postgres knows
+PG_TIMEZONES = table("pg_timezone_names", column("name", Text))
 
 
 def device_live(devices=None):
@@ -81,7 +67,7 @@ async def add_device(
     d = tables.push_devices
     same = (d.c.kind == kind) & (d.c.address == address)
     await conn.execute(delete(d).where(same, d.c.user_id != user_id))
-    await conn.execute(delete(d).where(d.c.user_id == user_id, ~device_live(d), ~same))  # reach nobody any more
+    await conn.execute(delete(d).where(d.c.user_id == user_id, ~device_live(d), ~same))
     mine = select(d.c.id).where(same, d.c.user_id == user_id)
     known = (await conn.execute(mine)).scalar_one_or_none()
     if known is None:
@@ -139,7 +125,6 @@ async def preferences(conn: AsyncConnection, user_id: int):
 
 
 async def asked_of(conn: AsyncConnection, decision_id: int):
-    # it imports notifications, which imports this
     from evo_agents.hub.server.decisions.repository import asked_person
 
     d, r = tables.decisions, tables.runs

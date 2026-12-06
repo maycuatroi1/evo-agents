@@ -16,9 +16,9 @@ from evo_agents.hub.db import one_of
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.tables import core as tables
 
-RECENT_EVENTS = 200  # the events of a run its step is read from: its last move and its worker's notes since
-MAX_RUNS = 50  # the runs of one chat on their way whose progress shows
-INBOX_HEAD_CHARS = 200  # what is read of a message of the inbox: its first line names the chat message (inbox_text)
+RECENT_EVENTS = 200
+MAX_RUNS = 50
+INBOX_HEAD_CHARS = 200
 
 
 def _on_their_way(chat_id: int):
@@ -73,7 +73,7 @@ async def notes(conn: AsyncConnection, ids: list[int]) -> dict[int, tuple[list[d
     notes: dict[int, list[dict]] = defaultdict(list)
     moved: dict[int, datetime] = {}
     for row in await conn.execute(recent):
-        if row.kind == "state":  # the notes before the run's last move are of a step it left
+        if row.kind == "state":
             notes[row.run_id] = []
             moved[row.run_id] = row.at
         elif row.setup is not None:
@@ -81,7 +81,7 @@ async def notes(conn: AsyncConnection, ids: list[int]) -> dict[int, tuple[list[d
     return {run_id: (notes.get(run_id, []), moved.get(run_id)) for run_id in ids}
 
 
-INPUT_CHARS = 300  # of each value of a tool call's input the activity is read from
+INPUT_CHARS = 300
 
 
 async def latest_calls(conn: AsyncConnection, ids: list[int]) -> dict[int, dict | None]:

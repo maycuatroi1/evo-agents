@@ -1,18 +1,4 @@
-"""Seats that end (plan org-chart, criterion a5): the hourly job that ends the seats past their end date, and the leases
-the hub takes back from the people whose primary seat ended.
-
-``expire_seats`` (the job hub.expire_seats, ``evo_agents.hub.worker``) ends, under the chart's lock, every live seat
-whose ends_on or that of a cohort holding it passed: ended_at now, the unit's revision raised, and one audit row
-org.seat_end with no actor (the hub) for each. A seat it ended has its ended_at, so running it again writes nothing.
-
-A person whose primary seat ended is at A0 (``org.ended_primary``). The hub takes back the leases still out of every run
-they dispatched, on every project, as it does when a grant falls below writer (``credentials.end_leases``, one audit
-row credential.revoke per run), and their GitHub tokens are revoked at GitHub once the transaction commits
-(``revoke_taken``). ``take_back`` does it for the job and for the routes that end a seat or move an end date
-(``evo_agents.hub.server.orgs.routes.org``). The worker of a run they dispatched then gets 403 when it asks for credentials, and so
-does every new run they would dispatch or ask of an agent in a chat (``orgs.repository.chart.ended_refusal``). What their grants
-let them read stays.
-"""
+"""Seats that end: the hourly job that ends them and takes back the leases of their people."""
 
 from __future__ import annotations
 
@@ -28,8 +14,8 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-BY_HUB = "org-expiry"  # the by= of the credential.revoke rows of the job
-BY_WRITE = "org-seat-end"  # those of a write of the chart that ended a person's primary seat
+BY_HUB = "org-expiry"
+BY_WRITE = "org-seat-end"
 
 
 async def _leased_runs(conn: AsyncConnection, user_ids: list[int]) -> list[int]:

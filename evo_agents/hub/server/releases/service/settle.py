@@ -1,37 +1,4 @@
-"""What the hub does with a release branch a refused landing left behind (``evo_agents.hub.releases.runs``), so that a
-fix run of the same red tag, which picks the same version, never finds release/<version> taken on origin: it would
-push onto it, GitHub would refuse a push that is no fast-forward, and the run would fail ``push_conflict``.
-
-``settle_releases`` is one pass, made by the job ``hub.release_schedules`` before the landing: each release run that
-the hub refused (or failed to land), that made no tag and whose cycle is open or stopped, is looked at on GitHub once
-a pass, with one token of the App for the repo alone (``pulls.with_token``, use ``merge``):
-
-- **A person merged its pull request** into the default branch, whose head is the commit the run pushed
-  (``service.land.pull_problem``): the hub adopts the merge, as ``service.land.land`` would have: the lightweight tag
-  ``<prefix><version>`` on the merge commit (or the tag found there already), the run kept ``tagged`` with its merge
-  commit, a row of release_tags for the cycle to follow, audited as ``release.tag``. A person who merges a refused pull
-  request decides what the hub would not: the test-hacking guard of the hub's own merge is not applied again. A tag
-  on another commit is left alone, and a cycle stopped stays so: its owner's ``continue`` follows the tag's CI.
-- **Nobody merged it** and the cycle is open again (its owner chose ``continue``): its open pull requests are closed
-  and its branch deleted, when the branch still holds the commit the run pushed, so the new fix run pushes its own
-  release/<version> to a free name. A stopped cycle keeps its branch and pull request for the person to read; a
-  branch that moved is never touched. The hub never forces a push, never touches the default branch and never makes a
-  tag but on a merge commit of a pull request of the run's own branch.
-
-The owner's ``continue`` queues no run while such a branch holds the cycle (``service.cycles.held_by``): a person may
-merge the refused pull request as they answer, and a fix run queued then pushes the same release/<version> and fails
-push_conflict (run #12580). Once the branch is free (cleared, or found gone), this pass makes the cycle's next move
-(``service.cycles.go_on``); a branch that a person moved stops the cycle again with what to do (``_after``).
-
-The same pass frees the branch a release run's push found taken (``conflicts``): a run whose push of
-release/<version> origin refused (push_conflict) and whose cycle retries it (``service.cycles.retry``). The branch
-gone, or holding the commit a release run of the project pushed and left there (no tag made of it, its landing refused
-or failed, or the run failed or cancelled: ``runs_repo.pushed_by``), its open pull requests closed and the branch
-deleted: the run is queued again (``service.cycles.queue_again``). A branch at any other commit is a person's: the
-cycle stops (refused) and the branch stays as it is.
-
-A pass that GitHub failed leaves the run for the next one; one run failing leaves the others their turn.
-"""
+"""What the hub does with a release branch a refused landing or a push conflict left behind (``docs/releases.md``)."""
 
 from __future__ import annotations
 
@@ -65,7 +32,9 @@ from evo_agents.hub.server.releases.service.land import (
 
 log = logging.getLogger(__name__)
 
-PUSHED_TO = re.compile(r"\bto (" + re.escape(release_runs.BRANCH_PREFIX) + r"\d+\.\d+\.\d+) failed\b")  # worker's words
+PUSHED_TO = re.compile(
+    r"\bto (" + re.escape(release_runs.BRANCH_PREFIX) + r"\d+\.\d+\.\d+) failed\b"
+)  # the worker's push error text
 
 
 async def _adopt(engine: AsyncEngine, app: GitHubApp, token: str, where: tuple[str, str], row: Landing, merged: dict):

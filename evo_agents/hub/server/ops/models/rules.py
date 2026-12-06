@@ -9,10 +9,10 @@ from datetime import datetime
 from evo_agents.hub import machines
 
 CAUSES = ("checkout", "worker_stopped", "lease_lost", "network", "hub_5xx", "account_auth")
-KINDS = ("chat", "task")  # a step, plan or author run keeps its triage
-REDELIVER = "tier0:redeliver"  # ops_items.handled_by of an item whose run the hub handed again
-ORCHESTRATOR = "orchestrator"  # ops_items.handled_by of an item whose run an Orchestrator took
-MAX_CHAIN = 50  # runs the check of a run's earlier redelivery walks back
+KINDS = ("chat", "task")
+REDELIVER = "tier0:redeliver"
+ORCHESTRATOR = "orchestrator"
+MAX_CHAIN = 50
 
 
 @dataclass(frozen=True)

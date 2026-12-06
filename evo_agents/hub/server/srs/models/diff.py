@@ -18,10 +18,10 @@ class ItemChange:
     key: str
     kind: str
     code: str | None
-    change: str  # added, removed, changed, moved
+    change: str
     title_from: str | None
     title_to: str | None
-    lines: list[str] = field(default_factory=list)  # a unified diff of the item's text, without its file header
+    lines: list[str] = field(default_factory=list)
 
 
 def text_of(item: Item) -> str:

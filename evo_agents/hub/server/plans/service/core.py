@@ -1,9 +1,4 @@
-"""The plans of a project: who may read and write them (``READERS``, ``WRITERS``), what a read lets through (the sink
-and the label rule, ``visible``), what every write checks and records (``store``), the writes of PUT, PATCH,
-complete, abandon and reopen (``write_plan``, ``apply_patch``), the problems a plan names (``missing_problems``) and
-the warnings it is stored with (``semantic_warnings``). Each function a route calls opens its own transaction
-(``UnitOfWork``), so a ``PlanError`` raised in it rolls back what it wrote before the route answers the refusal
-(``refusal``)."""
+"""The plans of a project: who may read and write them, and the checks and records of every write."""
 
 from __future__ import annotations
 
@@ -128,7 +123,7 @@ def read_sink(access: ProjectAccess, sink: str | None) -> str | None:
 
 
 def sees(access: ProjectAccess, label: dict, sink: str | None) -> bool:
-    return access.visible(label, read_sink(access, sink))  # pyright: ignore[reportArgumentType]  # None: no hub sink
+    return access.visible(label, read_sink(access, sink))  # pyright: ignore[reportArgumentType]
 
 
 def reader(access: ProjectAccess) -> None:
@@ -248,7 +243,7 @@ async def handoff(
     async with UnitOfWork(engine) as conn:
         access = await READERS.check(conn, user, project)
         found = await visible(conn, access, plan_id, sink)
-        from evo_agents.hub.server.token_strategy import recommend  # it reads the gateway, which reaches plans
+        from evo_agents.hub.server.token_strategy import recommend
 
         routed = await recommend(conn, access.project_id, user.user_id, found.body, step) if step else {}
     try:
@@ -268,13 +263,6 @@ async def handoff(
         text=built.text,
         **routed,
     )
-
-
-# The problems a plan names (``problems`` of plan.schema.json, plan problem-oriented-hub, criterion a4). A write that
-# names a problem anew, one the plan held before does not, names a problem of its project (``evo_agents.hub.problems``):
-# a code the project lacks refuses the write. A code once held is not looked up again, as a problem is closed and never
-# deleted. A PUT that writes a plan or a revision naming no problem is stored with the warning NO_PROBLEMS: naming one
-# is asked, never required.
 
 
 def named_problems(body) -> list[str]:
@@ -301,7 +289,7 @@ def problems_refusal(project: str, plan_id: str, codes: list[str]) -> tuple[str,
 
 
 async def missing_networks(conn: AsyncConnection, project_id: int, old: dict | None, new: dict) -> list[str]:
-    from evo_agents.hub.server.runs.service import networks as run_networks  # it reads plans through the dispatch
+    from evo_agents.hub.server.runs.service import networks as run_networks
 
     held = set(run_networks.named(old)) if isinstance(old, dict) else set()
     added = [name for name in run_networks.named(new) if name not in held]
@@ -324,10 +312,6 @@ def problem_warnings(body: dict) -> list[Problem]:
     return [] if named_problems(body) else [Problem(path=PROBLEMS_PATH, message=NO_PROBLEMS)]
 
 
-# The warnings a plan is stored with: those of plan.schema.json and of ``plan_semantics``, which checks the repos a
-# plan names against the repos registered for its project and its harness repo.
-
-
 class RegisteredRepos:
     def __init__(self, names: set[str]):
         self.names = names
@@ -339,7 +323,7 @@ class RegisteredRepos:
 async def semantic_warnings(conn: AsyncConnection, access: ProjectAccess, body: dict, area: str) -> list[Problem]:
     path = PurePosixPath("plans", area, f"{body['id']}.yaml")
     registered = RegisteredRepos(await STORE.known_repos(conn, access.project_id))
-    semantics = plan_semantics(body, path, registered)  # pyright: ignore[reportArgumentType]  # duck-types Path, Harness
+    semantics = plan_semantics(body, path, registered)  # pyright: ignore[reportArgumentType]
     issues = validate(body, load_schema("plan")) + semantics
     return [Problem(path=i.path, message=i.message) for i in issues if i.severity == "warning"]
 
@@ -382,7 +366,7 @@ def at_revision(access: ProjectAccess, found: Held, given: int | None) -> None:
 
 
 async def _write_refused(conn: AsyncConnection, access: ProjectAccess, found: Held | None, body: dict, **curator):
-    from evo_agents.hub.server.changes.service.policy import plan_write_refusal  # it reads plans through this package
+    from evo_agents.hub.server.changes.service.policy import plan_write_refusal
 
     before = None if found is None else found.body
     unrunnable = unrunnable_verify(before, body)
@@ -435,7 +419,7 @@ async def store(
     before = None if found is None else found.body
     marked = await plan_step_status.emit(conn, access.project_id, body["id"], revision, before, body)
     acting = getattr(user, "acts_for_run", None)
-    if marked and found is not None and acting is not None:  # a run of a trace marked a step: the trace works on it
+    if marked and found is not None and acting is not None:
         await system_traces.take_plan(conn, acting, body["id"])
     return Held(body["id"], area, label, stored, revision, digest, created_at, updated_at, user.login)
 
@@ -477,7 +461,7 @@ async def _settle(conn, access, user, found: Held, run_id: int | None = None) ->
         action=action,
         run_id=run_id,
     )
-    assert stored is not None  # the plan is held, its row locked: the write cannot lose a race to a create
+    assert stored is not None
     _logged(access.name, stored, outcome, user)
     return stored
 
@@ -563,7 +547,7 @@ async def write_plan(
             action=PLAN_PUT,
             run_id=run_id,
         )
-        assert stored is not None  # the plan is held, its row locked
+        assert stored is not None
         _logged(project, stored, "replaced", user)
         stored = await _settle(conn, access, user, stored, run_id)
         warnings += problem_warnings(body)
@@ -574,7 +558,7 @@ async def write_plan(
 async def _local_writer(conn, access, user, run_id: int | None) -> int | None:
     if run_id is None:
         return None
-    from evo_agents.hub.server.runs.service.local import writing_run  # it reads plans through this package
+    from evo_agents.hub.server.runs.service.local import writing_run
 
     return await writing_run(conn, access, user, run_id)
 
@@ -630,7 +614,7 @@ async def patch(engine: AsyncEngine, user: Principal, project: str, plan_id: str
         step = None
         if payload.section == "steps":
             where = payload.index if payload.step is None else step_index(stored.body, payload.step)
-            step = step_key(stored.body["steps"][where], where)  # pyright: ignore[reportArgumentType]  # the caller gives index or step
+            step = step_key(stored.body["steps"][where], where)  # pyright: ignore[reportArgumentType]
         await _local_progress(conn, local, plan_id, stored.revision, step)
         return written(access, stored, created=False, changed=changed, warnings=warnings)
 
@@ -655,7 +639,7 @@ async def apply_patch(
         raise stale(access, found, if_revision)
     try:
         position = index if step is None else step_index(found.body, step)
-        body, old = update_item(found.body, section, position, updates, hub=hub)  # pyright: ignore[reportArgumentType]  # the caller gives index or step
+        body, old = update_item(found.body, section, position, updates, hub=hub)  # pyright: ignore[reportArgumentType]
     except PlanProblem as exc:
         raise PlanError(422, f"plan {plan_id}: {exc}; nothing was written") from None
     schema_checked(body, plan_id)
@@ -663,7 +647,7 @@ async def apply_patch(
     if plan_digest(body) == found.digest:
         _logged(access.name, found, "unchanged", user)
         return found, False, warnings
-    summary = update_summary(body, section, position, old, updates)  # pyright: ignore[reportArgumentType]  # the caller gives index or step
+    summary = update_summary(body, section, position, old, updates)  # pyright: ignore[reportArgumentType]
     stored = await store(
         conn,
         access,
@@ -676,7 +660,7 @@ async def apply_patch(
         action=PLAN_PATCH,
         run_id=run_id,
     )
-    assert stored is not None  # the plan is held, its row locked
+    assert stored is not None
     _logged(access.name, stored, "patched", user)
     return await _settle(conn, access, user, stored, run_id), True, warnings
 
@@ -721,7 +705,7 @@ async def complete(
             else "completed: moved from active",
             action=PLAN_COMPLETE,
         )
-        assert stored is not None  # the plan is held, its row locked
+        assert stored is not None
         _logged(project, stored, "completed", user)
         return written(access, stored, created=False, changed=True, warnings=[])
 
@@ -762,7 +746,7 @@ async def abandon(engine: AsyncEngine, user: Principal, project: str, plan_id: s
             summary=f"{body['status']}: {payload.reason[:80]}",
             action=PLAN_ABANDON,
         )
-        assert stored is not None  # the plan is held, its row locked
+        assert stored is not None
         _logged(project, stored, body["status"], user)
         return written(access, stored, created=False, changed=True, warnings=warnings)
 
@@ -790,6 +774,6 @@ async def reopen(
             summary="reopened: back to active",
             action=PLAN_REOPEN,
         )
-        assert stored is not None  # the plan is held, its row locked
+        assert stored is not None
         _logged(project, stored, "reopened", user)
         return written(access, stored, created=False, changed=True, warnings=warnings)

@@ -1,27 +1,4 @@
-"""The playbook of the Curator on the hub (``evo_agents.hub.curator.playbook`` holds the model): its entries in
-curator_playbook, and every delta in curator_playbook_deltas, never changed or deleted.
-
-POST /v1/worker/runs/{id}/playbook takes one delta of the agent of a review run the worker holds (404 for any other
-run), as the member who dispatched it, who must still hold writer on the project, as ``proposals.record_finding``
-takes a finding: ``add`` a new entry (a lens of ``review.LENSES`` or none, its text, and 1 to MAX_EVIDENCE pieces of
-evidence, which the hub resolves as a finding's: 422 for one it cannot find), stored with the project's default label
-and the proposal it holds until (``until_proposal_id``, a proposal of the project: 422 for any other; without it, the
-one its text names, ``playbook.until_proposal``, when the project has it);
-``helpful`` or ``harmful`` one more on the counter of a live entry, with evidence when given, once each way for one run
-(409 for the second); ``retire`` a live entry, with a note why. The project holds at most MAX_LIVE live entries, and a
-run writes at most MAX_DELTAS deltas (409 past either). Each delta writes a line in the run's log.
-
-GET /v1/projects/{p}/curator/playbook (reader) lists the entries the caller may read through the sink X-Evo-Sink names
-(else the project's hub sink), the most helpful first, retired ones with ``retired``; the MCP tool curator_playbook and
-``evo-agents hub curator playbook`` read it. ``for_prompt`` gives the lines of the playbook in a review run's prompt,
-as its owner reads it, and writes in the run's log which entries they are (``playbook_shown``); once that run is done,
-``exposed`` counts one more on ``prompt_exposures`` of each.
-
-``retire_due`` is the playbook's maintenance, after each review run that is done (``exposed``) and each change of the
-Curator that is merged (``ledger.change_moved``): it retires each live entry ``playbook.due_retires`` names, the one
-that held until a proposal whose change is merged and the one shown in EXPOSURE_LIMIT review runs and never found
-helpful, with a delta ``retire`` of actor CURATOR_ACTOR and no run, as an agent's retire otherwise.
-"""
+"""The Curator's playbook: a review run's deltas, the reads, the prompt's lines and its upkeep."""
 
 from __future__ import annotations
 
@@ -111,7 +88,7 @@ async def _add(conn, request, run, access, body: PlaybookDelta) -> tuple[int, li
 
 async def _change(conn, request, run, access, body: PlaybookDelta) -> tuple[int, list[dict]]:
     entry_id = body.entry_id
-    assert entry_id is not None  # every op but add names its entry (PlaybookDelta)
+    assert entry_id is not None
     row = await store.lock_entry(conn, entry_id, run.project_id)
     if row is None:
         raise NotFound(f"the playbook of project {run.project} has no entry {playbook.ref(entry_id)}")

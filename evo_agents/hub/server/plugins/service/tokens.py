@@ -1,26 +1,4 @@
-"""The tokens the hub gives the backend of an isolated plugin, and the payload the plugin host starts it with.
-
-A plugin token is ``evp_`` and 32 random bytes in base64url, like the hub's other tokens; Postgres keeps only its
-SHA-256 (``plugin_tokens``, schema 0036). The hub mints one when the plugin host is about to start a backend, and only
-then (``issue_token``, through ``POST /internal/plugin-host/plugins/{name}/token``): minting revokes the plugin's
-older tokens, so a token lives as long as the backend it was made for, and a host that pulls the same plugins again
-gets the same payload and restarts nothing. Removing a plugin and the hub turning it off revoke its tokens at once
-(``repository.tokens.revoke_tokens``, from ``service.installing`` and ``service.startup``), before its backend has stopped; minting locks the plugin's row as they do,
-and ``plugin_of_token`` takes no token of a plugin that is not installed or is turned off. A plugin token is not a user
-token: it never signs in, and it reaches the hub only on the routes of the plugin API under ``/v1/plugin-api/`` (a
-plugin hands tasks to its agent types there, ``evo_agents.hub.server.runs.routes.task_dispatch``), which check with
-``plugin_of_token`` on each request. What it may do is what the plugin's installed version asks for
-and the projects that enabled it granted (``repository.grants.project_grants``), and nothing else.
-
-``backend_payload`` is what the host gives the backend in ``initialize`` (``evo_agents.plugins.protocol``), the token
-left for the host to add: the plugin's id and version, the hub's URL, the effective config of the hub's own layer
-(``instance``) and of each project that enabled it (``projects``), with the secret fields decrypted here, where the key
-is, and never anywhere near another plugin, and what each project granted (``grants``). A hub without
-EVO_HUB_SECRETS_KEY leaves a secret field out and says so in ``missing_secrets``, rather than handing the backend a
-value it cannot open.
-
-Only the plugin host reads these, over the shared secret (``routes.host``); a member never does.
-"""
+"""The tokens the hub gives the backend of an isolated plugin, and the payload the plugin host starts it with."""
 
 from __future__ import annotations
 
@@ -102,7 +80,7 @@ async def _decrypt_secrets(conn, sealer, plugin_id, name, project_id, project):
     rows = await config_rows.secret_rows(conn, plugin_id, project_id)
     by_layer = {row.layer: row for row in rows}
     values, missing = {}, []
-    for layer in plugin_config.STORED_LAYERS:  # defaults, instance, project: a later layer wins
+    for layer in plugin_config.STORED_LAYERS:
         row = by_layer.get(layer)
         if row is None:
             continue

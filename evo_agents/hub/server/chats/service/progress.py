@@ -1,23 +1,4 @@
-"""How far the agents' runs that took messages of a group chat are, as the thread shows it under those messages
-(``docs/hub.md``, Group chats): by rule, from each run's state and its worker's notes (``chat_runs.progress_step``),
-with no model asked anything and no chat message, notice or Telegram message written for it.
-
-A chat run on its way (``runs.MESSAGE_STATES``) shows under the message that started it until a run of its session
-writes in the thread after that message, and under each message that waits in its inbox, read from the inbox's own
-rows (``chat_runs.inbox_message``), so a message the run before left untaken shows the run that took it, until a run
-of the session writes after the worker handed it to the agent. Such a message is at step inbox while the agent works
-on before it takes it (``chat_runs.taken_step``). A reader sees the progress of a message whose label they clear, of a
-run they may read (``runs.service.views.readable_run``: a grant on its project, and its default label through the
-project's hub sink); for anyone else, the chat reads as before: the mention's run and the reactions.
-
-A run's step comes from its last RECENT_EVENTS events: its last move, and the notes of its worker after it that name
-``chat_runs.SETUP_FIELD``, already through ``credentials.scrub`` on the worker as every event is. At step working, what
-its agent does now comes from the latest tool call among them (``chat_runs.activity``), and the clock of the turn from
-the run's ``started_at``. The hub wakes the chat's streams (``chats.repository.store.wake``) when a chat run moves,
-when its worker sends such a note, when its worker takes its inbox, and on its agent's tool calls, at most once each
-``runs.service.run_events.CALL_WAKE_SECONDS`` a run; a stream asked for progress (``chats.routes.events``) sends it at
-once, then each time it changed.
-"""
+"""How far the agents' runs that took a chat's messages are, as the thread shows it."""
 
 from __future__ import annotations
 
@@ -90,7 +71,7 @@ async def chat_progress(conn: AsyncConnection, user: Principal, chat_id: int) ->
             if message is None or message_id == run.chat_message_id:
                 continue
             if delivered_at is not None and last_at is not None and last_at > delivered_at:
-                continue  # its session answered once the agent had it
+                continue
             taken = chat_runs.taken_step(step, run.state, waits=delivered_at is None)
             at = max(since, message.created_at) if taken == "inbox" else since
             item = {

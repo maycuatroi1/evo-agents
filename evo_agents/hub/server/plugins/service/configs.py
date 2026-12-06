@@ -1,26 +1,4 @@
-"""The config of a plugin as the hub keeps it (table plugin_configs, schema 0035, and ``evo_agents.plugins.config``):
-versions of each stored layer, the effective config of a project, and what each run ran with.
-
-Three layers are stored: the hub's own (instance, which hub admins write), a project's and an agent profile's of that
-project (agent), which admins of the project write and its members read. Below them are the defaults of the config
-schema of the installed version; above them a run's own layer (``runs.plugin_config``), given when it is dispatched,
-plain values only. A field takes its value from the highest layer that sets it.
-
-A write names the fields it sets and those it unsets; the others stay as the layer's current version has them, its
-secrets included, so a secret is given once and never sent back. Each write that changes something makes the layer's
-next version, never changed after; a rollback makes the next version a copy of an older one, which names it
-(``rolled_back_to``). Values are checked against the schema of the installed version (``plugin_config.check_values``):
-each problem names its field, and none ever holds a secret's value.
-
-A secret field is sealed with the hub's key (``evo_agents.hub.server.credentials.models.sealing``), bound to its plugin, layer, project,
-agent profile and field, and kept as ciphertext, nonce and key_id in base64; the hub never shows or logs it, and
-without EVO_HUB_SECRETS_KEY a write that sets one is a 503. The digest of an effective config counts a secret by a
-fingerprint of its sealed value (``fingerprint``), so it changes with the secret and tells nothing of it.
-
-When a worker claims a run, ``record_run_plugins`` writes, for each plugin enabled on the run's project that is
-installed and turned on, the installed version and the digest of the effective config of the run (its project, its
-agent profile and its own layer) into run_plugins.
-"""
+"""The config of a plugin as the hub keeps it: versioned layers, sealed secrets, and what each run ran with."""
 
 from __future__ import annotations
 

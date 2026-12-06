@@ -1,19 +1,4 @@
-"""The probes of the Curator on the hub (``evo_agents.hub.curator.probes`` holds their shape): one row of curator_probes each,
-for a proposal and then for the change accepting it made, or for a merged change a review run or an admin gave one,
-or for a rule of a core plugin's own (source plugin: ``ref`` the rule's key, ``arms`` the files each arm places, which
-``evo_agents.hub.server.core_plugin_api`` adds and removes).
-
-A probe names the repo of its task, the base commit (``commit``; none: the tip of the repo's default branch when it was
-made), the task text the agent of a probe run is given, and the verify that exits 0 when that agent does not repeat the
-mistake. Its task and verify go through ``evo_agents.hub.redact`` before they are stored, as a session's digest does:
-what looks like a credential becomes ``***``. The verify is the answer key: ``verify_shown`` says who reads it (the
-project's admins, never the agent of a run), and everyone else reads it null.
-
-This module holds the models of a probe and its view (``view``); ``evo_agents.hub.server.probes.service.probes``
-holds what other modules call (``store``, ``attach``, ``of_proposal``, ``verify_shown``) and
-``evo_agents.hub.server.probes.routes.probes`` the routes (add, edit, retire, and requeue, which
-``service.runs.requeue`` does).
-"""
+"""The models of a Curator probe and its view."""
 
 from __future__ import annotations
 
@@ -27,7 +12,7 @@ from evo_agents.hub.redact import redact
 from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.server.runs.models import MAX_ID
 
-PROBE = "curator.probe"  # an admin wrote a probe: "<project> probe:<id> <add|edit|retire> change:<id>|proposal:<id>"
+PROBE = "curator.probe"
 
 RepoName = Annotated[str, Field(pattern=review.REPO_NAME, max_length=probes.MAX_REPO_CHARS)]
 Commit = Annotated[str, Field(pattern=replay.SHORT_SHA.pattern)]

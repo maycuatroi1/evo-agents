@@ -1,34 +1,4 @@
-"""The routes of a project's daily release: its schedule, pausing it, checking now, and where it stands
-(``evo_agents.hub.releases.core`` describes the model, ``evo_agents.hub.server.releases.service.check`` the check and its job).
-
-GET /v1/projects/{p}/releases (reader) says where the release stands: the schedule, or null before an admin sets one;
-whether it is paused; the moment of its next check; the latest checks, newest first, with the last one apart; and the
-cycle of the schedule that is open or stopped, with its runs and their cost, for each run the version and branch it
-pushed and how the hub landed it (its pull request, merge commit and tag, or why not), the tags it follows with the
-state of their CI, the workflow run, the tests that failed and what kept the hub from reading it
-(``actions_permission`` when the App's installation grants no actions), and for a stopped cycle why, the decision it
-asks its owner and its thread in the triage chat.
-
-PUT .../releases/schedule (admin of the project) sets the schedule: a key left out keeps what the schedule holds, or
-takes its default (``releases.DEFAULT_*``) when there is none yet. The repo is one of the project's, on GitHub; with
-no repo named and none set, the project's only repo on GitHub. The time zone must be one Postgres knows. The admin who
-sets it becomes its owner, whom its runs are dispatched as. Audited as release.set.
-
-POST .../releases/pause (admin) pauses the schedule: no check reads anything or opens a cycle until it is resumed,
-the release runs of the project still queued are cancelled, and an open cycle left with no active run closes; a second
-pause keeps the first one's time. POST .../releases/resume (admin) lets it check again. Neither touches the night
-shift, nor does the night shift's pause, resume or circuit breaker touch them. Audited as release.pause and
-release.resume.
-
-POST .../releases/run (admin) makes a check now, through the same gates as the job's, and answers it; audited as
-release.run. A member without the admin role gets 403 on each write, and a worker token 403 from the guard of /v1.
-A run's token that acts as an admin reaches the schedule, resume and run only when its owner opened the run reach
-``releases`` (``runs.service.access_rules``); its check queues the cut as the daily check does, as the schedule's owner.
-
-GET .../releases/cycles (reader) lists the cycles of the project that ended, published or closed, newest first, a page
-of ``limit`` from ``offset``, each as the status shows the cycle open now: its runs, its tags and their CI, its cost
-and why it ended. The web's Releases page lists them under the cycle open now.
-"""
+"""The routes of a project's daily release (``docs/releases.md``)."""
 
 from __future__ import annotations
 

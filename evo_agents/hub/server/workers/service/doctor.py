@@ -1,23 +1,4 @@
-"""The doctor reports of workers (plan credential-sharing, criterion a6): POST /v1/worker/doctor, and what a report
-decides.
-
-A daemon that says the feature ``runs.DOCTOR_REPORT`` runs ``evo-agents worker doctor`` when it starts and every 24
-hours (``evo_agents.worker.doctor.report``) and sends its findings: for each, the code, the severity and the detail as
-the doctor prints them, never a credential (the daemon redacts each detail, and the hub does again). The hub keeps the
-newest report of each worker on its row (schema 0108): when it took it, how many findings are high and medium, and the
-findings. ``GET /v1/org/workers`` and ``hub org worker list`` show the first three.
-
-What a report decides:
-
-- Narrowing a worker to a unit (``shares``) is refused with 409 when its newest report is older than
-  ``runs.DOCTOR_FRESH_SECONDS`` (48 hours), when there is none (a daemon of an older release sends none), or when it
-  has a high finding (``share_refusal``).
-- A worker narrowed to units takes the runs of their members only while its newest report has no high finding
-  (``worker_fit.unit_admits``); its owner's runs, and those of every writer on a shared worker with no unit, do not
-  depend on it.
-- A report with a high finding on a shared worker narrowed to units, whose report before had none, sends its owner the
-  notice ``worker_doctor``, which names the codes of the high findings.
-"""
+"""The doctor reports of workers, and what a report decides."""
 
 from __future__ import annotations
 

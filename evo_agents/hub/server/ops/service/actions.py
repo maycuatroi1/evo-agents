@@ -1,32 +1,4 @@
-"""What the Orchestrator of a project's default system does in an ops thread (``ops.service.threads``: the thread the hub opens
-for a batch of the ops queue), beyond answer, reassign and ask-owner of ``orchestrator_actions``, whose frame it acts
-in: a chat run of the thread's Orchestrator (404 for a run in no ops thread, 403 for another agent), while the hub has
-not settled the thread's batch (409). An Orchestrator of a system that is not the default one has no ops thread, so it
-keeps only the agents it orchestrates.
-
-Each action posts a ``Decision:`` line in the thread, in the Orchestrator's name, writes the audit log, and marks the
-items of the batch it handled ``handled_by`` orchestrator. The routes (``ops.routes``) take the worker token of the worker that holds
-the chat run; the hub runtime's tools call the same code (``hub_runtime.tools``):
-
-- POST /v1/worker/runs/{id}/ops/rerun: hand the work of a chat or task run of the batch that failed or was lost again,
-  for a new session, to any worker that fits (``ops.service.rules.hand_again``).
-- POST /v1/worker/runs/{id}/ops/redeliver: the same, to a healthy worker of the project (``ops.service.rules.healthy_worker``);
-  409 when none is.
-- POST /v1/worker/runs/{id}/ops/answer-wait: answer a stuck wait of the batch (a decision of category wait, never a
-  decision a person must make) with a text, which wakes its run (``run_waits.wake``).
-- POST /v1/worker/runs/{id}/ops/curator-resume: let the Curator's schedules of the project run again that its breaker
-  paused (never those a person paused), as ``evo-agents hub curator resume`` does.
-- POST /v1/worker/runs/{id}/ops/read: mark a notice of the project read.
-- POST /v1/worker/runs/{id}/ops/finding: write a finding for the Curator, under the project's default label, with the
-  batch as its evidence.
-- POST /v1/worker/runs/{id}/ops/priority: give a queued run of the project another priority (``runs.PRIORITIES``), the
-  order a worker claims its queue in (``runs.service.priority.set_priority``); 409 for a run that is not queued. A
-  ``run.queued_long`` item of the batch is the usual cause; a queued run of the project outside the batch is allowed.
-- POST /v1/worker/runs/{id}/ops/plan-dispatch: hand a stalled plan of the batch (a ``plan.stalled`` item) again to the
-  entry agent of the project's default system, as ``plan_systems`` does for a person: in the name
-  of the system's owner, the person at the origin of the ops thread's work, with the same refusals (409 for a plan a
-  trace still runs, an active plan run or step run, no pending step, a plan the Curator made).
-"""
+"""The actions the Orchestrator of a project's default system takes in an ops thread."""
 
 from __future__ import annotations
 

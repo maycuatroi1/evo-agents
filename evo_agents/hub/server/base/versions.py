@@ -1,16 +1,4 @@
-"""A record whose write names the version it was made on, the variant of ``revisions`` for a record that keeps its
-version on its own row: a document saved as its next version (docs, srs: ``base_version``), a claim of a canvas
-whose rev goes up (canvas: ``base_rev``).
-
-``VersionedStore.save`` is the write, a Template Method: it reads the record with its row locked until the
-transaction ends (``held``, None for a new one); checks the version the writer read against the one now (``check``:
-by default a refusal from ``stale`` unless they are the same; a store that merges a write made on an older version
-into the latest, as srs does, checks less); asks the caller for the values of the next version; writes nothing when
-they are what the record holds already (``unchanged``); and otherwise writes the next version (``insert``, 1 for a
-new record). ``check_all`` checks many records of one write at once and refuses with every stale one
-(``refusal``), as an edit of several claims does. A subclass names its noun, reads and writes its rows, and says
-what a stale write answers; the errors it raises are its domain's.
-"""
+"""The store of a record whose write names the version it was made on (docs, srs, canvas)."""
 
 from __future__ import annotations
 
@@ -35,7 +23,7 @@ class Versioned(Generic[R]):
 
 
 class VersionedStore(ABC, Generic[K, R]):
-    noun: ClassVar[str]  # "document", as a refusal names one
+    noun: ClassVar[str]
 
     @abstractmethod
     async def held(self, conn: AsyncConnection, key: K) -> R | None: ...

@@ -1,91 +1,4 @@
-"""The Curator's changes on the hub: an accepted proposal's plan, its Builder, its pull request, its Judge and its
-merge; and the job that moves the changes on. ``evo_agents.hub.curator.judge`` holds the model,
-``evo_agents.hub.server.proposal_plans`` how an accepted proposal becomes the Curator's plan and its change, and
-``evo_agents.hub.server.forge.service.protection`` the repos whose ruleset keeps the Curator off their default branch. This module
-holds the job, its pull requests and merges; in the package ``evo_agents.hub.server.changes``, ``models`` holds the
-models, ``repository`` the reading and writing of a change, ``service.policy`` the refusals and what a run of the
-Curator gets, ``service.shift`` the night shift's side, ``routes`` and ``service.judge`` the routes and
-``service.watch`` what the job reads again.
-
-Accepting a proposal of a tier the charter's ``planned_tiers`` names (tiers 0 to 2 unless it names others,
-``judge.planned_tiers``) makes its draft the Curator's plan ``curator-<proposal>-<slug>``, on the branch
-``curator/<proposal>-<slug>`` of its one repo, and a row of curator_changes, state ``planned``; a draft that cannot
-become one leaves its change ``open``, with the reason, and nothing of it runs (``proposal_plans.plan_from_proposal``).
-A write of a Curator's plan that names another repo or branch for it, or changes anything but the progress of its steps
-(status, done_at, evidence and note) and its status, is refused (``service.policy.plan_write_refusal``, from ``plans.service``): its
-what, goal, context, verify and acceptance stay as the hub made them. A plan whose id starts with ``curator-`` is made
-this way alone, never by hand. No member dispatches a run of a Curator's plan, step or plan
-(``refuse_manual_dispatch``): the night shift alone runs it, at any hour.
-
-The night shift (``curator.gate_of`` and ``_fire``) queues, after the night's review run and outside its window too
-(``shift_hours``), the judge run of a change waiting for one (``queue_judge``), then the Builder of a planned change
-(``queue_builder``): a plan run of the Curator's plan, pinned to the worker on duty, as the schedule's owner, within the
-night's caps. A change on GitHub gets its Builder only once the hub checked the repo's ruleset within PROTECTION_DAYS
-and found it keeps the Curator's App off the default branch (curator_repo_checks); one on GitLab only once the charter
-names the owner's git secret (``git_secret``) and the secret is there. A Builder never runs while a judge run of its
-change is active, nor a judge run while a run of the plan is. Each planned change ``queue_builder`` passes over keeps
-why as its reason, written only when it says something new, and null again once its Builder is queued: its plan gone,
-the repo's ruleset not checked or not keeping the Curator off (``protection.ruleset_wait``), the owner's git secret
-missing, a run of the plan still active, no step ready, or a worker on duty that cannot build it.
-
-When the Builder ends done with every step of the plan done (``builder_ended``), the change waits for its pull
-request (``pr_pending``) on GitHub, or for its Judge (``judge_pending``) on GitLab, where the push opened the merge
-request; judged there, it stays open for its owner, or goes to the merge queue when the project's autonomy policy has
-its repo in mode auto (``merge_gate.curator_judged``; the hub's worker reaches the queue's job through this module).
-The job ``curator.changes`` (``advance``), one pass at a time, compares the change's branch with the default branch
-first (``pulls.compare_files``): a branch that changes no file gets no pull request and no Judge, and its change is
-``closed`` (``_changes_nothing``, the audit row EMPTY), with the reason "its branch changes nothing" when it has commits
-of its own (a Builder that reverted its own work), or "its branch has no commit of its own" when it has none (a change
-made outside the repo, on the hub's data, or one whose commits are on the default branch already), once no pull request
-of the branch merged or closed by hand settles it (``settle_by_branch``). Otherwise it opens the pull request with the workers' App, reads its
-files and runs ``diff_signs.hack_signs`` on them: a sign fails the change at once and puts its proposal at tier 3. Those
-files also give the proposal its tier again (``service.tiers.retier``: ``tiers.tier_of`` over the paths the pull request
-really changes, what the knowledge graph says of them and, for kind kg_source, what it does to knowledge.yaml key by
-key, which only ever raises it), so a proposal of docs whose pull request changes code is tier 1 from then on. A list of
-files GitHub cuts short is a sign too. A judge run reads what it needs with GET /v1/worker/runs/{id}/judge, the hidden
-checks of the charter and the checks of knowledge.yaml included (``service.tiers.judge_knowledge``), and posts its
-verdict with POST /v1/worker/runs/{id}/verdict, those checks' results among its verify results. Both take, besides the
-worker's token, the run's own key (``judge.JUDGE_KEY_HEADER``), which the hub makes when the run is claimed, hands the
-daemon in the claim alone and keeps as a SHA-256 (``issue_judge_key``): the worker token, which code on the worker's
-machine can read, neither reads a hidden check nor writes a verdict. The hub passes the change only as
-``judge.final_verdict`` says, and a sign of the worker's detector puts the proposal at tier 3 too; the paths the worker
-read in the diff give the proposal its tier again. A judge run that ends without a verdict queues another,
-JUDGE_ATTEMPTS in all, then leaves the change open. The job then writes the Judge's check run on the pull request with
-the workers' App, and merges it when ``judge.merge_decision`` says so, reading everything again from GitHub first (the
-ruleset with the Curator's App, the files and the tier they give, the checks the ruleset requires and the head commit's
-message), and merging a change of a tier the charter's ``auto_merge`` names (tier 0 alone unless it names more, up to 3)
-at the head the Judge passed; anything else, a tier the charter does not name, a sign or a protected path, stays open
-for its owner with the reason.
-Before it merges or leaves a change open it reads the change again under its row lock (``repository.job.unchanged``): one a person
-closed or an agent merged while the pass read GitHub is left as it is (MOVED).
-CI must be green, or, when the charter has ``merge_without_ci``, may be none at all or, with a ruleset that requires no
-check, what ran: a check that ran and failed still leaves the change open, and one still running makes it wait. A
-change of a harness alone whose replays won merges as tier 0 (``service.tiers.merge_tier``), and the merge of one
-releases its global skill (``evo_agents.hub.server.releases.service.skill_release``, part of each pass).
-A change left open for its owner is told in its proposal's thread when the charter has the agent answer, and the agent
-may merge it there (``curator_threads``, through ``merge_read``, ``merge_at_head`` and ``record_merge``, which the
-hub's own merge uses too). While the project's night shift is paused the hub merges nothing: a judged change waits for
-it. Every WATCH_EVERY it reads such a pull request again: merged by hand, its change is ``merged`` (when, by whom, at
-which commit), closed without a merge, ``closed`` (``_settle``). A branch merged by hand outside the hub is read the same way
-(``settle_by_branch``): when a change's branch has no commit of its own, or GitHub refuses to open its pull request,
-and every WATCH_EVERY for a planned change whose plan has no step ready to run, the job
-looks for a pull request of the change's branch in any state, and a merged one, else a closed one, settles the change,
-which names it from then on. It also checks rulesets (``protection.check_rulesets``): the one of a repo a planned
-change waits for at its next pass, and every RECHECK_HOURS each one checked before. Each move of a change adds its
-lines to its proposal's ledger (``evo_agents.hub.server.curator.routes.ledger``), and the job curator.outcomes counts the figures of
-a merged change again after the charter's outcome_days (``evo_agents.hub.server.outcomes``).
-
-GET /v1/projects/{p}/curator/changes (reader) lists the project's changes the caller may read (its proposal, and its
-plan when it has one, through the project's hub sink), newest first, each with its reason. POST
-.../curator/changes/{id}/close (admin), with a reason, closes a change with no pull request, left ``open`` (one
-whose proposal named no repo) or ``planned`` while no run builds or judges its plan (its work landed through another
-pull request): the reason becomes the change's, and its proposal's ledger gets the line. A change with a
-pull request closes when its pull request does. POST /v1/worker/runs/{id}/curator/drop (``routes.drop_change``, behind
-``evo-agents worker curator drop``) is the Builder's own way out: the plan run of a change's plan closes that change
-while it is ``planned`` or ``pr_pending`` with no pull request, for the member who dispatched the run, an admin of the
-project, with a reason and what it measured as a note, so a change its measurements or its owner's decision say not
-to land ends without a commit that reverts it.
-"""
+"""The job ``curator.changes`` that moves the Curator's changes on: pull requests, verdicts and merges."""
 
 from __future__ import annotations
 
@@ -120,13 +33,13 @@ from evo_agents.hub.server.runs.service.state import write_event
 
 log = logging.getLogger(__name__)
 
-PULL = "curator.pull"  # the hub opened a change's pull request: "<project>/<plan> change:<id> pr=<url>"
-MERGE = "curator.merge"  # the hub merged a change's pull request: "<project>/<plan> change:<id> pr=<url> sha=<sha>"
-CI_WAIT = timedelta(hours=6)  # CI still running this long after the verdict leaves the pull request open
+PULL = "curator.pull"
+MERGE = "curator.merge"
+CI_WAIT = timedelta(hours=6)
 PAUSED = "the night shift of the project is paused: the hub merges nothing while it is"
-MOVED = "moved"  # the outcome of a change closed, merged or judged again while a pass of curator.changes read it
-NOTHING = "nothing"  # the outcome of a change whose branch changes no file: closed, with no pull request
-EMPTY = "curator.empty"  # the hub closed a change whose branch changes nothing: "<project>/<plan> change:<id> ..."
+MOVED = "moved"
+NOTHING = "nothing"
+EMPTY = "curator.empty"
 
 
 async def _due_changes(engine: AsyncEngine) -> list:
@@ -219,7 +132,7 @@ def opener(engine: AsyncEngine, app: GitHubApp, target: Target, change, title: s
         if not isinstance(base, str) or not base:
             raise GitHubRefused(f"GitHub names no default branch of {target.owner}/{target.name}")
         compared = await pulls.compare_files(app, token, target.owner, target.name, base, change.branch)
-        if compared["ahead_by"] is not None and compared["files"] == 0:  # no file: commits that change none, or none
+        if compared["ahead_by"] is not None and compared["files"] == 0:
             return {"pull": None, "base": base, "ahead_by": compared["ahead_by"]}
         made = await pulls.open_pull(
             app,
@@ -250,13 +163,13 @@ async def _open_pull(engine: AsyncEngine, app: GitHubApp, change, reader: change
         found = await pulls.with_token(app, target.owner, target.name, "open", opened)
     except GitHubRefused as exc:
         settled = await settle_by_branch(engine, app, change, target)
-        if settled is not None:  # its branch was merged, or its pull request closed, by hand
+        if settled is not None:
             return settled
         async with engine.begin() as conn:
             await set_change(conn, change.id, reason=reason_line(f"the pull request could not be opened: {exc}"))
         return "refused"
     if found["pull"] is None:
-        if not found.get("ahead_by"):  # no commit of its own: a pull request merged or closed by hand settles it first
+        if not found.get("ahead_by"):
             settled = await settle_by_branch(engine, app, change, target)
             if settled is not None:
                 return settled
@@ -320,7 +233,7 @@ async def files_of(app: GitHubApp, token: str, target: Target, number: int, expe
 
 
 async def _left_for_owner(conn: AsyncConnection, change_id: int) -> None:
-    from evo_agents.hub.server.curator.service.threads import on_left_open  # it reads changes through this module
+    from evo_agents.hub.server.curator.service.threads import on_left_open
 
     await on_left_open(conn, change_id)
 
@@ -366,7 +279,7 @@ async def check_run(app: GitHubApp, target: Target, sha: str, passed: bool, verd
 
 async def _write_check(engine: AsyncEngine, app: GitHubApp, change) -> str:
     target = github_target(change.origin)
-    assert target is not None  # a change has a check run only once its pull request is open on GitHub
+    assert target is not None
     check_id = await check_run(
         app, target, change.head_sha, bool(change.passed), change.verdict or {}, f"curator-change:{change.id}"
     )
@@ -385,7 +298,7 @@ async def _ruleset_now(engine: AsyncEngine, curator_app: GitHubApp | None, chang
         found = await check_ruleset(curator_app, target.owner, target.name)
     except GitHubUnavailable:
         raise
-    except GitHubRefused as exc:  # check_ruleset turns refusals into a failed check; this is belt and braces
+    except GitHubRefused as exc:
         found = RulesetCheck(False, None, str(exc))
     async with engine.begin() as conn:
         await store_check(conn, change.project_id, change.repo, f"{target.owner}/{target.name}", found, None)
@@ -527,7 +440,7 @@ async def record_merge(
     conn: AsyncConnection, change, merged: str, read: MergeRead, act: dict, by: MergedBy | None = None
 ) -> None:
     tier, ci = read.facts.tier, read.facts.ci
-    extra = {"before_sha": (read.pull.get("base") or {}).get("sha")}  # the default branch it merged into
+    extra = {"before_sha": (read.pull.get("base") or {}).get("sha")}
     if by is not None:
         extra.update(actor="user", actor_id=by.user_id, login=by.login, agent=by.agent, chat_run=by.chat_run_id)
     await set_change(
@@ -587,7 +500,7 @@ async def _merge(
         tier, waits = await change_tiers.merge_tier(conn, change)
         body = await plan_body(conn, change.project_id, change.plan_id)
         paused = await night_paused(conn, change.project_id)
-    if tier not in auto(charter):  # no call to GitHub for a change the hub would never merge
+    if tier not in auto(charter):
         why = reason_line(waits) if tier != 0 else "the charter's auto_merge does not name tier 0"
         return await reopen(engine, change, why)
     if paused:
@@ -598,7 +511,7 @@ async def _merge(
         async with engine.begin() as conn:
             if not await unchanged(conn, change):
                 return MOVED
-            verdict_at = change.updated_at  # when the verdict, then its check run, was written
+            verdict_at = change.updated_at
             if verdict_at is not None and await store.older_than(conn, verdict_at, CI_WAIT):
                 await set_change(
                     conn,
@@ -614,21 +527,21 @@ async def _merge(
         return await reopen(engine, change, reason_line("; ".join(reasons)))
 
     async with engine.begin() as conn:
-        if not await unchanged(conn, change):  # closed or merged while the hub read GitHub
+        if not await unchanged(conn, change):
             return MOVED
-        paused = paused or await night_paused(conn, change.project_id)  # paused while the hub read GitHub
+        paused = paused or await night_paused(conn, change.project_id)
         act = merge_act(change, read)
         said = None if paused else await autonomy_gates.check(conn, change.builder_run_id, "K5", **act)
     if paused:
         return await reopen(engine, change, PAUSED, "paused")
-    if not said.act:  # K5 of the principal of the Builder's run (``autonomy_gates``)
+    if not said.act:
         return await reopen(engine, change, reason_line(said.reason), "wait" if said.waits else None)
     try:
         merged = await merge_at_head(app, change, read.facts.tier)
     except GitHubRefused as exc:
         return await reopen(engine, change, reason_line(f"GitHub refused the merge: {exc}"))
     async with engine.begin() as conn:
-        if await store.locked_state(conn, change.id) == "merged":  # an agent recorded its merge meanwhile
+        if await store.locked_state(conn, change.id) == "merged":
             return MOVED
         await record_merge(conn, change, merged, read, act)
     log.info("curator change merged", extra={"change_id": change.id, "sha": merged})
@@ -661,7 +574,7 @@ async def _move_on(
         outcomes["no_app"] += 1
         return
     if change.several:
-        from evo_agents.hub.server.changes.service import repos  # it reads the pull requests and merges of this module
+        from evo_agents.hub.server.changes.service import repos
 
         outcomes[await repos.move_on(engine, github_app, curator_app, change, reader)] += 1
         return

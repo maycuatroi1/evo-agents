@@ -1,24 +1,4 @@
-"""Stalled plans and chat runs queued too long (plan orchestrator-keeps-plans-moving): what the pass of the ops queue
-(``server.ops.service.queue.ops_pass``, in the reaper's pass every minute) writes as operations events, for a project whose
-default system turns ops on, in that project's transaction, after the queue read its events. It calls no model.
-
-``plan.stalled``: an active plan a system ran (a trace names it, ``system_traces.plan_id``) that has a ready step
-(pending or in_progress, every step of its depends_on done: ``runs.steps_to_go``), no plan run or step run active,
-no trace of it with a run queued, held, in review or parked, and neither a new revision nor a move of one of its traces
-in ``ops.plan_stall_minutes`` of the default system. A plan the Curator made (its night shift runs it) never stalls
-here. Each stall writes once: the event names the plan's revision and its newest run (of its own or of its traces),
-and a plan with the same two already written is that stall again; a new revision or a new run makes the next one.
-
-An active plan nothing ever ran (``idle_candidates``: no plan run, step run or trace of it, ever) with a ready step and
-no new revision in ``ops.plan_idle_hours`` writes ``plan.stalled`` too, with no run, once a revision; in a project
-with ops off the reaper's pass tells the plan's writer ``plan_idle`` instead (``server.runs.service.stuck``). Neither
-dispatches anything. One pass writes at most MAX_PLANS of these stalls.
-
-``run.queued_long``: a chat run still queued ``ops.plan_stall_minutes`` after it was queued, once a run, unless it is pinned to a worker of ``ops.quiet_workers`` (a run with no pin is not skipped).
-
-The pass of a project takes a lock of its own (``LOCK``, tried, not waited on), so two hubs never write one stall
-twice. SQLAlchemy Core on ``evo_agents.hub.tables.core``; nothing here imports ``evo_agents.hub.server``.
-"""
+"""Finding stalled plans and chat runs queued too long, written as operations events."""
 
 from __future__ import annotations
 
@@ -34,10 +14,10 @@ from evo_agents.hub.server.ops.repository import events as ops_events
 from evo_agents.hub.system import context as system_context
 from evo_agents.hub.tables import core as tables
 
-LOCK = "evo-ops-stalls:{project_id}"  # the text whose hash names the lock of a project's pass
-OWN_KINDS = ("plan", "step")  # the runs of a plan of its own; a trace's chat runs are the others
-MAX_QUEUED = 100  # chat runs one pass writes run.queued_long for
-MAX_PLANS = 100  # plans one pass writes plan.stalled for, or tells plan_idle of
+LOCK = "evo-ops-stalls:{project_id}"
+OWN_KINDS = ("plan", "step")
+MAX_QUEUED = 100
+MAX_PLANS = 100
 
 
 async def check(conn: AsyncConnection, project_id: int) -> dict[str, int]:
@@ -143,7 +123,7 @@ async def _queued_long(conn: AsyncConnection, project_id: int, cutoff, quiet_wor
     query = select(r.c.id, r.c.pinned_worker_id, r.c.priority).where(
         r.c.project_id == project_id, r.c.kind == "chat", r.c.state == "queued", r.c.queued_at < cutoff, ~told
     )
-    if quiet_workers:  # a run pinned to a quiet worker waits on purpose; one with no pin is judged as any other
+    if quiet_workers:
         query = query.where(or_(r.c.pinned_worker_id.is_(None), r.c.pinned_worker_id.not_in(quiet_workers)))
     query = query.order_by(r.c.id).limit(MAX_QUEUED)
     rows = (await conn.execute(query)).all()

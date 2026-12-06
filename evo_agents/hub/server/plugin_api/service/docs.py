@@ -1,8 +1,4 @@
-"""The documents of a project an isolated plugin saves (``routes.docs``), granted ``docs:write`` in a project that
-has the feature docs on. Both routes run the code of a member's request (``evo_agents.hub.server.docs``) in the name
-of the admin who granted the plugin its permissions (``service.access.acting``), the author of each version and the
-uploader of each image. A slug without the prefix ``<plugin>-`` is a 422, so a plugin never writes a document a member
-or another plugin keeps; a ``label`` is a 422 too, as a plugin's document carries the project's."""
+"""The documents of a project an isolated plugin saves, under slugs that start with ``<plugin>-``."""
 
 from __future__ import annotations
 

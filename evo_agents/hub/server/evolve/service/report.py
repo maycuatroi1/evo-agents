@@ -1,16 +1,4 @@
-"""The end of an evolution of the Curator (POST /v1/worker/runs/{id}/evolve/report, ``evo_agents.hub.server.evolve``).
-
-An evolution of target git ends with the branch its run pushed: when the evolution names an accepted proposal whose
-change is still planned, on that change's repo and branch, the change goes on as a Builder's would
-(``change_shift.builder_ended``): it waits for its pull request (GitHub) or its Judge (GitLab), and the hub's Curator
-change flow takes it from there. Without one the branch stays as it is and the evolution says why; the hub makes no
-change without an accepted proposal.
-
-An evolution of target agent_config ends with its best candidate, which becomes the agent profile's next version
-(``system_curation.apply_evolved``) only when it wins on the holdout split, or regresses on none of its tasks, and the
-profile still holds what the evolution started from. The worker reports those holdout scores in ``holdout``; without
-them nothing is pinned, and the evolution says why.
-"""
+"""The end of an evolution of the Curator."""
 
 from __future__ import annotations
 

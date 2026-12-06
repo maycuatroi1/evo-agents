@@ -51,7 +51,7 @@ class DlpFinding(BaseModel):
 class DlpInspection(BaseModel):
     mode: Mode
     blocked: bool
-    text: str  # the text as the policy sends it: redacted in redact mode, as given otherwise
+    text: str
     findings: list[DlpFinding]
 
 

@@ -1,9 +1,4 @@
-"""What a project's admin does with its outbound webhooks: list them, add one (its signing secret answered in that
-answer alone), change its URL, events or switch, give it a new secret, delete it with its outbox, and list its latest
-deliveries. Each is the admin's of the project: a webhook's URL may hold a receiver's key. The secret is sealed under
-EVO_HUB_SECRETS_KEY (``webhook_events.webhook_aad``), and no answer but the two that make one, no log line and no
-audit row holds it.
-"""
+"""What a project's admin does with its outbound webhooks."""
 
 from __future__ import annotations
 

@@ -14,7 +14,7 @@ from evo_agents.hub.server.chats.models.views import ChatAuthor
 from evo_agents.hub.server.errors import ErrorBody
 
 ATTACHED = "attached"
-MAX_QUERY_CHARS = 1024  # an output's name may carry its path below .evo-run/outputs/
+MAX_QUERY_CHARS = 1024
 REFUSALS: dict[int | str, dict[str, Any]] = {code: {"model": ErrorBody} for code in (403, 404, 422)}
 DocName = Annotated[
     str,

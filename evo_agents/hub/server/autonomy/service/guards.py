@@ -1,18 +1,4 @@
-"""K8 and K12 at the routes (plan autonomy-levels, criterion a6): a write to a route that keeps credentials (secrets,
-accounts: K8) or rules (grants, policies, agent profiles, the org and its ceilings: K12), made with the credential of a
-run (the agent of a run on /mcp, ``security.RunScope``, or a run's token on the REST API, ``runs.service.access``:
-``Principal.acts_for_run``), reads the mode of the run's principal for the class, the stricter of the run's snapshot
-and the value now (``run_autonomy.recheck``).
-
-- deny: 403, naming the class, the mode and its source.
-- ask: 403 too, telling the agent to ask its principal (ask_member), who makes the change themself.
-- notify and auto: the route goes on and its own rules hold, as before; so does a run without a snapshot.
-
-A caller that is no run's agent, a member or an admin, is never held here: K8 and K12 are what a run may do for its
-principal. Every refusal writes the audit row ``autonomy.refused``, and every decision the ledger S1's
-(``autonomy_ledger``). Each guard is a dependency of the routes, so it
-holds whichever way the route is reached; a read (GET, HEAD, OPTIONS) is never held.
-"""
+"""The K8 and K12 guards on routes that keep credentials or rules, for writes made with a run's credential."""
 
 from __future__ import annotations
 
@@ -68,5 +54,5 @@ async def _k12(request: Request, user: CurrentUser) -> None:
     await held(request, user, "K12")
 
 
-K8 = Depends(_k8)  # the routes that write secrets and accounts
-K12 = Depends(_k12)  # the routes that write grants, policies, agent profiles, the org and its ceilings
+K8 = Depends(_k8)
+K12 = Depends(_k12)

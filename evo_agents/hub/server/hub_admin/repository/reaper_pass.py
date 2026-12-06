@@ -1,12 +1,4 @@
-"""When the reaper last passed, for ``/v1/health`` (``evo_agents.hub.server.hub_admin.routes.health``): the end of the
-newest job hub.recover_runs (``runs.service.reaper.recover_runs``) that succeeded, read from procrastinate's tables, and
-whether the hub's worker ever queued that job.
-
-A job that failed or still runs is no pass: a reaper that raises on every pass, or hangs, ends no run past its timeout
-and no lost run, and the health check says so. The newest succeeded job is looked for among the last LOOKBACK_JOBS jobs
-only, so a reaper that failed for days costs the check no scan of the whole queue: the pass it finds none of is older
-than any limit the check compares it with.
-"""
+"""When the reaper last passed, for /v1/health, read from procrastinate's tables."""
 
 from __future__ import annotations
 
@@ -18,9 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from evo_agents.hub import jobs
 
-LOOKBACK_JOBS = 50_000  # the newest jobs of every task the newest pass is looked for in: about a day of them
+LOOKBACK_JOBS = 50_000
 
-# procrastinate's tables, which the hub reads here and never writes: the columns this check uses
 _jobs = table("procrastinate_jobs", column("id"), column("task_name"), column("status"))
 _events = table("procrastinate_events", column("job_id"), column("at"))
 _periodic = table("procrastinate_periodic_defers", column("task_name"))

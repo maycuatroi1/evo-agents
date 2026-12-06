@@ -1,8 +1,4 @@
-"""How the hub reads a credential share (``evo_agents.hub.credentials.shares``): the shares of some secrets read in one
-query, as ``credentials.models.shares.CredentialShare``, which GET /v1/secrets, GET /v1/accounts and the share routes
-(``evo_agents.hub.server.credentials.service.shares``) give their owner. A share names its secret, grantee, projects and the
-logins of who created and revoked it; never a value.
-"""
+"""How the hub reads credential shares."""
 
 from __future__ import annotations
 

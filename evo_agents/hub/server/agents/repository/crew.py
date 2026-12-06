@@ -48,7 +48,7 @@ async def run_row(conn: AsyncConnection, run_id: int):
 
 
 async def asked_runs(conn: AsyncConnection, run_id: int) -> list:
-    r, b = tables.runs, tables.agent_ask_briefs.alias("asker")  # the query joins the brief table itself
+    r, b = tables.runs, tables.agent_ask_briefs.alias("asker")
     by_brief = exists().where(b.c.run_id == r.c.id, b.c.asked_by_run_id == run_id)
     query = _runs_query().where(or_(r.c.spawned_by_run_id == run_id, by_brief), r.c.id != run_id)
     return list((await conn.execute(query)).all())

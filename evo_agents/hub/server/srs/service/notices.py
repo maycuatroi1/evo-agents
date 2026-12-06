@@ -1,41 +1,4 @@
-"""What the plugin srs tells members in their Inbox and on their channels: a version that waits for its reviewers, and a
-review that reached the author of a version.
-
-``srs_review`` goes to the reviewers of a version in review once it may be approved, so that nobody is asked to look at
-a version @ba is still reviewing or whose findings to decide are still open:
-
-- when it enters review and the hub handed @ba no review of its round (the agent type is off or past its cap, or the
-  project has none; ``auto_review``);
-- when @ba's review of its round ends, whatever it ended as (``handlers.review_ended``), and the document has no open
-  finding of level decide;
-- when the last open finding of level decide of the document is settled or waived (``findings_settled``) while the
-  version is in review and @ba's review of its round is no longer queued or running.
-
-With the config's ``wait_for_ba`` off, nothing of @ba holds an approval, so the reviewers are told as soon as the version
-or the use case enters review, @ba's review handed or not; the body says when @ba is still reviewing.
-
-The reviewers are the members the config's ``reviewers`` names, else every writer and admin of the project; of them,
-only those who may review the version now: a grant of writer, the document's label visible through the project's hub
-sink, and no version written since the one approved last unless ``self_approval`` is on. When the config names members
-of whom none may review it now, every writer who may is told instead, so the version never waits for nobody. Each is
-told once per version and round: the details keep the version's id and round, and a later call finds them.
-
-When the config's ``owners`` names owners of the group of a use case to review, those owners are its reviewers, not the
-members ``reviewers`` names, and an owner who wrote a revision of it since its newest release is left out unless
-``self_approval`` is on; the use cases of no group named keep the rule above. When no owner may review any of them, the
-project's admins who may are told. Each member's notice then names, and links, the use cases they may decide.
-
-A use case sent to review on its own (``reviews.submit_use_case``) tells its reviewers the same way
-(``tell_case_reviewers``): when it is sent and @ba reviews nothing, or when @ba's review of its round ends, once no
-finding of level decide about it (or the whole document) is open. Its reviewers are those of a version, but the author
-rule is the use case's: whoever wrote a revision of it since its newest release is left out. Each is told once per
-revision and round. The notice of a version names each use case to review with its revision and the link of its
-review, and links that review when there is one use case, else the list of what waits.
-
-``srs_reviewed`` goes to the author of a version when a reviewer asks for changes on it, or when it is approved; to the
-author of a use case's revision when a reviewer asks for changes on that use case, or approves it into the baseline,
-with the link of its review. A reviewer who is the author (``self_approval``) is not told of their own review.
-"""
+"""What the plugin srs tells members: a version or a use case that waits for its reviewers, and a review reached."""
 
 from __future__ import annotations
 
@@ -52,11 +15,11 @@ from evo_agents.hub.server.srs.repository.store import DocumentRow, Settings, Ve
 from evo_agents.hub.server.srs.service import findings, use_case_reviews
 from evo_agents.hub.server.srs.service.use_case_reviews import CaseState, case_name
 
-REVIEW = "srs_review"  # evo_agents.hub.runs.core.NOTICE_KINDS: a version waits for its reviewers
-REVIEWED = "srs_reviewed"  # evo_agents.hub.runs.core.NOTICE_KINDS: a review reached the version's author
-READY, CHANGES, APPROVED = "ready", "changes_requested", "approved"  # the ``event`` of a notice's details
+REVIEW = "srs_review"
+REVIEWED = "srs_reviewed"
+READY, CHANGES, APPROVED = "ready", "changes_requested", "approved"
 IN_REVIEW = "in_review"
-LISTED_CASES = 10  # the use cases a notice's body names; the review page lists them all
+LISTED_CASES = 10
 
 
 def _details(doc: DocumentRow, held: VersionRow, event: str, **more) -> dict:
@@ -89,7 +52,7 @@ async def reviewers(
 ) -> list[int]:
     rules = await signals.project_rules(conn, project_id)
     grants = await people.grants(conn, project_id)
-    seen = {}  # the writers who read the document, by id, with their role
+    seen = {}
     for user_id, role, max_level in grants:
         if not holds(role, "writer"):
             continue
@@ -105,7 +68,7 @@ async def reviewers(
     for case in owned:
         named = {owner.lower() for owner in case.owners}
         found += [user_id for user_id in seen if logins.get(user_id) in named and user_id not in case.authors]
-    if not found:  # no owner may review them: the admins who may
+    if not found:
         found = [
             user_id
             for user_id, role in seen.items()
@@ -127,7 +90,7 @@ async def _without_owners(
 ) -> list[int]:
     if settings.self_approval:
         barred = set()
-    elif cases:  # barred from every one of them
+    elif cases:
         barred = set.intersection(*(set(case.authors) for case in cases))
     else:
         barred = await use_case_reviews.authors_since(conn, doc, held.number)
@@ -179,7 +142,7 @@ def _body(project: str, doc: DocumentRow, held: VersionRow, cases: list[CaseStat
         lines.append("@ba did not review this round.")
     elif run.state == "done":
         lines.append(f"@ba reviewed it (run #{run.id}).")
-    elif run.state in ACTIVE_STATES:  # told before @ba ends: the config's wait_for_ba is off
+    elif run.state in ACTIVE_STATES:
         lines.append(f"@ba is still reviewing it (run #{run.id}): you may decide without waiting for its findings.")
     else:
         lines.append(f"@ba's review (run #{run.id}) ended {run.state}: review it without @ba's findings.")
@@ -208,7 +171,7 @@ async def tell_reviewers(
     cases_named = [case.code or case.key for case in cases]
     waiting = [case for case in cases if case.state not in use_case_reviews.DONE]
     links = {case.code or case.key: store.case_path(rules.name, doc.slug, held.number, case.key) for case in waiting}
-    if len(waiting) == 1:  # one use case to read: its review, else the list of what waits
+    if len(waiting) == 1:
         link = store.case_path(rules.name, doc.slug, held.number, waiting[0].key)
     else:
         link = store.queue_path(rules.name)

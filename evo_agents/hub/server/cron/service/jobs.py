@@ -24,7 +24,7 @@ from evo_agents.hub.server.security import Principal, holds
 
 log = logging.getLogger(__name__)
 
-DEFAULT_TIMEOUT = 30  # minutes a command may run
+DEFAULT_TIMEOUT_MINUTES = 30
 MAX_TIMEOUT = 240
 MAX_PROMPT = 20_000
 MAX_COMMAND = 4_000
@@ -48,7 +48,7 @@ def _writer(access: ProjectAccess, doing: str) -> None:
         raise Forbidden(f"{doing} a cron job of project {access.name} needs the writer role on it; you hold {held}")
 
 
-writer = _writer  # what an agent's offer of a job checks of who creates it (``offers``)
+writer = _writer
 
 
 def can_change(access: ProjectAccess, user: Principal, job: cron_store.Job) -> bool:
@@ -93,7 +93,7 @@ def _out(access, user, job: cron_store.Job, last: dict | None, cost: float) -> C
         name=job.name,
         cron=job.cron,
         timezone=job.timezone,
-        kind=job.kind,  # type: ignore[arg-type]  # the table's check holds it to KINDS
+        kind=job.kind,  # type: ignore[arg-type]
         agent=job.agent,
         chat_id=job.chat_id,
         prompt=job.prompt,
@@ -186,7 +186,7 @@ async def _command_work(conn, access: ProjectAccess, body: CronJobPut) -> dict:
         raise Unprocessable("a job of kind command needs command, the shell command line it runs")
     if len(command) > MAX_COMMAND:
         raise Unprocessable(f"the command is {len(command)} characters; a job takes at most {MAX_COMMAND}")
-    timeout = DEFAULT_TIMEOUT if body.timeout_minutes is None else body.timeout_minutes
+    timeout = DEFAULT_TIMEOUT_MINUTES if body.timeout_minutes is None else body.timeout_minutes
     if not 1 <= timeout <= MAX_TIMEOUT:
         raise Unprocessable(f"timeout_minutes is {timeout}: a command runs 1 to {MAX_TIMEOUT} minutes")
     repo = _blank(body.repo)
@@ -276,7 +276,7 @@ async def put(engine: AsyncEngine, user: Principal, project: str, name: str, bod
         action = audit.CRON_CREATE if held is None else audit.CRON_UPDATE
         await _record(conn, user, access, action, name, revision)
         written = await cron_store.one(conn, access.project_id, name)
-        assert written is not None  # written in this transaction
+        assert written is not None
         out = await _shown(conn, access, user, written)
         return CronJobWritten(**out.model_dump(), created=held is None, changed=True)
 
@@ -328,7 +328,7 @@ async def fire_now(engine: AsyncEngine, user: Principal, project: str, name: str
     async with UnitOfWork(engine) as conn:
         access, job = await _managed(conn, user, project, name, "firing")
         fire = await cron_store.add_fire(conn, job.id, datetime.now(UTC), manual=True, actor_id=user.user_id)
-        if fire is None:  # the same microsecond as a fire before: a double press
+        if fire is None:
             raise Conflict(f"cron job {name} was fired at this moment already")
         await _record(conn, user, access, audit.CRON_RUN, name, job.revision)
         return fire

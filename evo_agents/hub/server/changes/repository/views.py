@@ -1,4 +1,4 @@
-"""Reading and writing a change of the Curator (``evo_agents.hub.server.changes.service.job`` describes the design):
+"""Reading and writing a change of the Curator (``docs/curator.md`` describes the design):
 the query of a change's view, a change by plan or by id, its repos, a write of it, the
 charter of its project, its proposal's tier, and what a run of the Curator reads of its change, proposal and plan."""
 

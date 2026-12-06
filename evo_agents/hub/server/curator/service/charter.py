@@ -88,10 +88,10 @@ async def _time_zone_known(conn: AsyncConnection, name: str) -> None:
 
 def _stored(body: CharterWrite, current) -> dict:
     stored = body.model_dump(mode="json")
-    for key in ("window", "pacing", "night_budget_usd"):  # a charter has a window or pacing: the other is left out
+    for key in ("window", "pacing", "night_budget_usd"):
         if stored[key] is None:
             del stored[key]
-    if stored["review"].get("trigger") is None:  # a charter without a trigger keeps what it stored before
+    if stored["review"].get("trigger") is None:
         stored["review"].pop("trigger", None)
     if stored["judge"]["hidden_checks"] is None:
         kept = (current.body.get("judge") or {}).get("hidden_checks") if current is not None else None

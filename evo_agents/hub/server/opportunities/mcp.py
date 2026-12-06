@@ -1,8 +1,4 @@
-"""What the MCP tools ``opportunity_list``, ``opportunity_show`` and ``opportunity_evidence`` answer (plan
-opportunity-intake): the text a model reads and the JSON beside it. ``evo_agents.hub.server.mcp.core`` resolves the caller's
-access and calls ``answer``; the data is the routes' own (``opportunities``, ``opportunity_evidence``), so a reader
-without a grant on another project sees a hidden count and no code of it.
-"""
+"""What the MCP tools of opportunities answer."""
 
 from __future__ import annotations
 

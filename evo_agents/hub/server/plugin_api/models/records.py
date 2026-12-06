@@ -14,10 +14,10 @@ from evo_agents.hub.server.base.models import StrictModel
 
 COLLECTION = r"^[a-z][a-z0-9_-]{0,62}$"
 KEY = r"^[A-Za-z0-9][A-Za-z0-9._~:@=+-]{0,199}$"
-MAX_BODY_BYTES = 64 * 1024  # a record's body as compact JSON
+MAX_BODY_BYTES = 64 * 1024
 MAX_PAGE = 200
-WRITER = "writer"  # the audience that is the record's writer alone
-EVERYONE = "everyone"  # the audience that is every person the level reaches
+WRITER = "writer"
+EVERYONE = "everyone"
 AUDIENCES = (WRITER, EVERYONE)
 
 
@@ -32,10 +32,10 @@ class Reach:
     project_id: int
     plugin_id: int
     rules: ProjectRules
-    max_level: str | None  # the highest level the call reaches; None reaches none
-    user_id: int | None = None  # the person the call is for; None for a call with no caller
-    sink: str | None = None  # the sink the call reads through; None reads by the grant alone
-    people: frozenset[int] = field(default_factory=frozenset)  # who the read must be cleared for (the chat run's two)
+    max_level: str | None
+    user_id: int | None = None
+    sink: str | None = None
+    people: frozenset[int] = field(default_factory=frozenset)
 
     def sees_level(self, level: str) -> bool:
         label = {"level": level, "projects": [self.rules.name]}

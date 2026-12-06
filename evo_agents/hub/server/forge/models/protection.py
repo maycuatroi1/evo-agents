@@ -11,11 +11,11 @@ from pydantic import BaseModel, Field
 
 from evo_agents.hub.curator import judge
 
-PROTECTION = "curator.protection"  # a repo's ruleset was checked: "<project> repo=<name> protected=<bool>"
-PROTECTION_DAYS = 2  # a ruleset check older than this no longer lets a Builder run
-RECHECK_HOURS = 24  # the job checks a ruleset again once its last check is this old
-WAITING_RECHECK = timedelta(hours=1)  # how often the job checks again a ruleset that did not pass a change waits for
-MAX_CHECKS = 20  # rulesets the job checks in one pass, for each of its two kinds of check
+PROTECTION = "curator.protection"
+PROTECTION_DAYS = 2
+RECHECK_HOURS = 24
+WAITING_RECHECK = timedelta(hours=1)
+MAX_CHECKS = 20
 GUIDE = 'docs/curator.md, under "Two GitHub Apps and the ruleset"'
 
 

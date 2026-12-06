@@ -1,7 +1,4 @@
-"""The probes of a project as their readers read them, and what other modules call: ``store`` (a proposal's probe, a
-review run's, an admin's or a core plugin's rule's), ``attach`` (the probes of a proposal take the change accepting it
-made), ``of_proposal`` and ``verify_shown`` (who reads the verify, the answer key). The reads of the routes
-(``listed``, ``one``) take the app's engine and open the request's transaction (``UnitOfWork``)."""
+"""The probes of a project as readers read them, and what other modules call."""
 
 from __future__ import annotations
 

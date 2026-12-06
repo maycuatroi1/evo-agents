@@ -1,5 +1,5 @@
 """What the job ``curator.changes`` reads again of the changes it no longer moves on itself
-(``evo_agents.hub.server.changes.service.job`` describes the design): every WATCH_EVERY, a pull request left open for its owner,
+(``docs/curator.md`` describes the design): every WATCH_EVERY, a pull request left open for its owner,
 and the branch of a planned change whose plan has no step ready; merged or closed by hand, the change settles so."""
 
 from __future__ import annotations
@@ -23,8 +23,8 @@ from evo_agents.infra.times import instant
 
 log = logging.getLogger(__name__)
 
-WATCH_EVERY = timedelta(hours=1)  # how often the job reads a pull request left open for its owner
-MAX_WATCH = 20  # pull requests left open one pass of the job reads
+WATCH_EVERY = timedelta(hours=1)
+MAX_WATCH = 20
 
 
 async def _left_open(engine: AsyncEngine) -> list:
@@ -49,7 +49,7 @@ async def _watch(engine: AsyncEngine, app: GitHubApp, change) -> str:
             return await pulls.pull(app, token, owner, name, change.pr_number)
 
         found = await pulls.with_token(app, owner, name, "read", read)
-    except GitHubRefused as exc:  # read again after WATCH_EVERY, not at every pass
+    except GitHubRefused as exc:
         async with engine.begin() as conn:
             await set_change(conn, change.id)
         log.warning("a pull request left open could not be read", extra={"change_id": change.id, "why": str(exc)})
@@ -60,7 +60,7 @@ async def _watch(engine: AsyncEngine, app: GitHubApp, change) -> str:
             return "moved"
         settled = await _settle(conn, locked, found)
         if settled is None:
-            await set_change(conn, change.id)  # read again after WATCH_EVERY
+            await set_change(conn, change.id)
     return settled or "still_open"
 
 
@@ -151,7 +151,7 @@ async def watch_pass(engine: AsyncEngine, app: GitHubApp, outcomes: Counter) -> 
         except GitHubUnavailable as exc:
             why = {"change_id": change.id, "why": str(exc)}
             log.warning("a pull request left open waits for GitHub", extra=why)
-        except Exception:  # one change failing leaves the others their turn
+        except Exception:
             log.exception("reading a pull request left open failed", extra={"change_id": change.id})
     for change in await _stalled(engine):
         try:
@@ -160,5 +160,5 @@ async def watch_pass(engine: AsyncEngine, app: GitHubApp, outcomes: Counter) -> 
                 outcomes[found] += 1
         except GitHubUnavailable as exc:
             log.warning("a planned change's branch waits for GitHub", extra={"change_id": change.id, "why": str(exc)})
-        except Exception:  # one change failing leaves the others their turn
+        except Exception:
             log.exception("reading a planned change's branch failed", extra={"change_id": change.id})

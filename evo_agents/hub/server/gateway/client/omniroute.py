@@ -1,19 +1,4 @@
-"""The api's client to the model gateway: OmniRoute, pinned by digest (``GATEWAY_IMAGE``), a service of
-deploy/hub/docker-compose.yml that only the api reaches, on a network of its own (docs/hub.md, section Model gateway).
-
-One root secret, EVO_HUB_GATEWAY_SECRET, configures both ends. The gateway's entrypoint derives from it the variables
-OmniRoute needs (``DERIVED``: its JWT and API key secrets, the key of its storage, the password it starts with), each
-the HMAC-SHA256 of ``CONTEXT`` and a label under the root secret, in hex; the api derives the same password and signs in
-with it (``POST /api/auth/login``), so no one copies a credential by hand and none is stored: the session cookie lives
-in the api's memory, and a 401 signs in again. Every call has a short timeout. ``GatewayError`` names the call and the
-status, never a body, which may echo a key.
-
-The typed objects are what the hub reads of the gateway's own: ``Connection`` (a provider account's key, of a catalog
-provider or of a ``Node``, an endpoint a member named), ``GatewayKey`` (an API key of the gateway, restricted to some
-connections, with an end, never logging a request: ``create_key`` always sets noLog) and ``KeyUsage`` (the requests,
-tokens and cost the gateway counted for one key). A provider's key goes to the gateway and nowhere else; the value of a
-gateway key comes back once, from ``create_key``, as a ``SecretStr``.
-"""
+"""The api's client to the model gateway, OmniRoute."""
 
 from __future__ import annotations
 
@@ -34,17 +19,17 @@ log = logging.getLogger(__name__)
 
 GATEWAY_DIGEST = "sha256:b08a12e876baa8a5ccadd1ebbe346fe7267dba3b1c9f4fd6bb02070fae41ab6c"
 GATEWAY_IMAGE = f"diegosouzapw/omniroute:{GATEWAY_VERSION}@{GATEWAY_DIGEST}"
-CONTEXT = "evo-hub-gateway/"  # what each derived value is the HMAC of, before its label
-DERIVED = {  # the gateway's variable, and the label its value is derived under
+CONTEXT = "evo-hub-gateway/"
+DERIVED = {
     "JWT_SECRET": "jwt",
     "API_KEY_SECRET": "api-key",
     "STORAGE_ENCRYPTION_KEY": "storage",
     "INITIAL_PASSWORD": "password",
 }
-TIMEOUT = 10.0  # seconds for one call, connecting included
-RELAY_TIMEOUT = httpx.Timeout(600.0, connect=TIMEOUT)  # a model's answer, streamed or not, may take minutes
+TIMEOUT = 10.0
+RELAY_TIMEOUT = httpx.Timeout(600.0, connect=TIMEOUT)
 HEALTH_TIMEOUT = 3.0
-SESSION_COOKIE = "auth_token"  # OmniRoute's dashboard session
+SESSION_COOKIE = "auth_token"
 OFF = "the model gateway is not configured: set EVO_HUB_GATEWAY_SECRET (docs/hub.md, section Model gateway)"
 
 
@@ -70,26 +55,25 @@ class GatewayError(Exception):
 @dataclass(frozen=True)
 class Connection:
     id: str
-    provider: str  # a provider of the gateway's registry, or the id of a Node
+    provider: str
     name: str
     active: bool
-    # what the gateway last saw of it: testStatus (active, error, unavailable, expired...), its error's code and type,
-    # and until when it rests after a rate limit (ISO 8601); never lastError, whose text may echo what the provider said
+    # never lastError, whose text may echo what the provider said
     test_status: str | None = None
     error_code: str | None = None
     error_type: str | None = None
     limited_until: str | None = None
-    base_url: str | None = None  # its providerSpecificData.baseUrl, which overrides its registry's URL when set
+    base_url: str | None = None
 
 
 @dataclass(frozen=True)
 class Node:
     id: str
-    kind: str  # openai-compatible or anthropic-compatible
+    kind: str
     name: str
-    prefix: str  # what the gateway reads before the slash of a model name
+    prefix: str
     base_url: str
-    api_type: str  # chat or responses
+    api_type: str
 
 
 @dataclass(frozen=True)
@@ -193,7 +177,7 @@ class GatewayClient:
                 "sign in: was its volume made with another EVO_HUB_GATEWAY_SECRET?", response.status_code
             )
         register_secret(cookie)
-        self._http.cookies.clear()  # the session goes in the header of each call, not in a jar
+        self._http.cookies.clear()
         self._cookie = cookie
         return cookie
 

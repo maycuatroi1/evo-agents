@@ -1,15 +1,4 @@
-"""Reading the documents of a project: the documents a member sees, a document's versions with their reviews, a version
-loaded whole as a ``doc.Document`` (``Snapshot``), and the plugin's effective config in the project (``settings``).
-
-A document carries a label (the project's default, or one an admin set when importing it), and every version, item,
-review and comment of it is read under that label: through the sink X-Evo-Sink names, else the project's hub sink,
-as plans are read (``ProjectAccess.visible``). A document the member cannot see answers the 404 of one that does not
-exist.
-
-An archived document (``archived_at``) is out of the list of documents unless asked for, and out of the knowledge
-graph; it is still read by its slug, and takes no write until an admin unarchives it (``writable``): its codes stay
-held in the project and its slug taken.
-"""
+"""Reading the documents of a project under their labels, a version loaded whole, and the plugin's config."""
 
 from __future__ import annotations
 
@@ -31,7 +20,7 @@ from evo_agents.hub.tables import core as tables
 from evo_agents.plugins import config as plugin_config
 
 PLUGIN = "srs"
-SINK_HEADER = "X-Evo-Sink"  # evo_agents.hub.server.plans.SINK_HEADER
+SINK_HEADER = "X-Evo-Sink"
 
 
 @dataclass(frozen=True)

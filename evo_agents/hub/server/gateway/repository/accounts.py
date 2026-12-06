@@ -36,7 +36,7 @@ async def account_pool(conn: AsyncConnection, profile_id: int | None) -> tuple[b
 def _rows(owner, project_id: int | None, on_worker, prefix: str, *, bound: bool = True):
     s, p, a, b = tables.secrets, tables.provider_accounts, tables.accounts, tables.secret_bindings
     where_bound = exists().where(b.c.secret_id == s.c.id, b.c.project_id == project_id, on_worker)
-    where_bound = where_bound if bound else true()  # an account pool's accounts are not bound to the project
+    where_bound = where_bound if bound else true()
     return (
         select(
             s.c.id,

@@ -1,36 +1,4 @@
-"""The event ``srs.version.approved`` (plan loop-engine, criterion a3), and what the plugin's own handlers of it
-(``handlers``) call.
-
-``version_approved`` emits it when a version of a document is approved, in the transaction of the approval
-(``reviews.review``): the document (slug and id), the version (number and id), the version approved before it (None
-the first time), the approver (login and id), and the codes of the items the version added, changed (their text,
-fields or place) and dropped since that one, by kind; every coded item is added the first time. Plugins granted
-``srs:read`` get it, and the plugin srs itself ungranted (``plugin_events.OWN``), at least once; the hub keeps it in
-hub_events, where the Loop reads it by cursor (``evo_agents.hub.plugin.events``).
-
-``handlers.on_version_approved`` is the plugin's events contribution ``approvals``: it calls ``auto_tasks.approved`` with the
-event's payload when the hub delivers it, in a transaction of its own, so the tasks of an approved version (frame
-tasks, comments, cancellations and @ba's split run) come from the event in every project that enables the plugin
-tasks, whether its Loop is on or off. The hub delivers it again after a failure; ``approved`` is idempotent by
-version, so a second delivery makes nothing. A delivery comes a minute or more after the approval: a project that
-enabled the plugin tasks only after the version was approved gets nothing from it, as the approval made nothing then.
-
-``use_cases_released`` releases each use case a review just made approved into the document's approved baseline
-(``revisions.release``: its revision there, never older than the one the baseline holds) and emits
-``srs.use_case.approved`` (plan srs-backlog-loop, criterion a1) for each release: the document, the version, the use
-case's code and key, its revision and the one released before it with the version that one was approved on, what the
-release did (added, changed, removed), the code (or else the title) of its direct parent item, its ``claim`` field when
-it has one, and the approver. A revision is released and emitted once, whatever reviews follow; the event of the
-version stays as it is, and a version approved emits the use cases it needs reviewed that no release told of yet,
-before its own event.
-
-``handlers.on_use_case_approved`` is the plugin's events contribution ``releases``: it calls ``auto_tasks.released`` with the
-release the event names, in a transaction of its own, so the frame task of a new use case, the comments on the tasks of
-one that changed and the cancellations of one removed come from each use case's approval, not from its version's.
-
-A payload carries ids, codes and states, never the text of a document: a plugin that needs more reads the document
-through the API with its grant. ``v`` is the version of its shape (``hub_events.VERSION``).
-"""
+"""The events ``srs.version.approved`` and ``srs.use_case.approved``, and what the plugin's handlers of them call."""
 
 from __future__ import annotations
 
@@ -53,7 +21,7 @@ from evo_agents.hub.server.srs.service.use_case_reviews import REMOVED, CaseStat
 APPROVED = hub_events.SRS_APPROVED
 USE_CASE_APPROVED = hub_events.SRS_USE_CASE_APPROVED
 ADDED, CHANGED, DROPPED = "added", "changed", "dropped"
-_CHANGES = {"added": ADDED, "changed": CHANGED, "moved": CHANGED, "removed": DROPPED}  # of ``diff.ItemChange``
+_CHANGES = {"added": ADDED, "changed": CHANGED, "moved": CHANGED, "removed": DROPPED}
 
 
 def item_changes(old: Document | None, new: Document) -> dict[str, dict[str, list[str]]]:
@@ -139,7 +107,7 @@ async def use_cases_released(
         release_id = await revisions.release(conn, doc.id, revision, version.id, change, approver.user_id)
         if release_id is not None:
             made.append((case, revision, before, change, release_id))
-    batch = [release_id for *_, release_id in made]  # the releases of this review: one split run for their frames
+    batch = [release_id for *_, release_id in made]
     done = []
     for case, revision, before, change, release_id in made:
         held = (now, next((item for item in now.items if item.key == case.key), None))

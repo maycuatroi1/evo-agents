@@ -129,11 +129,11 @@ async def create(conn: AsyncConnection, params: dict, context: CoreContext) -> M
     as_member = Writer(access, member.user_id, config, context.sink)
     task = _task(params.get("arguments") or {})
     parent = await _parent(conn, as_member, task, splitting)
-    if splitting and parent is not None:  # a child task links its frame task's use cases
+    if splitting and parent is not None:
         held = (await links.codes(conn, access, context.sink, [parent.id]))[parent.id]
         task.links.use_cases = list(dict.fromkeys([*task.links.use_cases, *held]))
     number = await writes.create(conn, as_member, task)
-    if context.jobs is not None:  # the knowledge graph's tickets are the tasks
+    if context.jobs is not None:
         await graph_changed(context.jobs, conn, access)
     ref = config.ref(number)
     linked = f", linked to {', '.join(task.links.use_cases)}" if task.links.use_cases else ""

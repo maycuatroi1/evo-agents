@@ -1,8 +1,4 @@
-"""The reversal of an answer the hub gave in a person's place (``answered_via`` autopilot or rule): the person asked,
-or anyone who may answer the decision (``answers.asked_of``), gives another answer once. The decision keeps the new
-answer with ``reversed_at``; the run that goes on from the one that took the hub's answer gets the reversal with the
-decision's ``undo``: in its inbox while it is alive, through the run that resumes it when it is parked, or through a
-follow-up when it ended done or failed. The audit row decision.reverse names both answers."""
+"""Reversing an answer the hub gave in a person's place."""
 
 from __future__ import annotations
 
@@ -26,7 +22,7 @@ from evo_agents.hub.server.runs.service.dispatch import check_dispatcher
 
 log = logging.getLogger("evo_agents.hub.server.decisions")
 
-REVERSIBLE_VIAS = ("autopilot", "rule")  # the answers the hub gives in a person's place, which a person may reverse
+REVERSIBLE_VIAS = ("autopilot", "rule")
 
 
 def reversal_message(decision_id: int, row, chosen: dict | None, text: str | None, login: str) -> str:
