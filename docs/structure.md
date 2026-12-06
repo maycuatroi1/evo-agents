@@ -242,7 +242,7 @@ error pass.
 ## Splitting a module
 
 Split it one seam at a time. A seam is a group of functions, with the state they share, that call each other far
-more than they call the rest of the module. The sections a module marks with comments are often seams.
+more than they call the rest of the module. Functions that share a prefix or a piece of state are often one.
 
 1. Pick the module from the report. For each seam, list who imports its names (`kg_impact` of the evo-kg graph, or
    `grep -rn "from evo_agents.<module> import"`) and which tests patch them.

@@ -74,10 +74,10 @@ MANIFEST = {
 import evo_agents.hub.server.core_plugin_api as hub
 
 sent = await hub.notify(
-    conn,                      # the transaction that wrote the change
-    hub.plugin(__name__),      # the plugin's handle
-    project,                   # the project's name
-    "tasks_assigned",          # a kind the manifest declares
+    conn,  # the transaction that wrote the change
+    hub.plugin(__name__),  # the plugin's handle
+    project,  # the project's name
+    "tasks_assigned",  # a kind the manifest declares
     users=[user_id, ...],
     title="T-42 assigned to you",
     body="alice assigned you T-42: Pay by card",

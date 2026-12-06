@@ -54,6 +54,7 @@ GLOBAL_TESTS = (
     "tests/hub/test_contract.py",
     "tests/test_no_raw_sql.py",
     "tests/test_structure.py",
+    "tests/test_comments.py",
     "tests/hub/test_schema_metadata.py",
     "tests/test_test_hygiene.py",
 )
