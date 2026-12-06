@@ -11,27 +11,26 @@ from evo_agents.kg.visibility import Visibility
 
 
 def node_rows(view, ceiling: tuple[int, int] | None, kinds=()) -> Iterator[tuple]:
-    wanted = set(kinds)
-    for n in view.snap.nodes:
-        if (not wanted or n["kind"] in wanted) and Visibility.reads(Visibility.policy(n), view.reader, ceiling):
+    for n in view.node_dicts(kinds):
+        if Visibility.reads(Visibility.policy(n), view.reader, ceiling):
             n = view.read(n, ceiling)
             yield n["id"], n["kind"], n["name"], json.dumps(n["props"])
 
 
 def edge_rows(view, ceiling: tuple[int, int] | None, rel: str) -> Iterator[tuple[str, str]]:
-    for e in view.snap.edges:
-        if e["rel"] == rel and Visibility.reads(Visibility.policy(e), view.reader, ceiling):
+    for e in view.edge_dicts((rel,)):
+        if Visibility.reads(Visibility.policy(e), view.reader, ceiling):
             yield e["src"], e["dst"]
 
 
 def item_rows(view, ceiling: tuple[int, int] | None) -> Iterator[tuple]:
-    for row in sorted((r for r in view.snap.units.values() if r[2] == ""), key=lambda r: r[1]):
+    for row in sorted((r for r in view.unit_rows() if r[2] == ""), key=lambda r: r[1]):
         seen = within(view.reader, row[7]) and Visibility.reads((row[8] or 0, row[9] or 0), view.reader, ceiling)
         yield row[1], row[3], row[4], 1 if seen else 0
 
 
 def cluster_rows(view) -> list[tuple]:
-    found = view.snap.found
+    found = view.clusters()
     if found is None:
         return []
     return sorted(

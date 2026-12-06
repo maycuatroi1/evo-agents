@@ -28,17 +28,17 @@ def thresholds() -> list[float]:
 
 def entity_names(view) -> dict[str, list[str]]:
     out: dict[str, set[str]] = defaultdict(set)
-    for n in view.snap.nodes:
-        if n["id"].startswith(ENTITY_PREFIX) and n["props"].get("deprecated") is None:
+    for n in view.node_dicts(prefix=ENTITY_PREFIX):
+        if n["props"].get("deprecated") is None:
             out[n["kind"]].add(n["name"])
     return {k: sorted(v) for k, v in sorted(out.items())}
 
 
 def merged_pairs(view) -> list[Pair]:
     found: set[Pair] = set()
-    for e in view.snap.edges:
+    for e in view.edge_dicts((MERGE_REL,)):
         props = e["props"]
-        if e["rel"] != MERGE_REL or props.get("undone") or e.get("deprecated"):
+        if props.get("undone") or e.get("deprecated"):
             continue
         a, b, kind = props.get("name"), props.get("with"), props.get("kind")
         if isinstance(a, str) and isinstance(b, str) and isinstance(kind, str) and a != b:

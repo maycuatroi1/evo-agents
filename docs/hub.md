@@ -5012,6 +5012,13 @@ file mounts the volume `kg-files` at `/kg-files` on the api and worker-kg. A mis
 evo-agents hub kg pack --project demo          # the head's file, unless it is there; --again writes it anyway
 ```
 
+`evo_agents.kg.buildfile.view.BuildFile` maps a file, and its `view(reader, ceiling, tuning)` reads it as one reader with
+the surface of a snapshot view that kg_search, the walk and the hub's runs read: the four text tables, the vectors (f16,
+scored in chunks without a copy of the matrix; the query's vector is computed in the api), the walk, the asked rows and
+the clusters. kg_search on a file gives the ids, in the same order, that the snapshot of the same rows gives;
+`tests/kg/test_build_file_golden.py` compares it with answers recorded from the snapshot (`EVO_KG_RECORD_GOLDEN=1`
+records them again). The provenance is not in the file, so a caller that reads units passes them to `BuildFile`.
+
 **Graph files of older builds.** Builds before 0248 uploaded the graph's SQLite file to the bucket as a blob of kind
 `kg-graph` (`artifact_sha256`, `artifact_size`, and `artifact_reused_from` when a build of unchanged content pointed at
 an earlier build's file). Those columns stay, null for every new build, and so do the files until the retention deletes

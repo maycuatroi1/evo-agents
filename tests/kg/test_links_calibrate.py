@@ -1,5 +1,3 @@
-from types import SimpleNamespace
-
 import pytest
 
 from evo_agents.cli import main
@@ -11,7 +9,18 @@ NAMES = [f"concept {i}" for i in range(12)]
 ALIASES = {n: f"{n} alias" for n in NAMES}
 
 
-def view_with_merges(undone: tuple[str, ...] = ()) -> SimpleNamespace:
+class MergeView:
+    def __init__(self, nodes: list[dict], edges: list[dict]):
+        self.nodes, self.edges = nodes, edges
+
+    def node_dicts(self, kinds=(), *, node_id=None, prefix=None):
+        return (n for n in self.nodes if prefix is None or n["id"].startswith(prefix))
+
+    def edge_dicts(self, rels=()):
+        return (e for e in self.edges if not rels or e["rel"] in rels)
+
+
+def view_with_merges(undone: tuple[str, ...] = ()) -> MergeView:
     nodes = [
         {"id": f"entity:Concept:{n}", "kind": "Concept", "name": n, "props": {}} for n in NAMES + list(ALIASES.values())
     ]
@@ -22,7 +31,7 @@ def view_with_merges(undone: tuple[str, ...] = ()) -> SimpleNamespace:
         }
         for n, a in ALIASES.items()
     ]
-    return SimpleNamespace(snap=SimpleNamespace(nodes=nodes, edges=edges))
+    return MergeView(nodes, edges)
 
 
 def embed(texts):
@@ -74,7 +83,7 @@ def test_no_threshold_when_decoys_are_as_near_as_the_true_pairs():
 
 def test_no_merge_is_no_true_pair():
     view = view_with_merges()
-    view.snap.edges.clear()
+    view.edges.clear()
     with pytest.raises(calibrate.CalibrateError):
         calibrate.calibrate(view, embed, seed=1)
 

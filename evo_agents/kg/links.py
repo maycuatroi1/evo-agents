@@ -98,11 +98,13 @@ class LinkGraph:
 
 def read(view: SnapshotView) -> LinkGraph:
     g = LinkGraph()
-    for n in view.snap.nodes:
+    for n in view.node_dicts():
         if view.sees(n):
             path = view.read(n)["props"].get("path")
             g.add_node(n["id"], n["kind"], n["name"], path if isinstance(path, str) else None)
-    edges = sorted((e for e in view.snap.edges if view.sees(e)), key=lambda e: (e["src"], e["rel"], e["dst"], e["id"]))
+    edges = sorted(
+        (e for e in view.edge_dicts() if view.sees(e)), key=lambda e: (e["src"], e["rel"], e["dst"], e["id"])
+    )
     for e in edges:
         g.add_edge(e["src"], e["rel"], e["dst"], e["status"])
     return g

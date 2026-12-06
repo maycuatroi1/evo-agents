@@ -6,6 +6,7 @@ import copy
 import json
 from array import array
 from collections import Counter, defaultdict
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 
@@ -14,7 +15,6 @@ from evo_agents.kg.graph.model import (
     Clusters,
     guards_text,
     label_columns,
-    read_as,
     stored_audience,
     stored_guards,
     within,
@@ -394,7 +394,7 @@ class Snapshot:
         return snapshot_delta.apply(self, delta)
 
 
-class SnapshotView:
+class SnapshotView(snapshot_text.TextReads):
     def __init__(self, snap: Snapshot, reader: frozenset[str], ceiling: tuple[int, int] | None, tuning):
         self.snap, self.reader, self.ceiling, self.tuning = snap, reader, ceiling, tuning
         self._edge_ids: dict[str, dict] | None = None
@@ -411,14 +411,17 @@ class SnapshotView:
 
     def close(self) -> None: ...
 
-    def sees(self, x: dict) -> bool:
-        return Visibility.sees(Visibility.policy(x) if "guards" in x else x["label"], self.reader)
+    @property
+    def text(self) -> snapshot_text.TextIndex:
+        return self.snap.text
 
-    def under(self, e: dict, ceiling: tuple[int, int] | None) -> bool:
-        return Visibility.under(Visibility.policy(e), self.reader, ceiling)
+    @property
+    def vectors(self) -> snapshot_text.Vectors | None:
+        return self.snap.vectors
 
-    def read(self, x: dict, ceiling: tuple[int, int] | None = None) -> dict:
-        return read_as(x, self.reader, ceiling if ceiling is not None else self.ceiling) or x
+    @property
+    def asked(self) -> tuple[tuple, ...]:
+        return self.snap.asked
 
     def nodes(self, ids) -> dict[str, dict]:
         out, sees, policy = {}, self.sight.sees, self.sight.policies.node
@@ -427,12 +430,6 @@ class SnapshotView:
             if i is not None and sees[policy[i]]:
                 out[nid] = dict(self.read(self.snap.nodes[i]))
         return out
-
-    def node(self, node_id: str) -> dict | None:
-        return self.nodes([node_id]).get(node_id)
-
-    def labels(self, ids) -> dict[str, tuple]:
-        return {nid: n["label"] for nid, n in self.nodes(ids).items()}
 
     def exact(self, query: str, *, limit: int = 50, kinds=()) -> list[str]:
         wanted, sees, policy = set(kinds or ()), self.sight.sees, self.sight.policies.node
@@ -516,60 +513,6 @@ class SnapshotView:
         nid = self.snap.aliases.get(alias)
         return nid if nid is not None and self.node(nid) is not None else None
 
-    @property
-    def ranker(self):
-        return snapshot_text.Ranker(self)
-
-    def search(self, query: str, *, limit: int = 50, **kw) -> list[str]:
-        return self.ranker.search(query, limit=limit, **kw)
-
-    def search_scored(self, query: str, *, limit: int = 50, **kw) -> list[tuple[str, float | None]]:
-        return self.ranker.search_scored(query, limit=limit, **kw)
-
-    def search_any(
-        self, words: list[str], *, limit: int, kinds: list[str], deprecated: bool = True, prefix: int = 0
-    ) -> list[str]:
-        from evo_agents.kg import search as text_search
-
-        fts_query = text_search.any_query(words, prefix)
-        if fts_query is None:
-            return []
-        ids = [node_id for node_id, _, _ in self.ranker.ranked(fts_query, limit, kinds)]
-        if not deprecated:
-            gone = self.deprecated(ids)
-            ids = [i for i in ids if i not in gone]
-        return ids
-
-    def matched(self, ids: list[str], query: str, snippets=frozenset()) -> dict[str, dict]:
-        return self.ranker.matched(ids, query)
-
-    def uncovered(self, ids: list[str], query: str) -> list[str]:
-        return self.ranker.uncovered(ids, query)
-
-    def plain_search(self, query: str, limit: int, kinds: list[str] | None = None) -> list[str]:
-        from evo_agents.kg import search as text_search
-        from evo_agents.kg.snapshot.fts import wand_top_k
-
-        fts_query = text_search.plain_query(query)
-        wanted = {k for k in kinds or text_search.PLAIN_KINDS if isinstance(k, str)}
-        if fts_query is None or not wanted:
-            return []
-        text = self.snap.text
-        found = wand_top_k(
-            text.public, fts_query, text_search.PLAIN_WEIGHTS[2:], limit * 4, text.kept("public", wanted)
-        )
-        ranked = sorted(found, key=lambda x: (x[1], text.public_rows[x[0]].node_id))[: limit * 4]
-        return list(dict.fromkeys(text.public_rows[n].node_id for n, _ in ranked))[:limit]
-
-    def code_files(self, words: list[str], limit: int | None = None) -> list[tuple[str, int]]:
-        return self.ranker.code_files(words) if limit is None else self.ranker.code_files(words, limit)
-
-    def code_lines(self, node_id: str, words: list[str], most: int | None = None) -> list[int]:
-        return self.ranker.code_lines(node_id, words) if most is None else self.ranker.code_lines(node_id, words, most)
-
-    def asked_nodes(self, ids) -> set[str]:
-        return set(ids) & {row[0] for row in self.snap.asked}
-
     def weight_of_asked(self) -> float:
         from evo_agents.kg import search as text_search
 
@@ -646,6 +589,59 @@ class SnapshotView:
             (self.snap.edges[e] for e in paced(found) if self.sees(self.snap.edges[e])), key=lambda e: e["id"]
         )
         return [dict(e) for e in paced(edges)]
+
+    def file_history(self, file_ids) -> dict[str, tuple[int, int, list]]:
+        snap, out = self.snap, {}
+        for file_id in file_ids:
+            i = snap.index.get(file_id)
+            if i is None:
+                continue
+            imports = defines = 0
+            times: list = []
+            for (rel, _), part in snap.partitions.items():
+                if rel == "imports":
+                    imports += len(part.into(i))
+                elif rel == "defines":
+                    defines += len(part.out_of(i))
+                elif rel == "changes":
+                    times += [snap.nodes[snap.src[e]]["props"].get("time") for e in part.into(i)]
+            out[file_id] = (imports, defines, times)
+        return out
+
+    def file_lines(self, file_ids) -> dict[str, int]:
+        from bisect import bisect_left
+
+        ids, out = self.snap.ids, {}
+        for file_id in file_ids:
+            repo, sep, path = file_id.partition(":file:")
+            if not sep:
+                continue
+            prefix = f"symbol:{repo}:{path}::"
+            ends = []
+            for k in range(bisect_left(ids, prefix), bisect_left(ids, prefix + "\uffff")):
+                end = self.snap.nodes[k]["props"].get("end_line")
+                if isinstance(end, int) and not isinstance(end, bool):
+                    ends.append(end)
+            if ends:
+                out[file_id] = max(ends)
+        return out
+
+    def node_dicts(self, kinds=(), *, node_id: str | None = None, prefix: str | None = None) -> Iterator[dict]:
+        nodes, wanted = self.snap.nodes, set(kinds)
+        if node_id is not None:
+            i = self.snap.index.get(node_id)
+            yield from () if i is None else (nodes[i],)
+            return
+        for i in self._prefixed(prefix) if prefix else range(len(nodes)):
+            if not wanted or nodes[i]["kind"] in wanted:
+                yield nodes[i]
+
+    def edge_dicts(self, rels=()) -> Iterator[dict]:
+        wanted = set(rels)
+        return (e for e in self.snap.edges if not wanted or e["rel"] in wanted)
+
+    def unit_rows(self) -> Iterable[tuple]:
+        return self.snap.units.values()
 
     def changed_by(self, file_id: str, limit: int) -> list[str]:
         i = self.snap.index.get(file_id)
@@ -840,6 +836,12 @@ class SnapshotView:
                 array("d", (-w for w, _, _ in ranked)),
             )
         return found
+
+    def walk_order(self, scored: list, walk, visibility) -> list[str] | None:
+        return snapshot_walk.order(self, scored, walk, visibility)
+
+    def walk_run(self, base: dict[str, float], walk, visibility) -> dict[str, float] | None:
+        return snapshot_walk.run(self, base, walk, visibility)
 
     def walk_edge(self, number: int) -> dict | None:
         if not self.sight.sees[self.sight.policies.edge[number]]:

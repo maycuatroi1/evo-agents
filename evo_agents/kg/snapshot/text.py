@@ -7,24 +7,17 @@ import threading
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import PurePosixPath
+from typing import Any
 
 from evo_agents.kg import asked as asked_words
 from evo_agents.kg import search as text_search
 from evo_agents.kg.call_timing import phase
-from evo_agents.kg.graph.model import within
+from evo_agents.kg.graph.model import read_as, within
 from evo_agents.kg.pacing import paced
 from evo_agents.kg.rank import semantic
 from evo_agents.kg.snapshot import fts as snapshot_fts
-from evo_agents.kg.snapshot.fts import (
-    Phrase,
-    QueryError,
-    Table,
-    code_words,
-    parse,
-    trigrams,
-    wand_top_k,
-    words,
-)
+from evo_agents.kg.snapshot.fts import Phrase, Table, code_words, trigrams, words
+from evo_agents.kg.visibility import Visibility
 
 IndexRow = tuple[str, str, str]
 
@@ -146,11 +139,29 @@ class TextIndex:
         found = held.get(table)
         if found is None:
             found = {}
-            for n, r in enumerate(self.public_rows if table == "public" else self.audience_rows):
+            rows = {"public": self.public_rows, "audience": self.audience_rows, "tri": self.tri_rows}[table]
+            for n, r in enumerate(rows):
                 if r.own:
                     found.setdefault(r.node_id, []).append(n)
             held[table] = found
         return found
+
+    def owned(self, table: str, ids) -> list[int]:
+        own = self.own_rows(table)
+        return sorted(n for nid in ids for n in own.get(nid, ()))
+
+    def named_files(self, word: str, limit: int) -> list[Row]:
+        return self.files.get(word, [])[:limit]
+
+    def audience_kept(self, wanted, reader: frozenset[str]):
+        rows, kinds = self.audience_rows, self.kept("audience", wanted)
+
+        def keep(n: int) -> bool:
+            return (kinds is None or bool(kinds[n] if not callable(kinds) else kinds(n))) and readable_by(
+                reader, rows[n].aud
+            )
+
+        return keep
 
     def index_row(self, node_id: str) -> IndexRow:
         r = self.own.get(node_id)
@@ -163,6 +174,10 @@ class TextIndex:
         return self.code.rows[i][0] if i < len(self.code_ids) and self.code_ids[i] == node_id else None
 
 
+def readable_by(reader: frozenset[str], aud: str | None) -> bool:
+    return aud is None or (bool(reader) and within(reader, aud))
+
+
 def tri_texts(r: Row) -> tuple[str, str]:
     return text_search.tri_text(r.name.split("\n", 1)[0]), text_search.tri_text(r.path)
 
@@ -170,7 +185,7 @@ def tri_texts(r: Row) -> tuple[str, str]:
 class Ranker:
     def __init__(self, view):
         self.view = view
-        self.text: TextIndex = view.snap.text
+        self.text: TextIndex = view.text
         self.weights = tuple(view.tuning.bm25[2:])
 
     def search(self, query: str, *, limit: int = 50, **kw) -> list[str]:
@@ -235,10 +250,10 @@ class Ranker:
         if clearance is None:
             return []
         lvl, loc = clearance
-        return [r for r in self.view.snap.asked if r[1] <= lvl and r[2] <= loc and self._readable(r[3])]
+        return [r for r in self.view.asked if r[1] <= lvl and r[2] <= loc and self._readable(r[3])]
 
     def _asked_scores(self, query: str) -> dict[str, float]:
-        if not self.view.snap.asked or not self.view.weight_of_asked():
+        if not self.view.asked or not self.view.weight_of_asked():
             return {}
         words_of = asked_words.terms(query)
         wanted = set(words_of)
@@ -272,7 +287,7 @@ class Ranker:
     def files_named(self, word: str, kinds: list[str]) -> list[tuple[str, IndexRow]]:
         if kinds and "File" not in kinds:
             return []
-        found = self.text.files.get(word, [])[: text_search.RERANK_POOL]
+        found = self.text.named_files(word, text_search.RERANK_POOL)
         return [(r.node_id, (r.kind, r.name, r.path)) for r in found if text_search.file_named(r.path, word)]
 
     def matched(self, ids: list[str], query: str) -> dict[str, dict]:
@@ -284,17 +299,12 @@ class Ranker:
             ("public", self.text.public, self.text.public_rows),
             ("audience", self.text.audience, self.text.audience_rows),
         ):
-            own = self.text.own_rows(name)
-            numbers = sorted(n for nid in wanted for n in own.get(nid, ()))
+            numbers = self.text.owned(name, wanted)
             held = {n: 0 for n in numbers if self._readable(rows[n].aud)}
             if not held:
                 continue
             for word in query_words:
-                try:
-                    phrases, tree = parse(next(text_search.fts_queries([word])))
-                except QueryError:
-                    continue
-                for n in table.matching_rows(phrases, tree, set(held)):
+                for n in table.matching(next(text_search.fts_queries([word])), set(held)):
                     held[n] += 1
             out.update({rows[n].node_id: {"words": count, "of": len(query_words)} for n, count in held.items()})
         return out
@@ -309,12 +319,10 @@ class Ranker:
             ("public", self.text.public, self.text.public_rows),
             ("audience", self.text.audience, self.text.audience_rows),
         ):
-            own = self.text.own_rows(name)
-            numbers = {n for nid in wanted for n in own.get(nid, ()) if self._readable(rows[n].aud)}
+            numbers = {n for n in self.text.owned(name, wanted) if self._readable(rows[n].aud)}
             if numbers:
                 pools.append((table, numbers))
-        tri_rows = self.text.tri_rows
-        tri = {n for n, r in enumerate(tri_rows) if r.node_id in wanted} if tri_rows else set()
+        tri = set(self.text.owned("tri", wanted)) if self.text.tri_rows else set()
         out = []
         for word in words:
             queries = list(text_search.fts_queries([word]))[:2]
@@ -328,24 +336,19 @@ class Ranker:
 
     @staticmethod
     def _holds(table, fts_query: str, among: set[int]) -> bool:
-        try:
-            phrases, tree = parse(fts_query)
-        except QueryError:
-            return False
-        return bool(table.matching_rows(phrases, tree, among))
+        return bool(table.matching(fts_query, among))
 
     def _readable(self, aud: str | None) -> bool:
-        return aud is None or (bool(self.view.reader) and within(self.view.reader, aud))
+        return readable_by(self.view.reader, aud)
 
     def ranked(self, fts_query: str, limit: int, kinds: list[str]) -> list[tuple[str, float, IndexRow]]:
         pool = max(limit, text_search.RERANK_POOL)
         wanted = set(kinds)
         text = self.text
         found: list[tuple[Row, float]] = []
-        public = wand_top_k(text.public, fts_query, self.weights, pool, text.kept("public", wanted))
-        found += [
-            (text.public_rows[n], s) for n, s in sorted(public, key=lambda x: (x[1], text.public_rows[x[0]].node_id))
-        ][:pool]
+        public = text.public.top_k(fts_query, self.weights, pool, text.kept("public", wanted))
+        held = {n: text.public_rows[n] for n, _ in public}
+        found += [(held[n], s) for n, s in sorted(public, key=lambda x: (x[1], held[x[0]].node_id))][:pool]
         if self.view.reader and text.audience_rows:
             found += self._audience(fts_query, pool, wanted)
         weight, prior = text_search.PASSAGE_WEIGHT, text_search.PRIOR
@@ -361,15 +364,8 @@ class Ranker:
 
     def _audience(self, fts_query: str, pool: int, wanted: set[str]) -> list[tuple[Row, float]]:
         text = self.text
-        rows = text.audience_rows
-        kinds = text.kept("audience", wanted)
-
-        def keep(n: int) -> bool:
-            return (kinds is None or bool(kinds[n] if not callable(kinds) else kinds(n))) and self._readable(
-                rows[n].aud
-            )
-
-        found = wand_top_k(text.audience, fts_query, self.weights, pool, keep)
+        found = text.audience.top_k(fts_query, self.weights, pool, text.audience_kept(wanted, self.view.reader))
+        rows = {n: text.audience_rows[n] for n, _ in found}
         first = sorted(found, key=lambda x: (x[1], rows[x[0]].node_id))[:pool]
         phrases = [
             Phrase(p.rstrip("*")[1:-1].replace('""', '"'), p.endswith("*")) for p in text_search.phrases(fts_query)
@@ -388,16 +384,16 @@ class Ranker:
         fts_query = text_search.trigram_query(words_of)
         if fts_query is None or not self.text.tri_rows:
             return {}
-        rows = self.text.tri_rows
         wanted = set(kinds)
         pool = max(limit, text_search.RERANK_POOL)
-        found = wand_top_k(self.text.tri, fts_query, self.weights[:2], pool, self.text.kept("tri", wanted))
+        found = self.text.tri.top_k(fts_query, self.weights[:2], pool, self.text.kept("tri", wanted))
+        rows = {n: self.text.tri_rows[n] for n, _ in found}
         found = sorted(found, key=lambda x: (x[1], rows[x[0]].node_id))[: max(limit, text_search.RERANK_POOL)]
         prior = text_search.PRIOR
         return {rows[n].node_id: s * prior.get(rows[n].kind, 1.0) for n, s in found if rows[n].node_id not in hits}
 
     def _semantic_ranked(self, vector, kinds, hits) -> dict[str, float]:
-        vectors = self.view.snap.vectors
+        vectors = self.view.vectors
         if vectors is None:
             return {}
         try:
@@ -463,3 +459,85 @@ class Ranker:
     def code_lines(self, node_id: str, words_of: list[str], most: int = text_search.CODE_LINES) -> list[int]:
         text = self.text.code_text(node_id)
         return text_search.lines_holding(text, words_of, most) if text else []
+
+
+class TextReads:
+    reader: frozenset[str]
+    ceiling: tuple[int, int] | None
+
+    @property
+    def text(self) -> Any:
+        raise NotImplementedError
+
+    @property
+    def asked(self) -> tuple[tuple, ...]:
+        raise NotImplementedError
+
+    def nodes(self, ids) -> dict[str, dict]:
+        raise NotImplementedError
+
+    def deprecated(self, ids) -> set[str]:
+        raise NotImplementedError
+
+    def sees(self, x: dict) -> bool:
+        return Visibility.sees(Visibility.policy(x) if "guards" in x else x["label"], self.reader)
+
+    def under(self, e: dict, ceiling: tuple[int, int] | None) -> bool:
+        return Visibility.under(Visibility.policy(e), self.reader, ceiling)
+
+    def read(self, x: dict, ceiling: tuple[int, int] | None = None) -> dict:
+        return read_as(x, self.reader, ceiling if ceiling is not None else self.ceiling) or x
+
+    def node(self, node_id: str) -> dict | None:
+        return self.nodes([node_id]).get(node_id)
+
+    def labels(self, ids) -> dict[str, tuple]:
+        return {nid: n["label"] for nid, n in self.nodes(ids).items()}
+
+    @property
+    def ranker(self) -> Ranker:
+        return Ranker(self)
+
+    def search(self, query: str, *, limit: int = 50, **kw) -> list[str]:
+        return self.ranker.search(query, limit=limit, **kw)
+
+    def search_scored(self, query: str, *, limit: int = 50, **kw) -> list[tuple[str, float | None]]:
+        return self.ranker.search_scored(query, limit=limit, **kw)
+
+    def search_any(
+        self, words: list[str], *, limit: int, kinds: list[str], deprecated: bool = True, prefix: int = 0
+    ) -> list[str]:
+        fts_query = text_search.any_query(words, prefix)
+        if fts_query is None:
+            return []
+        ids = [node_id for node_id, _, _ in self.ranker.ranked(fts_query, limit, kinds)]
+        if not deprecated:
+            gone = self.deprecated(ids)
+            ids = [i for i in ids if i not in gone]
+        return ids
+
+    def matched(self, ids: list[str], query: str, snippets=frozenset()) -> dict[str, dict]:
+        return self.ranker.matched(ids, query)
+
+    def uncovered(self, ids: list[str], query: str) -> list[str]:
+        return self.ranker.uncovered(ids, query)
+
+    def plain_search(self, query: str, limit: int, kinds: list[str] | None = None) -> list[str]:
+        fts_query = text_search.plain_query(query)
+        wanted = {k for k in kinds or text_search.PLAIN_KINDS if isinstance(k, str)}
+        if fts_query is None or not wanted:
+            return []
+        text = self.text
+        found = text.public.top_k(fts_query, text_search.PLAIN_WEIGHTS[2:], limit * 4, text.kept("public", wanted))
+        rows = {n: text.public_rows[n] for n, _ in found}
+        ranked = sorted(found, key=lambda x: (x[1], rows[x[0]].node_id))[: limit * 4]
+        return list(dict.fromkeys(rows[n].node_id for n, _ in ranked))[:limit]
+
+    def code_files(self, words: list[str], limit: int | None = None) -> list[tuple[str, int]]:
+        return self.ranker.code_files(words) if limit is None else self.ranker.code_files(words, limit)
+
+    def code_lines(self, node_id: str, words: list[str], most: int | None = None) -> list[int]:
+        return self.ranker.code_lines(node_id, words) if most is None else self.ranker.code_lines(node_id, words, most)
+
+    def asked_nodes(self, ids) -> set[str]:
+        return set(ids) & {row[0] for row in self.asked}

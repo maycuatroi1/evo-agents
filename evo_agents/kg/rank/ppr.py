@@ -324,18 +324,19 @@ def walked(
     return personalized(adj, seeds, walk), adj
 
 
-def run(store, base: dict[str, float], walk: Walk, visibility: Visibility) -> dict[str, float]:
-    from evo_agents.kg.snapshot import walk as snapshot_walk
+def _fast(store, name: str, *args):
+    held = getattr(store, name, None)
+    return None if held is None else held(*args)
 
-    fast = snapshot_walk.run(store, base, walk, visibility)
+
+def run(store, base: dict[str, float], walk: Walk, visibility: Visibility) -> dict[str, float]:
+    fast = _fast(store, "walk_run", base, walk, visibility)
     return fast if fast is not None else walked(store, base, walk, visibility)[0]
 
 
 def order(store, scored, walk: Walk, visibility: Visibility) -> list[str]:
-    from evo_agents.kg.snapshot import walk as snapshot_walk
-
     scored = list(scored)
-    fast = snapshot_walk.order(store, scored, walk, visibility)
+    fast = _fast(store, "walk_order", scored, walk, visibility)
     if fast is not None:
         return fast
     found, adj = walked(store, _rels(scored), walk, visibility)
