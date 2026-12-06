@@ -1,15 +1,4 @@
-"""Taking back a member's last command to @strategist in chat (``undo_command``): the revs the agent wrote for that
-member while one chat message asked for them, grouped by the message, as Yjs groups an undo by its tracked origin.
-
-The command is the newest chat message of the member with revs on the canvas, written by an agent for them, that no
-undo took back yet (an undo takes back the revs from its ``undo_of`` up to it); an undo's own revs are never a
-command. Each claim the command changed goes back to the rev before
-the command's first rev of it (a claim the command made is archived), in one new rev whose ``undo_of`` names that
-first rev, so the next undo in chat finds the command before. Each claim must be as the command left it (the revs
-after it, such as a later command and its undo, change nothing in sum), and no one else's rev may sit between the
-command's own: a claim someone changed since makes the whole undo a 409 with what changed, and nothing is written. The
-rules of ``rules`` hold as for every other rev. The caller holds the transaction and the lock of the canvas.
-"""
+"""Taking back a member's last command to @strategist in chat (``undo_command``)."""
 
 from __future__ import annotations
 
@@ -32,14 +21,14 @@ class _Rev:
     rev: int
     change: str
     undo_of: int | None
-    mine: bool  # written by an agent for the member, while a chat message asked for it
+    mine: bool
     message_id: int | None
 
 
 @dataclass(frozen=True)
 class Undone:
     message_id: int
-    claims: list[tuple[int, int, int]]  # (number, rev it went back to, rev written)
+    claims: list[tuple[int, int, int]]
 
 
 async def _revs(conn: AsyncConnection, canvas_id: int, user_id: int | None) -> dict[int, list[_Rev]]:
@@ -83,8 +72,8 @@ async def undo_command(conn: AsyncConnection, writer: Writer, canvas: CanvasRow,
     for number, written in spans.items():
         row = held[number]
         left = await store.rev(conn, row.id, written[-1])
-        between = written != list(range(written[0], written[-1] + 1))  # another rev among the command's own
-        if between or left is None or left.content != row.content():  # or the claim changed since the command
+        between = written != list(range(written[0], written[-1] + 1))
+        if between or left is None or left.content != row.content():
             conflicts.append(await stored.stale(conn, number, row, written[-1]))
     if conflicts:
         names = ", ".join(item["claim"] for item in conflicts)

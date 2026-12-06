@@ -1,7 +1,4 @@
-"""The SQL of the baselines of a canvas: a baseline and its items as rows, the latest approved snapshot, the open
-proposals of the value check, the revs that moved a claim's status, and the writes of proposing, expiring, deciding
-and approving a baseline.
-"""
+"""The SQL of the baselines of a canvas and their items."""
 
 from __future__ import annotations
 

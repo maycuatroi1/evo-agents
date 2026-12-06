@@ -1,15 +1,4 @@
-"""The rules a claim's status follows, checked in code on every path that changes it (an edit on the web, the command
-line or the API, an import, an undo, a proposal and its acceptance, the tools of @strategist; later the decisions on a
-baseline). An agent never moves a claim to validated, whoever asked it to.
-
-A claim goes to validated only with at least one piece of real evidence that supports it. Real evidence is not
-synthetic, of a kind other than doc and simulation, not withdrawn, and added by a person; or added by an agent and
-confirmed by a writer; or written by the hub (the value check of a signal or the judging of feedback) from signals an
-ingest key or a member pushed, never from signals the agent of a run pushed (``rests_on_run``): an agent cannot
-measure its own claim true. A claim goes to testing only with a test card that holds a hypothesis, a test and a
-deadline. Going to invalidated or retired takes nothing: dropping a hypothesis is cheap and can be undone. A refusal
-is a 422 that says what is missing.
-"""
+"""The rules a claim's status follows, checked on every path that changes it."""
 
 from __future__ import annotations
 
@@ -17,9 +6,9 @@ from dataclasses import dataclass
 
 from evo_agents.hub.server.canvas.models.content import CanvasError, Content, code
 
-NOT_EVIDENCE_KINDS = ("doc", "simulation")  # kinds that never validate a claim
-HUB_KINDS = ("signal", "feedback")  # the kinds only the hub writes: value check and the judging of feedback
-TESTING_NEEDS = ("hypothesis", "test", "deadline")  # of the test card of a claim in testing
+NOT_EVIDENCE_KINDS = ("doc", "simulation")
+HUB_KINDS = ("signal", "feedback")
+TESTING_NEEDS = ("hypothesis", "test", "deadline")
 
 
 @dataclass(frozen=True)
@@ -31,7 +20,7 @@ class Evidence:
     actor: str
     confirmed: bool
     withdrawn: bool
-    rests_on_run: bool = False  # the hub wrote it from signals the agent of a run pushed
+    rests_on_run: bool = False
 
 
 def not_real(evidence: Evidence) -> str | None:

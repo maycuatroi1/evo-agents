@@ -1,7 +1,4 @@
-"""The SQL of the judging runs of a canvas: the feedback and the neutral evidence of a claim still to judge, the items
-kept for a run, whether a run is a judging run or one of a canvas is still going, the items of a run with their
-claims, and a verdict.
-"""
+"""The SQL of the judging runs of a canvas and their items."""
 
 from __future__ import annotations
 

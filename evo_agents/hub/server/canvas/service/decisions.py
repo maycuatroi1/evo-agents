@@ -1,28 +1,4 @@
-"""A member's decision on an item of a baseline (criterion a6 of plan living-lean-canvas; ``baselines``).
-
-Who decides. A writer of the project, never the agent of a run (its routes refuse a run's token, and no tool of
-@strategist decides), and never one of the item's ``proposers``: a member who changed the claim's status since the
-status in effect, or accepted the proposal that did, or opened the baseline at once; an admin is no exception. With the
-config's ``self_approval`` on, that last rule alone goes: a proposer decides the item as any writer does, and the item
-records who decided it either way. What the value check or an overdue test card asks, the hub proposed: any other
-writer decides it. An item is decided once.
-
-What each decision does, in the transaction that records it:
-
-- accepted: the status asked will take effect. On a change members made, nothing is written; the rule of validated runs
-  again when it asks validated. On the value check's, the hub's proposal is accepted as the reviewer's rev.
-- rejected: the status in effect stays: the hub writes a rev that takes the claim back to it when it is elsewhere, and
-  rejects the value check's proposal. That rev can be undone like any other.
-- deferred: nothing changes; the next baseline asks it again.
-- extended (an overdue test card): a rev with the new deadline, a day after today.
-- retired (an overdue test card): a rev that moves the claim to retired.
-
-A rev a decision writes is of kind ``baseline`` and names the baseline, under the reviewer's name; the rules of status
-hold as on every path. A decision other than deferred needs the claim at the status the item was proposed at, not
-archived, else a 409 asks to defer it. Once no item waits, the baseline is approved (``baselines.approve``); an approved
-or expired baseline takes no decision, so an approved one never changes. The caller holds the transaction and the
-lock of the canvas.
-"""
+"""A member's decision on an item of a baseline."""
 
 from __future__ import annotations
 
@@ -100,7 +76,7 @@ async def _write(conn, writer, claim: ClaimRow, values: dict, why: str, row: Bas
 
 async def _accept(conn, writer, canvas: CanvasRow, claim: ClaimRow, item: ItemRow, why: str, row) -> int | None:
     if item.kind == "status":
-        if item.to_status == "validated":  # the rule of validated, again, on the evidence as it is now
+        if item.to_status == "validated":
             evidence = await writes.facts(conn, [claim.id])
             before = replace(claim.content(), status=item.from_status)
             rules.check(claim.number, before, claim.content(), evidence[claim.id], writer.author.actor)

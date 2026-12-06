@@ -1,9 +1,4 @@
-"""The claims of a canvas as versioned records (``ClaimStore``, a ``VersionedStore``): a change names the rev it was
-read at (``base_rev``), and the claim's rev goes up by an UPDATE that holds only while the rev is still that one, in
-the transaction that writes the rev. A write on claims changed since is refused with, per claim, the rev asked for,
-the rev it is at, who changed it, both contents and what differs (``stale``). A new claim is kept at rev 1
-(``create``).
-"""
+"""The claims of a canvas as versioned records (``ClaimStore``): a change names the rev it was read at."""
 
 from __future__ import annotations
 
@@ -68,7 +63,7 @@ class ClaimStore(VersionedStore[int, ClaimRow]):
         )
         if await conn.scalar(moved) is None:
             raise CanvasError(409, f"{row.code} changed since rev {row.rev}: read it again")
-        p = tables.canvas.proposals  # a proposal made at an older rev can no longer be accepted
+        p = tables.canvas.proposals
         await conn.execute(update(p).where(p.c.claim_id == row.id, p.c.status == "open").values(status="stale"))
         await conn.execute(
             insert(r).values(

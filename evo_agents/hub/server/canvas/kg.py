@@ -1,31 +1,4 @@
-"""The plugin's source of its project's knowledge graph, the contribution ``canvases`` to extension point kg_sources
-(``evo_agents.hub.kg.sources.plugins``): every canvas of the project that is not archived, with its claims that are not.
-
-A canvas is the item ``plugin.canvas:canvas:<slug>`` of kind ``doc``, a Document of the graph, with the product's name,
-the canvas's label and the time it or a claim of it last changed. Each cell that holds a claim is a fragment keyed by
-the cell (``problem``), a Section, and each claim a fragment under its cell keyed by its code (``CL-3``): its text,
-status, confidence, test card, signal keys and problems, so search finds a claim by what it says. Its use cases are
-edges only: named in its text, a code with no approved version would become a node of its own.
-
-A claim is a Claim node with the id a mention of its code gets (``claim:CL-3``), holding its code alone, as a use case
-of the plugin srs does: a mention of the code in a document of a lower label shows the node at that label, so its text
-and status stay in its fragment, which keeps the canvas's label. Declared edges, each on the claim's fragment:
-
-- the fragment ``defines`` the claim;
-- each use case the claim links ``implements`` it, while the project enables srs: the node
-  ``evo_agents.hub.tables.areas.srs.kg_node_id`` names, which the plugin srs declares from the version approved last, as
-  the plugin tasks links a task to it. A use case of no approved version is no node, and the edge is dropped as
-  dangling. A task implements its use case and a plan step its task, so kg_path from a claim goes along implements to
-  its use cases, their tasks and the steps of those;
-- the claim is ``measured_by`` each signal key it links and the key its test card's metric names: a SignalKey node
-  ``signalkey:<key>`` the claim's fragment declares with its key alone;
-- the claim ``addresses`` each problem of the project it links (plan problem-oriented-hub, criterion a5): the node
-  ``problem:P-3`` the hub's source of problems declares (``evo_agents.hub.kg.sources.problems``), and the edge is dropped as
-  dangling while no such node is.
-
-The identifiers are the pattern of a claim's code, so a mention of ``CL-3`` in a chat, a plan or a document links to
-the claim's node. A canvas links its page on the hub's web (``uri``) when the hub knows its public URL.
-"""
+"""The canvas's source of the project's knowledge graph: canvases as documents, claims as Claim nodes."""
 
 from __future__ import annotations
 
@@ -44,10 +17,10 @@ from evo_agents.hub.tables.areas.canvas import CELLS
 from evo_agents.hub.tables.areas.srs import kg_node_id
 from evo_agents.kg.ids import utc_text
 
-CANVAS = "canvas"  # the kind in an item's id: plugin.canvas:canvas:<slug>
+CANVAS = "canvas"
 CLAIM = "Claim"
 SIGNAL_KEY = "SignalKey"
-CODE_PATTERN = r"(?<![\w-])CL-[1-9][0-9]{0,8}(?![\w-])"  # a claim's code inside text (content.code)
+CODE_PATTERN = r"(?<![\w-])CL-[1-9][0-9]{0,8}(?![\w-])"
 
 
 def claim_node_id(code: str) -> str:

@@ -1,16 +1,4 @@
-"""A canvas as JSON and back: ``export`` writes ``evo-canvas/1`` (the canvas, every claim with its code, rev and
-content, and the evidence the member may read), ``run_import`` reads it into the project.
-
-An import keeps the codes of the claims: a claim the canvas holds already is changed as an edit is, at the rev the
-file gives (the rev it was exported at), so a claim changed since makes the whole import a 409 and nothing is written;
-a claim the project does not hold is made with the code the file gives, or the project's next when it gives none; a
-code another canvas of the project holds refuses the import. Evidence a claim holds already (by id) is left; other
-evidence is added as the member's, except what an agent added and nobody confirmed, which stays an agent's to
-confirm. The kinds signal and feedback are the hub's to write and are left out, as is withdrawn evidence; each such
-piece is a warning. So is each link to a use case, a signal key, a problem or an opportunity the project does not hold
-(``links.kept``), which is left out. A dry run does all of it in a savepoint it rolls back, so it reports exactly what
-the import would do.
-"""
+"""A canvas as ``evo-canvas/1`` JSON and back."""
 
 from __future__ import annotations
 

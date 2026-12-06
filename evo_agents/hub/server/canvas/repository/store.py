@@ -1,8 +1,4 @@
-"""The SQL of canvases, claims, revs and evidence: the canvases of a project (``canvases_of``), one canvas
-(``canvas_of``) with its row lock, which every write of the canvas and its claims takes, its claims, one claim
-(``claim_of``), the revs of a claim and the evidence of claims, and the writes of a canvas itself. Who may read what
-is the service's (``service.reads``): these answer None where it answers a 404.
-"""
+"""The SQL of canvases, claims, revs and evidence; these answer None where the service answers a 404."""
 
 from __future__ import annotations
 

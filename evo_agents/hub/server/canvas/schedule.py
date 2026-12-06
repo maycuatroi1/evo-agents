@@ -1,18 +1,4 @@
-"""The job ``baseline`` of the plugin canvas (criterion a6 of plan living-lean-canvas): each canvas's weekly baseline,
-proposed when its time comes.
-
-When. The config's ``baseline`` names a day of the week and a time of day (16:00 on Friday by default) in a time zone:
-``baseline.timezone``, else the zone of the project's Curator charter (its window's), else UTC; a zone Postgres does
-not know is logged and the next in that order taken. The job runs every 15 minutes in UTC for every project that
-enables canvas (``hub.plugin_jobs``). Once this week's time has passed in the zone, each canvas not archived that has
-no baseline of this ISO week (the week of the day it was due) gets one, in a transaction of its own under the canvas's
-lock; the week is the key, so a canvas gets one a week however often the job runs. A proposal of an earlier week, or
-one a writer opened, that is still waiting expires first: its undecided claims are asked again.
-
-What. The items of ``baselines.items_for``, today being the UTC day of Postgres's clock. A baseline whose items wait
-for no member (new claims only, or none) is approved at once; any other sends the notice canvas_baseline to the
-writers who may decide it (``notices``).
-"""
+"""The canvas's job ``baseline``: each canvas's weekly baseline, proposed when its time comes."""
 
 from __future__ import annotations
 
@@ -112,7 +98,7 @@ async def propose_week(conn: AsyncConnection, project_id: int, canvas: CanvasRow
     found = await baselines.items_for(conn, canvas, await baselines.today(conn))
     made = await baselines.propose(conn, project_id, canvas, found, week=when.week, due_at=when.due_at, time_zone=zone)
     done["baselines"] += 1
-    done[made.status] += 1  # proposed, or approved at once when no item waits for a member
+    done[made.status] += 1
     if made.status == "proposed":
         told = await notices.tell_writers(conn, project_id, canvas, made, await baselines.items(conn, made.id))
         done["told"] += len(told)

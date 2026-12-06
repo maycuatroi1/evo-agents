@@ -1,20 +1,4 @@
-"""The routes of the plugin canvas, under /v1/x/canvas/<project>/ for a member with a grant on a project that enabled
-it (the hub checks both first, ``evo_agents.hub.server.plugins.service.extension``; a project that did not enable it answers 404).
-
-Readers read the canvases, a canvas whole with its nine cells, a claim whole with every rev, its provenance and diff
-and its evidence, the diff of two revs, what judging runs of @strategist had for a claim with each verdict and why,
-the proposals, and the export. Writers make a canvas, edit its claims (each
-named with the rev it was read at, else a 409 that holds what changed), undo a claim's current rev, add evidence and
-withdraw it, confirm evidence an agent added, accept or reject a proposal (or reject several together, with one
-reason), hand @strategist a brainstorm, import
-``evo-canvas/1``, read the baselines and decide their items (never one they changed the status of, unless the
-config's ``self_approval`` is on), and open a baseline of one claim at once. The agent of a run gets none of these routes: it works through the plugin's tools
-(``agent``), and a run's token is refused on every decision. Admins give a new canvas a label of its own, and
-archive a canvas or unarchive it. Reads go through the sink X-Evo-Sink names, else the project's hub sink. A refusal
-is the hub's error body, with the claims of a conflict or the problems of an import in ``detail``; nothing is written.
-A write that changes a canvas or its claims queues a build of the project's knowledge graph (``kg``) in its
-transaction, joining one that waits.
-"""
+"""The routes of the canvas, under /v1/x/canvas/<project>/."""
 
 from __future__ import annotations
 
@@ -94,8 +78,8 @@ from evo_agents.hub.server.security import CurrentUser, holds
 from evo_agents.hub.tables.areas.canvas import PROPOSAL_STATUSES, SLUG
 
 REFUSALS = {code: {"model": ErrorBody} for code in (403, 404, 409, 413, 422)}
-UNIQUE_VIOLATION = "23505"  # the SQLSTATE of a unique key two writes took at once
-DEADLOCK = "40P01"  # two writes of a project that waited on each other (a claim's number, the project's events)
+UNIQUE_VIOLATION = "23505"
+DEADLOCK = "40P01"
 RACES = (UNIQUE_VIOLATION, DEADLOCK)
 RACE = "another write in the project took a claim's number or a canvas's slug at the same moment: try again"
 ProjectName = Annotated[str, Path(pattern=PROJECT_NAME)]

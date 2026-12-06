@@ -1,14 +1,4 @@
-"""Who a tool of the plugin canvas acts for (``acting``), and what it writes as (``Acting.writer``).
-
-The agent of a chat run acts for the person who mentioned @strategist, the origin of the chain
-(``chats.models.runs.ChatRun.dispatcher_id``), also when the run went to the worker of the type's run_as; the agent of any
-other run, a task run included, for the member who dispatched it (a task run the hub handed the type: its run_as; the
-Curator's review run: the night shift's owner);
-anyone else, a member's own session, for themselves. A canvas is read when that person sees it through the session's
-sink and, when the run's worker is another member's, when that member does too: what a tool answers reaches the
-machine the agent runs on. What the agent of a run writes carries the provenance of an agent: the person, the run,
-its runtime and model, and for a chat run the message that started it, which an undo in chat takes back by.
-"""
+"""Who a tool of the canvas acts for (``acting``), and what it writes as (``Acting.writer``)."""
 
 from __future__ import annotations
 
@@ -32,8 +22,8 @@ from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, member_principal
 
 PLUGIN = "canvas"
-STRATEGIST = "strategist"  # the plugin's agent type, and the handle of its profile
-REVIEW = "review"  # the kind of the Curator's review run, which proposes claims on a night of the lens product
+STRATEGIST = "strategist"
+REVIEW = "review"
 
 
 @dataclass(frozen=True)
