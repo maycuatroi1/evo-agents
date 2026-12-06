@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { screen, within } from "@testing-library/react";
 import { CircleCheck, CircleX, Clock, Eye } from "lucide-react";
 import { beforeAll, describe, expect, it, vi } from "vitest";

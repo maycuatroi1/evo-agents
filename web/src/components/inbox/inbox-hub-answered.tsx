@@ -73,7 +73,6 @@ function useUndo(decision: Decision) {
   });
 }
 
-/** Where the answer came from: the autopilot, rule #N, decision #N a person answered, or the Orchestrator. */
 function HubSource({ decision }: { decision: Decision }) {
   const t = useTranslations("inbox.hubAnswered");
   const via = hubVia(decision);

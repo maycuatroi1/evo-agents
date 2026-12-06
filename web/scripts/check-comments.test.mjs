@@ -51,6 +51,13 @@ describe("comment gate", () => {
 });
 
 describe("strip", () => {
+  it("keeps the test environment pragma of a test file", () => {
+    for (const pragma of ["// @vitest-environment jsdom", "/** @vitest-environment jsdom */", "// @jest-environment jsdom"]) {
+      const text = `${pragma}\nimport { it } from "vitest";\n`;
+      expect(strip(text, "a.test.tsx").text).toBe(text);
+    }
+  });
+
   it("drops JSDoc, blocks and runs of line comments, keeps directives and a lone line", () => {
     const text = [
       "/** Doc. */",
