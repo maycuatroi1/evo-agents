@@ -1,7 +1,4 @@
-"""The keys of an agent profile as ``evo-agents hub agent`` commands print it with --json: the contract of the schema
-Agent (``evo-agents hub contract print``), which ``evo_agents.hub.cli.agent.profiles`` and
-``evo_agents.hub.cli.account_pool`` name. A key the hub adds to Agent is added here, or the contract test fails.
-Standard library only, like the rest of the client."""
+"""The keys of an agent profile in ``--json`` output, kept equal to the contract's Agent schema."""
 
 from __future__ import annotations
 

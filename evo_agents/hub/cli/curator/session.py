@@ -1,18 +1,4 @@
-"""``evo-agents hub curator finding|propose``: what a member's own session finds and proposes, recorded on the hub as
-a review run's agent records it (``worker finding|propose``), in the session's local run (the curator skill).
-
-The session is the Claude Code session the command runs in: ``--session``, else the one of CLAUDE_CODE_SESSION_ID,
-else the newest session of the working directory (``local.sync.live_session``); ``--run`` names its local run
-directly. The bodies are those of ``worker finding|propose``, read from the same flags and files
-(``evo_agents.worker.agent_input``); code evidence is checked against this machine's checkout of its repo when there is
-one (``kg.eval.core.project_checkouts``), which adds the commit it is at. POST /v1/projects/{p}/curator/findings and
-.../curator/proposals take them (``evo_agents.hub.server.proposals``): the hub resolves the evidence, gives a proposal
-its tier, its ledger line and, with the charter's ``answer_by`` agent, its thread, as for the night's review run. A
-fix proposal (``--fix-of``) is the night's alone. Standard library and PyYAML only, like the client.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`Findings` is
-the gateway to the routes, :func:`finding_body` and :func:`proposal_body` turn the options into the bodies.
-"""
+"""``evo-agents hub curator finding|propose``: findings and proposals recorded from a member's own session."""
 
 from __future__ import annotations
 
@@ -164,7 +150,7 @@ class Finding(HubCommand):
 
     def run(self, ctx: HubContext) -> Result:
         args = ctx.args
-        _ = ctx.hub, ctx.project  # signed in and the project found before any file is read, as before
+        _ = ctx.hub, ctx.project
         body = recorded(ctx, finding_body(args))
         answer = Findings.of(ctx).finding(body)
         said = (
@@ -219,7 +205,7 @@ class Propose(HubCommand):
             option.add_to(parser)
 
     def run(self, ctx: HubContext) -> Result:
-        _ = ctx.hub, ctx.project  # signed in and the project found before any file is read, as before
+        _ = ctx.hub, ctx.project
         answer = Findings.of(ctx).proposal(recorded(ctx, proposal_body(ctx.args)))
         return Result(answer, Text(*proposal_lines(answer)))
 

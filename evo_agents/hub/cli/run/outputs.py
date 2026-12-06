@@ -1,14 +1,4 @@
-"""``evo-agents hub run outputs RUN [--source S] [--download DIR] [--json]``, for ``evo_agents.hub.cli.run``: the files
-a run's agent made that the hub keeps (``evo_agents.hub.outputs``), as GET /v1/projects/{p}/runs/{id}/outputs lists
-them, oldest first: id, source, name, media type, size and caption.
-
-``--download DIR`` saves each into DIR under its own name (an output of the run's ``.evo-run/outputs/`` keeps its path
-below it), through a presigned GET of its bytes the hub hands out (GET .../outputs/{oid}/link), each checked against
-its size and SHA-256. A file of that name already in DIR with the same bytes is kept; another one keeps its place, and
-the output goes next to it as ``name (2).ext``. A name that would land outside DIR is refused. ``--json`` prints what
-the hub answered (``RunOutputs``), after the downloads when there are some. Standard library only, like the rest of
-the client.
-"""
+"""``evo-agents hub run outputs``: list or download the files a run's agent made."""
 
 from __future__ import annotations
 
@@ -23,7 +13,7 @@ from evo_agents.hub.cli.run.resources import Runs
 from evo_agents.hub.client import HubError, get_presigned
 
 OUTPUTS_KEYS = ("run_id", "outputs", "count", "bytes", "tool_images")
-CAPTION_CHARS = 50  # of a caption in the table
+CAPTION_CHARS = 50
 UNITS = ("B", "KiB", "MiB", "GiB")
 
 

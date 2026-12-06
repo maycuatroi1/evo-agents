@@ -1,23 +1,4 @@
-"""``evo-agents hub provider-account``: a member's API keys of model providers (/v1/provider-accounts,
-``docs/credentials.md``, section "Provider accounts").
-
-``add NAME --provider ID --project P`` creates one or replaces it whole: the base URL and API format are the catalog's
-unless ``--base-url`` and ``--format`` say otherwise, the models are those of ``--model`` plus the catalog's default
-or the endpoint's list with ``--models-from``. The key never comes from the command line, where ``ps`` and the
-shell's history would see it: it is read from stdin when stdin is not a terminal, else asked for without echo; or
-``--from-secret NAME`` takes the value of one of the member's env secrets, which the hub copies without sending it
-here. ``set`` changes what it is given and keeps the rest, the key included unless ``--key`` or ``--from-secret``;
-``pause``, ``resume`` and ``delete`` do what they say; ``test`` asks the endpoint with the stored key and prints
-whether it took it and how many models it lists, ``models`` prints them. ``quota NAME`` has the hub read what a Z.ai
-or Kimi Code account has left of its five-hour, weekly and monthly windows and keep it as the account's last usage
-(``--agent HANDLE``: an account of an agent of ``--project``). No command prints a key.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes):
-:class:`ProviderAccounts` is the gateway to /v1/provider-accounts and :class:`AgentProviderAccounts` to the provider
-accounts of a project's agents; :func:`write_body` turns the options ``add`` and ``set`` share into the body to write
-and :func:`account_lines` says an account to a person. :func:`provider_text` and :func:`print_gateway` are what ``hub
-account`` prints of a provider account.
-"""
+"""``evo-agents hub provider-account``: a member's API keys of model providers, never printed."""
 
 from __future__ import annotations
 
@@ -58,7 +39,7 @@ ACCOUNT_KEYS = (
 )
 PROBE_KEYS = ("ok", "status", "count", "models", "error")
 QUOTA_KEYS = ("ok", "usage", "status", "error")
-SHOWN_MODELS = 8  # of an account's models, on its line "models:"
+SHOWN_MODELS = 8
 NO_KEY = (
     "no API key: pipe it on stdin, such as `pbpaste | evo-agents hub provider-account add NAME ...`, run the command in "
     "a terminal to be asked for it, or give --from-secret NAME"

@@ -1,20 +1,4 @@
-"""``evo-agents hub cron list|show|set|pause|resume|run|fires|delete``: the cron jobs of a project (``docs/hub.md``, Cron
-jobs), over /v1/projects/{p}/cron-jobs.
-
-A cron job fires on five cron fields read in an IANA time zone, and each fire starts one kind of work: a message to an
-agent in a new thread (``--agent`` and ``--prompt``, ``--chat`` for a chat other than your direct one), a run of a plan
-(``--plan``), or a shell command (``--command``, ``--repo``, ``--timeout`` in minutes). ``set`` creates a job, owned by
-you, or changes what an existing one of yours starts: it reads the job first, keeps what you do not pass and sends the
-revision it read, so a change made meanwhile is a refusal rather than lost. Members read the jobs; writers make and
-manage their own; an admin pauses, resumes, fires and deletes anyone's.
-
-Every command finds its project with ``--project``, or in the harness.yaml (``hub.project``) of the harness around the
-current directory. ``--json`` prints what the hub answered. Standard library only.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`CronJobs` is
-the gateway to the cron jobs of a project, :func:`job_body` turns the options of ``set`` into the job to write and
-:func:`job_lines` says a job to a person.
-"""
+"""``evo-agents hub cron``: the cron jobs of a project."""
 
 from __future__ import annotations
 
@@ -25,7 +9,6 @@ from evo_agents.clikit import Arg, Group, Result, Table, Text, UsageError, retur
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource, call_object, when
 from evo_agents.hub.client import HubError
 
-# The keys of the hub's answers in --json (the contract, `evo-agents hub contract print`).
 FIRE_KEYS = ("id", "scheduled_for", "manual", "actor", "outcome", "reason", "run_id", "created_at", "handled_at")
 JOB_KEYS = (
     "project",
@@ -60,7 +43,7 @@ WORK_FLAGS = {
     "plan": ("plan",),
     "command": ("command", "repo", "timeout"),
 }
-BODY_KEYS = {"chat": "chat_id", "timeout": "timeout_minutes"}  # flag -> key of the body, where they differ
+BODY_KEYS = {"chat": "chat_id", "timeout": "timeout_minutes"}
 
 
 class CronJobs(ProjectResource):
@@ -313,7 +296,7 @@ class CronDelete(HubCommand):
         return Result(found, Text(f"deleted cron job {found['deleted']} of project {found['project']}"))
 
 
-CRON = Group(  # hub cron
+CRON = Group(
     "cron",
     "list, show, set, pause, resume, run, fires or delete the cron jobs of a project",
     [CronList(), CronShow(), CronSet(), CronPause(), CronResume(), CronRun(), CronFires(), CronDelete()],

@@ -1,10 +1,4 @@
-"""``evo-agents hub curator charter show|set|history``: the charter of a project's night shift.
-
-``show`` prints the charter at its newest revision, or ``--revision N``; ``set FILE`` writes a new revision from a YAML or
-JSON file (``-`` reads stdin), the keys ``show --json`` adds left out (:class:`CharterFile`); ``history`` lists every
-revision. The words that say what a charter sets (:func:`charter_lines`, :func:`period_of`, :func:`hours_of`) are
-shared with ``curator status`` (``evo_agents.hub.cli.curator.schedules``).
-"""
+"""``evo-agents hub curator charter show|set|history``: the charter of a project's night shift."""
 
 from __future__ import annotations
 
@@ -22,7 +16,7 @@ from evo_agents.hub.curator.core import CHARTER_META, money, period_budget
 from evo_agents.hub.curator.history import budget_usd as history_budget
 from evo_agents.hub.curator.replay import DEFAULT_TASKS
 
-ON_DUTY = "the pool of the default agent"  # where the night shift's runs go: the hub places them
+ON_DUTY = "the pool of the default agent"
 
 
 @dataclass(frozen=True)
@@ -55,7 +49,7 @@ def hours_of(charter: dict) -> tuple[str, str]:
         quiet = pacing.get("quiet_hours")
         hours = f"quiet {quiet['start']} to {quiet['end']}" if quiet else "no quiet hours"
         return "pacing", f"{money(pacing['budget_usd'])} a {pacing['period']}, {hours}, {pacing['timezone']}"
-    window = charter["window"]  # a charter without pacing has a window
+    window = charter["window"]
     return "window", f"{window['start']} to {window['end']}, {window['timezone']}"
 
 

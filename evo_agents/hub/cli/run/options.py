@@ -1,39 +1,4 @@
-"""Options of ``evo-agents hub run``, as the arguments (``Arg``) the commands of ``evo_agents.hub.cli.run`` take:
-where, how and how long a step run, a plan run or an author run runs, the account a run takes and the agent profile
-it goes under, and the filters of ``run list``. :class:`RunOptions` is the value object that turns them into the body
-of a dispatch, a plan run, an author run or a rerun, and refuses (``UsageError``) options that do not go together.
-
-``--account NAME`` on ``dispatch``, ``plan``, ``author`` and ``rerun`` picks one of your env secrets bound to the
-project, by name (``evo-agents hub account list``), or ``LOGIN/NAME`` one that member shares with you: the run takes it
-for its variable and keeps it, with no failover to another account; without it the rules of your policy for the project pick (``docs/credentials.md``, section
-"Accounts"). A rerun keeps the account picked by hand for the run it reruns, unless ``--account`` names another one or
-``--account-by-rule`` asks the rules.
-
-``--agent HANDLE`` on ``dispatch``, ``plan`` and ``author`` names the agent profile the run goes under (``evo-agents
-hub agent list``): the hub refuses a dispatch its allowlists leave out, and without it the run goes under the project's
-default profile, which allows everything. A rerun keeps the profile of the run it reruns.
-
-``--runtime`` on ``dispatch`` and ``plan`` takes any (the claiming worker picks a runtime of the core it has), a
-runtime of the core, or ``<plugin>/<name>``, a runtime a plugin enabled on the project declares (``docs/plugins.md``,
-section Runtimes); the hub refuses one the project does not register.
-
-``--browser`` on ``dispatch``, ``plan`` and ``rerun`` gives the run's agent a Chromium of its own on its worker, which
-the worker starts before the agent's first turn and closes when the run ends there: only a worker that ran
-``evo-agents worker browser install`` takes it. ``--identity NAME`` on ``dispatch`` and ``plan``, once for each, opens
-that Chromium with browser identities (``evo-agents hub browser identity list``), which implies ``--browser``: the run
-goes to the worker that holds them and waits while another run uses one. A rerun keeps the browser of the run it
-reruns, and its identities.
-
-``--as-me`` on ``dispatch`` and ``plan`` lets the run's agent call the hub's API as you, secrets, tokens and workers
-aside, through a token of the run's own that ends with it (``docs/credentials.md``, "A run that runs as its owner"); a
-rerun and the run that resumes a parked one keep the choice, and ``hub run access`` changes it afterwards
-(``evo_agents.hub.cli.run.access``).
-
-``--system SLUG`` on ``plan`` hands the plan to an agent system of the project rather than queueing a plan run: its
-entry agent gets the plan in your direct chat with it and shares the steps out (POST .../plans/{id}/system-dispatch).
-The system decides how its agents run, so none of the plan run's options goes with it (SYSTEM_REFUSES). Standard
-library only, like the rest of the client.
-"""
+"""The options of ``evo-agents hub run`` and :class:`RunOptions`, which turns them into a request body."""
 
 from __future__ import annotations
 
@@ -52,7 +17,7 @@ from evo_agents.hub.runs.core import (
     RUNTIMES,
     SHOWN_KINDS,
     SHOWN_STATES,
-    runtime_name,  # the type of --runtime, which the contract knows
+    runtime_name,
 )
 
 REQUESTED_RUNTIMES = ("any", *RUNTIMES)
@@ -67,7 +32,7 @@ ACCOUNT_HELP = (
 )
 
 
-KIND_TEXTS = {  # what `run show` says a run of each kind but step and plan is
+KIND_TEXTS = {
     "review": "review run: the Curator reads the project and proposes changes; it pushes nothing",
     "judge": "judge run: the Curator's Judge reads a change of its plan and says whether it passes; it pushes nothing",
     "author": "author run: a plan written from your request with create-exec-plan; it pushes nothing",
@@ -78,7 +43,7 @@ KIND_TEXTS = {  # what `run show` says a run of each kind but step and plan is
     "command": "command run: a cron job's shell command line, run by the machine's shell with no agent and no model; "
     "exit 0 ends it done, any other code failed",
 }
-QUEUE_JUDGE_TEXT = (  # a judge run on no plan
+QUEUE_JUDGE_TEXT = (
     "judge run: a Judge of the merge queue reads a merge request and says whether it may merge; it pushes nothing"
 )
 
@@ -111,7 +76,6 @@ SYSTEM_HELP = (
     "the plan in your direct chat with it, opens a trace and shares the steps out; no other option of a plan run goes "
     "with it"
 )
-# the options of a plan run, flag and attribute, that `hub run plan --system` refuses: the system runs its agents
 SYSTEM_REFUSES = (
     ("--runtime", "runtime"),
     ("--model", "model"),
@@ -164,11 +128,8 @@ ACCOUNT = Arg("--account", metavar="NAME", help=ACCOUNT_HELP)
 AGENT = Arg("--agent", metavar="HANDLE", help=AGENT_HELP)
 SYSTEM = Arg("--system", metavar="SLUG", help=SYSTEM_HELP)
 
-# after the plan, the steps and --project of `hub run dispatch`: where, how and how long each run runs
 DISPATCH_ARGS = (RUNTIME, MODE, APPROVAL, TIMEOUT, BROWSER, IDENTITY, AS_ME, MODEL, ACCOUNT, AGENT)
-# after the plan and --project of `hub run plan`: where, how and how long the plan run runs
 PLAN_ARGS = (RUNTIME, MODEL, MODE, PLAN_TIMEOUT_H, SESSION_PER_STEP, BROWSER, IDENTITY, ACCOUNT, AGENT, AS_ME, SYSTEM)
-# after the request and --project of `hub run author`
 AUTHOR_ARGS = (
     Arg(
         "--plan",
@@ -191,7 +152,6 @@ AUTHOR_ARGS = (
     ACCOUNT,
     AGENT,
 )
-# the filters and the page of `hub run list` after its --project
 LIST_ARGS = (
     Arg(
         "--state",

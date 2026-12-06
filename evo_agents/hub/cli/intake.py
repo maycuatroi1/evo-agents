@@ -1,29 +1,4 @@
-"""``evo-agents hub intake start|put|show|list``: the intakes of a project (plan problem-intake, ``evo_agents.hub.intakes``),
-over the routes under /v1/projects/{p}/intakes.
-
-``start --source KIND:LABEL[:NAME]`` (once for each source) opens intake I-<n>: the kinds and labels of what the session
-will read, with a short name for each, never its content. ``put CODE FILE`` sends the result as an ``evo-intake/1``
-document (FILE, or ``-`` for standard input): candidate problems with their evidence, promises and questions; an
-``evo-intake/2`` document adds candidate opportunities (``intake2.schema.json``). The hub
-checks it against ``evo_agents/harness/schemas/intake.schema.json`` and refuses with 422, naming each reason and
-writing nothing, a candidate with one independent source that nobody confirmed. A result makes a pending proposal of
-@builder for each candidate, and a task of the plugin tasks for each promise when the project enabled it. ``show CODE``
-prints one intake, ``list`` the project's, those of one ``--status`` alone when given.
-
-``proposal list`` lists the pending proposals of a problem or an opportunity that the member may decide, an intake's
-among them (GET /v1/x/builder/{p}/proposals/waiting, ``--kind`` for one kind); a proposal an intake made has no thread
-to answer in. ``proposal show ID`` prints one with the fields it sets and its lines of evidence, and ``proposal
-approve|reject ID`` answers it (POST .../proposals/{id}/answer): approved, the hub makes the problem or the opportunity,
-or its lines. The routes are those of the core plugin builder, which the project enables.
-
-Starting, putting and answering need the writer role on the project; every member reads, and a reader decides no
-proposal. Every command finds its project with ``--project``, or in the harness.yaml (``hub.project``) of the harness
-around the current directory. ``--json`` prints what the hub answered (``list`` and ``proposal list`` an array).
-Standard library only, like the rest of the client.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Commands): :class:`Intakes` is the
-gateway to the intakes of a project, :class:`Proposals` to the proposals of the core plugin builder.
-"""
+"""``evo-agents hub intake``: the intakes of a project and the builder proposals they make."""
 
 from __future__ import annotations
 
@@ -77,8 +52,8 @@ PROPOSAL_KEYS = (
     "outcome",
     "link",
 )
-PROPOSAL_KINDS = ("problem", "opportunity")  # the kinds of proposal of @builder an intake makes, a writer's to decide
-SHOWN_SUMMARY_CHARS = 70  # of a proposal's summary in a row of ``proposal list``
+PROPOSAL_KINDS = ("problem", "opportunity")
+SHOWN_SUMMARY_CHARS = 70
 INTAKE_OUTPUT = returns_object(*INTAKE_KEYS, schema="Intake")
 PROPOSAL = returns_object(*PROPOSAL_KEYS, schema="BuilderProposal")
 CODE = Arg("code", metavar="CODE", help="the intake's code (I-<number>)")

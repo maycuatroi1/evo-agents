@@ -1,10 +1,4 @@
-"""``hub market list|show|install|request``, and ``hub plugin install --github`` (:func:`install_github`): the plugins
-of the markets the hub reads, and installing them (docs/market.md).
-
-:func:`trusting` is the one flow of a signer the hub does not trust yet, which ``market install``, ``market buy`` and
-``plugin install --github`` share: asked once at a terminal, or trusted with ``--trust``. Standard library only, like
-the rest of the client.
-"""
+"""``evo-agents hub market list|show|install|request`` and ``hub plugin install --github``."""
 
 from __future__ import annotations
 
@@ -66,7 +60,7 @@ def trusting(post: Callable[[bool], dict], args: argparse.Namespace, doing: str 
     except HubError as exc:
         if exc.status != 409 or not str(exc).startswith(UNTRUSTED) or args.trust or args.json:
             raise
-        print(str(exc), file=sys.stderr)  # the question at the terminal names what the hub refused
+        print(str(exc), file=sys.stderr)
         if not confirmed(f"Trust this signer for the publisher from now on, and {doing}?"):
             raise HubError(f"nothing was done: pass --trust to trust the publisher's signer and {doing}") from None
         return post(True)
@@ -180,7 +174,7 @@ def install_github(args: argparse.Namespace) -> int:
     ctx = HubContext(args)
     repo, _, tag = args.github.partition("@")
     body = {"repo": repo, "tag": tag or None, "signer": args.signer}
-    if args.project:  # a self-managed project's admin: the plugin is the project's alone
+    if args.project:
         done = ProjectPlugins.of(ctx).install_github(body)
     else:
         installs = GithubInstalls(ctx.hub)

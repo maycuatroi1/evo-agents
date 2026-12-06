@@ -1,17 +1,4 @@
-"""``evo-agents hub admin project show|self-managed|grant|revoke|invite``: a self-managed project
-(``evo_agents.hub.server.project_registry.routes.project_admin``, plan company-ops-on-hub).
-
-``show PROJECT`` prints whether the project is self-managed, the GitHub owners its admins install plugins from, its
-ladder and every grant; a hub admin or an admin of the project reads it. ``self-managed PROJECT --on --owner OWNER`` (a
-hub admin; ``--owner`` repeats) turns the state on, ``--off`` turns it off. In a self-managed project its admins give and
-take back grants (``grant LOGIN PROJECT``, ``revoke LOGIN PROJECT``) and make invite links (``invite PROJECT``) with the
-role and max level of their own at most; ``hub plugin install --github OWNER/REPO --project PROJECT`` and
-``hub plugin remove NAME --project PROJECT`` install and remove a plugin of a trusted owner for that project alone.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes), over the gateways
-``cli.admin.resources.ProjectAdmin`` and ``HubAdmin`` (the self-managed state is the hub admin's); :data:`PROJECT` is
-their group, which ``hub admin`` lists. Standard library only, like the rest of the client.
-"""
+"""``evo-agents hub admin project``: a self-managed project, its trusted owners and its grants."""
 
 from __future__ import annotations
 

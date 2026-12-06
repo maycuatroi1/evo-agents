@@ -1,9 +1,4 @@
-"""The routes of the core plugin srs ``evo-agents hub srs`` asks, under /v1/x/srs/{project}/ (``evo_agents.hub.server.srs``,
-which this client never imports): :class:`Documents`, the one gateway, and :class:`Web`, the links of the hub's web.
-
-A refusal lists on stderr, one line each, every problem of a check, conflict or finding the hub found. Standard
-library only, like the rest of the client.
-"""
+"""The gateways to the srs plugin's routes and to the links of the hub's web."""
 
 from __future__ import annotations
 
@@ -108,5 +103,5 @@ class Web:
     def __call__(self, link: str) -> str:
         if not link:
             return ""
-        url = self.ctx.credentials.url  # read the first time a link is shown, as the hub's address
+        url = self.ctx.credentials.url
         return f"{url.rstrip('/')}{link}" if link.startswith("/") else link

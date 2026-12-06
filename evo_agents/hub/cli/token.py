@@ -1,11 +1,4 @@
-"""``evo-agents hub token list|revoke``: the hub tokens of the signed-in login.
-
-``list`` prints them with kind, host, last use and expiry (``--all`` adds the revoked and expired ones), and marks the
-token of this machine; ``revoke ID`` revokes one, and when it is the token of this machine deletes it here too. No
-command prints a token's value. The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command
-classes): :class:`Tokens` is the gateway to ``/v1/tokens``, :class:`Account` to the routes of the signed-in token
-(``/v1/auth/...``), which ``hub whoami`` and ``hub logout`` ask too. Standard library only, like the rest of the client.
-"""
+"""``evo-agents hub token list|revoke``: the hub tokens of the signed-in login."""
 
 from __future__ import annotations
 

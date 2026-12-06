@@ -1,9 +1,4 @@
-"""The checks of a secret's name, day and value, and the reading of a value that is never printed: what ``hub
-secret``, ``hub account``, ``hub agent account``, ``hub plugin config`` and ``hub decision`` share. Standard library
-only, like the rest of the client.
-
-:class:`Refused` is a :class:`evo_agents.clikit.UsageError`, so a class command that meets one prints ``error: <why>``
-and exits 2, as for any other option that cannot be."""
+"""Checks of a secret's name, day and value, and reading a value without ever printing it."""
 
 from __future__ import annotations
 

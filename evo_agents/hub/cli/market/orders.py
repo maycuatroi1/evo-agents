@@ -1,7 +1,4 @@
-"""The orders a seller's hub takes and what they earn (``evo_agents.hub.server.seller``): ``hub market orders
-[--state]``, ``market paid NUMBER --invoice``, ``market cancel NUMBER``, ``market revenue [--month YYYY-MM]`` and
-``market payout --month --publisher [--note]``. Standard library only, like the rest of the client.
-"""
+"""``evo-agents hub market orders|paid|cancel|revenue|payout``: the orders a seller's hub takes."""
 
 from __future__ import annotations
 

@@ -1,19 +1,4 @@
-"""``evo-agents hub secret share|unshare`` and ``hub account share|unshare``: the owner shares a secret or an account
-with a member, a unit of the org chart or everyone, for some of the projects it is bound to, and revokes a share
-(``docs/credentials.md``; the rules are ``evo_agents.hub.credentials.shares``).
-
-``share NAME`` names the grantee with exactly one of ``--login``, ``--unit`` and ``--all``, and the projects with one
-``--project`` or more (POST /v1/secrets/{name}/shares; an account is an env secret, so both nouns take the same route).
-``--level``, ``--budget-usd``, ``--usage-ceiling``, ``--max-running`` and ``--expires YYYY-MM-DD`` (00:00 UTC of that
-day, as for a secret) bound its use. A personal Claude subscription token is shared only with ``--ack-terms``: without
-it the hub refuses with TERMS_WARNING, which the command prints whole on its own before exiting non-zero.
-``unshare --share ID`` revokes a share (DELETE /v1/shares/{id}). ``hub secret list`` and ``hub account show`` list
-the live shares of each. Standard library only, like the rest of the client.
-
-The commands are :class:`Share` and :class:`Unshare`, classes of ``evo_agents.clikit`` made once for each noun
-(``SECRET_SHARE``, ``ACCOUNT_SHARE`` and their ``unshare``), over the gateways ``cli.secret.resources.Secrets`` and
-``Shares``.
-"""
+"""``evo-agents hub secret|account share|unshare``: share a secret or an account, or revoke a share."""
 
 from __future__ import annotations
 
@@ -30,7 +15,6 @@ from evo_agents.hub.credentials.shares import MAX_BUDGET_USD, MAX_RUNNING, TERMS
 from evo_agents.hub.org import LEVELS
 
 DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
-# The keys of a share in `hub secret share --json` and `hub account unshare --json` (`evo-agents hub contract print`).
 SHARE_KEYS = (
     "id",
     "secret",

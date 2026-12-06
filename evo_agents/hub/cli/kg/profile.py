@@ -1,13 +1,4 @@
-"""``evo-agents hub kg profile``: the data profile of a project's newest graph on the hub.
-
-Every build writes a profile into its coverage (``evo_agents.kg.profile``): counts and shapes of what the corpus holds,
-never a value. The hub answers it inside kg_status (``graph.coverage.profile``) to a caller whose audience holds every
-audience of the graph; a caller who does not hold them gets a coverage without it, and this command says so. ``--json``
-prints the project, the build and the profile. Standard library only.
-
-:data:`PROFILE` is a class command of ``evo_agents.clikit``; it asks kg_status through
-:class:`~evo_agents.hub.cli.kg.resources.KgTools`.
-"""
+"""``evo-agents hub kg profile``: the data profile of a project's newest graph on the hub."""
 
 from __future__ import annotations
 
@@ -50,7 +41,7 @@ class KgProfile(HubCommand):
         if profile is None:
             raise GraphUnread(why)
         found = profile_json(ctx.project, build_id, profile)
-        if ctx.args.json:  # the text needs a whole profile; --json prints whatever the hub kept
+        if ctx.args.json:
             return Result(found)
         return Result(found, Text(f"project {ctx.project}, build {build_id}", render(profile)))
 

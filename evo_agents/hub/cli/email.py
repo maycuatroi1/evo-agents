@@ -1,14 +1,4 @@
-"""``evo-agents hub email list|add|remove``: the emails of a member on the hub (``server.identity.routes.user_emails``), the addresses
-the hub names that member by, such as the author of a commit.
-
-Each command acts on the signed-in member's own emails; ``--user LOGIN`` acts on another member's, which a hub admin
-alone may do. ``add`` and ``remove`` check the address before they ask the hub; ``remove`` finds the row of the
-address in the member's list and removes it by its id, so the address never goes in a URL. ``--json`` prints the
-hub's rows (``UserEmail``).
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`Emails` is the
-gateway to ``/v1/emails``, and :data:`EMAIL` their group. Standard library only, like the rest of the client.
-"""
+"""``evo-agents hub email list|add|remove``: the email addresses the hub knows a member by."""
 
 from __future__ import annotations
 

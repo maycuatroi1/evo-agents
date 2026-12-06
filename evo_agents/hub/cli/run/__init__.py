@@ -1,44 +1,4 @@
-"""``evo-agents hub run``: dispatch plan steps to your own workers, and follow, steer and end their runs.
-
-``dispatch`` queues one run per step named (POST /v1/projects/{p}/runs), all of them or none, ``plan`` queues a plan
-run, one run that does every step of the plan not done yet (POST /v1/projects/{p}/plan-runs), in one agent session or
-with ``--session-per-step`` in a new session for each step, or with ``--system SLUG`` hands the plan to an agent system
-of the project instead (POST /v1/projects/{p}/plans/{id}/system-dispatch, ``options``), and ``author`` queues an
-author run, a plan written from your request with the create-exec-plan skill on the pool of its agent (POST
-/v1/projects/{p}/author-runs, ``evo_agents.hub.author``), or with ``--plan`` a new revision of a plan of the project.
-``list`` and ``show`` read runs of every kind, the chat runs of group chats among them. ``logs`` prints a run's events
-page by page (GET .../runs/{id}/events?after=SEQ), or with ``--follow`` reads the run's server-sent events (GET
-.../runs/{id}/stream) until the hub sends ``end``; ``watch`` waits until a run's state, an open decision or a plan's
-step changes (``watch``). ``send`` leaves a message for the run's agent, files too with ``--attach``
-(``send``), and ``cancel``, ``approve``, ``takeover``, ``handback``, ``rerun`` and ``access`` are the owner's
-controls (``access`` in ``access``), ``priority`` a writer's (``priority``); ``outputs`` lists the files
-its agent made (``outputs``). ``credentials`` lists the run's leases of its owner's secrets and the hub's GitHub
-App, the owner only, never a value. Every command after ``dispatch``, ``plan``, ``author`` and ``list`` takes the id of
-a run, as ``list`` shows it. None of them picks the machine: an agent in pool mode runs on its own pool, and the hub
-refuses a worker, pool, label or taint for it. A refusal is the hub's message on stderr, such as why a worker whose
-owner set it to take runs dispatched from the web only refuses a run dispatched with a token. ``dispatch``, ``plan``,
-``author`` and ``rerun`` take ``--account``, an account picked by hand, and all but ``rerun`` ``--agent``, an agent
-profile (``evo_agents.hub.cli.run.options``). ``docs/workers.md`` describes the protocol behind them; ``--json`` prints
-what the hub answered, with the keys declared next to the flag.
-
-``--model`` names a model as one runtime names it (opencode: provider/model), so ``dispatch`` and ``plan`` take it
-only with ``--runtime`` naming that runtime: with ``any`` the claiming worker picks the runtime, and the model might
-not be one it knows. The hub itself takes a model with any runtime; this check is the command line's.
-
-A followed stream that stops before ``end`` (a proxy closed it, the hub restarted, or nothing came for
-STREAM_TIMEOUT seconds although the hub pings every 15) is opened again with ``Last-Event-ID`` set to the last event
-read, so no event is missed or printed twice. After ``end`` it is never opened again. RECONNECTS tries in a row that
-bring nothing, not even a ping, end the command with an error.
-
-Every command finds its project with ``--project``, or in the harness.yaml (``hub.project``) of the harness around the
-current directory, as ``hub plan`` does. Standard library only, like the rest of the client.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Commands), one per subcommand, the
-modules of this package named in parentheses above holding theirs: ``resources`` holds the gateways to the routes
-(:class:`Runs`, :class:`PlanRuns`, :class:`AuthorRuns`, :class:`SystemDispatch`), ``options`` the arguments and the
-value object :class:`RunOptions` that turns them into the body of a dispatch, a plan run, an author run or a rerun,
-and ``describe`` what ``show`` says of a run. :data:`RUN` is the group, attached by ``evo_agents.hub.cli``.
-"""
+"""``evo-agents hub run``: dispatch plan steps to workers, and follow, steer and end their runs."""
 
 from __future__ import annotations
 
@@ -94,9 +54,8 @@ from evo_agents.hub.runs.core import EVENT_KINDS, TERMINAL_STATES
 
 __all__ = ["RUN", "RUN_KEYS"]
 
-TITLE_CHARS = 40  # of a step's title in the run table
+TITLE_CHARS = 40
 
-# The keys of the hub's answers these commands print with --json (the contract, `evo-agents hub contract print`).
 RUN_LIST_KEYS = ("runs", "total", "counts", "limit", "offset")
 EVENTS_KEYS = ("run_id", "state", "last_seq", "events", "more")
 CHAT_KEYS = ("run_id", "state", "status", "owner", "plan_id", "plan_revision", "messages", "more")

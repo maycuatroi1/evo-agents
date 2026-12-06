@@ -1,7 +1,4 @@
-"""The routes of the hub ``evo-agents hub admin`` asks, one gateway each: :class:`HubAdmin` for the hub admin's own
-(``/v1/admin/...``), :class:`ProjectAdmin` for what the admins of a self-managed project do
-(``/v1/projects/{p}/admin/...``). Standard library only, like the rest of the client.
-"""
+"""The gateways to the hub admin's routes and to the admin routes of a self-managed project."""
 
 from __future__ import annotations
 

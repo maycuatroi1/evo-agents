@@ -1,22 +1,4 @@
-"""``evo-agents hub rule list|show|set|propose|accept|retire``: the rules of the hub (``evo_agents.hub.rules``), over
-/v1/rules and the routes below it.
-
-``list`` prints your personal rules and the rules of the project (``--project``, else the harness around the current
-directory, else none), active first; ``--scope`` and ``--status`` keep one of each. ``show CODE`` prints a rule
-(R-<number>) with its revisions, its newest recurrences and the runs that loaded it or cut it for the budget of their
-block of rules (``evo_agents.hub.server.context_rules``). ``set`` makes a rule, active unless ``--proposed``: its
-``--content``, or ``--from-memory NAME``, a feedback memory of yours whose body becomes the content and which the rule
-keeps a link to (``--memory-location`` when the name alone names several); its ``--scope`` is personal, project or
-repo:NAME[:PATH], personal by default for ``--from-memory`` and project otherwise. ``set CODE`` writes a rule's next
-revision: its ``--content`` or ``--label``. ``propose`` proposes a rule from a correction you made in a local session
-(``--content``, ``--evidence``, ``--scope``, ``--of CODE``): the hub counts one that says an active rule again as a
-recurrence of it, and shows any other to you as proposed. ``accept CODE`` makes a proposed or retired rule active,
-``retire CODE`` retires one.
-
-A writer of a project writes, accepts and retires its rules, and a reader reads them; each person does the same with
-their own personal rules, which nobody else sees. ``--json`` prints what the hub answered (``list`` an array).
-Standard library only, like the rest of the client.
-"""
+"""``evo-agents hub rule``: the personal and project rules of the hub."""
 
 from __future__ import annotations
 
@@ -31,7 +13,6 @@ from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, HubRoutes, 
 from evo_agents.hub.client import HubError
 from evo_agents.infra.text import one_line
 
-# The keys of the hub's answers these commands print with --json (the contract, `evo-agents hub contract print`).
 RULE_KEYS = (
     "code",
     "number",
@@ -56,7 +37,7 @@ RULE_KEYS = (
     "asked_of",
     "evidence",
 )
-SHOWN_CONTENT_CHARS = 70  # of the content in a row of list
+SHOWN_CONTENT_CHARS = 70
 CODE = Arg("code", metavar="CODE", help="the rule's code (R-<number>)")
 NOTE = Arg("--note", help=f"why, for the history (at most {rules.MAX_NOTE_CHARS} characters)")
 IF_REVISION = Arg("--if-revision", type=int, metavar="N", help="refuse unless the rule is at revision N")

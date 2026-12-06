@@ -1,8 +1,4 @@
-"""``evo-agents hub run send RUN [TEXT] [--attach FILE]...``, for ``evo_agents.hub.cli.run``: a message for a run's
-agent, which its worker hands over (POST /v1/projects/{p}/runs/{id}/messages); to an author run, the owner's reply in
-its chat. ``--attach`` uploads each file first (``evo_agents.hub.cli.attach``), and the message names them; with one,
-TEXT may be left out. ``-`` as TEXT reads it from stdin. Standard library only, like the rest of the client.
-"""
+"""``evo-agents hub run send``: leave a message, with files, for a run's agent."""
 
 from __future__ import annotations
 

@@ -1,19 +1,4 @@
-"""``evo-agents hub kg answer``: ask a file of questions of a project's graph and write what agents answered.
-
-``answer --project P --questions Q.jsonl [--out answers.jsonl] [--batch N]`` reads one JSON object a line, each with
-``id`` and ``question`` (at most 5,000), and sends them to the hub (POST /v1/kg/{project}/answers, the writer role,
-``evo_agents.hub.server.kg.routes.answers``), which asks them in batches of N (50 by default), each batch a Claude Code run
-on the project's KG pool that reads the graph with the kg_* tools. It then follows the job every POLL_SECONDS,
-printing a line each time its counts change and the page that shows it, and once it ends writes ``--out`` in the
-file's order: each line ``id``, ``question``, ``answer``, ``evidence``, ``model``, ``input_tokens``, ``output_tokens``,
-and ``error`` for a question with no answer. Exit 1 when the job failed. The same file sent again asks only the
-questions no agent answered. ``--no-wait`` returns once the hub kept the file; ``--job J`` in place of ``--questions``
-follows job J and writes its answers. ``--status`` lists the project's jobs: questions, answered, errors, state.
-``--job J --stop`` stops a running job: its run is cancelled and its questions without an answer get an error.
-``--job J --reply FILE`` is the agent's: it sends the answers of its batch (``{"id", "answer", "evidence"}`` or
-``{"id", "error"}`` a line). ``--json`` prints the hub's answer. The routes are those of
-``evo_agents.hub.api.kg.AnswerJobs``. Standard library only.
-"""
+"""``evo-agents hub kg answer``: ask a file of questions of a project's graph and write the agents' answers."""
 
 from __future__ import annotations
 
@@ -51,8 +36,8 @@ JOB = (
     "ended_at",
     "again",
 )
-WRITTEN = ("out", "written")  # the file written and its lines, null with --no-wait
-POLL_SECONDS = 15.0  # between two reads of the job while it runs
+WRITTEN = ("out", "written")
+POLL_SECONDS = 15.0
 
 
 def read_lines(path: Path) -> list:
@@ -154,7 +139,7 @@ class KgAnswer(HubCommand):
 
     def run(self, ctx: HubContext) -> Result:
         args = ctx.args
-        jobs = AnswerJobs(ctx.hub, args.project)  # signed in first, as before
+        jobs = AnswerJobs(ctx.hub, args.project)
         if args.status:
             return self.status(jobs, args)
         if args.reply:

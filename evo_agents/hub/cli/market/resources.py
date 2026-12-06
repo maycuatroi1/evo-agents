@@ -1,17 +1,4 @@
-"""The routes of the hub ``evo-agents hub market`` and ``hub plugin publisher`` ask, one gateway each, and the keys of
-their answers that the commands declare for ``--json`` (the contract, ``evo-agents hub contract print``).
-
-- :class:`Market`: GET /v1/market and /v1/market/{source}/{name}, and POST .../install, .../request and .../buy.
-- :class:`MarketSources`: GET and POST /v1/market/sources, DELETE .../{id} and POST .../{id}/refresh.
-- :class:`Licenses`: GET /v1/market/licenses, POST .../licenses/check and GET /v1/market/hub.
-- :class:`GithubInstalls`: POST /v1/plugins/install-github, and :class:`ProjectPlugins` the same route of a project.
-- :class:`Seller`: GET /v1/seller, its listings, bundles, orders, revenue and payouts.
-- :class:`Publishers`: GET and POST /v1/plugin-publishers and DELETE .../{id}.
-
-These routes belong to the hub, not to a project, so the gateways take the hub alone (as
-``evo_agents.hub.cli.stop.AutonomyStops`` does). A plugin's name and a market's id go into the path as they are given.
-Standard library only, like the rest of the client.
-"""
+"""The gateways to the hub's market, seller and publisher routes, and the keys of their answers."""
 
 from __future__ import annotations
 

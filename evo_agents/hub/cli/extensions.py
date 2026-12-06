@@ -1,32 +1,4 @@
-"""``evo-agents hub <plugin> <command>``: the commands plugins add to the CLI (extension point ``cli``), read from the
-hub rather than shipped with the CLI, so a plugin adds one without a release of evo-agents.
-
-The hub lists them at ``GET /v1/cli/plugins`` (``evo_agents.hub.server.plugins.routes.commands``); the CLI keeps the answer in
-``cli-plugins.json`` of the login directory (``~/.evo/hub``), and builds the commands of each plugin from
-it when it builds its own parser. A ``hub`` command it does not know, or a command of a plugin it does not know, makes it ask
-the hub again before it parses: the first run of a new command fetches it. A plugin whose id is a
-command of the CLI's own is left out.
-
-A command calls one route of its plugin with the member's token: ``http.path`` below ``/v1/x/<id>/`` (below
-``/v1/x/<id>/<project>/`` when ``project`` is true, which adds ``--project``), each argument put in the path, the query
-or the JSON body as ``in`` says; a ``file`` argument sends the file's text. The answer prints as JSON with ``--json``,
-else as the table of ``output.table`` (the keys of the objects of an array answer, or of ``output.json`` the array at
-that key), else as ``output.text`` (a key of an object answer), else as JSON; with ``output.render`` text the route
-words the answer itself (query ``render=text``) and the CLI prints that text. ``when`` names other routes an argument
-switches to, ``confirm`` a switch without which the command calls nothing, and ``client`` one of the CLI's own clients
-(``CLIENTS``) that runs the command instead of one call.
-
-The core plugins installed with the CLI (entry point group ``evo_agents.plugins``) ship their commands too: ``cli.json``
-beside the package's ``__init__``, read without importing the plugin. They need no hub to be listed, and over the
-list kept they win, so the commands of the plugins the CLI ships are the same on every machine (the CLI's contract,
-``evo_agents.hub.contract``).
-
-The commands are objects of ``evo_agents.clikit`` (docs/structure.md, section Command classes) built from the list:
-:class:`Extensions` (:data:`EXTENSIONS`, which ``evo_agents.hub.cli`` attaches last) attaches a ``Group`` for each
-plugin, each child a :class:`PluginCommand` made from one entry of the list, its arguments ``Arg`` values
-(:func:`plugin_args`), which calls the plugin's route through :class:`PluginRoutes`. Standard library only, like the
-rest of the client.
-"""
+"""``evo-agents hub <plugin> <command>``: the commands plugins add to the CLI, read from the hub's list."""
 
 from __future__ import annotations
 
@@ -60,8 +32,6 @@ from evo_agents.hub.plugin.commands import (  # noqa: F401 (moved there; the cal
 
 HOLE = re.compile(r"\{([a-z][a-z0-9_]*)\}")
 TYPES = {"string": str, "integer": int, "number": float, "file": str}
-# The clients of the CLI's own a command names with ``client``: (module, function), the function taking the parsed
-# arguments and the plugin's id and giving (what --json prints, the line printed without it)
 CLIENTS = {
     "browser_post": ("evo_agents.hub.browser.post.client", "post_command"),
     "browser_login": ("evo_agents.hub.browser.post.client", "login_command"),
@@ -283,4 +253,4 @@ def refreshed(argv: list[str]) -> bool:
     return True
 
 
-EXTENSIONS = Extensions()  # hub <plugin> <command>, from the hub's list
+EXTENSIONS = Extensions()

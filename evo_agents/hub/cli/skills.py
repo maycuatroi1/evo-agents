@@ -1,15 +1,4 @@
-"""``evo-agents hub skills publish|list|sync|audience``: the client commands over ``evo_agents.hub.skill_sync``.
-
-``publish`` prints the version it created, or that the hub had this bundle as the latest version already. ``list``
-prints the skills one sees with their latest version and audience. ``audience`` makes a global skill everyone's or hub
-admins' alone, and prints whether that changed it. ``sync`` prints what it did per skills directory, ``--check``
-what it would do without writing anything; ``--quiet`` prints only errors on stderr and, with ``--check``, the number
-of differences. ``--json`` prints the whole answer or report. Exit status 1 when something failed, 0 otherwise,
-differences found by ``--check`` included.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes), and :data:`SKILLS`
-their group; ``skill_sync`` holds the calls to the hub, which the hooks make too.
-"""
+"""``evo-agents hub skills publish|list|sync|audience``: skills on the hub and their local copies."""
 
 from __future__ import annotations
 
@@ -39,7 +28,6 @@ WOULD = {
     "remove": "would remove",
 }
 NOT_DONE = {"unmanaged": "not managed", "kept": "left as is"}
-# The keys of a skill in `hub skills list --json` (the contract, `evo-agents hub contract print`).
 SKILL_KEYS = (
     "scope",
     "project",

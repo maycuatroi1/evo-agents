@@ -1,19 +1,4 @@
-"""``evo-agents hub signal push|list``, ``hub signal keys list|add|archive`` and ``hub signal ingest
-create|list|revoke``: a project's signals, the registry of its keys and its ingest keys, through the hub's routes
-(``evo_agents.hub.server.signals``; ``docs/signals.md``).
-
-``push`` sends one signal (``--key`` with ``--value`` for a number or ``--text`` for feedback) or a batch from
-``--file``, JSON ``{"items": [...]}`` or the list alone, as the member signed in; it prints how many the hub stored and
-each item it refused, and exits 1 when it refused one. ``list`` prints the newest signals the member may read, of one
-``--key`` or all, in a range of measured times. ``keys add`` declares a key (an admin of the project), ``keys archive``
-stops it taking signals. ``ingest create`` makes an ingest key for a service and prints its ``evi_`` token, the one
-time the hub shows it; ``ingest revoke ID`` revokes one. A service sends its batches itself, with its ingest key, to
-POST /v1/signals/<project>; this client always speaks as the member. ``--json`` prints what the hub answered. Standard
-library only, like the rest of the client.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Commands): :class:`Signals`,
-:class:`SignalKeys` and :class:`IngestKeys` are the gateways to the three collections of a project.
-"""
+"""``evo-agents hub signal``: a project's signals, the registry of its keys and its ingest keys."""
 
 from __future__ import annotations
 
@@ -31,7 +16,7 @@ from evo_agents.hub.client import HubError
 
 EXIT_REFUSED = 1
 KINDS = ("number", "feedback")
-TEXT_SHOWN = 60  # characters of feedback a line of ``list`` shows
+TEXT_SHOWN = 60
 BATCH_KEYS = ("batch_id", "accepted", "duplicates", "rejected")
 SIGNAL_KEYS = (
     "id",

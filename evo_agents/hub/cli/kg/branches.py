@@ -1,10 +1,4 @@
-"""``evo-agents hub kg branch create|list|show|apply|diff|check|merge|drop``: the draft branches of a hub project's graph
-(``docs/kg.md``, Draft branches). A branch is main with operations applied (node, edge, entity map and decision
-changes) while main does not change; the kg tools read one with ``branch``. Writing needs the writer role. Standard
-library only.
-
-:data:`BRANCH` is the group of class commands of ``evo_agents.clikit``; :class:`KgBranches` is the gateway to its
-routes."""
+"""``evo-agents hub kg branch``: the draft branches of a hub project's graph."""
 
 from __future__ import annotations
 
@@ -133,7 +127,7 @@ class BranchApply(HubCommand):
     def run(self, ctx: HubContext) -> Result:
         name = ctx.args.name
         try:
-            ops = read_ops(ctx.args.ops)  # before signing in, as always
+            ops = read_ops(ctx.args.ops)
         except (OSError, ValueError) as exc:
             raise UsageError(str(exc)) from None
         found = KgBranches.of(ctx).ask("POST", name, "ops", body={"ops": ops})

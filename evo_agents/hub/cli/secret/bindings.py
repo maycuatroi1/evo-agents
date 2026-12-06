@@ -1,14 +1,4 @@
-"""Where a secret or an account is bound, for ``hub secret`` and ``hub account`` (``cli.secret``): on workers named
-(``--worker``), on the nodes of worker pools (``--pool``, plan worker-pools, criterion a4), or on any worker of its
-owner. A pool covers each of its nodes, those that join after the binding too; a binding names workers or pools, not
-both.
-
-``secret bind NAME`` binds one of the caller's secrets again without its value (PATCH /v1/secrets/{name}): to other
-workers of theirs (``--worker``, repeatable), to the nodes of their worker pools (``--pool``, repeatable) or to any
-worker of theirs (``--anywhere``), exactly one of the three. Its kind, target, projects, end and shares stay. It prints
-the secret as ``secret list`` shows a row of it (``SECRET_COLUMNS``, ``secret_row``), or the hub's answer with
-``--json``. The command is :class:`SecretBind`, a class of ``evo_agents.clikit`` (docs/structure.md, section Command
-classes), over the gateway ``cli.secret.resources.Secrets``."""
+"""Where a secret or an account is bound (workers, pools or anywhere), and ``hub secret bind``."""
 
 from __future__ import annotations
 
@@ -20,8 +10,6 @@ from evo_agents.hub.cli.secret.resources import Secrets
 from evo_agents.hub.credentials.core import FORGE_KIND, SECRET_NAME
 
 BOTH = "give --worker or --pool, not both: a pool covers each of its nodes already"
-# The keys of a secret in `hub secret list --json` and `hub secret bind --json` (the contract, `evo-agents hub contract
-# print`).
 SECRET_KEYS = (
     "name",
     "kind",
@@ -37,7 +25,6 @@ SECRET_KEYS = (
     "updated_at",
     "shares",
 )
-# The columns of `hub secret list`, a row each secret (`secret_row`).
 SECRET_COLUMNS = ("NAME", "KIND", "TARGET", "PROJECTS", "WORKERS", "EXPIRES (UTC)", "UPDATED (UTC)")
 
 

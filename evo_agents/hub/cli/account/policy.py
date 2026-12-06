@@ -1,15 +1,4 @@
-"""``evo-agents hub account policy PROJECT``: the member's policy for their accounts in a project
-(``evo_agents.hub.server.accounts.service.accounts``, ``docs/credentials.md``, section "Accounts"). Without a flag it prints the policy;
-a flag sets it over the policy as it is now, ``--reset`` drops it so the defaults hold again.
-
-``--strategy`` names how a run picks among the accounts (``evo_agents.hub.accounts.STRATEGIES``); with
-``quota-pacing``, ``--hard-reserve-pct`` is the share of a weekly window kept back while another account has more and
-``--five-hour-ceiling-pct`` the five-hour use above which an account waits while a cooler one is ready. Standard
-library only.
-
-The command is :class:`AccountPolicy`, a class of ``evo_agents.clikit``, over the gateway
-``cli.secret.resources.AccountPolicies``; :func:`out_of_bounds` and :func:`policy_lines` are its rules and its view.
-"""
+"""``evo-agents hub account policy PROJECT``: print or set the member's account policy for a project."""
 
 from __future__ import annotations
 
@@ -27,7 +16,6 @@ from evo_agents.hub.accounts import (
 from evo_agents.hub.cli.base import HubCommand, HubContext, when
 from evo_agents.hub.cli.secret.resources import AccountPolicies
 
-# The keys of a policy in `hub account policy --json`.
 POLICY_KEYS = (
     "strategy",
     "cooldown_seconds",

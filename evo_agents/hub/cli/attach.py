@@ -1,10 +1,4 @@
-"""``--attach FILE`` of ``evo-agents hub run send`` and ``evo-agents hub chat send``: upload each file to the hub before
-the message (``evo_agents.hub.attachments``), and name the files a message carries when the CLI prints it.
-
-``upload`` checks every file here first, so a message with one missing or too large file uploads none; then it posts
-each file's bytes, streamed, to ``{target}/attachments?name=`` and returns the ids the message names. Standard
-library only, like the rest of the client.
-"""
+"""``--attach FILE`` of ``hub run send`` and ``hub chat send``: upload files before the message names them."""
 
 from __future__ import annotations
 

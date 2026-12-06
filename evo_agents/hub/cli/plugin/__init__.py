@@ -1,24 +1,4 @@
-"""``evo-agents hub plugin publish|list|show|install|upgrade|remove``: the hub's store of plugins
-(``evo_agents.hub.server.plugins.service.store``), for hub admins.
-
-``publish BUNDLE`` reads the bundle here first (``evo_agents.plugins.bundle``: a tar.gz with evo-plugin.json at its
-top), then uploads it to the blob store as the hub's own blob, commits it and asks the hub to publish it as the version
-its manifest names, with its signature: ``--signature FILE``, else ``BUNDLE.sig.json`` or ``BUNDLE.sigstore.json``
-beside it. The file is an envelope of ``evo_agents.plugins.signing`` or the Sigstore bundle ``sigstore sign`` wrote;
-without one the hub refuses the bundle as unsigned. The hub checks the bundle whole and says why it refuses it.
-
-``list`` prints every plugin with its state, installed and latest version and the upgrade waiting; ``show NAME`` one
-plugin with every version. ``install NAME`` installs the newest version that runs on the hub, or ``--version``;
-``install --github OWNER/REPO[@TAG]`` installs from a GitHub release instead (``evo_agents.hub.cli.market``);
-``upgrade NAME`` moves the installed one to the newest above it, or ``--version``; ``remove NAME`` removes it, every
-version staying in the store. ``--json`` prints what the hub answered. ``publisher list|add|remove`` are in
-``evo_agents.hub.cli.market``. ``list --project``, ``enable``, ``disable``, ``config`` and ``rollback``, for the
-members of a project, are in ``evo_agents.hub.cli.plugin.projects``, ``agent-type`` in ``cli.plugin.agent_types``.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`PluginStore`
-is the gateway to the hub's store (/v1/plugins) and :class:`Blobs` to its blob store, and :data:`PLUGIN` the group
-``evo_agents.hub.cli`` attaches, its children listed by hand. Standard library only, like the rest of the client.
-"""
+"""``evo-agents hub plugin``: the hub's plugin store, for hub admins."""
 
 from __future__ import annotations
 
@@ -47,7 +27,6 @@ from evo_agents.hub.skill_sync import put_bundle
 from evo_agents.plugins.bundle import KIND, MAX_BUNDLE, BundleError, read_bundle
 from evo_agents.plugins.signing import SignatureError, read_signature, sha256_of
 
-# The keys of the hub's answers with --json (the contract, `evo-agents hub contract print`).
 PLUGIN_KEYS = (
     "name",
     "publisher",
@@ -287,7 +266,7 @@ class Remove(HubCommand):
 
     def run(self, ctx: HubContext) -> Result:
         args = ctx.args
-        if args.project:  # a plugin a self-managed project installed
+        if args.project:
             return changed(ProjectPlugins(ctx.hub, args.project).act(args.name, "remove"), "Removed")
         return changed(PluginStore(ctx.hub).act(args.name, "remove"), "Removed")
 

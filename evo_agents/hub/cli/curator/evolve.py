@@ -1,20 +1,4 @@
-"""``evo-agents hub curator evolve``: the evolutions of a harness or of an agent's configuration
-(``evo_agents.hub.curator.evolve``).
-
-``curator evolve run`` starts one (POST /v1/projects/{p}/curator/evolve): of a repo's harness files with ``--repo`` and
-``--path`` (target git), or of an agent of an agent system with ``--system-id`` and ``--agent`` (target agent_config);
-its run is queued at once when the night shift's gate is open, else the evolution waits, with why. ``curator evolve
-show ID`` shows one with each candidate, its scores and the Pareto front, then a line of each task a candidate did not
-pass from its ASI (the failed check's exit code and the end of its output, else the agent's error) (GET
-.../curator/evolve/{id}); ``--json`` has each candidate's whole ASI; ``curator
-evolve status`` lists them, the newest first (GET .../curator/evolve).
-
-The project is ``--project``, or ``hub.project`` in the harness.yaml around the current directory. ``--json`` prints
-what the hub answered, with the keys declared next to the flag. Standard library only, like the client.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`Evolutions`
-is the gateway to the routes, :func:`evolution_body` turns the options of ``run`` into its body.
-"""
+"""``evo-agents hub curator evolve``: the evolutions of a harness or of an agent's configuration."""
 
 from __future__ import annotations
 
@@ -50,7 +34,7 @@ EVOLVE_KEYS = (
 )
 EVOLVE_LIST_KEYS = ("project", "evolutions")
 STATES = ("queued", "running", "done", "failed")
-ASI_LINE = 160  # characters of a task's ASI on its line of ``show``
+ASI_LINE_CHARS = 160
 EVOLUTION = returns_object(*EVOLVE_KEYS, schema="EvolveView")
 CANDIDATE_COLUMNS = ("ID", "ORIGIN", "PARENTS", "ROUND", "SCORE", "COST", "FRONT")
 
@@ -88,9 +72,9 @@ def asi_line(asi: dict) -> str:
     for check in asi.get("checks") or []:
         if isinstance(check, dict) and check.get("exit_code") not in (0, None):
             lines = [line for line in str(check.get("output_tail") or "").splitlines() if line.strip()]
-            return f"exit {check['exit_code']}: {lines[-1] if lines else 'no output'}"[:ASI_LINE]
+            return f"exit {check['exit_code']}: {lines[-1] if lines else 'no output'}"[:ASI_LINE_CHARS]
     text = asi.get("agent_error") or asi.get("summary") or "no check failed"
-    return " ".join(str(text).split())[:ASI_LINE]
+    return " ".join(str(text).split())[:ASI_LINE_CHARS]
 
 
 def asi_lines(candidates: list) -> list[str]:

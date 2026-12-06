@@ -1,31 +1,4 @@
-"""``evo-agents hub curator probe list|show|add|edit|retire|requeue|report``: the probes of the Curator's proposals and
-changes (``evo_agents.hub.curator.probes``; GET, POST .../curator/probes, PATCH .../curator/probes/{id}, POST
-.../curator/probes/{id}/retire, POST .../curator/probes/{id}/requeue and GET .../curator/probe-report).
-
-``probe list`` lists the probes the caller may read, newest first, by ``--change``, ``--proposal`` and ``--state``,
-a core plugin's probe with its plugin and rule key (RULE, ``plugin:ref``);
-``probe show`` prints one. Their verify is the answer key: the hub sends it to the project's admins alone, and prints
-``(hidden)`` for the others. ``probe add`` (admins) adds one to ``--change`` or ``--proposal``: the ``--repo``, the base
-``--commit`` (none: the tip of the default branch), the task (``--task``, or ``--task-file``, ``-`` for stdin) and the
-one-line ``--verify``. ``probe edit`` (admins) changes the ``--repo``, ``--commit``, task or ``--verify`` of an active
-one, at least one of them. ``probe retire`` (admins) retires one, with ``--note``. ``probe requeue`` (admins) puts the
-rows of the ISO week in progress of an active probe that are stale, failed or unmeasured back to queued with no attempt,
-so that the next night measures them again, and prints the rows it requeued and those it kept. ``probe report`` prints the weekly report
-of ``--weeks`` ISO weeks, the newest first (the week of ``--week``, default the one in progress): each week's cost
-against ``probes.budget_usd``, each probe on each runtime and model, arm on and arm off (failed of sessions), its
-status and the week before's, and where its arms ran (ARMS AT: ``tip``, the tip of the default branch, or ``change``,
-the change's own commits when its diff no longer comes off the tip; ``--json`` adds each arm's 1 - pass^k,
-``recurrence``); then the merged changes with no active probe
-whose proposal changes a file a probe arm places, or born of a correction, with why, the fix proposals of recurring probes with their state, and the probes
-written in place of probes not reproduced or stale.
-
-The project is ``--project``, or ``hub.project`` in the harness.yaml around the current directory. ``--json`` prints
-what the hub answered, with the keys declared next to the flag. Standard library only, like the client.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`Probes` is
-the gateway to the routes, :func:`probe_body` and :func:`probe_edits` turn the options of ``add`` and ``edit`` into
-their bodies.
-"""
+"""``evo-agents hub curator probe``: the probes of the Curator's proposals and changes, and their report."""
 
 from __future__ import annotations
 
@@ -63,7 +36,7 @@ PROBE_OUTPUT = returns_object(*PROBE_KEYS, schema="Probe")
 
 
 REQUEUE = returns_object("probe_id", "week", "requeued", "kept", schema="ProbeRequeue")
-EDITED = ("repo", "commit", "verify")  # with the task, what ``probe edit`` may change
+EDITED = ("repo", "commit", "verify")
 
 
 REPORT_KEYS = ("project", "k", "budget_usd", "weeks", "unprobed", "fixes", "replacements")

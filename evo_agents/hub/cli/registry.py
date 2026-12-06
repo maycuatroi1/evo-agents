@@ -1,10 +1,4 @@
-"""``evo-agents hub registry pull``: the harness registry of this machine, written from the hub.
-
-``pull`` writes the cluster of every hub project the signed-in login sees into the registry (``evo_agents.hub.registry``
-does it); other clusters stay as they are, and the previous file is kept as ``registry.json.bak.<timestamp>``. The
-command is a class of ``evo_agents.clikit`` (docs/structure.md, section Command classes). Standard library only, like
-the rest of the client.
-"""
+"""``evo-agents hub registry pull``: write this machine's harness registry from the hub."""
 
 from __future__ import annotations
 

@@ -1,12 +1,4 @@
-"""``evo-agents hub model-catalog``: the providers a member can add an account for (GET /v1/model-catalog).
-
-Prints one row per provider: id, name, group, API format, base URL and default model, then the OmniRoute version and
-commit the catalog came from. ``--group`` keeps one group, ``--json`` prints what the hub answered. Standard library
-only, like the rest of the client.
-
-The command is a class of ``evo_agents.clikit`` (docs/structure.md, section Command classes); :class:`ModelCatalog`
-is the gateway to the route, which belongs to the hub and not to a project.
-"""
+"""``evo-agents hub model-catalog``: the providers a member can add an account for."""
 
 from __future__ import annotations
 

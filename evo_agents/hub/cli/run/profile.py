@@ -1,9 +1,4 @@
-"""``evo-agents hub run profile RUN PROFILE``, for ``evo_agents.hub.cli.run``: move a queued run of the project to
-another agent profile, a writer of it (POST /v1/projects/{p}/runs/{id}/profile). The hub checks the profile as a
-dispatch that names it, and places the run on that agent's pool; a run a worker holds already does not move. The run's
-log and the audit say who moved it. A refusal (403 below writer, 404, 409 for a run no longer queued, 422 for a
-profile that refuses the run) prints the hub's reason and exits 1. Standard library only, like the rest of the client.
-"""
+"""``evo-agents hub run profile``: move a queued run to another agent profile."""
 
 from __future__ import annotations
 

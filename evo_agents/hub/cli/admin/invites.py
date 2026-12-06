@@ -1,17 +1,4 @@
-"""``evo-agents hub admin invite create|list|revoke``: the one-time invite links of the hub
-(``evo_agents.hub.server.identity.routes.invites``).
-
-``invite create --project P --role R --max-level L`` makes a link that gives whoever accepts it a grant on project P, as
-``hub admin grant`` does; ``invite create --register`` makes one that gives the right to register one new project.
-``--for LOGIN`` binds the link to that GitHub login alone, and ``--days`` sets how long it stays open (7 unless asked,
-30 at most). The link, and its token, are printed this once: the hub keeps only a hash of the token. ``invite list``
-prints every link with its status (open, accepted, revoked or expired), never a token; ``invite revoke ID`` revokes an
-open link, or the unused right an accepted register link gave.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes), over the gateway
-``cli.admin.resources.HubAdmin``; :data:`INVITE` is their group, which ``hub admin`` lists. Standard library only, like
-the rest of the client.
-"""
+"""``evo-agents hub admin invite create|list|revoke``: the hub's one-time invite links."""
 
 from __future__ import annotations
 
@@ -22,7 +9,6 @@ from evo_agents.hub.access import ROLES
 from evo_agents.hub.cli.admin.resources import HubAdmin
 from evo_agents.hub.cli.base import HubCommand, HubContext, when
 
-# The keys of the hub's answers these commands print with --json (the contract, `evo-agents hub contract print`).
 INVITE_KEYS = (
     "id",
     "kind",

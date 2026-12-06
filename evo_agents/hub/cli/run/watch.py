@@ -1,28 +1,4 @@
-"""``evo-agents hub run watch [RUN ...] [--plan PLAN[:STEP,...]] [--state STATE] [--no-decisions] [--for MIN]
-[--every SEC]``, for ``evo_agents.hub.cli.run``: wait until something on the hub changes that an agent waiting on it
-needs to see, print what changed and exit 0; after ``--for`` minutes with nothing changed, say so and exit
-EXIT_NO_CHANGE.
-
-What counts as a change, against the first look:
-
-- a watched run is in another state (with ``--state``, only once it is in one of those states);
-- a decision of the project opened or closed, a run's own wait aside (category ``wait``: it needs nobody, and the
-  run's move to waiting or parked says the same);
-- a step of a watched plan turned blocked or descoped, a step named after ``PLAN:`` has another status or is gone,
-  or every step of the plan is closed (done or descoped).
-
-Every ``--every`` seconds it reads each run (GET .../runs/{id}), the project's open decisions (GET
-.../decisions?state=open) and each plan (GET .../plans/{id}). A read the hub could not answer for a moment (no
-answer, 408, 429, any 5xx, or the proxy's 404 while the hub is redeployed: ``passing``) skips that look,
-with one note on stderr per outage; the first look is tried again the same way until the time is up. Any other
-refusal ends the command with the hub's error. When every run named has already ended at the first look and no plan
-is watched, it exits 0 at once: nothing it waits for can come.
-
-It is for an agent in an interactive session: started in the background (Bash with ``run_in_background``, or
-Monitor), it wakes the session when it exits. A plan run on a worker waits with ``evo-agents worker wait``, which
-parks the run; its wait guard (``evo_agents.worker.guards.waits``) refuses this command. Standard library only, like
-the rest of the client.
-"""
+"""``evo-agents hub run watch``: wait until a watched run, decision or plan step changes, then exit."""
 
 from __future__ import annotations
 
@@ -42,15 +18,15 @@ from evo_agents.hub.plans.core import CLOSED_STEP_STATUSES
 from evo_agents.hub.plans.writes import checked_plan_id
 from evo_agents.hub.runs.core import SHOWN_STATES, TERMINAL_STATES
 
-EXIT_NO_CHANGE = 3  # the time ran out and nothing watched changed
+EXIT_NO_CHANGE = 3
 DEFAULT_MINUTES = 360
 MAX_MINUTES = 7 * 24 * 60  # a parked run is cancelled after a week (runs.PARKED_DAYS)
 DEFAULT_EVERY = 60
-MIN_EVERY = 15  # seconds between looks at the least: each look is a request per run and plan, and one for decisions
-DECISIONS_PAGE = 200  # the most decisions the hub lists at once (``evo_agents.hub.cli.decision.MAX_LIST``)
-QUIET_CATEGORIES = frozenset({"wait"})  # decisions that need nobody: a run's own wait for a time or an event
-ATTENTION_STATUSES = frozenset({"blocked", "descoped"})  # a step that turns one of these wakes a plan's watch
-FINAL_STATES = frozenset({*TERMINAL_STATES, "ended"})  # ended: a local run's session is over
+MIN_EVERY_SECONDS = 15  # each look is a request per run and plan, and one for decisions
+DECISIONS_PAGE = 200
+QUIET_CATEGORIES = frozenset({"wait"})
+ATTENTION_STATUSES = frozenset({"blocked", "descoped"})
+FINAL_STATES = frozenset({*TERMINAL_STATES, "ended"})
 QUESTION_CHARS = 100
 
 
@@ -276,7 +252,7 @@ class RunWatch(HubCommand):
             type=int,
             default=DEFAULT_EVERY,
             metavar="SEC",
-            help=f"seconds between looks, {MIN_EVERY} or more (default {DEFAULT_EVERY})",
+            help=f"seconds between looks, {MIN_EVERY_SECONDS} or more (default {DEFAULT_EVERY})",
         ),
     )
 
@@ -285,8 +261,8 @@ class RunWatch(HubCommand):
             raise UsageError("nothing to watch: name a run or a --plan, or leave decisions watched")
         if not 1 <= args.minutes <= MAX_MINUTES:
             raise UsageError(f"--for takes 1 to {MAX_MINUTES} minutes")
-        if args.every < MIN_EVERY:
-            raise UsageError(f"--every takes {MIN_EVERY} seconds or more")
+        if args.every < MIN_EVERY_SECONDS:
+            raise UsageError(f"--every takes {MIN_EVERY_SECONDS} seconds or more")
 
     def run(self, ctx: HubContext) -> Result:
         args = ctx.args

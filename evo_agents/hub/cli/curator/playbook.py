@@ -1,18 +1,4 @@
-"""``evo-agents hub curator playbook`` and ``evo-agents hub curator earlier``: what the Curator's review runs of a
-project remember of it.
-
-``curator playbook`` lists the entries of the project's playbook (GET /v1/projects/{p}/curator/playbook,
-``evo_agents.hub.curator.playbook``), the most helpful first, by ``--lens``, the retired ones too with ``--retired``; only the
-agent of a review run changes it, by deltas (``evo-agents worker playbook``). ``curator earlier`` lists what earlier
-review nights found, newest first, with what became of each finding (open, proposed, rejected, merged, kept or
-reverted) and its proposals, and the proposals the owner rejected lately (GET .../curator/earlier).
-
-The project is ``--project``, or ``hub.project`` in the harness.yaml around the current directory. ``--json`` prints
-what the hub answered, with the keys declared next to the flag. Standard library only, like the client.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`Memory` is the
-gateway to the routes.
-"""
+"""``evo-agents hub curator playbook`` and ``earlier``: what the Curator's review runs remember."""
 
 from __future__ import annotations
 
