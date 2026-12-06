@@ -8549,7 +8549,10 @@
       "byHub": "by the hub",
       "viaAutopilot": "Answered by the hub: autopilot",
       "viaRule": "Answered by the hub: rule #{rule}",
-      "reversed": "The hub's answer was reversed"
+      "reversed": "The hub's answer was reversed",
+      "byOrchestrator": "by the Orchestrator",
+      "viaPrecedent": "Answered by the hub: same as decision #{id}",
+      "viaOrchestrator": "Answered by the Orchestrator"
     },
     "answer": {
       "title": "Answer decision #{id}",
@@ -8758,6 +8761,18 @@
         "transcript": "Session {id}, line {line}",
         "other": "{ref}",
         "newTab": "(opens in a new tab)"
+      },
+      "ownerOnly": "Only the owner can answer:",
+      "ownerOnlyReason": {
+        "product_scope": "product scope",
+        "people": "people",
+        "money": "money",
+        "irreversible": "an act that cannot be undone",
+        "legal_privacy": "legal or privacy",
+        "owner_voice": "the owner's own voice",
+        "physical": "a task in person",
+        "reach": "access the run lacks",
+        "card": "the autonomy card"
       }
     },
     "ops": {
@@ -8767,7 +8782,7 @@
       "threadFor": "Open the Orchestrator's thread for {title}"
     },
     "hubAnswered": {
-      "title": "Answered by the hub for you",
+      "title": "Answered for you",
       "count": "{count, plural, one {# answer} other {# answers}}",
       "run": "Run #{run}",
       "chose": "Chose: {option}",
@@ -8779,7 +8794,9 @@
       "undoneTitle": "Answer reversed",
       "undoneText": "Your answer for decision #{id} went to the agent.",
       "undoFailed": "The answer was not reversed",
-      "answered": "answered <time></time>"
+      "answered": "answered <time></time>",
+      "precedent": "Same as #{id}",
+      "orchestrator": "Orchestrator"
     }
   },
   "toast": {

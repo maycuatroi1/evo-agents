@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, Lightbulb, OctagonAlert, Paperclip, Undo2 } from "lucide-react";
+import { ExternalLink, Lightbulb, OctagonAlert, Paperclip, Undo2, UserLock } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -43,7 +43,7 @@ function EvidenceItem({ link, screen }: { link: EvidenceLink; screen: boolean })
 
 /**
  * What a question rests on, under its context on the DecisionCard and on the phone's decision screen: what a credential
- * request asks for, why the agent recommends its option, whether the act it asks about can be undone and how, and its evidence, each ref a link to the
+ * request asks for, why only the owner can answer it, why the agent recommends its option, whether the act it asks about can be undone and how, and its evidence, each ref a link to the
  * hub's page of it (a run, a run's files, a problem's evidence, a memory, a file in the knowledge graph) or to its
  * https page in a new tab. A question that says none of them shows nothing.
  */
@@ -55,11 +55,20 @@ export function DecisionGrounds({ decision, screen = false }: { decision: Decisi
   const reversible = decision.reversible ?? null;
   const evidence = decision.evidence ?? [];
   const asks = credentialRequest(decision) !== null;
-  if (!asks && !reason && reversible === null && evidence.length === 0) return null;
+  const ownerOnly = decision.owner_only ?? null;
+  if (!asks && !ownerOnly && !reason && reversible === null && evidence.length === 0) return null;
   const text = screen ? "text-[15px] leading-[22px]" : "text-[13px] leading-[19px]";
   return (
     <section aria-label={t("label")} className={cn("flex min-w-0 flex-col gap-3 rounded-md border bg-surface-sunken p-3", screen && "p-3.5")} data-testid="decision-grounds">
       <CredentialNeeds decision={decision} text={text} />
+      {ownerOnly ? (
+        <div className="flex min-w-0 items-start gap-2.5" data-testid="decision-owner-only" data-reason={ownerOnly}>
+          <UserLock className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden="true" />
+          <p className={cn("min-w-0 text-pretty text-foreground [overflow-wrap:anywhere]", text)}>
+            <span className="font-medium">{t("ownerOnly")}</span> <span className="text-muted-foreground">{t(`ownerOnlyReason.${ownerOnly}`)}</span>
+          </p>
+        </div>
+      ) : null}
       {reason ? (
         <div className="flex min-w-0 items-start gap-2.5" data-testid="decision-reason">
           <Lightbulb className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden="true" />

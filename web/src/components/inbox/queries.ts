@@ -264,7 +264,7 @@ export async function answerDecision(api: ApiClient, project: string, id: number
 /** What a person gives in place of the answer the hub gave for them: another option, words, or both. */
 export type ReverseRequest = Schemas["ReverseIn"];
 
-/** Reverse the answer the hub gave in the member's place (autopilot or a rule), once. */
+/** Reverse the answer the hub or the Orchestrator gave in the member's place (`HUB_VIAS`), once. */
 export async function reverseDecision(api: ApiClient, project: string, id: number, body: ReverseRequest): Promise<Decision> {
   const headers = await csrfHeaders(api);
   return call(
@@ -285,7 +285,16 @@ export const answeredDecisionsQuery = (api: ApiSource, project: string) =>
     refetchInterval: INBOX_REFRESH_MS,
   });
 
-/** An answer the hub gave in the person's place, which the person may still reverse (`reversals.REVERSIBLE_VIAS`). */
+/** The answers the hub or the Orchestrator gives in a person's place, which the person may reverse (`reversals.REVERSIBLE_VIAS`). */
+export const HUB_VIAS = ["autopilot", "rule", "precedent", "orchestrator"] as const;
+export type HubVia = (typeof HUB_VIAS)[number];
+
+/** The source of an answer given in the person's place, or null for an answer a person gave. */
+export function hubVia(decision: Pick<Decision, "answered_via">): HubVia | null {
+  return HUB_VIAS.find((via) => via === decision.answered_via) ?? null;
+}
+
+/** An answer the hub or the Orchestrator gave in the person's place, which the person may still reverse. */
 export function hubAnswered(decision: Pick<Decision, "state" | "answered_via" | "reversed_at">): boolean {
-  return decision.state === "answered" && (decision.answered_via === "autopilot" || decision.answered_via === "rule") && !decision.reversed_at;
+  return decision.state === "answered" && hubVia(decision) !== null && !decision.reversed_at;
 }

@@ -8549,7 +8549,10 @@
       "byHub": "bởi hub",
       "viaAutopilot": "Hub đã trả lời: autopilot",
       "viaRule": "Hub đã trả lời: luật #{rule}",
-      "reversed": "Câu trả lời của hub đã được lật lại"
+      "reversed": "Câu trả lời của hub đã được lật lại",
+      "byOrchestrator": "bởi Orchestrator",
+      "viaPrecedent": "Hub đã trả lời: như decision #{id}",
+      "viaOrchestrator": "Orchestrator đã trả lời"
     },
     "answer": {
       "title": "Trả lời quyết định #{id}",
@@ -8758,6 +8761,18 @@
         "transcript": "Phiên {id}, dòng {line}",
         "other": "{ref}",
         "newTab": "(mở trong tab mới)"
+      },
+      "ownerOnly": "Chỉ owner trả lời được:",
+      "ownerOnlyReason": {
+        "product_scope": "phạm vi sản phẩm",
+        "people": "con người",
+        "money": "tiền",
+        "irreversible": "việc không hoàn tác được",
+        "legal_privacy": "pháp lý hay riêng tư",
+        "owner_voice": "tiếng nói riêng của owner",
+        "physical": "việc cần người làm tận tay",
+        "reach": "quyền mà run không có",
+        "card": "thẻ tự chủ"
       }
     },
     "ops": {
@@ -8767,7 +8782,7 @@
       "threadFor": "Mở thread của Orchestrator cho {title}"
     },
     "hubAnswered": {
-      "title": "Hub đã trả lời thay bạn",
+      "title": "Đã trả lời thay bạn",
       "count": "{count, plural, other {# câu trả lời}}",
       "run": "Run #{run}",
       "chose": "Đã chọn: {option}",
@@ -8779,7 +8794,9 @@
       "undoneTitle": "Đã lật lại câu trả lời",
       "undoneText": "Câu trả lời của bạn cho decision #{id} đã đến agent.",
       "undoFailed": "Chưa lật lại được câu trả lời",
-      "answered": "trả lời <time></time>"
+      "answered": "trả lời <time></time>",
+      "precedent": "Như #{id}",
+      "orchestrator": "Orchestrator"
     }
   },
   "toast": {
