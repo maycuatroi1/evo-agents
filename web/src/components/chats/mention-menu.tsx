@@ -14,12 +14,6 @@ export function optionId(base: string, index: number): string {
   return `${base}-option-${index}`;
 }
 
-/**
- * The suggestions while a name is typed after `@` in the composer (web/DESIGN.md, Chats): the chat's agents by handle
- * and name, its projects (the default agent each names), its people. A listbox the text area drives
- * (`aria-activedescendant`): the arrow keys move, Enter or Tab puts the name in, Escape closes it; a click puts it in
- * without taking the focus from the text.
- */
 export function MentionMenu({
   id,
   options,

@@ -9,13 +9,10 @@ import { baseName, downloadHref, type ViewedFile } from "@/lib/outputs";
 
 import { OutputKindIcon } from "./output-tile";
 
-/** The frames of the viewer's bodies (output-views.tsx, output-text.tsx). */
-
 export function Centered({ children }: { children: ReactNode }) {
   return <div className="flex min-h-0 flex-1 items-center justify-center p-3 sm:p-6">{children}</div>;
 }
 
-/** A file the viewer cannot show: its icon, why, and its download. */
 export function NoPreview({ output, children, icon }: { output: ViewedFile; children: ReactNode; icon?: LucideIcon }) {
   const t = useTranslations("outputs.viewer");
   const Icon = icon;

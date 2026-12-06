@@ -1,6 +1,5 @@
 import type { components } from "@/lib/api/schema";
 
-/** The run types of the API and the filters of the runs list; `queries.ts` exports them with what reads and writes runs. */
 export type Schemas = components["schemas"];
 export type Run = Schemas["Run"];
 export type RunList = Schemas["RunList"];
@@ -17,16 +16,13 @@ export type RunKind = Run["kind"];
 export type ActiveRun = Schemas["ActiveRun"];
 export type PlanTimeout = PlanRunRequest["timeout_h"];
 
-/** The filters of GET /v1/projects/{p}/runs that the pages use. */
 export type RunQuery = {
   states?: readonly RunState[];
   planId?: string | null;
   step?: string | null;
   workerId?: number | null;
-  /** Only runs of this kind, and only local runs of this Claude account (email). */
   kind?: RunKind | null;
   account?: string | null;
-  /** The turns of one chat session (`session_run_id`); `group: "session"` lists each chat session once, its latest turn. */
   sessionRunId?: number | null; group?: "session" | null;
   q?: string;
   limit?: number;

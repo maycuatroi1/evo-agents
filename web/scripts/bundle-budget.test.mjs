@@ -17,7 +17,6 @@ import {
   toKb,
 } from "./bundle-budget.mjs";
 
-/** `length` characters that gzip poorly, the same on every run, so the fake chunks weigh a few kB each. */
 function noise(seed, length) {
   let state = seed;
   let text = "";
@@ -41,7 +40,6 @@ const chunk = (name) => `.next/static/chunks/${name}`;
 
 let webDir;
 
-/** A fake build: chunk files and the route-bundle-stats.json `next build` writes, routes / and /runs/[id]. */
 function writeBuild(dir, routes = { "/": ["home.js", "home.css"], "/runs/[id]": ["run.js"] }) {
   mkdirSync(path.join(dir, ".next", "static", "chunks"), { recursive: true });
   mkdirSync(path.join(dir, ".next", "diagnostics"), { recursive: true });
@@ -63,7 +61,6 @@ function git(dir, ...args) {
   execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], { cwd: dir, stdio: "ignore" });
 }
 
-/** Commits the current bundle-budget.json (or none) in a fresh repository at `dir` and tags it `base`. */
 function commitBase(dir) {
   git(dir, "init", "-q");
   git(dir, "add", "-A", "--", ".", ":!.next");

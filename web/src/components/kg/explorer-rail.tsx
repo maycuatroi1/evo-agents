@@ -19,7 +19,6 @@ import { cn } from "@/lib/utils";
 
 import { KindDot } from "./badges";
 
-/** A section of the rail: an overline title, an optional count and its content. */
 export function RailSection({
   title,
   aside,
@@ -77,7 +76,6 @@ function Results({ query, kind, data, onPick }: { query: string; kind: string; d
   );
 }
 
-/** The rail's search: the query in the URL (`?q=`), up to 25 nodes, best match first; picking one explores it. */
 export function RailSearch({
   project,
   query,
@@ -90,7 +88,6 @@ export function RailSearch({
   project: string;
   query: string;
   kind: string;
-  /** a named graph of the project: the search finds only its sources' nodes; "" for every source */
   graph?: string;
   initialError: ApiErrorInfo | null;
   onCommit: (query: string) => void;
@@ -121,7 +118,6 @@ export function RailSearch({
   );
 }
 
-/** Nodes, edges and clusters in one container, then the build the graph comes from, and only an unusual build state. */
 export function RailStats({
   project,
   summary,
@@ -196,7 +192,6 @@ export function RailStats({
   );
 }
 
-/** The kinds of the graph with their counts; each row shows or hides its kind on the canvas. */
 export function RailKinds({
   kinds,
   hidden,
@@ -206,7 +201,6 @@ export function RailKinds({
 }: {
   kinds: KindCount[];
   hidden: ReadonlySet<string>;
-  /** The kinds the canvas draws at this scope; the others read quieter, with a title that says so. */
   present: ReadonlySet<string> | null;
   onToggle: (kind: string) => void;
   onShowAll: () => void;
@@ -261,7 +255,6 @@ export function RailKinds({
 
 export type ClusterRow = { id: string; label: string; size: number; colour?: string; weight?: number };
 
-/** A list of clusters (the map's, a cluster's parts or its linked clusters): select on click, open with the arrow. */
 export function ClusterList({
   title,
   rows,
@@ -328,7 +321,6 @@ export function ClusterList({
 
 export type ExpandedRow = { id: string; name: string; kind: string; seed: boolean };
 
-/** The nodes the reader expanded in a node's view, each with a way to collapse it, and the nodes they hid. */
 export function ExpandedList({
   rows,
   hidden,

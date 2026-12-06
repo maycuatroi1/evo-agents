@@ -8,7 +8,6 @@ import { arrowDirection, type NavigableNode, neighbour } from "./navigate";
 const box = (key: string, row: number, x: number): NavigableNode => ({ key, row, x, width: 100 });
 
 describe("neighbour", () => {
-  // Row 0: a b c; row 1: d (under b), e (under c); row 2: f.
   const nodes = [box("a", 0, 0), box("b", 0, 120), box("c", 0, 240), box("d", 1, 110), box("e", 1, 250), box("f", 2, 0)];
 
   it("goes along a row with Left and Right, and stays at its ends", () => {

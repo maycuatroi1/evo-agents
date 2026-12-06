@@ -10,14 +10,6 @@ import { open } from "./support/plans";
 import { addPushDeviceByApi, fakePush, fakeSubscription } from "./support/push";
 import { toast } from "./support/toast";
 
-/**
- * The notification settings page (plan hub-mobile-phase-0, step 6) against the real API, on a hub with Web Push on
- * (e2e/hub_stack.py gives it a VAPID key). Playwright's browsers have no push service, so each spec fakes the browser's
- * PushManager before the page loads: subscribe hands back a subscription of a made-up FCM endpoint with a real P-256
- * key, so the hub keeps it as a device, and a test push is answered in the browser before it reaches the hub. The
- * service worker itself is real: the page registers /sw.js, which the proxy serves without a session. Receiving a real
- * push is checked on a real phone and laptop (step 13).
- */
 test.skip(isDeployed, "adds push devices through the local stack");
 
 const PAGE = "/settings/notifications";
@@ -70,10 +62,8 @@ test("push turns on for this browser from one click in the page the user menu op
   await card.getByRole("button", { name: "Turn on push for this browser" }).click();
 
   await expect(card).toHaveAttribute("data-state", "on");
-  // The browser asked for permission once, from the click.
   expect(await page.evaluate(() => (window as unknown as { e2ePermissionAsked: number }).e2ePermissionAsked)).toBe(1);
   await expect(toast(page, "Push is on for this browser")).toBeVisible();
-  // The real service worker took over the page.
   expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration("/"))?.active?.scriptURL)).toMatch(/\/sw\.js$/);
   const [device] = await devicesOf(me);
   expect(device).toMatchObject({ kind: "webpush", label: expect.stringMatching(/^Chrome on /) });
@@ -81,7 +71,6 @@ test("push turns on for this browser from one click in the page the user menu op
   await expect(row).toHaveCount(1);
   await expect(row.getByTestId("push-device-here")).toHaveText("This browser");
 
-  // A test push: what the push service said comes back as a toast.
   await page.route(`**/v1/me/push/devices/${device.id}/test`, (route) => route.fulfill({ json: { sent: true, removed: false, error: null } }));
   await card.getByTestId("push-browser-test").click();
   await expect(toast(page, `Test push sent to ${device.label}`)).toBeVisible();
@@ -92,7 +81,6 @@ test("push turns on for this browser from one click in the page the user menu op
   await row.getByTestId("push-device-test").click();
   await expect(toast(page, "The test push did not go")).toContainText("400 Bad Request");
 
-  // Still on after a reload: the subscription and the device agree.
   await page.reload();
   await expect(main(page).getByTestId("push-browser")).toHaveAttribute("data-state", "on");
 
@@ -154,7 +142,6 @@ test("tiers, quiet hours, the summary's time and the lock screen are saved and r
   await expect(toast(page, "Morning brief: Push now")).toBeVisible();
 
   const form = main(page).getByTestId("schedule-form");
-  // The browser's zone is the hub's here (Chromium names it Asia/Saigon, the hub Asia/Ho_Chi_Minh): nothing to save yet.
   await expect(form.getByTestId("schedule-time-zone")).toHaveValue("Asia/Ho_Chi_Minh");
   await expect(form.getByTestId("schedule-time-zone-hint")).toHaveText("An IANA name, such as Asia/Ho_Chi_Minh.");
   await expect(form.getByTestId("schedule-save")).toBeDisabled();
@@ -180,10 +167,8 @@ test("tiers, quiet hours, the summary's time and the lock screen are saved and r
   await expect(main(page).getByTestId("schedule-time-zone")).toHaveValue("Asia/Tokyo");
   await expect(main(page).getByTestId("schedule-start")).toHaveValue("22:00");
   await expect(main(page).getByTestId("hide-details").getByRole("switch")).toBeChecked();
-  // A kind of the fold that was chosen opens the fold by itself.
   await expect(main(page).getByTestId("tiers-rest")).toBeVisible();
 
-  // Back to the hub's default for one kind, and quiet hours off.
   await main(page).locator('[data-testid="tier"][data-kind="run_failed"]').getByTestId("tier-select").selectOption("default");
   await expect(toast(page, "Run failed: Default: Push now")).toBeVisible();
   await main(page).getByTestId("schedule-form").getByRole("switch", { name: "Quiet hours" }).click();
@@ -199,7 +184,6 @@ test.describe("on an iPhone", () => {
 
   test("Safari outside a Home Screen app is shown how to add the hub there, and the page fits the phone", async ({ page, member }) => {
     await member();
-    // Safari gives push only to a web app opened from the Home Screen: outside one it has no PushManager.
     await page.context().addInitScript(() => {
       Reflect.deleteProperty(window, "PushManager");
     });
@@ -208,7 +192,6 @@ test.describe("on an iPhone", () => {
     await expect(card).toHaveAttribute("data-state", "home-screen");
     await expect(main(page).getByRole("list", { name: "How to add the hub to the Home Screen" }).getByRole("listitem")).toHaveCount(3);
     await expect(main(page).getByTestId("push-browser-on")).toHaveCount(0);
-    // One column, this browser first, then the devices and the quiet hours, the long list of kinds after them.
     const order = ["push-browser-card", "push-devices-card", "schedule-card", "lock-screen-card", "tiers-card", "notices-card"];
     const tops = await Promise.all(order.map(async (id) => (await main(page).getByTestId(id).boundingBox())!.y));
     expect(tops).toEqual([...tops].sort((a, b) => a - b));

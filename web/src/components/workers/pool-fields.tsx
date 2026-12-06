@@ -19,7 +19,6 @@ function writable(project: Project): boolean {
   return project.role === "writer" || project.role === "admin";
 }
 
-/** The words of a problem of the pool form. */
 export function usePoolProblem() {
   const t = useTranslations("workers.pools.form.problems");
   return (problem: PoolProblem | undefined): string | undefined => {
@@ -86,12 +85,6 @@ function TextField({
   );
 }
 
-/**
- * The fields of a pool: its name (only when it is made: a pool keeps its name, which starts its nodes' names), the
- * projects its nodes take runs of, the slots of each node, the labels and taints every node gets, the doctor findings a
- * node may have and still be ready, and the days an offline node stays before the hub revokes it. The projects offered
- * are those where the visitor holds the writer role, and those the pool serves already.
- */
 export function PoolFields({
   ids,
   form,
@@ -105,7 +98,6 @@ export function PoolFields({
   errors: PoolErrors;
   set: <F extends PoolField>(field: F, value: PoolForm[F]) => void;
   naming: boolean;
-  /** The projects the pool serves now, offered whatever the visitor's role on them. */
   kept?: readonly string[];
 }) {
   const t = useTranslations("workers.pools.form");

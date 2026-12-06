@@ -47,7 +47,6 @@ function List({ items, mono = false, empty, testId }: { items: readonly ReactNod
   );
 }
 
-/** The charter as it reads: every setting the night shift follows, grouped as the form groups them. */
 function CharterView({ project, charter }: { project: string; charter: Charter }) {
   const t = useTranslations("curator.charter");
   const tRuntime = useTranslations("runs.runtime");
@@ -180,7 +179,6 @@ function CharterView({ project, charter }: { project: string; charter: Charter }
   );
 }
 
-/** Every revision of the charter, newest first; none is ever deleted. The one shown is marked. */
 function Revisions({ project, shown }: { project: string; shown: number }) {
   const t = useTranslations("curator.charter");
   const revisions = useQuery(charterRevisionsQuery(browserApi, project));
@@ -273,10 +271,6 @@ function CharterBody({ project, status, revision, edit }: { project: string; sta
   );
 }
 
-/**
- * A project's charter: every setting of its night shift, read by any member, written by an admin of the project as a
- * new revision through the form (`?edit=1`); every revision is kept and readable (`?revision=N`).
- */
 export function CharterPage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("curator.charter");
   const params = useSearchParams();

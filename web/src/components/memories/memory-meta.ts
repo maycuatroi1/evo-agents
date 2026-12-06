@@ -1,14 +1,8 @@
 import { BookMarked, FolderKanban, type LucideIcon, MessageSquareQuote, UserRound } from "lucide-react";
 
-/**
- * What the memories pages read out of a memory: its frontmatter, its type and its label. A memory is a whole
- * Claude Code memory file, frontmatter included (`evo_agents.hub.memory.core`).
- */
-
 export const MEMORY_TYPES = ["project", "reference", "user", "feedback"] as const;
 export type MemoryType = (typeof MEMORY_TYPES)[number];
 
-/** Types a project's members share; the others only their owner sees (`SHARED_TYPES` on the hub). */
 export const SHARED_TYPES: ReadonlySet<string> = new Set(["project", "reference"]);
 
 export const TYPE_ICONS: Record<MemoryType, LucideIcon> = {
@@ -27,11 +21,8 @@ const FRONTMATTER = /^---[ \t]*\r?\n([\s\S]*?\r?\n)?---[ \t]*(?:\r?\n|$)/;
 const FIELD = /^([A-Za-z0-9_-]+):[ \t]*(.*)$/;
 
 export type Frontmatter = {
-  /** The frontmatter as written, without its --- lines; null when the file has none. */
   raw: string | null;
-  /** Top-level `key: value` lines with a plain value, quotes removed. */
   fields: Record<string, string>;
-  /** The file after the frontmatter. */
   body: string;
 };
 
@@ -58,13 +49,11 @@ export function parseFrontmatter(text: string): Frontmatter {
   return { raw, fields, body: text.slice(match[0].length) };
 }
 
-/** The title and summary a memory file gives itself, falling back to its file name. */
 export function memoryTitle(name: string, body: string): { title: string; description: string | null } {
   const { fields } = parseFrontmatter(body);
   return { title: fields.name || name, description: fields.description || null };
 }
 
-/** A stored label as names: {level, location, integrity, projects}; anything else counts as missing. */
 export type LabelNames = { level: string | null; location: string | null; integrity: string | null };
 
 export function labelNames(label: Record<string, unknown>): LabelNames {
@@ -76,10 +65,6 @@ export function labelNames(label: Record<string, unknown>): LabelNames {
 }
 
 
-/**
- * Where an agent's memory stands: promoted into a shared memory by the Curator, archived by the daily upkeep (nobody
- * opened it for 30 days), stale (a path it cites left the graph), else active. A shared memory is always active.
- */
 export type MemoryStatus = "active" | "stale" | "archived" | "promoted";
 
 type StatusFields = { promoted_at?: string | null; archived_at?: string | null; stale_at?: string | null };

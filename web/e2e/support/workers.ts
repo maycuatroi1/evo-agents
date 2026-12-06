@@ -7,12 +7,6 @@ import { API_URL, STACK_URL } from "./env";
 import { type Account, machineToken } from "./hub";
 import { apiOf } from "./memories";
 
-/**
- * Workers for the workers pages, made the ways a machine makes one: `evo-agents worker register` on a machine signed
- * in with `evo-agents hub login` (POST /v1/workers with its machine token), or `evo-agents worker join` with a pairing
- * code (POST /v1/worker/join, public, with the protocol header). This release of the API has no heartbeat route yet,
- * so the stack records a heartbeat the way the daemon's would (POST /workers/heartbeat on its control port).
- */
 export type Worker = components["schemas"]["Worker"];
 export type WorkerCredential = components["schemas"]["WorkerCredential"];
 
@@ -20,7 +14,6 @@ export const PROTOCOL_HEADER = { "X-Evo-Worker-Protocol": "1" };
 
 export const HOST = { hostname: "e2e-host.local", os: "macOS 15", arch: "arm64", agent_version: "0.4.0" };
 
-/** What a daemon's heartbeat reports, in the shape the pages read. */
 export const RUNTIMES = {
   "claude-code": { available: true, version: "2.1.289", auth: "signed in" },
   opencode: { available: true, version: "1.18.34" },
@@ -33,7 +26,6 @@ export const CHECKOUTS = {
 
 type Registration = { name: string; projects: string[]; slots?: number; labels?: string[]; terminal?: boolean };
 
-/** A worker of `account`, registered from a signed-in machine. */
 export async function registerWorker(account: Account, input: Registration): Promise<Worker> {
   const api = await apiOf(account);
   const credential = await call(
@@ -52,18 +44,11 @@ export async function registerWorker(account: Account, input: Registration): Pro
   return credential.worker;
 }
 
-/** What a daemon says of updating itself to the tag nightly (`SelfUpdateReport` of the heartbeat). */
 export type SelfUpdateReport = components["schemas"]["SelfUpdateReport"];
 
-/** Commits of evo-agents for the version card: the one a worker runs, and a newer one nightly points to. */
 export const AGENT_COMMIT = "ca3e9af0f1b2c3d4e5f60718293a4b5c6d7e8f90";
 export const NIGHTLY_COMMIT = "def5678a1b2c3d4e5f60718293a4b5c6d7e8f901";
 
-/**
- * A heartbeat of the worker `seconds_ago` seconds ago, reporting `report` when given: `agentCommit`, `selfUpdate` and
- * `features` as the daemon sends them (null clears them, as a heartbeat that leaves them out does), with the hub having
- * kept that state for `selfUpdateHours`.
- */
 export async function heartbeat(
   workerId: number,
   report: {
@@ -94,7 +79,6 @@ export async function heartbeat(
   if (!response.ok) throw new Error(`hub_stack /workers/heartbeat: ${response.status} ${await response.text()}`);
 }
 
-/** What the daemon does with a pairing code: trade it for its worker token. */
 export async function joinWithCode(code: string, hostname = "joined-host.local"): Promise<Response> {
   return fetch(`${API_URL}/v1/worker/join`, {
     method: "POST",
@@ -103,7 +87,6 @@ export async function joinWithCode(code: string, hostname = "joined-host.local")
   });
 }
 
-/** The workers `account` sees through the API, revoked ones included. */
 export async function workersOf(account: Account): Promise<Worker[]> {
   const token = await machineToken(account);
   const response = await fetch(`${API_URL}/v1/workers?revoked=true`, { headers: { authorization: `Bearer ${token}` } });
@@ -111,14 +94,12 @@ export async function workersOf(account: Account): Promise<Worker[]> {
   return (await response.json()) as Worker[];
 }
 
-/** The session's CSRF header, for a cookie write made with page.request. */
 export async function csrfHeader(page: Page): Promise<Record<string, string>> {
   const answer = await page.request.get("/v1/auth/web/csrf");
   const { csrf, header } = (await answer.json()) as { csrf: string; header: string };
   return { [header]: csrf };
 }
 
-/** `hours` of minute samples for the machine of worker `workerId` (hub_stack POST /machines/history), for its charts. */
 export async function machineHistory(
   workerId: number,
   history: { hours: number; diskFrom: number; diskTo: number; gaps?: [number, number][] },

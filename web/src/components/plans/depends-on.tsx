@@ -10,11 +10,8 @@ import { cn } from "@/lib/utils";
 import { stepHref } from "./links";
 import { StepStatusIcon } from "./status";
 
-/** What the plan's page and a step's page share about a step: its dependencies as links, and its dates. */
-
 export type StepContext = { project: string; planId: string; byKey: Map<string, PlanStep> };
 
-/** depends_on as links to those steps, each with its status, so a reader sees what a step waits for. */
 export function DependsOn({ step, context, compact = false }: { step: PlanStep; context: StepContext; compact?: boolean }) {
   const t = useTranslations("plans.step");
   if (step.dependsOn.length === 0) {
@@ -55,7 +52,6 @@ export function DependsOn({ step, context, compact = false }: { step: PlanStep; 
 
 type Formatter = ReturnType<typeof useFormatter>;
 
-/** A plan date (often `2026-10-02T11:15:00+07:00`, sometimes a bare day or free text) for people to read. */
 export function formatDay(format: Formatter, value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;

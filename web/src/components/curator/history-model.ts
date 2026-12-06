@@ -1,22 +1,12 @@
 import { HISTORY_SOURCES, type HistorySource, HITS_PAGE, type SearchQuery, SESSIONS_PAGE, type SessionsQuery } from "./insight-queries";
 
-/** The URL's search parameters, or anything that reads like them (`useSearchParams`, `URLSearchParams`). */
 export type ParamSource = Pick<URLSearchParams, "get" | "getAll">;
 
-/**
- * The History page's pure parts: its search and filters in the URL, the words of a hit with the matched ones marked,
- * what a piece of evidence names, and how far the hub holds the history the machines reported. Every vocabulary here
- * repeats the hub's (evo_agents.hub.curator.history), so a filter in the URL is one the API takes.
- */
-
-/** `history.OUTCOMES`: what the cheap model wrote of a session or a run. */
 export const OUTCOMES = ["achieved", "partial", "failed", "abandoned", "unclear"] as const;
 export type Outcome = (typeof OUTCOMES)[number];
 
-/** `history.TASK_TYPES`. */
 export const TASK_TYPES = ["feature", "fix", "debug", "refactor", "test", "docs", "review", "plan", "ops", "research", "config", "other"] as const;
 
-/** The codes of `history.MAST`, the 14 failure modes of multi-agent systems the model may name. */
 export const MAST_MODES = [
   "FM-1.1",
   "FM-1.2",
@@ -36,22 +26,16 @@ export const MAST_MODES = [
 
 const CLUSTER_KEY = /^[a-z]+\/(?:FM-[1-3]\.[1-6]|none)$/;
 const MAX_QUERY = 500;
-/** The most pages the URL may name: the API's largest offset over a page. */
 const MAX_HITS_PAGE = Math.floor(1000 / HITS_PAGE) + 1;
 const MAX_SESSIONS_PAGE = Math.floor(5000 / SESSIONS_PAGE) + 1;
 
 export type HistoryFilters = {
-  /** The words searched, as typed: words, "a phrase", -excluded. */
   q: string;
-  /** The sources searched; none is every one. */
   sources: HistorySource[];
-  /** The page of hits. */
   hits: number;
   kind: "session" | "run" | null;
   outcome: Outcome | null;
-  /** A cluster's key, the sessions of that cluster alone. */
   cluster: string | null;
-  /** The page of sessions. */
   page: number;
 };
 
@@ -78,7 +62,6 @@ export function readHistoryFilters(source: ParamSource): HistoryFilters {
   };
 }
 
-/** The URL's query for a set of filters, in a stable order; empty when nothing is set. */
 export function historySearch(filters: HistoryFilters): string {
   const params = new URLSearchParams();
   if (filters.q.trim()) params.set("q", filters.q.trim());
@@ -100,7 +83,6 @@ export function sessionsQueryOf(filters: HistoryFilters): SessionsQuery {
   return { kind: filters.kind, outcome: filters.outcome, cluster: filters.cluster, offset: (filters.page - 1) * SESSIONS_PAGE };
 }
 
-/** The words of a hit, the parts the query matched (between « and », as the hub marks them) apart. */
 export function markedParts(text: string): { text: string; marked: boolean }[] {
   const parts: { text: string; marked: boolean }[] = [];
   let rest = text;
@@ -117,7 +99,6 @@ export function markedParts(text: string): { text: string; marked: boolean }[] {
   return parts;
 }
 
-/** What a piece of evidence as a finding writes it names: a session, a line of its transcript, an event of a run. */
 export type EvidenceRef =
   | { kind: "session"; session: string }
   | { kind: "transcript"; session: string; file: string; line: number }
@@ -148,20 +129,13 @@ export function evidenceRef(evidence: string | null | undefined): EvidenceRef | 
   return null;
 }
 
-/** How far the hub holds the history the machines reported, from the figures' `facets` (whole history). */
 export type Coverage = {
-  /** Sessions whose transcript the hub holds. */
   held: number;
-  /** Sessions the machines reported: with a transcript, or with a digest alone. */
   reported: number;
-  /** Sessions with a digest alone: what a backfill of their machine would send. */
   waiting: number;
-  /** `held` of `reported`, from 0 to 1; null when none was reported. */
   share: number | null;
-  /** Sessions and ended runs whose facet is of their content now, of all of them. */
   analyzed: number;
   analyzable: number;
-  /** Facets whose last attempt failed; the hub tries them again. */
   failed: number;
 };
 
@@ -186,7 +160,6 @@ export function coverageOf(facets: unknown): Coverage | null {
   };
 }
 
-/** The numbers of a session's or a run's facet the list shows, 0 for what the facet does not say. */
 export function facetNumbers(numbers: Record<string, unknown>): { messages: number; toolErrors: number; corrections: number; cost: number | null } {
   const cost = numbers.cost_usd;
   return {

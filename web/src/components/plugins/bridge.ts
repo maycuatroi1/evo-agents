@@ -1,23 +1,3 @@
-/**
- * The bridge evo-plugin/1 between an isolated plugin's page and the hub (docs/plugins.md, Pages): the page, framed in
- * a sandbox with an opaque origin, posts requests to the web, and the web answers each one by calling the hub with the
- * viewer's own session, so the viewer's grant applies on top of the plugin's. A method opens only when the project
- * grants the plugin the permission it needs (METHODS) now: the web reads the plugin's grant again before such a call
- * (`Host.granted`), and the rest are refused with `not_granted` and never reach the hub. Each call names the plugin in
- * the header X-Evo-Plugin (PLUGIN_HEADER), and the hub checks it again against what the plugin may do in the project
- * as it arrives (evo_agents.hub.server.plugins.routes.bridge), so a page left open after its grant changed gets nothing more.
- * This module is the protocol without the DOM: what a message must be, which methods a grant opens, and what each one
- * asks of the hub (`HubReader`, which plugin-frame.tsx gives it).
- *
- * A request is `{bridge: "evo-plugin/1", id, method, params}`; the answer `{bridge, id, result}` or
- * `{bridge, id, error: {code, message, status?}}`. The web also posts `{bridge, event: "theme", theme}` when the
- * viewer's theme changes, and `{bridge, event: "location", location}` when the page's sub path or query changes.
- * `navigate`, `toast` and `openLink` act on the page around the frame: the first only to a page of a project
- * (/p/<project>/), this one or another, the second with the hub's own toast, the plugin named under its text, the third
- * to an https URL in a new tab. `route` carries a file both ways: a Blob (a File the page's input gave) as the body of
- * a write, which goes to the plugin's route with its type, and a route's image answer as a Blob (a blob: URL).
- */
-
 import { httpsLink } from "@/lib/https-link";
 
 export const BRIDGE = "evo-plugin/1";
@@ -57,7 +37,6 @@ export class BridgeError extends Error {
 
 export type Theme = "light" | "dark";
 
-/** Where the page is: the sub path after the page's name in the hub's URL ("" for none) and the URL's query. */
 export type PageLocation = { path: string; query: Record<string, string> };
 
 export type BridgeContext = {
@@ -77,14 +56,12 @@ export type RouteMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export type RouteCall = { method: RouteMethod; path: string; query: Record<string, string>; body?: unknown };
 export type RouteAnswer = { status: number; body: unknown };
 
-/** One call on the plugin's own records (docs/plugins.md, Records), which the hub answers by the viewer's grant. */
 export type RecordsCall =
   | { op: "list"; collection: string; after?: string; limit: number }
   | { op: "get"; collection: string; key: string }
   | { op: "put"; collection: string; key: string; body: Record<string, unknown>; level?: string; audience?: "writer" | "everyone"; revision?: number }
   | { op: "delete"; collection: string; key: string; revision?: number };
 
-/** What the methods ask of the hub, with the viewer's session; each rejects with the hub's refusal. */
 export type HubReader = {
   runs: (query: { state?: string[]; limit: number; offset: number }) => Promise<unknown>;
   run: (id: number) => Promise<unknown>;
@@ -98,22 +75,16 @@ export type HubReader = {
 export type Host = {
   context: () => BridgeContext;
   resize: (height: number) => void;
-  /** The least height a page that shows something gets; FRAME_HEIGHT.min unless the frame is a panel of a slot. */
   minHeight?: number;
-  /** What the project grants the plugin now, read again from the hub; nothing once it is not on there. */
   granted: () => Promise<readonly string[]>;
   hub: HubReader;
-  /** Opens `to`, a path of the hub's web under /p/<any project>/ that `navigateTarget` checked, with the web's router. */
   navigate: (to: string) => void;
-  /** Shows `text` as the hub's toast, naming the plugin. */
   toast: (text: string, tone: PluginToastTone) => void;
-  /** Opens `url`, an https URL that `httpsLink` checked, in a new tab with noopener and noreferrer. */
   openLink: (url: string) => void;
 };
 
 export type BridgeRequest = { id: string | number; method: string; params: Record<string, unknown> };
 
-/** The methods of evo-plugin/1 and the permission each needs; null for those every page has. */
 export const METHODS = {
   context: null,
   resize: null,
@@ -147,7 +118,6 @@ function isMethod(name: string): name is Method {
   return Object.prototype.hasOwnProperty.call(METHODS, name);
 }
 
-/** The methods a page whose plugin holds `granted` may call, in METHODS' order. */
 export function allowedMethods(granted: readonly string[]): Method[] {
   return (Object.keys(METHODS) as Method[]).filter((name) => {
     const needs = METHODS[name];
@@ -167,10 +137,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/**
- * The request a message holds; null for a message that is not one of the bridge's (it is ignored), a BridgeError for
- * one that is but cannot be answered as asked, with the id to answer it under when it has one.
- */
 export function readRequest(data: unknown): BridgeRequest | null | { id: string | number | null; error: BridgeError } {
   if (!isRecord(data) || typeof data.bridge !== "string" || !data.bridge.startsWith("evo-plugin/")) return null;
   const id = typeof data.id === "string" || typeof data.id === "number" ? data.id : null;
@@ -271,16 +237,8 @@ function routeCall(params: Record<string, unknown>): RouteCall {
   return { method: method as RouteMethod, path, query: query as Record<string, string>, body: params.body };
 }
 
-/** A path under a project's pages, /p/<project>/, the project's name as the hub's admin.PROJECT_NAME takes it. */
 const PROJECT_PAGES = /^\/p\/[a-z0-9][a-z0-9-]{0,99}\//;
 
-/**
- * The path `to` names in the hub's web, normalised (`..` resolved, as a browser would), when it is a page of a
- * project: under /p/<project>/, with its query and fragment. The project may be another one than `project`, the one
- * framing the page; that page checks the viewer's access as it would for any visit, so a project the viewer cannot
- * read shows its 403 or not-found page. Anything else, another origin, a path outside /p/<project>/, is refused with
- * invalid_params, whose message names a page of `project` as the example.
- */
 export function navigateTarget(to: unknown, project: string): string {
   const refused = new BridgeError(
     "invalid_params",
@@ -310,10 +268,6 @@ function toastParams(params: Record<string, unknown>): { text: string; tone: Plu
   return { text: text.trim(), tone: tone as PluginToastTone };
 }
 
-/**
- * The answer to `request` from a page of the plugin `host` serves; rejects with a BridgeError. A method that needs a
- * permission asks `host.granted()` first, so it goes by the grant of now, not by the one the page opened with.
- */
 export async function answer(request: BridgeRequest, host: Host): Promise<unknown> {
   const { method, params } = request;
   if (!isMethod(method)) throw new BridgeError("unknown_method", `${BRIDGE} has no method ${method}`);
@@ -389,7 +343,6 @@ export async function answer(request: BridgeRequest, host: Host): Promise<unknow
   }
 }
 
-/** The message that answers request `id`: its result, or the error it failed with. */
 export function reply(id: string | number | null, outcome: { result: unknown } | { error: unknown }) {
   if ("result" in outcome) return { bridge: BRIDGE, id, result: outcome.result ?? null };
   const error = outcome.error;

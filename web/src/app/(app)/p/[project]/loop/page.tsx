@@ -21,7 +21,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("meta", { project: decodeURIComponent((await params).project) }) };
 }
 
-/** A project's Loop and the work items its address filters (`?state=&kind=&goal=&view=chain`), read on the server. */
 export default async function ProjectLoopPage({ params, searchParams }: Props) {
   const project = decodeURIComponent((await params).project);
   const t = await getTranslations("states");

@@ -16,7 +16,6 @@ import { cn } from "@/lib/utils";
 
 import { LOG_GROUPS, type LogGroup } from "./log-model";
 
-/** Each group of the Raw log's lines, with its icon (run-log.tsx). */
 export const GROUP_ICON: Record<LogGroup, LucideIcon> = {
   agent: MessagesSquare,
   tools: Wrench,
@@ -24,11 +23,6 @@ export const GROUP_ICON: Record<LogGroup, LucideIcon> = {
   system: Settings2,
 };
 
-/**
- * The log's groups on a phone: one 44 px button with the group shown (named "Show: Tools"), opening a menu of the
- * groups with their line counts, instead of a row of chips that would wrap over three lines. Under the search field,
- * beside Follow and Pause.
- */
 export function GroupMenu({
   group,
   counts,

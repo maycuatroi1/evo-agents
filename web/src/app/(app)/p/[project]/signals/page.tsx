@@ -21,10 +21,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("meta", { project: decodeURIComponent((await params).project) }) };
 }
 
-/**
- * A project's signals, for any member with a grant on it: the keys of its registry, and the series of the key the
- * address names (`?key=&tenant=&days=`, the link of the value check's evidence), both read on the server.
- */
 export default async function ProjectSignalsRoute({ params, searchParams }: Props) {
   const project = decodeURIComponent((await params).project);
   const t = await getTranslations("states");

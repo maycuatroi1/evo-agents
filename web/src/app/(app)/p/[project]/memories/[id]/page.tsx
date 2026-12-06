@@ -24,7 +24,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("detail.title") };
 }
 
-/** One memory of a project, its content and its history; a memory the visitor may not read is not found. */
 export default async function ProjectMemoryPage({ params, searchParams }: Props) {
   const { project: raw, id: rawId } = await params;
   const project = decodeURIComponent(raw);

@@ -1,22 +1,9 @@
 import type { Run, RunState } from "./queries";
 import type { RunViewer } from "./run-model";
 
-/**
- * The browser's end of a run's web terminal (docs/workers.md, Terminal), as pure functions: who sees the tab, the
- * frames on the wire, and what a close code means. `evo_agents/hub/terminal.py` is the wire format on the hub's side.
- *
- * The first message is a text hello, `{"csrf": ..., "cols": ..., "rows": ...}`; every message after it is a binary
- * frame whose first byte is its type, as in ttyd: 0 input (keys typed, text pasted), 1 output (what the terminal
- * printed), 2 resize (columns, then rows, two unsigned 16-bit big-endian integers from 1 to 1000).
- */
-
-/** `terminal.OPEN_STATES` of the hub: a browser opens the terminal of a run in one of these. */
 export const TERMINAL_OPEN_STATES = ["leased", "running", "interactive"] as const satisfies readonly RunState[];
-/** `terminal.SESSION_MAX_AGE`: a web session older than this opens no terminal; its owner signs in again. */
 export const SESSION_MAX_AGE_MS = 12 * 60 * 60 * 1000;
-/** `terminal.MAX_FRAME_BYTES`: a whole frame, its type byte included. */
 export const MAX_FRAME_BYTES = 64 * 1024;
-/** `terminal.MAX_SIZE`: columns or rows of a resize. */
 export const MAX_SIZE = 1000;
 
 export const FRAME_INPUT = 0;
@@ -31,11 +18,6 @@ export function isOpenState(state: string): boolean {
 
 export type TerminalWorker = { id: number; owner: string; allow_web_terminal: boolean };
 
-/**
- * Whether the visitor may use the run's terminal, as the hub decides it when the socket opens: the run is theirs
- * (they dispatched it) and so is the worker holding it, which allows the web terminal. Null for anyone else, who
- * never sees the tab. `open` says whether the run's state lets a terminal open now.
- */
 export function terminalAccess(
   run: Pick<Run, "state" | "dispatched_by" | "worker_id">,
   viewer: Pick<RunViewer, "login"> | null,
@@ -47,43 +29,34 @@ export function terminalAccess(
   return { open: isOpenState(run.state) };
 }
 
-/** Whether a web session created at `createdAt` (ISO 8601) is too old to open a terminal at `now` (ms). */
 export function sessionTooOld(createdAt: string | null | undefined, now: number | null): boolean {
   if (!createdAt || now === null) return false;
   const created = Date.parse(createdAt);
   return Number.isFinite(created) && now - created >= SESSION_MAX_AGE_MS;
 }
 
-/** Whole hours since `createdAt`, for the sign-in prompt. */
 export function sessionHours(createdAt: string, now: number): number {
   return Math.max(0, Math.floor((now - Date.parse(createdAt)) / 3_600_000));
 }
 
 // The wire.
 
-/** The terminal's websocket on the page's own origin: ws:// next to http://, wss:// next to https://. */
 export function terminalUrl(location: Pick<Location, "protocol" | "host">, project: string, runId: number): string {
   const scheme = location.protocol === "https:" ? "wss:" : "ws:";
   return `${scheme}//${location.host}/v1/projects/${encodeURIComponent(project)}/runs/${runId}/terminal`;
 }
 
-/** A size as the hub takes it: whole numbers from 1 to 1000. */
 export function clampSize(cols: number, rows: number): { cols: number; rows: number } {
   const clamp = (value: number) => Math.min(MAX_SIZE, Math.max(1, Math.floor(Number.isFinite(value) ? value : 1)));
   return { cols: clamp(cols), rows: clamp(rows) };
 }
 
-/** The first message: the session's CSRF value and the terminal's size. */
 export function helloMessage(csrf: string, cols: number, rows: number): string {
   return JSON.stringify({ csrf, ...clampSize(cols, rows) });
 }
 
 const encoder = new TextEncoder();
 
-/**
- * What the person typed or pasted, as input frames of at most MAX_FRAME_BYTES each: a long paste goes in parts, which
- * the PTY on the worker reads as one stream. Strings are sent as UTF-8.
- */
 export function inputFrames(data: string | Uint8Array): Uint8Array[] {
   const bytes = typeof data === "string" ? encoder.encode(data) : data;
   const room = MAX_FRAME_BYTES - 1;
@@ -98,7 +71,6 @@ export function inputFrames(data: string | Uint8Array): Uint8Array[] {
   return frames;
 }
 
-/** A resize frame: type 2, then the columns and the rows as big-endian uint16. */
 export function resizeFrame(cols: number, rows: number): Uint8Array {
   const size = clampSize(cols, rows);
   const frame = new Uint8Array(5);
@@ -109,7 +81,6 @@ export function resizeFrame(cols: number, rows: number): Uint8Array {
   return frame;
 }
 
-/** The bytes of an output frame from the worker, or null for any other message. */
 export function outputPayload(data: unknown): Uint8Array | null {
   if (!(data instanceof ArrayBuffer) || data.byteLength === 0) return null;
   const bytes = new Uint8Array(data);
@@ -143,10 +114,6 @@ export type CloseKind =
   | "busy"
   | "upgrade";
 
-/**
- * What a close means to the person: `closedByUser` for the page's own Disconnect, `sessionOld` when the visitor's
- * sign-in is older than 12 hours, which the hub refuses with 4403 too.
- */
 export function closeKind(code: number, { closedByUser = false, sessionOld = false } = {}): CloseKind {
   if (closedByUser) return "closed";
   switch (code) {

@@ -14,10 +14,8 @@ import { NEEDS } from "./needs";
 import { Screenshot } from "./screenshot";
 
 type Props = {
-  /** The API's GitHub login, or /login when this hub has no GitHub sign-in configured. */
   signInHref: string;
   member: boolean;
-  /** This hub's origin, used by the copyable CLI command. */
   hubUrl: string;
 };
 
@@ -194,7 +192,6 @@ function Footer() {
   );
 }
 
-/** A public introduction for new visitors. All screenshots are fixtures; no project data is loaded here. */
 export function ProductPage({ signInHref, member, hubUrl }: Props) {
   const tApp = useTranslations("app");
   return (

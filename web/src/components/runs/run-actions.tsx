@@ -28,7 +28,6 @@ import { HELD_STATES, type Run, type RunControl, runDiffHref } from "./queries";
 import { RerunDialog } from "./rerun-dialog";
 import { readDiffstat, type RunControls } from "./run-model";
 
-/** The tmux session a takeover opens on the worker, and the Remote Control name Claude Code gives it (docs/workers.md). */
 export function sessionName(id: number): string {
   return `evo-run-${id}`;
 }
@@ -119,16 +118,6 @@ function TakeoverDialog({
   );
 }
 
-/**
- * The run's actions in its header, as the state and the visitor's rights allow (`runControls`), in the kit's order:
- * Take over (a dialog with the attach command and Remote Control), the diff once the worker uploaded one (with its
- * `+12 −3` when the worker reported a diffstat), Rerun (a dialog with the account it takes), Hand back, Approve, and
- * Cancel last (asked to confirm). At most one of them is a solid button (Approve or Hand back) and one an outline button
- * (Take over, the diff or Rerun); the others are items of a menu behind `Ellipsis`, Cancel last in `danger`. Each
- * control waits for the hub's answer, then says what happened in a toast; a failure inside a dialog stays there, any
- * other stays as a toast until dismissed.
- */
-
 type Action = {
   id: RunControl | "diff" | "rerun";
   label: ReactNode;
@@ -146,7 +135,6 @@ export function RunActions({
 }: {
   run: Run;
   controls: RunControls;
-  /** Where the header puts them: the buttons under the run's progress, the menu at the end of its title line. */
   children: (parts: { buttons: ReactNode; menu: ReactNode }) => ReactNode;
 }) {
   const t = useTranslations("runs.detail.actions");
@@ -276,8 +264,6 @@ export function RunActions({
       </div>
     ) : null;
   const menu = rest.length ? (
-    // Not modal, as the hub's other menus (user-menu.tsx): a modal menu hides the page from assistive tech while its
-    // controls stay focusable.
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button type="button" variant="ghost" size="icon" aria-label={t("more")} data-testid="run-actions-menu">

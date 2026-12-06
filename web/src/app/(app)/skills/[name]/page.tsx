@@ -15,7 +15,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: decodeURIComponent((await params).name) };
 }
 
-/** A global skill: every version, its source, and its bundle to download. */
 export default async function GlobalSkillPage({ params }: Props) {
   const name = decodeURIComponent((await params).name);
   if (!SKILL_NAME.test(name)) {

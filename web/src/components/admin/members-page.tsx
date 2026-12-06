@@ -39,7 +39,6 @@ const NARROW_HIDDEN = {
   actions: "hidden sm:table-cell",
 };
 
-/** A member's grants in two lines at most: the first one in full, then how many more and in which projects. */
 function Grants({ user }: { user: AdminUser }) {
   const t = useTranslations("admin.members");
   const tRoles = useTranslations("roles");
@@ -62,7 +61,6 @@ function Grants({ user }: { user: AdminUser }) {
   );
 }
 
-/** A member's grants in one line, for a phone's list: the first one with its role, then how many more. */
 function useGrantLine() {
   const t = useTranslations("admin.members");
   const tRoles = useTranslations("roles");
@@ -187,7 +185,6 @@ function MembersTable({ users, onGrant }: { users: AdminUser[]; onGrant: (login:
   );
 }
 
-/** Everyone on the hub with their grants; search and project filter in the URL; granting through a dialog. */
 export function AdminMembers({ initialError }: { initialError: ApiErrorInfo | null }) {
   const t = useTranslations("admin.members");
   const tStates = useTranslations("states.noResults");

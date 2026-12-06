@@ -11,17 +11,11 @@ import { signInAgainOn401 } from "./hooks";
 import { SECRETS_PAGE_KEY } from "./login-queries";
 import { accountKeys } from "./queries";
 
-/**
- * Claude's sign-in from the page (`evo_agents/hub/server/credentials/routes/claude_sign_in.py`): the hub gives the page of claude.ai to
- * approve on and a sealed flow; claude.ai then shows a code, and the hub trades the code and the flow for the token of
- * `claude setup-token`, which it keeps as the account. The page holds the flow and the pasted code, never a token.
- */
 type Schemas = components["schemas"];
 export type SignInStarted = Schemas["SignInStarted"];
 export type SignInFinish = Schemas["SignInFinish"];
 export type ClaudeSignedIn = Schemas["ClaudeSignedIn"];
 
-/** A flow lasts 15 minutes on the hub; the page draws a new one before that, while the dialog is open. */
 const FLOW_REFRESH_MS = 10 * 60 * 1000;
 
 export function startSignIn(api: ApiSource) {
@@ -31,10 +25,6 @@ export function startSignIn(api: ApiSource) {
   };
 }
 
-/**
- * The flow of the dialog: a new one each time it opens (`opening`) and every ten minutes. Opening claude.ai pins the flow of that
- * moment, so a refresh after the member left for claude.ai does not change the state the code they bring back is for.
- */
 export function useSignInFlow(api: ApiSource, opening: number, enabled: boolean) {
   const flow = useQuery({
     queryKey: ["claude-sign-in", opening],
@@ -53,7 +43,6 @@ export function useSignInFlow(api: ApiSource, opening: number, enabled: boolean)
     setOpened(true);
   }, [flow.data]);
   const current = () => pinned.current ?? flow.data ?? null;
-  /** After a refused code: the next click opens a fresh sign-in. */
   const restart = useCallback(() => {
     pinned.current = null;
     setOpened(false);
@@ -62,7 +51,6 @@ export function useSignInFlow(api: ApiSource, opening: number, enabled: boolean)
   return { flow, opened, open, current, restart };
 }
 
-/** POST .../finish: the account written, or null and the status of the hub's refusal (0 without an answer), which the dialog shows from `error`. */
 export function useFinishSignIn(api: ApiSource) {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);

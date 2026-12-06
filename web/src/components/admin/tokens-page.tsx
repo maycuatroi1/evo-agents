@@ -38,7 +38,6 @@ function filterKey(filters: TokenFilters): string {
   return JSON.stringify({ ...filters, cursor: "" });
 }
 
-/** Every user's tokens and web sessions, live ones by default, with revocation. */
 export function AdminTokens({ initialError }: { initialError: ApiErrorInfo | null }) {
   const t = useTranslations("admin.tokens");
   const tFilters = useTranslations("admin.filters");

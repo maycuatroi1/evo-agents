@@ -6,22 +6,12 @@ import { isApiError } from "@/lib/api/errors";
 import { deleteAttachment, isAbort, uploadAttachment } from "@/lib/attachment-upload";
 import { admit, type Refusal } from "@/lib/attachments";
 
-/**
- * The files of a message being written, one upload each, shared by every composer (a held run's, an author run's
- * Chat tab, a chat's, a thread's). A file starts uploading once it is picked, dropped or pasted; its chip shows how far
- * it went, and removing it cancels the upload or deletes the file uploaded. `settled()` waits for every upload, then
- * gives the ids the message names, or throws `FilesNotReady` when one failed (its chip offers Retry). After a send,
- * `clear()` empties the list without deleting: the message carries the files now.
- */
-
 export type Upload = {
   key: string;
   file: File;
-  /** Bytes sent so far. */
   loaded: number;
   status: "uploading" | "done" | "failed";
   id: number | null;
-  /** Why it failed: the hub refused it as too big, refused it otherwise (its words), or did not answer. */
   error: { kind: "big" | "refused" | "network"; message: string | null } | null;
 };
 
@@ -105,7 +95,6 @@ export function useAttachments(base: string) {
     [commit, start],
   );
 
-  /** Waits for every upload of the list as it is now, and those retried meanwhile; the ids of the files, in order. */
   const settled = useCallback(async (): Promise<number[]> => {
     while (list.current.some((item) => item.status === "uploading")) {
       await Promise.all(list.current.map((item) => running.current.get(item.key)?.promise));
@@ -128,7 +117,6 @@ export function useAttachments(base: string) {
     retry,
     settled,
     clear,
-    /** Some file is still going up. */
     busy: items.some((item) => item.status === "uploading"),
     count: items.length,
   };

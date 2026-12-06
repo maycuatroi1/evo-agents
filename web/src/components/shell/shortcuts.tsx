@@ -18,36 +18,16 @@ import { BY_ID, strokeTexts, LEAD_MS, HINT_MS, GO, readKey, type ShortcutId, typ
 
 export { LEAD_MS, NAV_SHORTCUTS, readKey, SHORTCUTS, type ShortcutId, shortcutText } from "./shortcut-model";
 
-/**
- * The hub's keyboard shortcuts in one registry, and the shell's own keys. `SHORTCUTS` lists every key the web answers
- * to, for the shortcuts dialog (`?`) and for the `kbd` shown beside each action. Most keys are handled here: G then H,
- * I, P, R, C or W (within a second) go to Home, Inbox, the project's Plans, Runs and Curator, and Workers; D opens Dispatch on a
- * project's pages for a writer; ? opens the dialog. The others stay with what they act on: Cmd K or Ctrl K in
- * palette/palette-context.tsx, `/` in data/search-shortcut.ts, Cmd or Ctrl with Enter in the answer and message
- * forms, Cmd or Ctrl with B in ui/sidebar.tsx, J and K in inbox/inbox-page.tsx, Esc in each dialog.
- *
- * Single keys never take a key pressed with Cmd, Ctrl or Alt (the browser's and the screen reader's own), nor one
- * typed in a text field, the web terminal, a menu or a dialog (`characterKeyBlocked` in lib/keyboard.ts). The visitor
- * can turn them off in the dialog (WCAG 2.1.4); the shortcuts with Cmd or Ctrl stay.
- */
-
 type ShortcutsState = {
-  /** Opens the shortcuts dialog; focus goes back to `from` (by default what holds focus now) when it closes. */
   openShortcuts: (from?: HTMLElement | null) => void;
 };
 
 const ShortcutsContext = createContext<ShortcutsState | null>(null);
 
-/** The shortcuts dialog's opener, or null outside the shell (a component rendered on its own in a test). */
 export function useOpenShortcuts(): ShortcutsState["openShortcuts"] | null {
   return useContext(ShortcutsContext)?.openShortcuts ?? null;
 }
 
-/**
- * Lets D open the page's own Dispatch (its dialog, with the step of the page picked) while `open` is set. Returns
- * whether D does so now, for the page to show the key beside its button: in the shell, registered (never during the
- * server render and hydration, page-dispatch.ts), with single keys on.
- */
 export function useDispatchShortcut(open: (() => void) | null): boolean {
   const id = useId();
   const inShell = useContext(ShortcutsContext) !== null;
@@ -72,10 +52,6 @@ const LazyDispatchDialog = dynamic(() => import("@/components/runs/dispatch-dial
 // The shortcuts dialog's code is fetched when the dialog first opens, not with every page.
 const LazyShortcutsDialog = dynamic(() => import("./shortcuts-dialog").then((module) => module.ShortcutsDialog), { ssr: false });
 
-/**
- * The shell's keys and what they open: the shortcuts dialog, the hint after G, and Dispatch for a page that has no
- * Dispatch of its own (the dialog's code is fetched at the first D).
- */
 export function ShortcutsProvider({ children }: { children: ReactNode }) {
   const t = useTranslations("shortcuts");
   const router = useRouter();
@@ -104,7 +80,6 @@ export function ShortcutsProvider({ children }: { children: ReactNode }) {
     opener.current = from ?? (active instanceof HTMLElement && active !== document.body ? active : null);
   }, []);
 
-  /** A dialog the keyboard opened has no trigger: focus goes back to what held it, if it is still on the page. */
   const giveFocusBack = useCallback((event: Event) => {
     event.preventDefault();
     const target = opener.current;
@@ -206,11 +181,6 @@ export function ShortcutsProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * The keys of a shortcut beside the action they trigger, for the eye: the action names them with
- * `aria-keyshortcuts` where ARIA can say them, and the dialog lists them all in words. Hidden under 768 px, where a
- * keyboard is rare, while single keys are off, and until the page knows whether the keyboard says ⌘ or Ctrl.
- */
 export function ShortcutKeys({ id, className, keyClassName }: { id: ShortcutId; className?: string; keyClassName?: string }) {
   const characterKeys = useCharacterKeys();
   const modifier = useModifierKey();
@@ -227,10 +197,6 @@ export function ShortcutKeys({ id, className, keyClassName }: { id: ShortcutId; 
   );
 }
 
-/**
- * The second keys, shown at the foot of the screen when G has been pressed and no second key has come yet. For the
- * eye only: the dialog says the same in words, and a screen reader would read it after the second has passed.
- */
 function LeadHint() {
   const t = useTranslations("shortcuts");
   const tNav = useTranslations("nav");

@@ -12,21 +12,10 @@ import { FieldLabel } from "./field-label";
 import type { ModelProblem, RuntimeName } from "./model";
 import { MAX_MODEL_CHARS, type RequestedRuntime, RUNTIMES } from "./queries";
 
-/** The dropdown's value of a model: its runtime and its name, apart, since an opencode model holds a slash itself. */
 const SEPARATOR = "\u001f";
 const OTHER = "=other";
-/** The runtime part of a provider's model: the hub's gateway runs it on the runtime asked for, or picks one for any. */
 const GATEWAY = "=gateway";
 
-/**
- * The model a run uses, as a dropdown of the models the visitor's workers list (`models`, by runtime): the runtime's
- * default first, then those of the runtime picked, or of every runtime for any, where picking one picks its runtime
- * too (`onRuntime`); last, another model, typed as its runtime names it. The API takes a model with any runtime; this
- * field asks for a runtime with a typed model, since a model name means something only to the runtime it is for.
- * Between them come the models of the visitor's provider accounts (`gateway`, `<prefix>/<model>`), one group per
- * provider, those the runtime picked runs, or all of them for any: the hub's model gateway runs them, and keeps the
- * runtime asked for.
- */
 export function ModelField({
   value,
   onChange,

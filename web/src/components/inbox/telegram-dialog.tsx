@@ -31,7 +31,6 @@ function unauthorized(error: unknown) {
   if (isApiError(error) && error.kind === "unauthorized") window.location.assign(LOGIN_PATH);
 }
 
-/** A box of the kit inside the dialog: `info` on `surface-sunken`, `warning` on `attention-soft`. */
 function Callout({ tone, children, testId }: { tone: "info" | "warning"; children: ReactNode; testId: string }) {
   const Icon = tone === "info" ? Info : CircleAlert;
   return (
@@ -49,13 +48,6 @@ function Callout({ tone, children, testId }: { tone: "info" | "warning"; childre
   );
 }
 
-/**
- * The Inbox's Telegram button and its dialog (docs/notifications.md, Telegram). The dialog says where the member's
- * link stands and offers what fits: a one-time link, opened in Telegram, that links the chat its Start is pressed in
- * (the dialog asks the hub every 3 seconds until it is, and says so when it expires after 10 minutes), Unlink, confirmed
- * in place, and a new link once Telegram refused the chat. On a hub without a bot it says only that. A refusal stays in
- * the dialog; a link made and an unlink are said in a toast.
- */
 export function TelegramButton() {
   const t = useTranslations("inbox.telegram");
   const [open, setOpen] = useState(false);
@@ -78,7 +70,6 @@ export function TelegramDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** What takes focus once the dialog closes: the button that opened it, even after its content changed under focus. */
   returnFocus?: () => HTMLElement | null;
 }) {
   const t = useTranslations("inbox.telegram");

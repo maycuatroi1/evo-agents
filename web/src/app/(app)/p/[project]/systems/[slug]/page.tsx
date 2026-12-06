@@ -21,12 +21,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("systemMetaTitle", { slug: decodeURIComponent(slug), project: decodeURIComponent(project) }) };
 }
 
-/**
- * One agent system of a project: its designer, read by every member and changed by its admins, and its Observe mode
- * (`?mode=observe`: the saved revision with the work going through it, and its recent traces), and its Ops tab
- * (`?mode=ops`: how the Orchestrator of the default system handles the project's operations events). The system and the
- * project's agents (for the pins a node could move to) load with the page; what Observe reads loads in the browser.
- */
 export default async function ProjectSystemPage({ params, searchParams }: Props) {
   const { project: rawProject, slug: rawSlug } = await params;
   const asked = (await searchParams).mode;

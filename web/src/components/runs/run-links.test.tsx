@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -13,8 +12,6 @@ import { LinkedText } from "./links";
 import type { Run, RunEvent } from "./queries";
 import { RunCredentials } from "./run-credentials";
 import { RunDetails, RunResult } from "./run-facts";
-
-/** The references of a run's page as links: the repo, its branch and the commit on the forge, and the addresses in text. */
 
 const api = vi.hoisted(() => ({ origin: null as string | null | undefined, leases: [] as unknown[] }));
 
@@ -84,7 +81,6 @@ function show(ui: ReactElement) {
   return renderVi(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
 
-/** Each link out of the hub opens a new tab, without opener or referrer, and its name says so after its text. */
 function expectExternal(link: HTMLElement, href: string, text: string) {
   expect(link).toHaveAttribute("href", href);
   expect(link).toHaveAttribute("target", "_blank");
@@ -112,7 +108,6 @@ describe("a run's repo, branch and commit", () => {
     const result = screen.getByTestId("run-result");
     expectExternal(within(result).getByTestId("run-commit-sha"), `https://github.com/example-org/api/commit/${SHA}`, "7c1e9a2");
     expectExternal(within(result).getByTestId("run-commit-branch"), "https://github.com/example-org/api/tree/feat/queue", "feat/queue");
-    // The copy button stays beside the commit's link.
     expect(within(result).getByTestId("identifier-copy")).toBeInTheDocument();
   });
 
@@ -229,7 +224,6 @@ describe("LinkedText and the trace", () => {
       ev("tool_call", { toolCallId: "t2", title: "WebFetch", kind: "fetch", status: "completed", rawInput: { url: "https://docs.example.org/queue" } }),
     ];
     show(<AgentTrace events={events as RunEvent[]} status="ended" context={context} />);
-    // The fetch is in a group of its own (exploring): open it to reach its line.
     await userEvent.setup().click(screen.getAllByTestId("trace-group-toggle")[1]);
     const tools = screen.getAllByTestId("trace-tool");
     const output = within(tools[0]).getByTestId("trace-tool-output");
@@ -237,7 +231,6 @@ describe("LinkedText and the trace", () => {
     expectExternal(within(output).getByRole("link"), "https://github.com/example-org/api/pull/7", "https://github.com/example-org/api/pull/7");
     expect(output).toHaveTextContent("javascript:alert(1)");
 
-    // The fetch's folded line is text (a link would open and close the row); open, its Input links the address.
     expect(within(tools[1]).getByTestId("trace-tool-arg")).toHaveTextContent("https://docs.example.org/queue");
     expect(within(tools[1]).queryByRole("link")).toBeNull();
     await userEvent.setup().click(within(tools[1]).getByTestId("trace-tool-arg"));

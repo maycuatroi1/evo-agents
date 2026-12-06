@@ -5,13 +5,6 @@ import { Command as CommandPrimitive } from "cmdk"
 import { cn } from "cn"
 import { SearchIcon } from "lucide-react"
 
-/**
- * shadcn's Command (cmdk) in the radix-nova layout, written by hand from upstream because the registry could not be
- * reached, and set in the kit's CommandPalette look: a 52 px input row over a hairline, overline group headings in
- * `fg-subtle`, 36 px items (44 px under 768 px) with 6 px corners whose icon is `fg-muted` and turns `brand` on the
- * selected item, which sits on `surface-selected`. The palette puts it in a Dialog itself (command-palette.tsx), so
- * the upstream CommandDialog is left out.
- */
 function Command({
   className,
   ...props
@@ -34,7 +27,6 @@ function CommandInput({
   children,
   ...props
 }: React.ComponentProps<typeof CommandPrimitive.Input> & {
-  /** Classes of the row around the field. */
   wrapperClassName?: string
 }) {
   return (

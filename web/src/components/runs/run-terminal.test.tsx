@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -78,7 +77,7 @@ describe("RunLogCard with a terminal", () => {
     await user.click(tabs[1]);
     expect(tabs[1]).toHaveAttribute("aria-selected", "true");
     expect(screen.getByTestId("panel")).toHaveAttribute("data-shown", "true");
-    expect(screen.getByTestId("log-lines")).toBeInTheDocument(); // hidden, not unmounted
+    expect(screen.getByTestId("log-lines")).toBeInTheDocument();
     expect(screen.queryByTestId("log-count")).toBeNull();
   });
 

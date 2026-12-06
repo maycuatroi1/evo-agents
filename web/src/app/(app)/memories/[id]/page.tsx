@@ -27,7 +27,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("detail.title") };
 }
 
-/** One personal memory; a project's memory opened here moves to its page under the project. */
 export default async function PersonalMemoryPage({ params, searchParams }: Props) {
   const id = parseMemoryId((await params).id);
   const t = await getTranslations("memories.detail");

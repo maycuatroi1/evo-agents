@@ -20,17 +20,14 @@ import { type Probe, type ProbeFix, probeReportQuery, probesQuery, type ProbeUnp
 import { ArmCount, ModelName, ProbeFlag, ResultNotes } from "./probe-status";
 import { proposalHref, type ProposalState } from "./queries";
 
-/** The changes without a probe, and the fix proposals, a list shows before it says how many more there are. */
 const LISTED = 10;
 
-/** A week as the picker and the summary name it: this week while it is in progress, the week of its Monday after. */
 function useWeekName() {
   const t = useTranslations("curator.probes");
   const format = useInsightFormat();
   return (week: ProbeWeek) => (week.complete ? t("weekOf", { day: format.shortDay(week.week) }) : t("thisWeek"));
 }
 
-/** The weeks of the report, newest first, as toggles: each with its flags counted, the one shown pressed. */
 function WeekPicker({ weeks, shown, onPick }: { weeks: ProbeWeek[]; shown: string; onPick: (week: string) => void }) {
   const t = useTranslations("curator.probes");
   const name = useWeekName();
@@ -64,7 +61,6 @@ function WeekPicker({ weeks, shown, onPick }: { weeks: ProbeWeek[]; shown: strin
   );
 }
 
-/** One line on the week: how many results, those that wear a flag counted by status, and what the week's runs cost. */
 function WeekSummary({ week }: { week: ProbeWeek }) {
   const t = useTranslations("curator.probes");
   const format = useInsightFormat();
@@ -92,7 +88,6 @@ function WeekSummary({ week }: { week: ProbeWeek }) {
   );
 }
 
-/** A probe as a row names it: its task's first line, a link to its proposal when it has one, and its ids. */
 function ProbeName({ project, id, change, probe }: { project: string; id: number; change: number | null; probe: Probe | undefined }) {
   const t = useTranslations("curator.probes");
   const name = probe ? taskLine(probe.task) : t("probeName", { id });
@@ -172,7 +167,6 @@ function WeekTable({ project, week, probes }: { project: string; week: ProbeWeek
   );
 }
 
-/** A short list under the week's table, with a head of its own and a line that counts what it leaves out. */
 function SubList<T>({ title, items, testId, render }: { title: string; items: T[]; testId: string; render: (item: T) => ReactNode }) {
   const t = useTranslations("curator.probes");
   if (items.length === 0) return null;
@@ -238,13 +232,6 @@ function ReportBody({ project, report, probes }: { project: string; report: Prob
   );
 }
 
-/**
- * The weekly report of the project's probes on the Curator's page: the week in progress and the weeks before it, each
- * probe of a merged change on each model the charter names, with the change's rule in place and taken off, and a flag
- * only on a result that is not as expected, and a note on one whose arms ran at the change's own commits; then the fix
- * proposals of probes that recurred and the merged changes with no probe that a probe could measure, or born of a
- * correction. A project whose charter runs no probe and has nothing to list shows nothing.
- */
 export function ProbeReport({ project }: { project: string }) {
   const t = useTranslations("curator.probes");
   const format = useInsightFormat();

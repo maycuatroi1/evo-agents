@@ -14,10 +14,6 @@ import { COOLDOWN_MINUTES, type PolicyForm, policyBody, policyFormOf, policyProb
 import { PacingFields } from "./pacing-fields";
 import { MAX_FAILOVERS, STRATEGIES, type Strategy } from "./queries";
 
-/**
- * The visitor's policy for one project, set whole: strategy, default cooldown, failover and how many at most, and
- * quota-pacing's reserve and ceiling while that is the strategy.
- */
 export function PolicyDialog({ policy, open, onOpenChange }: { policy: PolicyRow | null; open: boolean; onOpenChange: (open: boolean) => void }) {
   if (!policy) return null;
   return <PolicyFormDialog key={`${policy.project}-${String(open)}`} policy={policy} open={open} onOpenChange={onOpenChange} />;

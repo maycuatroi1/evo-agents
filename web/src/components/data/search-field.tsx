@@ -9,35 +9,19 @@ import { cn } from "@/lib/utils";
 import { useSearchShortcut } from "./search-shortcut";
 
 type SearchFieldProps = {
-  /** The committed query (from the URL); the field follows it when it changes elsewhere. */
   value: string;
   onCommit: (value: string) => void;
   label: string;
   placeholder: string;
   clearLabel: string;
-  /** Milliseconds after the last keystroke before the query is committed; Enter commits at once. */
   debounce?: number;
   maxLength?: number;
-  /** The `/` key focuses this field (the page's search); off for a second search field on the same page. */
   shortcut?: boolean;
-  /** The ids of what the query filters, for `aria-controls`. */
   controls?: string;
   className?: string;
   testId?: string;
 };
 
-/**
- * The kit's search input, for a list's toolbar: a magnifier, the field and, while it is empty, the `/` key that
- * focuses it from anywhere on the page; once it holds text, a button that clears it. 32 px tall, 44 px with 16 px
- * text under 768 px so phones do not zoom. The label is for assistive technology; the query is committed after a
- * pause in typing, when the field loses focus, or on Enter, Escape or the clear button empty it. Debouncing keeps one
- * request per pause, not one per keystroke.
- *
- * A query is committed only on the page it was typed on, and never after a click elsewhere: the press that starts the
- * click takes focus from the field, which commits the query then. A commit writes the list's filters into the address
- * (`history.replaceState`), and Next.js takes that write for a move of its own, which drops a navigation still on its
- * way: a pause that ended after the click on a link, while the next page loaded, kept the person on the page they left.
- */
 export function SearchField({
   value,
   onCommit,
@@ -57,8 +41,6 @@ export function SearchField({
   const [committed, setCommitted] = useState(value);
   // The query typed and not committed yet: the timer of its pause, and the page (its path) it was typed on.
   const pending = useRef<{ timer: ReturnType<typeof setTimeout>; page: string } | null>(null);
-  // The key is shown and announced only while it works: once the field has hydrated and registered for it, and while
-  // single-key shortcuts are on (the shortcuts dialog turns them off).
   const slash = useSearchShortcut(input, shortcut);
 
   // The URL changed without this field (back, a link, "clear filters"): show what it says now.
@@ -79,8 +61,6 @@ export function SearchField({
     if (trimmed !== value) onCommit(trimmed);
   };
 
-  // The query typed, at the end of its pause or once the field lost focus: committed while the address is still the
-  // page it was typed on, dropped once the person has gone to another.
   const settle = (next: string) => {
     const typed = pending.current;
     if (!typed) return;

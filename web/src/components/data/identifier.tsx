@@ -9,13 +9,6 @@ import { type ComponentProps, type ReactNode, type RefObject, useEffect, useRef,
 import { notify } from "@/components/feedback/toast";
 import { cn } from "@/lib/utils";
 
-/**
- * Names, not states (web/DESIGN.md, Shape): a worker, a branch, a revision, a session, a hash. A name sits in a mono
- * chip on `surface-sunken` with square-ish 4 px corners; a run is `#N` in mono. Links among them read as text and turn
- * brand on hover, like the name in the first column of a table (`NAME_LINK`).
- */
-
-/** A name that links to its page, in a table's first column or a list's primary cell: text colour, brand on hover. */
 export const NAME_LINK = "font-medium text-foreground transition-colors hover:text-brand";
 
 const CHIP =
@@ -23,11 +16,6 @@ const CHIP =
 
 export type CopyState = "idle" | "copied" | "selected";
 
-/**
- * Copies `value` to the clipboard, or selects the text of `target` where the clipboard is refused (an insecure origin,
- * a denied permission), so Ctrl+C or Cmd+C still works; a toast says which ("<value> copied to the clipboard" unless
- * `words` says it otherwise). The state, for the button's own icon, goes back to idle after 2 seconds.
- */
 export function useClipboard(
   value: string,
   target: RefObject<HTMLElement | null> | null,
@@ -41,7 +29,6 @@ export function useClipboard(
     return () => clearTimeout(timer);
   }, [state]);
 
-  /** Selects the text of `target`; false when there is none to select. */
   const select = (): boolean => {
     const node = target?.current;
     const selection = typeof window === "undefined" ? null : window.getSelection();
@@ -70,7 +57,6 @@ export function useClipboard(
   return { state, copy };
 }
 
-/** Copies `value`, or selects the chip's text where the clipboard is refused, and says which in a toast. */
 function CopyButton({ value, label, target }: { value: string; label: string; target: RefObject<HTMLElement | null> }) {
   const { state, copy } = useClipboard(value, target);
   return (
@@ -89,15 +75,6 @@ function CopyButton({ value, label, target }: { value: string; label: string; ta
   );
 }
 
-/**
- * A name in a mono chip: a worker, branch, revision, session or hash. `href` makes it a link (text colour, brand on
- * hover); `externalHref` makes it a link out of the hub instead (a branch or a commit on its forge), opened in a new
- * tab without an opener or a referrer and named by `linkLabel` ("7c1e9a2 (opens in a new tab)"); only http and https
- * addresses are taken; `linkLabel` also names a link on the hub, when its value alone would not say what it opens
- * ("P-3: Shops lose a sale at checkout"). `copy` adds a button that copies `value`, named by `copyLabel` ("Copy branch name") or
- * "Copy <value>". `children` is what shows when it differs from `value`, such as a short hash; `title` then carries
- * the whole value.
- */
 export function Identifier({
   value,
   children,
@@ -172,10 +149,6 @@ export function Identifier({
   );
 }
 
-/**
- * A run as `#N` in mono with tabular figures. With `href` it links to the run in text colour, brand on hover; `label`
- * then names the link for screen readers ("Open run #7").
- */
 export function RunRef({
   id,
   href,
@@ -208,10 +181,6 @@ export function RunRef({
   );
 }
 
-/**
- * A kind or a role as a tag: an icon and a word on `surface-sunken` with 4 px corners. Square-ish because it names
- * what something is (Admin, Plan run), never a state that changes.
- */
 export function Tag({
   children,
   className,

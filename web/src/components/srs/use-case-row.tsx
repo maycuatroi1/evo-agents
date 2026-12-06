@@ -23,10 +23,8 @@ import { carriedFrom, caseName, caseRef, caseVersion, ownReview } from "./use-ca
 
 const MAX_REVIEW_CHARS = 10_000; // evo_agents.hub.tables.areas.srs.MAX_REVIEW_CHARS
 
-/** What the viewer may do on a use case now: nothing, or review it, with Approve locked while the hub would refuse it. */
 export type CaseActions = { login: string; role: ReviewRole | ""; locked: boolean; lockId: string };
 
-/** The reviews that count on a use case: who, for which role, what they said and, when it is older, the version. */
 function CaseReviews({ useCase, version, login }: { useCase: SrsUseCase; version: number; login: string | null }) {
   const t = useTranslations("srs.review.cases");
   const tReview = useTranslations("srs.review");
@@ -61,7 +59,6 @@ function CaseReviews({ useCase, version, login }: { useCase: SrsUseCase; version
   );
 }
 
-/** Approve, or ask for changes with a note, on one use case; each is one POST and the page reads the version again. */
 function CaseControls({
   project,
   slug,
@@ -218,11 +215,6 @@ function CaseControls({
   );
 }
 
-/**
- * One use case of the version: its code (linking to its page), title, what the version does to it and where it stands,
- * Read and review (or View), which opens the use case's own review with its text, changes and @ba's points, the
- * reviews that count, and, for a writer who may review it, Approve and Request changes. The row's id is its anchor.
- */
 export function UseCaseRow({
   project,
   slug,

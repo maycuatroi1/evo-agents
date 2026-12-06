@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils";
 
 import { EDGE_LOOK } from "./designer-edge";
 
-/** A short line in the colour and dash of `kind`. */
 function Swatch({ kind }: { kind: EdgeKind }) {
   const look = EDGE_LOOK[kind];
   return (
@@ -18,12 +17,6 @@ function Swatch({ kind }: { kind: EdgeKind }) {
   );
 }
 
-/**
- * The key to the canvas's lines, at its bottom left: each kind of edge the system has, its colour and dash and its
- * word. The Curator's lines are not drawn unless asked (its mark on the nodes it optimizes says as much); their entry
- * is the toggle that draws them. On a phone only that toggle stays, so the key does not cover the system; each line
- * still names its kind in its label.
- */
 export function SystemLegend({ kinds, showOptimizes, onShowOptimizes }: { kinds: ReadonlySet<EdgeKind>; showOptimizes: boolean; onShowOptimizes: (show: boolean) => void }) {
   const t = useTranslations("systems.designer");
   const present = EDGE_KINDS.filter((kind) => kinds.has(kind));

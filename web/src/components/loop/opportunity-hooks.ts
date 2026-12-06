@@ -13,11 +13,6 @@ export { useProblemViewer as useOpportunityViewer } from "./problem-hooks";
 
 type Overrides = Parameters<ReturnType<typeof useWriteFailure>>[1];
 
-/**
- * A write of an opportunity that a dialog runs: busy while it runs, the refusal kept for the dialog to say beside its
- * buttons (by status, in the words of `overrides`), then every read of the project's opportunities and goals again,
- * whether it worked or not, so a 409 shows what the other writer wrote. `done` gets what the write returned.
- */
 export function useOpportunityWrite<T>(project: string) {
   const queryClient = useQueryClient();
   const failure = useWriteFailure();

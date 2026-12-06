@@ -35,7 +35,6 @@ import { cn } from "@/lib/utils";
 import { useChatFailure } from "./hooks";
 import { MentionMenu, optionId } from "./mention-menu";
 
-/** The tallest the text area grows to as the message gets longer (12 rem, `max-h-48`); past it the text scrolls. */
 const MAX_TEXT_HEIGHT = 192;
 
 function fitText(box: HTMLTextAreaElement) {
@@ -43,40 +42,23 @@ function fitText(box: HTMLTextAreaElement) {
   box.style.height = `${Math.min(box.scrollHeight, MAX_TEXT_HEIGHT)}px`;
 }
 
-/** The byte count shows once a message passes this share of the limit. */
 const COUNT_FROM = 0.75;
 
 type Props = {
   chat: Chat;
   me: string | null;
-  /** The first message of the thread the composer answers in; null for the chat itself. */
   replyTo: number | null;
-  /** What the hub answered for the message sent. */
   onSent: (message: GroupMessage) => void;
   label: string;
   placeholder: string;
   testId: string;
-  /** The text area takes the focus each time this turns non-null: the chat was opened to write in it. */
   focusKey?: string | null;
-  /** The message a reply answers (`replyTo` names it): who wrote it and one line of it, above the box, and a way out. */
   replying?: Replying | null;
   className?: string;
 };
 
 export type Replying = { name: string; text: string; onCancel: () => void };
 
-/**
- * The kit's Composer for a chat (web/DESIGN.md, Chats): one bordered box with the focus ring on the box, the text
- * area without an edge of its own on one row between Attach and Send (with its key), one line tall at first and growing
- * with the text up to 12 rem, as ChatGPT's and Claude's; under it, only while there is something to say, a line that
- * says what the message will do (the agents it hands work to, by the hub's rule: the first three agents it mentions)
- * and the byte count near the limit. Enter sends and Shift with Enter
- * adds a line, as in messenger apps, Cmd or Ctrl with Enter sends too, and Enter that ends an input method's word sends
- * nothing (`isChatSend`); on a touch screen Enter adds a line and Send sends. Typing `@` opens the suggestions of whom
- * it can name (`MentionMenu`), and Enter then puts the name in. A blank message or one over 16 KiB of UTF-8 is
- * refused here with the reason; a refusal of the hub shows here too, with its words. Answering one message (`replying`,
- * a direct chat's Reply), the box says which above the text, with Cancel the reply (Escape too).
- */
 export function ChatComposer({ chat, me, replyTo, onSent, label, placeholder, testId, focusKey = null, replying = null, className }: Props) {
   const t = useTranslations("chats.composer");
   const tFiles = useTranslations("attachments");
@@ -111,8 +93,6 @@ export function ChatComposer({ chat, me, replyTo, onSent, label, placeholder, te
     if (focusKey !== null) area.current?.focus();
   }, [focusKey]);
 
-  // The text area grows with its text, one line at first, up to MAX_TEXT_HEIGHT, and fits again when its width changes
-  // (the window, the thread panel's divider, an expanded thread), since the same text wraps to more or fewer lines.
   useLayoutEffect(() => {
     if (area.current) fitText(area.current);
   }, [text]);
@@ -309,7 +289,6 @@ export function ChatComposer({ chat, me, replyTo, onSent, label, placeholder, te
             {t("keys")}
           </span>
         )}
-        {/* Announces how many names the suggestions offer as they change. */}
         <span aria-live="polite" className="sr-only">
           {open ? t("mention.count", { count: options.length }) : ""}
         </span>

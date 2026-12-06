@@ -8,14 +8,6 @@ import { open } from "./support/plans";
 import { claimRun, liveWorker, reportState, runOf, runPath, runsOf, workerHeartbeat } from "./support/runs";
 import { call } from "../src/lib/api/client";
 
-/**
- * The Browser identities page and the login session (plan agent-browser, criterion a7), against the real API. The
- * page lists the identities the visitor may use with their owner, domains, worker, version, last saved and last used,
- * and a pill only for needs_login or disabled. New takes a name, domains, a login URL and a worker (the visitor's own
- * first, then shared ones, only with the feature browser). Log in queues a login session and opens its run, whose
- * Browser tab is human from the start and has Save instead of Take control; Move does the same on another worker;
- * Disable, Enable and Delete (confirmed) change the identity.
- */
 test.skip(isDeployed, "drives a fake worker end against the local stack");
 
 const started = new Set<number>();
@@ -73,7 +65,6 @@ test("the page lists an identity with its facts, says a status only when it need
   await expect(dialog.getByText("Use lower case letters, digits, dots, dashes and underscores, starting with a letter or digit.")).toBeVisible();
   await expect(dialog.getByText("Name at least one domain.")).toBeVisible();
   await expect(dialog.getByText("Pick a worker.")).toBeVisible();
-  // Only a worker with the feature browser is offered, once the workers are read.
   await expect(dialog.getByTestId("browser-worker").locator("option", { hasText: laptop })).toHaveCount(1);
   const options = await dialog.getByTestId("browser-worker").locator("option").allTextContents();
   expect(options.some((text) => text.includes(laptop))).toBe(true);
@@ -157,7 +148,6 @@ test("Move starts a login session on another worker; Disable, Enable and Delete 
   const [session] = (await runsOf(me, project)).filter((run) => run.kind === "browser");
   expect((await claimRun(away))?.id).toBe(session.id);
 
-  // The worker holds the identity from its claim; cancel the session and the worker ends it, then disable and delete.
   await reportCancel(me, project, session.id);
   await reportState(away, session.id, { state: "cancelled" });
   await open(page, `/p/${project}/browser`);
@@ -166,7 +156,6 @@ test("Move starts a login session on another worker; Disable, Enable and Delete 
   await expect(card(page, name).getByTestId("browser-status")).toHaveText("Disabled");
   await expect(card(page, name).getByTestId("browser-login")).toBeDisabled();
   await card(page, name).getByTestId("browser-enable").click();
-  // Never saved, so enabling it leaves it waiting for a login.
   await expect(card(page, name).getByTestId("browser-status")).toHaveText("Needs login");
 
   await card(page, name).getByTestId("browser-delete").click();

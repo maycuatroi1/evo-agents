@@ -41,23 +41,14 @@ import { ThreadPanel } from "./thread-panel";
 import { ThreadResizeHandle, useThreadWidth } from "./thread-width";
 import { useChatFeed } from "./use-chat-feed";
 
-/** The members' sheet opens on demand: its code loads when the chat's head asks for it. */
 const MembersSheet = dynamic(() => import("./members-sheet").then((module) => module.MembersSheet), { ssr: false });
-/** The agent sheet too, which an agent's menu opens. */
 const AgentSheet = dynamic(() => import("./agent-sheet").then((module) => module.AgentSheet), { ssr: false });
 
-/** Tailwind's xl (80rem, 1280 px): from there the thread is a column beside the chat, below it a sheet. */
 const THREAD_COLUMN_QUERY = "(min-width: 80rem)";
-/** Tailwind's lg (64rem): from there a document is a column beside the chat, below it a sheet. */
 const DOC_COLUMN_QUERY = "(min-width: 64rem)";
 
-/**
- * What the page under src/app puts under a message, a hook of the live feed and whether the chat has ended: the chat
- * leaves the decisions of its agents' runs to the page, which composes the chat and the inbox's card.
- */
 export type UseUnder = (feed: Feed, ended: boolean) => MessageSlot | undefined;
 const useNothingUnder: UseUnder = () => undefined;
-/** What a page that draws a chat's line its own way gets: the chat, its live feed and what its messages do. */
 export type ChatLineProps = Pick<MessageActions, "onReact" | "onThread" | "reacting" | "under"> & {
   chat: Chat;
   me: string | null;
@@ -65,28 +56,10 @@ export type ChatLineProps = Pick<MessageActions, "onReact" | "onThread" | "react
   highlight: number | null;
   loadOlder: () => Promise<void>;
   loadThread: (root: number) => Promise<void>;
-  /** Opens the chat's details (its members' sheet). */
   onDetails: () => void;
 };
-/**
- * What a work chat's page adds: its work card pinned under the head, and the composer's own words. `line` draws the
- * head and the messages in place of the chat's own (`ChatHeader`, `pinned`, `MessageList`): Home's task view.
- */
 export type ChatSlots = { pinned?: ReactNode; placeholder?: string; line?: ComponentType<ChatLineProps> };
 
-/**
- * A chat's page (web/DESIGN.md, Chats): its head, its messages, live, and the composer; a thread beside it from 2xl
- * (beside the sidebar and the list, a third column needs that much) or in a sheet below; its members in a sheet. A
- * text document of a message (Markdown, plain text, JSON, CSV, YAML, code) opens beside the chat from lg and in a sheet below (doc-panel.tsx); while it is
- * a column, a thread opens in its sheet. `?thread=ID` opens a thread, and `?message=ID` (where a notice links)
- * shows that message marked, in its thread when it is a reply of a group chat or older than the page read.
- * `?compose=1` (where an agent's avatar and its Chat button lead) focuses the composer, then leaves the address. In a
- * direct chat Reply answers a message from the chat's own composer, in its thread, so the agent's session goes on.
- * With `agentPanels`, an agent's face or name opens its menu (`agent-menu.tsx`), whose Workers and pools and Accounts
- * open the agent sheet (`agent-sheet.tsx`) on that tab, drawn by the page. `headSlots` go to the head (`ChatHeader`):
- * a page that frames the chat puts its own controls there instead of a bar over it. `slots` pin a card under the head
- * (a work chat's work card, whose sub-tasks open threads through `OpenThreadContext`) and give the composer its words.
- */
 export function ChatView({
   chatId,
   initialError,
@@ -154,8 +127,6 @@ function Conversation({ page, useUnder, agentPanels, headSlots, slots }: { page:
   const [thread, setThread] = useState<number | null>(() => numberParam(params.get("thread")));
   const [highlight, setHighlight] = useState<number | null>(() => numberParam(params.get("message")));
   const [members, setMembers] = useState(false);
-  // The agent sheet, on the agent and tab its menu picked: an agent of the chat brings whether it is its project's
-  // default; the members' sheet closes, so one sheet shows at a time.
   const [agentSheet, setAgentSheet] = useState<{ agent: AgentTarget; tab: AgentTab } | null>(null);
   const openAgent = useCallback(
     (agent: AgentTarget, tab: AgentTab) => {
@@ -170,8 +141,6 @@ function Conversation({ page, useUnder, agentPanels, headSlots, slots }: { page:
   const frame = useRef<HTMLDivElement | null>(null);
   const threadWidth = useThreadWidth();
   const [threadFull, setThreadFull] = useState(false);
-  // The text document read beside the chat (doc-panel.tsx), by its name, and what opened it: the composer stays in
-  // reach, and Close gives the focus back.
   const [doc, setDoc] = useState<string | null>(null);
   const docWide = useMediaQuery(DOC_COLUMN_QUERY);
   const docOpener = useRef<HTMLElement | null>(null);
@@ -184,8 +153,6 @@ function Conversation({ page, useUnder, agentPanels, headSlots, slots }: { page:
     docOpener.current?.focus();
   };
 
-  // A link to one message: a reply of a group chat opens its thread (a direct chat's sits in the line); a message older
-  // than the page's opens in its thread, or as a thread of its own.
   const { locate } = live;
   const linked = useRef(highlight);
   useEffect(() => {

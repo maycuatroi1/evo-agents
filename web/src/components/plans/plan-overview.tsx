@@ -26,7 +26,6 @@ import { RepoStatusBadge } from "./status";
 import { formatDay } from "./depends-on";
 import { StepBoard } from "./step-board";
 
-/** The sections the page names in Vietnamese and English; any other key of a plan is shown under its own name. */
 const SECTION_NAMES = [
   "acceptance",
   "non_goals",
@@ -42,7 +41,6 @@ const SECTION_NAMES = [
 ] as const;
 type SectionName = (typeof SECTION_NAMES)[number];
 
-/** The order of the keys of a section's items, as `evo_agents.hub.mirror` writes the plan's copy. */
 const ITEM_ORDER: Partial<Record<SectionName, readonly string[]>> = {
   acceptance: ["criterion", "what", "status", "verify", "evidence"],
   references: ["what", "where", "why"],
@@ -179,8 +177,6 @@ function Repos({ repos }: { repos: PlanRepo[] }) {
   );
 }
 
-/** The API keeps a plan as jsonb, which does not keep key order: the named sections come in the order plans are
- * written (as in plan.schema.json), any other key after them, alphabetically. */
 function ordered(sections: [string, unknown][]): [string, unknown][] {
   const rank = (key: string) => (isSectionName(key) ? SECTION_NAMES.indexOf(key) : SECTION_NAMES.length);
   return [...sections].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b));
@@ -272,8 +268,6 @@ export function PlanOverview({
   const queryClient = useQueryClient();
   const activity = usePlanActivity(project, planId, !invalid);
   const runId = activity.planRun ? `run-${activity.planRun.id}` : activity.trace ? `trace-${activity.trace.id}` : null;
-  // While a plan run or a system's trace works on the plan, its steps change as they report them: read the plan as
-  // often as the runs.
   const state = useHubQuery(
     { ...planQuery(browserApi, project, planId), enabled: !invalid, refetchInterval: runId !== null ? LIVE_REFRESH_MS : false },
     initialError,

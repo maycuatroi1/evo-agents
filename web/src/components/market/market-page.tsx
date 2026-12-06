@@ -205,7 +205,6 @@ function MarketBody({ market, filters, setFilters }: { market: MarketList; filte
   );
 }
 
-/** The plugins of every market the hub reads, for every member, with search and industry and category filters. */
 export function MarketPage({ initialError }: { initialError: ApiErrorInfo | null }) {
   const t = useTranslations("market");
   const params = useSearchParams();

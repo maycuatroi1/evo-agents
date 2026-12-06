@@ -40,11 +40,6 @@ import { NotReadyBadge } from "./pool-badges";
 import { type Worker, workerHref } from "./queries";
 import { UpdateBadge } from "./update-badge";
 
-/**
- * The Workers view of the Workers page (`?view=workers`): the fleet's counts and every worker in one table, searched
- * and filtered from the URL (`?q=`, `?status=`).
- */
-
 const NARROW_HIDDEN = {
   slots: "hidden sm:table-cell",
   runtimes: "hidden sm:table-cell",
@@ -53,7 +48,6 @@ const NARROW_HIDDEN = {
   heartbeat: "hidden md:table-cell",
 };
 
-/** The filters in the URL, changed through the History API (Next.js syncs useSearchParams with it). */
 function useFilters(): [WorkerFilters, (next: WorkerFilters) => void] {
   const params = useSearchParams();
   const pathname = usePathname();
@@ -107,7 +101,6 @@ export function Summary({ summary }: { summary: WorkerSummary }) {
   );
 }
 
-/** "Not ready" for a worker that is up but takes no run, because its doctor found something; nothing otherwise. */
 function WorkerReady({ worker, compact }: { worker: Worker; compact?: boolean }) {
   const view = workerView(worker);
   const up = view === "idle" || view === "busy" || view === "draining";
@@ -214,8 +207,6 @@ function WorkersTable({ workers, caption }: { workers: Worker[]; caption: string
       getRowId={(row) => String(row.id)}
       columnClassNames={NARROW_HIDDEN}
       testId="workers-table"
-      // On a phone: the worker's name opening its page, an update that went wrong as an icon after it, its status, and
-      // its slots in use with the machine it runs on.
       mobile={(worker) => {
         const host = t("hostLine", { hostname: worker.hostname, os: worker.os, arch: worker.arch });
         const meta = t("mobileMeta", { held: worker.held_runs, slots: worker.slots, host });

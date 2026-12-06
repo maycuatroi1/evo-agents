@@ -23,10 +23,6 @@ function browserQueryClient(): QueryClient {
   return new QueryClient({ queryCache: cache, defaultOptions: client.getDefaultOptions() });
 }
 
-/**
- * `mobile` is the server's guess that the request comes from a phone (`lib/mobile-hint.ts`): the server renders, and
- * the browser hydrates, the phone layout on it, before the browser measures its own width.
- */
 export function Providers({ nonce, mobile = false, children }: { nonce?: string; mobile?: boolean; children: ReactNode }) {
   const [queryClient] = useState(browserQueryClient);
   return (
@@ -36,7 +32,6 @@ export function Providers({ nonce, mobile = false, children }: { nonce?: string;
           <LiveProvider>
             <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
           </LiveProvider>
-          {/* Results of writes, bottom right (components/feedback/toast.tsx). */}
           <HubToaster />
         </QueryClientProvider>
       </MobileHintProvider>

@@ -21,13 +21,6 @@ import {
 } from "./support/runs";
 import { toast } from "./support/toast";
 
-/**
- * The Runs pages against the real API: the sidebar entry and the empty project; the Dispatch dialog offering only
- * ready steps (the others listed with their reason), saying which worker matches, and queueing runs the API then
- * holds as queued; the list following a worker's claim within one 5-second refresh; its facets and search; the plan
- * step page's Run this step button and runs; a chat session listed once, as its latest turn, opening into its turns;
- * and a worker's page with the runs it took. Pages render in English.
- */
 test.skip(isDeployed, "dispatches runs through the local stack");
 
 function main(page: Page) {
@@ -58,20 +51,18 @@ test("dispatch queues runs of the ready steps only, and the list follows a worke
   await seedRunPlan(me, project);
   const live = await liveWorker(me, project, uniqueName("laptop"));
 
-  await open(page, `/p/${project}/runs?state=all`); // the runs it dispatches are queued: the page opens on Running
+  await open(page, `/p/${project}/runs?state=all`);
   await main(page).getByTestId("runs-empty-dispatch").click();
   const dialog = page.getByTestId("dispatch-dialog");
   await expect(dialog.getByTestId("dispatch-plan")).toHaveValue(RUN_PLAN);
 
-  // A ready step can be picked; a step that waits for another is listed with the reason and cannot be.
   await expect(dialog.getByTestId("dispatch-step-2").getByRole("checkbox")).toBeEnabled();
   const waiting = dialog.getByTestId(`dispatch-step-${WAITING_STEP}`);
   await expect(waiting).toContainText(STEP_TITLES[WAITING_STEP]);
   await expect(waiting).toContainText("It waits for step 2 (pending)");
   await expect(waiting.getByRole("checkbox")).toBeDisabled();
-  await waiting.click({ force: true }); // clicking the card does nothing
+  await waiting.click({ force: true });
   await expect(waiting.getByRole("checkbox")).not.toBeChecked();
-  // Steps that are done or in progress are folded away, and cannot be picked either.
   await expect(dialog.getByTestId("dispatch-settled")).toContainText("2 steps are done, in progress or blocked");
   await dialog.getByTestId("dispatch-settled").locator("summary").click();
   await expect(dialog.getByTestId("dispatch-step-1")).toContainText("Its status is Done, not pending");
@@ -82,7 +73,6 @@ test("dispatch queues runs of the ready steps only, and the list follows a worke
   await dialog.getByTestId("dispatch-step-2").click();
   await dialog.getByTestId("dispatch-step-4").click();
   await expect(dialog.getByTestId("dispatch-picked")).toHaveText("2 of 2 ready steps picked");
-  // The dialog has no machine picker: the hub places the runs on the nodes of the agent's pool.
   await expect(dialog.getByTestId("dispatch-worker-select")).toHaveCount(0);
   await dialog.getByRole("radio", { name: "Claude Code" }).check();
   await expect(dialog.getByRole("radio", { name: /^Hold for review/ })).toBeChecked();
@@ -90,7 +80,6 @@ test("dispatch queues runs of the ready steps only, and the list follows a worke
   await dialog.getByTestId("dispatch-submit").click();
   await expect(dialog).toBeHidden();
 
-  // The API holds two queued runs, one per step, as asked.
   const runs = await runsOf(me, project);
   expect(runs.map((run) => run.step_key).sort()).toEqual(["2", "4"]);
   for (const run of runs) {
@@ -111,10 +100,8 @@ test("dispatch queues runs of the ready steps only, and the list follows a worke
   await expect(runRow(page, newer.id).getByTestId("run-state")).toHaveText("Queued");
   await expect(runRow(page, older.id)).toContainText(STEP_TITLES["2"]);
   await expect(main(page).getByTestId("summary-queued").locator("dd").first()).toHaveText("2");
-  // Active runs: the page reads every 5 seconds, and the top bar says it is live.
   await expect(page.getByTestId("live-indicator")).toHaveAttribute("data-state", "live");
 
-  // The worker claims the older run: the list shows it leased within one refresh, without a reload.
   const claimed = await claimRun(live);
   expect(claimed?.id).toBe(older.id);
   await expect(runRow(page, older.id).getByTestId("run-state")).toHaveText("Leased", { timeout: 12_000 });
@@ -122,7 +109,6 @@ test("dispatch queues runs of the ready steps only, and the list follows a worke
   await expect(main(page).getByTestId("summary-running").locator("dd").first()).toHaveText("1");
   await expect(main(page).getByTestId("summary-running")).toContainText("on 1 worker");
 
-  // Dispatched steps now have an active run: the dialog lists them with it and they cannot be picked again.
   await main(page).getByTestId("runs-dispatch").click();
   await expect(dialog.getByTestId("dispatch-step-2")).toContainText(`Run #${older.id} is Leased, dispatched by ${me.login}`);
   await expect(dialog.getByTestId("dispatch-step-4")).toContainText(`Run #${newer.id} is Queued`);
@@ -131,7 +117,6 @@ test("dispatch queues runs of the ready steps only, and the list follows a worke
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 
-  // The worker's page lists the run it took.
   await workerHeartbeat(live, [older.id]);
   await open(page, `/workers/${live.worker.id}`);
   await expect(runRow(page, older.id, "worker-runs-table").getByTestId("run-state")).toHaveText("Leased");
@@ -144,7 +129,6 @@ test("the dispatch form's Model field offers the models of the visitor's provide
   await seedRunPlan(me, project);
   await liveWorker(me, project, uniqueName("laptop"));
   await putProviderByApi(me, "glm-runs", { provider: "glm", value: providerKey(), projects: [project], models: ["fake-large", "fake-coder"] });
-  // A run of an agent goes through the gateway with an account of the agent's account pool alone.
   await poolAccountsOf(me, project, ["glm-runs"]);
 
   await open(page, `/p/${project}/runs`);
@@ -152,7 +136,6 @@ test("the dispatch form's Model field offers the models of the visitor's provide
   const dialog = page.getByTestId("dispatch-dialog");
   await dialog.getByTestId("dispatch-step-2").click();
   const select = dialog.getByTestId("plan-run-model-select");
-  // One group per provider, named by its prefix, with each model as a run asks for it.
   const group = select.locator('optgroup[data-testid="plan-run-model-provider"]');
   await expect(group).toHaveAttribute("label", "Provider glm");
   await expect(group.locator("option")).toHaveText(["glm/fake-coder", "glm/fake-large"]);
@@ -175,7 +158,6 @@ test("the list filters by state and search, in the URL", async ({ page, member }
     state: "failed",
   });
 
-  // The page opens on Running, which neither run is; All lists both.
   await open(page, `/p/${project}/runs`);
   const facets = main(page).getByTestId("runs-facets");
   await expect(facets.getByRole("button", { name: /^Running/ })).toHaveAttribute("aria-pressed", "true");
@@ -197,13 +179,12 @@ test("the list filters by state and search, in the URL", async ({ page, member }
   await facets.getByRole("button", { name: /^Done/ }).click();
   const none = main(page).getByTestId("state-empty");
   await expect(none).toContainText("No run matches");
-  await expect(none.getByTestId("filters-in-use")).toHaveText("State:Done"); // the filter in force, named
-  await none.getByRole("button", { name: "Clear filters" }).click(); // back to Running
+  await expect(none.getByTestId("filters-in-use")).toHaveText("State:Done");
+  await none.getByRole("button", { name: "Clear filters" }).click();
   await expect(facets.getByRole("button", { name: /^Running/ })).toHaveAttribute("aria-pressed", "true");
   await facets.getByRole("button", { name: /^All/ }).click();
   await expect(main(page).getByTestId("runs-table").locator("tbody tr")).toHaveCount(2);
 
-  // "/" focuses the search from anywhere on the page but a text field.
   await page.keyboard.press("/");
   await expect(main(page).getByTestId("runs-search")).toBeFocused();
   await expect(main(page).getByTestId("runs-search")).toHaveValue("");
@@ -216,7 +197,6 @@ test("the list filters by state and search, in the URL", async ({ page, member }
   await expect(runRow(page, failing.id)).toBeVisible();
   await expect(main(page).getByTestId("runs-list-summary")).toHaveText("1 run matches");
 
-  // The filters survive a reload.
   await page.reload();
   await expect(main(page).getByTestId("runs-search")).toHaveValue(`#${failing.id}`);
   await expect(main(page).getByTestId("runs-table").locator("tbody tr")).toHaveCount(1);
@@ -228,7 +208,6 @@ test("a plan step's page runs the step, and lists its runs", async ({ page, memb
   await seedRunPlan(me, project);
   await liveWorker(me, project, uniqueName("mini"));
 
-  // A step that is not ready says why, and its button does nothing.
   await open(page, `/p/${project}/plans/${RUN_PLAN}/steps/${WAITING_STEP}`);
   const section = main(page).getByTestId("step-runs");
   await expect(section.getByTestId("step-readiness")).toHaveText("Not ready to run: It waits for step 2 (pending).");
@@ -237,7 +216,6 @@ test("a plan step's page runs the step, and lists its runs", async ({ page, memb
   await expect(page.getByTestId("dispatch-dialog")).toHaveCount(0);
   await expect(section.getByTestId("step-runs-empty")).toBeVisible();
 
-  // A ready step opens the dialog with itself picked.
   await open(page, `/p/${project}/plans/${RUN_PLAN}/steps/4`);
   await expect(section.getByTestId("step-readiness")).toHaveText("Ready to run.");
   await section.getByTestId("step-run").click();
@@ -274,7 +252,6 @@ test("a chat session is one row, as its latest turn, and opens into its turns, e
     [first, session, first, 1],
   ]);
 
-  // One row: the session's title, whose session it is, how many turns, and the state of the latest.
   await open(page, `/p/${project}/runs`);
   const table = main(page).getByTestId("runs-table");
   await expect(table.locator("tbody tr")).toHaveCount(1);
@@ -284,7 +261,6 @@ test("a chat session is one row, as its latest turn, and opens into its turns, e
   await expect(row.getByTestId("run-where")).toHaveText(`Session of ${me.login} with @${handle} in a group chat`);
   await expect(row.getByTestId("run-state")).toHaveText("Running");
 
-  // Opened, the row shows its turns in order, each titled by its own message, linked to its page.
   const toggle = row.getByTestId("runs-session-toggle");
   await expect(toggle).toHaveText("3 turns");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -300,7 +276,6 @@ test("a chat session is one row, as its latest turn, and opens into its turns, e
   await expect(items.nth(1).getByTestId("run-state")).toHaveText("Done");
   await expect(items.nth(2).getByTestId("run-state")).toHaveText("Running");
 
-  // The facets and the search read the session as its latest turn, and find it by any of its turns.
   const facets = main(page).getByTestId("runs-facets");
   await facets.getByRole("button", { name: /^Done/ }).click();
   await expect(main(page).getByTestId("state-empty")).toContainText("No run matches");
@@ -312,7 +287,6 @@ test("a chat session is one row, as its latest turn, and opens into its turns, e
   await expect(main(page).getByTestId("runs-list-summary")).toHaveText("1 run matches");
   await expect(runRow(page, third)).toBeVisible();
 
-  // A turn of the list opens its own page. The empty list of Done closed the row, which opens again.
   await main(page).getByTestId("runs-search").fill("");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await toggle.click();
@@ -322,7 +296,7 @@ test("a chat session is one row, as its latest turn, and opens into its turns, e
 });
 
 test.describe("in Vietnamese", () => {
-  test.use({ uiLocale: "vi" }); // the assertions below read the Vietnamese copy of messages/vi.json
+  test.use({ uiLocale: "vi" });
 
   test("the runs page and the dialog keep the English terms", async ({ page, member }) => {
     const me = await member([{ role: "writer", maxLevel: "internal" }]);

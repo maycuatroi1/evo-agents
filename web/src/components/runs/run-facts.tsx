@@ -20,13 +20,6 @@ import { HELD_STATES, isActiveState, type Run, runDiffHref, runHref } from "./qu
 import { leaseSecondsLeft, readDiffstat, readVerify, type RunViewer, shortSha } from "./run-model";
 import { useDuration } from "./run-cost-duration";
 
-/**
- * The run's facts and its result, cards of the side column (its usage is the UsageMeter's, usage-meter.tsx). The repo,
- * its branch and the commit link to their pages on the forge the repo's origin names (forge.ts); a repo without an
- * origin the page can read stays text.
- */
-
-/** A card of the side column: its title, then what it holds; a card with nothing to hold yet is its title and `status`. */
 export function Card({ title, children, status, testId }: { title: string; children?: ReactNode; status?: ReactNode; testId: string }) {
   const id = useId();
   return (
@@ -42,7 +35,6 @@ export function Card({ title, children, status, testId }: { title: string; child
   );
 }
 
-/** A repo's name, a link to its page on its forge when its origin gives one. */
 function RepoName({ name, web }: { name: string; web: RepoWeb | null }) {
   return web ? (
     <ExternalLink href={web.url} label={name} className="font-mono text-xs" testId="run-repo-link" />
@@ -53,7 +45,6 @@ function RepoName({ name, web }: { name: string; web: RepoWeb | null }) {
   );
 }
 
-/** A branch in its chip, a link to its page on GitHub or GitLab. */
 function Branch({ name, web }: { name: string; web: RepoWeb | null }) {
   const named = useNewTabLabel();
   const href = branchUrl(web, name);

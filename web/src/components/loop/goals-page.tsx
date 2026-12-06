@@ -23,7 +23,6 @@ type Row = { goal: ProjectGoal; figure: LoopGoal | null };
 
 const NARROW_HIDDEN = { progress: "hidden sm:table-cell", items: "hidden lg:table-cell", deadline: "hidden xl:table-cell", owner: "hidden md:table-cell" };
 
-/** The project's goals as one table: each opens its page, with its metric now against its target, its status and its open work items. */
 function GoalsTable({ project, rows }: { project: string; rows: Row[] }) {
   const t = useTranslations("loop.goals");
   const metricText = useMetricText();
@@ -109,11 +108,6 @@ function GoalsTable({ project, rows }: { project: string; rows: Row[] }) {
   );
 }
 
-/**
- * A project's goals (/p/{project}/goals), for any member with a grant on it: each goal's statement and metric, its
- * value now against its target, its status, its open work items, its deadline and owner, by rank. An admin writes a
- * goal with `evo-agents hub goal set`, and decides the month's review on the Decisions page; here everyone reads.
- */
 export function GoalsPage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("loop.goals");
   const state = useHubQuery(goalsQuery(browserApi, project), initialError);

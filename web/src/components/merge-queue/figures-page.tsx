@@ -20,7 +20,6 @@ import { FIGURE_DAYS, type MergeFigure, mergeFiguresQuery, type MergeFigures } f
 import { MergeQueueHeader } from "./chrome";
 import { readDays } from "./model";
 
-/** "45s", "8m 12s", "26h 5m", or "-" when nothing was measured. */
 function useDuration() {
   const t = useTranslations("mergeQueue.duration");
   return useCallback(
@@ -116,11 +115,6 @@ function FiguresBody({ figures }: { figures: MergeFigures }) {
   );
 }
 
-/**
- * The merge queue's figures over the last 7, 30 or 90 days (`?days=`), for any member with a grant: for each repo,
- * agent and model, the merges, those reverted or rolled back, the Judge's passes found wrong, and how long a merge
- * request waited in the queue and took to pass its UAT and PROD checks.
- */
 export function MergeFiguresPage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("mergeQueue.figures");
   const params = useSearchParams();

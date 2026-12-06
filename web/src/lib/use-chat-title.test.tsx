@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -52,7 +51,6 @@ describe("useChatTitle", () => {
     const { client, hook } = setup("8");
     act(() => {
       client.setQueryData(chatKeys.one(8), chat(8, "group", "Release talk"));
-      // A card under a chat that is not a work chat names nothing.
       client.setQueryData(workKeys.card(8), card("Not this one"));
     });
     await waitFor(() => expect(hook.result.current).toBe("Release talk"));

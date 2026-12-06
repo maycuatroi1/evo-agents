@@ -23,7 +23,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("import", { project: decodeURIComponent((await params).project) }) };
 }
 
-/** Markdown into the project's BA documents: a new document, or the next version of `doc`. */
 export default async function SrsImportRoute({ params, searchParams }: Props) {
   const project = decodeURIComponent((await params).project);
   if (!PROJECT_NAME.test(project)) notFound();

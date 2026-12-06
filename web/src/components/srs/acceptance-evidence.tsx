@@ -17,7 +17,6 @@ import { evidenceName, evidenceUrl } from "./acceptance-model";
 const CHIP =
   "inline-flex h-8 max-w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-sm border bg-card px-2 text-[13px] transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:min-h-11";
 
-/** A run's output a result names: opens the viewer over the file, read from the run's outputs when it is clicked. */
 function OutputEvidence({ project, evidence }: { project: string; evidence: SrsEvidence }) {
   const t = useTranslations("srs.acceptance");
   const client = useQueryClient();
@@ -55,10 +54,6 @@ function OutputEvidence({ project, evidence }: { project: string; evidence: SrsE
   );
 }
 
-/**
- * The evidence of a result, one chip each: a link opens in a new tab, a run's output in the viewer (an image as it is,
- * a text file as text), the run it came of beside it. A file of the hub's blob store shows its name.
- */
 export function EvidenceList({ project, evidence }: { project: string; evidence: readonly SrsEvidence[] }) {
   const t = useTranslations("srs.acceptance");
   return (
@@ -88,7 +83,6 @@ export function EvidenceList({ project, evidence }: { project: string; evidence:
   );
 }
 
-/** The run that made a result, as the link to its page. */
 export function runLink(project: string, run: number) {
   return projectHref(project, `runs/${run}`);
 }

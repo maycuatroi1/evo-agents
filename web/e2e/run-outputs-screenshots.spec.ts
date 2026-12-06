@@ -8,12 +8,6 @@ import { filesOfEachKind, type OutputFile, outputLink, pageShot, sendOutputs } f
 import { open } from "./support/plans";
 import { askDecision, claimRun, dispatch, liveWorker, planRunUnderway, runPath, seedPlanRunPlan, seedRunPlan, sendEvents, startRun } from "./support/runs";
 
-/**
- * Review screenshots of the files of runs (plan run-outputs, step 6): a run's Trace with the files under their calls,
- * its Outputs tab, the viewer on an image, Markdown, CSV and an HTML page, a question that carries a screenshot, the
- * Inbox's notice of a run's files and the project's Run outputs card, light and dark, at 1440 and 375 px, written to
- * E2E_SCREENSHOT_DIR. Skipped unless it is set; like screenshots.spec.ts it asserts nothing beyond the page being ready.
- */
 const dir = process.env.E2E_SCREENSHOT_DIR;
 
 const HOME: OutputFile = { name: "home.png", media_type: "image/png", data: pageShot(1280, 800, [17, 113, 61]), source: "tool", tool_call_id: "read-home" };
@@ -48,7 +42,6 @@ test.describe("run outputs screenshots", () => {
       await sendOutputs(live, run.id, [HOME, DARK, ...sent]);
       await sendOutputs(live, run.id, files.filter((file) => !sent.includes(file)));
 
-      // A question that carries a screenshot, on a plan run.
       await seedPlanRunPlan(me, project);
       const plan = await planRunUnderway(me, project, uniqueName("asker"));
       const [shot] = await sendOutputs(plan.live, plan.run.id, [
@@ -63,7 +56,6 @@ test.describe("run outputs screenshots", () => {
       ] as const) {
         await page.setViewportSize({ width, height });
         const shotOf = (name: string, full = false) => page.screenshot({ path: path.join(dir!, `outputs-${name}${suffix}-${scheme}.png`), fullPage: full });
-        // The images in view have loaded; a lazy one out of view loads only when scrolled to.
         const settle = (target: Page) =>
           target.waitForFunction(() =>
             [...document.images].every((image) => {

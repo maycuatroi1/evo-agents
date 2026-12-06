@@ -40,11 +40,6 @@ function PurchaseRow({ purchase }: { purchase: Purchase }) {
   );
 }
 
-/**
- * The hub's orders of paid plugins, for hub admins (docs/market.md, Selling plugins): each with its seller, months,
- * total and where its licence stands, the hub's id that licences name, and Check now, which asks the sellers about the
- * open orders as the hourly job does, installs what a licence covers and turns off what lapsed.
- */
 export function LicensesCard() {
   const t = useTranslations("market.licenses");
   const state = useHubQuery(licensesQuery(browserApi));

@@ -23,7 +23,6 @@ describe("the contrast rules of the hub", () => {
     const failing = results.filter((result) => !result.passes).map((result) => `${result.theme}:${result.id}`);
     expect(failing).toEqual(["light:linkOnCard", "light:linkOnPage", "light:pill", "light:navIcon", "light:onBrand"]);
     expect(shownRatio(results[0].ratio)).toBe("2.28");
-    // a value that is no colour yet is left out, so the default is measured
     expect(checkColors({ light: { brand: "#9aa5f" }, dark: {} }).every((result) => result.passes)).toBe(true);
   });
 

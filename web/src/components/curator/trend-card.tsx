@@ -12,7 +12,6 @@ import { cn } from "@/lib/utils";
 import type { TrendChartProps } from "./trend-charts";
 import { hasValues, stackTotal, TREND_HEIGHT, type TrendFormat, type TrendKind, type TrendRow, type TrendSeries } from "./trend-model";
 
-/** The chart's place while Recharts loads: the same height, so the card does not move when it arrives. */
 function ChartSkeleton() {
   return <Skeleton className="w-full rounded-sm" style={{ height: TREND_HEIGHT }} />;
 }
@@ -37,11 +36,6 @@ function Legend({ series, kind, title }: { series: TrendSeries[]; kind: TrendKin
   );
 }
 
-/**
- * The figures of a trend as a table: a row per night or measure, the newest first. The chart's twin for screen readers
- * (`visible` false: in the document, out of sight) and the table a person switches to. Shown, it scrolls inside its own
- * focusable region, its head kept in view.
- */
 function TrendTable({
   title,
   rows,
@@ -114,11 +108,6 @@ function TrendTable({
   );
 }
 
-/**
- * One trend in its card: the title and one line of what it comes to, Chart or Table (the kit's segmented control),
- * then the legend and the chart with its table kept for screen readers, or the table shown instead. A trend without
- * a single value says so in one line instead of drawing empty axes.
- */
 export function TrendCard({
   title,
   headline,
@@ -139,7 +128,6 @@ export function TrendCard({
   format: TrendFormat;
   tick?: TrendFormat;
   share?: boolean;
-  /** What the card says when no row holds a value. */
   empty: string;
   testId: string;
 }) {
@@ -188,7 +176,6 @@ export function TrendCard({
   );
 }
 
-/** The cards while their rows load: the head, the toggle and the chart's height. */
 export function TrendSkeleton({ cards = 2 }: { cards?: number }) {
   return (
     <div className="grid min-w-0 gap-5 lg:grid-cols-2" aria-hidden="true">

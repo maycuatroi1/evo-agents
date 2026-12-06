@@ -11,10 +11,6 @@ import { call } from "@/lib/api/client";
 import { csrfHeaders } from "@/lib/api/csrf";
 import { isApiError } from "@/lib/api/errors";
 
-/**
- * Asks the hub for a KG optimize run of the project now (POST /v1/kg/{project}/optimize, the writer role): 201 for a
- * new run, 200 for the run in flight. The run itself goes on in the hub's job; its report comes as a notification.
- */
 export function OptimizeButton({ project }: { project: string }) {
   const t = useTranslations("kg.optimize");
   const start = useMutation({

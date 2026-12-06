@@ -13,7 +13,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-/** The rows of every hub table, for hub admins; anyone else gets the API's 403 as the no-access state. */
 export default async function DiagnosticsPage() {
   const api = await serverApi();
   const client = getQueryClient();

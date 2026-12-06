@@ -27,10 +27,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("step.metaTitle", await names(params)) };
 }
 
-/**
- * One step of a plan: what, verify, note, evidence and done_at, the steps around it, and the step's runs with the Run
- * this step button for a writer. The plan itself is read-only on the web.
- */
 export default async function StepPage({ params }: Props) {
   const { project, planId, step } = await names(params);
   if (!PROJECT_NAME.test(project) || !PLAN_ID.test(planId)) {

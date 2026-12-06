@@ -5,12 +5,6 @@ import { useTranslations } from "next-intl";
 
 import { cn } from "@/lib/utils";
 
-/**
- * The words and marks of autonomy (plan autonomy-levels) that the settings page, a run's card and the org chart share:
- * the four modes of a class, strictest first, and where a mode or level comes from, as the hub names its sources
- * (`pref:<login>`, `seat:<id>`, `unit:<slug>`, `policy:<project>/<repo>`, `profile:<handle>`, `credential_share`,
- * `instance`). A mode is a quiet mark, never a warning: the pages flag what is unusual, not the mode itself.
- */
 export const MODES = ["deny", "ask", "notify", "auto"] as const;
 export type Mode = (typeof MODES)[number];
 export const AUTONOMY_LEVELS = ["A0", "A1", "A2", "A3", "A4", "A5"] as const;
@@ -25,7 +19,6 @@ export function levelRank(level: string): number {
 
 const ICONS: Record<Mode, LucideIcon> = { deny: Ban, ask: MessageCircleQuestionMark, notify: Bell, auto: CircleCheck };
 
-/** One mode as a small mark with its icon and word; the icon tells the modes apart without colour. */
 export function ModeMark({ mode, className, testId }: { mode: string; className?: string; testId?: string }) {
   const t = useTranslations("autonomy.modes");
   const known = (MODES as readonly string[]).includes(mode) ? (mode as Mode) : null;
@@ -46,7 +39,6 @@ export function ModeMark({ mode, className, testId }: { mode: string; className?
   );
 }
 
-/** Where a mode or a level comes from, in words; `self` is the viewer's login, whose preference reads "your preference". */
 export function useAutonomySource(self?: string | null) {
   const t = useTranslations("autonomy.sources");
   return (source: string): string => {

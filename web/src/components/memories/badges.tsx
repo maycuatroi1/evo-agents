@@ -9,10 +9,6 @@ import { Badge } from "@/components/ui/badge";
 
 import { isMemoryType, labelNames, type MemoryStatus, SHARED_TYPES, TYPE_ICONS } from "./memory-meta";
 
-/**
- * A memory's type as an icon and a word on a tag: a kind, not a state, so square-ish corners (web/DESIGN.md, Shape).
- * A type only its owner sees carries a lock and says so.
- */
 export function MemoryTypeBadge({ type, className }: { type: string; className?: string }) {
   const t = useTranslations("memories.types");
   const known = isMemoryType(type);
@@ -32,17 +28,12 @@ export function MemoryTypeBadge({ type, className }: { type: string; className?:
   );
 }
 
-/**
- * A label by its visibility, in words (Internal, with the code `internal` in the tooltip), and its location when that
- * restricts anything (not the project's first, unrestricted one), with a shield: never colour alone.
- */
 export function LabelBadge({
   label,
   unrestricted,
   className,
 }: {
   label: Record<string, unknown>;
-  /** The project's first location, which restricts nothing and is left out. */
   unrestricted?: string;
   className?: string;
 }) {
@@ -79,7 +70,6 @@ const STATUS = {
   promoted: { icon: ArrowUpCircle, variant: "success" },
 } as const;
 
-/** Where an agent's memory stands (memoryStatus), as an icon and a word on a pill: never colour alone. */
 export function MemoryStatusBadge({ status }: { status: MemoryStatus }) {
   const t = useTranslations("memories.status");
   const { icon: Icon, variant } = STATUS[status];

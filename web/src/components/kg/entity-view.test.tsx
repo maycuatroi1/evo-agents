@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -12,7 +11,6 @@ import { renderVi } from "@/test/render";
 
 import { EntityView } from "./entity-view";
 
-// The empty state reads its setup (GET /v1/kg/{project}/entities/setup): a graph with the step off.
 vi.mock("@/lib/api/browser", () => ({
   browserApi: () =>
     createApiClient({
@@ -31,8 +29,6 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-// sigma draws with WebGL, which jsdom has not: a list of buttons stands in for the nodes it draws, a click selecting one
-// and a double click opening its neighbours, as the real canvas calls back; a code node's button opens its node page.
 vi.mock("./entity-canvas", () => ({
   default: ({
     set,

@@ -51,11 +51,6 @@ import {
   notificationsQuery,
 } from "./queries";
 
-/**
- * The filters and the open decision in the URL, changed through the History API (Next.js syncs useSearchParams with
- * it, so no server round trip happens). A filter replaces the URL; opening or closing a decision pushes one, so Back
- * closes it again.
- */
 function useInboxUrl() {
   const params = useSearchParams();
   const pathname = usePathname();
@@ -76,7 +71,6 @@ function ListSection({
   title: string;
   count: number;
   testId: string;
-  /** Whether the children are the items of one list; the days of the rest bring lists of their own. */
   list?: boolean;
   children: ReactNode;
 }) {
@@ -96,20 +90,8 @@ function ListSection({
   );
 }
 
-/** What a mark read in flight is for: a notification's id, "all", or `run:KEY` for the unread ones of a run's row. */
 type ReadMarker = number | "all" | `run:${string}`;
 
-/**
- * The member's Inbox: the decisions the agents of their plan runs ask them and the tier 2 proposals of their projects'
- * Curator, open ones first as cards, then the notices (a push or merge into a default branch with its repo, branch and
- * commits, a plan finished, a run failed) and the decisions and proposals already answered, expired or cancelled, newest
- * first, as rows by day with each run's folded into one (`notification-row.tsx`). Words of the title or body and a run
- * narrow the list too (`inbox-toolbar.tsx`), and J and K move from row to row (`row-keys.ts`). A
- * proposal opens in a sheet of its own (`/inbox?proposal=ID`) with its evidence and, for an admin, its answers. Filters
- * by kind, project and unread live in the URL; a decision opens in a sheet over the list (`/inbox?decision=ID`) with
- * its answer form, a screen of its own on a phone (the kit's MobileDecision), and closes back to the list where it was.
- * The list and the bell are read every 10 seconds.
- */
 export function InboxPage({ initialError }: { initialError: ApiErrorInfo | null }) {
   const t = useTranslations("inbox");
   const { filters, href, replace, push } = useInboxUrl();
@@ -364,7 +346,6 @@ function InboxList({
               {waiting.map(item)}
             </ListSection>
           ) : null}
-          {/* The visitor's runs that wait on something else: no answer needed, after those that need one. */}
           {filtered ? null : <InboxWaits href={decisionHref} selected={selected} onOpen={onOpenDecision} />}
           {filtered ? null : <InboxHubAnswered href={decisionHref} selected={selected} onOpen={onOpenDecision} />}
           {rest.length > 0 ? (

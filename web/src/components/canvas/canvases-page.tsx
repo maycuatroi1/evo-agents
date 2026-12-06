@@ -94,11 +94,6 @@ function CanvasesTable({ project, canvases }: { project: string; canvases: Canva
   );
 }
 
-/**
- * The Lean Canvases of a project (/p/{project}/x/canvas/canvases, the core plugin canvas; web/DESIGN.md,
- * components/canvas): each product's canvas with its claims counted by status. A writer starts a canvas here; a reader
- * reads. The Signals page, the measures a test card checks, is one link away.
- */
 export function CanvasesPage({ project, title, initialError }: { project: string; title: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("canvas.list");
   const state = useHubQuery(canvasesQuery(browserApi, project), initialError);

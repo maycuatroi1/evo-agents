@@ -26,11 +26,6 @@ import {
 } from "./plan-run-choice";
 import { runKeys } from "./queries";
 
-/**
- * The plan handed to an agent system from the browser, as `useDispatchPlanRun`: either way the project's runs, the plan
- * (its readiness says the trace that holds it) and the system's traces are read again.
- */
-/** The line of a system's trace limits: both, the runs or the cost alone, or neither when the spec sets none. */
 function limitsKey(limits: TraceLimits): "limits" | "limitsUsd" | "limitsRuns" | "limitsNone" {
   const runs = limits.trace_runs !== UNLIMITED_RUNS;
   const usd = limits.trace_usd !== UNLIMITED_USD;
@@ -55,10 +50,6 @@ export function useDispatchPlanInSystem(project: string) {
   });
 }
 
-/**
- * Remember the visitor's Run plan choice in the project, after a Run the hub took. A failure is not shown: the run is
- * queued either way, and the dialog only opens on the hub's defaults the next time.
- */
 export function useSavePlanRunChoice(project: string) {
   const queryClient = useQueryClient();
   return useCallback(
@@ -71,10 +62,6 @@ export function useSavePlanRunChoice(project: string) {
   );
 }
 
-/**
- * The systems Run plan may hand the plan to: the project's systems with an entry agent, with the purpose and limits of
- * each once its spec is read. `loading` holds until the list is read (or could not be: then only a worker is offered).
- */
 export function useSystemOptions(project: string): { options: SystemOption[]; loading: boolean } {
   const list = useQuery(systemsQuery(browserApi, project));
   const entries = (list.data ?? []).filter((system) => system.entry_agent);
@@ -84,11 +71,6 @@ export function useSystemOptions(project: string): { options: SystemOption[]; lo
   return { options: systemOptions(list.data ?? [], found), loading: list.isPending };
 }
 
-/**
- * "Where it runs" in Run plan: on a worker, as a plan run with the fields below, or handed to one of `options`, each
- * with its purpose, entry agent and the limits of its trace, and a warning when the plan's pending steps may need more
- * runs than one trace may take. Shown only when the project has such a system.
- */
 export function WhereField({
   options,
   target,
@@ -100,7 +82,6 @@ export function WhereField({
   options: readonly SystemOption[];
   target: PlanTarget;
   system: string | null;
-  /** The plan's pending steps, for the warning; null until read. */
   pending: number | null;
   onChange: (target: PlanTarget, system: string | null) => void;
   disabled?: boolean;

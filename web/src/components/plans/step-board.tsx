@@ -28,8 +28,6 @@ import { StepGraph } from "./step-graph-lazy";
 import StepTable from "./step-table";
 import { useStepView } from "./step-view";
 
-/** A column shows this many cards before "show all", so a long column does not bury the others; fewer on a phone,
- * where the columns stack. */
 const COLUMN_LIMIT = 8;
 const PHONE_COLUMN_LIMIT = 4;
 
@@ -119,10 +117,6 @@ function Column({ group, steps, context }: { group: StepGroup; steps: PlanStep[]
   );
 }
 
-/**
- * The plan's steps by status (pending, in progress, blocked, done), as a list in plan order, or as the graph of their
- * dependencies; the choice is in the URL's `view` and remembered (step-view.ts).
- */
 export function StepBoard({
   project,
   planId,
@@ -132,7 +126,6 @@ export function StepBoard({
   project: string;
   planId: string;
   steps: PlanStep[];
-  /** The plan's `acceptance` section, which the graph's inspector quotes for the criteria a step names. */
   acceptance?: unknown;
 }) {
   const t = useTranslations("plans.board");

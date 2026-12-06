@@ -14,7 +14,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-/** Hub admins only: the API answers 403 to anyone else, and the page shows that state. */
 export default async function MembersPage() {
   const api = await serverApi();
   const client = getQueryClient();

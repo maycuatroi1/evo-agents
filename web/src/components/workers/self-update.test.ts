@@ -178,14 +178,13 @@ describe("updateNowOffer", () => {
     expect(updateNowOffer(worker({ ...able, agent_commit: NIGHTLY }))).toEqual({ kind: "hidden" });
     expect(updateNowOffer(worker({ ...able, agent_commit: NIGHTLY, self_update: report({ error: "boom" }) }))).toEqual({ kind: "hidden" });
     expect(updateNowOffer(worker({ ...able, status: "revoked" }))).toEqual({ kind: "hidden" });
-    expect(updateNowOffer(worker({ features: ["update_now"] }))).toEqual({ kind: "hidden" }); // the daemon's own read says current
+    expect(updateNowOffer(worker({ features: ["update_now"] }))).toEqual({ kind: "hidden" });
   });
 
   it("offers it to a worker behind nightly, or whose last update failed", () => {
     expect(updateNowOffer(worker(able))).toEqual({ kind: "ready" });
     const failed = report({ state: "waiting", error: "uv tool install: exit 2", error_at: "2026-10-19T11:00:00Z" });
     expect(updateNowOffer(worker({ features: ["update_now"], self_update: failed }))).toEqual({ kind: "ready" });
-    // before the hub's first read, the daemon's own read of nightly says the worker is behind
     expect(updateNowOffer(worker({ features: ["update_now"], self_update: report({ state: "waiting", nightly_commit: NIGHTLY }) }))).toEqual({
       kind: "ready",
     });

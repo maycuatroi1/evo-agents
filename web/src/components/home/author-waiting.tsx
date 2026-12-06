@@ -13,7 +13,6 @@ import { cn } from "@/lib/utils";
 import type { Overview, OverviewAuthorWait } from "./model";
 import { HomeCard, Relative, Row, useDuration } from "./parts";
 
-/** "waiting 6 min" while the run waits, "parked 3 hours ago" once it has. */
 function WaitTiming({ run }: { run: OverviewAuthorWait }) {
   const t = useTranslations("home.authorWaiting");
   const duration = useDuration();
@@ -25,11 +24,6 @@ function WaitTiming({ run }: { run: OverviewAuthorWait }) {
   return <span>{t("waiting", { duration: duration(Math.max(0, now - Date.parse(run.waiting_since))) })}</span>;
 }
 
-/**
- * Home's Waiting for your reply: the visitor's author runs whose agent asked something in the chat and waits for
- * their answer (the overview's `author_waiting`), the latest first, each with the agent's last message and Reply,
- * which opens the run's chat.
- */
 export function AuthorWaiting({ overview }: { overview: Overview }) {
   const t = useTranslations("home.authorWaiting");
   const runs = overview.author_waiting ?? [];

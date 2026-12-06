@@ -16,13 +16,6 @@ import { useMarketBuy, useMarketFailure } from "./data";
 import { buyAction, isEmail, MAX_MONTHS, orderTotal, parseMonths } from "./model";
 import { adminMarketHref, type Bought, type MarketPluginDetail } from "./queries";
 
-/**
- * Buy or renew a paid plugin, for hub admins (docs/market.md, Selling plugins): the months the licence covers and who
- * the seller invoices. The order goes to the seller the market's index names, with this hub's id and the contact; the
- * dialog then shows the order's number and how to pay it. Once the seller marks it paid, the hub receives the licence
- * at its next hourly check and installs the plugin. Ordering from a publisher the hub does not trust yet trusts its
- * signer, which the dialog says first.
- */
 export function BuyDialog({ plugin }: { plugin: MarketPluginDetail }) {
   const t = useTranslations("market.buy");
   const id = useId();

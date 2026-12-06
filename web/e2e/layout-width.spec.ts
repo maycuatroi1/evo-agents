@@ -7,14 +7,6 @@ import { ADMIN_ACCOUNT, uniqueName } from "./support/hub";
 import { ACTIVE_PLAN, open, seedPlans } from "./support/plans";
 import { planRunUnderway, runPath, say, seedPlanRunPlan, sendEvents } from "./support/runs";
 
-/**
- * The content frame of every page takes the whole width between the sidebar and the window's right edge, less the
- * 24 px gutter on each side (web/DESIGN.md, Spacing and layout): no cap of the shell's, so a 1920 px window is not
- * left with two empty margins. Measured at 1920 by 1080 on Home, the Inbox, a project's Runs, a run, a
- * plan, My memories, Workers and the administration, with the sidebar open and folded, within 1 px; the page's own
- * content reaches across the frame too, so no page caps itself either. Home (`/`) is the exception: no top bar and no
- * sidebar, its rail (288 px) and its main pane take the window between them (web/DESIGN.md, Chat home).
- */
 test.skip(isDeployed, "seeds projects, plans and runs through the local stack");
 
 const WINDOW = { width: 1920, height: 1080 };
@@ -40,7 +32,6 @@ async function measure(page: Page): Promise<Measure> {
   });
 }
 
-/** The page at `path` is ready: its heading shown and nothing loading. */
 async function visit(page: Page, path: string, ready?: (page: Page) => Promise<void>) {
   await open(page, path);
   await expect(page.locator("#main").getByRole("heading", { level: 1 }).first()).toBeVisible();
@@ -63,7 +54,6 @@ test("every page of a member takes the full width beside the sidebar at 1920 px,
   const project = me.projects[0];
   await seedPlans(me, project);
   await seedPlanRunPlan(me, project);
-  // A plan run that waits for the member: the Inbox lists its decision, Workers its worker, Today both.
   const { live, run } = await planRunUnderway(me, project, uniqueName("wide"), { waiting: true });
   await sendEvents(live, run.id, [say("Reading the plan.")]);
   await page.setViewportSize(WINDOW);
@@ -83,7 +73,6 @@ test("every page of a member takes the full width beside the sidebar at 1920 px,
     await expectFullWidth(page, path);
   }
 
-  // Folded to its 56 px of icons, the sidebar gives its width to the content.
   await page.getByTestId("top-bar").getByRole("button", { name: "Show or hide the sidebar" }).click();
   await expect.poll(async () => (await measure(page)).sidebarRight).toBe(56);
   await expectFullWidth(page, "/workers, sidebar folded");
@@ -124,7 +113,6 @@ test("Home has no top bar and no sidebar: its rail and its main pane take the wi
     expect.soft(m.overflow, `Home at ${width} px scrolls sideways`).toBeLessThanOrEqual(0);
   }
 
-  // The page after Home has its sidebar open, its top bar and its frame, as before.
   await page.setViewportSize(WINDOW);
   await visit(page, "/today");
   await expect(page.getByTestId("top-bar")).toBeVisible();

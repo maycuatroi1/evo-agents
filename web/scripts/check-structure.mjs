@@ -1,12 +1,3 @@
-// The checks of eslint/structure.mjs that need the whole tree or git, run by `pnpm lint` after ESLint:
-//
-// - no import cycle among the files of src (type-only imports count);
-// - every entry of eslint/structure-baseline.json names a file that exists, and a length over the budget;
-// - the baseline only shrinks: against main, no entry is added and no frozen length is raised.
-//
-// Main is the merge base of HEAD and origin/main (or $STRUCTURE_BASE_REF). In CI, where the checkout of a pull request
-// has no origin/main, the script fetches it first. `--base <file>` compares against that baseline file instead of git.
-// A main without a baseline file, as before these rules landed, skips the comparison.
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";

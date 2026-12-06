@@ -7,16 +7,6 @@ import { open } from "./support/plans";
 import { RED_TEST, seedRelease, setSchedule, WORKFLOW_URL } from "./support/releases";
 import { toast } from "./support/toast";
 
-/**
- * A project's Releases page against the real API (e2e/support/releases.ts sets the schedule, and the stack plays the
- * release job the hub cannot run here without a GitHub App): the schedule, the newest checks, the cycle open now with
- * its red tag, its workflow run, the test that failed and its cut and fix runs linked to their pages, its cost against
- * its cap, and the cycles that ended. An admin pauses the schedule (confirmed: it cancels the queued fix run and closes
- * the cycle left idle), resumes it, and runs the check now, which says why it failed. A stopped cycle says why and
- * links its decision and its triage thread. A reader reads everything and changes nothing; a project without a
- * schedule says what one does and how an admin sets it. No pill says the page is live or the schedule fine; the page
- * fits a phone without scrolling sideways; axe checks it in light and dark.
- */
 test.skip(isDeployed, "seeds release cycles through the local stack");
 
 function main(page: Page) {
@@ -36,10 +26,9 @@ test("an admin reads the cycle and the ones before it, pauses and resumes the sc
   await expect(main(page).getByRole("heading", { level: 1, name: "Releases" })).toBeVisible();
   await expect(page.getByTestId("nav-releases")).toHaveAttribute("aria-current", "page");
   const header = main(page).getByTestId("release-header");
-  await expect(header.getByTestId("release-state")).toHaveCount(0); // nothing to say while the schedule runs as it should
+  await expect(header.getByTestId("release-state")).toHaveCount(0);
   await expect(header).toContainText(`Checks example-org/api every day at 06:00 Asia/Ho_Chi_Minh, as ${me.login}. Next check in`);
 
-  // The cycle open now: its red tag with the workflow run and the test that failed, its runs, its cost.
   const cycle = main(page).getByTestId("release-cycle");
   await expect(cycle.getByRole("heading", { level: 2 })).toHaveText(`Cycle #${seeded.cycle}`);
   await expect(cycle.getByTestId("release-cycle-state")).toHaveCount(0);
@@ -55,11 +44,10 @@ test("an admin reads the cycle and the ones before it, pauses and resumes the sc
   await expect(runs).toContainText("Tagged v0.25.0");
   await expect(cycle.getByTestId("release-cycle-cost")).toHaveText("$8.15");
 
-  // The schedule, the newest check and those before it, and the cycles that ended.
   await expect(main(page).getByTestId("release-owner")).toHaveText(me.login);
   await expect(main(page).getByTestId("release-last-outcome")).toHaveText(`Opened cycle #${seeded.cycle}`);
   await expect(main(page).getByTestId("release-last-trigger")).toHaveText(/^The daily check of /);
-  await expect(main(page).getByTestId("release-checks").locator("tbody tr")).toHaveCount(1); // the one before the last
+  await expect(main(page).getByTestId("release-checks").locator("tbody tr")).toHaveCount(1);
   await expect(main(page).getByTestId("release-checks")).toContainText("Nothing to release");
   const past = main(page).getByTestId("release-past");
   await expect(past.locator("tbody tr")).toHaveCount(2);
@@ -68,13 +56,11 @@ test("an admin reads the cycle and the ones before it, pauses and resumes the sc
   await expect(past.locator("tbody tr").nth(1)).toContainText("Published v0.24.0");
   await expectNoSeriousViolations(page, "the Releases page");
 
-  // A run of the cycle opens on its own page.
   await runs.getByTestId("release-run-link").first().click();
   await expect(page).toHaveURL(new RegExp(`/p/${project}/runs/${seeded.cut}$`));
   await expect(main(page).getByTestId("run-detail")).toHaveAttribute("data-kind", "release");
   await page.goBack();
 
-  // A pause is confirmed: it cancels the queued fix run, and the cycle left with nothing under way closes.
   await main(page).getByTestId("release-pause").click();
   const dialog = page.getByTestId("release-pause-dialog");
   await expect(dialog).toContainText(`No daily check runs for ${project} until an admin resumes it`);
@@ -93,7 +79,6 @@ test("an admin reads the cycle and the ones before it, pauses and resumes the sc
   await expect(toast(page, "Release schedule resumed")).toBeVisible();
   await expect(header.getByTestId("release-state")).toHaveCount(0);
 
-  // Run now goes through the daily check's gates; this hub has no GitHub App, so the check says it read no tag.
   await main(page).getByTestId("release-run-now").click();
   await expect(toast(page, "The check failed")).toBeVisible();
   await expect(main(page).getByTestId("release-last-outcome")).toHaveText("Failed");
@@ -147,7 +132,6 @@ test("a project without a schedule says what the daily release does and how an a
   await expect(main(page).getByTestId("release-run-now")).toHaveCount(0);
   await expectNoSeriousViolations(page, "Releases without a schedule");
 
-  // Once set, the schedule shows and nothing has been checked yet.
   await setSchedule(me, project);
   await page.reload();
   await expect(main(page).getByTestId("release-last-check-none")).toContainText("No check yet. The first runs at 06:00 Asia/Ho_Chi_Minh");
@@ -180,7 +164,7 @@ test.describe("on a phone", () => {
     await expect(main(page).getByTestId("release-runs")).toHaveAttribute("data-layout", "list");
     await expect(main(page).getByTestId("release-past")).toHaveAttribute("data-layout", "list");
     await expect(main(page).getByTestId("release-runs").locator(`[data-run-id="${seeded.fix}"]`)).toBeVisible();
-    await expect(main(page).getByTestId("release-tag-details")).toContainText(RED_TEST); // what failed follows the list
+    await expect(main(page).getByTestId("release-tag-details")).toContainText(RED_TEST);
     await expect(main(page).getByTestId("release-pause")).toBeVisible();
     expect(await sideways(page), "the Releases page at 375 px scrolls sideways").toBeLessThanOrEqual(0);
     await expectNoSeriousViolations(page, "the Releases page on a phone");

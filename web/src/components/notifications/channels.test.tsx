@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -22,7 +21,6 @@ const api = vi.hoisted(() => ({
   seen: [] as Seen[],
 }));
 
-/** The hub's answer to a PUT of tiers: the rows named take the tier, or go back to the suggested one on null. */
 function applied<R extends { kind: string; tier: string; chosen: boolean }>(rows: R[], choices: Choice[] | undefined, channel: (row: R) => string | undefined, suggested: (row: R) => string): R[] {
   return rows.map((row) => {
     const choice = choices?.find((one) => one.channel === channel(row) && one.kind === row.kind);
@@ -66,7 +64,6 @@ vi.mock("@/lib/api/browser", () => ({
 vi.mock("next/navigation", () => ({ usePathname: () => "/settings/notifications" }));
 
 const row = (kind: string, suggested: ChannelTier["suggested"], extra: Partial<ChannelTier> = {}, channel = "telegram"): ChannelTier => ({ channel, kind, tier: suggested, chosen: false, suggested, ...extra });
-// The member linked telegram and matrix (a core plugin's channel); a channel they did not link is not in the list.
 const ROWS: ChannelTier[] = [
   row("decision", "now"),
   row("run_failed", "now"),
@@ -76,7 +73,6 @@ const ROWS: ChannelTier[] = [
   row("decision", "now", {}, "matrix"),
 ];
 const push = (kind: string, tier: TierSetting["tier"], chosen = false): TierSetting => ({ kind, tier, chosen });
-// today goes to push alone: no chat channel has a row for it.
 const PUSH: TierSetting[] = [push("decision", "interrupt"), push("plan_finished", "brief"), push("today", "brief"), push("run_failed", "off", true)];
 
 function settings(extra: Partial<NotificationSettings> = {}): NotificationSettings {
@@ -120,7 +116,6 @@ function setup() {
 
 const writes = () => api.seen.filter((request) => request.method === "PUT");
 
-/** The tier cell of a kind on a channel, in the table on the page. */
 function cellOf(table: HTMLElement, kind: string, channel: string): HTMLElement {
   const line = within(table)
     .getAllByTestId("kind-row")
@@ -157,7 +152,7 @@ describe("the pure parts", () => {
     ]);
     const decision = table.groups[0].rows[0];
     expect(decision.cells.push).toEqual({ tier: "now", chosen: false, suggested: "now" });
-    expect(table.groups[1].rows[1].cells.telegram).toBeUndefined(); // today never reaches a chat channel
+    expect(table.groups[1].rows[1].cells.telegram).toBeUndefined();
     expect(table.groups[0].rows[1].cells.push).toEqual({ tier: "off", chosen: true, suggested: "now" });
   });
 
@@ -207,8 +202,8 @@ describe("the channels of the member", () => {
       .getAllByTestId("kind-row")
       .find((one) => one.getAttribute("data-kind") === "plan_finished")!;
     expect(within(planFinished).getByTestId("kind-count")).toHaveTextContent("7");
-    expect(within(planFinished).getByTestId("tier-cell-none")).toBeInTheDocument(); // matrix has no row for it
-    expect(screen.queryByTestId("tiers-card")).toBeNull(); // push's tiers are the table's last column
+    expect(within(planFinished).getByTestId("tier-cell-none")).toBeInTheDocument();
+    expect(screen.queryByTestId("tiers-card")).toBeNull();
   });
 
   it("folds the kinds nobody got lately or chose, and shows them on request", async () => {

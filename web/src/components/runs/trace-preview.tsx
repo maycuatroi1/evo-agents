@@ -16,12 +16,10 @@ import { buildTrace } from "./trace-model";
 import { useTraceDuration } from "./trace-look";
 import { INTENT_ICON, useGroupLabel } from "./trace-tools";
 
-/** How many of the latest rows a phone's run page shows before "Open full trace". */
 const PREVIEW_ROWS = 4;
 
 type Shown = Extract<NormalItem, { type: "group" | "delegation" | "agent" | "ask" | "user" }>;
 
-/** One group of tool calls as the trace names it: what it did, its failures, and how long it took or takes. */
 export function GroupLine({ group, active }: { group: ToolGroup; active: boolean }) {
   const t = useTranslations("runs.detail.trace.group");
   const label = useGroupLabel();
@@ -50,7 +48,6 @@ export function GroupLine({ group, active }: { group: ToolGroup; active: boolean
   );
 }
 
-/** A handing of work to subagents: how many, and their names. */
 export function DelegationLine({ item, active }: { item: Delegation; active: boolean }) {
   const t = useTranslations("runs.detail.trace.delegation");
   const running = active && item.calls.some(({ tool }) => callRunning(tool));
@@ -81,12 +78,6 @@ function TextLine({ item }: { item: Exclude<Shown, ToolGroup | Delegation> }) {
   );
 }
 
-/**
- * A phone's view of the trace on the run's page: its latest rows, newest first, the same rows as the trace's normal
- * view (a group of calls as what it did, the agent's words, a question, a message), and a button that opens the trace
- * (an author run's Chat, `label`) on a screen of its own, the one scroll region for it. The live group's clock is the only thing that moves.
- * While the log is first read (`loading`) the rows are grey bars in their place, not "Nothing was recorded".
- */
 export function TracePreview({
   events,
   active,

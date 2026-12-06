@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -118,7 +117,7 @@ describe("VersionLockSwitch", () => {
     expect(alert).toHaveTextContent("Không mở khoá được phiên bản của lab-ws-01");
     expect(alert).toHaveTextContent("database is read-only");
     expect(alert).toHaveTextContent("rid-7");
-    expect(toggle).toBeChecked(); // it shows what the hub holds
+    expect(toggle).toBeChecked();
     expect(toggle.getAttribute("aria-describedby")).toContain(alert.parentElement?.id ?? "missing");
   });
 
@@ -346,7 +345,7 @@ describe("UpdateNotes and UpdateBadge", () => {
     expect(screen.getByTestId("worker-update-reason")).toHaveTextContent("editable install of a local checkout");
     const icon = screen.getByTestId("worker-update");
     expect(icon).toHaveAttribute("data-problem", "unsupported");
-    expect(icon).toHaveTextContent("Không tự cập nhật được"); // its words, for screen readers
+    expect(icon).toHaveTextContent("Không tự cập nhật được");
   });
 
   it("show a wait of over 12 hours, and tell the owner how to let it update", () => {

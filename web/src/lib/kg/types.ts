@@ -1,6 +1,5 @@
 import type { components } from "@/lib/api/schema";
 
-/** The knowledge graph's API types, as the hub's OpenAPI document names them (`pnpm gen:api`). */
 type Schemas = components["schemas"];
 
 export type KgBuild = Schemas["Build"];
@@ -47,9 +46,7 @@ export type NewKgDecision = Schemas["NewKgDecision"];
 export type DecisionKind = KgDecision["kind"];
 export type DecisionState = KgDecision["state"];
 
-/** The neighbourhood's bounds, as the API enforces them (`evo_agents.hub.kg.serve.web`). */
 export const MAX_HOPS = 2;
 export const MAX_NODES = 150;
 export type Hops = 1 | 2;
-/** Direct neighbours of each group the node page shows before the group is opened (`GROUP_SHOWN` of the API). */
 export const GROUP_SHOWN = 5;

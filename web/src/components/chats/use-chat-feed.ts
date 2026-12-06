@@ -12,21 +12,6 @@ import { LOGIN_PATH } from "@/lib/config";
 
 import { applyEvents, type Feed, feedOf, readInto, withMessage, withProgress, withReactions } from "./feed-model";
 
-/**
- * A chat's messages in the browser, live (docs/hub.md, Group chats).
- *
- * The page follows `GET /v1/chats/{id}/stream` with an EventSource from the chat's last event when the page was read:
- * each event's id is its seq, so a dropped connection comes back by itself with `Last-Event-ID`, and an event at or
- * before the last one applied is a repeat. The stream says `end` once the visitor may no longer read the chat (taken
- * out of it, or a grant that no longer clears its label); the page stops then and says why. It also sends `progress`,
- * the progress of the agents' runs under the messages they took, at once and each time it changed, which applies after
- * the events that came with it. When the stream fails for good (the browser gives up, or it errs three times without
- * opening), the page reads `events?after=` (with that progress) every 2 seconds instead and tries the stream again
- * every 30.
- *
- * While the page is in view, what it shows is read: the page tells the hub the seq of the last event it applied, so
- * the list's unread count (and the sidebar's) drops to what came since.
- */
 export type FeedStatus = "connecting" | "live" | "reconnecting" | "polling" | "ended";
 
 const MAX_STREAM_ERRORS = 3;
@@ -34,20 +19,16 @@ export const POLL_MS = 2_000;
 const STREAM_RETRY_MS = 30_000;
 const FLUSH_MS = 50;
 const READ_DELAY_MS = 800;
-/** `EventSource.CLOSED`: the browser gave up and will not reconnect. */
 const CLOSED = 2;
 
 export type ChatFeed = {
   feed: Feed;
   status: FeedStatus;
-  /** Why the stream ended: the visitor may no longer read the chat. */
   ended: string | null;
   signal: LiveSignal | null;
   loadOlder: () => Promise<void>;
   loadThread: (root: number) => Promise<void>;
-  /** A message a link points at: held already, or read with its thread; null when the visitor cannot read it. */
   locate: (id: number) => Promise<GroupMessage | null>;
-  /** A message the visitor sent, or reacted to, as the hub answered it. */
   sent: (message: GroupMessage) => void;
   reactedTo: (message: GroupMessage) => void;
 };
@@ -73,9 +54,7 @@ export function useChatFeed({
   chatId: number;
   page: ChatPage;
   me: string | null;
-  /** A member was added or removed: the chat's people and agents are read again. */
   onMembers: () => void;
-  /** A member changed the chat's image (`image_url`, null once taken off): the page shows it without a read. */
   onImage?: (imageUrl: string | null) => void;
   openSource?: (url: string) => EventSource;
 }): ChatFeed {
@@ -86,8 +65,6 @@ export function useChatFeed({
   const [updatedAt, setUpdatedAt] = useState(0);
   const [retryAt, setRetryAt] = useState<number | null>(null);
   const [pollFailing, setPollFailing] = useState(false);
-  // The feed itself: every change goes through it, then to the state that renders it, so changes that arrive before a
-  // render build on one another.
   const feedRef = useRef(feed);
   const live = useRef({ me, onMembers, onImage, openSource });
   useEffect(() => {
@@ -311,7 +288,6 @@ export function useChatFeed({
   return { feed, status, ended, signal, loadOlder, loadThread, locate, sent, reactedTo };
 }
 
-/** The feed as a source of the top bar's LiveIndicator, as a run's log is one; null before it opens and once it ended. */
 export function feedSignal(status: FeedStatus, updatedAt: number, retryAt: number | null, pollFailing: boolean): LiveSignal | null {
   const base = { transport: "stream" as const, updatedAt, offline: false, paused: false, retryAt: null, pollMs: null };
   switch (status) {

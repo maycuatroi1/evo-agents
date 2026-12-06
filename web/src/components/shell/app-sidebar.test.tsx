@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -101,7 +100,6 @@ beforeEach(() => {
     removeListener: () => {},
     dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia;
-  // The folded sidebar's fold menu measures its trigger.
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -153,9 +151,7 @@ describe("AppSidebar", () => {
       "nav-accounts",
     ]);
     expect(screen.getByTestId("nav-home")).toHaveAttribute("href", "/");
-    // Administration only for a hub admin.
     expect(screen.queryByTestId("nav-admin")).toBeNull();
-    // The page shown is marked, and its icon takes the brand colour through data-active.
     expect(screen.getByTestId("nav-runs")).toHaveAttribute("aria-current", "page");
     expect(screen.getByTestId("nav-runs")).toHaveAttribute("data-active", "true");
     expect(screen.getByTestId("nav-plans")).not.toHaveAttribute("aria-current");
@@ -183,7 +179,6 @@ describe("AppSidebar", () => {
       "nav-mergeQueue",
       "nav-releases",
       "nav-cronJobs",
-      // Apps holds Plugins alone while no plugin adds a page: a fold of one shows its item on its own row.
       "nav-plugins",
       "nav-workers",
       "nav-org",
@@ -214,7 +209,6 @@ describe("AppSidebar", () => {
     await user.click(screen.getByTestId("nav-group-improvement"));
     expect(screen.getByTestId("nav-curator")).not.toBeVisible();
     expect(document.cookie).toContain("hub_nav_groups=knowledge");
-    // a cycle, open until closed, is kept closed after a minus
     await user.click(screen.getByTestId("nav-group-development"));
     expect(screen.getByTestId("nav-plans")).not.toBeVisible();
     expect(document.cookie).toContain(`hub_nav_groups=${encodeURIComponent("-development,knowledge")}`);
@@ -239,7 +233,6 @@ describe("AppSidebar", () => {
     await waitFor(() => expect(screen.getByTestId("nav-group-development-activeRuns")).toHaveTextContent("3"));
     expect(screen.getByTestId("nav-group-development-activeRuns").className).toContain("bg-running-soft");
     expect(fold).toHaveAccessibleName("Chu kỳ phát triển, 3 run đang hoạt động");
-    // open, Runs shows its own count and the row none
     await user.click(fold);
     expect(screen.queryByTestId("nav-group-development-activeRuns")).toBeNull();
     expect(screen.getByTestId("nav-runs-count")).toHaveTextContent("3");
@@ -253,7 +246,6 @@ describe("AppSidebar", () => {
     expect(screen.getByTestId("nav-curator")).toBeVisible();
     expect(screen.getByTestId("nav-curator")).toHaveAttribute("aria-current", "page");
     expect(screen.getByTestId("nav-group-improvement")).toHaveAttribute("data-active", "false");
-    // Opened by the page, not by the visitor: nothing is kept.
     expect(document.cookie).not.toContain("hub_nav_groups=improvement");
     await user.click(screen.getByTestId("nav-group-improvement"));
     expect(screen.getByTestId("nav-curator")).not.toBeVisible();
@@ -329,7 +321,6 @@ describe("AppSidebar", () => {
     expect(board).toHaveAttribute("href", "/p/demo/x/sample/board");
     expect(board).toHaveAttribute("aria-current", "page");
     expect(board).toHaveTextContent("Page board");
-    // In the Apps fold, open by itself on a plugin's page.
     expect(screen.getByTestId("nav-group-apps")).toHaveAttribute("aria-expanded", "true");
     expect(board).toBeVisible();
     const links = within(screen.getByRole("navigation", { name: "Điều hướng chính" })).getAllByRole("link", { hidden: true });
@@ -338,10 +329,9 @@ describe("AppSidebar", () => {
       "nav-browser",
       "nav-plugin-sample-board",
       "nav-plugin-notes-entries",
-      "nav-plugin-ledger-odd", // settings is a fold of the hub, not of a project: Apps
+      "nav-plugin-ledger-odd",
       "nav-plugins",
     ]);
-    // the Business cycle after its own areas, the Development cycle before its plans
     expect(ids.slice(ids.indexOf("nav-goals"), ids.indexOf("nav-runs") + 1)).toEqual([
       "nav-goals",
       "nav-plugin-ledger-deliveries",
@@ -371,7 +361,7 @@ describe("AppSidebar", () => {
     setup();
     await waitFor(() => expect(screen.queryByTestId("nav-kg")).toBeNull());
     expect(screen.queryByTestId("nav-chats")).toBeNull();
-    expect(screen.getByTestId("nav-curator")).toBeInTheDocument(); // the project's layer turns it back on
+    expect(screen.getByTestId("nav-curator")).toBeInTheDocument();
     expect(screen.getByTestId("brand")).toHaveTextContent("Acme Agents");
     expect(screen.getByTestId("hub-logo")).toHaveAttribute("src", "/v1/branding/logo?v=0123456789abcdef");
   });

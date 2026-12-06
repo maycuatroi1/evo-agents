@@ -48,21 +48,12 @@ type Props = {
   project: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Called with the runs the hub queued, for the page to say so once the dialog closes. */
   onDispatched: (runs: Run[]) => void;
-  /** Where focus goes once the dialog has closed, for a dialog opened without a trigger (the command palette). */
   onCloseAutoFocus?: (event: Event) => void;
-  /** The plan, and the step of it, to start from: the step page opens the dialog on its own step. */
   plan?: string;
   step?: string;
 };
 
-/**
- * Dispatching runs: the ready steps of an active plan, each one queued as a run that the agent's own pool claims.
- * Steps that are not ready are listed with the reason and cannot be picked. The dialog names no worker; it fills the
- * account with the one it finds for the runs, which the visitor may change; what a field means shows from its info
- * icon. The content mounts each time the dialog opens, so it starts from the defaults.
- */
 export function DispatchDialog({ project, open, onOpenChange, onDispatched, plan, step, onCloseAutoFocus }: Props) {
   const write = useDispatch(project);
   const pending = write.isPending;

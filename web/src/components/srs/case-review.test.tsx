@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -14,7 +13,6 @@ import type { SrsDocument, SrsFinding, SrsItem, SrsQueuedVersion } from "./api";
 import { srsKeys } from "./api";
 import { CaseReviewPage } from "./case-review-page";
 
-/** The hub as the page sees it: what it answers each read with, and every request it was sent. */
 const hub = vi.hoisted(() => ({
   seen: [] as Request[],
   latest: null as unknown,
@@ -43,13 +41,11 @@ vi.mock("@/lib/api/browser", () => ({
 
 const PROJECT = "demo";
 const before = ITEMS.find((one) => one.key === "uc1")!;
-/** UC ORD-1 as v3 reads it: the actor reworded, its goal sharpened, a context written. */
 const after: SrsItem = {
   ...before,
   fields: { ...before.fields, objective: undefined, intent: "The customer turns a full cart into an order", actor: "Signed-in customer", context: "The shop is open" },
 };
 
-/** demo-shop with v3 in review by alice and v2 approved on 2026-10-10. */
 function documents(): { latest: SrsDocument; approved: SrsDocument } {
   const doc = documentOf();
   const versions = [doc.versions[0], version(2, { state: "approved", round: 1, author: "chi", decided_at: "2026-10-10T09:00:00Z" }), doc.versions[2]];
@@ -113,7 +109,6 @@ describe("CaseReviewPage", () => {
     ]);
     expect(within(content).getByText("Ai dùng")).toBeInTheDocument();
     expect(within(content).getByText("Muốn đạt gì")).toBeInTheDocument();
-    // The goal keeps its words and marks the one added; the actor, rewritten, is replaced whole.
     expect(fields[1].querySelector("ins")).toHaveTextContent("thêm: full");
     expect(fields[1].querySelector("del")).toBeNull();
     expect(fields[0].querySelector("del")).toHaveTextContent("bỏ: Customer");
@@ -134,7 +129,6 @@ describe("CaseReviewPage", () => {
     expect(within(ba).getByText("Về")).toBeInTheDocument();
     const options = within(ba).getAllByTestId("srs-case-option");
     expect(options.map((one) => one.textContent)).toEqual(["A.Keep 50 and change billing", "B.Use 40 here"]);
-    // Agree waits for it, and says so in one line.
     expect(screen.getByTestId("srs-case-approve")).toBeDisabled();
     expect(screen.getByTestId("srs-case-gate")).toHaveTextContent("Chọn xong 1 điểm ở bước 3 thì nút Đồng ý mở.");
 
@@ -165,7 +159,6 @@ describe("CaseReviewPage", () => {
   it("folds the advice and the points elsewhere, and says when @ba sees nothing", () => {
     const findings = [finding(4, { item: null }), finding(6, { item: "nfr1" }), finding(5, { item: "uc1", level: "advisory" })];
     const { unmount } = show({ findings, run: { id: 40, state: "done" } });
-    // A point about another item (nfr1) holds its own use case and the version, not this use case.
     expect(screen.getByTestId("srs-case-elsewhere")).toHaveTextContent("1 điểm cần chốt về cả tài liệu");
     expect(screen.getByTestId("srs-case-advice-list")).toHaveTextContent("Gợi ý thêm (1)");
     expect(screen.getByTestId("srs-case-gate")).toHaveTextContent("Còn 1 điểm về cả tài liệu cần chốt");
@@ -222,7 +215,6 @@ describe("CaseReviewPage", () => {
 
     show({ role: "reader" });
     expect(screen.getByTestId("srs-case-blocked")).toHaveTextContent("Bạn chỉ có quyền đọc trong dự án này");
-    // A reader sees the choices, with nothing to press.
     expect(screen.queryByTestId("srs-case-option")).toBeNull();
     expect(screen.getByRole("list", { name: "Các hướng" })).toHaveTextContent("A. Keep 50 and change billing");
   });

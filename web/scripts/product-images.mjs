@@ -1,13 +1,3 @@
-// The images of the product page (src/app/about), cut from the screenshots of `pnpm screenshots` in docs/images.
-//
-// `node scripts/product-images.mjs` writes into public/product/, which the web serves as it is:
-// - <page>-wide-<scheme>.png: the 1440 px shot without the sidebar, 1200 x 900, for a window 768 px wide or more;
-// - <page>-phone-<scheme>.png: 600 px of the 375 px shot from under its top bar, for a phone;
-// - og.png: the 1200 x 630 OpenGraph image, the mark over the decision of the plan-run shot, with no text of its own,
-//   so it renders the same on any machine.
-// Then it writes src/components/product/images.json: the sha256 of each shot it read and the files it wrote, which
-// src/components/product/images.test.ts compares with docs/images, so a new set of shots without this script fails
-// the tests. `pnpm screenshots` runs it after compressing the shots.
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -20,22 +10,16 @@ const shotsDir = path.join(webDir, "..", "docs", "images");
 const outDir = path.join(webDir, "public", "product");
 const manifestFile = path.join(webDir, "src", "components", "product", "images.json");
 
-/** The shots the page shows, and where each phone crop starts: under the top bar, at the part the page talks about. */
 export const PAGES = { "kg-entities": 52, "project-plugins": 52, "agent-system": 52, "plan-run": 52 };
 const SCHEMES = ["light", "dark"];
 const SIDEBAR = 240; // the 1440 px shots' sidebar, cut off: the page shows the work, not the hub's navigation
 const PHONE_HEIGHT = 600;
 
-/** The mark of src/components/brand.tsx in the ink of the light theme. */
 const MARK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 6 36 36" width="44" height="44"><g fill="#09090b">
 <path d="M38.5 24A14.5 14.5 0 1 0 34.78 33.7L28.94 31.63A9.4 9.4 0 1 1 35.91 22.55Z"/>
 <path d="M13 20.75H38.13A14.5 14.5 0 0 1 38.5 24.35H13Z"/></g></svg>`;
 
 const OG = { width: 1200, height: 630, margin: 71, panelTop: 100, background: "#f4f4f5", border: "#e4e4e7" };
-/**
- * The Knowledge Graph Explorer shot (light), from its tabs and entity canvas across the main workspace, scaled to the
- * panel's width under a strip of white.
- */
 const OG_SOURCE = { file: "kg-entities-1440-light.png", region: { left: 252, top: 52, width: 1176, height: 569 }, pad: 18 };
 
 function png(image) {

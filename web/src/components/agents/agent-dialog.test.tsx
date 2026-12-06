@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -93,7 +92,6 @@ describe("AgentDialog", () => {
     renderVi(<Harness onSaved={saved} />);
     const dialog = screen.getByRole("dialog", { name: "Agent mới" });
 
-    // A project's name is refused as a handle, and nothing goes out while a field is wrong.
     await user.type(within(dialog).getByLabelText("Handle"), "demo");
     await user.click(within(dialog).getByTestId("agent-save"));
     expect(within(dialog).getByTestId("agent-handle")).toHaveTextContent("Đây là tên một dự án");
@@ -104,7 +102,6 @@ describe("AgentDialog", () => {
     await user.type(within(dialog).getByLabelText("Handle"), "reviewer");
     await user.type(within(dialog).getByLabelText("Tên"), "Reviewer");
 
-    // Tools: only read, picked from the list; credentials: the admin's own secret and one typed by hand.
     const tools = within(dialog).getByTestId("agent-axis-tool");
     await user.click(within(tools).getByTestId("agent-axis-tool-allowlist"));
     expect(within(tools).getByTestId("agent-axis-tool-count")).toHaveTextContent("Không cho phép gì");

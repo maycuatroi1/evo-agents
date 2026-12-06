@@ -21,18 +21,11 @@ import { FieldChanges } from "./field-diff";
 import { useCanvasWrite } from "./hooks";
 import { changeOf, type ClaimForm, conflictsOf, formOf, LIMITS, rebase, testCardOf, testingLacks } from "./model";
 
-/** The content of a claim as it is now: what an edit starts from. */
 function contentOf(claim: CanvasClaimDetail): CanvasContent {
   const { cell, position, text, status, confidence, delivery, test_card, archived, use_cases, signal_keys, problems } = claim;
   return { cell, position, text, status, confidence, delivery, test_card, archived, use_cases, signal_keys, problems };
 }
 
-/**
- * A claim's editor: the form starts from the rev the page read and the edit names that rev. When someone changed the
- * claim since, the hub refuses the whole edit (409) and the editor keeps the writer's fields, says who wrote which rev
- * and what they changed, and lets the writer carry their own changes over to the newest rev (what the other writer
- * changed stays) or start again from it.
- */
 export function ClaimEditor({ project, slug, claim, onClose }: { project: string; slug: string; claim: CanvasClaimDetail; onClose: () => void }) {
   const t = useTranslations("canvas.editor");
   const ids = useId();

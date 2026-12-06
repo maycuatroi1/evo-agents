@@ -20,14 +20,8 @@ import { useCanDispatch, useDispatchedToast, useViewer } from "./hooks";
 import { hasActiveRuns, LIVE_REFRESH_MS, readyStepsQuery, runsHref, runsQuery, stepRunsQuery } from "./queries";
 import { RunsTable } from "./runs-table";
 
-/** The Dispatch dialog, whose code loads after the page: the step page does not carry its form in its first load. */
 const DispatchDialog = dynamic(() => import("./dispatch-dialog").then((module) => module.DispatchDialog), { ssr: false });
 
-/**
- * The runs of one plan step on the step's page: whether the step is ready to run, the Run this step button for a
- * writer (it opens the Dispatch dialog with the step picked), and the step's latest runs, refreshed every 5 seconds
- * while one is active.
- */
 export function StepRuns({ project, planId, stepKey }: { project: string; planId: string; stepKey: string }) {
   const t = useTranslations("runs.step");
   const ids = useId();
@@ -38,8 +32,6 @@ export function StepRuns({ project, planId, stepKey }: { project: string; planId
   const live = hasActiveRuns(runs.data);
   // The step's runs are the work in progress on its page: the top bar follows them while one is active.
   useLiveQuery(runsOptions, true);
-  // While a run of the step, or the plan's plan run, is active, its end can make the step ready again: ask as often as
-  // the list does.
   const ready = useQuery({
     ...readyStepsQuery(browserApi, project, planId),
     refetchInterval: (query) => (live || query.state.data?.plan_run ? LIVE_REFRESH_MS : false),

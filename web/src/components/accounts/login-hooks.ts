@@ -11,12 +11,6 @@ import { type Failure, signInAgainOn401 } from "./hooks";
 import { putAccountToken, SECRETS_PAGE_KEY, type SecretWrite, type SecretWritten } from "./login-queries";
 import { accountKeys } from "./queries";
 
-/**
- * An account's token, written with PUT /v1/secrets/{name}. It does not go through TanStack Query's mutations, which
- * keep their variables (here the token) in the mutation cache after the write: the body lives only for the call, and
- * the hook keeps no more than whether a write runs and how the last one failed. Success and failure alike reload the
- * accounts and the Secrets page's list; a 401 sends the visitor to sign in.
- */
 export function useWriteToken() {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);
@@ -47,10 +41,6 @@ export function useWriteToken() {
 
 export type WriteToken = ReturnType<typeof useWriteToken>;
 
-/**
- * What to say when a token's write fails, by status, in the words of an account; the hub's message goes below as a
- * detail. It names the project or worker it refused, never the token.
- */
 export function useTokenFailure() {
   const t = useTranslations("accounts.login.errors");
   const tShared = useTranslations("accounts.errors");

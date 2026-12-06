@@ -21,7 +21,6 @@ import { Label } from "@/components/ui/label";
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** What has to be typed, exactly: the worker's name. */
   name: string;
   icon: LucideIcon;
   tone: "warning" | "danger";
@@ -35,12 +34,6 @@ type Props = {
   testId: string;
 };
 
-/**
- * A confirmation that asks for the worker's name, typed out, before it drains or revokes the worker: a click alone,
- * or Enter on a focused button, cannot stop a machine. Focus starts in the field; confirming with another name says
- * what to type instead and changes nothing. While the write runs the dialog cannot be dismissed, and a refusal shows
- * inside it. The field starts empty each time the dialog opens.
- */
 export function ConfirmByName({ open, onOpenChange, pending, ...rest }: Props) {
   const ids = useId();
   const guard = (event: Event) => {

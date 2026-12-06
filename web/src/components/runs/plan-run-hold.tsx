@@ -9,7 +9,6 @@ import { useStatusText } from "@/components/status/status-badge";
 import type { PlanRunHold } from "./dispatch-steps";
 import { runHref } from "./queries";
 
-/** "Plan run #12 (Waiting) holds this plan's steps until it ends.", linked to the run. */
 export function PlanRunHoldNote({ project, hold, testId }: { project: string; hold: PlanRunHold; testId?: string }) {
   const t = useTranslations("runs.planRun");
   const tState = useStatusText("run");

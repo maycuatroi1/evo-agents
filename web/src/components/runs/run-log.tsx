@@ -17,17 +17,8 @@ import { PlainRows, type Virtual, VirtualRows } from "./log-rows";
 import { LogStreamState } from "./log-stream-state";
 import type { RunLog } from "./use-run-log";
 
-/**
- * A run's log as the page shows it: the lines of every event in seq order in a `role="log"` region (polite, so a
- * screen reader reads new lines as they come), filters by group, a search that highlights its matches, Follow (keep
- * the newest line in view; scrolling up turns it off, scrolling back to the end turns it on) and Pause (hold the
- * display while the stream goes on). Past 2,000 lines shown, only the rows in view are rendered.
- */
-
-/** How close to the end (px) still counts as at the end. */
 const END_SLACK = 32;
 
-/** A tab's count: a round pill drawn for the eye, said in words after the tab's name. */
 function TabCount({ count, label, testId }: { count: number; label: string; testId: string }) {
   const format = useFormatter();
   return (
@@ -44,13 +35,6 @@ export type SessionTab = "chat" | "trace" | "outputs" | "log" | "terminal" | "br
 
 export const SESSION_TABS: readonly SessionTab[] = ["chat", "trace", "outputs", "log", "terminal", "browser"];
 
-/**
- * The card of a run's session: the Chat of an author run (first), the Trace (the kit's AgentTrace), the Outputs once
- * the run has files (run-outputs.tsx), the Raw log, for the owner of the run and of its worker the Terminal, and for
- * the dispatcher of a run started with a browser the Browser, as tabs. Every panel stays mounted, so switching tabs
- * keeps the terminal's session, the log's place and the trace's open rows. The composer sits under the Trace and the
- * Raw log.
- */
 export function RunLogCard({
   runId,
   log,
@@ -68,35 +52,16 @@ export function RunLogCard({
 }: {
   runId: number;
   log: RunLog;
-  /** The run may still write events: an empty log says it waits for them. */
   active: boolean;
   composer: ReactNode;
-  /** The Chat tab's panel of an author run, given whether it is the tab shown; first, and shown first, when given. */
   chat?: ((shown: boolean) => ReactNode) | null;
-  /** The Trace tab's panel, given whether it is the tab shown. Without it and a terminal, the card is the log alone. */
   trace?: ((shown: boolean) => ReactNode) | null;
-  /** The Outputs tab's panel and how many files the run holds, given once it holds any. */
   outputs?: { count: number; panel: () => ReactNode } | null;
-  /**
-   * The Terminal tab's panel, for the owner of the run and of its worker (run-terminal.tsx), given whether it is the
-   * tab shown.
-   */
   terminal?: ((shown: boolean) => ReactNode) | null;
-  /** The Browser tab's panel, for the dispatcher of a run started with a browser (run-browser.tsx), given whether it is shown. */
   browser?: ((shown: boolean) => ReactNode) | null;
-  /**
-   * Pause held by the page (the line count shown when paused, null while live), so the top bar's LiveIndicator can say
-   * Paused and resume it; without it the card holds Pause itself.
-   */
   frozen?: { at: number | null; set: (at: number | null) => void };
-  /** The tab shown, when the page holds it (a decision's Take over shows the Terminal tab); the card holds it otherwise. */
   tab?: SessionTab;
   onTabChange?: (tab: SessionTab) => void;
-  /**
-   * From the xl breakpoint, the card takes the height its parent gives (the run page's split layout, as tall as the
-   * window allows) and the panel shown fills it, above the composer; below xl, and without it, the panels keep their
-   * own heights.
-   */
   fill?: boolean | "always";
 }) {
   const t = useTranslations("runs.detail.log");
@@ -107,8 +72,6 @@ export function RunLogCard({
   const first: SessionTab = chat ? "chat" : trace ? "trace" : "log";
   const [ownTab, setOwnTab] = useState<SessionTab>(first);
   const wanted = heldTab ?? ownTab;
-  // A tab the card does not have (the Terminal or the Browser once it is not offered, the Trace or the Chat without
-  // one) shows the first it has.
   const missing: Record<SessionTab, boolean> = { chat: !chat, trace: !trace, outputs: !outputs, log: false, terminal: !terminal, browser: !browser };
   const tab: SessionTab = missing[wanted] ? first : wanted;
   const setTab = onTabChange ?? setOwnTab;
@@ -153,8 +116,6 @@ export function RunLogCard({
 
   const filtered = group !== null || deferredQuery.trim() !== "";
   const empty = shown.length === 0;
-  // The panel shown fills the card above the composer; its own scroll region takes what the bars leave.
-  // "always": at every width, for a phone's trace screen, which is as tall as the window.
   const panelFill = fill === "always" ? "min-h-0 flex-1" : fill ? "xl:min-h-0 xl:flex-1" : undefined;
 
   const status = (
@@ -293,7 +254,6 @@ export function RunLogCard({
           {tTabs("heading", { id: runId })}
         </h2>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b">
-          {/* The bar's border is the line here: the list reaches 1 px into it, so the underline covers it. */}
           <TabsList aria-label={tTabs("label")} className="-mb-px w-auto max-w-full self-end shadow-none">
             {chat ? (
               <TabsTrigger value="chat" className="h-12" data-testid="run-tab-chat">
@@ -332,7 +292,6 @@ export function RunLogCard({
               </TabsTrigger>
             ) : null}
           </TabsList>
-          {/* The kit's tab bar: what the stream is doing at its right end, the Raw log's line count before it. */}
           {tab !== "terminal" && tab !== "browser" ? (
             <div className="ml-auto flex items-center gap-3">
               {tab === "log" ? count : null}

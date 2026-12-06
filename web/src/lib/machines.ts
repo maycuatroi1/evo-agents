@@ -7,28 +7,14 @@ export type MachineState = Machine["states"][number];
 export type MachineWorkerNeed = Schemas["MachineWorkerNeed"];
 type Worker = Schemas["Worker"];
 
-/**
- * How the web reads the machines of GET /v1/machines (docs/workers.md, Machines): which states a row shows, what its
- * meters say, what Needs you lists and does, the metric strip, the fleet line, and the filters of the Machines view.
- * The hub computes the states (`machines.py`); the web only orders, words and draws them. Pure functions, shared by the
- * Workers page, the sidebar, Home and their tests.
- */
-
-/** The states in which a machine cannot be reached: its figures are as old as its last heartbeat. */
 const UNREACHED: readonly MachineState[] = ["offline_long", "offline", "never_connected"];
-/** The states of its disk: free space under the reserve (no runs), or under 1.5 times it. */
 const DISK_STATES: readonly MachineState[] = ["no_runs_disk", "disk_low_soon"];
-/** At most this many pills on a row; the rest are "+N". */
 export const MAX_PILLS = 2;
 
 export function isReached(machine: Pick<Machine, "states">): boolean {
   return !machine.states.some((state) => UNREACHED.includes(state));
 }
 
-/**
- * The pills of a row, in the hub's order: none for a healthy machine (a screen reader still hears "Healthy, idle"),
- * the first MAX_PILLS states, and how many more there are.
- */
 export function machinePills(machine: Pick<Machine, "states">): { shown: MachineState[]; more: number } {
   return { shown: machine.states.slice(0, MAX_PILLS), more: Math.max(machine.states.length - MAX_PILLS, 0) };
 }
@@ -43,16 +29,12 @@ export type DiskMeter = {
   freeGb: number;
   totalGb: number | null;
   reserveGb: number | null;
-  /** The bar: the share of the drive in use. */
   usedPct: number | null;
-  /** The tick: where free space falls under the reserve, as a share of the drive; null without a total or reserve. */
   reservePct: number | null;
-  /** Under the reserve: the hub gives its workers no run. */
   noRuns: boolean;
   look: MeterLook;
 };
 
-/** Whether the row says its figures: "offline" (they are stale), "none" (its daemons send no health), or "report". */
 export function machineReport(machine: Pick<Machine, "states" | "cpu" | "memory" | "disk">): "offline" | "none" | "report" {
   if (!isReached(machine)) return "offline";
   return machine.cpu || machine.memory || machine.disk ? "report" : "none";
@@ -115,38 +97,24 @@ export function slotsPct(machine: Pick<Machine, "slots">): number {
 
 // Needs you: one item per machine in a state a person acts on, then each worker that cannot update itself.
 
-/** What an item offers: copy the command that frees disk, revoke a machine silent for 7 days, or open its page. */
 export type NeedAction = "cleanup" | "revoke" | "open-machine" | "open-worker";
 
 export type NeedItem =
   | { kind: "machine"; key: string; machine: Machine; state: MachineState; action: NeedAction; workers: number }
   | { kind: "worker"; key: string; need: MachineWorkerNeed; worker: Worker | null; hostname: string; action: NeedAction };
 
-/**
- * The command the cleanup action copies, run on the machine itself: every image no container uses that was created more
- * than 3 days ago (`until` filters on the image's creation time).
- */
 export const CLEANUP_COMMAND = "docker image prune --all --filter until=72h";
 
-/**
- * The workers of a machine the visitor may revoke: not revoked yet, and theirs, or any for a hub admin. The hub answers
- * 404 to anyone else, and a machine can list workers only shared with the visitor.
- */
 export function revocableWorkers(workers: readonly Worker[], viewer: { login: string; admin: boolean } | null): Worker[] {
   if (!viewer) return [];
   return workers.filter((worker) => worker.status !== "revoked" && (viewer.admin || worker.owner === viewer.login));
 }
 
-/** What Docker keeps that no container uses, which the cleanup command frees; null when its daemon does not say. */
 export function dockerUnusedGb(disk: Machine["disk"]): number | null {
   const unused = disk?.engine_unused_gb;
   return typeof unused === "number" && Number.isFinite(unused) ? unused : null;
 }
 
-/**
- * Whether the cleanup command is worth offering: Docker keeps space no container uses, or its daemon does not say (an
- * older daemon, a machine without Docker reports nothing). 0 GB unused leaves nothing for it to free.
- */
 export function offersCleanup(disk: Machine["disk"]): boolean {
   const unused = dockerUnusedGb(disk);
   return unused === null || unused >= 0.1;
@@ -193,12 +161,10 @@ export function needItems(data: Machines, workers: readonly Worker[] = []): Need
 export type MachineMetrics = {
   total: number;
   online: number;
-  /** The machine silent longest, when one is offline. */
   offline: number;
   longestOffline: Machine | null;
   held: number;
   slots: number;
-  /** The machines that hold a run, most runs first. */
   busy: Machine[];
   lowestDisk: { machine: Machine; meter: DiskMeter } | null;
   mostMemory: { machine: Machine; meter: MemoryMeter } | null;
@@ -247,10 +213,6 @@ export function machineFleet(data: Pick<Machines, "machines">): MachineFleet {
   return fleet;
 }
 
-/**
- * The fleet line's dot: none while every machine is fine and idle, cobalt counting live runs, amber when a machine
- * needs a person, red when none of them can be reached.
- */
 export function fleetLook(fleet: MachineFleet): FleetLook {
   if (fleet.total > 0 && fleet.online === 0) return "danger";
   if (fleet.needYou > 0) return "attention";
@@ -264,7 +226,6 @@ export type PageView = (typeof PAGE_VIEWS)[number];
 export const MACHINE_FACETS = ["needs_you", "busy", "offline"] as const;
 export type MachineFacet = (typeof MACHINE_FACETS)[number];
 
-/** The page's view: Machines unless the URL says `?view=workers`. */
 export function readView(source: { get(name: string): string | null }): PageView {
   return source.get("view") === "workers" ? "workers" : "machines";
 }
@@ -287,7 +248,6 @@ export function countMachineFacets(machines: readonly Machine[]): Record<Machine
   return counts;
 }
 
-/** Each machine's workers that are not revoked, by its key, in the order of the list given. */
 export function workersByMachine(workers: readonly Worker[]): Map<string, Worker[]> {
   const groups = new Map<string, Worker[]>();
   for (const worker of workers) {
@@ -299,7 +259,6 @@ export function workersByMachine(workers: readonly Worker[]): Map<string, Worker
   return groups;
 }
 
-/** Whether a machine matches the search: its hostname, key, owners, system, or a name or label of its workers. */
 export function matchesMachine(machine: Machine, workers: readonly Worker[], text: string): boolean {
   const haystack = [
     machine.hostname,
@@ -318,7 +277,6 @@ export function matchesMachine(machine: Machine, workers: readonly Worker[], tex
     .every((word) => haystack.includes(word));
 }
 
-/** Home's Fleet card: the machines the visitor's own workers run on, in the hub's order. */
 export function myMachines(machines: readonly Machine[], viewer: string | null): Machine[] {
   return viewer === null ? [] : machines.filter((machine) => machine.owners.includes(viewer));
 }

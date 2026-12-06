@@ -17,10 +17,6 @@ import { expect, test } from "./support/fixtures";
 import { HubAdmin, newAccount } from "./support/hub";
 import { open } from "./support/plans";
 
-/**
- * Review screenshots of the Lean Canvas and Signals pages, light and dark, desktop and 375 px, written to
- * E2E_SCREENSHOT_DIR. Skipped unless it is set; it asserts nothing beyond the pages being ready.
- */
 const dir = process.env.E2E_SCREENSHOT_DIR;
 
 test.describe("Lean Canvas screenshots", () => {

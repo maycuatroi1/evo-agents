@@ -16,7 +16,6 @@ import { whoamiQuery } from "@/lib/queries";
 import { browserWorkers, IDENTITY_NAME, parseDomains, validLoginUrl } from "./model";
 import { type BrowserIdentityCreate, MAX_URL_CHARS, workersQuery } from "./queries";
 
-/** The worker field: the visitor's own workers first, then the shared ones, only those with the feature browser. */
 function WorkerField({ project, value, onChange, exclude, id, invalid }: { project: string; value: string; onChange: (name: string) => void; exclude?: string; id: string; invalid?: boolean }) {
   const t = useTranslations("browser.form");
   const { data: me } = useQuery(whoamiQuery(browserApi));
@@ -58,7 +57,6 @@ function WorkerField({ project, value, onChange, exclude, id, invalid }: { proje
 
 type Errors = Partial<Record<"name" | "domains" | "loginUrl" | "worker", string>>;
 
-/** New: a name, the domains whose cookies it keeps, the login URL and the worker that holds the profile. */
 export function NewIdentityDialog({
   project,
   open,
@@ -154,7 +152,6 @@ export function NewIdentityDialog({
   );
 }
 
-/** Move: a login session on another worker; the identity moves there once the session is saved. */
 export function MoveDialog({
   project,
   name,

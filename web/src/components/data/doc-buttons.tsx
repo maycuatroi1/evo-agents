@@ -9,13 +9,8 @@ import { docKey, isDoc } from "@/lib/doc-versions";
 import { baseName, type ViewedFile } from "@/lib/outputs";
 import { cn } from "@/lib/utils";
 
-/** Opens a document beside the conversation by its name; null where the page has no panel (a message drawn elsewhere). */
 export const OpenDocContext = createContext<((name: string) => void) | null>(null);
 
-/**
- * A button for each text document among a message's files (`isDoc`: Markdown, plain text, JSON, CSV, YAML, code; not
- * an image, a PDF or an archive) that opens it in the document panel, once per name, where the page has the panel.
- */
 export function DocButtons({ files, className, testId = "message-docs" }: { files: readonly ViewedFile[]; className?: string; testId?: string }) {
   const t = useTranslations("chats.doc");
   const openDoc = useContext(OpenDocContext);

@@ -10,23 +10,16 @@ import { setUiLocale } from "./locale";
 
 type Grant = { role: Role; maxLevel: string };
 
-/** Where GitHub serves its users' avatars, the one image origin the web's CSP allows besides its own. */
 export const GITHUB_AVATARS = "https://avatars.githubusercontent.com";
 
 export type Member = Account & { projects: string[] };
 
 type Options = {
-  /**
-   * The UI language the spec reads. `null` (the default) sends no locale cookie, so pages render in the web's
-   * default, English; a spec that matches Vietnamese copy says `test.use({ uiLocale: "vi" })`.
-   */
   uiLocale: Locale | null;
 };
 
 type Fixtures = {
-  /** Sign the page in as `account` through the fake GitHub. */
   signInAs: (account: Account) => Promise<void>;
-  /** A fresh member with grants on new projects, signed in on `page` (local stack only). */
   member: (grants?: Grant[]) => Promise<Member>;
 };
 
@@ -36,8 +29,6 @@ export const test = base.extend<Options & Fixtures, WorkerFixtures>({
   uiLocale: [null, { option: true }],
   context: async ({ context, uiLocale }, use) => {
     if (uiLocale) await setUiLocale(context, uiLocale);
-    // The people of a chat show their GitHub avatars, which the hub names by GitHub id: the local stack's ids are made
-    // up, so a pixel answers for GitHub and no spec reaches the internet. A spec routes it again to see one fail.
     if (DEPLOYED_BASE_URL === null) {
       await context.route(`${GITHUB_AVATARS}/**`, (route) => route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG }));
     }
@@ -70,5 +61,4 @@ export const test = base.extend<Options & Fixtures, WorkerFixtures>({
 
 export { expect } from "@playwright/test";
 
-/** In a deployed run the page is signed in by EVO_E2E_STORAGE_STATE; locally, as a fresh member. */
 export const isDeployed = DEPLOYED_BASE_URL !== null;

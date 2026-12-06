@@ -12,25 +12,12 @@ import type { KgBuild } from "@/lib/kg/types";
 
 import { BuildStatusBadge, Duration, When } from "./badges";
 
-/**
- * The build side of the knowledge graph page, from GET /v1/kg/{project}/builds (kg_builds and the procrastinate
- * queue): the history and what the other parts share (build-activity.tsx shows the build in flight or the one that
- * just failed, graph-in-use.tsx the graph the pages read). Read-only:
- * builds are queued by pushes (`evo-agents hub kg push`), never from the web.
- *
- * A build keeps its graph in the hub's tables (`graph_kept`) and uploads no file. An older build's artifact is the
- * graph file it put in the blob store, or the one of an earlier build it pointed at (`artifact_reused_from`), until
- * the hub's retention deletes it (`artifact_pruned_at`).
- */
-
-/** The graph the pages read: the newest successful build whose graph the hub's tables hold. */
 export function latestSucceeded(builds: readonly KgBuild[]): KgBuild | undefined {
   return builds.find((build) => build.status === "succeeded" && build.graph_kept);
 }
 
 export type ArtifactState = "own" | "reused" | "pruned" | "none";
 
-/** What became of a build's artifact. */
 export function artifactState(build: KgBuild): ArtifactState {
   if (build.status !== "succeeded") return "none";
   if (build.artifact_pruned_at) return "pruned";
@@ -38,7 +25,6 @@ export function artifactState(build: KgBuild): ArtifactState {
   return build.artifact_sha256 !== null ? "own" : "none";
 }
 
-/** The artifact of a build in a few words: pruned and when, reused from which build, or its own. */
 export function ArtifactNote({ build, now }: { build: KgBuild; now: number | null }) {
   const t = useTranslations("kg.artifact");
   const state = artifactState(build);
@@ -83,7 +69,6 @@ export function BuildHistory({
   builds: KgBuild[];
   now: number | null;
   caption?: string;
-  /** One line in place of the rows when there are none (the failed builds of a project that never failed). */
   empty?: ReactNode;
 }) {
   const t = useTranslations("kg.history");

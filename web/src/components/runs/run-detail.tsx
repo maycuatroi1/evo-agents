@@ -56,10 +56,8 @@ import { logSignal, useRunLog } from "./use-run-log";
 import { OutputsPreview } from "./run-outputs-preview";
 import { TraceOutputsContext, useRunOutputs } from "./use-run-outputs";
 
-/** The Outputs tab's grid, loaded once a run has files. */
 const RunOutputsPanel = dynamic(() => import("./run-outputs").then((module) => module.RunOutputsPanel));
 
-/** The Terminal tab, for the run's owner on a worker of theirs that allows the web terminal; null for anyone else. */
 function useRunTerminalTab(run: Run, viewer: ReturnType<typeof useRunViewer>) {
   const ownsRun = viewer !== null && viewer.login === run.dispatched_by;
   const { data: worker } = useQuery({
@@ -82,22 +80,16 @@ function RunPage({ run }: { run: Run }) {
   const [sessionTab, setSessionTab] = useSessionTab({ terminal: terminal !== null, browser: browser !== null }, authoring ? "chat" : "trace");
 
   const logId = useId();
-  // A phone reads the run's head, the decision, a preview of the trace and the details, one under the other; the trace
-  // opens on a screen of its own (`screen`), an entry of the browser's history, so Back closes it.
   const mobile = useIsMobile();
   const firstTab: SessionTab = authoring ? "chat" : "trace";
   const params = useSearchParams();
   const [screenOpen, openScreen, closeScreen] = useTraceScreen(setSessionTab, firstTab);
   const showSession = useShowSession(logId, mobile, setSessionTab, openScreen);
-  // Progress is a view of its own over the same page: what it opens (an agent's profile, a call in the trace) is on Live,
-  // which stays mounted under it, so the page goes there first.
   const hasProgress = run.kind !== "local" && (run.kind === "plan" || run.step_key !== null);
   const [view, chooseView, showInLive] = useRunView(hasProgress, showSession);
   const takeOver = terminal?.open ? () => showSession("terminal") : undefined;
   const describe = useDescribeMove();
   const log = useRunLog({ project: run.project, runId: run.id, knownLastSeq: run.last_seq, describe });
-  // The run's files (the Outputs tab, the strips of the Trace and the viewer) and the subagents and background commands
-  // over the trace: Show in trace reveals the row of a file's call or of the call that started a task.
   const [reveal, setReveal] = useState<TraceReveal | null>(null);
   const showInTrace = (target: Omit<TraceReveal, "nonce">) => {
     setReveal({ ...target, nonce: Date.now() });
@@ -110,8 +102,6 @@ function RunPage({ run }: { run: Run }) {
   const { tasks: runTaskList, profile, viewed, openAgent, openMain, showCall } = useRunAgents(log.events, showInLive, setReveal);
   const tasks = <AgentLanes events={log.events} tasks={runTaskList} working={working} onShow={showCall} onOpen={openAgent} onOpenMain={openMain} />;
   const [frozenAt, setFrozenAt] = useState<number | null>(null);
-  // While the stream (or its fallback) carries the run, it is what the top bar's LiveIndicator follows; before it opens
-  // and once it ended, the run's own query (every 5 seconds while active) does.
   useLiveSignal(logSignal(log, frozenAt !== null), { resume: () => setFrozenAt(null) });
 
   // A move the log tells, or the end of the stream, changes the run: read it again at once rather than at the next tick.
@@ -183,13 +173,9 @@ function RunPage({ run }: { run: Run }) {
     />
   ) : null;
   const side = <RunSide run={run} viewer={viewer} owner={controls.owner} events={log.events} flat={mobile} details={localDetails} />;
-  // The plan's steps and the run's details are there when asked for: the Details toggle at the end of the head opens
-  // them beside the trace (under it below xl).
   const [details, setDetails] = useState(false);
   const detailsId = useId();
   const detailsToggle = <DetailsToggle open={details} controls={detailsId} onToggle={() => setDetails((open) => !open)} />;
-  // On a phone the session is a screen of its own: opened from the preview, on a tab other than the first, or asked for
-  // by the address (`?view=`, an author run's `?tab=chat`) until the person leaves it.
   const [asked, setAsked] = useState(() => (params.has(RUN_VIEW_PARAM) && params.get(RUN_VIEW_PARAM) !== PROGRESS_VIEW) || params.has(AGENT_PARAM) || params.get("tab") === CHAT_TAB);
   const screen = mobile && (screenOpen || sessionTab !== firstTab || asked);
   const leaveScreen = () => {
@@ -238,13 +224,6 @@ function RunPage({ run }: { run: Run }) {
   const overview = mobile && !screen;
   const progress = hasProgress && view === "progress" && !screen;
   return (
-    // From xl the page is one window tall (the window less the top bar and the gutters), and the split below the
-    // timeline takes what the head leaves: as tall as the window allows, at least 30rem, the page scrolling past the
-    // head only when a short window leaves less (min-h-fit, with the split's size contained so its content does not
-    // count). A decision above the split is outside that size: however tall, it takes its own height from the page and
-    // the page scrolls, so it never eats the session's. A phone's trace screen is as tall as the window. Every mode keeps
-    // each part in its place in the tree, so the session (and a connected terminal) stays mounted when the width crosses
-    // 768 px.
     <div
       className={screen ? "flex h-[calc(100dvh-5.25rem)] min-h-[28rem] flex-col gap-3" : cn("flex flex-col gap-6", !progress && "xl:h-[calc(100dvh-6.25rem)] xl:min-h-fit")}
       data-testid="run-detail"
@@ -282,7 +261,6 @@ function RunPage({ run }: { run: Run }) {
           diffHref={run.diff_sha256 ? runDiffHref(run.project, run.id) : null}
         />
       ) : null}
-      {/* Above the session while Details is closed, as it needs the owner; open, it heads the side column. */}
       {overview || (!screen && !details) ? decisionCard : null}
       {progress ? (
         <ProgressView
@@ -298,10 +276,8 @@ function RunPage({ run }: { run: Run }) {
           composer={controls.message && !authoring ? <RunComposer run={run} toMainAgent /> : controls.followUp ? <RunComposer run={run} followUp /> : null}
         />
       ) : null}
-      {/* Progress keeps Live mounted under it (a terminal stays connected, the trace keeps its place), out of sight. */}
       <div className={progress ? "hidden" : "contents"} data-testid="run-live">
       {!screen && !local && (plan || run.step_key) ? <StepSoFar run={run} events={log.events} tasks={runTaskList} onOpenAgent={openAgent} /> : null}
-      {/* Under 768 px: then the subagents and background commands running, the trace's latest rows, then the details. */}
       {overview ? tasks : null}
       {overview ? <TracePreview events={log.events} active={active} loading={log.status === "connecting"} label={authoring ? tPreview("openChat") : undefined} onOpen={() => openScreen(firstTab)} /> : null}
       {overview ? <OutputsPreview state={outputs} onOpenAll={() => openScreen("outputs")} /> : null}
@@ -313,10 +289,6 @@ function RunPage({ run }: { run: Run }) {
       ) : null}
       {overview && details ? <div id={detailsId}>{side}</div> : null}
       {overview ? null : (
-        /* From xl, two regions that scroll on their own, side by side and as tall as each other once Details is open:
-           the session (an author run's Chat, Trace, Raw log, Terminal, Browser) filling the window down to its bottom gutter,
-           and the side column (the decision a plan run waits on, the plan's steps, Details, Usage, the Result). From
-           768 px to xl the side column comes first, its cards two by two. On a phone's trace screen, the session alone. */
         <div
           className={cn(
             screen ? "flex min-h-0 flex-1 flex-col" : "grid gap-4 xl:min-h-[30rem] xl:flex-1 xl:grid-rows-[minmax(0,1fr)] xl:[contain:size]",
@@ -324,8 +296,6 @@ function RunPage({ run }: { run: Run }) {
           )}
           data-testid={screen ? undefined : "run-split"}
         >
-          {/* The side column's 4 px of padding, taken back by its margin, keep the cards' focus outlines inside its
-              scroll region. Relative, so what its cards place absolutely (the words for screen readers) is clipped. */}
           {!screen && details ? (
             <section
               id={detailsId}
@@ -347,13 +317,6 @@ function RunPage({ run }: { run: Run }) {
   );
 }
 
-/**
- * One run: its phases as a timeline, its trace and raw log (live), the owner's controls (cancel, take over, hand back,
- * approve, rerun, a message to the agent), its details, its usage and its result, and for its owner the credentials it
- * got from the hub. A plan run also lists its plan's steps with their status, and shows the decisions it waits on with
- * the owner's answer form at the top of the side column. A run of a plan the visitor may not read, or of another
- * project, is not found.
- */
 export function RunDetail({ project, runId, initialError }: { project: string; runId: number; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("runs.detail");
   const state = useHubQuery(runQuery(browserApi, project, runId), initialError, { live: true });

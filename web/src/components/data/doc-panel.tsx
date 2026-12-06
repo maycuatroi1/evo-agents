@@ -23,7 +23,6 @@ async function readDoc(url: string, signal: AbortSignal): Promise<string> {
   return new TextDecoder("utf-8").decode(await response.arrayBuffer());
 }
 
-/** A version's text, read once per file (its URL names it); none for a version too big for the panel. */
 function useDocText(version: DocVersion | null) {
   const readable = version !== null && version.file.size <= MAX_DOC_BYTES;
   return useQuery({
@@ -35,19 +34,8 @@ function useDocText(version: DocVersion | null) {
   });
 }
 
-/** Read: the document as it is. Marked: Markdown rendered with the words changed marked in place. By line: a line diff. */
 export type DocMode = "read" | "tracked" | "lines";
 
-/**
- * A text document of a chat or a run, read beside the conversation (web/DESIGN.md, Chats), from the versions its
- * page lists (`lib/doc-versions.ts`). A Markdown document has three views: Read (rendered), Marked (rendered, the
- * words the shown version added on `success-soft` in `success`, those it removed in `danger`, struck through, as
- * `tracked-markdown.tsx` draws them) and By line (`doc-diff.tsx`); any other text (plain, JSON, CSV, YAML, code) has
- * Read, in mono, and By line, which also tints the words that changed in a line. A document with an earlier version
- * opens on its changes: the latest against the one before. When a new version comes while it is open (an agent sent
- * back the file it fixed, under the same name), it moves to it by itself, says so, and shows its changes against the
- * version that was shown. It takes the focus when it opens; Close gives it back to what opened it.
- */
 export function DocPanel({
   name,
   versions,
@@ -57,11 +45,8 @@ export function DocPanel({
   className,
 }: {
   name: string;
-  /** Oldest first. */
   versions: readonly DocVersion[];
-  /** The list is still being read: nothing is said to be gone yet. */
   pending?: boolean;
-  /** Who sent a version, as the page names people and agents. */
   authorOf: (version: DocVersion) => string;
   onClose: () => void;
   className?: string;

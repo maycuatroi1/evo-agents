@@ -7,13 +7,6 @@ import { type ReactNode, useId, useState } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-/**
- * An info icon beside a label whose text shows on hover, and on a click or a tap, which a tooltip alone does not
- * answer on a touch screen. It holds what a form says of a field beyond its label, so the form shows the choices only.
- * Focus alone does not show it, so a dialog that focuses its first control on opening shows no tooltip; a screen
- * reader reads the text as the button's description all the same, from a hidden copy that stays out of the name of a
- * legend or label around the icon. The button is named after `label`, the name of the field it tells about.
- */
 export function InfoTip({ label, children, className, testId }: { label: string; children: ReactNode; className?: string; testId?: string }) {
   const t = useTranslations("infoTip");
   const id = useId();

@@ -15,13 +15,6 @@ import { untilReset } from "./capacity-text";
 
 const TONE_TEXT = { normal: "text-foreground", warning: "text-attention", danger: "text-danger" } as const;
 
-/**
- * The Capacity chip, in the top bar and at the foot of Home's rail: it shows only when a pool of the visitor's model
- * accounts runs low (a window at 80% or more, or no account to take), naming the most urgent provider with its share
- * and when it resets ("Claude 92%, resets in 1 h 12 min"); the other pools fold into "+N". It opens the Capacity
- * popover. Under 768 px it is an icon with an attention dot, the whole label kept for a screen reader. It reads what the
- * hub stored (GET /v1/me/capacity), a minute apart, and renders nothing before the first answer.
- */
 export function CapacityChip() {
   const t = useTranslations("live.capacity");
   const { data } = useQuery(capacityQuery(browserApi));

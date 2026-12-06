@@ -16,15 +16,8 @@ import { LockNote } from "./review-form";
 import { holdsVersion, summarize, wroteCase } from "./use-case-model";
 import { UseCaseRow } from "./use-case-row";
 
-/** What the viewer can do on the use cases: review them (as which roles), wait for the config, or why they cannot. */
 export type CaseAccess = { kind: "review"; login: string; roles: ReviewRole[]; lock: ApproveLock | null } | { kind: "waiting" } | { kind: "blocked"; reason: string } | { kind: "closed" };
 
-/**
- * The use cases a version in review needs reviewed (/p/{project}/x/srs/documents/{slug}/versions/{number}): one row each
- * with what the version does to it, where it stands and the reviews that count, and the viewer's Approve and Request
- * changes. The version is approved by the review that settles the last of them, so the card says what approves it, and
- * that a use case asked for changes holds the version.
- */
 export function UseCaseReviews({
   project,
   slug,

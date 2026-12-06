@@ -23,7 +23,6 @@ import { NodeDecisions } from "./decisions";
 import { NeighbourhoodSection } from "./neighbourhood";
 import { NodeEvidence, NodeFacts, NodeRelations } from "./node-details";
 
-/** A node the member cannot see: missing and hidden alike, as the API answers. */
 function NodeNotFound({ project, id }: { project: string; id: string }) {
   const t = useTranslations("kg.node");
   return (
@@ -101,7 +100,6 @@ function Node({ project, detail, hops, neighbourhoodError }: { project: string; 
   );
 }
 
-/** /p/{project}/kg/node?id=&hops=: one node, its neighbourhood as a graph and a table, and all its relations. */
 export function KgNodePage({
   project,
   id,

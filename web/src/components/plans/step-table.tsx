@@ -13,10 +13,6 @@ import { DependsOn, formatDay, type StepContext as Context } from "./depends-on"
 import { stepHref } from "./links";
 import { BlockingBadge, StepStatusBadge } from "./status";
 
-/**
- * The List view: the plan's steps in plan order, sortable. Its own module so step-board.tsx stays
- * under the 400-line budget.
- */
 export default function StepTable({ steps, context }: { steps: PlanStep[]; context: Context }) {
   const t = useTranslations("plans.board");
   const format = useFormatter();

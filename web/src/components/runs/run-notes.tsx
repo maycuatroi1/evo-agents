@@ -11,10 +11,7 @@ import { HELD_STATES, type Run, STEADY_GAP_SECONDS, STEADY_SECONDS } from "./que
 import { attachCommand } from "./run-actions";
 import type { RunControls } from "./run-model";
 
-/** The triage of a failed run is loaded when its page shows one: most runs never fail. */
 const RunTriage = dynamic(() => import("./run-triage").then((module) => module.RunTriage), { ssr: false });
-
-/** The notes over a run's trace (run-detail.tsx): what the run waits for, one line each. */
 
 function Note({ tone, icon: Icon, children, testId }: { tone: "info" | "warning" | "muted"; icon: LucideIcon; children: ReactNode; testId?: string }) {
   return (
@@ -33,12 +30,6 @@ function Note({ tone, icon: Icon, children, testId }: { tone: "info" | "warning"
   );
 }
 
-/**
- * What the run waits for, above the stepper: the owner's open asks (cancel, takeover, handback) until the worker
- * answers them, how to reach the session while the owner holds it, and, for anyone else, whose run it is. For anyone,
- * a queued attempt after a run lost on a worker that is not steady yet: which worker it waits for, from when that
- * worker takes it if its heartbeats keep coming, and whether another worker may take it meanwhile.
- */
 export function RunNotes({ run, controls }: { run: Run; controls: RunControls }) {
   const t = useTranslations("runs.detail.notes");
   const format = useFormatter();
@@ -111,7 +102,6 @@ export function RunNotes({ run, controls }: { run: Run; controls: RunControls })
   return notes.length ? <div className="flex flex-col gap-2.5">{notes}</div> : null;
 }
 
-/** What goes over a run's trace: its notes, then the triage of a run that failed (run-triage.tsx). */
 export function RunNotices({ run, controls }: { run: Run; controls: RunControls }) {
   return (
     <>

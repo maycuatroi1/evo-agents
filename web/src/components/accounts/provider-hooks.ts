@@ -22,13 +22,6 @@ import {
 } from "./provider-queries";
 import { accountKeys } from "./queries";
 
-/**
- * The writes of a provider account: add (PUT), change (PATCH), delete, and Test connection or Fetch models (a probe).
- * As with a Claude token, none goes through TanStack Query's mutations, which keep their variables, here a key, in the
- * mutation cache: a body lives only for its call, and the hook keeps whether a write runs and how the last one failed.
- * Every write reloads the accounts, the runnable models and the Secrets page's list, success or failure alike; a 401
- * sends the visitor to sign in.
- */
 export function useProviderWrite() {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);
@@ -63,7 +56,6 @@ export function useProviderWrite() {
 
 export type ProviderWriter = ReturnType<typeof useProviderWrite>;
 
-/** Test connection or Fetch models: what the endpoint answered, or why the hub could not ask it. */
 export function useProbe() {
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<{ probe: ProviderProbe | null; error: unknown } | null>(null);
@@ -85,10 +77,6 @@ export function useProbe() {
   return { probe, pending, result, reset };
 }
 
-/**
- * What to say when a write of a provider account fails, by status; the hub's message goes below as a detail. It names
- * the name, project, worker or URL it refused, never the key.
- */
 export function useProviderFailure() {
   const t = useTranslations("accounts.provider.errors");
   const tShared = useTranslations("accounts.errors");

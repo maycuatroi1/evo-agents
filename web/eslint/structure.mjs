@@ -1,16 +1,3 @@
-// Size and dependency-direction rules for web/src, run by `pnpm lint`.
-//
-// Layers, top to bottom: the routes under src/app (and the files at the root of src, such as proxy.ts); the feature
-// folders under src/components; the shared parts (components/ui, shell, states, data, feedback, live, status,
-// sharing and the files at the root of components); then lib, hooks and i18n. A file imports its own folder and the
-// layers below it, never a layer above it nor another feature folder. src/test holds helpers that only test files
-// import. A file has at most 400 lines; test files, src/test and the generated schema.d.ts are exempt.
-//
-// structure-baseline.json, next to this file, lists what was already over on the day these rules landed: the files
-// longer than 400 lines, each frozen at its length then, and the imports against the direction above. The list may
-// only shrink: structure/baseline flags an entry the code no longer needs, and scripts/check-structure.mjs, which
-// `pnpm lint` runs after ESLint, fails on an entry added or raised against main. That script also checks what a
-// per-file rule cannot see: no import cycle among the files of src.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,13 +15,11 @@ const TESTS = ["src/**/*.test.{ts,tsx}", "src/test/**"];
 const GENERATED = ["src/lib/api/schema.d.ts"];
 const NO_GROWTH = "Do not add it to eslint/structure-baseline.json: that list may only shrink.";
 
-/** The baseline in a JSON text: `maxLines` maps a file to its frozen length, `imports` a file to what it may import. */
 export function parseBaseline(text) {
   const raw = JSON.parse(text);
   return { maxLines: raw.maxLines ?? {}, imports: raw.imports ?? {} };
 }
 
-/** Reads the baseline; a missing file reads as an empty one. */
 export function readBaseline(file = path.join(webDir, BASELINE_FILE)) {
   try {
     return parseBaseline(readFileSync(file, "utf8"));
@@ -46,7 +31,6 @@ export function readBaseline(file = path.join(webDir, BASELINE_FILE)) {
 
 const isFile = (file) => existsSync(file) && statSync(file).isFile();
 
-/** Escapes a literal path for the glob matchers of ESLint (minimatch) and of the boundaries plugin (micromatch). */
 function literalGlob(file) {
   return file.replace(/[\\*?[\]{}()!+@]/g, "\\$&");
 }
@@ -57,10 +41,6 @@ function lineCount(sourceCode) {
   return lines.length > 1 && lines.at(-1) === "" ? lines.length - 1 : lines.length;
 }
 
-/**
- * Resolves an import specifier of `fromFile` (an absolute path) the way tsconfig.json does, `@/` being src/, to a path
- * relative to web/; null for a package.
- */
 export function resolveImport(fromFile, specifier) {
   let base;
   if (specifier.startsWith("@/")) base = path.join(webDir, "src", specifier.slice(2));
@@ -212,7 +192,6 @@ const defaultMessage =
   "lib, hooks and i18n. Import only from your own folder or a layer below it; eslint/structure.mjs describes the " +
   "layers.";
 
-/** The flat-config entries for web/src, with the exemptions the baseline grants. */
 export function structureConfig(baseline = readBaseline()) {
   const baselinePolicies = Object.entries(baseline.imports).map(([file, targets]) => ({
     from: { file: { path: literalGlob(file) } },
@@ -254,10 +233,6 @@ export function structureConfig(baseline = readBaseline()) {
   ];
 }
 
-/**
- * What the baseline gained against an older one (main's): an entry it did not have, or a number it raised.
- * Returns one message per problem.
- */
 export function compareBaselines(base, head) {
   const problems = [];
   for (const [file, max] of Object.entries(head.maxLines)) {
@@ -284,7 +259,6 @@ export function compareBaselines(base, head) {
   return problems;
 }
 
-/** Entries that name a file that is gone, or a length the budget already allows. */
 export function staleBaselineEntries(baseline, root = webDir) {
   const problems = [];
   const exists = (file) => isFile(path.join(root, file));

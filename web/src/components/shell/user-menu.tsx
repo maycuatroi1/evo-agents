@@ -38,14 +38,11 @@ import { SWITCH_CLASS, useSelectedProject } from "./project-switcher";
 import { roleLabelKey } from "./role-badge";
 import { ShortcutKeys, useOpenShortcuts } from "./shortcuts";
 
-/** The viewer's own autonomy settings (the page lives in components/autonomy, which the shell may not import). */
 const AUTONOMY_HREF = "/settings/autonomy" as Route;
-/** The viewer's notification settings: push on this browser, devices, tiers, quiet hours (components/notifications). */
 const NOTIFICATIONS_HREF = "/settings/notifications" as Route;
 
 const YEAR = 60 * 60 * 24 * 365;
 
-/** Revoke the web session on the API (a cookie write, so it carries the CSRF header), then go to sign in. */
 async function signOut(): Promise<void> {
   const api = browserApi();
   const { csrf, header } = await call(api.GET("/v1/auth/web/csrf"));
@@ -99,7 +96,6 @@ export function UserMenu() {
   return (
     <SidebarMenu>
       <SidebarMenuItem>
-        {/* Not modal: a menu leaves the page readable and reachable instead of hiding it from assistive tech. */}
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton

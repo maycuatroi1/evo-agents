@@ -21,10 +21,6 @@ import { type CronField, type CronForm, knownTimeZones, MAX_COMMAND, MAX_PROMPT,
 import { KIND_ICONS, useScheduleText } from "./parts";
 import { CRON_KINDS, type CronKind } from "./queries";
 
-/**
- * The schedules a writer picks with one press, each a cron expression the field then holds; Custom cron leaves the
- * expression as it is and puts the cursor in the field. The one the field holds reads as pressed.
- */
 export const CRON_PRESETS = { hourly: "0 * * * *", daily: "0 9 * * *", weekdays: "0 9 * * 1-5", weekly: "0 9 * * 1" } as const;
 type Preset = keyof typeof CRON_PRESETS | "custom";
 const PRESETS: readonly Preset[] = ["hourly", "daily", "weekdays", "weekly", "custom"];
@@ -34,7 +30,6 @@ function presetOf(expression: string): Preset {
   return (Object.keys(CRON_PRESETS) as (keyof typeof CRON_PRESETS)[]).find((preset) => CRON_PRESETS[preset] === spaced) ?? "custom";
 }
 
-/** A field's label, its control, and its help, or the error that replaces the help once the writer tried to save. */
 function Field({ id, label, help, error, children }: { id: string; label: string; help?: ReactNode; error?: string | null; children: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
@@ -53,12 +48,10 @@ function Field({ id, label, help, error, children }: { id: string; label: string
   );
 }
 
-/** The aria attributes of a control: its help or error, and whether it is wrong. */
 function described(id: string, wrong: boolean) {
   return { "aria-describedby": wrong ? `${id}-error` : `${id}-help`, "aria-invalid": wrong || undefined };
 }
 
-/** The project's agents, active plans and repos and the visitor's group chats, the choices of the work fields. */
 function useChoices(project: string) {
   const agents = useQuery(agentsQuery(browserApi, project)).data ?? [];
   const plans = useQuery(plansQuery(browserApi, project)).data ?? [];
@@ -72,11 +65,6 @@ function useChoices(project: string) {
   };
 }
 
-/**
- * The fields of a cron job, for a new one and an edit: its name (new only, since the name is its address), what it
- * does (agent, plan or command, each with its own fields), and when, as a cron expression read back in words, in an
- * IANA time zone. `wrong` names the fields to mark once the writer tried to save.
- */
 export function CronJobFields({
   project,
   form,

@@ -2,16 +2,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
-/** How close to the end the region must be for a new message to keep it there. */
 const NEAR_PX = 96;
 
-/**
- * Keeps a scroll region of messages (the element `region` is put on) at its newest end while the visitor reads there:
- * it opens there, and when what it shows changes (`count` messages, or anything else `tick` counts, such as a
- * reaction) it follows, unless the visitor scrolled up to read; then a new message sets `behind`, and the page offers
- * Jump to the latest. Messages added before the first (an older page) keep the one in view where it is; the region
- * sets `overflow-anchor: none`, so the browser does not move it as well.
- */
 export function useFollow(count: number, firstKey: number | null, tick = 0) {
   const region = useRef<HTMLDivElement>(null);
   const [behind, setBehind] = useState(false);

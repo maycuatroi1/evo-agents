@@ -18,23 +18,13 @@ import {
   wheelDelta,
 } from "./browser-view-model";
 
-/**
- * The picture of the run's browser, drawn as large as its box allows, and in human mode the person's hands on it. A
- * mouse or pen is the page's mouse; a touch is too: a tap clicks and a drag scrolls. Keys go to a text box hidden
- * over the picture, which takes the focus on a click (or from the Keyboard button, which opens a phone's keyboard):
- * a key is sent as a key, so the app's own shortcuts stay quiet while the person drives; what an input method
- * composes (Telex, VNI, a phone's keyboard) goes as text when it is done, and a paste as text. Escape then Tab leaves.
- */
 export type ScreenHandle = {
   draw: (header: ScreenHeader, jpeg: Uint8Array) => Promise<void>;
-  /** Put the keys in the page: on a touch screen, open its keyboard. */
   focusKeys: () => void;
 };
 
-/** Two presses this close in time (ms) and place (px) make a double click. */
 const MULTI_CLICK_MS = 500;
 const MULTI_CLICK_PX = 6;
-/** A touch that moves this far (px) scrolls rather than clicks. */
 const DRAG_PX = 8;
 
 type Touch = { id: number; x: number; y: number; lastX: number; lastY: number; dragging: boolean };
@@ -55,13 +45,11 @@ export function BrowserScreen({
   onFrame,
 }: {
   ref: Ref<ScreenHandle>;
-  /** The person drives the browser: input goes to it. */
   human: boolean;
   send: (event: BrowserEvent) => boolean;
   label: string;
   keysLabel: string;
   describedBy: string;
-  /** Laid over the picture: what the view waits for. */
   children?: ReactNode;
   onFrame: () => void;
 }) {
@@ -101,8 +89,6 @@ export function BrowserScreen({
     [],
   );
 
-  // Pointer, wheel and keys, as listeners of their own: the wheel's must be able to stop the page scrolling, and the
-  // keys' must stop the app's shortcuts (listeners on the document) from hearing them.
   useEffect(() => {
     const box = boxRef.current;
     const canvas = canvasRef.current;

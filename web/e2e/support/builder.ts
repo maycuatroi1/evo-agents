@@ -8,17 +8,9 @@ import { enablePlugin } from "./plugins";
 import { type LiveWorker, liveWorker, MODELS, REPO } from "./runs";
 import { PROTOCOL_HEADER } from "./workers";
 
-/**
- * @builder through the real API (evo_agents/core_plugins/builder): the core plugin enabled and its agent type turned on
- * in a project, as `evo-agents hub agent-type enable builder/builder` does, a worker of the admin a node of its pool,
- * and the agent of its chat run calling builder__propose on the hub's /mcp as Claude Code does through the worker. The
- * specs are the fake worker; no model is asked anything. The handle builder is the hub's, so one project of a stack
- * turns it on: e2e/agent-system-builder.spec.ts's.
- */
 export const BUILDER = "builder";
 
 const RUN_KINDS = ["step", "plan", "review", "judge", "author", "chat", "task"];
-/** What the daemon says it does (`runs.WORKER_FEATURES`): @builder's runs attach its pack and have a config dir of their own. */
 const FEATURES = ["session_per_step", "author_decisions", "agent_profiles", "plugin_runtimes", "environments", "agent_packs", "chat_decisions", "agent_home"];
 
 async function workerPost(live: LiveWorker, path: string, body: unknown): Promise<unknown> {
@@ -42,7 +34,6 @@ async function heartbeat(live: LiveWorker, runs: number[] = []): Promise<void> {
   });
 }
 
-/** @builder on in `project`, run as its admin `admin` with the project's account pool, and a worker of `admin` its node. */
 export async function enableBuilder(admin: Account, project: string): Promise<LiveWorker> {
   await enablePlugin(admin, project, BUILDER, ["chats:read"]);
   const api = await apiOf(admin);
@@ -60,7 +51,6 @@ export async function enableBuilder(admin: Account, project: string): Promise<Li
   return live;
 }
 
-/** The daemon claims chat run `runId` of @builder and starts its agent. */
 export async function builderStarts(live: LiveWorker, runId: number): Promise<void> {
   const answer = (await workerPost(live, "/v1/worker/claim", { wait_s: 0 })) as { run: { id: number; kind: string } | null };
   if (answer.run?.id !== runId) throw new Error(`the worker claimed ${JSON.stringify(answer.run)}, not chat run #${runId}`);
@@ -68,7 +58,6 @@ export async function builderStarts(live: LiveWorker, runId: number): Promise<vo
   await workerPost(live, `/v1/worker/runs/${runId}/state`, { state: "running", session_id: `0199a3c1-0000-7000-8000-${String(runId).padStart(12, "0")}` });
 }
 
-/** The agent of run `runId` proposes with builder__propose: the id of the proposal that waits. */
 export async function builderProposes(live: LiveWorker, runId: number, args: Record<string, unknown>): Promise<number> {
   const response = await fetch(`${API_URL}/mcp`, {
     method: "POST",

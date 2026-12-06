@@ -25,7 +25,6 @@ import { heldStop, seatTarget } from "./stops";
 
 export type MenuItem = { id: string; label: string; icon: LucideIcon; action: OrgAction; destructive?: boolean };
 
-/** A row's actions as a menu behind one icon button; nothing at all when the viewer may do none of them. */
 export function ActionMenu({ label, items, testId }: { label: string; items: MenuItem[]; testId: string }) {
   const { act } = useOrgView();
   if (items.length === 0) return null;
@@ -51,7 +50,6 @@ export function ActionMenu({ label, items, testId }: { label: string; items: Men
   );
 }
 
-/** Where a level comes from, in words: a unit by name, this seat, or another seat. */
 export function useSourceText() {
   const t = useTranslations("org");
   const { units } = useOrgView();
@@ -62,7 +60,6 @@ export function useSourceText() {
   };
 }
 
-/** The level a unit or seat works at, from where, and its own ceiling when it sets one. */
 export function LevelLine({ of, seat }: { of: OrgUnit | OrgSeat; seat?: OrgSeat }) {
   const t = useTranslations("org");
   const sourceText = useSourceText();
@@ -112,7 +109,6 @@ function RunsLink({ login }: { login: string }) {
   );
 }
 
-/** One seat: who holds it and how, the level it works at, its runs at work, and its end when it is near or past. */
 export function SeatRow({ seat }: { seat: OrgSeat }) {
   const t = useTranslations("org");
   const tRole = useTranslations("org.roles");

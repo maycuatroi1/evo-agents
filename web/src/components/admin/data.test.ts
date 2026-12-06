@@ -76,9 +76,9 @@ describe("days in a time zone", () => {
   it("finds midnight across the date line and across a DST change", () => {
     expect(startOfDay("2026-10-04", "UTC")).toBe("2026-10-04T00:00:00.000Z");
     expect(startOfDay("2026-10-04", "Asia/Ho_Chi_Minh")).toBe("2026-10-03T17:00:00.000Z");
-    expect(startOfDay("2026-10-04", "America/Los_Angeles")).toBe("2026-10-04T07:00:00.000Z"); // PDT
-    expect(startOfDay("2026-12-04", "America/Los_Angeles")).toBe("2026-12-04T08:00:00.000Z"); // PST
-    expect(startOfDay("2026-03-29", "Europe/Berlin")).toBe("2026-03-28T23:00:00.000Z"); // the day clocks go forward
+    expect(startOfDay("2026-10-04", "America/Los_Angeles")).toBe("2026-10-04T07:00:00.000Z");
+    expect(startOfDay("2026-12-04", "America/Los_Angeles")).toBe("2026-12-04T08:00:00.000Z");
+    expect(startOfDay("2026-03-29", "Europe/Berlin")).toBe("2026-03-28T23:00:00.000Z");
   });
 
   it("steps to the next calendar day across month and year ends", () => {

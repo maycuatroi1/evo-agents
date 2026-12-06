@@ -5,14 +5,6 @@ import { useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
 
-/**
- * An HTML version of a document (web/DESIGN.md, Docs): the page the hub serves from this origin at `url`
- * (GET /v1/x/docs/{project}/documents/{slug}/page?version=N), in a frame with `sandbox="allow-scripts allow-popups
- * allow-popups-to-escape-sandbox"` and never `allow-same-origin`, so it runs with an opaque origin, reads no cookie or
- * storage of the hub and cannot reach the page around it. The hub's answer carries a CSP of the same sandbox with
- * connect-src 'none' (docs/hub.md, Docs). Its links open in a new tab. The frame fills the window below the document's
- * head; Open page shows it alone in a tab, under the same CSP.
- */
 export function PageFrame({ url, title }: { url: string; title: string }) {
   const t = useTranslations("docs.read");
   return (

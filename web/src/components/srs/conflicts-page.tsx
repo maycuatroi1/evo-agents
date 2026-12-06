@@ -22,7 +22,6 @@ import { documentHref, documentsHref, reviewsHref } from "./links";
 
 type Row = DocumentFindings<SrsDocumentSummary> & { isError: boolean; refetch: () => unknown };
 
-/** One document's findings: those to decide, the other open ones and the settled ones, as a version's Findings card. */
 function DocumentConflicts({ project, row }: { project: string; row: Row }) {
   const tf = useTranslations("srs.findings");
   const { document: doc, findings } = row;
@@ -132,13 +131,6 @@ function ConflictList({ project, documents }: { project: string; documents: SrsD
   );
 }
 
-/**
- * The conflicts @ba found in every SRS document of the project that is not archived (the findings of
- * evo_agents.hub.server.srs.service.findings), on one page of the Business cycle: per document, those to decide first,
- * then the other open ones, then the settled ones. An open finding to decide holds the approval of its document; it is
- * settled in its settle chat or from the review of a use case, and an admin waives it with `evo-agents hub srs waive`.
- * Nothing here settles or waives one.
- */
 export function ConflictsPage({ project, title, initialError }: { project: string; title: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("srs.conflicts");
   const state = useHubQuery(srsDocumentsQuery(browserApi, project), initialError);

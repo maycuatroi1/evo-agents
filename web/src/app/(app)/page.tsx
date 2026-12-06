@@ -15,12 +15,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-/**
- * Home: the chat home (docs/hub.md, Chat home), a chat with one of the agents the signed-in member may give work to.
- * The agents are read on the server (GET /v1/me/chat-agents) so the page renders with the agent chosen; the chat's
- * messages load in the browser. While a hub admin has chats off, the page says so instead (and reads no agent). The
- * overview across projects that Home used to be is Today, at /today.
- */
 export default async function HomeRoute() {
   const api = await serverApi();
   const client = getQueryClient();

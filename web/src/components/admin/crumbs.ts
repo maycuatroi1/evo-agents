@@ -19,10 +19,6 @@ function isCrumbSection(value: string | undefined): value is CrumbSection {
   return SECTIONS.includes(value ?? "");
 }
 
-/**
- * The header's breadcrumbs inside /admin: the area, then the section (or a page the overview links to, such as
- * diagnostics), then a member's login or a plugin's id. `rest` is the path after /admin, split on slashes.
- */
 export function adminCrumbs(rest: string[], adminLabel: string, sectionLabel: (section: CrumbSection) => string): Crumb[] {
   const [section, item] = rest;
   if (!isCrumbSection(section)) return [{ label: adminLabel }];

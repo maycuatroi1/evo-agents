@@ -24,9 +24,7 @@ type Props = {
   onAdd: (kind: NodeKind) => void;
   onLayout: () => void;
   onTest: () => void;
-  /** Why Test cannot start, or null when it can. */
   testBlocked: string | null;
-  /** Opens or closes the Builder panel, the chat with @builder; no button without it. */
   onBuilder?: () => void;
   building?: boolean;
 };
@@ -44,10 +42,6 @@ function IconButton({ label, onClick, disabled, testId, children }: { label: str
   );
 }
 
-/**
- * The bar above the canvas: Add (the palette of node kinds; one entry, curator and orchestrator a system), undo and
- * redo, auto layout, then what the draft is (saved at revision N, unsaved changes, the errors to fix), Test and Save.
- */
 export function DesignerToolbar({ designer, canChange, errors, onAdd, onLayout, onTest, testBlocked, onBuilder, building = false }: Props) {
   const t = useTranslations("systems.designer");
   const { spec, dirty, save, revision, checking } = designer;

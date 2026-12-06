@@ -24,7 +24,6 @@ import { TaskDescription } from "./task-description";
 import { TaskDetails } from "./task-details";
 import { TaskLinks } from "./task-links";
 
-/** Where an import took the task from, as its external_ref names it: a system, an id and maybe a page. */
 function sourceOf(task: TaskDetail): { system: string; id: string; url: string | null } | null {
   const ref = task.external_ref;
   if (!ref || typeof ref.system !== "string" || typeof ref.id !== "string") return null;
@@ -121,11 +120,6 @@ function TaskView({ project, task, settings }: { project: string; task: TaskDeta
   );
 }
 
-/**
- * A task whole (/p/{project}/x/tasks/board/{ref}): its head with its status, type and priority, where it stands (who
- * made it, its sprint, its parent, the source it was imported from), its description, links, history and comments,
- * and its details beside them. A writer changes everything here; a reader reads.
- */
 export function TaskPage({ project, taskRef, initialError }: { project: string; taskRef: string; initialError: ApiErrorInfo | null }) {
   const settings = useHubQuery(tasksSettingsQuery(browserApi, project), initialError);
   const task = useHubQuery(taskQuery(browserApi, project, taskRef));

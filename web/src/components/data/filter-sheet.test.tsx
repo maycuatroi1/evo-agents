@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -22,7 +21,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** A runs toolbar with one facet, its state held here as the URL holds it in the app. */
 function Runs() {
   const [state, setState] = useState<string | null>(null);
   return (
@@ -71,7 +69,6 @@ describe("ToolbarFilters", () => {
 
     await user.click(open);
     const sheet = screen.getByRole("dialog", { name: "Bộ lọc" });
-    // Each group's label shows above its choices; a select's label too.
     expect(within(sheet).getByText("State", { selector: "span" })).not.toHaveClass("sr-only");
     expect(within(sheet).getByLabelText("Project")).toBeInTheDocument();
     await user.click(within(sheet).getByRole("button", { name: /Failed/ }));
@@ -132,7 +129,7 @@ describe("FilterBar under 768 px", () => {
     await user.type(within(form).getByLabelText("Actor"), "not a login");
     await user.click(within(form).getByRole("button", { name: "Lọc" }));
     expect(applied).toEqual(["not a login"]);
-    expect(screen.getByRole("dialog")).toBeInTheDocument(); // the page said the field is wrong
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
 
     accept = true;
     await user.click(within(form).getByRole("button", { name: "Lọc" }));

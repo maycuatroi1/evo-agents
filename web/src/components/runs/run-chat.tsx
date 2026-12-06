@@ -31,17 +31,6 @@ import { RunDocs } from "./run-docs";
 import { ChatReply } from "./run-composer";
 import { chatDecisionSlots, chatEndable, chatReplyable } from "./run-model";
 
-/**
- * The Chat tab of an author run (docs/workers.md, Author runs): the member's request, then the agent's messages and
- * the owner's replies in order, over the run and the runs that resume it (`GET .../chat`, asked again every 3 seconds
- * until it ended, and whenever the run's stream brings an event); whose turn it is (the agent works, it waits for you,
- * the chat ended); the plan the run wrote or revises; the owner's reply box, which posts to the run that takes the
- * next message; and End chat, which ends the run done once the agent's turn is over. With `fill`, from xl the panel
- * fills the session card, as the Trace, Raw log and Terminal do: the messages take what the head and the reply box
- * leave, and scroll on their own; below xl, and without it, they keep their own height. Each decision the agent asked
- * shows as the kit's DecisionCard after the agent's message that ended the turn which asked it. A text file of a
- * message opens in the document panel (`run-docs.tsx`), with its versions over the chat's runs.
- */
 export function RunChatPanel({ run, owner, shown, fill = false }: { run: Run; owner: boolean; shown: boolean; fill?: boolean }) {
   const t = useTranslations("runs.author.chat");
   const format = useFormatter();
@@ -150,7 +139,6 @@ export function RunChatPanel({ run, owner, shown, fill = false }: { run: Run; ow
   );
 }
 
-/** Whose turn it is, the plan the run wrote or revises, the run the chat goes on in, and End chat for the owner. */
 function ChatHead({ run, chat, owner, open }: { run: Run; chat: RunChat; owner: boolean; open: number }) {
   const t = useTranslations("runs.author.chat");
   const ending = Boolean(run.finish_requested_at) && chat.status !== "ended";
@@ -284,7 +272,6 @@ function Message({
   );
 }
 
-/** End chat: confirmed first, since a chat that ended takes no more replies; the run ends done after the agent's turn. */
 function EndChat({ run, chat }: { run: Run; chat: RunChat }) {
   const t = useTranslations("runs.author.chat.end");
   const failure = useRunFailure();

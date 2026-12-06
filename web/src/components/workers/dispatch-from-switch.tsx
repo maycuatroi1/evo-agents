@@ -9,11 +9,6 @@ import { Switch } from "@/components/ui/switch";
 import { useWorkerFailure, useWorkerWrite } from "./hooks";
 import { type DispatchFrom, setDispatchFrom, type Worker } from "./queries";
 
-/**
- * The owner's switch between runs dispatched with any of their credentials and runs dispatched from the web only. The
- * hub takes the change from a web session alone, and the switch shows what the hub holds: it moves once the hub
- * answers and the worker is read again. The result is a toast; a failure stays until dismissed.
- */
 export function DispatchFromSwitch({ worker }: { worker: Worker }) {
   const t = useTranslations("workers.dispatchFrom");
   const id = useId();

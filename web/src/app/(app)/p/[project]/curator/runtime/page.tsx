@@ -21,10 +21,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("metaRuntime", { project: decodeURIComponent((await params).project) }) };
 }
 
-/**
- * The runtime and the harness of a project over the nights the URL names: the night shift's head and its nights, read
- * on the server; each counted night's figures load in the browser.
- */
 export default async function ProjectRuntimePage({ params, searchParams }: Props) {
   const project = decodeURIComponent((await params).project);
   const t = await getTranslations("states");

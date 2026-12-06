@@ -14,11 +14,6 @@ import type { ProjectLoop } from "@/lib/loop-queries";
 import { useLoopResume, useLoopSwitch } from "./hooks";
 import { openCount } from "./model";
 
-/**
- * Turn the Loop on or off, for an admin of the project, after a confirmation: turned off, it cancels its unfinished
- * work items and hands out nothing; turned on, it reads the project's events from now and hands out runs within the
- * policy's caps. Either is a revision of the autonomy policy (`loop.enabled`), kept in its history.
- */
 export function LoopSwitch({ project, loop }: { project: string; loop: ProjectLoop }) {
   const t = useTranslations("loop.switch");
   const [open, setOpen] = useState(false);
@@ -76,7 +71,6 @@ export function LoopSwitch({ project, loop }: { project: string; loop: ProjectLo
   );
 }
 
-/** Reset the tripped breaker, for an admin, after a confirmation that says what follows. */
 function ResetBreaker({ project }: { project: string }) {
   const t = useTranslations("loop.breaker");
   const [open, setOpen] = useState(false);
@@ -124,7 +118,6 @@ function ResetBreaker({ project }: { project: string }) {
   );
 }
 
-/** The Loop stopped by its breaker: why and since when, and Reset for an admin. Nothing while the breaker is armed. */
 export function BreakerBanner({ project, loop, admin }: { project: string; loop: ProjectLoop; admin: boolean }) {
   const t = useTranslations("loop.breaker");
   const format = useFormatter();

@@ -13,11 +13,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-/**
- * The visitor's own notification settings, their push devices and the hub's push configuration, read on the server
- * so the page renders complete. A failed read of the devices or the configuration is not the page's failure: its card
- * asks again on its own.
- */
 export default async function NotificationsRoute() {
   const api = await serverApi();
   const client = getQueryClient();

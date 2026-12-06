@@ -13,14 +13,6 @@ import { LOGIN_PATH } from "@/lib/config";
 import { type PluginConfigLayer, type PluginConfigWrite, pluginKeys } from "@/lib/plugin-queries";
 import { whoamiQuery } from "@/lib/queries";
 
-/**
- * The writes of the plugin pages, each with the session's X-Evo-CSRF header: the store's install, upgrade and remove
- * (hub admins), a project's enable (naming back exactly what the plugin asks for, the consent) and disable (admins of
- * the project), and the writes and rollbacks of a config layer, the hub's own (`project` null) or a project's. Each
- * reloads what it changed whatever the hub answered, so the pages show what the hub holds; a 401 sends the visitor to
- * sign in.
- */
-
 export type StoreAction = "install" | "upgrade" | "remove";
 export type LayerTarget = { plugin: string; project: string | null };
 
@@ -71,7 +63,6 @@ function signInAgainOn401(error: unknown) {
   if (isApiError(error) && error.kind === "unauthorized") window.location.assign(LOGIN_PATH);
 }
 
-/** What a write of `plugin` may have changed: the store's view of it and every project's. */
 function useRefresh() {
   const queryClient = useQueryClient();
   return useCallback(
@@ -132,7 +123,6 @@ export function useLayerRollback(target: LayerTarget) {
 
 type Overrides = Partial<Record<403 | 404 | 409 | 422, string>>;
 
-/** What to say when a write of a plugin fails: the shared words, the plugins' own for 403 and 409. */
 export function usePluginFailure(): (error: unknown, overrides?: Overrides) => WriteFailure {
   const failure = useWriteFailure();
   const t = useTranslations("plugins.errors");
@@ -149,7 +139,6 @@ export function usePluginFailure(): (error: unknown, overrides?: Overrides) => W
   );
 }
 
-/** Whether the visitor is an admin of `project`: only an admin enables, disables and configures its plugins. */
 export function useProjectAdmin(project: string): boolean {
   const { data } = useQuery(whoamiQuery(browserApi));
   return data?.grants.some((grant) => grant.project === project && grant.role === "admin") ?? false;

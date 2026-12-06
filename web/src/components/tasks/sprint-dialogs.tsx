@@ -22,7 +22,6 @@ import { orderedSprints } from "./model";
 const MAX_NAME = 100; // evo_agents.hub.tables.areas.tasks.MAX_SPRINT_NAME_CHARS
 const MAX_GOAL = 2_000; // MAX_GOAL_CHARS
 
-/** A dialog that stays open while its write runs, and shows a refusal inside. */
 function useDialogWrite(onClose: () => void) {
   const failure = useWriteFailure();
   const [busy, setBusy] = useState(false);
@@ -205,14 +204,8 @@ function CloseSprintForm({ project, sprint, sprints, onClose }: { project: strin
   );
 }
 
-/** What the backlog's sprint dialog does: start a new sprint, or close the active one. */
 export type SprintDialogFor = { kind: "new" } | { kind: "close"; sprint: Sprint } | null;
 
-/**
- * The backlog's sprint dialog: a new sprint (name, goal, days, started at once while none is active), or closing the
- * active one, which moves its unfinished tasks to a planned sprint or out of every sprint. Esc and clicks outside do
- * nothing while the write runs; a refusal shows inside.
- */
 export function SprintDialog({ project, sprints, open, onOpenChange }: { project: string; sprints: readonly Sprint[]; open: SprintDialogFor; onOpenChange: (open: SprintDialogFor) => void }) {
   const close = () => onOpenChange(null);
   const canStart = !sprints.some((sprint) => sprint.state === "active");

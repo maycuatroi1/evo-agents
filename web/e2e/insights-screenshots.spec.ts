@@ -4,11 +4,6 @@ import { expect, test } from "./support/fixtures";
 import { seedInsights } from "./support/insights";
 import { open } from "./support/plans";
 
-/**
- * Review screenshots of a project's Insights: the four charts, a chart's tooltip reached with the keyboard and the
- * tables, light and dark, at 1440 and 375 px, written to E2E_SCREENSHOT_DIR. Skipped unless it is set; like
- * screenshots.spec.ts it asserts nothing beyond the page being ready.
- */
 const dir = process.env.E2E_SCREENSHOT_DIR;
 const CHARTS = ["outcomes", "failure", "duration", "tokens"] as const;
 
@@ -36,7 +31,6 @@ test.describe("insights screenshots", () => {
         await ready();
         await page.screenshot({ path: path.join(dir!, `insights${suffix}-${scheme}.png`), fullPage: true });
 
-        // The keyboard's tooltip on the day with the most runs.
         await main.getByTestId("insights-outcomes-view-table").focus();
         await page.keyboard.press("Tab");
         for (let step = 0; step < 4; step += 1) await page.keyboard.press("ArrowRight");

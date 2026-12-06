@@ -36,13 +36,6 @@ import {
   type ProjectGoal,
 } from "@/lib/loop-queries";
 
-/**
- * The words and shapes of the Loop's pages (plan loop-engine): how a work item's state, kind and goal look, the
- * filters of the Loop page in its address, the chains of a list of work items and how near a goal is to its target.
- * Pure: no React, no query.
- */
-
-/** A work item's state as a pill: running is an agent at work, waiting_human a person needed, done and cancelled ended. */
 export const STATE_LOOKS: Record<ItemState, StatusLook> = {
   queued: { tone: "neutral", icon: Clock },
   running: { tone: "running", icon: CirclePlay, dot: "live" },
@@ -52,7 +45,6 @@ export const STATE_LOOKS: Record<ItemState, StatusLook> = {
   cancelled: { tone: "outline", icon: Ban },
 };
 
-/** One icon per kind of work item (web/DESIGN.md, Iconography). */
 export const KIND_ICONS: Record<ItemKind, LucideIcon> = {
   brainstorm: Telescope,
   discover: ScanSearch,
@@ -62,7 +54,6 @@ export const KIND_ICONS: Record<ItemKind, LucideIcon> = {
   act: ClipboardCheck,
 };
 
-/** A goal's status as a pill; a closed goal by why it is closed. */
 export type GoalWord = "active" | "paused" | "achieved" | "dropped" | "expired";
 
 export const GOAL_LOOKS: Record<GoalWord, StatusLook> = {
@@ -78,7 +69,6 @@ export function goalWord(goal: Pick<ProjectGoal, "status" | "close_reason">): Go
   return goal.status;
 }
 
-/** The order the Loop page lists states in: agents at work and people needed first, what ended last. */
 const STATE_ORDER: readonly ItemState[] = ["running", "waiting_human", "queued", "watching", "done", "cancelled"];
 
 export function isItemState(value: string | null): value is ItemState {
@@ -89,7 +79,6 @@ export function isItemKind(value: string | null): value is ItemKind {
   return value !== null && (ITEM_KINDS as readonly string[]).includes(value);
 }
 
-/** A goal's code or alias, as `goals.REF` takes it. */
 const GOAL_REF = /^(?:G-[1-9][0-9]{0,8}|[a-z0-9][a-z0-9-]{0,63})$/;
 
 export type LoopView = "state" | "chain";
@@ -100,7 +89,6 @@ export const NO_LOOP_FILTERS: LoopFilters = { state: null, kind: null, goal: nul
 
 type Params = { get: (name: string) => string | null };
 
-/** The Loop page's filters as its address holds them (`?state=&kind=&goal=&view=chain`); a value it does not know reads as none. */
 export function readLoopFilters(params: Params): LoopFilters {
   const state = params.get("state");
   const kind = params.get("kind");
@@ -123,12 +111,10 @@ export function loopSearch(filters: LoopFilters): string {
   return params.toString();
 }
 
-/** The read the page makes of its filters: the view does not change what is read. */
 export function itemsFilterOf(filters: LoopFilters): ItemsFilter {
   return { state: filters.state, kind: filters.kind, goal: filters.goal, open: filters.open };
 }
 
-/** Work items by state in the page's order, the newest change first within a state. */
 export function byState(items: readonly LoopItem[]): LoopItem[] {
   return [...items].sort(
     (a, b) => STATE_ORDER.indexOf(a.state) - STATE_ORDER.indexOf(b.state) || Date.parse(b.updated_at) - Date.parse(a.updated_at) || b.id - a.id,
@@ -138,10 +124,6 @@ export function byState(items: readonly LoopItem[]): LoopItem[] {
 export type ChainRow = { item: LoopItem; depth: number };
 export type Chain = { root: number; rows: ChainRow[]; updated: number };
 
-/**
- * The listed work items by their chain (`root`): each chain's work items after the one each came of, its newest
- * change first among the chains. A work item whose parent is not listed starts its own line in the chain.
- */
 export function chainsOf(items: readonly LoopItem[]): Chain[] {
   const byRoot = new Map<number, LoopItem[]>();
   for (const item of items) byRoot.set(item.root, [...(byRoot.get(item.root) ?? []), item]);
@@ -166,10 +148,6 @@ export function chainsOf(items: readonly LoopItem[]): Chain[] {
   return chains.sort((a, b) => b.updated - a.updated || b.root - a.root);
 }
 
-/**
- * What a work item is about, as its title names it: the goal of a brainstorm, the claim of a discover (a problem's claim
- * whose test card it runs), of an act (a task that delivers a solution without code) and of a use case, the use case of a build, the plan of a deliver.
- */
 export function subjectOf(item: Pick<LoopItem, "kind" | "goal" | "claim" | "use_case" | "plan">): string | null {
   switch (item.kind) {
     case "brainstorm":
@@ -186,7 +164,6 @@ export function subjectOf(item: Pick<LoopItem, "kind" | "goal" | "claim" | "use_
   }
 }
 
-/** How a metric reads: `checkout.conversion mean over 30 days >= 0.4`, as `goals.metric_text` writes it. */
 export function metricParts(metric: GoalMetric): { key: string; aggregate: string; days: number; comparator: string; target: number; tenant: string | null } {
   return {
     key: metric.key,
@@ -198,11 +175,6 @@ export function metricParts(metric: GoalMetric): { key: string; aggregate: strin
   };
 }
 
-/**
- * How near a goal's value is to its target, 0 to 100, for its meter: the share of the target reached for a goal that
- * wants more (>=, >), and of the value the target allows for one that wants less (<=, <); null without a value or
- * with a target the share cannot be taken of.
- */
 export function progressOf(metric: GoalMetric | null, figure: LoopGoal | null): number | null {
   if (!metric || !figure || figure.value === null) return null;
   const { value } = figure;
@@ -214,44 +186,35 @@ export function progressOf(metric: GoalMetric | null, figure: LoopGoal | null): 
   return value > 0 && target >= 0 ? Math.min(100, (target / value) * 100) : null;
 }
 
-/** Work items by state, as the hub counts them: a state it has none of may be missing. */
 export type ItemCounts = Readonly<Record<string, number>>;
 
-/** How many work items are in `state`. */
 export function countOf(items: ItemCounts | null | undefined, state: ItemState): number {
   return items?.[state] ?? 0;
 }
 
-/** The unfinished work items: what the Loop still does. */
 export function openCount(items: ItemCounts): number {
   return countOf(items, "queued") + countOf(items, "running") + countOf(items, "watching") + countOf(items, "waiting_human");
 }
 
-/** Every work item counted. */
 export function totalCount(items: ItemCounts): number {
   return ITEM_STATES.reduce((sum, state) => sum + countOf(items, state), 0);
 }
 
-/** The board's items by group, in the board's order. */
 export function boardGroups(items: readonly BoardItem[]): Map<BoardGroup, BoardItem[]> {
   const groups = new Map<BoardGroup, BoardItem[]>();
   for (const item of items) groups.set(item.group, [...(groups.get(item.group) ?? []), item]);
   return groups;
 }
 
-/** A proposal of a claim on the board, with what it proposes. */
 export type ProposalItem = BoardItem & { proposal: BoardProposal };
 
-/** The proposals one run made, or those no run made (run null): the agent or the value check of no run, a member. */
 export type ProposalRun = {
   run: number | null;
   since: string | null;
-  /** The reason every proposal of the run gives, when they all give the same one: shown once. */
   reason: string | null;
   items: ProposalItem[];
 };
 
-/** The proposals of the Loop's brainstorms of one goal, or of no goal (goal null), run by run. */
 export type ProposalGroup = { key: string; goal: BoardGoal | null; runs: ProposalRun[]; count: number };
 
 export function isProposal(item: BoardItem): item is ProposalItem {
@@ -272,10 +235,6 @@ function proposalRuns(found: Map<number | null, ProposalItem[]>): ProposalRun[] 
     .sort((a, b) => (b.run ?? -1) - (a.run ?? -1));
 }
 
-/**
- * The proposals of the board by the goal whose brainstorm made them (G-1 first, those of no goal last), then by run,
- * the newest run first (those of no run last); a run's proposals in the order they were made.
- */
 export function proposalGroups(items: readonly BoardItem[]): ProposalGroup[] {
   const groups = new Map<string, { goal: BoardGoal | null; runs: Map<number | null, ProposalItem[]> }>();
   for (const item of items.filter(isProposal)) {
@@ -292,22 +251,16 @@ export function proposalGroups(items: readonly BoardItem[]): ProposalGroup[] {
     .sort((a, b) => goalNumber(a.goal) - goalNumber(b.goal));
 }
 
-/** The ids of `items` by the canvas they belong to: one rejection per canvas. */
 export function idsByCanvas(items: readonly ProposalItem[]): Map<string, number[]> {
   const found = new Map<string, number[]>();
   for (const item of items) found.set(item.proposal.canvas, [...(found.get(item.proposal.canvas) ?? []), item.proposal.id]);
   return found;
 }
 
-/** The states of a use case in a baseline, the open ones first: what the Loop still has to deliver comes before what is done. */
 export const BASELINE_STATES = ["undelivered", "delivering", "unknown", "delivered"] as const satisfies readonly BaselineItem["state"][];
 
 export type BacklogGroup = { heading: string | null; items: BaselineItem[]; counts: Record<BaselineItem["state"], number> };
 
-/**
- * The use cases of a baseline by their heading, in the order they first appear; one without a heading is the last
- * group (heading null). The backlog of the Loop is the undelivered ones of each group; the counts say the rest.
- */
 export function backlogGroups(items: readonly BaselineItem[]): BacklogGroup[] {
   const found = new Map<string | null, BacklogGroup>();
   for (const item of items) {
@@ -324,7 +277,6 @@ export function backlogGroups(items: readonly BaselineItem[]): BacklogGroup[] {
   return [...groups.filter((group) => group.heading !== null), ...groups.filter((group) => group.heading === null)];
 }
 
-/** The size of the backlog now: the use cases still undelivered. */
 export function backlogOpen(items: readonly BaselineItem[]): number {
   return items.filter((item) => item.state === "undelivered").length;
 }

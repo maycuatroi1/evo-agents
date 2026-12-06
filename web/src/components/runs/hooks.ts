@@ -35,11 +35,6 @@ import {
 import type { RunViewer } from "./run-model";
 import type { Viewer } from "./runs-table";
 
-/**
- * A dispatch from the browser. Nothing changes on screen until the hub answers; success and failure alike reload the
- * project's runs, the plan (and with it the readiness of its steps) and the workers, so the page shows what the hub
- * holds even after a 409 caused by another dispatch. A 401 sends the visitor to sign in.
- */
 export function useDispatch(project: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -56,10 +51,6 @@ export function useDispatch(project: string) {
   });
 }
 
-/**
- * A plan run dispatched from the browser, as `useDispatch`: nothing changes on screen until the hub answers, and either
- * way the project's runs, the plan and the workers are read again, so a 409 caused by another dispatch shows at once.
- */
 export function useDispatchPlanRun(project: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -76,10 +67,6 @@ export function useDispatchPlanRun(project: string) {
   });
 }
 
-/**
- * An author run dispatched from the browser, as `useDispatchPlanRun`: either way the project's runs and the workers are
- * read again, and the plan it revises, so what the hub holds shows at once.
- */
 export function useDispatchAuthorRun(project: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -96,10 +83,6 @@ export function useDispatchAuthorRun(project: string) {
   });
 }
 
-/**
- * The toast after New plan or Revise with agent: "Author run #15 dispatched", with a link to its chat; and the hub's
- * warning, if it gave one.
- */
 export function useAuthorRunToast() {
   const t = useTranslations("runs.author.toast");
   const warn = useNoWorkerToast();
@@ -117,18 +100,12 @@ export function useAuthorRunToast() {
   );
 }
 
-/**
- * Whether the visitor may dispatch in `project`: a grant on it with the writer or admin role, as the session's whoami
- * (read by the app's layout) lists it. The hub admin role alone does not dispatch. The API decides again on every
- * dispatch; this only decides whether the button is offered.
- */
 export function useCanDispatch(project: string): boolean {
   const { data } = useQuery(whoamiQuery(browserApi));
   const role = data?.grants.find((grant) => grant.project === project)?.role;
   return role === "writer" || role === "admin";
 }
 
-/** The signed-in member, for links to the workers they may open. */
 export function useViewer(): Viewer | null {
   const { data } = useQuery(whoamiQuery(browserApi));
   const login = data?.login;
@@ -137,10 +114,6 @@ export function useViewer(): Viewer | null {
   return useMemo(() => (login === undefined ? null : { login, admin }), [login, admin]);
 }
 
-/**
- * The toast that stays after a dispatch whose run no worker can take now: the hub's warning, which says why and the
- * command that fixes it, with a link to the run.
- */
 function useNoWorkerToast() {
   const t = useTranslations("runs.toast");
   return useCallback(
@@ -159,10 +132,6 @@ function useNoWorkerToast() {
   );
 }
 
-/**
- * The toast after a dispatch: "Run #12 dispatched" with a link to it, or "2 runs dispatched: #12 and #13" with a link
- * to the project's active runs; and for a run no worker can take now, the hub's warning (`useNoWorkerToast`).
- */
 export function useDispatchedToast() {
   const t = useTranslations("runs.toast");
   const format = useFormatter();
@@ -190,10 +159,6 @@ export function useDispatchedToast() {
   );
 }
 
-/**
- * The toast after Run plan: "Plan run #14 dispatched" with a link to it, and the hub's warning if it gave one; or, for
- * a plan handed to a system, "Plan handed to system dev" with a link to its trace in the system's Observe.
- */
 export function usePlanRunToast() {
   const t = useTranslations("runs.planRun.toast");
   const warn = useNoWorkerToast();
@@ -220,10 +185,6 @@ export function usePlanRunToast() {
   );
 }
 
-/**
- * The visitor as the run page needs them: their login, to tell the run's owner, and their role on the project (whoami's
- * grants), since approve and rerun also need the writer role. Null until whoami is read.
- */
 export function useRunViewer(project: string): RunViewer | null {
   const { data } = useQuery(whoamiQuery(browserApi));
   if (!data) return null;
@@ -235,12 +196,6 @@ export function useRunViewer(project: string): RunViewer | null {
   };
 }
 
-/**
- * One of the owner's controls of a run, from the browser. Nothing changes on screen until the hub answers; success
- * and failure alike reload the run, the project's runs and the plan (an approve marks its step done, a cancel of a run
- * in review puts it back), so the page shows what the hub holds even after a 409 caused elsewhere. A 401 sends the
- * visitor to sign in.
- */
 export function useRunControl(run: Pick<Run, "project" | "id" | "plan_id">) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -257,7 +212,6 @@ export function useRunControl(run: Pick<Run, "project" | "id" | "plan_id">) {
   });
 }
 
-/** What to say when a run control or a message fails: the shared wording, with the API's own message kept as a detail. */
 export function useRunFailure() {
   const failure = useWriteFailure();
   const t = useTranslations("runs.detail.errors");

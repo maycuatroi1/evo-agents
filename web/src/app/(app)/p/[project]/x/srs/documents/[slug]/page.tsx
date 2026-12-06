@@ -26,10 +26,6 @@ function text(value: string | string[] | undefined): string | null {
   return found ? found.slice(0, 100) : null;
 }
 
-/**
- * A document's contents at the version asked (`v`) or the approved one, the item `s` open, its editor with `edit`. The
- * latest version comes first, since it says which version is approved; the version shown follows when it differs.
- */
 export default async function SrsDocumentRoute({ params, searchParams }: Props) {
   const { project, slug } = await documentParams(params);
   const query = await searchParams;

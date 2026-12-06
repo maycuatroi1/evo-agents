@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { act, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -12,7 +11,6 @@ import { renderVi } from "@/test/render";
 import { SearchField } from "./search-field";
 import { takesText } from "./search-shortcut";
 
-/** A field whose committed query comes back as its value, as the URL does on a page. */
 function Field({
   testId = "search",
   onCommit = vi.fn(),
@@ -43,7 +41,6 @@ function Field({
 }
 
 beforeEach(() => {
-  // jsdom lays nothing out; the shortcut skips fields that take no room, so give every element one box.
   vi.spyOn(Element.prototype, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
 });
 
@@ -98,7 +95,7 @@ describe("SearchField", () => {
     expect(onCommit.mock.calls).toEqual([["deploy"]]);
     await user.click(screen.getByRole("searchbox"));
     await user.tab();
-    expect(onCommit).toHaveBeenCalledTimes(1); // nothing typed since: losing focus commits nothing
+    expect(onCommit).toHaveBeenCalledTimes(1);
   });
 
   it("drops the query typed on a page the person has left, at the end of its pause and when focus leaves", async () => {
@@ -132,7 +129,7 @@ describe("SearchField", () => {
     const input = screen.getByRole("searchbox");
     await user.type(input, "dep");
     await user.click(screen.getByRole("button", { name: "Clear search" }));
-    expect(onCommit).not.toHaveBeenCalled(); // "" is the query already committed
+    expect(onCommit).not.toHaveBeenCalled();
     expect(input).toHaveValue("");
     expect(input).toHaveFocus();
   });
@@ -148,13 +145,11 @@ describe("the / shortcut", () => {
     );
     screen.getByRole("button", { name: "Elsewhere" }).focus();
     const pressed = fireEvent.keyDown(document.activeElement ?? document.body, { key: "/" });
-    expect(pressed).toBe(false); // the slash is not typed anywhere
+    expect(pressed).toBe(false);
     expect(screen.getByRole("searchbox")).toHaveFocus();
   });
 
   it("is shown and announced only once it works: not in the server's HTML, and from hydration on", async () => {
-    // The page's content can hydrate well after the shell's: until the field registers, "/" reaches nothing, so
-    // neither its kbd nor aria-keyshortcuts may promise it.
     let root: Root | undefined;
     const container = document.createElement("div");
     container.innerHTML = renderToString(<Field />);

@@ -16,7 +16,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-/** One worker; another member's worker is not found, the same as an id the hub never gave out. */
 export default async function WorkerRoute({ params }: Props) {
   const id = parseWorkerId((await params).id);
   const t = await getTranslations("workers.detail");

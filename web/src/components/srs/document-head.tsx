@@ -23,7 +23,6 @@ import { inReview } from "./model";
 
 export type DocumentTab = "read" | "versions" | "review" | "comments";
 
-/** A version as a Markdown file the browser saves, named after the document and the version. */
 function ExportButton({ project, doc, version }: { project: string; doc: SrsDocument; version: number }) {
   const t = useTranslations("srs.head");
   const failure = useWriteFailure();
@@ -54,12 +53,6 @@ function ExportButton({ project, doc, version }: { project: string; doc: SrsDocu
   );
 }
 
-/**
- * The head of every page of one document: its title, slug and kind, a line saying its template, visibility and which
- * versions are approved, in review and latest, Compare and Export Markdown, then the document's tabs (Read, Versions,
- * Review of the version in review, Comments with the open threads). `title` replaces the document's own h1 on a page
- * that names something else (a version's review, a comparison).
- */
 export function DocumentHead({
   project,
   doc,
@@ -72,11 +65,9 @@ export function DocumentHead({
   project: string;
   doc: SrsDocument;
   current: DocumentTab | null;
-  /** The version the page shows, which Export saves. */
   version: number | null;
   title?: ReactNode;
   status?: ReactNode;
-  /** The page's own actions in place of Compare and Export; null for none. */
   actions?: ReactNode;
 }) {
   const t = useTranslations("srs.head");

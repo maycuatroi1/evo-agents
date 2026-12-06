@@ -8,15 +8,8 @@ import { inkOn } from "./provider-cards";
 import LOGO_FILES from "@/components/data/provider-logos.json";
 import type { CatalogProvider } from "./provider-queries";
 
-/** The file under public/provider-logos of each provider of the catalog with a logo (scripts/generate_provider_logos.py). */
 const LOGOS: Readonly<Record<string, string>> = LOGO_FILES;
 
-/**
- * The mark of a provider of the catalog: its logo on a white tile, the same in both themes as a logo is drawn for a
- * light ground; else, for a provider that publishes none (or a logo that fails to load), its abbreviation (`text_icon`)
- * on its catalog colour, the ink white or black, whichever contrasts more. Decorative, as the provider's name is text
- * beside it; it says who the provider is, never how its keys are doing.
- */
 export function ProviderMark({
   id,
   entry,

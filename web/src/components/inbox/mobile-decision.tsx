@@ -37,19 +37,9 @@ import { TakeOverButton } from "./take-over-button";
 import { WaitCard } from "./wait-card";
 import { type DecisionTarget, useTargetDecision } from "./target-decision";
 
-/**
- * The kit's MobileDecision: a decision answered on a phone, as a screen of its own over the Inbox (`/inbox?decision=ID`
- * under 768 px, in the Inbox's DecisionSheet). A 52 px top bar with Back to Inbox, the run, whether the page is current
- * and the bell; the question as the screen's h1, the options with 14 px of padding and the note in 16 px text, so the
- * phone does not zoom into it; what the agent did so far, folded; and a bar at the foot, above the phone's safe area,
- * with Take over and Send answer at 44 px. Only the middle scrolls, so the bar stays in reach of the thumb.
- */
-
-/** A link inside a line of text on the screen: the text colour with a quiet underline, brand under the pointer. */
 const TEXT_LINK =
   "rounded-xs font-medium text-foreground underline decoration-foreground/30 underline-offset-2 hover:text-brand hover:decoration-current";
 
-/** The 52 px top bar: Back to Inbox, the run, the LiveIndicator and the bell. */
 function ScreenTop({ decision }: { decision: Decision | null }) {
   const t = useTranslations("inbox.screen");
   const tDecision = useTranslations("inbox.decision");
@@ -77,10 +67,6 @@ function ScreenTop({ decision }: { decision: Decision | null }) {
   );
 }
 
-/**
- * The decision's state, its category, where it comes from and when it was asked (or who answered), then the question as
- * the screen's h1, which names the dialog, and while it is open the agent's context at 15 px with what it rests on.
- */
 function ScreenLead({
   decision,
   access,
@@ -131,7 +117,6 @@ function ScreenLead({
   );
 }
 
-/** "Agent", "Shell", "You": who did a line's thing, and the icon beside it. */
 function useDigestLine(owner: string) {
   const t = useTranslations("runs.detail.trace");
   const duration = useTraceDuration();
@@ -176,11 +161,6 @@ function useDigestLine(owner: string) {
   };
 }
 
-/**
- * "What the agent did so far", folded: opened, it reads the run's latest events and lists the last five things its
- * Trace shows (`agentDigest`), oldest first, then links to the run's page for the whole trace. Nothing is read until it
- * opens.
- */
 export function AgentSoFar({ decision }: { decision: Decision }) {
   const t = useTranslations("inbox.screen");
   const [opened, setOpened] = useState(false);
@@ -259,7 +239,6 @@ export function AgentSoFar({ decision }: { decision: Decision }) {
   );
 }
 
-/** The owner's screen: the answer's fields in the middle, Take over and Send answer in the bar at the foot. */
 function AnswerScreen({
   decision,
   access,
@@ -297,10 +276,6 @@ function AnswerScreen({
   );
 }
 
-/**
- * A loaded decision on the screen: the owner's answer form while it is open, otherwise what was answered or why there
- * is no form. Once the owner's answer lands the form is gone; focus, which went with it, comes back to the question.
- */
 function ScreenDecision({
   decision,
   knownParksAt,
@@ -343,7 +318,6 @@ function ScreenDecision({
   );
 }
 
-/** The screen in the Inbox's DecisionSheet under 768 px: its top bar, then the decision or why it is not there. */
 export function DecisionScreen({
   target,
   headingRef,
@@ -391,7 +365,6 @@ export function DecisionScreen({
   return (
     <>
       <ScreenTop decision={data ?? null} />
-      {/* The question names the screen once it shows; until then, the decision's number. */}
       {data ? null : <SheetTitle className="sr-only">{t("title", { id: target.id })}</SheetTitle>}
       {body}
     </>

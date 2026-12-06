@@ -11,11 +11,8 @@ import { chatHref } from "@/lib/chat-keys";
 import { taskBranch } from "./model";
 import type { Run } from "./queries";
 
-/** The plan and step under the head: `brand` links with a quiet underline, told apart from the line's words without
- * colour (the kit draws them bare; axe's link-in-text-block asks for more than a colour). */
 const SUB_LINK = "rounded-xs text-brand underline decoration-brand/40 underline-offset-4 hover:decoration-current";
 
-/** The line under the run's head: what the run is of (its plan and step, its chat, its task), as words with links. */
 export function useRunSub(
   run: Run,
   hrefs: { plan: Route; step: Route | null; curator: Route; proposals: Route },

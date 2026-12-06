@@ -20,13 +20,6 @@ function Arrow({ direction }: { direction: Direction }) {
   );
 }
 
-/**
- * The accessible alternative to the canvas, always shown beside it (and alone on small screens): the edges of the
- * view that touch the selected node, with the node at the other end, in the groups the canvas draws (edge type,
- * direction, kind). A group of the node shown that holds more neighbours than it lists says so, and "show more"
- * opens it, here and in the canvas. Choosing a node here selects it in the canvas, and selecting one in the canvas
- * changes this table; "open" goes to that node's own page.
- */
 export function NeighbourTable({
   project,
   node,
@@ -42,7 +35,6 @@ export function NeighbourTable({
   groups: RowGroup[];
   onSelect: (id: string) => void;
   onOpenGroup: (key: string) => void;
-  /** The group being opened, while its answer is on its way. */
   opening: string | null;
 }) {
   const t = useTranslations("kg.neighbours");

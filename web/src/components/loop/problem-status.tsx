@@ -6,10 +6,6 @@ import { useTranslations } from "next-intl";
 import { type StatusLook, StatusPill, type StatusPillProps } from "@/components/status/status-badge";
 import type { ProblemStatus } from "@/lib/problem-links";
 
-/**
- * A problem's status as a pill: open is neutral (watched, not a state that needs anyone), solved green, dropped an
- * outline. Its own file, so the Loop's pages that show no problem do not load the Problems pages' model.
- */
 export const PROBLEM_LOOKS: Record<ProblemStatus, StatusLook> = {
   open: { tone: "neutral", icon: CircleDot },
   solved: { tone: "success", icon: CircleCheck },

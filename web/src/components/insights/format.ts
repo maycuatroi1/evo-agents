@@ -4,25 +4,15 @@ import { useMemo } from "react";
 import { durationParts, utcMidnight } from "./model";
 
 export type InsightFormat = {
-  /** "Tue, Oct 7": a row of a table, the head of a tooltip. */
   day: (day: string) => string;
-  /** "Oct 7": a tick of the day axis, the ends of the range. */
   shortDay: (day: string) => string;
   count: (value: number) => string;
-  /** "1.2M": a tick of the token axis. */
   compact: (value: number) => string;
-  /** "33%" from 0.333. */
   percent: (rate: number) => string;
-  /** "under 1s", "45s", "8m 12s", "1h 5m", as the kit writes a duration. */
   duration: (seconds: number) => string;
-  /** "30s", "5m", "1h": a tick of the duration axis, always a round step. */
   durationTick: (seconds: number) => string;
 };
 
-/**
- * How the Insights page writes its figures, in the visitor's language. Days are UTC days, so they are formatted in
- * UTC whatever the visitor's time zone, and never move to the day before.
- */
 export function useInsightFormat(): InsightFormat {
   const t = useTranslations("insights.format");
   const format = useFormatter();

@@ -66,10 +66,6 @@ function Threads({ project, doc }: { project: string; doc: SrsDocument }) {
   );
 }
 
-/**
- * A document's comments (/p/{project}/x/srs/documents/{slug}/comments) as threads, open ones first by default: what
- * each is about, its messages and, for writers, an answer box and Resolve; and a comment on the whole document.
- */
 export function CommentsPage({ project, slug, initialError }: { project: string; slug: string; initialError: ApiErrorInfo | null }) {
   const state = useHubQuery(srsDocumentQuery(browserApi, project, slug, null), initialError);
   return (

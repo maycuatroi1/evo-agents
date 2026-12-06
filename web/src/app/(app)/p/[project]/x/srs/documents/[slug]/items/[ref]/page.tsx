@@ -28,7 +28,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("item", await names(params)) };
 }
 
-/** One coded item of a document, by code, alias or key, at the approved version unless `v` asks another. */
 export default async function SrsItemRoute({ params, searchParams }: Props) {
   const { project, slug, ref } = await names(params);
   const asked = versionParam((await searchParams).v);

@@ -15,12 +15,6 @@ import type { Provenance } from "./queries";
 // Underlined, so a link among the muted words is told by more than its colour.
 const LINK = "text-foreground underline decoration-border underline-offset-2 transition-colors hover:text-brand";
 
-/**
- * Where a revision of a memory came from, on one line: the Curator's proposal that promoted agents' memories into it,
- * or the run whose agent wrote it, with the agent and its version, the person at the run's origin, the run's hop in its
- * chat and the chat. Each id is a link to its page when the memory's project is known (the routes of runs, proposals
- * and agents sit under the project).
- */
 export function ProvenanceLine({
   project,
   provenance,

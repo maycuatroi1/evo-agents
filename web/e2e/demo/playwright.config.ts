@@ -1,15 +1,9 @@
-import { DEMO_TIME_ZONE } from "./env"; // first: it sets the ports and the admin that ../support/env reads
+import { DEMO_TIME_ZONE } from "./env";
 
 import { defineConfig, devices } from "@playwright/test";
 
 import { ADMIN_LOGIN, API_PORT, API_URL, STACK_PORT, STACK_URL, WEB_ORIGIN, WEB_PORT } from "../support/env";
 
-/**
- * `pnpm screenshots` (scripts/screenshots.mjs) runs this config: a stack of its own, as the e2e config starts it (the
- * Python stack on a database of its own, the web's production build), never one already running, since the demo
- * seeds its people, project and runs once into an empty hub. One worker runs the one spec, `screenshots.shots.ts`,
- * which seeds the demo through the API and writes the images. Pages render in English, in UTC, without motion.
- */
 const python = process.env.PYTHON ?? "python3";
 
 export default defineConfig({

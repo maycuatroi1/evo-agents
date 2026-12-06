@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -19,7 +18,6 @@ vi.mock("@/lib/api/browser", () => ({
     }),
 }));
 
-/** A WebSocket the test drives: open it, deliver frames, close it as the hub would. */
 class FakeSocket {
   static readonly CONNECTING = 0;
   static readonly OPEN = 1;
@@ -119,7 +117,7 @@ describe("useRunTerminal", () => {
 
   it("sends a resize frame once the socket is open, and only when the size changes", async () => {
     const { hook, socket } = await connected();
-    act(() => hook.result.current.resize(90, 20)); // before the socket opens: the hello carries it
+    act(() => hook.result.current.resize(90, 20));
     act(() => socket.open());
     expect(JSON.parse(socket.sent[0] as string)).toMatchObject({ cols: 90, rows: 20 });
     act(() => hook.result.current.resize(90, 20));

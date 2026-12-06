@@ -27,8 +27,6 @@ import { cn } from "@/lib/utils";
 import { canRerun, decisionOfRun, isRunningState, type Overview, type OverviewRun, ranFor, waitOfRun } from "./model";
 import { HomeCard, LiveDot, Relative, Row, useDuration } from "./parts";
 
-/** Home's In flight (the runs queued, at work, waiting or parked) and Recent (the runs that ended last, with Rerun). */
-
 function RunTitle({ run }: { run: OverviewRun }) {
   const plan = run.kind === "plan" || run.step_key === null;
   const title = plan ? (run.plan_title ?? run.title ?? run.plan_id) : (run.title ?? run.step_key ?? run.plan_id);

@@ -10,68 +10,37 @@ import { LOGIN_PATH } from "@/lib/config";
 import { type DescribeMove, type LogLine, moveOf, type RunMove, toLogLine } from "./log-model";
 import { isTerminalState, type RunEvent, runEvents, type RunState, runStreamPath } from "./queries";
 
-/**
- * A run's log in the browser, live.
- *
- * The page follows `GET .../runs/{id}/stream` with an EventSource: each event's id is its seq, so when the connection
- * drops the browser reconnects by itself with `Last-Event-ID` and the hub goes on after the last event the page got.
- * Every event is also checked against the last seq kept, so none is ever shown twice. Once the run is final and every
- * event was sent, the stream says `end`; the page closes it then and never reconnects.
- *
- * When the stream fails for good (the browser gives up, it errs three times without opening, or it stays behind the
- * run's `last_seq` for 10 seconds, as behind a proxy that buffers it), the page reads `events?after=` every 1.5 seconds
- * instead and tries the stream again every 30 seconds; a stream that was behind is not tried again. Events arriving
- * together are added to the log in one render.
- *
- * A page that shows only the latest of a run (the Monitor's tiles) starts after a seq of its choosing (`startAfter`),
- * for the stream's first connection and the reads of events alike, and keeps only the latest events (`keep`).
- */
-
 export type LogStatus = "connecting" | "live" | "reconnecting" | "polling" | "ended" | "failed";
 
-/** Errors in a row, without the stream opening between them, before the page reads events instead. */
 export const MAX_STREAM_ERRORS = 3;
 export const POLL_MS = 1_500;
 export const STREAM_RETRY_MS = 30_000;
-/** How long the stream may stay behind the run's last_seq before the page reads events instead. */
 export const STALL_MS = 10_000;
 const WATCH_MS = 2_000;
-/** `EventSource.CLOSED`: the browser gave up and will not reconnect. */
 const CLOSED = 2;
 const FLUSH_MS = 50;
 const MAX_POLL_BACKOFF_MS = 15_000;
 
 export type RunLog = {
   lines: LogLine[];
-  /** The events themselves, in seq order, each once: what the Trace and the usage card read. */
   events: RunEvent[];
   moves: RunMove[];
   status: LogStatus;
-  /** The final state the stream (or a read of the events) reported; null while the run goes on. */
   endState: RunState | null;
-  /** The seq of the latest event shown. */
   lastSeq: number;
-  /** Why the log could not be read at all (403 or 404 while reading events). */
   failure: ApiErrorInfo | null;
-  /** When the log last heard from the hub (ms since the epoch): events, the stream opening, or a read of events. */
   updatedAt: number;
-  /** While the page reads events instead: when it tries the stream again (ms since the epoch), null if it will not. */
   streamRetryAt: number | null;
-  /** The last read of events failed (no answer, or a 5xx); the page tries again, waiting longer each time. */
   pollFailing: boolean;
 };
 
 type Options = {
   project: string;
   runId: number;
-  /** The run's last_seq as its query last read it. */
   knownLastSeq: number;
   describe: DescribeMove;
-  /** The seq of the last event not to read: the log reads from the next one. 0, the run's first event, by default. */
   startAfter?: number;
-  /** Keep only the latest `keep` events, their lines and moves; every one by default. */
   keep?: number;
-  /** For tests: what opens the stream. */
   openSource?: (url: string) => EventSource;
 };
 
@@ -98,7 +67,6 @@ function parseEnd(data: string): { state: RunState | null; last_seq: number | nu
 
 const defaultSource = (url: string) => new EventSource(url);
 
-/** The latest `keep` of `list`, or all of it without a limit. */
 function latest<T>(list: T[], keep: number | undefined): T[] {
   return keep !== undefined && keep > 0 && list.length > keep ? list.slice(list.length - keep) : list;
 }
@@ -160,7 +128,6 @@ export function useRunLog({ project, runId, knownLastSeq, describe, startAfter =
       setUpdatedAt(Date.now());
     };
 
-    /** Keep an event once: anything at or below the last seq kept is a repeat. */
     const receive = (event: RunEvent) => {
       if (event.seq <= lastSeq) return;
       lastSeq = event.seq;
@@ -326,13 +293,6 @@ export function useRunLog({ project, runId, knownLastSeq, describe, startAfter =
   return { lines, events, moves, status, endState, lastSeq: shownSeq, failure, updatedAt, streamRetryAt, pollFailing };
 }
 
-/**
- * The log as a source of the top bar's LiveIndicator: Live while the stream is open; Reconnecting while the browser
- * reconnects it (failing, so Offline after a while) or while the page reads events instead and will try the stream
- * again (degraded: updates still arrive); Offline-bound when those reads fail too; Paused while the person holds the
- * log. A stream that cannot be used at all leaves the reads as the transport, which is Live while they succeed. Null
- * before the stream opens and once it ended: the run's own query speaks for the page then.
- */
 export function logSignal(log: Pick<RunLog, "status" | "updatedAt" | "streamRetryAt" | "pollFailing">, paused: boolean): LiveSignal | null {
   const base = { transport: "stream" as const, updatedAt: log.updatedAt, offline: false, paused, retryAt: null, pollMs: null };
   switch (log.status) {

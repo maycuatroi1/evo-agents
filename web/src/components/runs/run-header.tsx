@@ -23,7 +23,6 @@ import { usePlanProgress } from "./run-plan-steps";
 import { useGap } from "./run-timeline";
 import { useRunWait } from "./run-wait";
 
-/** How long the run has been in its state, for the status line: since it was queued, began waiting, or ran. */
 function stateDuration(run: Run, now: number | null): number | null {
   if (run.state === "waiting" && run.waiting_since && now !== null) return Math.max(0, now - Date.parse(run.waiting_since));
   if (run.state === "parked" && run.parked_at && now !== null) return Math.max(0, now - Date.parse(run.parked_at));
@@ -33,11 +32,6 @@ function stateDuration(run: Run, now: number | null): number | null {
 type QuietState = "leased" | "running" | "verifying";
 const QUIET_STATES: ReadonlySet<string> = new Set<QuietState>(["leased", "running", "verifying"]);
 
-/**
- * The run's status line, one sentence as GitHub's "succeeded 4 hours ago in 3m 53s": the state, how long, and where it
- * runs ("Running for 42m 10s on binhna-macbook-m4"), the attempt after it once there was more than one. It ticks every
- * second while the run is active.
- */
 export function useStatusLine(run: Run, wait = false, liveness: Liveness | null = null): string {
   const t = useTranslations("runs.detail.header");
   const tRuntime = useRuntimeName();
@@ -56,14 +50,6 @@ export function useStatusLine(run: Run, wait = false, liveness: Liveness | null 
   return run.attempt > 1 ? t("attempt", { sentence, attempt: run.attempt, max: run.max_attempts }) : sentence;
 }
 
-/**
- * The head of a run's page, one line over the trace, which is what the page is for: the plan and its step in progress
- * as links (or, for another kind of run, where it comes from), the plan's progress as a 64 px bar and "6/21 steps", and
- * the status line when the state is not the usual one ("Waiting for an answer for 6m", "Failed after 1h 12m"; a run
- * that is running or verifying says it to screen readers only), 16 px apart, wrapping as the width needs; at its
- * end the Details toggle, the owner's one or two controls and the menu of the others. "Run #80" is the page's heading for screen readers only: the top bar's
- * breadcrumb shows it. A turn of a chat session has its session's title above that line, and the session's other turns.
- */
 export function RunHeader({
   run,
   sub,
@@ -76,13 +62,11 @@ export function RunHeader({
 }: {
   run: Run;
   sub: ReactNode;
-  /** The plan's page and a step's, which the page knows how to reach. */
   planHref: Route;
   stepHref: (key: string) => Route;
   details: ReactNode;
   buttons: ReactNode;
   menu: ReactNode;
-  /** Whether the run's commands lane has a background command running, which can rightly say nothing for long. */
   background?: boolean;
 }) {
   const t = useTranslations("runs.detail.header");
@@ -150,12 +134,8 @@ export function RunHeader({
         ) : pending ? (
           <span className="block h-3.5 w-24 animate-pulse rounded-md bg-muted" />
         ) : null}
-        {/* A run acting as its owner says so while it may; its Hub access card has who, since when and Revoke. */}
         {isActiveState(run.state) ? <AsOwnerBadge run={run} className="shrink-0" /> : null}
-        {/* A run on a wait names what it waits for in a neutral pill: nobody needs to answer. */}
         {wait ? <WaitPill subject={wait.subject} className="max-w-full" data-testid="run-wait-pill" /> : null}
-        {/* A run going as it should (running, verifying) needs no words: the line says only what is not usual. */}
-        {/* A quiet run is not as it should be: its line shows, in the attention tone, and says since when. */}
         <span
           className={cn("tabular-nums", wait ? null : quiet ? "text-attention" : STATE_TONE[run.state], !quiet && (run.state === "running" || run.state === "verifying") && "sr-only")}
           data-testid="run-status-line"
@@ -173,7 +153,6 @@ export function RunHeader({
   );
 }
 
-/** The status line says the state: in its tone when it needs a person or went wrong, else in the line's grey. */
 const STATE_TONE: Partial<Record<Run["state"], string>> = {
   waiting: "text-attention",
   parked: "text-attention",
@@ -182,7 +161,6 @@ const STATE_TONE: Partial<Record<Run["state"], string>> = {
   lost: "text-danger",
 };
 
-/** The Details toggle at the end of the head: it opens the plan's steps and the run's details beside the trace. */
 export function DetailsToggle({ open, controls, onToggle }: { open: boolean; controls: string; onToggle: () => void }) {
   const t = useTranslations("runs.detail");
   return (

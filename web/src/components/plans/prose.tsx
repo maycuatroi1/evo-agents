@@ -6,14 +6,8 @@ import type { ReactNode } from "react";
 import { isObject, text } from "@/lib/plans";
 import { cn } from "@/lib/utils";
 
-/** Mono text that is data (commands, paths, YAML): ligatures stay off, so "->" or "|-" read exactly as typed. */
 export const VERBATIM_MONO = "font-mono [font-variant-ligatures:none]";
 
-/**
- * Plan text as people wrote it. YAML folds long text into one line and keeps the line breaks of literal blocks,
- * so prose keeps its line breaks (`pre-line`) at a readable measure; evidence and verify commands are shown
- * verbatim, every space kept, in the mono face (it has the Vietnamese subset).
- */
 export function Prose({ children, className }: { children: string; className?: string }) {
   return (
     <p
@@ -41,7 +35,6 @@ export function Verbatim({ children, testId, className }: { children: string; te
   );
 }
 
-/** Values with line breaks or long enough to read as a paragraph are prose; short ones stay inline. */
 function Scalar({ value }: { value: string }) {
   if (value.includes("\n") || value.length > 80) return <Prose>{value}</Prose>;
   return <span className="text-sm [overflow-wrap:anywhere]">{value}</span>;
@@ -49,8 +42,6 @@ function Scalar({ value }: { value: string }) {
 
 const MAX_DEPTH = 4;
 
-/** A mapping's keys in `order` first, then the rest alphabetically: the order `evo_agents.hub.mirror` writes. The API
- * keeps plans as jsonb, which does not keep the order of keys. */
 export function orderedEntries(value: Record<string, unknown>, order: readonly string[]): [string, unknown][] {
   const rank = (key: string) => {
     const found = order.indexOf(key);
@@ -59,10 +50,6 @@ export function orderedEntries(value: Record<string, unknown>, order: readonly s
   return Object.entries(value).sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b));
 }
 
-/**
- * Any value of a plan section (acceptance, risks, decisions, ...), shown as it is: text as prose, lists as lists,
- * mappings as term and description. The page names the section; this shows what it holds.
- */
 export function ValueView({
   value,
   depth = 0,
@@ -70,7 +57,6 @@ export function ValueView({
 }: {
   value: unknown;
   depth?: number;
-  /** The order of the keys of a mapping (and of the mappings in a list), as the plan's copy writes them. */
   order?: readonly string[];
 }): ReactNode {
   const t = useTranslations("plans");

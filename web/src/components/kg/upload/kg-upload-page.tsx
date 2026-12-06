@@ -35,11 +35,6 @@ import { isBusy, useUpload } from "./use-upload";
 
 export type KgUploadErrors = { project: ApiErrorInfo | null; uploads: ApiErrorInfo | null };
 
-/**
- * The uploads this browser left unfinished in `project` (a reload, a closed tab, a lost network) and still uploading
- * on the hub (`live`, once read): choosing the same file again resumes each. Records of uploads that ended elsewhere
- * (finished from the CLI, failed after a day) are dropped. localStorage is read after hydration, as the server has none.
- */
 function usePending(project: string, live: number[] | null): PendingUpload[] {
   const raw = useSyncExternalStore(subscribePending, pendingSnapshot, () => "");
   // `raw` is what changes: the records are read again when it does.
@@ -76,7 +71,6 @@ function PendingNotice({ records, onForget }: { records: PendingUpload[]; onForg
   );
 }
 
-/** The form: the archive, its source and label, Upload, then where the upload stands. */
 function UploadCard({ project, info, upload }: { project: string; info: Project; upload: ReturnType<typeof useUpload> }) {
   const t = useTranslations("kgUpload");
   const levels = uploadLevels(info);
@@ -179,13 +173,6 @@ function UploadList({ project, error }: { project: string; error: ApiErrorInfo |
   );
 }
 
-/**
- * /p/{project}/kg/upload, Upload data: an archive dropped or chosen is checked, sent in parts (each part's progress
- * shown) and joined; the hub then reads it as the source upload.{name} and builds the graph. A reload mid-way keeps
- * what was sent: the page lists the unfinished uploads, and the same file chosen again sends only what is missing.
- * Under the form, each upload's report: files read, files skipped and kept without text by reason, its build and the
- * kg_init run after it; the newest also shows the flow the hub runs after it, until the graph is ready.
- */
 export function KgUploadPage({ project, errors }: { project: string; errors: KgUploadErrors }) {
   const info = useHubQuery(projectQuery(browserApi, project), errors.project);
   const uploads = useQuery(kgUploadsQuery(browserApi, project));

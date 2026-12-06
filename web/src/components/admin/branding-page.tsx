@@ -20,7 +20,6 @@ import { useSettingsWrite } from "./use-settings-write";
 
 const FIELDS = ["name", "colors", "logo", "favicon"] as const;
 
-/** The versions of the branding with a rollback to each older one. */
 function BrandingHistory() {
   const t = useTranslations("admin.branding");
   const tHistory = useTranslations("admin.settings.history");
@@ -52,11 +51,6 @@ function BrandingHistory() {
   );
 }
 
-/**
- * /admin/branding, for hub admins: the product's name and the colours of the four tokens a hub may set, checked
- * against the contrast web/DESIGN.md asks for in both themes; the logo and the favicon; and every version, with a
- * rollback. With nothing set the web keeps its own name, mark, favicon and colours. Anyone else gets the API's 403.
- */
 export function AdminBrandingPage({ initialError }: { initialError: ApiErrorInfo | null }) {
   const t = useTranslations("admin.branding");
   const tApp = useTranslations("app");

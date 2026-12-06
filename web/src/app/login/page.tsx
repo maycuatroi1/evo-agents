@@ -39,7 +39,6 @@ async function signedIn(): Promise<boolean> {
   }
 }
 
-/** One icon per concept, the same ones the sidebar uses (web/DESIGN.md, Iconography). */
 const FEATURES = [
   { icon: BookOpen, label: "Memories" },
   { icon: Sparkles, label: "Skills" },

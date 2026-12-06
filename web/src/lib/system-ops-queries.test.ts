@@ -37,7 +37,7 @@ describe("the ops of a system", () => {
       "ops_daily_usd",
     ]);
     expect(opsProblems({ ...form, debounce_minutes: "0", max_items: "1000", ops_daily_usd: "0.01" })).toEqual([]);
-    expect(opsProblems({ ...form, ops_daily_usd: "0" })).toEqual([]); // 0: no limit
+    expect(opsProblems({ ...form, ops_daily_usd: "0" })).toEqual([]);
     expect(opsProblems({ ...form, max_items: " " })).toEqual(["max_items"]);
   });
 

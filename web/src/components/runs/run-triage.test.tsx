@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,8 +7,6 @@ import { renderVi } from "@/test/render";
 
 import type { Run } from "./queries";
 import { RunTriage } from "./run-triage";
-
-/** A failed run's page: the cause (and whether the hub guessed it), the triage thread and the candidates. */
 
 const api = vi.hoisted(() => ({ status: 200, body: {} as unknown, asked: 0 }));
 

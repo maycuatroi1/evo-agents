@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-/** One of the page's four cards: its number and name as its heading, the anchor the step strip links to. */
 export function StepCard({ id, title, note, testId, children }: { id: string; title: string; note?: ReactNode; testId: string; children: ReactNode }) {
   return (
     <Card id={id} className="scroll-mt-20" aria-labelledby={`${id}-title`} role="region" data-testid={testId}>

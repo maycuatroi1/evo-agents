@@ -11,23 +11,6 @@ import { cn } from "@/lib/utils";
 import { Centered, NoPreview } from "./output-frame";
 import { OutputText } from "./output-text";
 
-/**
- * The file itself inside the viewer (output-viewer.tsx), by the kind the hub gave it (`viewer`):
- *
- * - an image fitted to the box, zoomed by ZOOMS with its width set from the box in container units (no measuring), and
- *   dragged with the mouse or scrolled to pan once zoomed; a double click zooms to 200 % and back;
- * - a video and an audio file in the browser's own player, seekable since the hub answers byte ranges;
- * - a PDF in the browser's own viewer in a frame (the hub serves it with frame-ancestors 'self'), with a way to open it
- *   in a tab of its own where a browser shows no PDF in a frame;
- * - HTML in a frame whose `sandbox` lets its scripts run but gives it no origin: the hub's answer carries the same
- *   sandbox and connect-src 'none', so the page reaches neither the hub nor the visitor's session;
- * - text, code, JSON, CSV and Markdown read from the hub and drawn as such (output-text.tsx);
- * - anything else a download.
- *
- * A horizontal swipe on a touch screen moves to the file before or after, unless the image is zoomed.
- */
-
-/** The zoom steps of an image, 1 being the image fitted to the box. */
 export const ZOOMS = [1, 1.5, 2, 3, 4];
 const SWIPE_PX = 48;
 
@@ -118,8 +101,6 @@ function ImageView({ output, zoom, onZoom }: Omit<ViewProps, "onSwipe">) {
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [failed, setFailed] = useState(false);
   if (failed) return <NoPreview output={output} icon={ImageOff}>{t("imageFailed")}</NoPreview>;
-  // Fitted, the image takes the most of the box (less its 1 rem of padding a side) its ratio allows, never more than
-  // its own width; zoomed, a multiple of that.
   const width = size
     ? `calc(min(100cqw - 2rem, (100cqh - 2rem) * ${size.width / size.height}, ${size.width}px) * ${zoom})`
     : undefined;

@@ -30,13 +30,11 @@ const NARROW_HIDDEN = {
 type Props = {
   tokens: AdminToken[];
   caption: string;
-  /** False on a member's own page, where every row is theirs. */
   showLogin?: boolean;
   onNotice: (notice: Notice) => void;
   testId?: string;
 };
 
-/** Tokens and web sessions with their revoke action; the server's order (newest first) is kept. */
 export function TokensTable({ tokens, caption, showLogin = true, onNotice, testId = "tokens-table" }: Props) {
   const t = useTranslations("admin.tokens");
   const tRevoke = useTranslations("admin.revokeToken");
@@ -176,8 +174,6 @@ export function TokensTable({ tokens, caption, showLogin = true, onNotice, testI
   };
 
   const error = write.isError && open ? failure(write.error, { 404: tRevoke("notFound"), 409: tRevoke("conflict") }) : null;
-  // On a phone: the token's kind and number, its state, whose it is and the machine it was made on, and Revoke as an
-  // icon (its name says what it revokes). The login opens the member's page, where their tokens are listed again.
   const mobile = (token: AdminToken): DataListRow => {
     const meta = format.list([...(showLogin ? [token.login] : []), token.host ?? t("noHost")], { type: "unit" });
     return {

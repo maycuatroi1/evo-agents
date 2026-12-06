@@ -6,39 +6,23 @@ import { type Dependency, dependencyGraph, type StepRelations } from "./model";
 
 export type { Dependency, DependencyKind, StepRelations } from "./model";
 
-/**
- * Where the plan graph puts each step and how each dependency is drawn, top to bottom. Pure: no React, no DOM.
- *
- * dagre ranks and orders the steps; a virtual root above every step without a dependency it can draw holds them all
- * in the first row (left alone, dagre's network simplex sinks such a step next to the one that needs it). dagre may
- * order a row against the plan (4, 2, 1); when over half the pairs in the rows are, the whole drawing is mirrored,
- * which keeps its crossings. Lines are routed here, not by dagre or React Flow: a line runs down through a row only in
- * the lane dagre kept free for it, and turns only at the middle of the gap between two rows, so it never crosses the
- * box of another step.
- */
-
 export type Point = { x: number; y: number };
 
 export type GraphNode = StepRelations & {
   key: string;
   index: number;
   step: PlanStep;
-  /** The top-left corner of the step's box. */
   x: number;
   y: number;
   width: number;
   height: number;
-  /** 0 for the first row. */
   row: number;
 };
 
-/** A dependency with its route: `points` is empty unless `kind` is "drawn". */
 export type GraphEdge = Dependency & { points: Point[] };
 
 export type PlanGraph = {
-  /** In plan order. */
   nodes: GraphNode[];
-  /** Every depends_on entry, drawn or not, by the waiting step's plan order. */
   edges: GraphEdge[];
   width: number;
   height: number;
@@ -48,7 +32,6 @@ export type PlanGraph = {
 
 export type GraphSizes = { nodeWidth: number; nodeHeight: number; rowGap: number; columnGap: number };
 
-/** A box of 264 by 52 px, 30 px between rows and 24 between columns: a 9-row plan fits about 700 px at zoom 0.92. */
 export const GRAPH_SIZES: GraphSizes = { nodeWidth: 264, nodeHeight: 52, rowGap: 30, columnGap: 24 };
 
 const ROOT = "root";
@@ -56,7 +39,6 @@ const id = (position: number) => `s${position}`;
 
 type Placed = { cx: number; cy: number };
 
-/** dagre's placement: each step's centre, and the bend points of each drawn line, in dagre's coordinates. */
 function place(steps: readonly PlanStep[], parents: number[][], sizes: GraphSizes) {
   const graph = new dagre.graphlib.Graph();
   graph.setGraph({
@@ -87,7 +69,6 @@ function place(steps: readonly PlanStep[], parents: number[][], sizes: GraphSize
   return { centres, bends };
 }
 
-/** Over half the pairs of steps that share a row stand against plan order. */
 function againstPlan(rows: number[], xs: number[]): boolean {
   let pairs = 0;
   let against = 0;
@@ -101,7 +82,6 @@ function againstPlan(rows: number[], xs: number[]): boolean {
   return against * 2 > pairs;
 }
 
-/** Removes repeated points and the middle of three on one straight line. */
 function simplify(points: Point[]): Point[] {
   const out: Point[] = [];
   for (const point of points) {

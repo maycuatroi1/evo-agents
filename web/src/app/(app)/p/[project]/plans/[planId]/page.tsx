@@ -23,10 +23,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("overview.metaTitle", await names(params)) };
 }
 
-/**
- * One plan: its progress, its steps by status, its repos and the rest of what it holds, read-only, with its active plan
- * run (prefetched with the plan, so the banner renders with the page) and Run plan for a writer.
- */
 export default async function PlanPage({ params }: Props) {
   const { project, planId } = await names(params);
   if (!PROJECT_NAME.test(project) || !PLAN_ID.test(planId)) {

@@ -34,11 +34,6 @@ function Step({ index, done, title, children }: { index: number; done?: boolean;
   );
 }
 
-/**
- * The two steps of Claude's sign-in from the page: open claude.ai (a link, so no popup blocker stands in the way, in a
- * new tab without an opener) and approve, then paste the code it shows. The link waits for the hub's flow; a flow that
- * failed to start says so with Retry.
- */
 export function ClaudeSignInSteps({
   sign,
   codeRef,

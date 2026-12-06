@@ -32,7 +32,6 @@ describe("repoWeb", () => {
   it("links another forge's repo page but knows none of its paths", () => {
     expect(repoWeb("git@git.example.net:team/api.git")).toEqual({ url: "https://git.example.net/team/api", forge: null });
     expect(repoWeb("https://bitbucket.org/team/api.git")).toEqual({ url: "https://bitbucket.org/team/api", forge: null });
-    // A GitHub address that is not owner/repo is a page, not a repo whose branches the page can name.
     expect(repoWeb("https://github.com/example-org")).toEqual({ url: "https://github.com/example-org", forge: null });
   });
 

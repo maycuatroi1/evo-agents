@@ -30,13 +30,6 @@ import { systemPath } from "./support/systems";
 import { toast } from "./support/toast";
 import { workSystem } from "./support/work";
 
-/**
- * Plan runs from the web against the real API: Run plan shows only for a writer, on the plan's page and on its row of
- * the plans list; its dialog says what the run will do and queues one run of kind plan with the worker, runtime, model
- * and timeout picked; the plan's page then follows the run in a banner (its worker, state, steps done and the decision
- * it waits on), the list marks the plan, and while the run is active neither Run plan nor a step's Run this step can be
- * used. The pages never scroll sideways at 375, 768 and 1024 px. The specs play the worker. Pages render in English.
- */
 test.skip(isDeployed, "dispatches plan runs through the local stack");
 
 const PLAN_PATH = (project: string) => `/p/${project}/plans/${PLAN_RUN_PLAN}`;
@@ -61,7 +54,6 @@ test("a reader follows a plan run but is offered no Run plan", async ({ page, me
   await expect(main(page).getByRole("button", { name: "Run plan" })).toHaveCount(0);
   await expect(main(page).getByTestId("plans-read-only")).toContainText("Plans change from the CLI with evo harness step");
 
-  // The writer's plan run shows to the reader as it goes, still without a way to start another.
   const { run } = await planRunUnderway(writer, project, uniqueName("writer-box"));
   await open(page, PLAN_PATH(project));
   const banner = main(page).getByTestId("plan-run-banner");
@@ -88,7 +80,6 @@ test("a writer runs a plan from its page, and the page follows the run until it 
   const dialog = page.getByTestId("plan-run-dialog");
   await expect(dialog.getByRole("heading", { name: "Run plan" })).toBeVisible();
 
-  // What the run will do: the three steps not done, the two repos on the plan's branches, the checkpoint, the push.
   const summary = dialog.getByTestId("plan-run-summary");
   await expect(summary.getByTestId("plan-run-steps")).toContainText("3 steps to run");
   await expect(summary.getByTestId(`plan-run-repo-${REPO}`)).toContainText(PLAN_RUN_BRANCH);
@@ -96,10 +87,8 @@ test("a writer runs a plan from its page, and the page follows the run until it 
   await expect(summary.getByTestId(`plan-run-repo-${HARNESS_REPO}`).getByTestId("plan-run-default-branch")).toHaveText("Default branch");
   await expect(summary.getByTestId("plan-run-checkpoints")).toContainText(PLAN_RUN_TITLES["3"]);
   await expect(summary.getByTestId("plan-run-push")).toContainText(`The plan names the default branch of ${HARNESS_REPO} (main)`);
-  // The dialog has no machine picker: the hub places the run on the nodes of the agent's pool.
   await expect(dialog.getByTestId("dispatch-worker-select")).toHaveCount(0);
 
-  // A typed model goes with a runtime; the models the worker lists are offered in the dropdown.
   await dialog.getByTestId("plan-run-model-select").selectOption({ label: "Another model…" });
   await dialog.getByTestId("plan-run-model-input").fill(MODELS[0]);
   await expect(dialog.getByTestId("plan-run-model-error")).toContainText("Pick a runtime for this model");
@@ -112,7 +101,6 @@ test("a writer runs a plan from its page, and the page follows the run until it 
   await dialog.getByTestId("plan-run-submit").click();
   await expect(dialog).toBeHidden();
 
-  // The hub holds one queued run of kind plan, as asked.
   const [run] = await runsOf(me, project);
   expect(run).toMatchObject({
     kind: "plan",
@@ -138,10 +126,9 @@ test("a writer runs a plan from its page, and the page follows the run until it 
   await expect(banner.getByTestId("plan-run-banner-progress")).toHaveText("1 of 4 steps done");
   await expect(button).toHaveAttribute("aria-disabled", "true");
   await expect(main(page).getByTestId("run-plan-lock")).toHaveText(`Plan run #${run.id} is Queued.`);
-  await button.click({ force: true }); // a locked button opens nothing
+  await button.click({ force: true });
   await expect(dialog).toBeHidden();
 
-  // The worker takes it and starts step 2: the banner follows within one refresh, without a reload.
   expect((await claimRun(live))?.id).toBe(run.id);
   await workerHeartbeat(live, [run.id], { repos: [REPO, HARNESS_REPO], models: MODELS });
   await reportState(live, run.id, { state: "running", session_id: "3f2a9c1e-0000-4000-8000-0000000000bb" });
@@ -150,7 +137,6 @@ test("a writer runs a plan from its page, and the page follows the run until it 
   await expect(banner.getByTestId("plan-run-banner-worker")).toContainText(live.worker.name);
   await expect(banner.getByTestId("plan-run-banner-working")).toContainText(`step 2: ${PLAN_RUN_TITLES["2"]}`, { timeout: 12_000 });
 
-  // The agent asks a decision and waits: the banner says so and links to it.
   const decision = await askDecision(live, run.id, "Deploy the plan-runs build to staging now?");
   await reportState(live, run.id, { state: "waiting" });
   await expect(banner.getByTestId("plan-run-phase")).toHaveText("Waiting for your decision", { timeout: 12_000 });
@@ -159,14 +145,12 @@ test("a writer runs a plan from its page, and the page follows the run until it 
   await expect(banner.getByTestId("plan-run-banner-link")).toHaveAttribute("href", runPath(project, run.id));
   expect((await runOf(me, project, run.id)).state).toBe("waiting");
 
-  // The list marks the plan with the run's state, and offers no Run plan of its own.
   await open(page, `/p/${project}/plans`);
   const row = main(page).getByTestId("plans-list").locator(`[data-plan-id="${PLAN_RUN_PLAN}"]`);
   await expect(row.getByTestId("plan-run-phase")).toHaveAttribute("data-phase", "waiting");
   await expect(row.getByTestId("plan-run-link")).toHaveAccessibleName(`Plan run #${run.id}: Waiting for your decision`);
   await expect(row.getByTestId("plans-run-plan")).toHaveCount(0);
 
-  // The run's page says it is a plan run, with its plan's steps, repos and model.
   await open(page, runPath(project, run.id));
   await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(`Run #${run.id}`);
   await expect(main(page).getByTestId("run-detail")).toHaveAttribute("data-kind", "plan");
@@ -178,7 +162,6 @@ test("a writer runs a plan from its page, and the page follows the run until it 
   await openRunDetails(page);
   await expect(main(page).getByTestId("run-model")).toHaveText(MODELS[0]);
   await expect(main(page).getByTestId("run-repos").locator("li")).toHaveText([`${REPO}on ${PLAN_RUN_BRANCH}`, `${HARNESS_REPO}on main`]);
-  // The step in progress first, then the folds of the steps done and to do.
   await expect(main(page).getByTestId("run-plan-steps-done-toggle")).toHaveText("1 done");
   await expect(main(page).getByTestId("run-plan-steps-todo-toggle")).toHaveText("2 to do");
   const steps = main(page).getByTestId("run-plan-step");
@@ -203,7 +186,6 @@ test("Run plan and Run this step are locked while the plan has a plan run", asyn
   await expect(main(page).getByTestId("run-plan")).toHaveAttribute("data-locked", "planRun");
   await expect(main(page).getByTestId("run-plan")).toHaveAttribute("aria-disabled", "true");
 
-  // A step the plan run holds cannot be dispatched on its own: its button is locked and names the run.
   await open(page, `${PLAN_PATH(project)}/steps/2`);
   const section = main(page).getByTestId("step-runs");
   await expect(section.getByTestId("step-run")).toHaveAttribute("aria-disabled", "true");
@@ -238,7 +220,7 @@ test("plan run pages never scroll sideways at 375, 768 and 1024 px", async ({ pa
   const LONG = "a-rather-long-unbroken-name-that-never-wraps-in-a-banner";
   await seedPlanRunPlan(me, project);
   const { run } = await planRunUnderway(me, project, `${LONG}-worker`, { waiting: true });
-  await seedRunPlan(me, project); // a second plan whose Run plan is free, for the dialog
+  await seedRunPlan(me, project);
   for (const width of [375, 768, 1024]) {
     await page.setViewportSize({ width, height: 900 });
     for (const [path, ready] of [
@@ -248,7 +230,6 @@ test("plan run pages never scroll sideways at 375, 768 and 1024 px", async ({ pa
       [runPath(project, run.id), "run-plan-steps"],
     ] as const) {
       await open(page, path);
-      // The run's steps and details are behind Details.
       if (path === runPath(project, run.id)) await openRunDetails(page, { all: true });
       await expect(main(page).getByTestId(ready).first()).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -284,9 +265,8 @@ test("a writer hands a plan to a system, follows its trace from the plan's page,
   await expect(card).toContainText(system.name);
   await expect(card).toContainText(`Entry agent @${system.lead}`);
   await expect(card).toContainText("A trace takes up to 12 runs and $2.00");
-  await expect(card.getByTestId("plan-run-where-over")).toHaveCount(0); // 3 pending steps, about 6 runs
+  await expect(card.getByTestId("plan-run-where-over")).toHaveCount(0);
 
-  // The keyboard moves to the system; the worker's fields leave the form.
   await worker.focus();
   await page.keyboard.press("ArrowDown");
   await expect(card.getByRole("radio")).toBeChecked();
@@ -300,7 +280,6 @@ test("a writer hands a plan to a system, follows its trace from the plan's page,
   await dialog.getByTestId("plan-run-submit").click();
   await expect(dialog).toBeHidden();
 
-  // No plan run: the entry agent's chat run holds the plan, in a trace of the system.
   expect((await runsOf(me, project)).filter((run) => run.kind === "plan")).toHaveLength(0);
   const handed = toast(page, `Plan handed to system ${system.slug}`);
   await expect(handed).toBeVisible();
@@ -319,7 +298,6 @@ test("a writer hands a plan to a system, follows its trace from the plan's page,
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect.soft(overflow, "the plan's page scrolls sideways at 375 px").toBeLessThanOrEqual(0);
 
-  // The choice is remembered: another plan's dialog opens on the same system.
   await seedRunPlan(me, project);
   await open(page, `/p/${project}/plans/rollout`);
   await main(page).getByTestId("run-plan").click();

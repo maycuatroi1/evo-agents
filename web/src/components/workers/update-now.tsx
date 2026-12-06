@@ -15,12 +15,6 @@ import type { Worker } from "./queries";
 import { type UpdateNowOffer, updateNowOffer, updateNowPhase } from "./self-update";
 import { setUpdateNow } from "./update-worker";
 
-/**
- * Update now, at the foot of the Version card. Its owner sees a button while the worker runs another commit than
- * nightly or its last update failed, greyed with why when the hub would refuse it (a locked version, a daemon that
- * cannot update itself or is too old); with a request open, everyone who may see the worker reads what it waits for,
- * and its owner may cancel it. A hub admin who is not the owner only reads. Nothing shows while the worker runs nightly.
- */
 export function UpdateNow({ worker, isOwner }: { worker: Worker; isOwner: boolean }) {
   const offer = updateNowOffer(worker);
   const last = worker.update_now;
@@ -44,7 +38,6 @@ function ImpossibleLine({ reason }: { reason: string }) {
   );
 }
 
-/** What an open request waits for, with when it was asked. */
 function OpenRequest({ worker }: { worker: Worker }) {
   const t = useTranslations("workers.updateNow");
   const phase = updateNowPhase(worker);
@@ -63,12 +56,6 @@ function OpenRequest({ worker }: { worker: Worker }) {
   );
 }
 
-/**
- * The owner's button: Update now, or Cancel while a request is open. It waits for the hub, then says so in a toast. What
- * the hub refuses with 403, 422 or 503 stays under the button until the next try; a 404 or 409 means the worker changed
- * or the hub has a reason of its own (its version was locked, it runs nightly already), so the page reloads to what the
- * hub holds and the reason stays in a toast, as the Lock version switch does.
- */
 function Controls({ worker, offer }: { worker: Worker; offer: UpdateNowOffer }) {
   const t = useTranslations("workers.updateNow");
   const tErrors = useTranslations("workers.errors");

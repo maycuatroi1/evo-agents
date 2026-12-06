@@ -17,7 +17,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `${decodeURIComponent((await params).plugin)} | ${t("title")}` };
 }
 
-/** One plugin of one market, for every member; a hub admin installs it from here. */
 export default async function MarketPluginRoute({ params }: Props) {
   const found = await params;
   const plugin = decodeURIComponent(found.plugin);

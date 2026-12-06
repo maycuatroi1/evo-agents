@@ -13,7 +13,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("globalTitle") };
 }
 
-/** The hub's global skills, which every signed-in member reads. */
 export default async function GlobalSkillsPage() {
   const place = { kind: "global" } as const;
   const api = await serverApi();

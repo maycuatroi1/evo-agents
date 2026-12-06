@@ -29,12 +29,10 @@ import { useRemoveDevice, useTestPush } from "./use-device-actions";
 
 type Facts = BrowserFacts & { permission: NotificationPermission | null };
 
-/** The hub's push configuration as the page reads it beside the settings. */
 export type ConfigState = { status: "loading" } | { status: "error"; retry: () => void } | { status: "success"; config: PushConfig };
 
 const noSubscribe = () => () => {};
 
-/** What this browser can do, once the page runs in it; null on the server and while hydrating, so both render alike. */
 function useFacts(): Facts | null {
   const raw = useSyncExternalStore(
     noSubscribe,
@@ -47,11 +45,6 @@ function useFacts(): Facts | null {
   return useMemo(() => (raw === null ? null : (JSON.parse(raw) as Facts)), [raw]);
 }
 
-/**
- * This browser's subscription and the device of the hub it is, read once the browser can push. A subscription the
- * browser replaced since this browser's device was added goes to the hub at once, as the service worker's
- * `pushsubscriptionchange` does; one the member never turned on here is left alone.
- */
 function useHeld(active: boolean) {
   const queryClient = useQueryClient();
   const [held, setHeld] = useState<{ endpoint: string | null; mark: DeviceMark | null } | null>(null);
@@ -103,12 +96,6 @@ function HomeScreenSteps() {
   );
 }
 
-/**
- * Push on this browser: whether the hub sends Web Push at all, whether this browser can take it (an iPhone first needs
- * the hub on its Home Screen, with the steps to put it there), whether the site may notify, and then one button that
- * turns push on, the only place the page asks the browser for permission. Once on: a test push and Turn off, which
- * removes the device and ends the subscription.
- */
 export function ThisBrowser({ config: state, devices, className }: { config: ConfigState; devices: PushDevice[] | undefined; className?: string }) {
   const t = useTranslations("notifications.browser");
   const queryClient = useQueryClient();

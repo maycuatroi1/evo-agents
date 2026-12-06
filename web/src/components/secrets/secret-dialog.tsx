@@ -37,20 +37,11 @@ import { Box, FieldError, Hint } from "./secret-form-parts";
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Null to add a secret; a secret to replace it whole, value included. */
   secret: Secret | null;
-  /** The names of the visitor's secrets: adding one of them would replace it. */
   taken: string[];
-  /** Called once the hub kept the secret, for the page to say so after the dialog closes. */
   onSaved: (notice: Notice) => void;
 };
 
-/**
- * Adding a secret, or replacing one whole. The value field is a password input the page never fills: the hub has no
- * copy it could show, so a replace asks for the value again. The value is read from the field when the form is sent,
- * and the field is emptied at that moment, before the hub answers, whatever it answers. The dialog's content mounts
- * each time it opens, so a new opening starts from the hub's state of the secret, or an empty form.
- */
 export function SecretDialog({ open, onOpenChange, secret, taken, onSaved }: Props) {
   const write = usePutSecret();
   const { reset } = write;
@@ -76,7 +67,6 @@ export function SecretDialog({ open, onOpenChange, secret, taken, onSaved }: Pro
   );
 }
 
-/** Today's day after `now` in UTC: the first end a secret may have. */
 function tomorrow(now: number): string {
   return utcDay(new Date(now + 24 * 60 * 60 * 1000).toISOString());
 }
@@ -110,9 +100,6 @@ function SecretFormBody({
   const [minDay] = useState(() => tomorrow(Date.now()));
   const pending = write.pending;
 
-  // A project or worker the secret names stays offered on a replace, even when the visitor no longer writes to that
-  // project or the worker is gone: the hub then says why it refuses.
-  // A forge secret merges into the project's repos: it binds only to projects the visitor administers.
   const forge = form.kind === "forge";
   const projectChoices = useMemo(() => {
     const roles = forge ? ["admin"] : ["writer", "admin"];
@@ -293,7 +280,6 @@ function SecretFormBody({
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${ids}-value`}>{t("value")}</Label>
-          {/* No name attribute: the value is never part of a form submission the browser could make by itself. */}
           <Input
             ref={valueRef}
             id={`${ids}-value`}

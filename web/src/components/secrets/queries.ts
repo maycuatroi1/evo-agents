@@ -6,32 +6,20 @@ import { csrfHeaders } from "@/lib/api/csrf";
 import type { components } from "@/lib/api/schema";
 import type { ApiSource } from "@/lib/queries";
 
-/**
- * What the Secrets page reads and writes (docs/credentials.md). A member sees and changes only their own secrets, a hub
- * admin included; no answer of the hub ever carries a value. A PUT writes the whole secret, value included, so the page
- * sends a value with every save and keeps none of it afterwards.
- */
 type Schemas = components["schemas"];
 export type Secret = Schemas["Secret"];
 export type SecretWrite = Schemas["SecretWrite"];
 export type SecretWritten = Schemas["SecretWritten"];
 export type SecretKind = Secret["kind"];
 
-/** `credentials.SECRET_KINDS` of the API, in its order. */
 export const SECRET_KINDS = ["env", "git", "forge"] as const satisfies readonly SecretKind[];
-/** `credentials.SECRET_NAME`: unique among the owner's secrets. */
 export const SECRET_NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 export const MAX_SECRET_NAME_CHARS = 64;
-/** What an env secret may set, shared with the accounts of an agent. */
 export { DENIED_ENV, DENIED_ENV_PREFIXES, ENV_NAME, MAX_ENV_VAR_CHARS } from "@/lib/secret-rules";
-/** `secrets.MAX_URL_PREFIX_CHARS` and `MAX_USERNAME_CHARS`. */
 export const MAX_URL_PREFIX_CHARS = 2000;
 export const MAX_USERNAME_CHARS = 200;
-/** `credentials.MAX_SECRET_BYTES`: a value is 1 to 16384 bytes of UTF-8. */
 export const MAX_SECRET_BYTES = 16384;
-/** `credentials.MAX_SECRETS_PER_OWNER`. */
 export const MAX_SECRETS_PER_OWNER = 1000;
-/** `credentials.DEFAULT_GIT_USERNAME`: what git sends with the value when no username is given. */
 export const DEFAULT_GIT_USERNAME = "oauth2";
 
 export const secretKeys = {
@@ -39,7 +27,6 @@ export const secretKeys = {
   list: ["secrets", "list"] as const,
 };
 
-/** The visitor's own secrets, by name, without their values. */
 export const secretsQuery = (api: ApiSource) =>
   queryOptions({
     queryKey: secretKeys.list,
@@ -48,13 +35,11 @@ export const secretsQuery = (api: ApiSource) =>
 
 // Writes, each with the session's X-Evo-CSRF header.
 
-/** Create the visitor's secret `name`, or replace it whole; `created` in the answer says which. */
 export async function putSecret(api: ApiClient, name: string, body: SecretWrite): Promise<SecretWritten> {
   const headers = await csrfHeaders(api);
   return call(api.PUT("/v1/secrets/{name}", { params: { path: { name } }, body, headers }));
 }
 
-/** Delete the visitor's secret `name`: its value and bindings go, and the leases of it still out are revoked. */
 export async function deleteSecret(api: ApiClient, name: string): Promise<void> {
   const headers = await csrfHeaders(api);
   await call(api.DELETE("/v1/secrets/{name}", { params: { path: { name } }, headers }));

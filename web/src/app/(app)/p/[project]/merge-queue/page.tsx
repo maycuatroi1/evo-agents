@@ -17,7 +17,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("metaQueue", { project: decodeURIComponent((await params).project) }) };
 }
 
-/** A project's merge queue on GitLab, read on the server so the page renders its merge requests complete. */
 export default async function ProjectMergeQueuePage({ params }: Props) {
   const project = decodeURIComponent((await params).project);
   const t = await getTranslations("states");

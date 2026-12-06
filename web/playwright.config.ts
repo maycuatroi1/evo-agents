@@ -12,12 +12,6 @@ import {
   WEB_PORT,
 } from "./e2e/support/env";
 
-/**
- * Locally and in CI: the Python stack (test Postgres, fake GitHub, `hub serve` from this checkout) and the web's
- * production build, on one origin through the /v1 rewrite. Every spec runs in Chromium; e2e/terminal.spec.ts runs in
- * Firefox too (`pnpm exec playwright install chromium firefox`). With PLAYWRIGHT_BASE_URL set, only the @deployed specs
- * run, against that hub, signed in with the storage state in EVO_E2E_STORAGE_STATE.
- */
 const python = process.env.PYTHON ?? "python3";
 const reuse = process.env.E2E_REUSE_SERVERS === "1";
 const chrome = { ...devices["Desktop Chrome"], locale: "vi-VN", timezoneId: "Asia/Ho_Chi_Minh" };
@@ -29,9 +23,6 @@ export default defineConfig({
   outputDir: "./test-results",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
-  // In CI a failed test runs once more, so a flaky test and a broken one look different in the report, but a test
-  // that passes only on its retry still fails the run: the list summary names it under "flaky", and the github
-  // reporter puts it on the check as an error annotation.
   retries: process.env.CI ? 1 : 0,
   failOnFlakyTests: Boolean(process.env.CI),
   workers: process.env.CI ? 2 : 4,
@@ -53,9 +44,6 @@ export default defineConfig({
         },
       ]
     : [
-        // The branding and the features of the whole hub show on every page: their spec runs alone and first, and
-        // leaves the hub with nothing set, so no Chromium spec sees the hub branded or a feature off. A run that
-        // names other specs runs it too, since a dependency always runs whole.
         { name: "hub-settings", use: chrome, testMatch: HUB_SETTINGS },
         { name: "chromium", use: chrome, testIgnore: HUB_SETTINGS, dependencies: ["hub-settings"] },
         // The web terminal also in Firefox: its websocket under connect-src 'self', and WebAssembly under the CSP.

@@ -58,11 +58,6 @@ function EvolutionRow({ project, item }: { project: string; item: Evolution }) {
   );
 }
 
-/**
- * The Curator's evolutions on its page: each run that rewrote a harness's files or an agent's configuration, newest
- * first, with its state, the iterations it ran, how many candidates stand on its Pareto front, and the proposal it
- * serves. A project with no evolution shows nothing.
- */
 export function EvolveCard({ project }: { project: string }) {
   const t = useTranslations("curator.evolve");
   const found = useQuery(evolutionsQuery(browserApi, project));

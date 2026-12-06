@@ -15,7 +15,6 @@ import { browserApi } from "@/lib/api/browser";
 import { FireOutcomeBadge, KindTag, PausedBadge, Relative, RunLink, ScheduleLine, workText } from "./parts";
 import { type CronFire, cronFiresQuery, type CronJob } from "./queries";
 
-/** The fires of a job, latest due first: when it was due and who pressed Run now, its outcome, its run and why. */
 function FiresTable({ project, job, fires }: { project: string; job: CronJob; fires: CronFire[] }) {
   const t = useTranslations("cron.fires");
   const outcome = useTranslations("cron.outcome");
@@ -76,7 +75,6 @@ function FiresTable({ project, job, fires }: { project: string; job: CronJob; fi
   );
 }
 
-/** What the job is, above its fires: what it starts, when, its owner, its next fire or why it is paused, its cost. */
 function JobFacts({ job }: { job: CronJob }) {
   const t = useTranslations("cron.fires");
   const money = useMoney();
@@ -133,7 +131,6 @@ function SheetBody({ project, job }: { project: string; job: CronJob }) {
   );
 }
 
-/** A job's history in a sheet from the right: the job's facts, then its fires, kept current while it is open. */
 export function FiresSheet({ project, job, onClose }: { project: string; job: CronJob | null; onClose: () => void }) {
   const t = useTranslations("cron.fires");
   return (

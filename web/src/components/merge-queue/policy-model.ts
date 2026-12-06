@@ -1,26 +1,13 @@
-/**
- * The autonomy policy as the web reads and writes it, without React: its keys with their defaults and checks (the
- * same as `evo_agents/hub/autonomy/core.py`, so a mistake is caught before the policy leaves the page; the hub checks
- * again on every write), the form an admin edits, and the body it sends.
- *
- * A body holds only the keys its writer set; a key it leaves out reads as its default. The form shows every key at
- * the value the policy gives it, and the body it sends keeps a key the policy set and the admin left as it was, adds a
- * key whose value the admin changed from its default, and drops a key the admin put back to its default.
- */
-
 export type KeyKind = "choice" | "whole" | "number" | "line" | "optional" | "globs";
 
 export type KeySpec = {
-  /** Dotted within its section, or within a repo: `merge.hold_until`, `jobs.uat_check`. */
   path: string;
   kind: KeyKind;
   default: unknown;
   options?: readonly string[];
   min?: number;
   max?: number;
-  /** For a number: above `min`, not from it. */
   aboveMin?: boolean;
-  /** For a line of text, optional or not. */
   maxChars?: number;
 };
 
@@ -35,7 +22,6 @@ export const MAX_NOTE_CHARS = 1000;
 export type SectionName = "merge" | "judge" | "breaker" | "audit";
 export const SECTION_NAMES: readonly SectionName[] = ["merge", "judge", "breaker", "audit"];
 
-/** `autonomy.KEYS`, grouped by section in the order the hub lists them. */
 export const SECTIONS: Record<SectionName, readonly KeySpec[]> = {
   merge: [
     { path: "merge.opt_in_label", kind: "line", default: "evo-merge", maxChars: 255 },
@@ -59,7 +45,6 @@ export const SECTIONS: Record<SectionName, readonly KeySpec[]> = {
 };
 export const KEYS: readonly KeySpec[] = SECTION_NAMES.flatMap((name) => SECTIONS[name]);
 
-/** `autonomy.REPO_KEYS`. */
 export const REPO_KEYS: readonly KeySpec[] = [
   { path: "mode", kind: "choice", default: "off", options: MODES },
   { path: "target_branch", kind: "optional", default: null, maxChars: 255 },
@@ -68,7 +53,6 @@ export const REPO_KEYS: readonly KeySpec[] = [
   ...JOBS.map((job): KeySpec => ({ path: `jobs.${job}`, kind: "optional", default: null, maxChars: 255 })),
 ];
 
-/** A key's words in the messages: its dotted path with underscores (`merge_hold_until`, `jobs_uat_check`). */
 export function messageKey(path: string): string {
   return path.replaceAll(".", "_");
 }
@@ -79,7 +63,6 @@ function isTree(value: unknown): value is Tree {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** The value at a dotted path of `tree`, or undefined when the tree does not set it. */
 export function readPath(tree: unknown, path: string): unknown {
   let node: unknown = tree;
   for (const part of path.split(".")) {
@@ -99,7 +82,6 @@ function writePath(tree: Tree, path: string, value: unknown): void {
   node[parts.at(-1) as string] = value;
 }
 
-/** The repos a policy names: those of the project (`effective` lists each) and any its body still names. */
 export function policyRepos(effective: unknown): string[] {
   const repos = readPath(effective, "repos");
   return isTree(repos) ? Object.keys(repos).sort((a, b) => a.localeCompare(b)) : [];
@@ -110,17 +92,12 @@ export function policyRepos(effective: unknown): string[] {
 export type KeyValues = Record<string, string>;
 export type PolicyForm = { global: KeyValues; repos: Record<string, KeyValues>; note: string };
 
-/** A value as its field holds it. */
 export function fieldText(spec: KeySpec, value: unknown): string {
   if (value === null || value === undefined) return "";
   if (spec.kind === "globs") return Array.isArray(value) ? value.join("\n") : "";
   return String(value);
 }
 
-/**
- * The form of a policy: each key at the value the policy gives it. A repo's target branch shows what the body sets,
- * empty for the repo's default branch, which its field names as a placeholder.
- */
 export function policyForm(policy: { policy: Tree; effective: Tree }): PolicyForm {
   const global: KeyValues = {};
   for (const spec of KEYS) global[spec.path] = fieldText(spec, readPath(policy.effective, spec.path) ?? spec.default);
@@ -154,12 +131,10 @@ const NUMBER = /^-?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?$/;
 const WHOLE = /^-?\d+$/;
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
-/** A line `_line` of the hub takes: printable, one line, no space at either end. */
 function goodLine(text: string, max: number): boolean {
   return text.length > 0 && text.length <= max && !CONTROL.test(text) && text === text.trim();
 }
 
-/** The value a field gives its key, or a problem. Text fields are trimmed first. */
 export function parseField(spec: KeySpec, raw: string): { value: unknown } | { problem: Problem } {
   const text = spec.kind === "globs" ? raw : raw.trim();
   switch (spec.kind) {
@@ -197,7 +172,6 @@ function same(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-/** Whether the body keeps a key: the policy set it and the admin left it, or its value is not the default. */
 function kept(spec: KeySpec, value: unknown, held: unknown): boolean {
   if (held !== undefined && same(value, held)) return true;
   return !same(value, spec.default);
@@ -205,7 +179,6 @@ function kept(spec: KeySpec, value: unknown, held: unknown): boolean {
 
 export type RepoFacts = { origin: string | null; listed: boolean };
 
-/** Whether a repo lives on github.com, where the Curator's tiers decide what the hub merges: auto is refused there. */
 export function onGithub(origin: string | null | undefined): boolean {
   if (!origin) return false;
   try {
@@ -217,12 +190,6 @@ export function onGithub(origin: string | null | undefined): boolean {
 
 export type PolicyResult = { body: Tree; problems: null } | { body: null; problems: PolicyProblems };
 
-/**
- * The body the form makes of `held` (the policy's newest body), or the problems of its fields. A repo the project no
- * longer lists is dropped, as the hub would refuse it; one on github.com may not be set to auto. A section the form
- * does not edit (loop, context, the Token strategy's routing) is kept as `held` has it, since a write replaces the
- * whole body.
- */
 export function policyBody(form: PolicyForm, held: Tree, repos: Record<string, RepoFacts>): PolicyResult {
   const problems: PolicyProblems = { global: {}, repos: {} };
   const body: Tree = {};
@@ -255,13 +222,11 @@ export function policyBody(form: PolicyForm, held: Tree, repos: Record<string, R
   return wrong > 0 ? { body: null, problems } : { body, problems: null };
 }
 
-/** How many fields are wrong. */
 export function problemCount(problems: PolicyProblems): number {
   const repos = Object.values(problems.repos).reduce((sum, found) => sum + Object.keys(found).length, 0);
   return Object.keys(problems.global).length + repos + (problems.note ? 1 : 0);
 }
 
-/** The repo key of a dotted policy key (`repos.<repo>.jobs.uat_check`), read from its known end: a repo's name may hold a dot. */
 export function splitKey(key: string): { repo: string | null; path: string } {
   if (!key.startsWith("repos.")) return { repo: null, path: key };
   const rest = key.slice("repos.".length);
@@ -271,13 +236,11 @@ export function splitKey(key: string): { repo: string | null; path: string } {
   return { repo: null, path: key };
 }
 
-/** The spec of a dotted key, a repo's or the policy's own; null for a key this web does not know. */
 export function specOf(key: string): KeySpec | null {
   const { repo, path } = splitKey(key);
   return (repo === null ? KEYS : REPO_KEYS).find((spec) => spec.path === path) ?? null;
 }
 
-/** Whether `value` is the default of `spec`, so a view can say "default" beside it. */
 export function isDefault(spec: KeySpec, value: unknown): boolean {
   return same(value ?? null, spec.default);
 }
@@ -300,7 +263,6 @@ function count(value: string | null, min: number): number | null {
   return number >= min ? number : null;
 }
 
-/** `?revision=N` (an older revision), `?edit=1` (the form), `?from=N&to=M` (the comparison). */
 export function readPolicyView(params: Params): PolicyView {
   return {
     revision: count(param(params, "revision"), 1),

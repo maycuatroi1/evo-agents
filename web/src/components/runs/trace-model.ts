@@ -7,45 +7,13 @@ export { type DiffStat, diffStat };
 export { OUTPUT_LINES, TOOL_KINDS, TRACE_VIRTUAL_THRESHOLD } from "./trace-types";
 export type { AgentItem, PlanEntry, RawEvent, Thought, Tone, ToolCall, ToolItem, ToolKind, ToolStatus, TraceEvent, TraceItem } from "./trace-types";
 
-/**
- * How the Trace tab of a run's page reads the run's events (the same stream as the Raw log): one item per thing the
- * agent did, in the order it did them.
- *
- * - The agent's words: consecutive `agent_message_chunk` events are one message. A turn ends at anything else the
- *   trace shows, and at a `usage_update` (a runtime reports usage once a turn or a step ends). The adapters of this
- *   repository send whole blocks of text, so chunks are joined as paragraphs.
- * - Its thinking: `agent_thought_chunk` events fold into the message that follows them ("Thought for 9s"), timed from
- *   the event before the first of them to the last of them, or stand alone when a tool call follows.
- * - Tool calls: a `tool_call` and its `tool_call_update` events, matched by `toolCallId`, are one row with its title,
- *   kind, main argument, status, duration (from the times of the events), exit code when the runtime gives one, and
- *   output (the update's `content`, else its `rawOutput`). An update that comes before its call makes the row, and the
- *   call fills it in when it comes.
- * - A `plan` is a checklist, a `user_message` the owner's words (or answer to a decision), a `state` a move between
- *   states, a `system` event a line of the worker's, or "Asked you" when it reports a decision the agent asked.
- * - `output` events, a runtime's events no adapter maps, fold together in their raw form; so does an event of a kind
- *   this page does not know.
- *
- * Events are read in seq order whatever order they come in, and each seq once. Bodies come from three runtimes, so
- * every key is read defensively. Pure functions, shared by the page and its tests.
- */
-
-/** A tool's own name, as opposed to a command or a path some runtimes give as its title. */
 const TOOL_NAME = /^[A-Za-z][A-Za-z0-9_:-]{0,47}$/;
 
-/**
- * How a tool call is named: a tool's own name ("Bash", "TodoWrite", "mcp__hub__search") heads it, null when the runtime
- * gave none (the caller names the kind instead); a title that is a command or a path (Codex, opencode) is what the call
- * did, as its argument when the input names nothing.
- */
 export function toolLabel(tool: Pick<ToolCall, "title" | "arg">): { name: string | null; arg: string | null } {
   const name = tool.title !== null && TOOL_NAME.test(tool.title) ? tool.title : null;
   return { name, arg: tool.arg ?? (name ? null : tool.title) };
 }
 
-/**
- * The run's events as the Trace shows them. `events` may come in any order and repeat a seq; the trace reads each seq
- * once, in order.
- */
 export function buildTrace(events: readonly TraceEvent[]): TraceItem[] {
   const ordered = [...events].sort((a, b) => a.seq - b.seq);
   const items: TraceItem[] = [];
@@ -113,8 +81,6 @@ export function buildTrace(events: readonly TraceEvent[]): TraceItem[] {
         break;
       }
       case "tool_call_update": {
-        // An update changes a row already shown (or makes one): the agent's message around it goes on. One without an
-        // id, which ACP does not allow but a hand-made event may be, goes to the latest call still without a result.
         const id = str(body.toolCallId) ?? str(body.id);
         let tool = id !== null ? tools.get(id) : latestOpen(items);
         if (!tool) {
@@ -197,18 +163,15 @@ export function buildTrace(events: readonly TraceEvent[]): TraceItem[] {
   return items;
 }
 
-/** The first OUTPUT_LINES lines of `text`, and how many lines it has in all. */
 export function cutOutput(text: string, lines = OUTPUT_LINES): { shown: string; total: number; cut: boolean } {
   const all = text.replace(/\n$/, "").split("\n");
   return { shown: all.slice(0, lines).join("\n"), total: all.length, cut: all.length > lines };
 }
 
-/** Whether a tool row starts open: a failed call is open, so what went wrong shows without a click. */
 export function openByDefault(tool: ToolCall): boolean {
   return tool.status === "failed" || (tool.exitCode !== null && tool.exitCode !== 0);
 }
 
-/** A duration as its parts, for "48.2s", "8m 12s", "1h 5m". */
 export function durationParts(ms: number): { hours: number; minutes: number; seconds: number; tenths: number } {
   const tenths = Math.floor(ms / 100);
   const seconds = Math.floor(ms / 1000);

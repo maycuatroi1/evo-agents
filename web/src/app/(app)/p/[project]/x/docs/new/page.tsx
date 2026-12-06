@@ -12,7 +12,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("new", { project: decodeURIComponent((await params).project) }) };
 }
 
-/** A new document of the project. */
 export default async function DocsNewRoute({ params }: Props) {
   return <NewDocumentPage project={await projectParam(params)} />;
 }

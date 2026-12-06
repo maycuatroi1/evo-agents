@@ -97,16 +97,9 @@ import { chainSpec, putSystemByApi, systemPath, systemsPath } from "./support/sy
 import { createSprintByApi, createTaskByApi, SAMPLE_TASKS, taskPath, tasksPath } from "./support/tasks";
 import { AGENT_COMMIT, CHECKOUTS, heartbeat, NIGHTLY_COMMIT, registerWorker, RUNTIMES } from "./support/workers";
 
-/**
- * axe (WCAG 2.2 A and AA rules) on every page of the web, in light and dark: no serious or critical violation.
- * Later steps add their pages to PAGES; each entry opens the page in a given state and waits for its content.
- * Pages render in the default language, English, and entries find what they click by role, test id or ARIA
- * state rather than by copy.
- */
 type Context = { page: Page; me: Member; hidden: string };
 type Entry = { name: string; open: (context: Context) => Promise<void>; deployed?: boolean };
 
-/** Memories in the first project of `me` (a writer up to customer; the project's hub sink clears internal). */
 async function seedMemories(me: Member) {
   const api = await apiOf(me);
   const project = me.projects[0];
@@ -125,10 +118,6 @@ async function seedMemories(me: Member) {
   return { runbook };
 }
 
-/**
- * Three workers of `me`: idle with what a heartbeat reports (its commit, and an update that failed while it has waited
- * half a day for an idle moment), offline, and draining on a daemon that cannot update itself; returns the idle one.
- */
 async function seedWorkers(me: Member) {
   const project = me.projects[0];
   const idle = await registerWorker(me, { name: uniqueName("idle"), projects: [project], slots: 2, labels: ["macos", "gpu"] });
@@ -148,7 +137,6 @@ async function seedWorkers(me: Member) {
   return idle;
 }
 
-/** A new project where `me` is an admin, with repos on GitLab and two revisions of its policy. */
 async function mergeQueueProject(me: Member): Promise<string> {
   const project = uniqueName("mq");
   const hub = new HubAdmin();
@@ -159,7 +147,6 @@ async function mergeQueueProject(me: Member): Promise<string> {
   return project;
 }
 
-/** The runs plan in the first project of `me`, a live worker, and two runs: one failed on it, one queued. */
 async function seedRuns(me: Member) {
   const project = me.projects[0];
   await seedRunPlan(me, project);
@@ -170,7 +157,6 @@ async function seedRuns(me: Member) {
   return { project, live, failing, waiting };
 }
 
-/** A run of `me` that their worker started, with a few lines in its log. */
 async function seedLiveRun(me: Member) {
   const project = me.projects[0];
   await seedRunPlan(me, project);
@@ -178,8 +164,6 @@ async function seedLiveRun(me: Member) {
   const [run] = await dispatch(me, project, ["2"]);
   await claimRun(live);
   await startRun(live, run.id);
-  // A trace with an item of each kind: thinking, words, a plan, a failed call (open, its output on term-bg), a raw
-  // runtime event, a usage report and a verify line.
   await sendEvents(live, run.id, [
     { kind: "agent_thought_chunk", body: { content: { type: "text", text: "Step 2 needs the queue table first." } } },
     say("Reading the plan."),
@@ -193,7 +177,6 @@ async function seedLiveRun(me: Member) {
   return { project, live, run };
 }
 
-/** Two secrets of `me` for the first project: a variable, and a git credential for one worker that ends in 30 days. */
 async function seedSecrets(me: Member) {
   const project = me.projects[0];
   const worker = await registerWorker(me, { name: uniqueName("mini"), projects: [project] });
@@ -208,7 +191,6 @@ async function seedSecrets(me: Member) {
   });
 }
 
-/** Accounts of `me`: a Claude subscription and an API key, two Lark variables for one line, a GitLab token. */
 async function seedAccounts(me: Member) {
   const projects = [me.projects[0]];
   const env = (name: string, env_var: string) => putSecretByApi(me, name, { kind: "env", env_var, projects, value: secretValue("a11y") });
@@ -219,11 +201,6 @@ async function seedAccounts(me: Member) {
   await env("gitlab-token", "GITLAB_TOKEN");
 }
 
-/**
- * Agents of the first project of `me`, made its admin: one that limits five axes (credentials to none), with an
- * avatar, instructions, an account of its own and a run under it, which a worker of `me` carrying the label it allows
- * makes possible, and one deleted; returns the first's handle.
- */
 async function seedAgents(me: Member) {
   const project = me.projects[0];
   await new HubAdmin().grant(project, me.login, "admin", "customer");
@@ -254,12 +231,6 @@ async function seedAgents(me: Member) {
   return handle;
 }
 
-/**
- * A chat of `me` with another person and the default agent of their first project: a message that mentions the default
- * agent of their second project, which is not in the chat (so the hub answers in its thread why it took no work), a
- * reply and a reaction on it; then, with a worker, a mention the agent takes, its run claimed and its reply in the
- * thread, linking a draft pull request.
- */
 async function seedChat(me: Member) {
   const project = me.projects[0];
   const mai = await signedInPerson("a11y-mai", [project]);
@@ -276,10 +247,6 @@ async function seedChat(me: Member) {
   return { chat, root, asked };
 }
 
-/**
- * A chat of `me` with the default agent of their first project whose two mentions' runs are on their way: the first
- * claimed by its worker and opening a repo, the second waiting for that worker. The chat.
- */
 async function seedChatProgress(me: Member) {
   const project = me.projects[0];
   const live = await chatWorker(me, project, uniqueName("a11y-setup"), 2);
@@ -293,11 +260,6 @@ async function seedChatProgress(me: Member) {
   return chat;
 }
 
-/**
- * The direct chat of `me` with the default agent of their first project: a question the agent answered (its run, a
- * draft pull request and a code block), the member's reply to that answer and a new question, then the agent's answer
- * to the reply, which quotes it since the question came between; the question waits for the worker. The chat.
- */
 async function seedDirectChat(me: Member) {
   const project = me.projects[0];
   const chat = await openDirectByApi(me, project);
@@ -317,7 +279,6 @@ async function seedDirectChat(me: Member) {
   return chat;
 }
 
-/** A session of the default agent of the first project of `me` in three turns, the last one running: the runs' ids. */
 async function seedChatSession(me: Member): Promise<number[]> {
   const project = me.projects[0];
   const live = await chatWorker(me, project, uniqueName("a11y-session"));
@@ -330,10 +291,6 @@ async function seedSkill(me: Member) {
   await publishSkill(await apiOf(me), bundle, "team-notes", me.projects[0], { repo: "example-org/skills", commit: "0123abc" });
 }
 
-/**
- * Home's every card, in the first project of `me`: a plan run waiting for their decision, a step run at work and one
- * that failed (with Rerun), and their two workers.
- */
 async function seedHome(me: Member) {
   const project = me.projects[0];
   await seedPlanRunPlan(me, project);
@@ -343,12 +300,6 @@ async function seedHome(me: Member) {
   await startRun(live, waiting.id);
 }
 
-/**
- * Tasks in a project of `owner`, an admin of it, for the Tasks pages: srs and tasks enabled, the sample SRS imported,
- * the runs plan and a run of its step 2, the active Sprint 7, and four tasks in it, one per column but the backlog;
- * T-1 links a use case, a business rule, the plan step, the run and a pull request, has `other` as its assignee and a
- * comment; T-4 is cancelled, off the board.
- */
 async function seedTasks(owner: Account, project: string, other: string) {
   await enableSrs(owner, project);
   await enableTasks(owner, project);
@@ -428,7 +379,7 @@ const PAGES: Entry[] = [
     name: "project picker open",
     deployed: true,
     open: async ({ page }) => {
-      await page.goto("/today"); // Home has no sidebar: its rail opens the hub's menu as a sheet
+      await page.goto("/today");
       await page.getByTestId("project-switcher").click();
       await expect(page.getByTestId("project-switcher-menu")).toBeVisible();
     },
@@ -452,7 +403,6 @@ const PAGES: Entry[] = [
   {
     name: "a project's Curator, its proposals, a proposal, its history, graph health, runtime and charter, read by a writer",
     open: async ({ page, me }) => {
-      // The charter is an admin's: another member is the project's admin and owns the night shift's worker.
       const project = me.projects[0];
       const owner = newAccount("owner");
       await new HubAdmin().grant(project, owner.login, "admin", "internal");
@@ -485,7 +435,6 @@ const PAGES: Entry[] = [
   {
     name: "a project's Releases with a stopped cycle and the cycles before it, read by a writer",
     open: async ({ page, me }) => {
-      // The schedule is an admin's: another member is the project's admin and owns it.
       const project = me.projects[0];
       const owner = newAccount("owner");
       await new HubAdmin().grant(project, owner.login, "admin", "internal");
@@ -615,7 +564,6 @@ const PAGES: Entry[] = [
       await grantOn(kg.project, me.login, "reader", "customer");
       await open(page, buildsPath(kg.project));
       await expect(page.getByTestId("kg-graph-in-use")).toBeVisible();
-      // the commit each source read: a link out with its own name, a copy button, a badge for docs behind main
       await expect(page.getByTestId("kg-commits").getByTestId("source-commit")).toHaveCount(2);
       await expect(page.getByTestId("kg-commits").getByTestId("source-behind")).toBeVisible();
     },
@@ -627,7 +575,6 @@ const PAGES: Entry[] = [
       await grantOn(kg.project, me.login, "reader", "customer");
       await open(page, nodePath(kg.project, HUB_NODE));
       await graphReady(page);
-      // the group of its 160 notes, cut to the most linked with a way to the rest (kg.spec.ts opens it)
       await expect(page.getByTestId("neighbour-group-more").first()).toBeVisible();
     },
   },
@@ -736,7 +683,7 @@ const PAGES: Entry[] = [
       await page.goto("/workers?view=workers");
       await expect(page.locator("#main").getByTestId("workers-table").locator("tbody tr")).toHaveCount(3);
       await expect(page.locator("#main").getByTestId("workers-summary")).toBeVisible();
-      await expect(page.locator("#main").getByTestId("worker-update")).toHaveCount(2); // failed, and can't self-update
+      await expect(page.locator("#main").getByTestId("worker-update")).toHaveCount(2);
     },
   },
   {
@@ -746,7 +693,7 @@ const PAGES: Entry[] = [
       await page.getByTestId("workers-register").click();
       const dialog = page.getByTestId("register-dialog");
       await dialog.getByTestId("register-labels").fill("bad/label");
-      await dialog.getByTestId("register-create").click(); // shows the field errors
+      await dialog.getByTestId("register-create").click();
       await expect(dialog.getByTestId("register-name")).toHaveAttribute("aria-invalid", "true");
       await expectNoSeriousViolations(page, "register form with errors");
       await dialog.getByTestId("register-tab-cli").click();
@@ -813,7 +760,7 @@ const PAGES: Entry[] = [
       await page.locator("#main").getByTestId("secrets-add").click();
       const dialog = page.getByTestId("secret-dialog");
       await dialog.getByTestId("secret-kind-git").click();
-      await dialog.getByTestId("secret-save").click(); // shows the field errors
+      await dialog.getByTestId("secret-save").click();
       await expect(dialog.getByTestId("secret-name")).toHaveAttribute("aria-invalid", "true");
       await expectNoSeriousViolations(page, "add secret with errors");
       await page.keyboard.press("Escape");
@@ -977,7 +924,7 @@ const PAGES: Entry[] = [
       await dialog.getByTestId("share-kind").selectOption("unit");
       await expect(dialog.getByTestId("share-save")).toBeDisabled();
       await dialog.getByTestId("share-terms-ack").check();
-      await dialog.getByTestId("share-save").click(); // shows the field errors
+      await dialog.getByTestId("share-save").click();
       await expect(dialog.getByTestId("share-unit-error")).toBeVisible();
     },
   },
@@ -1007,7 +954,6 @@ const PAGES: Entry[] = [
     name: "runs list with its summary, facets and a failed run",
     open: async ({ page, me }) => {
       await seedRuns(me);
-      // Every run: the page opens on Running, and these two are queued and failed.
       await open(page, `/p/${me.projects[0]}/runs?state=all`);
       await expect(page.locator("#main").getByTestId("runs-table").locator("tbody tr")).toHaveCount(2);
       await expect(page.locator("#main").getByTestId("runs-summary")).toBeVisible();
@@ -1043,8 +989,6 @@ const PAGES: Entry[] = [
       await dialog.getByTestId("dispatch-settled").locator("summary").click();
       await expect(dialog.getByTestId("dispatch-worker-select")).toHaveCount(0);
       await expectNoSeriousViolations(page, "dispatch, worker filled in");
-      // A click moves the pointer and clicks at once, so the timer of the hover could open the tip just before the
-      // click toggles it closed. Once the hover has shown it, a click keeps it shown.
       const info = dialog.getByTestId("dispatch-runtime-info");
       await info.hover();
       await expect(info).toHaveAttribute("data-state", /open/);
@@ -1109,7 +1053,7 @@ const PAGES: Entry[] = [
       await expectNoSeriousViolations(page, "agent page with its accounts");
       await card.getByTestId("agent-account-add").click();
       const dialog = page.getByTestId("agent-account-dialog");
-      await dialog.getByTestId("agent-account-dialog-save").click(); // shows the field errors
+      await dialog.getByTestId("agent-account-dialog-save").click();
       await expect(dialog.getByTestId("agent-account-name-error")).toBeVisible();
       await expect(dialog.getByTestId("agent-account-workers")).toBeVisible();
       await expectNoSeriousViolations(page, "add agent account form");
@@ -1175,7 +1119,7 @@ const PAGES: Entry[] = [
       await page.locator("#main").getByTestId("agents-new").click();
       const dialog = page.getByTestId("agent-dialog");
       await dialog.getByTestId("agent-handle-input").fill(project);
-      await dialog.getByTestId("agent-save").click(); // shows the field errors
+      await dialog.getByTestId("agent-save").click();
       await expect(dialog.getByTestId("agent-form-problems")).toBeVisible();
       for (const axis of ["credential", "tool", "skill", "worker", "project", "model", "runtime"]) {
         await dialog.getByTestId(`agent-axis-${axis}-allowlist`).click();
@@ -1228,7 +1172,6 @@ const PAGES: Entry[] = [
     open: async ({ page, me }) => {
       const { chat } = await seedChat(me);
       await open(page, "/chats");
-      // The agent's reply; Mai's came before the member's own message, which marks the chat read up to it.
       await expect(page.locator("#main").locator(`[data-testid="chat-row"][data-chat-id="${chat.id}"]`)).toHaveAttribute("data-unread", "1");
       await expect(page.locator("#main").getByTestId("chats-none-open")).toBeVisible();
       await expectNoSeriousViolations(page, "chats list");
@@ -1393,7 +1336,7 @@ const PAGES: Entry[] = [
     open: async ({ page, me }) => {
       const { project } = await seedRuns(me);
       await open(page, `/p/${project}/runs`);
-      await expect(page.getByTestId("palette-trigger-key")).toBeAttached(); // the shell has hydrated
+      await expect(page.getByTestId("palette-trigger-key")).toBeAttached();
       await page.keyboard.press("ControlOrMeta+k");
       const palette = page.getByTestId("command-palette");
       for (const group of ["actions", "runs", "plans", "workers", "goto"]) {
@@ -1421,7 +1364,7 @@ const PAGES: Entry[] = [
     open: async ({ page, me }) => {
       await seedRuns(me);
       await open(page, `/p/${me.projects[0]}/runs`);
-      await expect(page.getByTestId("palette-trigger-key")).toBeAttached(); // the shell has hydrated
+      await expect(page.getByTestId("palette-trigger-key")).toBeAttached();
       await expect(page.locator('#main [data-testid="runs-dispatch"] [data-shortcut="dispatch"]')).toBeVisible();
       await page.getByTestId("nav-workers").hover();
       await expect(page.locator('[data-testid="nav-workers"] [data-shortcut="goWorkers"]')).toBeVisible();
@@ -1452,7 +1395,6 @@ const PAGES: Entry[] = [
       const { project, run } = await seedLiveRun(me);
       await open(page, runPath(project, run.id));
       await expect(page.locator("#main").getByTestId("log-status")).toHaveAttribute("data-status", "live");
-      // The failed call open under its group's row, the row then opened on its calls.
       await expect(page.locator("#main").getByTestId("trace-tool")).toHaveAttribute("open", "");
       await page.locator("#main").getByTestId("trace-group-toggle").click();
       await expect(page.locator("#main").getByTestId("trace-group-toggle")).toHaveAttribute("aria-expanded", "true");
@@ -1513,7 +1455,6 @@ const PAGES: Entry[] = [
       const { project, run } = await seedLiveRun(me);
       await page.setViewportSize({ width: 375, height: 812 });
       await open(page, runPath(project, run.id));
-      // The overview: the head, the trace's latest rows and the way to the full trace; then the trace's own screen.
       await expect(page.locator("#main").getByTestId("run-trace-preview-row").first()).toBeVisible();
       await expectNoSeriousViolations(page, "run page at 375 px, its overview");
       await openRunDetails(page);
@@ -1611,7 +1552,6 @@ const PAGES: Entry[] = [
       await expect(page.locator("#main").getByTestId("inbox-waiting").getByTestId("notification")).toHaveCount(1);
       await page.locator("#main").getByTestId("notification-toggle").click();
       await expect(page.locator("#main").getByTestId("notice-commits")).toBeVisible();
-      // The decision alone is unread: a push only reports, read from the start under the Inbox's reports.
       await expect(page.getByTestId("inbox-bell")).toHaveAttribute("data-unread", "1");
       await page.locator("#main").getByTestId("notification-body-toggle").click();
       await expect(page.locator("#main").getByTestId("notification-body-toggle")).toHaveAttribute("aria-expanded", "true");
@@ -1636,7 +1576,6 @@ const PAGES: Entry[] = [
       await expect(sheet.getByTestId("decision-context-markdown")).toBeVisible();
       await expect(sheet.getByTestId("decision-parks")).toBeVisible();
       await expectNoSeriousViolations(page, "decision with its answer form");
-      // The agent's pick is chosen for the owner; clear it to send nothing.
       await sheet.getByTestId("decision-clear-option").click();
       await sheet.getByTestId("decision-send").click();
       await expect(sheet.getByTestId("decision-problem")).toBeVisible();
@@ -1654,7 +1593,6 @@ const PAGES: Entry[] = [
       await sheet.getByTestId("decision-text").fill("After the backup.");
       await sheet.getByTestId("decision-send").click();
       await expect(sheet.getByTestId("decision-answer")).toBeVisible();
-      // The answer's toast is on screen while axe looks.
       await expect(page.getByTestId("toast").first()).toBeVisible();
     },
   },
@@ -1682,7 +1620,6 @@ const PAGES: Entry[] = [
       await expect(page.locator("#main").getByTestId("notification")).toHaveCount(1);
       await expectNoSeriousViolations(page, "inbox at 375 px");
       await open(page, `/inbox?decision=${decision}`);
-      // The decision is a screen of its own: the phone's whole width, Back to Inbox at hand, the answer's bar at its foot.
       const screen = page.getByTestId("decision-sheet");
       await expect(screen).toHaveAttribute("data-layout", "screen");
       await expect(screen.getByTestId("decision-form")).toBeVisible();
@@ -1868,7 +1805,7 @@ const PAGES: Entry[] = [
     name: "small screen with the sidebar open",
     open: async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 812 });
-      await page.goto("/today"); // Home has no top bar: its rail's menu button opens the same sheet
+      await page.goto("/today");
       await page.locator('button[data-sidebar="trigger"]').click();
       await expect(page.getByRole("dialog")).toBeVisible();
     },
@@ -2250,17 +2187,12 @@ const PAGES: Entry[] = [
   },
 ];
 
-/**
- * The admin area, opened by the stack's hub admin; each entry waits for its content (step 25). `slow` says why a check
- * gets three times the timeout: two pages run axe twice over a list that grows with every member the suite made before
- * them, which on a loaded machine takes longer than 30 s.
- */
 const ADMIN_PAGES: { name: string; open: (page: Page) => Promise<void>; slow?: string }[] = [
   {
     name: "org chart as a hub admin, with Unplaced and the add-seat form with errors",
     slow: "two axe passes over /org, whose Unplaced lists every member the suite made so far",
     open: async (page) => {
-      test.setTimeout(60_000); // two axe passes, which went past 30 s on a loaded machine
+      test.setTimeout(60_000);
       const slug = await unitByApi("a11y-org");
       await page.goto("/org");
       await expect(page.locator("#main").getByTestId("org-unplaced")).toBeVisible();
@@ -2268,7 +2200,7 @@ const ADMIN_PAGES: { name: string; open: (page: Page) => Promise<void>; slow?: s
       await page.locator("#main").locator(`[data-testid="org-unit"][data-slug="${slug}"] > div`).first().getByTestId("org-unit-menu").click();
       await page.getByTestId("org-action-add-seat").click();
       const dialog = page.getByTestId("org-seat-dialog");
-      await dialog.getByTestId("org-seat-dialog-save").click(); // shows the field errors
+      await dialog.getByTestId("org-seat-dialog-save").click();
       await expect(dialog.getByTestId("org-seat-login")).toHaveAttribute("aria-invalid", "true");
     },
   },
@@ -2304,7 +2236,7 @@ const ADMIN_PAGES: { name: string; open: (page: Page) => Promise<void>; slow?: s
       await page.goto("/admin/members");
       await page.getByTestId("grant-open").click();
       const dialog = page.getByTestId("grant-dialog");
-      await dialog.getByTestId("grant-continue").click(); // shows the field errors
+      await dialog.getByTestId("grant-continue").click();
       await expect(dialog.getByTestId("grant-login")).toHaveAttribute("aria-invalid", "true");
       await expectNoSeriousViolations(page, "grant form with errors");
       await dialog.getByTestId("grant-login").fill("e2e-someone");
@@ -2335,12 +2267,12 @@ const ADMIN_PAGES: { name: string; open: (page: Page) => Promise<void>; slow?: s
     name: "admin audit, filtered and on its second page",
     open: async (page) => {
       const busy = newAccount("busy");
-      for (let i = 0; i < 26; i += 1) await machineToken(busy); // more rows than one page holds
+      for (let i = 0; i < 26; i += 1) await machineToken(busy);
       await page.goto(`/admin/audit?actor=${busy.login}&limit=25`);
       await expect(page.getByTestId("audit-table")).toBeVisible();
       await expectNoSeriousViolations(page, "audit");
       await page.getByTestId("pager-next").click();
-      await expect(page.getByTestId("pager-page")).toHaveText(/\b2$/); // "Page 2" in English, "Trang 2" in Vietnamese
+      await expect(page.getByTestId("pager-page")).toHaveText(/\b2$/);
     },
   },
   {
@@ -2353,7 +2285,6 @@ const ADMIN_PAGES: { name: string; open: (page: Page) => Promise<void>; slow?: s
   {
     name: "admin members and audit on a small screen",
     open: async (page) => {
-      // Scoped to <main>: a viewport change while a page streams in can leave the server's copy hidden outside it.
       await page.setViewportSize({ width: 375, height: 812 });
       await page.goto("/admin/audit");
       await expect(page.locator("#main").getByTestId("audit-table")).toBeVisible();
@@ -2363,7 +2294,6 @@ const ADMIN_PAGES: { name: string; open: (page: Page) => Promise<void>; slow?: s
     },
   },
   {
-    // The branding as a hub with nothing set has it: the spec that sets one (branding.spec.ts) runs first and clears it.
     name: "admin branding with its colours, their contrast, the images and the history",
     open: async (page) => {
       await page.goto("/admin/branding");

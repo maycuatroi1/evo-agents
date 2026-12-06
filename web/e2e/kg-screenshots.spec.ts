@@ -4,10 +4,6 @@ import { expect, test } from "./support/fixtures";
 import { newAccount } from "./support/hub";
 import { buildsPath, explorerReady, graphReady, HUB_NODE, kgPath, kgProject, nodePath, open, queueBuild, SHARED_NODE, sharedKg } from "./support/kg";
 
-/**
- * Review screenshots of the knowledge graph pages, light and dark, desktop and 375 px, written to
- * E2E_SCREENSHOT_DIR. Skipped unless it is set; it asserts nothing beyond the pages being ready.
- */
 const dir = process.env.E2E_SCREENSHOT_DIR;
 
 test.describe("knowledge graph screenshots", () => {

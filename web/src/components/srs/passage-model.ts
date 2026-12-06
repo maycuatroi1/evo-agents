@@ -1,16 +1,8 @@
 import type { SrsComment } from "./api";
 
-/**
- * The pure model of comments on a passage of an item (evo_agents.hub.server.srs.threads): the text an element shows,
- * flattened with white space as one space so a passage is found by its words whatever the markup, where a passage is,
- * and what a reader selected. The hub keeps the passage (`quote`), a little text around it (`prefix`, `suffix`), the
- * part of the item (`field`) and the item (`item`); the page finds the passage again in what it draws.
- */
-
 export const CONTEXT_CHARS = 40; // of the text kept before and after a passage
 export const MAX_QUOTE_CHARS = 2_000; // evo_agents.hub.tables.areas.srs.MAX_QUOTE_CHARS
 
-/** An element's text as one string, white space runs as one space, and where each of its characters comes from. */
 export type FlatText = { text: string; at: { node: Text; offset: number }[] };
 
 const BLOCKS = "p,li,td,th,dd,dt,h1,h2,h3,h4,h5,h6,div,tr,blockquote,pre,caption";
@@ -21,7 +13,7 @@ export function flatten(root: Node): FlatText {
   let space = true; // drop leading white space, and every run after the first space
   let lastBlock: Element | null = null;
   let lastNode: Text | null = null;
-  const walker = root.ownerDocument!.createTreeWalker(root, 4 /* NodeFilter.SHOW_TEXT */);
+  const walker = root.ownerDocument!.createTreeWalker(root, 4 );
   for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
     const block = node.parentElement?.closest(BLOCKS) ?? null;
     if (lastNode && block !== lastBlock && !space) {
@@ -44,12 +36,10 @@ export function flatten(root: Node): FlatText {
   return { text, at };
 }
 
-/** `text` with white space runs as one space, trimmed, case folded: how two passages are compared. */
 export function words(text: string): string {
   return text.replace(/\s+/g, " ").trim().toLowerCase();
 }
 
-/** Where `quote` is in `flat` (start and end, end excluded), the occurrence after `prefix` first; null when absent. */
 export function findQuote(flat: FlatText, quote: string, prefix?: string | null): { start: number; end: number } | null {
   const wanted = words(quote);
   if (!wanted) return null;
@@ -63,7 +53,6 @@ export function findQuote(flat: FlatText, quote: string, prefix?: string | null)
   return { start: best, end: best + wanted.length };
 }
 
-/** A DOM Range over characters `start` to `end` of `flat`. */
 export function rangeOf(flat: FlatText, start: number, end: number): Range | null {
   const first = flat.at[start];
   const last = flat.at[end - 1];
@@ -74,15 +63,8 @@ export function rangeOf(flat: FlatText, start: number, end: number): Range | nul
   return range;
 }
 
-/** What a reader selected in an item: its text, the item and part it is in, and the text around it. */
 export type Picked = { item: string; field: string; quote: string; prefix: string; suffix: string; offset: number };
 
-/**
- * The passage `range` selects inside `container`, whose own item is `mainKey`: the item of the innermost element
- * marked `data-srs-item` around it (a business rule drawn inside its use case), the part of the closest one marked
- * `data-srs-field` or `data-field` (else the body), the selected text and up to CONTEXT_CHARS of text around it. Null
- * for a selection outside `container`, empty, or longer than MAX_QUOTE_CHARS.
- */
 export function pickedIn(container: HTMLElement, range: Range, mainKey: string): Picked | null {
   if (!container.contains(range.commonAncestorContainer)) return null;
   const quote = words(range.toString()).length ? range.toString().replace(/\s+/g, " ").trim() : "";
@@ -107,14 +89,12 @@ export function pickedIn(container: HTMLElement, range: Range, mainKey: string):
   };
 }
 
-/** The element of `container` a passage of item `key` is looked for in: the item's own block, else `container`. */
 export function scopeOf(container: HTMLElement, key: string | null): HTMLElement {
   if (!key) return container;
   const own = container.querySelector<HTMLElement>(`[data-srs-item="${CSS.escape(key)}"]`);
   return own ?? container;
 }
 
-/** The threads (roots, oldest first) on items of `keys`, each with its answers. */
 export type PassageThread = { root: SrsComment; replies: SrsComment[] };
 
 export function threadsOn(comments: readonly SrsComment[], keys: ReadonlySet<string>): PassageThread[] {

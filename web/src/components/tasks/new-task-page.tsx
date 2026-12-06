@@ -220,11 +220,6 @@ function NewTaskForm({ project, settings, sprints, link, sprint }: { project: st
   );
 }
 
-/**
- * A new task (/p/{project}/x/tasks/board/new): its title, type, status, priority, sprint, due date, assignee,
- * description and links in one form. An SRS item's page opens it with `link` set to the item's code, the board with
- * `sprint` set to the sprint it shows. Creating a task takes the writer role.
- */
 export function NewTaskPage({ project, title, link, sprint, initialError }: { project: string; title: string; link: string | null; sprint: string | null; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("tasks.newTask");
   const viewer = useTasksViewer(project);

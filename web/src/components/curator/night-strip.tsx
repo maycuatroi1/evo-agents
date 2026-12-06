@@ -14,15 +14,12 @@ import { budgetShare, proposalSearch, NO_PROPOSAL_FILTERS } from "./model";
 import { useDay, useMoney } from "./parts";
 import { type CuratorStatus, curatorHref } from "./queries";
 
-/** The CLI command that writes a charter, for whoever reads the empty state without the admin role. */
 const CHARTER_COMMAND = "evo-agents hub curator charter set";
 
-/** The project's proposals page with `filters` applied: from a figure, a night or the last review. */
 export function proposalsHref(project: string, filters: Partial<typeof NO_PROPOSAL_FILTERS>): Route {
   return `${curatorHref(project, "proposals")}${proposalSearch({ ...NO_PROPOSAL_FILTERS, ...filters })}` as Route;
 }
 
-/** Tonight (or the last night, outside the window): its runs and cost against the charter's caps, what waits, the last review. */
 export function NightStrip({ project, status }: { project: string; status: CuratorStatus }) {
   const t = useTranslations("curator.metrics");
   const money = useMoney();
@@ -82,7 +79,6 @@ export function NightStrip({ project, status }: { project: string; status: Curat
   );
 }
 
-/** A project without a charter: what the Curator does, and the way to give it one. */
 export function NoCharter({ project }: { project: string }) {
   const t = useTranslations("curator.empty");
   const rights = useCuratorRights(project, null);

@@ -12,16 +12,9 @@ import { projectsQuery, whoamiQuery } from "@/lib/queries";
 
 import { MessageCards } from "./message-cards";
 
-/**
- * The signed-in shell: who the visitor is, which projects the API returns for them, the hub's branding and which
- * features are on, fetched on the server with the visitor's cookie so the sidebar renders complete. A 401 from any
- * call goes to the sign-in page.
- */
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const [api, cookieStore] = await Promise.all([serverApi(), cookies()]);
   const client = getQueryClient();
-  // A failed project list, branding or features is not fatal: the parts that need them ask again from the browser,
-  // and until they answer the sidebar shows the web's own name and mark and every entry.
   const [meError] = await Promise.all([
     prefetch(client, whoamiQuery(() => api)),
     prefetch(client, projectsQuery(() => api)),

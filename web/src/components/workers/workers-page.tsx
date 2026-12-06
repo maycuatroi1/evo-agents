@@ -20,10 +20,6 @@ import { machinesQuery, POOLS_HREF, workersQuery } from "./queries";
 import { RegisterDialog } from "./register-dialog";
 import { Summary, WorkerList } from "./workers-list";
 
-/**
- * The workers the visitor owns (every worker for a hub admin), refreshed every 10 seconds: by default grouped by the
- * machines they run on (GET /v1/machines), or one row per worker with `?view=workers`.
- */
 export function WorkersPage({ initialError }: { initialError: ApiErrorInfo | null }) {
   const t = useTranslations("workers");
   // The page's main query: the top bar says from it whether the page is current (every 10 seconds).

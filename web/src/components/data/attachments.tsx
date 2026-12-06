@@ -23,16 +23,6 @@ import { cn } from "@/lib/utils";
 import { useByteSize } from "./byte-size";
 import { OutputKindIcon } from "./output-tile";
 
-/**
- * The parts every composer attaches files with (hooks/use-attachments.ts holds the uploads): the attach button, which
- * opens the system's file picker for several files; the tray over the box, a chip per file with its name, size, how far
- * its upload went, Remove, and on a failure the reason and Retry, and what the web refused before uploading; the drop
- * frame, a region (the whole chat, the composer) that shows "Drop files to attach them" over itself only while files
- * are dragged over it and hands them to the composer inside; and `pastedFiles`, the files (a screenshot) a paste
- * carries into the text area.
- */
-
-/** The button that picks files: one hidden file input behind a labelled button, so it is reached and named as one. */
 export function AttachButton({ onFiles, testId }: { onFiles: (files: File[]) => void; testId: string }) {
   const t = useTranslations("attachments");
   const input = useRef<HTMLInputElement>(null);
@@ -66,7 +56,6 @@ export function AttachButton({ onFiles, testId }: { onFiles: (files: File[]) => 
   );
 }
 
-/** The files of the message being written, and what the web refused to upload; nothing when there is neither. */
 export function AttachmentTray({ files, testId }: { files: Attachments; testId: string }) {
   const t = useTranslations("attachments");
   const format = useFormatter();
@@ -147,7 +136,6 @@ function AttachmentChip({ item, onRemove, onRetry }: { item: Upload; onRemove: (
   );
 }
 
-/** The files a paste carries (a screenshot copied, files copied in a file manager); [] for a paste of text only. */
 export function pastedFiles(event: ClipboardEvent<HTMLElement>): File[] {
   const data = event.clipboardData;
   if (!data) return [];
@@ -165,10 +153,6 @@ const DropTarget = createContext<Register | null>(null);
 
 const hasFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes("Files");
 
-/**
- * A region files can be dropped on: while files are dragged over it, "Drop files to attach them" covers it; dropped,
- * they go to the composer inside that called `useFileDrop`. Text or a link dragged over it does nothing.
- */
 export function FileDropFrame({ children, className, ...props }: ComponentProps<"div">) {
   const t = useTranslations("attachments");
   const take = useRef<((files: File[]) => void) | null>(null);
@@ -193,8 +177,6 @@ export function FileDropFrame({ children, className, ...props }: ComponentProps<
   return (
     <DropTarget.Provider value={register}>
       <div
-        // Positioned only while files are dragged, for the overlay: a frame around a composer under a scrolling panel
-        // must not paint over what that panel shows.
         className={cn(over && "relative", className)}
         onDragEnter={(event) => {
           if (!hasFiles(event) || !take.current) return;
@@ -237,7 +219,6 @@ export function FileDropFrame({ children, className, ...props }: ComponentProps<
   );
 }
 
-/** Takes the files dropped on the nearest `FileDropFrame` around the composer; false when there is none. */
 export function useFileDrop(take: (files: File[]) => void): boolean {
   const register = useContext(DropTarget);
   useEffect(() => {

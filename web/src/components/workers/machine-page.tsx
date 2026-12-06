@@ -36,11 +36,6 @@ import { changeWorker, machineHref, machineQuery, type Worker } from "./queries"
 import { updateNowOffer } from "./self-update";
 import { setUpdateNow } from "./update-worker";
 
-/**
- * One machine's page (web/DESIGN.md, Machine page): its states, Update all now and Drain all, a note while its disk is
- * low, its health over 1 hour, 24 hours or 7 days, its heartbeat of the last 24 hours, its runtimes, daemons and workers.
- * Everything comes from GET /v1/machines/{key}, refreshed every 10 seconds; the range is kept in the URL.
- */
 export function MachinePage({ machineKey, initialError }: { machineKey: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("workers.machine");
   const [range] = useMachineRange();
@@ -108,7 +103,6 @@ export function MachineView({ machine }: { machine: MachineDetail }) {
   );
 }
 
-/** Update all now and Drain all: each acts on the workers of the machine the visitor may change, and only on them. */
 function MachineActions({ machine }: { machine: MachineDetail }) {
   const { data: me } = useQuery(whoamiQuery(browserApi));
   const viewer = me ? { login: me.login, admin: Boolean(me.admin) } : null;
@@ -123,7 +117,6 @@ function MachineActions({ machine }: { machine: MachineDetail }) {
   );
 }
 
-/** Asks every worker of the visitor's on the machine whose daemon runs another commit than nightly to update now. */
 function UpdateAllNow({ machine, workers }: { machine: MachineDetail; workers: Worker[] }) {
   const t = useTranslations("workers.machine.actions");
   const failure = useWorkerFailure();
@@ -156,7 +149,6 @@ function UpdateAllNow({ machine, workers }: { machine: MachineDetail; workers: W
   );
 }
 
-/** Drains every worker of the machine the visitor may drain, once its hostname is typed out. */
 function DrainAll({ machine, workers }: { machine: MachineDetail; workers: Worker[] }) {
   const t = useTranslations("workers.machine.actions");
   const failure = useWorkerFailure();
@@ -213,11 +205,6 @@ function DrainAll({ machine, workers }: { machine: MachineDetail; workers: Worke
   );
 }
 
-/**
- * The amber note while its disk is low (no runs, or low soon): how much is free, where runs stop and start again, when
- * it gets there at the last day's rate, what Docker keeps unused, and the command that frees it, to run on the machine
- * itself. The hub never runs it.
- */
 function DiskNote({ machine }: { machine: MachineDetail }) {
   const t = useTranslations("workers.machine.disk");
   const format = useFormatter();

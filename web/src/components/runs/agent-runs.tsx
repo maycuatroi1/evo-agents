@@ -10,15 +10,9 @@ import { useViewer } from "./hooks";
 import { runsQuery } from "./queries";
 import { RunsTable } from "./runs-table";
 
-/** Runs listed on an agent's page, and how many of the project's latest runs are searched for them. */
 export const AGENT_RUNS = 10;
 export const AGENT_RUNS_SEARCHED = 200;
 
-/**
- * The latest runs that went under agent `handle` of `project`, newest first: the API lists a project's runs without a
- * filter by agent, so the card reads the project's latest AGENT_RUNS_SEARCHED runs (those of the plans the visitor may
- * read) and keeps the agent's, and says so. It asks again every 5 seconds while the project has an active run.
- */
 export function AgentRuns({ project, handle }: { project: string; handle: string }) {
   const t = useTranslations("agents.detail.runs");
   const viewer = useViewer();

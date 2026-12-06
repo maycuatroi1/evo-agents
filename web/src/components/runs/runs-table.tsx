@@ -25,13 +25,10 @@ import { taskBranch } from "./model";
 import { type Run, runHref } from "./queries";
 import { Timing } from "./run-cells";
 
-/** Who reads the table: a worker links to its page only for the member who owns it (or a hub admin). */
 export type Viewer = { login: string; admin: boolean };
 
-/** The columns differ by page: the project's runs, one step's runs (no step column), one worker's runs. */
 export type RunsTableVariant = "project" | "step" | "worker";
 
-/** Columns that hide on narrow screens, per variant: the step page's table sits beside the step navigator. */
 const NARROW_HIDDEN: Record<RunsTableVariant, Record<string, string>> = {
   project: {
     worker: "hidden sm:table-cell",
@@ -58,27 +55,16 @@ const NARROW_HIDDEN: Record<RunsTableVariant, Record<string, string>> = {
   },
 };
 
-/** Which columns each variant shows, in order. */
 const COLUMNS: Record<RunsTableVariant, string[]> = {
   project: ["run", "step", "state", "cost", "worker", "runtime", "model", "started", "duration", "attempt"],
   step: ["run", "state", "cost", "worker", "dispatcher", "runtime", "model", "started", "duration", "attempt"],
   worker: ["run", "step", "state", "cost", "runtime", "model", "started", "duration", "attempt"],
 };
 
-/**
- * A chat session's row of a grouped table, its latest turn: open (its turns show under it) or not, and how to toggle it.
- * Null for any other row, and for every row of a table that lists each run.
- */
 type SessionRow = { open: boolean; controls: string; onToggle: () => void } | null;
 
-/** How a cell finds its row's session, so opening one changes no column, which would draw every cell anew. */
 const SessionRows = createContext<(run: Run) => SessionRow>(() => null);
 
-/**
- * The run's title and one line under it: its plan and step (and project on a worker's page), or, once it failed, was
- * lost or cancelled, the reason in danger. A plan run carries the Plan run tag after its title. A chat session's row
- * (`SessionRows`) has the session's title, whose session it is (the person and the agent), and its turns' disclosure.
- */
 function StepCell({ run, showProject }: { run: Run; showProject: boolean }) {
   const t = useTranslations("runs");
   const session = useContext(SessionRows)(run);
@@ -138,7 +124,6 @@ function StepCell({ run, showProject }: { run: Run; showProject: boolean }) {
   );
 }
 
-/** A run's state, or "No event for 34m" while it runs and its worker says nothing (status/liveness.ts). */
 function RunState({ run }: { run: Run }) {
   const liveness = useRunLiveness(run);
   return <StatusBadge kind="run" status={run.state} quiet={liveness?.kind === "quiet" ? liveness : null} />;
@@ -156,15 +141,8 @@ function WorkerCell({ run, viewer }: { run: Run; viewer: Viewer | null }) {
   return <Identifier value={run.worker} href={mayOpen ? workerHref(run.worker_id) : undefined} />;
 }
 
-/**
- * A run as a phone lists it: its title (the step's, the plan's for a plan run, or "Run #12" on the step's own page)
- * opening the run, its state, and one line with its number and where it ran from (its worker, on the step's page), or
- * why it failed.
- */
 function useMobileRun(variant: RunsTableVariant, grouped: boolean) {
   const t = useTranslations("runs");
-  // A chat session as a phone lists it: its title, the latest turn's state, whose session and its turns; the row opens
-  // the latest turn, whose page links every turn.
   const sessionMobile = (run: Run): DataListRow => {
     const ended = run.state === "failed" || run.state === "lost" || run.state === "cancelled";
     const failure = ended && run.error ? run.error : null;
@@ -218,10 +196,6 @@ function useMobileRun(variant: RunsTableVariant, grouped: boolean) {
   };
 }
 
-/**
- * Runs as a table, newest first as the API sends them; the order is the server's, so the columns do not sort. A
- * `grouped` table (the API's `group=session`) lists a chat session as its latest turn, whose row opens into its turns.
- */
 export function RunsTable({
   runs,
   caption,

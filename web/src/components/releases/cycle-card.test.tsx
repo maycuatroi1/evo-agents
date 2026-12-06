@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactElement } from "react";
@@ -24,10 +23,10 @@ describe("CycleCard", () => {
     renderEn(<CycleCard project="fleet" cycle={CYCLE} schedule={SCHEDULE} />);
     const card = screen.getByTestId("release-cycle");
     expect(within(card).getByRole("heading", { level: 2 })).toHaveTextContent("Cycle #7");
-    expect(within(card).queryByTestId("release-cycle-state")).toBeNull(); // an open cycle carries no pill
+    expect(within(card).queryByTestId("release-cycle-state")).toBeNull();
     expect(screen.getByTestId("release-cycle-start")).toHaveTextContent("A cut of nightly");
     expect(screen.getByTestId("release-cycle-cost")).toHaveTextContent("$12.40");
-    expect(screen.queryByRole("progressbar")).toBeNull(); // a cycle has no cap to measure against
+    expect(screen.queryByRole("progressbar")).toBeNull();
     expect(within(screen.getByTestId("release-cycle-paths")).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["evo_agents/", "web/"]);
 
     const tags = screen.getByTestId("release-tags");

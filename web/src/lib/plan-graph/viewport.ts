@@ -1,19 +1,11 @@
 import type { PlanGraph } from "./layout";
 
-/** Where the plan graph's canvas opens and what Fit shows. Pure: no React, no DOM. */
-
 export const FIT = { maxZoom: 1, padding: 0.06 };
 
-/** Below this zoom a step's 12 px title is too small to read, so the canvas opens no smaller and starts at the top. */
 export const OPENING_MIN_ZOOM = 0.6;
 
 export type Viewport = { x: number; y: number; zoom: number };
 
-/**
- * Where the canvas opens: the whole plan fitted (centred, at most zoom 1) when that reads at OPENING_MIN_ZOOM or more;
- * otherwise at that zoom with the first row at the top and the plan's first step on it centred across, and the rest reached by panning, zooming out
- * or Fit. Pure, from the layout's size and the canvas's.
- */
 export function openingViewport(graph: Pick<PlanGraph, "nodes" | "width" | "height">, frame: { width: number; height: number }): Viewport {
   const padX = frame.width * FIT.padding;
   const padY = frame.height * FIT.padding;

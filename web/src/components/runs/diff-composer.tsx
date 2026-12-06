@@ -10,7 +10,6 @@ import type { Run } from "./queries";
 import { RunComposer } from "./run-composer";
 import { runControls } from "./run-model";
 
-/** A line number of the diff; with a composer on the page, a button that puts "File: path, Line: N" into it. */
 export function LineNumber({ path, line, className }: { path: string; line: number | null | undefined; className: string }) {
   const t = useTranslations("runs.diff");
   const insert = useComposerInsert();
@@ -31,10 +30,6 @@ export function LineNumber({ path, line, className }: { path: string; line: numb
   );
 }
 
-/**
- * The run's composer under its diff, for its owner while the run takes a message or a follow-up (Send follow-up once
- * it ended): a click on a line number puts "File: path, Line: N" into it.
- */
 export function DiffComposer({ run }: { run: Run }) {
   const t = useTranslations("runs.diff");
   const controls = runControls(run, useRunViewer(run.project));

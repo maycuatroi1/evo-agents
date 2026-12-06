@@ -9,11 +9,6 @@ import { Badge } from "@/components/ui/badge";
 
 import type { Notification } from "./queries";
 
-/**
- * A notification the Orchestrator of the project's default system holds (`ops` of the API; docs/hub.md, Agent
- * systems): queued in a batch that gathers or waits for its thread, or in that thread now, with a link to it. A row
- * without it waits on a person. The link sits over the row's stretched title, so both stay clickable.
- */
 export function OpsTag({ notification }: { notification: Pick<Notification, "ops" | "title"> }) {
   const t = useTranslations("inbox.ops");
   const ops = notification.ops;

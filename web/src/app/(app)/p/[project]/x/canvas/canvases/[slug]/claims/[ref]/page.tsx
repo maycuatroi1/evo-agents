@@ -21,7 +21,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("claim", await names(params)) };
 }
 
-/** A claim whole: its revs, evidence and test card, and the verdicts of the judging runs on it. */
 export default async function ClaimRoute({ params }: Props) {
   const { project, slug, code } = await names(params);
   const api = await serverApi();

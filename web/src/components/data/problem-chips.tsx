@@ -11,13 +11,6 @@ import { cn } from "@/lib/utils";
 
 import { Identifier } from "./identifier";
 
-/**
- * The problems a plan, a goal or a claim points to (plan problem-oriented-hub), as chips of their codes that open each
- * problem's page. Once the project's problems are read, each chip names its statement in its tooltip and in its
- * accessible name ("Problem P-3: Shops lose a sale at checkout"); `detail` also writes the statement beside each chip,
- * for a list of facts; `marked` puts the Problems icon before them, where no label says what the chips are (a page's
- * head). Nothing at all for no code, and no read either.
- */
 export function ProblemChips({
   project,
   codes,

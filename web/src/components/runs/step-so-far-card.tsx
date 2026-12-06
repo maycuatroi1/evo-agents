@@ -20,7 +20,6 @@ import { type SoFarItem, type SoFarSource, stepSoFar } from "./step-so-far";
 const NEUTRAL = "#475569";
 const COLUMNS = ["done", "now", "next"] as const;
 
-/** The face of whoever does an item of Now: the run's agent for the main agent, a letter on a neutral colour for a subagent. */
 function Doer({ run, item }: { run: Run; item: SoFarItem }) {
   const profile = item.agent?.id ? null : run.profile;
   const found = useQuery({ ...agentQuery(browserApi, run.project, profile ?? ""), enabled: Boolean(profile) });
@@ -66,12 +65,6 @@ function Item({ run, item, onOpenAgent }: { run: Run; item: SoFarItem; onOpenAge
   );
 }
 
-/**
- * "Step 2 so far", under the run's head: three columns, Done, Now and Next, for the step the run works on. Built from
- * the main agent's latest checklist, the subagents' results and the step's `done_when`, in that order, with no model
- * call; each item says which, and the line under the title names the sources and when they last changed. With none of
- * them it says so rather than make something up. The columns stack on a phone.
- */
 export function StepSoFar({
   run,
   events,
@@ -83,7 +76,6 @@ export function StepSoFar({
   events: readonly RunEvent[];
   tasks: readonly RunTask[];
   onOpenAgent: (id: string) => void;
-  /** Inside a card of its own (the Progress view's running step), so it draws no border and shadow of its own. */
   bare?: boolean;
 }) {
   const t = useTranslations("runs.detail.soFar");

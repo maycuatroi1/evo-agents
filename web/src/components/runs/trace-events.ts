@@ -3,7 +3,6 @@ import { commandInput, unwrapShell } from "./shell-command";
 import { diffStat, editText } from "./trace-diff";
 import { TOOL_KINDS, type ToolKind, type ToolStatus, type ToolCall, type PlanEntry, type RawEvent, type TraceItem, type TraceEvent } from "./trace-types";
 
-/** An event shown raw is cut to this many characters of JSON. */
 const RAW_CHARS = 20_000;
 
 export type Body = Record<string, unknown>;
@@ -33,12 +32,10 @@ function time(at: string): number {
   return Number.isNaN(value) ? 0 : value;
 }
 
-/** Milliseconds from `from` to `to`, never below 0: the hub and the worker each time their own events. */
 export function between(from: string, to: string): number {
   return Math.max(0, time(to) - time(from));
 }
 
-/** The words of a message-like body: `content` (ACP), then `text`, then `message`. */
 export function messageText(body: Body): string | null {
   return contentText(body.content) ?? str(body.text) ?? contentText(body.message) ?? null;
 }
@@ -67,7 +64,6 @@ function toolStatus(value: unknown): ToolStatus | null {
 
 const ARG_KEYS = ["command", "cmd", "file_path", "filePath", "notebook_path", "pattern", "query", "url", "path", "skill", "description", "prompt"] as const;
 
-/** What a tool was asked to do, in one line: the first of its command, path, pattern, query or url. */
 export function toolArgument(input: unknown): string | null {
   if (typeof input === "string") return str(input) ? oneLine(input) : null;
   if (!isRecord(input)) return null;
@@ -90,7 +86,6 @@ function oneLine(text: string): string {
   return text.trim().includes("\n") ? `${line} …` : line;
 }
 
-/** The exit code of a command, as Codex (`exitCode`), opencode (`exit`) or Claude Code's text ("Exit code 1") give it. */
 export function exitCode(rawOutput: unknown, text: string | null): number | null {
   if (isRecord(rawOutput)) {
     const code = int(rawOutput.exitCode) ?? int(rawOutput.exit) ?? int(rawOutput.exit_code);
@@ -102,7 +97,6 @@ export function exitCode(rawOutput: unknown, text: string | null): number | null
 
 const RAW_OUTPUT_META = new Set(["exitCode", "exit", "exit_code", "durationMs", "duration_ms"]);
 
-/** A tool's output: the words of its content (ACP), else its rawOutput as text or JSON (without the exit code). */
 function toolOutput(body: Body): string | null {
   const content = Array.isArray(body.content) ? body.content.filter((item) => !(isRecord(item) && item.type === "diff")) : body.content;
   const text = contentText(content);
@@ -147,7 +141,6 @@ export function newTool(event: TraceEvent, id: string | null): ToolCall {
   };
 }
 
-/** A `tool_call` (or a later one of the same id) into the row. */
 export function applyCall(tool: ToolCall, body: Body, at: string, first: boolean): void {
   tool.title = str(body.title) ?? str(body.name) ?? str(body.tool) ?? tool.title;
   if (body.kind !== undefined) tool.kind = toolKind(body.kind);
@@ -173,7 +166,6 @@ export function applyCall(tool: ToolCall, body: Body, at: string, first: boolean
   if (tool.endedAt !== null) tool.ms = between(tool.startedAt, tool.endedAt);
 }
 
-/** A `tool_call_update` into the row: the latest status, title and output win, as ACP replaces them. */
 export function applyUpdate(tool: ToolCall, body: Body, at: string): void {
   const status = toolStatus(body.status);
   if (status) tool.status = status;
@@ -204,7 +196,6 @@ export function planEntries(body: Body): PlanEntry[] {
   });
 }
 
-/** "decision #3 asked (scope): Which way?" as the hub writes it, else the text whole. */
 export function askedQuestion(text: string): string {
   const match = /^decision #\d+ asked(?: \([^)]*\))?: ([\s\S]+)$/.exec(text);
   return match ? match[1] : text;

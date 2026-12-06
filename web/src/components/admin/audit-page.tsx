@@ -37,7 +37,6 @@ function filterKey(filters: AuditFilters): string {
   return JSON.stringify({ ...filters, cursor: "" });
 }
 
-/** The audit trail: filters in the URL, newest rows first, paged forward by the API's cursor. */
 export function AdminAudit({ initialError }: { initialError: ApiErrorInfo | null }) {
   const t = useTranslations("admin.audit");
   const actionName = useActionName();

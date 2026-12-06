@@ -20,15 +20,8 @@ import { cn } from "@/lib/utils";
 
 import { useByteSize } from "./byte-size";
 
-/**
- * The faces of an output (lib/outputs.ts): its icon by how it is viewed, an image's thumbnail loaded lazily from the
- * hub's own origin (the CSP's img-src 'self'), its size in words, and the two buttons that open it in the viewer: a tile
- * of the run page's grid and a chip of a strip (a trace row, a question, a chat message, a notice).
- */
-
 const TEXT_ICON = { markdown: FileText, plain: FileText, json: FileCode, code: FileCode, csv: FileSpreadsheet } as const;
 
-/** The icon of an output by how the web views it, text by what it holds: decorative, beside the words that name it. */
 export function OutputKindIcon({ output, className }: { output: Pick<ViewedFile, "viewer" | "name" | "media_type">; className?: string }) {
   const Icon = ICONS[output.viewer === "text" ? textKind(output) : output.viewer];
   return <Icon className={className} aria-hidden="true" />;
@@ -45,17 +38,12 @@ const ICONS: Record<Exclude<ViewedFile["viewer"], "text"> | keyof typeof TEXT_IC
 };
 
 
-/** What a screen reader hears for an output's button: "Open screenshot.png, image, 34.5 kB". */
 export function useOutputName() {
   const t = useTranslations("outputs");
   const size = useByteSize();
   return (output: ViewedFile) => t("open", { name: baseName(output.name), kind: t(`viewer.kind.${output.viewer}`), size: size(output.size) });
 }
 
-/**
- * The picture of an output: an image's own bytes, lazily, cropped to its box; any other kind its icon and extension. An
- * image the browser cannot draw shows the broken-image icon. Decorative: the button around it carries the name.
- */
 export function OutputThumb({ output, compact = false }: { output: ViewedFile; compact?: boolean }) {
   const [failed, setFailed] = useState(false);
   if (output.viewer === "image" && !failed) {
@@ -84,7 +72,6 @@ export function OutputThumb({ output, compact = false }: { output: ViewedFile; c
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-/** A tile of the run page's grid: the picture over the name, its size and when it came. Opens the viewer. */
 export function OutputTile({ output, onOpen }: { output: ViewedFile; onOpen: () => void }) {
   const format = useFormatter();
   const size = useByteSize();
@@ -118,10 +105,6 @@ export function OutputTile({ output, onOpen }: { output: ViewedFile; onOpen: () 
   );
 }
 
-/**
- * A chip of a strip: an image as a 56 px thumbnail, any other file as its icon, name and size on one line. Opens the
- * viewer. 44 px tall at the least under 768 px.
- */
 export function OutputChip({ output, onOpen }: { output: ViewedFile; onOpen: () => void }) {
   const size = useByteSize();
   const name = useOutputName();

@@ -21,18 +21,6 @@ import {
   TOKEN_SERIES,
 } from "./model";
 
-/**
- * The Insights page's four charts, drawn by Recharts through shadcn's chart (web/DESIGN.md, Charts) and loaded on
- * demand by the page (`next/dynamic`), so Recharts stays out of every page's first load. Marks follow the kit and the
- * dataviz rules: columns at most 24 px wide, a 4 px rounded end at the top of a stack and square at the baseline, 2 px
- * of the card between stacked segments, 2 px lines, hairline grid rules in `chart-grid`, no axis line.
- *
- * Each chart is Recharts' keyboard surface (its accessibility layer): Tab reaches it, the left and right arrow keys
- * move the tooltip from day to day, and the tooltip says every series of that day. The figures are also in the card's
- * table, for screen readers and for anyone who prefers it.
- */
-
-/** The chart's own focus outline: the kit's 2 px ring, which shadcn's container takes off the Recharts surface. */
 const FOCUS = "[&_.recharts-surface:focus-visible]:outline-2 [&_.recharts-surface:focus-visible]:outline-offset-2 [&_.recharts-surface:focus-visible]:outline-solid [&_.recharts-surface:focus-visible]:outline-ring";
 
 const MARGIN = { top: 8, right: 8, bottom: 0, left: 0 };
@@ -45,17 +33,12 @@ function configOf(keys: readonly SeriesKey[], label: (key: SeriesKey) => string)
   return Object.fromEntries(keys.map((key) => [key, { label: label(key), color: SERIES_COLORS[key] }]));
 }
 
-/** A column's segment: square, or with the stack's rounded data end on top. */
 function segmentPath(x: number, y: number, width: number, height: number, round: boolean): string {
   const r = round ? Math.min(RADIUS, width / 2, height) : 0;
   if (r <= 0) return `M${x},${y}h${width}v${height}h${-width}Z`;
   return `M${x},${y + height}V${y + r}A${r},${r} 0 0 1 ${x + r},${y}H${x + width - r}A${r},${r} 0 0 1 ${x + width},${y + r}V${y + height}Z`;
 }
 
-/**
- * The shape of one series of a stacked column: the top segment of the day rounded, each one above the lowest standing
- * 2 px off the one below. The path names its day, series and value, which is what the column draws.
- */
 function stackShape<K extends SeriesKey>(series: K, keys: readonly K[], chart: string) {
   return function StackSegment(props: BarShapeProps) {
     const { x, y, width, height, fill } = props;
@@ -77,14 +60,8 @@ function stackShape<K extends SeriesKey>(series: K, keys: readonly K[], chart: s
   };
 }
 
-/** A row of the tooltip: a series with its mark, or a figure of the day without one (the total). */
 type TooltipLine = { id: string; series: SeriesKey | null; label: string; value: string; mark?: "bar" | "line" };
 
-/**
- * The tooltip of every chart: the day, then each series of it with its value, keyed by a short mark in the series'
- * colour; the value is the strong part, in tabular figures. A status region, so the day reached with the arrow keys is
- * read out.
- */
 function TooltipCard({ title, lines }: { title: string; lines: TooltipLine[] }) {
   return (
     <div
@@ -119,7 +96,6 @@ function rowOf(props: TooltipContentProps): DayRow | null {
   return (props.payload[0]?.payload as DayRow | undefined) ?? null;
 }
 
-/** What every chart shares: the horizontal grid rules and the day axis, ticks thinned to fit. */
 function useAxes(format: InsightFormat) {
   return {
     grid: <CartesianGrid vertical={false} stroke="var(--chart-grid)" />,
@@ -150,7 +126,6 @@ function ChartFrame({ config, children, testId }: { config: ChartConfig; childre
   );
 }
 
-/** Runs that ended each day, stacked done, failed, and lost or cancelled. */
 export function OutcomesChart({ rows, label }: ChartProps) {
   const t = useTranslations("insights.outcomes.series");
   const format = useInsightFormat();
@@ -196,7 +171,6 @@ export function OutcomesChart({ rows, label }: ChartProps) {
   );
 }
 
-/** A point of a line where its neighbours have no value, so a lone day still shows: 8 px, ringed in the card. */
 function lonePoint(rows: DayRow[], key: "rate" | "p50" | "p90") {
   return function LonePoint(props: { cx?: number; cy?: number; index?: number }) {
     const index = props.index ?? -1;
@@ -208,10 +182,7 @@ function lonePoint(rows: DayRow[], key: "rate" | "p50" | "p90") {
 
 const ACTIVE_DOT = (key: SeriesKey) => ({ r: 4, fill: SERIES_COLORS[key], stroke: "var(--card)", strokeWidth: 2 });
 const LINE_CURSOR = { stroke: "var(--border-strong)", strokeWidth: 1 };
-// The line charts keep a day without a value in the tooltip (`filterNull` off), which then says None for it, so the
-// arrow keys never land on a day that shows nothing.
 
-/** Failed or lost of the runs that ended done, failed or lost, each day; a day without such a run is a gap. */
 export function FailureChart({ rows, label }: ChartProps) {
   const t = useTranslations("insights.failure.series");
   const tInsights = useTranslations("insights");
@@ -263,7 +234,6 @@ export function FailureChart({ rows, label }: ChartProps) {
   );
 }
 
-/** The median and 90th percentile of how long the runs that ended each day ran. */
 export function DurationChart({ rows, label }: ChartProps) {
   const t = useTranslations("insights.duration.series");
   const tInsights = useTranslations("insights");
@@ -314,7 +284,6 @@ export function DurationChart({ rows, label }: ChartProps) {
   );
 }
 
-/** The tokens the runs that ended each day used, stacked by type as the run page's UsageMeter shows them. */
 export function TokensChart({ rows, label }: ChartProps) {
   const t = useTranslations("insights.tokens.series");
   const format = useInsightFormat();

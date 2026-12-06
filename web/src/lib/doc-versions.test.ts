@@ -17,7 +17,6 @@ describe("isDoc", () => {
     expect(isDoc(file(1, "notes.txt"))).toBe(true);
     expect(isDoc(file(1, "deploy.yaml", "text", "attached", "application/yaml"))).toBe(true);
     expect(isDoc(file(1, "data.csv", "text", "attached", "text/csv"))).toBe(true);
-    // A YAML file the browser named as bytes is still a document by its name.
     expect(isDoc(file(1, "deploy.yml", "none", "attached", "application/octet-stream"))).toBe(true);
     expect(isDoc(file(1, "shot.png", "image", "attached", "image/png"))).toBe(false);
     expect(isDoc(file(1, "spec.pdf", "pdf", "attached", "application/pdf"))).toBe(false);

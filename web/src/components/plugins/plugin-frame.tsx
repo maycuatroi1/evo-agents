@@ -33,24 +33,8 @@ import {
 } from "./bridge";
 import { hubReader } from "./bridge-hub";
 
-/**
- * The frame of an isolated plugin's page (web/DESIGN.md, Plugins): `sandbox="allow-scripts allow-forms"` and never
- * allow-same-origin, so the page has an opaque origin, reads no cookie or storage of the hub, cannot reach the page
- * around it, and its own requests carry no session. The hub serves its files under a CSP of the same sandbox with
- * connect-src 'none' (evo_agents.hub.server.plugins.models.ui). The frame's one way to the hub is the bridge evo-plugin/1:
- * a message from this frame's window, from an opaque origin, answered by calling the hub with the viewer's session for
- * the methods the project granted the plugin (bridge.ts). The answer goes back with the target "*", the only one an
- * opaque origin can be posted to; it goes to the frame's own window, never to another.
- *
- * The URL is the one the hub signed when the page opened, set once the bridge listens; a later read of the plugins
- * does not reload the frame. What the page may call is what the project grants the plugin now: before a method that
- * needs a permission, the bridge reads the plugin again when the last read is over GRANT_FRESH_MS old (`grantOf`), and
- * the hub checks every call too (header X-Evo-Plugin). A read that finds the plugin off, removed or out of the viewer's
- * reach refuses the call, and the page around the frame, which reads the same query, stops showing it.
- */
 export const GRANT_FRESH_MS = 5_000;
 
-/** What the project grants plugin `name` now, read again from the hub when the cached read is over GRANT_FRESH_MS old. */
 export async function grantOf(client: QueryClient, project: string, name: string): Promise<readonly string[]> {
   try {
     const plugin = await client.fetchQuery({ ...projectPluginQuery(browserApi, project, name), staleTime: GRANT_FRESH_MS });
@@ -61,15 +45,6 @@ export async function grantOf(client: QueryClient, project: string, name: string
   }
 }
 
-/**
- * `path` is the sub path after the page's name in the hub's URL (/p/{project}/x/{plugin}/{page}/{path}), "" for none;
- * the page reads it and the URL's query as `location` of its context, and gets the event `location` when either
- * changes while this frame stays. A `navigate` that the router answers with a new page segment frames the page
- * afresh, and it reads its new location from the context.
- *
- * `panel` frames a page of a slot (a panel on another page of the hub, such as the Decisions page): no border, no
- * least height, and no room at all, out of the flow and unseen, while the page reports a height of 0 or none yet.
- */
 export function PluginFrame({
   project,
   plugin,
@@ -166,8 +141,6 @@ export function PluginFrame({
         });
     };
     window.addEventListener("message", onMessage);
-    // The page loads only now, once its requests have someone to answer them: a frame the server rendered with its
-    // URL would run the plugin's script before the web hydrated, and its first requests would be lost.
     if (!element.getAttribute("src")) element.setAttribute("src", url.current);
     return () => window.removeEventListener("message", onMessage);
   }, [client, project, plugin.name, page.name, panel]);

@@ -6,12 +6,6 @@ import { csrfHeaders } from "@/lib/api/csrf";
 import type { components } from "@/lib/api/schema";
 import type { ApiSource } from "@/lib/queries";
 
-/**
- * What the merge queue's pages and the Inbox read and write of a project's merge queue on GitLab and its autonomy
- * policy (plan gitlab-merge-queue; `evo_agents/hub/server/merge/routes/view.py`, `autonomy_policies.py`). Any member with a
- * grant reads them; only an admin of the project answers an audit sample, approves a PROD release, asks for a revert,
- * resets a breaker or writes the policy. It lives in lib because the Inbox answers the queue's notices too.
- */
 type Schemas = components["schemas"];
 export type MergeQueueView = Schemas["MergeQueueView"];
 export type QueuedMergeRequest = Schemas["QueuedMergeRequest"];
@@ -29,7 +23,6 @@ export type PolicyComparison = Schemas["PolicyComparison"];
 export type PolicyChange = Schemas["PolicyChange"];
 export type SampleResult = Schemas["SampleAnswer"]["result"];
 
-/** `merge_gate.STATES`, in the order a merge request moves through them. */
 export const MERGE_STATES = [
   "gating",
   "judging",
@@ -54,11 +47,9 @@ export function isMergeState(state: string): state is MergeState {
   return (MERGE_STATES as readonly string[]).includes(state);
 }
 
-/** `merge_gate.SOURCES`: a plan's run, a task run, the Curator's Builder, a person's label, the hub's revert. */
 export const MERGE_SOURCES = ["plan", "task", "builder", "label", "revert"] as const;
 export type MergeSource = (typeof MERGE_SOURCES)[number];
 
-/** `merge_breaker.CAUSES`, in the order a trip names them. */
 export const BREAKER_CAUSES = [
   "uat_check",
   "prod_check",
@@ -71,14 +62,11 @@ export const BREAKER_CAUSES = [
 ] as const;
 export type BreakerCause = (typeof BREAKER_CAUSES)[number];
 
-/** `post_merge.RESULTS`: a check after the merge passed, failed, or gave no result. */
 export const CHECK_RESULTS = ["passed", "failed", "none"] as const;
 export type CheckResult = (typeof CHECK_RESULTS)[number];
 
-/** `merge_gate.GATES`: 0 to 7, the cheap ones first. */
 export const GATES = [0, 1, 2, 3, 4, 5, 6, 7] as const;
 
-/** `merge_gate.EVENT_KINDS`: the lines of a merge request's ledger. */
 export const EVENT_KINDS = [
   "opened",
   "queued",
@@ -102,17 +90,12 @@ export const EVENT_KINDS = [
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
-/** `post_merge.AFTER_MERGE` of the server: the states in which an admin may ask the hub to revert a merge. */
 export const REVERTABLE_STATES: readonly MergeState[] = ["merged", "verifying", "releasing", "done"];
 
-/** The most merge requests one read of the queue lists (`merge.routes.view.MAX_LIST`). */
 export const MAX_QUEUE_LIST = 200;
-/** An admin's note on an audit sample (`post_merge.MAX_NOTE_CHARS`). */
 export const MAX_SAMPLE_NOTE_CHARS = 2000;
-/** The window of the figures, in days, the pages offer. */
 export const FIGURE_DAYS = [7, 30, 90] as const;
 export type FigureDays = (typeof FIGURE_DAYS)[number];
-/** The queue's pages ask the hub this often: merges move without anyone on the page. */
 export const MERGE_QUEUE_REFRESH_MS = 15_000;
 
 export type MergeQueueSegment = "" | "figures" | "policy";
@@ -122,13 +105,11 @@ export function mergeQueueHref(project: string, segment: MergeQueueSegment = "")
   return (segment ? `${base}/${segment}` : base) as Route;
 }
 
-/** A merge request of the queue opened over its list. */
 export function mergeRequestHref(project: string, id: number): Route {
   return `${mergeQueueHref(project)}?mr=${id}` as Route;
 }
 
 export const mergeKeys = {
-  /** Every read of a project's merge queue and policy: invalidated after an answer, a reset or a policy write. */
   all: (project: string) => ["projects", project, "merge-queue"] as const,
   queue: (project: string) => ["projects", project, "merge-queue", "list"] as const,
   figures: (project: string, days: number) => ["projects", project, "merge-queue", "figures", days] as const,
@@ -137,7 +118,6 @@ export const mergeKeys = {
   compare: (project: string, from: number, to: number | null) => ["projects", project, "merge-queue", "policy-compare", from, to] as const,
 };
 
-/** The project's queue: its merge requests (the newest MAX_QUEUE_LIST), its audit samples and its breakers. */
 export const mergeQueueQuery = (api: ApiSource, project: string) =>
   queryOptions({
     queryKey: mergeKeys.queue(project),
@@ -145,14 +125,12 @@ export const mergeQueueQuery = (api: ApiSource, project: string) =>
       call(api().GET("/v1/projects/{project}/merge-queue", { params: { path: { project }, query: { limit: MAX_QUEUE_LIST } }, signal })),
   });
 
-/** For each repo, agent and model, the merges of the last `days`. */
 export const mergeFiguresQuery = (api: ApiSource, project: string, days: number) =>
   queryOptions({
     queryKey: mergeKeys.figures(project, days),
     queryFn: ({ signal }) => call(api().GET("/v1/projects/{project}/merge-queue/figures", { params: { path: { project }, query: { days } }, signal })),
   });
 
-/** The policy now, or revision `revision` whole. Revision 0 is a project that never had one. */
 export const policyQuery = (api: ApiSource, project: string, revision: number | null = null) =>
   queryOptions({
     queryKey: mergeKeys.policy(project, revision),
@@ -162,14 +140,12 @@ export const policyQuery = (api: ApiSource, project: string, revision: number | 
         : call(api().GET("/v1/projects/{project}/policy/revisions/{revision}", { params: { path: { project, revision } }, signal })),
   });
 
-/** Every revision of the policy, the newest first, each with the keys whose value it changed. */
 export const policyRevisionsQuery = (api: ApiSource, project: string) =>
   queryOptions({
     queryKey: mergeKeys.revisions(project),
     queryFn: ({ signal }) => call(api().GET("/v1/projects/{project}/policy/revisions", { params: { path: { project } }, signal })),
   });
 
-/** The keys whose value differs between revisions `from` and `to` (the newest when null). */
 export const policyCompareQuery = (api: ApiSource, project: string, from: number, to: number | null) =>
   queryOptions({
     queryKey: mergeKeys.compare(project, from, to),

@@ -12,7 +12,6 @@ import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/co
 import type { Role, UserGrant } from "./data";
 import { InlineError, type WriteFailure } from "./notice";
 
-/** The grant's second step: what will be written, the grant it replaces, Back and Confirm. */
 export function GrantConfirm({
   heading,
   name,

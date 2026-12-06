@@ -8,12 +8,6 @@ import type { LiveWorker } from "./runs";
 import { chainSpec, putSystemByApi } from "./systems";
 import { PROTOCOL_HEADER } from "./workers";
 
-/**
- * The work chats of an agent system through the real API (docs/hub.md, Work chats and The work card): a system whose
- * entry agent is @lead and who asks @helper, each agent with a worker of its own pool. The person's mention of @lead
- * opens a trace; the specs are the fake workers, so @lead sets the work and asks @helper as the hub runtime would, and
- * @helper asks the person a decision. No model is asked anything.
- */
 export type WorkCard = components["schemas"]["WorkCard"];
 
 export type WorkSystem = {
@@ -27,16 +21,13 @@ export type WorkSystem = {
 };
 
 export type SeededWork = {
-  /** The chat the person asked in, and the message that opened the trace there (the root thread). */
   rootChat: number;
   root: number;
-  /** The work chat the hand-off opened. */
   workChat: number;
   traceId: number;
   title: string;
   leadRun: number;
   helperRun: number;
-  /** The decision @helper asked the person, open; null when it asked none. */
   decision: number | null;
 };
 
@@ -54,7 +45,6 @@ async function workerPost<T>(live: LiveWorker, path: string, body: unknown): Pro
   return (await response.json()) as T;
 }
 
-/** System "Northwind desk" of `project`: @lead, its entry agent, talks to @helper; a worker in each agent's pool. */
 export async function workSystem(admin: Account, project: string): Promise<WorkSystem> {
   const lead = uniqueName("lead");
   const helper = uniqueName("helper");
@@ -86,10 +76,6 @@ export async function workSystem(admin: Account, project: string): Promise<WorkS
   return { project, slug, name, lead, helper, leadBox, helperBox };
 }
 
-/**
- * A work of `system` for `person`: their mention of @lead in a new chat, @lead's run sets the work and asks @helper
- * (which opens the work chat), and @helper's run starts and, with `decide`, asks the person a decision and waits.
- */
 export async function seedWork(person: Account, system: WorkSystem, title: string, { decide = true }: { decide?: boolean } = {}): Promise<SeededWork> {
   const chat = await createChatByApi(person, {
     title: `Ask ${title}`,
@@ -132,18 +118,15 @@ export async function seedWork(person: Account, system: WorkSystem, title: strin
   };
 }
 
-/** The work ends: @helper answers and its run ends done, then @lead's (a work seeded without a decision). */
 export async function finishWork(system: WorkSystem, work: SeededWork): Promise<void> {
   await agentAnswers(system.helperBox, work.helperRun, "The refund replies are drafted.");
   await agentAnswers(system.leadBox, work.leadRun, "Every refund ticket has a reply.");
 }
 
-/** @lead's run records more of the work (`work set`): its outcome against the done-when and what is left, say. */
 export async function setWork(system: WorkSystem, work: SeededWork, body: { outcome?: "met" | "not_met"; left?: string; title?: string }): Promise<WorkCard> {
   return workerPost<WorkCard>(system.leadBox, `/v1/worker/runs/${work.leadRun}/work`, body);
 }
 
-/** The work as `person`'s list of chats says it: null until the list carries it. */
 export async function listedWork(person: Account, workChat: number) {
   return (await chatsOf(person)).find((chat) => chat.id === workChat)?.work ?? null;
 }

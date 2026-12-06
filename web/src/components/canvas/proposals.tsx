@@ -26,10 +26,6 @@ import { TestCardList } from "./test-card-list";
 
 const ANCHOR = /^#proposal-(\d+)$/;
 
-/**
- * The proposal the address names (`#proposal-<id>`, as the Decisions page links one), once the list holds it: scrolled
- * into view and focused, so the writer lands on it; its id, to mark it, else null.
- */
 function useAnchoredProposal(proposals: readonly CanvasProposal[]): number | null {
   const [anchored, setAnchored] = useState<number | null>(null);
   useEffect(() => {
@@ -49,7 +45,6 @@ function useAnchoredProposal(proposals: readonly CanvasProposal[]): number | nul
   return anchored;
 }
 
-/** Who made a proposal, or a group of them, and the agent's run it came from. */
 function ProposalSource({ project, provenance }: { project: string; provenance: CanvasProvenance }) {
   const t = useTranslations("canvas.proposals");
   return (
@@ -65,10 +60,6 @@ function ProposalSource({ project, provenance }: { project: string; provenance: 
   );
 }
 
-/**
- * A proposed new claim as the canvas would hold it: its text first, its test card as the claim's page shows one, then
- * the signal keys, use cases and problems it links, and any other field it sets.
- */
 function NewClaimPreview({ project, claim }: { project: string; claim: ProposedClaim }) {
   const tCard = useTranslations("canvas.card");
   const tLinks = useTranslations("canvas.links");
@@ -170,7 +161,6 @@ function ProposalRow({
   proposal: CanvasProposal;
   writer: boolean;
   anchored: boolean;
-  /** Whether the row says who made it and why itself, rather than its group above it. */
   standalone: boolean;
 }) {
   const t = useTranslations("canvas.proposals");
@@ -248,7 +238,6 @@ function ProposalRow({
   );
 }
 
-/** Proposals one writer made for one reason: who and why once, over the proposals themselves. */
 function ProposalGroupItem({
   project,
   slug,
@@ -290,14 +279,6 @@ function ProposalGroupItem({
   );
 }
 
-/**
- * The proposals that wait for a writer: new claims @strategist brainstormed, changes it proposed of its own accord,
- * and changes of status the value check proposes from the signals. Accepting writes a rev as the writer's own; a
- * proposal whose claim changed since its base rev goes stale and leaves this list. Proposals one writer made for one
- * reason (a brainstorm's) sit under that reason, said once; a new claim reads as the claim it would make, a change as
- * its fields before and after. The one the address names (`#proposal-<id>`, the Decisions page's link) is scrolled to
- * and marked.
- */
 export function ProposalsCard({ project, slug, proposals, writer }: { project: string; slug: string; proposals: readonly CanvasProposal[]; writer: boolean }) {
   const t = useTranslations("canvas.proposals");
   const anchored = useAnchoredProposal(proposals);

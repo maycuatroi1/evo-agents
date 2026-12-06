@@ -23,11 +23,9 @@ type Props = {
   invite: InvitePreview;
   hubName: string;
   loginReady: boolean;
-  /** Called once the hub took the accept, before the preview reloads to show it. */
   onAccepted: () => void;
 };
 
-/** What the link gives, as the preview shows it: the project and role only to someone the link is for. */
 function Facts({ invite }: { invite: InvitePreview }) {
   const t = useTranslations("invite.facts");
   const tInvite = useTranslations("invite");
@@ -75,11 +73,6 @@ function Facts({ invite }: { invite: InvitePreview }) {
   );
 }
 
-/**
- * An open link: who invites, what it gives and until when, then the one action the visitor has. Signed out, the
- * GitHub button, which comes back to this page; signed in with a login the link is for, Accept; signed in with another
- * login, Sign out. Accepting reloads the preview, and the page then shows the Get started list.
- */
 export function InviteSummary({ token, invite, hubName, loginReady, onAccepted }: Props) {
   const t = useTranslations("invite");
   const failure = useWriteFailure();

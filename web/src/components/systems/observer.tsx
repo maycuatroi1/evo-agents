@@ -27,12 +27,10 @@ import { WorkSummaryStrip } from "./work-summary";
 const NO_AGENTS: readonly Agent[] = [];
 const NO_TRACE: TraceOut | undefined = undefined;
 
-/** The spans of the newest traces read, one list (stable while their data is). */
 const allSpans = (results: { data?: TraceOut }[]) => results.flatMap((result) => result.data?.spans ?? []);
 
 const EMPTY: Numbers = { count: 0, errors: 0, offDesign: 0, p50Seconds: null, usd: 0, tokens: 0 };
 
-/** The numbers of the node selected, in full, under the name a person knows it by. */
 function NodeDetail({ id, name, state, numbers, scoped, onClose }: { id: string; name: string; state: NodeState; numbers: Numbers; scoped: boolean; onClose: () => void }) {
   const t = useTranslations("systems.observe");
   const format = useFormatter();
@@ -66,7 +64,6 @@ function NodeDetail({ id, name, state, numbers, scoped, onClose }: { id: string;
   );
 }
 
-/** The address of Observe with `work` and `filter` set (none and all drop their parameter). */
 function observeUrl(work: number | null, filter: WorkFilter): string {
   const url = new URL(window.location.href);
   if (work === null) url.searchParams.delete("work");
@@ -76,13 +73,6 @@ function observeUrl(work: number | null, filter: WorkFilter): string {
   return `${url.pathname}${url.search}`;
 }
 
-/**
- * Observe mode of an agent system (web/DESIGN.md, Observe: work and timeline): the numbers of the last 24 hours, the
- * list of the system's work with its filters, the work selected (`?work=`) with its timeline by agent and hand-offs,
- * and the map of the saved revision, which draws the path of the work selected, or else what the newest work does.
- * The trace stream keeps it all current while the tab is in view (`useTraceStream`); nothing says the stream is live,
- * only that it failed. The filter (`?filter=`) and the work selected live in the address.
- */
 function Observer({ project, system }: { project: string; system: SystemOut }) {
   const t = useTranslations("systems.observe");
   const slug = system.slug;
@@ -210,7 +200,6 @@ function Observer({ project, system }: { project: string; system: SystemOut }) {
   );
 }
 
-/** Observe mode, loaded on demand by designer-lazy.tsx with React Flow. */
 export default function SystemObserver(props: { project: string; system: SystemOut }) {
   return (
     <ReactFlowProvider>

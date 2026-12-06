@@ -18,19 +18,9 @@ import { AskedBadges, NotificationContent, NotificationIcon, NotificationLinks, 
 import { OpsTag } from "./ops-tag";
 import { type Notification, runHref } from "./queries";
 
-/**
- * The Inbox below what waits for an answer: one row a notification, grouped by day under a heading that stays at the top
- * while its day scrolls, and the notifications one run sent that day folded into one row (`RunGroup`). A row shows the
- * title and, while unread, the first line of the body; opening it shows the rest (`NotificationContent`) and where it
- * leads. A decision or a proposal no longer open opens in its sheet, as in the cards above.
- */
-
-/** The row's grid: the unread dot, the icon, the title and the meta at the end. */
 const ROW =
   "relative flex min-w-0 items-start gap-2.5 px-3 py-2.5 transition-colors duration-fast hover:bg-accent sm:gap-3 sm:px-4 has-[[data-inbox-row]:focus-visible]:outline-2 has-[[data-inbox-row]:focus-visible]:-outline-offset-2 has-[[data-inbox-row]:focus-visible]:outline-ring";
-/** The left edge of what a row shows under its title: past the dot and the icon. */
 const INDENT = "pl-[42px] pr-3 sm:pl-[52px] sm:pr-4";
-/** A button or link of the row that stretches over the whole row, so a click anywhere on it opens it. */
 const STRETCH = "after:absolute after:inset-0 after:content-[''] focus-visible:outline-none";
 
 function UnreadDot({ unread }: { unread: boolean }) {
@@ -46,10 +36,6 @@ function UnreadDot({ unread }: { unread: boolean }) {
   );
 }
 
-/**
- * Mark as read at the end of a row: always there on a touch screen, and from 768 px while the pointer or focus is on its
- * row (`group/row` of a notification, `group/run` of a run's row), so the list does not repeat it on every line.
- */
 const REVEAL = {
   row: "md:opacity-0 md:group-hover/row:opacity-100 md:group-focus-within/row:opacity-100",
   run: "md:opacity-0 md:group-hover/run:opacity-100 md:group-focus-within/run:opacity-100",
@@ -89,7 +75,6 @@ function MarkRead({
   );
 }
 
-/** The end of a row: the project from 1024 px, the time from 640 px (under the title below it), then its controls. */
 function Meta({ project, at, children }: { project: string | null; at: string; children?: ReactNode }) {
   return (
     <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
@@ -102,7 +87,6 @@ function Meta({ project, at, children }: { project: string | null; at: string; c
   );
 }
 
-/** The time under the title on a phone, where the end of the row keeps its room for the title. */
 function PhoneTime({ at }: { at: string }) {
   return (
     <p className="text-xs leading-4 text-fg-subtle sm:hidden">
@@ -118,7 +102,6 @@ function Chevron({ open }: { open: boolean }) {
 
 export type RowProps = {
   notification: Notification;
-  /** Where the title of a decision or a proposal leads: the Inbox with it open, the filters kept. */
   href: Route | null;
   selected: boolean;
   onOpenDecision: (id: number) => void;
@@ -126,15 +109,9 @@ export type RowProps = {
   onRead: (id: number) => void;
   onUnread?: (id: number) => void;
   reading: boolean;
-  /** A row inside a run's row, which names the project already. */
   nested?: boolean;
 };
 
-/**
- * One notification as a row. A notice opens in place (the row is one button, `aria-expanded`); one that asks something
- * of its reader opens by itself while unread (`opensByItself`). A decision or a proposal no longer open is a link to its
- * sheet, with its state as a pill.
- */
 export function NotificationRow({ notification, href, selected, onOpenDecision, onOpenProposal, onRead, onUnread, reading, nested = false }: RowProps) {
   const t = useTranslations("inbox.item");
   const ids = useId();
@@ -247,17 +224,11 @@ export function NotificationRow({ notification, href, selected, onOpenDecision, 
   );
 }
 
-/** A notice's kind in words, for a row whose tag shows only once it is open. */
 function NoticeKindName({ kind }: { kind: NonNullable<Notification["notice_kind"]> }) {
   const t = useTranslations("inbox.noticeKind");
   return <>{isNoticeKind(kind) ? t(kind) : kind}</>;
 }
 
-/**
- * The notifications one run sent on one day, as one row: "Run #707", how many and how many unread, the newest title
- * under it. Opened, it lists each of them as a row, with links to the run and to the Inbox narrowed to that run, and
- * Mark as read takes them all at once.
- */
 export function RunGroup({
   entry,
   row,
@@ -266,7 +237,6 @@ export function RunGroup({
   reading,
 }: {
   entry: InboxEntry & { type: "run" };
-  /** A notification of the run as a row of its own, nested under the run's. */
   row: (notification: Notification) => ReactNode;
   onReadMany: (ids: number[]) => void;
   onOnlyRun: (run: number) => void;
@@ -346,7 +316,6 @@ export function RunGroup({
   );
 }
 
-/** "Today", "Yesterday", or the day's date (with its year when it is not this one), by the page's time zone. */
 function DayTitle({ dayKey: key }: { dayKey: string }) {
   const t = useTranslations("inbox.days");
   const format = useFormatter();
@@ -364,7 +333,6 @@ function DayTitle({ dayKey: key }: { dayKey: string }) {
   return <>{format.dateTime(date, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}</>;
 }
 
-/** The days of the list, each a heading that stays under the top bar while its rows scroll, then its rows in one frame. */
 export function InboxDays({
   days,
   entry,
@@ -372,7 +340,6 @@ export function InboxDays({
 }: {
   days: InboxDay[];
   entry: (item: InboxEntry) => ReactNode;
-  /** The start of each day's heading id, so two lists of one page that share a day keep their ids apart. */
   idPrefix?: string;
 }) {
   const t = useTranslations("inbox.days");

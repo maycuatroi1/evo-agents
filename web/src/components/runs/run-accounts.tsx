@@ -14,14 +14,6 @@ import { browserApi } from "@/lib/api/browser";
 import { type RunAccount, runAccountsQuery, type RunAccountEvent } from "./account-model";
 import { isActiveState, type Run } from "./queries";
 
-/**
- * The accounts a run took (docs/credentials.md, section "Accounts"), a card of the run page's side column: for each
- * variable, the account the run has now by name, how it came by it, how many times it failed over, and each usage
- * limit it hit, oldest first: the account that hit it, the one the run went on with or that it stopped, and until when
- * the account cools down. A link to the Accounts page in its head. Never a value: the hub's answer carries none. Shown
- * to the member who dispatched the run alone, as the API answers only them, and only once the run took an account.
- */
-
 const ACCOUNTS_HREF = "/accounts" as Route;
 
 function When({ at }: { at: string }) {
@@ -80,7 +72,6 @@ function AccountItem({ taken }: { taken: RunAccount }) {
   );
 }
 
-/** The run's accounts, read every 5 seconds while it is active, for its owner; nothing while it took none. */
 export function RunAccounts({ run }: { run: Run }) {
   const t = useTranslations("runs.detail.accounts");
   const id = useId();

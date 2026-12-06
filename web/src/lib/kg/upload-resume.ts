@@ -1,12 +1,4 @@
-/**
- * The uploads this browser started and did not finish, kept in localStorage so a reload, a closed tab or a lost
- * network does not lose them: the page lists them, and the same file chosen again resumes without hashing it again
- * (its name, size and last change match) and sends only the parts the store lacks. A record holds no byte of the file
- * and no path inside it: the archive's name, its size, its hash and what the upload was started with.
- */
-
 const KEY = "evo.kg-uploads.v1";
-/** A record older than this is dropped: the hub fails an upload left untouched for a day. */
 const KEEP_MS = 24 * 60 * 60 * 1000;
 
 export type PendingUpload = {
@@ -56,7 +48,6 @@ function readAll(now = Date.now()): PendingUpload[] {
   }
 }
 
-/** Told within this tab when the records change; other tabs hear the `storage` event. */
 const CHANGED = "evo:kg-uploads";
 
 function writeAll(records: PendingUpload[]): void {
@@ -68,7 +59,6 @@ function writeAll(records: PendingUpload[]): void {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(CHANGED));
 }
 
-/** For `useSyncExternalStore`: calls `onChange` when this tab or another changes the records. */
 export function subscribePending(onChange: () => void): () => void {
   const onStorage = (event: StorageEvent) => {
     if (event.key === KEY || event.key === null) onChange();
@@ -81,12 +71,10 @@ export function subscribePending(onChange: () => void): () => void {
   };
 }
 
-/** The records as stored, a string that stays the same while they do (a stable snapshot); "" on the server. */
 export function pendingSnapshot(): string {
   return storage()?.getItem(KEY) ?? "";
 }
 
-/** The unfinished uploads of `project`, newest first. */
 export function pendingUploads(project: string): PendingUpload[] {
   return readAll()
     .filter((record) => record.project === project)
@@ -101,7 +89,6 @@ export function forgetUpload(project: string, id: number): void {
   writeAll(readAll().filter((r) => !(r.project === project && r.id === id)));
 }
 
-/** The record `file` resumes: same name, size and last change, in `project`. */
 export function pendingFor(project: string, file: Pick<File, "name" | "size" | "lastModified">): PendingUpload | null {
   return (
     pendingUploads(project).find(

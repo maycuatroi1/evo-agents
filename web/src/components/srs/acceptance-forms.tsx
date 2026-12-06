@@ -29,7 +29,6 @@ import { signInAgainOn401 } from "./hooks";
 
 export type FormTarget = { project: string; slug: string; ref: string; criterion: string; version: number };
 
-/** Writes `work` and reports: the toast on success, the refusal under the form otherwise (a 401 goes to sign in). */
 function useSubmit(done: () => Promise<void>, close: () => void) {
   const failure = useWriteFailure();
   const [busy, setBusy] = useState(false);
@@ -53,7 +52,6 @@ function useSubmit(done: () => Promise<void>, close: () => void) {
   return { busy, refused, submit };
 }
 
-/** One line of evidence: its kind and what names it, with the button that drops the line. */
 function EvidenceLine({
   draft,
   index,
@@ -104,7 +102,6 @@ function EvidenceLine({
   );
 }
 
-/** A writer's result for a criterion: passed or failed, at least one piece of evidence and where it was checked. */
 export function RecordForm({ target, done, close }: { target: FormTarget; done: () => Promise<void>; close: () => void }) {
   const t = useTranslations("srs.acceptance");
   const ids = useId();
@@ -206,7 +203,6 @@ export function RecordForm({ target, done, close }: { target: FormTarget; done: 
   );
 }
 
-/** A writer's waiver of a criterion for this version, with the reason. */
 export function WaiveForm({ target, done, close }: { target: FormTarget; done: () => Promise<void>; close: () => void }) {
   const t = useTranslations("srs.acceptance");
   const ids = useId();

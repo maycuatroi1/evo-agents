@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -246,11 +245,9 @@ describe("WaitCard", () => {
     expect(screen.getByTestId("wait-workflow-now")).toHaveTextContent(
       "Bước 2 trên 3 của deploy: Roll out",
     );
-    // 3 of the 5 steps the hub read are over; the queued job has none yet.
     const bar = screen.getByTestId("wait-workflow-bar");
     expect(bar).toHaveAttribute("aria-valuenow", "3");
     expect(bar).toHaveAttribute("aria-valuemax", "5");
-    // The running job starts open, the done and queued ones folded.
     const jobs = screen.getAllByTestId("wait-job");
     expect(jobs.map((job) => job.getAttribute("data-open"))).toEqual([
       "false",
@@ -271,7 +268,6 @@ describe("WaitCard", () => {
       "running",
       "queued",
     ]);
-    // The timeline: asked, parked (the run's page knows when), the live source, the agent goes on.
     expect(screen.getByTestId("wait-node-parked")).toHaveAttribute(
       "data-state",
       "done",
@@ -407,7 +403,6 @@ describe("WaitCard", () => {
       expect(source).toHaveAttribute("data-kind", on.kind);
       expect(source).toHaveTextContent(words);
       expect(source.textContent).not.toMatch(/[{}"]/);
-      // The JSON is folded away under its own summary, closed.
       const raw = screen.getByTestId("wait-raw");
       expect(raw).not.toHaveAttribute("open");
       expect(within(raw).getByText("Lượt chờ như hub lưu")).toBeInTheDocument();

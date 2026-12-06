@@ -31,11 +31,6 @@ import { cn } from "@/lib/utils";
 
 import type { BaselineStatus, CanvasProvenance, Confidence, Direction, EvidenceKind, Verdict } from "./api";
 
-/**
- * The canvas pages' pills and tags. A claim's status is drawn by `components/status/claim-status.tsx`, which a problem's
- * page shows too (web/DESIGN.md, components/canvas); amber is kept for what needs a person: a baseline that waits for
- * review, a test card past its deadline.
- */
 export { CLAIM_STATUS_LOOKS as STATUS_LOOKS, ClaimStatusBadge } from "@/components/status/claim-status";
 
 const BASELINE_LOOKS = {
@@ -49,12 +44,10 @@ export function BaselineStatusBadge({ status, ...props }: StatusPillProps & { st
   return <StatusPill look={BASELINE_LOOKS[status]} label={t(status)} data-status={status} data-testid="baseline-status" {...props} />;
 }
 
-/** A claim's code (`CL-3`) in a mono chip, linking to its page when given one. */
 export function ClaimCode({ code, href, testId = "claim-code" }: { code: string; href?: Route; testId?: string }) {
   return <Identifier value={code} href={href} testId={testId} data-claim={code} />;
 }
 
-/** How sure the writer is of a claim, as a tag with a gauge. */
 export function ConfidenceTag({ confidence }: { confidence: Confidence }) {
   const t = useTranslations("canvas.confidence");
   return (
@@ -88,7 +81,6 @@ export function EvidenceKindTag({ kind }: { kind: EvidenceKind }) {
 
 const DIRECTION_ICONS: Record<Direction, LucideIcon> = { supports: ThumbsUp, contradicts: ThumbsDown, neutral: Minus };
 
-/** Which way a piece of evidence points: in words beside its icon, the tone of its text only a second cue. */
 export function DirectionTag({ direction }: { direction: Direction }) {
   const t = useTranslations("canvas.direction");
   const Icon = DIRECTION_ICONS[direction];
@@ -117,7 +109,6 @@ export function VerdictTag({ verdict }: { verdict: Verdict | null }) {
   );
 }
 
-/** Evidence or a proposal resting on simulated people, as a tag the eye catches before its words. */
 export function SyntheticTag() {
   const t = useTranslations("canvas.evidence");
   return (
@@ -128,7 +119,6 @@ export function SyntheticTag() {
   );
 }
 
-/** Who wrote a rev or a piece of evidence: a person by login, an agent for the member it worked for, or the hub. */
 export function Provenance({ provenance }: { provenance: CanvasProvenance }) {
   const t = useTranslations("canvas.provenance");
   if (provenance.actor === "hub") {

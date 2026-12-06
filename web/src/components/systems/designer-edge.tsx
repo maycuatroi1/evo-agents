@@ -10,17 +10,6 @@ import { cn } from "@/lib/utils";
 
 import type { SystemFlowNode } from "./designer-nodes";
 
-/**
- * The lines of the designer's canvas (web/DESIGN.md, Agent systems). A line runs from centre to centre and ends on the
- * shape (on the circle of an agent), coloured and dashed by its kind as the legend names them; two lines between the
- * same nodes bow apart. A line says its kind and description only while it or one of its ends has the focus, is
- * selected, has a problem or is part of a proposal; otherwise a dot at its middle selects it.
- *
- * In Observe mode a line says how much work crossed it, lights while work goes through it, and one the design lacks is
- * dashed in the warning colour.
- */
-
-/** What an edge of each kind looks like: its colour and its dash (none for a solid line). */
 export const EDGE_LOOK: Record<EdgeKind, { colour: string; dash?: string }> = {
   interacts: { colour: "var(--muted-foreground)" },
   orchestrates: { colour: "var(--chart-4)" },
@@ -34,18 +23,12 @@ export type SystemEdgeData = {
   description: string;
   level: "error" | "warning" | null;
   selected: boolean;
-  /** The words of the edge for a screen reader: its kind, its ends and its problems. */
   label: string;
   onSelect: () => void;
-  /** How far the line bows to its left, in px: lines between the same two nodes bow apart. */
   bend?: number;
-  /** It or one of its ends has the focus: the line says its kind and description. */
   emphasis?: boolean;
-  /** Another node or edge has the pointer: this one fades. */
   dimmed?: boolean;
-  /** Observe mode: how much work crossed it, whether work goes through it now, and whether the design lacks it. */
   observed?: { count: number; lit: boolean; offDesign: boolean };
-  /** What a proposal of @builder does to the edge, when the canvas draws one. */
   ghost?: Ghost;
 };
 export type SystemFlowEdge = Edge<SystemEdgeData, "system">;
@@ -62,7 +45,6 @@ function anchorOf(node: InternalNode<SystemFlowNode> | undefined): Anchor | null
   return { x: x + width / 2, y: y + height / 2, width, height, round: ROUND_KINDS.has(node.data.node.kind) };
 }
 
-/** Where a line from the centre of `anchor` toward `toward` leaves the shape, `gap` px out from its edge. */
 function exit(anchor: Anchor, toward: Point, gap: number): Point {
   const dx = toward.x - anchor.x;
   const dy = toward.y - anchor.y;
@@ -79,10 +61,6 @@ function exit(anchor: Anchor, toward: Point, gap: number): Point {
 const ARROW_LENGTH = 9;
 const ARROW_HALF = 4.5;
 
-/**
- * The line from `source` to `target`: straight from shape to shape, or bowed `bend` px to its left; the middle of the
- * line for its label, and its arrowhead at the target along the line's last direction.
- */
 export function floatingLine(source: Anchor, target: Anchor, bend: number) {
   const dx = target.x - source.x;
   const dy = target.y - source.y;

@@ -32,13 +32,6 @@ import { useTimes } from "./trace-row";
 import { TermBlock } from "./trace-term";
 import { useTraceOutputs } from "./use-run-outputs";
 
-/**
- * The trace's tool calls (agent-trace.tsx): a group of calls that did the same kind of work as one row (trace-groups.ts),
- * named by what it did, its files or programs in mono under it, its time on the right; opened, a line per call, each
- * folded to its command or path and opening on its output. A failed call shows under its group's row, open.
- */
-
-/** Each kind of work's icon, Lucide at 16 px. */
 export const INTENT_ICON: Record<Intent, LucideIcon> = {
   explore: Search,
   edit: FilePen,
@@ -91,10 +84,6 @@ function toolState(tool: ToolCall) {
   return { running: callRunning(tool), failed: callFailed(tool) };
 }
 
-/**
- * A tool call folded to one line, the `details` that opens on its output: the line on its own row of the rail, or one
- * line of a block of calls in a row (`grouped`), which then shows the call's kind as its icon and its time in a tooltip.
- */
 function ToolDetails({
   tool,
   open,
@@ -178,13 +167,11 @@ function ToolDetails({
 
 const MAX_OBJECTS = 3;
 
-/** "a.ts, b.ts, c.ts +4": the first few, then how many more. */
 function someOf(names: readonly string[]): string {
   const shown = names.slice(0, MAX_OBJECTS).join(", ");
   return names.length > MAX_OBJECTS ? `${shown} +${names.length - MAX_OBJECTS}` : shown;
 }
 
-/** A group's row: what it did ("Explored 9 files") and the mono line under it (its files, programs or last command). */
 export function useGroupLabel() {
   const t = useTranslations("runs.detail.trace.group");
   return (group: ToolGroup): { title: string; detail: string | null } => {
@@ -219,7 +206,6 @@ export function useGroupLabel() {
   };
 }
 
-/** The files a group's calls hold (an image of a tool's result, a file sent), in the calls' order; null for none. */
 function useGroupFiles(group: ToolGroup): { list: RunOutput[]; open: (output: RunOutput, list: readonly RunOutput[]) => void } | null {
   const outputs = useTraceOutputs();
   const byCall = outputs?.index?.byCall;
@@ -228,13 +214,6 @@ function useGroupFiles(group: ToolGroup): { list: RunOutput[]; open: (output: Ru
   return list.length ? { list, open: outputs.open } : null;
 }
 
-/**
- * One group of tool calls as a row: its kind's icon (`running` while its last call runs, `danger` when one failed),
- * what it did, how many failed, its files or programs in mono, and its time from the first call's start to the last
- * call's end, a clock while it runs. A button opens it on a line per call; its failed calls show under it either way,
- * and the files its calls hold show under it as a strip that opens the page's viewer, folded or not.
- * `open` holds the group's state and the keys of its calls that are open: "1:a,b".
- */
 export function GroupRow({ group, open, onToggle, active }: { group: ToolGroup; open: string; onToggle: (key: string, open: boolean) => void; active: boolean }) {
   const t = useTranslations("runs.detail.trace.group");
   const tFiles = useTranslations("outputs.strip");

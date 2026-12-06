@@ -1,10 +1,3 @@
-/**
- * A run's diff as the worker uploads it (`git diff --binary <base> HEAD`, at most 8 MiB), read into files, hunks and
- * lines for the diff page. Binary patches are noted, never shown. Paths that git quotes (spaces, non-ASCII, control
- * characters) are unquoted. Past `maxLines` lines the reading stops and says so. Pure functions, shared by the page
- * and its tests.
- */
-
 export type DiffLineKind = "context" | "added" | "removed" | "note";
 
 export type DiffLine = { kind: DiffLineKind; text: string; old: number | null; new: number | null };
@@ -14,7 +7,6 @@ export type DiffHunk = {
   oldLines: number;
   newStart: number;
   newLines: number;
-  /** The text git prints after the second @@: the function or heading the hunk sits in. */
   section: string;
   lines: DiffLine[];
 };
@@ -23,11 +15,9 @@ export type FileStatus = "added" | "deleted" | "renamed" | "copied" | "modified"
 
 export type DiffFile = {
   path: string;
-  /** The path before a rename or copy; null otherwise. */
   from: string | null;
   status: FileStatus;
   binary: boolean;
-  /** Only the mode changed (or nothing git shows as text). */
   modeOnly: boolean;
   additions: number;
   deletions: number;
@@ -38,16 +28,13 @@ export type ParsedDiff = {
   files: DiffFile[];
   additions: number;
   deletions: number;
-  /** Lines read before `maxLines` stopped the reading; the rest of the diff is not in `files`. */
   cut: boolean;
 };
 
-/** Lines the page renders at most; a longer diff is downloaded instead. */
 export const MAX_DIFF_LINES = 20_000;
 
 const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@ ?(.*)$/;
 
-/** A path as git prints it: `"a/caf\303\251 file"` with C escapes and octal UTF-8 bytes, or plain. */
 export function unquotePath(text: string): string {
   if (!(text.length >= 2 && text.startsWith('"') && text.endsWith('"'))) return text;
   const body = text.slice(1, -1);
@@ -74,14 +61,12 @@ export function unquotePath(text: string): string {
   return new TextDecoder().decode(new Uint8Array(bytes));
 }
 
-/** `a/x` or `b/x` without its prefix; `/dev/null` as null. */
 function sidePath(raw: string): string | null {
   const text = unquotePath(raw.replace(/\t.*$/, "").trim());
   if (text === "/dev/null") return null;
   return text.replace(/^[ab]\//, "");
 }
 
-/** The two paths of `diff --git a/x b/y`, when they can be told apart (git quotes paths with spaces). */
 function gitHeaderPaths(rest: string): { a: string | null; b: string | null } {
   const quoted = rest.match(/^("(?:[^"\\]|\\.)*"|\S+) ("(?:[^"\\]|\\.)*"|\S+)$/);
   if (quoted) return { a: sidePath(quoted[1]), b: sidePath(quoted[2]) };
@@ -196,7 +181,6 @@ export function parseDiff(text: string, maxLines = MAX_DIFF_LINES): ParsedDiff {
   return { files, additions, deletions, cut };
 }
 
-/** An anchor id for a file of the diff, stable for its position. */
 export function fileAnchor(index: number): string {
   return `file-${index + 1}`;
 }

@@ -11,10 +11,6 @@ import { type Agent, type AgentProblem, allowed, AXES, type Axis } from "@/lib/a
 
 import { FieldLabel } from "./field-label";
 
-// The agent picker of the dispatch forms, loaded when a form opens (agent-field.tsx): the project's agents with the
-// face of the one picked, what it limits, and why it refuses what the form asks.
-
-/** What a form knows of the agents (`useAgentChoice` of agent-field.tsx) and the one picked. */
 export type AgentChoice = {
   agents: Agent[];
   agent: Agent | null;
@@ -26,7 +22,6 @@ export type AgentChoice = {
 const RUNTIME_NAMES = { "claude-code": true, opencode: true, codex: true } as const;
 type RuntimeName = keyof typeof RUNTIME_NAMES;
 
-/** What an allowlist names, as the field says it: runtimes by their names, the rest as written. */
 function useItems() {
   const tRuntime = useTranslations("runs.runtime");
   const format = useFormatter();
@@ -34,7 +29,6 @@ function useItems() {
     format.list(axis === "runtime" ? items.map((item) => (item in RUNTIME_NAMES ? tRuntime(item as RuntimeName) : item)) : items, { type: "conjunction" });
 }
 
-/** The hint under the picker: what the agent is, then each axis it limits and to what. */
 function useAgentHint() {
   const t = useTranslations("runs.agent");
   const format = useFormatter();
@@ -51,7 +45,6 @@ function useAgentHint() {
   };
 }
 
-/** Why the agent refuses the dispatch, in words; the hub refuses it the same way (422). */
 export function useAgentProblemText() {
   const t = useTranslations("runs.agent.problem");
   const items = useItems();

@@ -17,7 +17,6 @@ function GraphSkeleton() {
   );
 }
 
-/** The chunk of the graph failed to load (offline, a deploy replaced it): say so and offer Board, which needs nothing more. */
 function GraphLoadError({ onBoard }: StepGraphProps) {
   const t = useTranslations("plans.graph");
   return (
@@ -37,10 +36,6 @@ function GraphLoadError({ onBoard }: StepGraphProps) {
   );
 }
 
-/**
- * The Graph view, loaded on demand on the client (`next/dynamic`), so React Flow and dagre stay out of the plan page's
- * first load and Board and List never fetch them.
- */
 export const StepGraph = dynamic<StepGraphProps>(
   () => import("./step-graph").then((module) => module.default).catch(() => GraphLoadError),
   { ssr: false, loading: GraphSkeleton },

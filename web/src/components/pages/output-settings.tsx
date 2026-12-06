@@ -16,12 +16,6 @@ import { csrfHeaders } from "@/lib/api/csrf";
 import type { components } from "@/lib/api/schema";
 import type { ApiSource } from "@/lib/queries";
 
-/**
- * The project's Run outputs card on its overview (docs/hub.md, Run outputs): whether the machines take the images of
- * tools' results (a browser's screenshot, a Read of an image) as files of the run, a switch an admin of the project
- * flips (PUT /v1/projects/{p}/output-settings) and anyone else reads, and the hub's limits of a file and of a run.
- * Off, the machines send no such image and the hub refuses them; the files an agent sends stay either way.
- */
 type OutputSettings = components["schemas"]["OutputSettings"];
 
 const settingsKey = (project: string) => ["projects", project, "output-settings"] as const;

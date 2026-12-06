@@ -111,11 +111,6 @@ function AgentsTable({ project, agents, deleted }: { project: string; agents: Ag
   );
 }
 
-/**
- * A project's agents (web/DESIGN.md, Agents): each one's avatar, name and @handle, what it limits, its version and when
- * it last changed; the project's default first. Every member reads them; an admin of the project creates one from
- * here (New agent) and lands on its page. Deleted agents are one facet away, since old runs keep their names.
- */
 export function AgentsPage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("agents");
   const router = useRouter();

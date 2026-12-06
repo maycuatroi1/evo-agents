@@ -30,10 +30,6 @@ import { Projects } from "./projects-card";
 import { InFlight, Recent } from "./run-lists";
 import { TodayCard } from "./today-card";
 
-/**
- * A member without a grant: who grants roles or sends invite links, and the login to send them; a hub admin goes to
- * Administration, or makes invite links for others. Either may make a project from data, if the hub lets them.
- */
 function NoGrants() {
   const t = useTranslations("home.empty");
   const { data: me } = useQuery(whoamiQuery(browserApi));
@@ -143,13 +139,6 @@ function MissionControl({ overview, viewer, today }: { overview: Overview; viewe
   );
 }
 
-/**
- * Today (`/today`, which was Home until the chat home took `/`), the kit's MissionControl (web/DESIGN.md, Today):
- * Today first (what changed since the visitor last looked, read once a visit from GET /v1/me/today), then what needs the visitor, what is in flight, what ended lately, their
- * workers and their projects, from one read of GET /v1/me/overview (and the workers list for the Fleet card). The
- * overview is asked every 5 seconds while a run is in flight or a decision is open, every 30 otherwise, and the top
- * bar says whether the page is current. Under 768 px it is one column, Today then Needs you first.
- */
 export function HomePage({ initialError, todayError = null }: { initialError: ApiErrorInfo | null; todayError?: ApiErrorInfo | null }) {
   const t = useTranslations("home");
   const { data: me } = useQuery(whoamiQuery(browserApi));

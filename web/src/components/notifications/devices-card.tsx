@@ -20,7 +20,6 @@ const noSubscribe = () => () => {};
 
 export type DevicesState = { status: "loading" } | { status: "error"; retry: () => void } | { status: "success"; devices: PushDevice[] };
 
-/** One device: its kind's icon, its name and This browser on the one this is, when it was added and last reached. */
 function DeviceRow({ device, here, onRemove, test }: { device: PushDevice; here: boolean; onRemove: () => void; test: ReturnType<typeof useTestPush> }) {
   const t = useTranslations("notifications.devices");
   const format = useFormatter();
@@ -63,10 +62,6 @@ function DeviceRow({ device, here, onRemove, test }: { device: PushDevice; here:
   );
 }
 
-/**
- * The member's devices that push reaches, newest first, each with a test push and Remove (confirmed, since the device
- * then gets nothing until push is turned on there again). Empty, the card says where push is turned on.
- */
 export function DevicesCard({ state, className }: { state: DevicesState; className?: string }) {
   const t = useTranslations("notifications.devices");
   const name = useDeviceName();

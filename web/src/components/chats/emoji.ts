@@ -1,8 +1,3 @@
-/**
- * The emoji the reaction picker offers, each with the key of its name under `chats.emoji` (web/DESIGN.md, Style: the
- * one place the hub shows emoji). The first three are the ones an agent's run puts by rule (`chats.STATUS_REACTIONS`):
- * eyes when a worker claims the run, a check mark when it is done, a cross when it failed or was cancelled.
- */
 export const PICKER = [
   { emoji: "\u{1F440}", name: "eyes" },
   { emoji: "✅", name: "check" },
@@ -28,7 +23,6 @@ const NAMES = new Map<string, EmojiName>(PICKER.map((item) => [item.emoji, item.
 // The same emoji written without its variation selector, as some keyboards send it.
 NAMES.set("❤", "heart");
 
-/** The key of an emoji's name, when the picker offers it; null for one put some other way (the CLI, an agent). */
 export function emojiName(emoji: string): EmojiName | null {
   return NAMES.get(emoji) ?? null;
 }

@@ -3,14 +3,8 @@ import type { Theme } from "./canvas-theme";
 import { displayName, kindTone, shortLabel } from "./graph";
 import type { Neighbourhood } from "./types";
 
-/** The id prefix of the node that stands for what a group of direct neighbours holds beyond those drawn. */
 export const MORE = "more\u0000";
 
-/**
- * A node's neighbourhood (its page's graph) as the graph the canvas draws, the way the explorer draws a node's view: a
- * disc in each node's kind tone, the node shown larger with a ring in the brand colour, a hub with a soft ring, and per
- * group of direct neighbours that holds more than the view draws, one hollow "+N kind" node; its relations are arrows.
- */
 export function neighbourhoodGraph(view: Neighbourhood, theme: Theme): CanvasGraph {
   const graph = canvasGraph();
   const rest = restEdgeColour(theme);

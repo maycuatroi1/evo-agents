@@ -9,12 +9,10 @@ import { cn } from "@/lib/utils";
 import type { Sprint, Task, TaskDetail, TaskEdit, TaskPerson, TasksSettings } from "./api";
 import { sprintChoices, statusOf } from "./model";
 
-/** Change a task and say `done` once the hub took it; what `useTaskEdit` returns. */
 export type EditTask = (task: Pick<Task, "ref" | "number">, change: TaskEdit, done?: string) => Promise<TaskDetail | null>;
 
 const MANY = "__many__"; // the assignee select's value while a task has more than one
 
-/** A select that writes as it changes, disabled while its write runs. */
 function useWrite() {
   const [busy, setBusy] = useState(false);
   const run = async (write: () => Promise<unknown>) => {
@@ -30,7 +28,6 @@ function useWrite() {
 
 type ControlProps = { task: Task; edit: EditTask; className?: string; size?: "sm" | "default"; testId?: string };
 
-/** A task's status, from the project's list; a status the config no longer lists stays shown, not chosen again. */
 export function StatusSelect({ task, settings, edit, className, size = "sm", testId = "task-status-select" }: ControlProps & { settings: TasksSettings }) {
   const t = useTranslations("tasks.controls");
   const { busy, run } = useWrite();
@@ -64,10 +61,6 @@ export function StatusSelect({ task, settings, edit, className, size = "sm", tes
   );
 }
 
-/**
- * A task's assignee: Unassigned or one member. A task with more than one shows them as one choice, kept until another
- * is picked, which replaces them all; the task's page changes each one.
- */
 export function AssigneeSelect({ task, people, edit, className, size = "sm", testId = "task-assignee-select" }: ControlProps & { people: readonly TaskPerson[] }) {
   const t = useTranslations("tasks.controls");
   const { busy, run } = useWrite();
@@ -105,7 +98,6 @@ export function AssigneeSelect({ task, people, edit, className, size = "sm", tes
   );
 }
 
-/** A task's sprint: a sprint not closed, or none (the backlog). */
 export function SprintSelect({ task, sprints, edit, className, size = "sm", testId = "task-sprint-select" }: ControlProps & { sprints: readonly Sprint[] }) {
   const t = useTranslations("tasks.controls");
   const { busy, run } = useWrite();

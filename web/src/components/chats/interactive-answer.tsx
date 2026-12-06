@@ -28,16 +28,10 @@ import {
 } from "./answer-bridge";
 import { useChatFailure } from "./hooks";
 
-/** How far from the viewport a message is when its answer starts to load. */
 const NEAR = "600px 0px";
 
 type Phase = "idle" | "loading" | "ready" | "error";
 
-/**
- * The nearest ancestor of `element` that scrolls (the thread's column), or null for the viewport. The observer must
- * take it as its root: with the viewport as root, the column's own clipping hides a message until it is on screen,
- * and NEAR would never reach past it.
- */
 function scrollingAncestor(element: HTMLElement): HTMLElement | null {
   for (let parent = element.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
     if (/(auto|scroll|overlay)/.test(getComputedStyle(parent).overflowY)) return parent;
@@ -46,14 +40,6 @@ function scrollingAncestor(element: HTMLElement): HTMLElement | null {
 }
 
 
-/**
- * An interactive answer inside its chat message (web/DESIGN.md, Chats): the page the agent wrote, in a frame with
- * `sandbox="allow-scripts"` and no other token (never the one that keeps the origin), so it runs with an opaque
- * origin, reads no cookie or storage of the hub and cannot reach the page around it. The hub serves it under a CSP of the same sandbox with connect-src
- * 'none' (docs/hub.md, Interactive answers). Its one way out is the bridge evo-answer/1 (`answer-bridge.ts`): a message
- * from this frame's window, answered here. The frame loads only once its message comes within NEAR of the viewport;
- * before the page answers it shows a skeleton, and a refused or failed read shows an error with Try again.
- */
 export function InteractiveAnswer({ chatId, output, className }: { chatId: number; output: ViewedFile; className?: string }) {
   const t = useTranslations("chats.answer");
   const chatFailure = useChatFailure();
@@ -134,8 +120,6 @@ export function InteractiveAnswer({ chatId, output, className }: { chatId: numbe
     };
     window.addEventListener("message", onMessage);
 
-    // The hub's refusal (the message gone, the reader's access lost) shows as an error, not as its JSON in the frame.
-    // The page loads only once the read passed and the bridge listens, so its first requests are answered.
     const abort = new AbortController();
     fetch(output.url, { credentials: "same-origin", signal: abort.signal })
       .then(async (response) => {

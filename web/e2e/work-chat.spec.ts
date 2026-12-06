@@ -6,13 +6,6 @@ import { expect, isDeployed, test } from "./support/fixtures";
 import { open } from "./support/plans";
 import { finishWork, listedWork, seedWork, workSystem } from "./support/work";
 
-/**
- * Work chats (web/DESIGN.md, Work card): the chat list groups them under their system with each work's state and what
- * it waits for, the done ones folded; a work chat's head names its state, number, system and coordinator; the card
- * pinned under it gives the goal, figures, sub-tasks (each opens its agent's thread) and decisions, an open one of the
- * visitor answered in place; the question that opened a thread carries its ask card; the root thread where the person
- * asked shows the live card with Open work chat, then Done with the totals. Pages render in English.
- */
 test.skip(isDeployed, "makes agents, systems and workers through the local stack");
 
 function main(page: Page) {
@@ -37,7 +30,6 @@ test("the chat list groups work chats under their system, open ones with their s
   await expect(row.getByTestId("work-dot")).toHaveAttribute("data-status", "needs_person");
   await expect(row.getByTestId("work-row-line")).toHaveText(`Needs a person: Waiting for ${me.login} to decide`);
 
-  // The done work is folded under its count; opening it shows its row.
   const folded = group.getByTestId("work-done-group");
   await expect(folded.locator("summary")).toHaveText("1 done work");
   const doneRow = group.locator(`[data-chat-id="${done.workChat}"]`);
@@ -46,7 +38,6 @@ test("the chat list groups work chats under their system, open ones with their s
   await expect(doneRow).toHaveAttribute("data-work", "done");
   await expect(doneRow.getByTestId("work-row-line")).toHaveText("Done: Done");
 
-  // The chats people asked in stay with the other chats.
   await expect(main(page).getByTestId("chats-rows").locator(`[data-chat-id="${open_.rootChat}"]`)).toBeVisible();
 });
 
@@ -56,7 +47,6 @@ test("a work chat pins its card, opens a sub-task's thread from the table and an
   const work = await seedWork(me, system, "Refund backlog");
   await open(page, chatPath(work.workChat));
 
-  // The head: the title, the state, Work #N, the system linking to Observe, the coordinator.
   const head = main(page).getByTestId("chat-header");
   await expect(head.getByTestId("chat-title")).toHaveText("Refund backlog");
   await expect(head.getByTestId("work-head-status")).toHaveText("Needs a person");
@@ -64,7 +54,6 @@ test("a work chat pins its card, opens a sub-task's thread from the table and an
   await expect(head.getByTestId("work-head-system")).toHaveAttribute("href", `/p/${system.project}/systems/${system.slug}?mode=observe`);
   await expect(head.getByTestId("work-head-coordinator")).toHaveText(`Coordinator@${system.lead}`);
 
-  // The pinned card: what it waits for, the figures, the goal, the sub-task and the decision.
   const card = main(page).getByTestId("work-card");
   await expect(card).toHaveAttribute("data-status", "needs_person");
   await expect(card.getByTestId("work-card-waiting")).toHaveText(`Waiting for ${me.login} to decide`);
@@ -79,16 +68,13 @@ test("a work chat pins its card, opens a sub-task's thread from the table and an
     path: test.info().outputPath("work-chat-light.png"),
   });
 
-  // The composer says where a message goes.
   await expect(main(page).getByTestId("chat-composer-text")).toHaveAttribute("placeholder", `Goes to @${system.lead}, the coordinator, unless you @ an agent`);
 
-  // The ask card on the main line, under the question that opened @helper's thread.
   const ask = main(page).getByTestId("work-ask-card");
   await expect(ask).toHaveCount(1);
   await expect(ask.getByRole("heading")).toHaveText(`@${system.lead} asked @${system.helper}`);
   await expect(ask.getByTestId("work-ask-brief")).toContainText("Draft the refund replies");
 
-  // A sub-task's row opens its thread beside the chat.
   await subtask.getByTestId("work-subtask-open").click();
   const thread = page.getByTestId("chat-thread");
   await expect(thread).toBeVisible();
@@ -96,7 +82,6 @@ test("a work chat pins its card, opens a sub-task's thread from the table and an
   await thread.getByTestId("chat-thread-close").click();
   await expect(thread).toBeHidden();
 
-  // The decision that asks the visitor is answered in the card.
   const answer = card.getByTestId("work-decision-answer");
   await expect(answer).toHaveAttribute("data-decision-id", String(work.decision));
   await expect(answer.getByRole("radio", { name: /Retry the flaky test/ })).toBeChecked();
@@ -120,7 +105,6 @@ test("the root thread shows the live work card with Open work chat, then Done wi
   await expect(card.getByTestId("work-root-open")).toHaveAttribute("href", `/chats/${work.workChat}`);
   await page.screenshot({ path: test.info().outputPath("work-root-card.png") });
 
-  // The work ends: the card follows without a reload.
   await finishWork(system, work);
   await expect(card).toHaveAttribute("data-status", "done", {
     timeout: 20_000,

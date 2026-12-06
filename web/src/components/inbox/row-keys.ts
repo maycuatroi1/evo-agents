@@ -2,11 +2,6 @@ import { useEffect } from "react";
 
 import { characterKeyBlocked } from "@/lib/keyboard";
 
-/**
- * J and K move focus to the next and the previous row of the list (a card's title, a row, a run's row), as mail
- * clients do; Enter then opens what has focus. Single keys, so they leave text fields, dialogs and menus alone and stop
- * when the visitor turned single keys off (`characterKeyBlocked`).
- */
 export function useRowKeys() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

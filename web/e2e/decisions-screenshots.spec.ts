@@ -5,12 +5,6 @@ import { uniqueName } from "./support/hub";
 import { open } from "./support/plans";
 import { askDecision, planRunUnderway, reportState, runPath, say, seedPlanRunPlan, sendEvents, tool } from "./support/runs";
 
-/**
- * Review screenshots of the kit's DecisionCard: in the Inbox's sheet (open, its context unfolded, answered), at 375 px
- * the kit's MobileDecision screen instead (also with what the agent did so far unfolded, scrolled to its foot), and in
- * the side column of a plan run's page, light and dark, desktop and 375 px, written to E2E_SCREENSHOT_DIR. Skipped
- * unless it is set; like screenshots.spec.ts it asserts nothing beyond the page being ready.
- */
 const dir = process.env.E2E_SCREENSHOT_DIR;
 
 const CONTEXT = [

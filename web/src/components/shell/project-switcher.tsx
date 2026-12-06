@@ -18,10 +18,6 @@ import { cn, initials } from "@/lib/utils";
 import { countText, projectHref } from "./nav";
 import { roleLabelKey } from "./role-badge";
 
-/**
- * The kit's switch, shared by the project switcher and the account menu: a bordered surface control 48 px tall, the
- * name over a subtle second line; folded to its 24 px tile in a 32 px square.
- */
 export const SWITCH_CLASS =
   "gap-2 border border-border bg-card px-2 py-1.5 hover:bg-accent data-[state=open]:bg-accent data-[state=open]:text-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-transparent group-data-[collapsible=icon]:bg-transparent";
 
@@ -46,20 +42,11 @@ function subscribeLastProject(listener: () => void) {
   return () => window.removeEventListener("storage", listener);
 }
 
-/**
- * The project a page outside /p/<project> stands in with: the one last opened in this browser while the visitor can
- * still open it, else the first the visitor holds a grant on, else the first listed (a hub admin's project without a
- * grant); null when the list holds none.
- */
 export function defaultProject(projects: readonly Pick<Project, "name" | "role">[], last: string | null): string | null {
   const remembered = last === null ? undefined : projects.find((project) => project.name === last);
   return (remembered ?? projects.find((project) => project.role !== null) ?? projects[0])?.name ?? null;
 }
 
-/**
- * The project the shell shows: the URL's, else `defaultProject` once GET /v1/projects has answered, so a visitor who
- * can open a project never sees the switcher empty. A page under /p/<project> is remembered as the last opened.
- */
 export function useSelectedProject(): string | null {
   const current = useCurrentProject();
   const { data: projects } = useQuery({ ...projectsQuery(browserApi), enabled: current === null });
@@ -75,7 +62,6 @@ export function useSelectedProject(): string | null {
   return current ?? defaultProject(projects ?? [], last);
 }
 
-/** The project's tile: its initials in the text colour's ink, square-ish since it names something. */
 function ProjectTile({ name }: { name: string | null }) {
   return (
     <span
@@ -87,21 +73,15 @@ function ProjectTile({ name }: { name: string | null }) {
   );
 }
 
-/** One project as the switcher lists it: what the visitor may do there and what waits in it. */
 export type SwitcherProject = {
   name: string;
   role: string | null;
   maxLevel: string | null;
   repos: number;
-  /** From GET /v1/me/overview, null until it is read or for a project the visitor holds no grant on. */
   activePlans: number | null;
   openDecisions: number | null;
 };
 
-/**
- * The projects the switcher lists: exactly those GET /v1/projects returns for the visitor (their grants; every project
- * for a hub admin), with the counts of the overview where it has them (the projects of the visitor's grants).
- */
 export function switcherProjects(
   projects: readonly Pick<Project, "name" | "role" | "max_level" | "repos">[],
   counts: readonly { name: string; active_plans: number; open_decisions: number; repos: number }[] | undefined,
@@ -119,7 +99,6 @@ export function switcherProjects(
   });
 }
 
-/** The projects whose name holds every word of `query`, in the order given. */
 export function matchProjects<T extends { name: string }>(projects: readonly T[], query: string): T[] {
   const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [...projects];
@@ -175,7 +154,6 @@ function ProjectOption({ project, current, onPick }: { project: SwitcherProject;
   );
 }
 
-/** Moves focus among the list's links with the arrow keys, Home and End; up from the first goes back to the field. */
 function moveFocus(event: KeyboardEvent<HTMLElement>, list: HTMLElement | null, field: HTMLInputElement | null) {
   if (!list) return;
   const options = [...list.querySelectorAll<HTMLAnchorElement>("[data-switcher-option]")];
@@ -191,14 +169,6 @@ function moveFocus(event: KeyboardEvent<HTMLElement>, list: HTMLElement | null, 
   next.focus();
 }
 
-/**
- * The project switcher: every project the visitor can open, found by name in the field at its top, each with the
- * visitor's role, the Visibility of their grant, its repos, its active plans and its open decisions (an amber count).
- * The projects are GET /v1/projects (never a list of its own); the counts come from GET /v1/me/overview, read when the
- * switcher opens, so a page that never opens it does not ask. Outside a project it names the one `useSelectedProject`
- * stands in with. Choosing a project opens its overview; Home sits at the foot. The list is a navigation of links: the
- * arrow keys move through it from the field.
- */
 export function ProjectSwitcher() {
   const t = useTranslations("projectSwitcher");
   const tRoles = useTranslations("roles");

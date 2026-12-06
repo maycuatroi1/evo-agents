@@ -1,14 +1,5 @@
 import { LABEL, MAX_LABELS, type Worker, WORKER_NAME } from "./queries";
 
-/**
- * How the web reads a worker: its status as people see it, the filters of the list, the summary cards, and the
- * runtimes and checkouts its heartbeat reports. Pure functions, shared by the pages and their tests.
- */
-
-/**
- * A worker's status on the web. The hub says online, offline, draining or revoked (`worker_status` in runs.py); an
- * online worker is busy while it holds a run and idle otherwise.
- */
 export const WORKER_VIEWS = ["idle", "busy", "draining", "offline", "revoked"] as const;
 export type WorkerView = (typeof WORKER_VIEWS)[number];
 
@@ -24,7 +15,6 @@ export function isWorkerView(value: string | null | undefined): value is WorkerV
 // The list's filters, kept in the URL.
 
 export type WorkerFilters = {
-  /** null: every worker that is not revoked. */
   status: WorkerView | null;
   q: string;
 };
@@ -45,7 +35,6 @@ export function filtersSearch(filters: WorkerFilters): string {
   return text ? `?${text}` : "";
 }
 
-/** Whether a worker matches the search text: its name, host, machine key, owner, labels or projects hold every word. */
 export function matchesWorker(worker: Worker, text: string): boolean {
   const haystack = [worker.name, worker.hostname, worker.machine ?? "", worker.owner, worker.os, worker.arch, ...worker.labels, ...worker.projects]
     .join(" ")
@@ -75,16 +64,11 @@ export function countByView(workers: Worker[]): Record<WorkerView, number> {
 // The summary cards.
 
 export type WorkerSummary = Record<WorkerView, number> & {
-  /** Workers that are not revoked. */
   live: number;
-  /** Runs the busy workers hold, and how many workers that is. */
   heldRuns: number;
-  /** Slots an idle or busy worker could still fill, out of all their slots. */
   freeSlots: number;
   totalSlots: number;
-  /** The oldest last heartbeat among offline workers, ISO 8601; null when none of them ever sent one. */
   oldestOffline: string | null;
-  /** Offline workers that never sent a heartbeat. */
   neverSeen: number;
 };
 
@@ -112,9 +96,6 @@ export function summarize(workers: Worker[]): WorkerSummary {
   return { ...counts, live: workers.length - counts.revoked, heldRuns, freeSlots, totalSlots, oldestOffline, neverSeen };
 }
 
-// What a heartbeat reports. The API keeps these as JSON objects whose shape the daemon sets, so they are read
-// defensively: a value may be true or false, a version string, or an object with a few known fields.
-
 export const KNOWN_RUNTIMES: Record<string, string> = { "claude-code": "Claude Code", opencode: "opencode", codex: "Codex CLI" };
 const RUNTIME_ORDER = Object.keys(KNOWN_RUNTIMES);
 const MAX_TEXT = 200;
@@ -122,7 +103,6 @@ const MAX_TEXT = 200;
 export type RuntimeInfo = {
   key: string;
   name: string;
-  /** null when the report does not say. */
   available: boolean | null;
   version: string | null;
   detail: string | null;
@@ -197,7 +177,6 @@ export function readCheckouts(checkouts: Record<string, unknown>): CheckoutInfo[
 
 export type LabelsInput = { labels: string[]; invalid: string[]; tooMany: boolean };
 
-/** Labels typed as a comma or space separated list: unique, in order, each checked against the API's pattern. */
 export function parseLabels(input: string): LabelsInput {
   const words = [...new Set(input.split(/[\s,]+/).map((word) => word.trim()).filter(Boolean))];
   const invalid = words.filter((word) => !LABEL.test(word));
@@ -209,8 +188,6 @@ export function isWorkerName(name: string): boolean {
   return WORKER_NAME.test(name);
 }
 
-/** The commands the dialog shows, built from what the person typed. Names and labels match the API's patterns,
- * which leave nothing a shell would read specially, so no quoting is needed. */
 export const INSTALL_COMMAND = "uv tool install 'evo-ak[worker]'";
 export const SERVICE_COMMAND = "evo-agents worker service install";
 
@@ -226,7 +203,6 @@ export function registerCommand(input: { name: string; projects: string[]; slots
   return parts.join(" ");
 }
 
-/** Who dispatches to a worker, as its Scope card says it: its owner alone, or the writers of its projects too. */
 export function dispatchKey(shared: boolean, webOnly: boolean) {
   if (shared) return webOnly ? "dispatchSharedWeb" : "dispatchShared";
   return webOnly ? "dispatchWeb" : "dispatchValue";

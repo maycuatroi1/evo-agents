@@ -13,30 +13,22 @@ import type { PlanSummary } from "@/lib/plans";
 import { canRegister, dispatchProjects, type Grant, IDLE_LIMIT, planRunOffers, reviseOffers, type Scope } from "./model";
 import type { Entry } from "./palette-view";
 
-/** A dialog the palette opens once it has closed. Each is the one its page opens; the palette adds no form of its own. */
 export type PaletteDialog =
   | { kind: "dispatch"; project: string }
   | { kind: "planRun"; project: string; planId: string }
   | { kind: "author"; project: string; planId: string | null }
   | { kind: "register" };
 
-/** What choosing an item does, but a rerun: open a page, open a dialog, or open the keyboard shortcuts. */
 export type OpenTarget = { kind: "page"; href: Route } | { kind: "dialog"; dialog: PaletteDialog } | { kind: "shortcuts" };
 
-/**
- * After the palette has closed: open the dialog chosen, leave focus to the page opened, give focus back, or give it
- * back and open the shortcuts dialog (which gives it back there in turn).
- */
 export type After = { kind: "dialog"; dialog: PaletteDialog } | { kind: "navigate" } | { kind: "stay" } | { kind: "shortcuts" };
 
 type Take = <T>(entries: Entry<T>[], cap?: number) => Entry<T>[];
 
-/** The meta at an item's end: the project when the palette looks in every project, then what the item says. */
 export function metaOf(project: string | null, text: string | null): string {
   return [project, text].filter(Boolean).join(", ");
 }
 
-/** The actions that open a dialog, only those the grants allow, each opening the dialog its page opens. */
 export function useDialogActions({
   plansByProject,
   grants,
@@ -102,7 +94,6 @@ export function useDialogActions({
   return { runPlans, newPlans, revisions, dispatches, registers };
 }
 
-/** Go to: the scope's project pages, the hub's pages, then the projects (while looking in every project, or typing). */
 export function useGotoEntries({
   scope,
   typed,
@@ -166,7 +157,6 @@ export function useGotoEntries({
   return take([...projectPages, ...hubPages, ...projectLinks], limit);
 }
 
-/** Help: the shortcuts dialog, once what is typed names it. `offered`: the shell can open it and something is typed. */
 export function useHelpEntries(offered: boolean, take: Take): Entry<OpenTarget>[] {
   const t = useTranslations("palette");
   return offered

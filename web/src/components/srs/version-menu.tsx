@@ -11,10 +11,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import type { SrsVersion } from "./api";
 import { VersionBadge } from "./badges";
 
-/**
- * Which version a page shows, as a menu of links (one per version, the newest first, each with its state and author),
- * so a version opens like any page and Back returns; the menu is not modal, as the hub's other menus.
- */
 export function VersionMenu({
   versions,
   shown,

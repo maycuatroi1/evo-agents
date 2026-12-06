@@ -4,7 +4,6 @@ import { isApiError } from "@/lib/api/errors";
 
 const MAX_RETRIES = 2;
 
-/** Retry what may pass on a second try (no answer, 5xx); a 4xx answers the same every time. */
 export function shouldRetry(failures: number, error: unknown): boolean {
   if (failures >= MAX_RETRIES) return false;
   if (!isApiError(error)) return false;

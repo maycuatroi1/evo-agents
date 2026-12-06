@@ -19,7 +19,6 @@ import { documentsHref } from "./links";
 import { QueueCardView } from "./queue-card";
 import { QUEUE_REFRESH_MS, type QueueCard, queueCards } from "./review-queue-model";
 
-/** A group of cards under its heading and count. */
 function Group({ title, count, testId, children }: { title: string; count: number; testId: string; children: ReactNode }) {
   const id = useId();
   return (
@@ -45,7 +44,6 @@ function Cards({ project, cards, primary }: { project: string; cards: QueueCard[
   );
 }
 
-/** The cards waiting for the viewer, then those waiting for @ba or others; a friendly line when none waits for them. */
 function QueueList({ project, queue, login }: { project: string; queue: SrsQueuedVersion[]; login: string | null }) {
   const t = useTranslations("srs.queue");
   const { mine, others } = queueCards(queue, login);
@@ -73,12 +71,6 @@ function QueueList({ project, queue, login }: { project: string; queue: SrsQueue
   );
 }
 
-/**
- * The review queue of a project (/p/{project}/x/srs/reviews, the page `reviews` of the core plugin srs), written for a
- * reviewer who has never used the hub: one card per use case waiting for review, those waiting for the viewer first,
- * then those waiting for @ba or someone else. A version that changes no use case is one card. While @ba checks a version of the queue, the page reads it again, so the cards change when it
- * ends.
- */
 export function ReviewQueuePage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("srs.queue");
   const viewer = useSrsViewer(project);

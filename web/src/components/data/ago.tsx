@@ -4,10 +4,6 @@ import { useFormatter } from "next-intl";
 
 import { useNow } from "@/hooks/use-now";
 
-/**
- * "4 seconds ago" from the browser's clock, ticking; the full time is its tooltip. The server and the first render
- * in the browser show the full time, so the two agree.
- */
 export function Ago({ value, never }: { value: string | null; never: string }) {
   const format = useFormatter();
   const now = useNow(value !== null);

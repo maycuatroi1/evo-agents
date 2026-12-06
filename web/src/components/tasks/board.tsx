@@ -14,7 +14,6 @@ import type { BoardColumn } from "./model";
 import { TaskCard } from "./task-card";
 import type { EditTask } from "./task-controls";
 
-/** A column shows this many cards before "Show all", so a long one does not bury the others; fewer on a phone. */
 const COLUMN_LIMIT = 12;
 const PHONE_COLUMN_LIMIT = 6;
 
@@ -107,12 +106,6 @@ function Column({
   );
 }
 
-/**
- * The columns of a board, one per status (model.boardColumns), in a region that scrolls sideways on its own when they
- * do not fit, so the page never does; on a phone each column takes most of the width and snaps into place. The region
- * is positioned, so the words kept for screen readers (`sr-only`, absolute) inside a column out of view are clipped
- * with it rather than widening the page. A writer drops a card on another column to move it there.
- */
 export function Board({ columns, ...shared }: Shared & { columns: BoardColumn[] }) {
   const t = useTranslations("tasks.board");
   const [dragged, setDragged] = useState<Task | null>(null);

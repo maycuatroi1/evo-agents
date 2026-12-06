@@ -23,7 +23,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-/** Days in the filters are whole days in the hub's display time zone, on the server as in the browser. */
 export default async function AuditPage({ searchParams }: Props) {
   const filters = parseAuditFilters(fromRecord(await searchParams));
   const timeZone = await getTimeZone();

@@ -1,15 +1,7 @@
-/**
- * A line diff of two texts, as git shows it: split on line ends (\n or \r\n, a final line end adds no empty line),
- * the common head and tail trimmed, the middle matched by Myers' shortest edit script. Within each changed block the
- * removed lines come before the added ones. A middle whose search would keep over MAX_CELLS diagonal entries, or
- * compare over MAX_STEPS pairs of items along them, is shown whole as removed then added, so a huge rewrite stays fast.
- */
-
 export type DiffKind = "same" | "add" | "del";
 export type DiffLine = { kind: DiffKind; text: string; oldNo: number | null; newNo: number | null };
 
 export const MAX_CELLS = 4_000_000;
-/** The comparisons one search may make following its diagonals: a few tens of milliseconds. */
 export const MAX_STEPS = 20_000_000;
 
 function splitLines(text: string): string[] {
@@ -19,7 +11,6 @@ function splitLines(text: string): string[] {
   return lines;
 }
 
-/** Strings as integers, one id per distinct string across both sides, so the search compares numbers. */
 export function toIds(a: readonly string[], b: readonly string[]): [Int32Array, Int32Array] {
   const ids = new Map<string, number>();
   const toId = (item: string) => {
@@ -33,16 +24,10 @@ export function toIds(a: readonly string[], b: readonly string[]): [Int32Array, 
   return [Int32Array.from(a, toId), Int32Array.from(b, toId)];
 }
 
-/**
- * The shortest edit script of two sequences of ids as kinds: "same" consumes an item of both sides, "del" of the old,
- * "add" of the new. Null when the search would keep over `maxCells` diagonal entries or make over `maxSteps`
- * comparisons. The word diff (word-diff.ts) runs it on the words of a changed line.
- */
 export function editScript(
   ai: Int32Array,
   bi: Int32Array,
   maxCells: number = MAX_CELLS,
-  /** Entries (and comparisons, in `steps`) left to several searches together: this one takes off what it spent. */
   budget?: { left: number; steps?: number },
   maxSteps: number = MAX_STEPS,
 ): DiffKind[] | null {
@@ -112,7 +97,6 @@ export function editScript(
   return reversed.reverse();
 }
 
-/** The middle's edit script; a middle too big to search is shown whole as removed then added. */
 function middleScript(a: string[], b: string[]): DiffKind[] {
   const [ai, bi] = toIds(a, b);
   return editScript(ai, bi) ?? [...new Array<DiffKind>(a.length).fill("del"), ...new Array<DiffKind>(b.length).fill("add")];

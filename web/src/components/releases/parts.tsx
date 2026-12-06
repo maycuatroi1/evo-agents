@@ -9,13 +9,8 @@ import { cn } from "@/lib/utils";
 
 import { safeUrl } from "./model";
 
-/** A link inside a line of text: `brand` with a quiet underline, so colour is not all that sets it apart (axe). */
 export const TEXT_LINK = "rounded-xs text-brand underline decoration-brand/40 underline-offset-4 hover:decoration-current";
 
-/**
- * The kit's card with a head, as the Curator's pages draw theirs: a 48 px head (the h2, one line under it, what ends
- * it on the right) above its rows, a section named by its title.
- */
 export function Panel({
   title,
   sub,
@@ -53,7 +48,6 @@ export function Panel({
   );
 }
 
-/** One quiet line inside a panel: nothing to list, or why. */
 export function PanelLine({ children, testId }: { children: ReactNode; testId?: string }) {
   return (
     <p className="px-4 py-6 text-[13px] text-pretty text-muted-foreground" data-testid={testId}>
@@ -62,10 +56,6 @@ export function PanelLine({ children, testId }: { children: ReactNode; testId?: 
   );
 }
 
-/**
- * "in 5 hours" or "3 minutes ago" from the browser's clock, ticking; the full time is its tooltip. The server and the
- * first render in the browser show the full time, so the two agree.
- */
 export function Relative({ value, testId }: { value: string; testId?: string }) {
   const format = useFormatter();
   const now = useNow(true);
@@ -78,7 +68,6 @@ export function Relative({ value, testId }: { value: string; testId?: string }) 
   );
 }
 
-/** A time as people read it, with the date: "Oct 22, 2026, 6:00 AM". */
 export function FullTime({ value, testId }: { value: string; testId?: string }) {
   const format = useFormatter();
   return (
@@ -88,10 +77,6 @@ export function FullTime({ value, testId }: { value: string; testId?: string }) 
   );
 }
 
-/**
- * A link out of the hub (a workflow run, a pull request), opened in a new tab without an opener or a referrer, said to
- * screen readers; only http and https addresses are taken, anything else shows as text.
- */
 export function OutLink({ href, children, className, testId }: { href: string | null | undefined; children: ReactNode; className?: string; testId?: string }) {
   const t = useTranslations("releases");
   const url = safeUrl(href);
@@ -105,7 +90,6 @@ export function OutLink({ href, children, className, testId }: { href: string | 
   );
 }
 
-/** Paths as name chips that wrap: the packaging paths, the paths a check found changed. */
 export function PathList({ paths, empty, testId }: { paths: readonly string[]; empty: ReactNode; testId?: string }) {
   if (paths.length === 0) return <span className="text-muted-foreground">{empty}</span>;
   return (

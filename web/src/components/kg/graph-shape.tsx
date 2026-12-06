@@ -15,7 +15,6 @@ import type { ShapeRow } from "@/lib/kg/types";
 import { KindBadge } from "./badges";
 import { NoGraph } from "./no-graph";
 
-/** Rows the section shows before Show all: the combinations with the most edges. */
 export const SHAPE_SHOWN = 10;
 
 function ShapeTable({ rows, caption, id }: { rows: ShapeRow[]; caption: string; id?: string }) {
@@ -74,7 +73,6 @@ function ShapeTable({ rows, caption, id }: { rows: ShapeRow[]; caption: string; 
   );
 }
 
-/** The shape's rows, the combinations with the most edges first, then Show all for the rest. */
 function ShapeRows({ rows }: { rows: ShapeRow[] }) {
   const t = useTranslations("kg.shape");
   const [all, setAll] = useState(false);
@@ -100,10 +98,6 @@ function ShapeRows({ rows }: { rows: ShapeRow[] }) {
   );
 }
 
-/**
- * The graph's shape: how many edges of each type join each kind of node to each other, counted over the edges and
- * nodes the reader may read (GET /v1/kg/{project}/shape), so it never shows what the graph hides from them.
- */
 export function GraphShapeSection({ project }: { project: string }) {
   const t = useTranslations("kg.shape");
   const shape = useHubQuery(kgShapeQuery(browserApi, project), null);

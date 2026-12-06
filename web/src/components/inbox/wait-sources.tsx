@@ -32,11 +32,6 @@ export const SOURCE_ICON: Record<WaitKind, LucideIcon> = {
   event: Radio,
 };
 
-/**
- * The source card of a wait (web/DESIGN.md, The wait panel): what the run waits for, as the hub read it, in words and
- * links, one card for each kind of `waiting_on`. None of them shows the wait's JSON; that stays folded under "The wait
- * as the hub keeps it". A wait the hub said nothing more of is a time.
- */
 export function WaitSource({ on, wakeAt, project, now }: { on: WaitingOn | null; wakeAt: string | null; project: string; now: number | null }) {
   const kind: WaitKind = on?.kind ?? "time";
   const t = useTranslations("wait.source");
@@ -84,7 +79,6 @@ function runPath(project: string, id: number) {
   return projectHref(project, `runs/${id}`);
 }
 
-/** A step of another plan: the plan and step with its title, its status and the status wanted, and the run on it. */
 function PlanStepCard({ wait, project }: { wait: PlanStepWait; project: string }) {
   const t = useTranslations("wait.source.plan");
   const step = projectHref(project, `plans/${encodeURIComponent(wait.plan)}/steps/${encodeURIComponent(wait.step)}`);
@@ -109,7 +103,6 @@ function PlanStepCard({ wait, project }: { wait: PlanStepWait; project: string }
   );
 }
 
-/** The answer of another agent: whom, its run and state, the question asked, and the work chat it is in. */
 function AgentAnswerCard({ wait, project }: { wait: AgentAnswerWait; project: string }) {
   const t = useTranslations("wait.source.agent");
   const runProject = wait.project ?? project;
@@ -145,7 +138,6 @@ function AgentAnswerCard({ wait, project }: { wait: AgentAnswerWait; project: st
   );
 }
 
-/** The merge check of a pull request: the pull request at its commit, the check's state and its judges. */
 function MergeCheckCard({ check }: { check: MergeCheckWait }) {
   const t = useTranslations("wait.source.merge");
   const { spoke, total } = judgesSpoke(check);
@@ -181,7 +173,6 @@ function MergeCheckCard({ check }: { check: MergeCheckWait }) {
   );
 }
 
-/** A time: when, in the visitor's time zone and in UTC, and how long is left. */
 function TimeCard({ at, now }: { at: string | null; now: number | null }) {
   const t = useTranslations("wait.source.time");
   const format = useFormatter();
@@ -199,7 +190,6 @@ function TimeCard({ at, now }: { at: string | null; now: number | null }) {
   );
 }
 
-/** An event of the hub: its name (or its kind when the hub has no words for it) and what its payload must contain. */
 function EventCard({ event }: { event: EventWait }) {
   const t = useTranslations("wait.source.event");
   return (

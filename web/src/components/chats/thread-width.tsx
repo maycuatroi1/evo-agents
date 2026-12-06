@@ -3,9 +3,7 @@
 import { useTranslations } from "next-intl";
 import { type KeyboardEvent, type PointerEvent, type RefObject, useCallback, useState, useSyncExternalStore } from "react";
 
-/** Where the browser keeps the share of the chat's width the visitor gave the thread column. */
 export const THREAD_WIDTH_KEY = "evo.chats.threadWidth";
-/** The thread column's share of the chat's width: wide enough to read and answer at once by default. */
 export const THREAD_WIDTH = { min: 0.3, max: 0.7, initial: 0.45, step: 0.05 } as const;
 
 export function clampWidth(share: number): number {
@@ -41,20 +39,12 @@ function subscribe(onChange: () => void) {
   };
 }
 
-/**
- * The thread column's width as a share of the chat view, kept in the browser so the next thread opens as wide (and a
- * second tab follows). The server renders the default share; the visitor's own takes over right after hydration.
- */
 export function useThreadWidth() {
   const share = useSyncExternalStore(subscribe, storedWidth, () => THREAD_WIDTH.initial);
   const resize = useCallback((next: number) => storeWidth(clampWidth(next)), []);
   return { share, resize };
 }
 
-/**
- * The bar between the chat and the thread column: dragged with a pointer, or focused and moved with the arrows (Home
- * and End for the narrowest and widest). A window splitter in the ARIA sense, its value the thread's share in percent.
- */
 export function ThreadResizeHandle({
   frame,
   share,

@@ -42,14 +42,6 @@ function PageSkeleton() {
   );
 }
 
-/**
- * The cards, in two columns from the lg breakpoint (a fluid one, a side one of fixed width) and one below. On a phone
- * they stack in the order a member sets push up in: this browser, the devices, the quiet hours and summary, the lock
- * screen, then the tiers of every kind and the notices. Each column is `contents` below lg, so `order` places its cards
- * in the one column. A member with a chat channel linked gets the channels below, across the page: a card for each
- * channel with what the last 10 days would have done there, the table of every kind on each channel and on push (which
- * then takes the place of push's own tiers), and what reaches the channels beside their digest and quiet hours.
- */
 function Settings({ settings, config, devices }: { settings: NotificationSettings; config: ConfigState; devices: DevicesState }) {
   // A member with no chat channel linked has nothing to set for the channels: their cards stay out.
   const hasChannels = (settings.channel_tiers ?? []).length > 0;
@@ -86,13 +78,6 @@ function Settings({ settings, config, devices }: { settings: NotificationSetting
   );
 }
 
-/**
- * Notifications (`/settings/notifications`, from the user menu; docs/notifications.md): push on this browser, the
- * member's devices, when each kind of notification pushes, quiet hours with their time zone and the time of the
- * summary push, what a push shows on a locked screen, and the same for each chat channel: the tier of each kind, the
- * digest times, the projects that reach it. The settings are the page's query; the hub's push
- * configuration and the devices are read beside them, and a failure of either stays inside its own card.
- */
 export function NotificationsPage({ initialError }: { initialError: ApiErrorInfo | null }) {
   const t = useTranslations("notifications");
   const state = useHubQuery(notificationSettingsQuery(browserApi), initialError);

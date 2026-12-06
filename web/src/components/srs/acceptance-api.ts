@@ -7,11 +7,6 @@ import type { ApiSource } from "@/lib/queries";
 
 import { srsKeys } from "./api";
 
-/**
- * The acceptance criteria of a use case and their results (evo_agents.hub.server.srs.routes, under
- * /v1/x/srs/{project}/documents/{slug}/use-cases/{ref}/acceptance): read by any member, recorded, cleared or waived by
- * a writer with the session's CSRF header. Their keys sit under the document's, so a refresh of the document reads them.
- */
 type Schemas = components["schemas"];
 export type SrsUseCaseAcceptance = Schemas["SrsUseCaseAcceptance"];
 export type SrsCriterion = Schemas["SrsCriterion"];
@@ -75,7 +70,6 @@ export async function waiveAcceptance(api: ApiClient, target: Target, version: n
   );
 }
 
-/** The outputs one run holds, to open one an evidence names (the viewer reads their URLs). */
 export const runOutputsQuery = (api: ApiSource, project: string, runId: number) =>
   queryOptions({
     queryKey: [...srsKeys.all(project), "run-outputs", runId] as const,

@@ -12,12 +12,10 @@ import { cn } from "@/lib/utils";
 import { KindDot } from "./badges";
 import { type ExplorerLayout, SCOPE_LAYOUTS } from "./explorer-layout";
 
-/** The id of the line that tells a keyboard or screen reader user how the canvas works. */
 export const HELP_ID = "kg-explorer-help";
 
 export type Crumb = { label: string; onClick?: () => void };
 
-/** Where the canvas stands: the overview, then the cluster or the node; each step before the last goes back to it. */
 export function Trail({ crumbs }: { crumbs: Crumb[] }) {
   const t = useTranslations("kg.explorer");
   return (
@@ -50,7 +48,6 @@ export function Trail({ crumbs }: { crumbs: Crumb[] }) {
   );
 }
 
-/** What the canvas draws, in words: sizes and lines for the overview, kinds and marks for nodes. */
 export function Legend({ scope, kinds, counts, circles = false }: { scope: Scope["kind"]; kinds: string[]; counts: string; circles?: boolean }) {
   const t = useTranslations("kg.explorer.legend");
   return (
@@ -110,12 +107,6 @@ export function Legend({ scope, kinds, counts, circles = false }: { scope: Scope
   );
 }
 
-/**
- * The explorer's frame: the rail on the left (search on top, the rest scrolling), the canvas with its toolbar in the
- * middle and the inspector on the right while something is selected. From 1024 px it fills the height left under the
- * page head and nothing but its columns scrolls; below, the parts stack: search, canvas, inspector, then the rail.
- * Full screen puts the whole frame on the screen.
- */
 export function Workspace({
   search,
   rail,
@@ -135,15 +126,12 @@ export function Workspace({
   trail: ReactNode;
   layout?: ExplorerLayout;
   onLayout?: (layout: ExplorerLayout) => void;
-  /** The cluster explorer's scope, or the Entities view, which has no layouts to choose and brings its `toolbar`. */
   scope: Scope["kind"] | "entities";
   canvas: ReactNode;
   legend: ReactNode;
   inspector: ReactNode | null;
   announcement: string;
-  /** A short line beside the trail while something loads ("Reading neighbours"). */
   status?: string | null;
-  /** A row of controls under the canvas's bar (the Entities view's depth, node count and edge labels). */
   toolbar?: ReactNode;
 }) {
   const t = useTranslations("kg.explorer");

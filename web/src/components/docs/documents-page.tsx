@@ -77,10 +77,6 @@ function DocumentsTable({ project, documents }: { project: string; documents: Do
   );
 }
 
-/**
- * The documents of a project (/p/{project}/x/docs/documents, the hub's feature docs; web/DESIGN.md, Plugins): each with
- * its latest version, who saved it and when. A writer makes a new one from here; a reader reads.
- */
 export function DocumentsPage({ project, title, initialError }: { project: string; title: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("docs.documents");
   const state = useHubQuery(docsDocumentsQuery(browserApi, project), initialError);

@@ -12,19 +12,12 @@ import { cn } from "@/lib/utils";
 
 import { useFleet } from "./nav-counts";
 
-/** The dot of each look: amber when a machine needs a person, cobalt while runs go, red when none answers; none else. */
 const DOT: Record<Exclude<FleetLook, "none">, string> = {
   attention: "bg-attention-solid",
   running: "bg-running",
   danger: "bg-danger-solid",
 };
 
-/**
- * The fleet line at the foot of the sidebar, from the visitor's machines (GET /v1/machines, every 30 seconds): "3
- * machines need you, 7 of 8 online" with an amber dot when a machine needs a person, otherwise "8 machines, 2 runs"
- * with a cobalt dot only while runs go. A link to the Workers page; folded, the dot (or a server icon while all is
- * calm) with the words in a tooltip. Its height is kept while the list loads.
- */
 export function FleetLine({ onNavigate }: { onNavigate?: () => void }) {
   const t = useTranslations("nav.fleet");
   const state = useFleet();

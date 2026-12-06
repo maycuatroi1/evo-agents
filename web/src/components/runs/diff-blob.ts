@@ -1,12 +1,5 @@
 import "server-only";
 
-/**
- * Reads a run's diff from the blob store on the web's server, through the presigned GET the API signs. The browser
- * never fetches the store itself, so the bucket needs no CORS rule and the page's connect-src stays 'self'. The read is
- * bounded: the API keeps a diff of at most 8 MiB, and the page stops reading one byte past that.
- */
-
-/** `KIND_LIMITS["run-diff"]` of the API. */
 export const MAX_DIFF_BYTES = 8 * 1024 * 1024;
 const READ_TIMEOUT_MS = 20_000;
 

@@ -26,15 +26,10 @@ import type { ApiSource } from "@/lib/queries";
 
 import { useInboxViewer } from "./hooks";
 
-/** A proposal the sheet shows: its id, and its project when the Inbox's list says it. */
 export type ProposalTarget = { id: number; project: string | null };
 
 type Located = { project: string; proposal: Proposal };
 
-/**
- * A proposal opened from a link (`/inbox?proposal=ID`) that names no project: asked of each project the member holds a
- * grant on, at once; null when none holds it. Any failure but 403 and 404 is thrown when no project answered.
- */
 const locateProposalQuery = (api: ApiSource, id: number, projects: readonly string[]) =>
   queryOptions({
     queryKey: ["me", "proposal-located", id, [...projects].sort()] as const,
@@ -133,12 +128,6 @@ function SheetBody({ target, headingRef }: { target: ProposalTarget; headingRef:
   );
 }
 
-/**
- * The sheet that shows a tier 2 proposal of the Curator from the Inbox (`/inbox?proposal=ID`), as a decision opens in
- * its own sheet: from the right, the whole width of a phone and 576 px from the sm breakpoint, its top bar naming it
- * beside a close button, then the proposal with its evidence and draft plan, and for an admin of its project Accept,
- * Defer and Reject. Closing gives focus back to what opened it, or to the proposal's link in the list.
- */
 export function ProposalSheet({
   target,
   onClose,

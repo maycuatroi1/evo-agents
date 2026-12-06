@@ -11,14 +11,6 @@ import { useWorkerFailure, useWorkerWrite } from "./hooks";
 import type { Worker } from "./queries";
 import { updateWorker } from "./update-worker";
 
-/**
- * The owner's switch that shares the worker with the writers of its projects: on, it also takes their runs, one
- * member's runs at a time, with their accounts and secrets; off, it takes the owner's runs alone. It saves as soon as
- * it is flipped (PATCH /v1/workers/{id} with shared) and shows what the hub holds: it moves once the hub answered and
- * the worker was read again. The result is a toast; a failure stays until dismissed. With `locked`, the reason its
- * doctor gives, the reason shows under it, and a worker narrowed to units that is not shared cannot be shared again
- * until the doctor says yes; a shared one may always stop.
- */
 export function SharedSwitch({ worker, locked = null, className }: { worker: Worker; locked?: string | null; className?: string }) {
   const t = useTranslations("workers.shared");
   const id = useId();

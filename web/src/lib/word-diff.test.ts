@@ -6,7 +6,6 @@ import { ADD_CLOSE, ADD_OPEN, BLOCK_ADD, BLOCK_DEL, DEL_CLOSE, DEL_OPEN } from "
 import { diffWords, lineWords, newBudget, sharedShare, tokenize, type WordPart } from "./word-diff";
 
 const shape = (parts: WordPart[] | null) => parts?.map((part) => `${part.kind === "same" ? "=" : part.kind === "add" ? "+" : "-"}${part.text}`);
-// The marks as readable brackets: {+added+} and [-removed-], a block as <+> or <->.
 const readable = (text: string) =>
   text
     .replaceAll(ADD_OPEN, "{+")
@@ -98,7 +97,6 @@ describe("markedMarkdown", () => {
     expect(marked("[trang](https://a.vn/x) đây", "[trang](https://a.vn/y) đây")).toBe(
       "[-[trang](https://a.vn/x) đây-] {+[trang](https://a.vn/y) đây+}",
     );
-    // A change beside emphasis but outside it is marked word by word.
     expect(marked("Có **đậm** và cũ", "Có **đậm** và mới")).toBe("Có **đậm** và [-cũ-]{+mới+}");
   });
 
@@ -141,7 +139,6 @@ describe("markedMarkdown", () => {
     const out = markedMarkdown(before, after);
     expect(performance.now() - started).toBeLessThan(5000);
     expect(readable(out)).toContain("Dòng số 50: [-nội dung-]{+phần thân+} tiếng Việt");
-    // A rewrite of every line spends the shared budget and still ends.
     const rewritten = before.split("\n").map((text) => text.split("").reverse().join("")).join("\n");
     const again = performance.now();
     markedMarkdown(before, rewritten);

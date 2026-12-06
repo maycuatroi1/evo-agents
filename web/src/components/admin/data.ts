@@ -6,12 +6,6 @@ import { csrfHeaders } from "@/lib/api/csrf";
 import type { components } from "@/lib/api/schema";
 import { type ApiSource, PROJECT_NAME } from "@/lib/queries";
 
-/**
- * What the admin area reads and writes, shared by its server pages (prefetch) and client components. Filters live in
- * the URL, so a filtered view can be shared and survives a reload; each page parses them the same way on the server
- * and in the browser, which keeps the query keys equal and lets prefetched data hydrate.
- */
-
 type Schemas = components["schemas"];
 export type AdminUser = Schemas["UserRow"];
 export type UserGrant = Schemas["UserGrant"];
@@ -25,7 +19,6 @@ export type ProjectGrantCounts = Schemas["ProjectGrantCounts"];
 export type Role = "reader" | "writer" | "admin";
 export const ROLES: readonly Role[] = ["reader", "writer", "admin"];
 
-/** `admin.LOGIN_NAME`, `admin_console.ACTION_NAME`: what the API accepts. */
 export const LOGIN_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
 export const ACTION_NAME = /^[a-z][a-z0-9_.-]{0,99}$/;
 const CURSOR = /^[A-Za-z0-9_-]{1,200}$/;
@@ -37,17 +30,10 @@ export const DEFAULT_PAGE_SIZE: PageSize = 50;
 
 export const TOKEN_KINDS = ["machine", "web", "worker", "run"] as const;
 export type TokenKind = (typeof TOKEN_KINDS)[number];
-/**
- * The token list's state filter. Besides a token's own state: `expiring`, live ones that expire within
- * `TokenCounts.expiring_days` (14), and `unused`, those not revoked and unused for `unused_days` (90), as the admin
- * overview counts them; the overview's links open the list on these.
- */
 export const TOKEN_STATES = ["active", "expiring", "unused", "revoked", "expired", "any"] as const;
 export type TokenStateFilter = (typeof TOKEN_STATES)[number];
-/** The windows of the `expiring` and `unused` filters, as the API's TOKEN_EXPIRING_DAYS and TOKEN_UNUSED_DAYS. */
 export const TOKEN_FILTER_DAYS = { expiring: 14, unused: 90 } as const;
 
-/** A URLSearchParams, or the `searchParams` record a server page receives. */
 export type ParamSource = { get(name: string): string | null };
 
 export function fromRecord(record: Record<string, string | string[] | undefined>): ParamSource {
@@ -76,7 +62,6 @@ function isDate(value: string): boolean {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
-/** The URL of a view: its non-empty values, in a stable order. */
 export function searchOf(values: Record<string, string | number>): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(values)) if (value !== "" && value !== undefined) params.set(key, String(value));
@@ -86,7 +71,6 @@ export function searchOf(values: Record<string, string | number>): string {
 
 // Time
 
-/** Milliseconds `timeZone` is ahead of UTC at `instant`. */
 function offsetAt(instant: number, timeZone: string): number {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
@@ -103,7 +87,6 @@ function offsetAt(instant: number, timeZone: string): number {
   return local - Math.floor(instant / 1000) * 1000;
 }
 
-/** The instant a calendar day (YYYY-MM-DD) starts in `timeZone`, as ISO 8601 in UTC. */
 export function startOfDay(date: string, timeZone: string): string {
   const [year, month, day] = date.split("-").map(Number);
   const wall = Date.UTC(year, month - 1, day);
@@ -112,7 +95,6 @@ export function startOfDay(date: string, timeZone: string): string {
   return new Date(settled).toISOString();
 }
 
-/** The calendar day after `date` (YYYY-MM-DD). */
 export function nextDay(date: string): string {
   const [year, month, day] = date.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
@@ -132,14 +114,12 @@ export const adminKeys = {
   stats: ["admin", "stats"] as const,
 };
 
-/** GET /v1/admin/overview: what may need an admin, in one read. Admin writes invalidate it with the rest of `admin`. */
 export const adminOverviewQuery = (api: ApiSource) =>
   queryOptions({
     queryKey: adminKeys.overview,
     queryFn: ({ signal }) => call(api().GET("/v1/admin/overview", { signal })),
   });
 
-/** GET /v1/admin/stats: the rows of every hub table, for the diagnostics page. */
 export const adminStatsQuery = (api: ApiSource) =>
   queryOptions({
     queryKey: adminKeys.stats,
@@ -152,7 +132,6 @@ export const adminUsersQuery = (api: ApiSource) =>
     queryFn: ({ signal }) => call(api().GET("/v1/admin/users", { signal })),
   });
 
-/** What a member's page asks the API for besides the user list: their live tokens and their latest actions. */
 export const memberTokensParams = (login: string): TokenParams => ({ login, state: "active", limit: 50 });
 export const memberAuditParams = (login: string): AuditParams => ({ actor: login, limit: 10 });
 
@@ -182,9 +161,7 @@ export type AuditFilters = {
   actor: string;
   action: string;
   project: string;
-  /** First day shown, YYYY-MM-DD in the hub's display time zone. */
   from: string;
-  /** Last day shown, inclusive. */
   to: string;
   limit: PageSize;
   cursor: string;
@@ -217,7 +194,6 @@ export function parseAuditFilters(source: ParamSource): AuditFilters {
   };
 }
 
-/** The API's query for a view: whole days in `timeZone`, the last one included. */
 export function auditParams(filters: AuditFilters, timeZone: string): AuditParams {
   const params: AuditParams = { limit: filters.limit };
   if (filters.actor) params.actor = filters.actor;
@@ -242,7 +218,6 @@ export const auditActionsQuery = (api: ApiSource) =>
     queryFn: ({ signal }) => call(api().GET("/v1/admin/audit/actions", { signal })),
   });
 
-/** A view's URL values: defaults left out, so the plain page has the plain URL. */
 export function auditSearch(filters: Partial<AuditFilters>): Record<string, string | number> {
   const { limit, ...rest } = filters;
   return { ...rest, limit: limit === undefined || limit === DEFAULT_PAGE_SIZE ? "" : limit };
@@ -335,7 +310,6 @@ export async function revokeToken(api: ApiClient, tokenId: number): Promise<void
   await call(api.DELETE("/v1/admin/tokens/{token_id}", { params: { path: { token_id: tokenId } }, headers }));
 }
 
-/** Audit actions the hub writes today, by message key; anything else shows its raw name. */
 export function actionKey(action: string): string {
   return action.replaceAll(".", "_");
 }

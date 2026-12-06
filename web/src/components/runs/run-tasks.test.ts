@@ -29,8 +29,6 @@ function result(id: string, text: string, parent?: string): RunEvent {
   return { seq, at: "2026-10-22T07:05:00.000Z", kind: "tool_call_update", body, truncated: false } as RunEvent;
 }
 
-/** Run #545 of evo-agents in small: a plan-step subagent per step, its commands, one sent to the background, the
- * subagent woken again by it, and a background command of the main agent. */
 function planRun(): RunEvent[] {
   seq = 0;
   return [
@@ -44,7 +42,6 @@ function planRun(): RunEvent[] {
     sys("task_progress", { task_id: "a1", description: "Running Wait for tests", last_tool_name: "Bash", usage: { tool_uses: 31, total_tokens: 105976 } }),
     sys("task_updated", { task_id: "a1", patch: { status: "completed", end_time: 1 } }),
     sys("task_notification", { task_id: "a1", status: "completed", summary: "The verify is still running. I'll wait.\nmore", tool_use_id: "toolu_agent1" }),
-    // The subagent's background command wakes it: the same task starts again, in the background.
     sys("task_started", { task_id: "a1", task_type: "local_agent", description: "Org-chart step 1", subagent_type: "plan-step", tool_use_id: "toolu_agent1", is_backgrounded: true }),
     sys("task_started", { task_id: "m1", task_type: "local_bash", description: "Record step done", tool_use_id: "toolu_m1", is_backgrounded: true }),
     sys("task_started", { task_id: "f1", task_type: "local_bash", description: "Main foreground", tool_use_id: "toolu_f1", is_backgrounded: false }),
@@ -82,7 +79,6 @@ describe("run tasks", () => {
       tokens: 105976,
       summary: "The verify is still running. I'll wait.",
     });
-    // It started at its first start, not when it was woken.
     expect(byId.get("a1")?.startedAt).toBe(planRun()[1].at);
     expect(byId.get("b1")).toMatchObject({ kind: "command", status: "completed", parent: "a1", background: false });
     expect(byId.get("b2")).toMatchObject({ status: "running", background: true, parent: "a1" });
@@ -94,14 +90,12 @@ describe("run tasks", () => {
     expect(board.running.agents.map((row) => [row.task.id, row.children.map((child) => child.id)])).toEqual([["a1", ["b2"]]]);
     expect(board.running.commands.map((task) => task.id)).toEqual(["m1"]);
     expect(board).toMatchObject({ agents: 1, commands: 2 });
-    // Ended: the killed background command; a subagent's foreground command is the subagent's business.
     expect(board.finished.commands.map((task) => task.id)).toEqual(["k1"]);
     expect(board.finished.agents).toEqual([]);
   });
 
   it("puts a subagent's background command on its own once the subagent ended", () => {
     const events = planRun();
-    // A foreground command of the subagent whose end never came ends with it.
     events.push(sys("task_started", { task_id: "b3", task_type: "local_bash", description: "Wait", tool_use_id: "toolu_b3", parent_task_id: "a1", is_backgrounded: false }));
     events.push(sys("task_notification", { task_id: "a1", status: "completed", summary: "step: 1\nresult: pass" }));
     const board = taskBoard(runTasks(events), true);
@@ -109,7 +103,6 @@ describe("run tasks", () => {
     expect(board.running.commands.map((task) => task.id)).toEqual(["b2", "m1"]);
     expect(board.finished.agents.map((task) => task.id)).toEqual(["a1"]);
     expect(board.finished.commands.map((task) => task.id)).toEqual(["k1"]);
-    // A report written as fields has no headline; an earlier turn's line does not stand in for it.
     expect(board.finished.agents[0].summary).toBeNull();
   });
 
@@ -153,7 +146,6 @@ describe("run tasks", () => {
     expect(board.running.commands.map((task) => [task.id, task.command])).toEqual([["v", "uv run pytest -q tests"]]);
     expect(board.finished.agents.map((task) => task.id)).toEqual(["b"]);
     expect(board.finished.commands.map((task) => [task.id, task.command])).toEqual([["w", "tail -f hub.log"]]);
-    // Rule G1: no `cd`, no chain of `export`s, no assignments before the program; all setup stays whole.
     expect(commandName("cd /a && export A=1 && export B=2 && make test")).toBe("make test");
     expect(commandName("A=1 B=\"x y\" pnpm lint")).toBe("pnpm lint");
     expect(commandName("cd /a && export A=1")).toBe("cd /a && export A=1");
@@ -163,19 +155,16 @@ describe("run tasks", () => {
     seq = 0;
     const report = "step: 2\nresult: pass\n\nAll of it.";
     const events = [
-      // In the foreground: the brief from the call, the report as the call's result, without Claude Code's trailer.
       call("toolu_f", "Agent", { description: "Step 2", subagent_type: "plan-step", prompt: "plan: x\nstep: 2\n\n## Report\nstep: <id>\nresult: pass | fail\n\n## Notes\nnone" }),
       sys("task_started", { task_id: "f", task_type: "local_agent", description: "Step 2", subagent_type: "plan-step", tool_use_id: "toolu_f" }),
       call("toolu_f1", "Bash", { command: "ls" }, "toolu_f"),
       result("toolu_f1", "a.txt", "toolu_f"),
       result("toolu_f", `${report}\n\nagentId: a1b2 (for resuming)\n<usage>total_tokens: 9</usage>`),
       sys("task_notification", { task_id: "f", status: "completed", summary: "Step 2 done" }),
-      // In the background: the brief from task_started, the report as the notification's summary.
       call("toolu_g", "Agent", { description: "Scan", subagent_type: "Explore", run_in_background: true }),
       sys("task_started", { task_id: "g", task_type: "local_agent", description: "Scan", tool_use_id: "toolu_g", is_backgrounded: true, prompt: "Scan the repo." }),
       result("toolu_g", "Async agent launched successfully.\nagentId: g"),
       sys("task_notification", { task_id: "g", status: "completed", summary: "Found 3 places.\n\n- a.ts\n- b.ts" }),
-      // A runtime with no task events: the call is the subagent.
       call("toolu_h", "Agent", { description: "Old style", subagent_type: "Explore", prompt: "Look." }),
     ];
     const tasks = runTasks(events);
@@ -183,11 +172,9 @@ describe("run tasks", () => {
     expect(taskOf(tasks, "f")).toMatchObject({ prompt: expect.stringContaining("plan: x"), result: report, summary: "Step 2 done" });
     expect(taskOf(tasks, "toolu_g")).toMatchObject({ id: "g", prompt: "Scan the repo.", result: "Found 3 places.\n\n- a.ts\n- b.ts" });
     expect(taskOf(tasks, "toolu_h")).toMatchObject({ kind: "agent", name: "Old style", agentType: "Explore", status: "running", prompt: "Look.", result: null });
-    // What the brief asks for, and its first lines for a card.
     expect(reportAsk(taskOf(tasks, "f")!.prompt)).toBe("## Report\nstep: <id>\nresult: pass | fail");
     expect(reportAsk("Just do it.")).toBeNull();
     expect(briefLines("plan: x\n\nstep: 2\nthird\nfourth", 3)).toEqual(["plan: x", "step: 2", "third"]);
-    // Each event of the subagent names its call; the main agent's name none.
     expect(eventsOfAgent(events, "toolu_f").map((event) => event.seq)).toEqual([3, 4]);
     expect(eventsOfAgent(events, null)).toHaveLength(events.length - 2);
     expect(parentOf(events[2])).toBe("toolu_f");

@@ -15,13 +15,11 @@ import { AssigneeSelect, type EditTask, StatusSelect } from "./task-controls";
 
 const TYPE_ICONS: Record<string, LucideIcon> = { task: SquareCheckBig, bug: Bug, story: BookText };
 
-/** Today as the hub's dates are written (YYYY-MM-DD), in the visitor's own day. */
 export function today(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
-/** A due date as a short day (`Oct 24`), in red with "overdue" said once it has passed on a task still open. */
 export function DueDate({ task, className }: { task: Pick<Task, "due_on" | "status_group">; className?: string }) {
   const t = useTranslations("tasks.card");
   const format = useFormatter();
@@ -42,7 +40,6 @@ export function DueDate({ task, className }: { task: Pick<Task, "due_on" | "stat
   );
 }
 
-/** The BA, QA and Dev of a task in one line ("BA alice, QA bao"), or nothing when none is set. */
 export function RolesLine({ task }: { task: Pick<Task, "roles"> }) {
   const t = useTranslations("tasks.role");
   const parts = (["ba", "qa", "dev"] as const).filter((role) => task.roles[role].length).map((role) => `${t(role)} ${task.roles[role].join(", ")}`);
@@ -50,11 +47,6 @@ export function RolesLine({ task }: { task: Pick<Task, "roles"> }) {
   return <span className="min-w-0 truncate text-xs text-muted-foreground">{parts.join(", ")}</span>;
 }
 
-/**
- * A task on the board (web/DESIGN.md, components/tasks): its ref, type and priority, its assignees' faces, its title
- * linking to its page, the SRS codes it implements and its plan steps done, its BA, QA and Dev and its due date. A
- * writer drags it to another column, or uses its Status and Assignee menus, which are the way by keyboard and touch.
- */
 export function TaskCard({
   project,
   task,

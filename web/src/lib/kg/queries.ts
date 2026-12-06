@@ -6,14 +6,7 @@ import type { ApiSource } from "@/lib/queries";
 import type { ReviewFilter } from "./routes";
 import { GROUP_SHOWN, type Hops, type KgBuilds } from "./types";
 
-/**
- * The knowledge graph pages' reads of the API, as TanStack Query options shared by the server (prefetch) and the
- * browser. All of them are reads: the web never queues a build. The review queue's read and its one write, a writer
- * dismissing an item, are in `./review`, which only the review page loads; the decisions and a writer's steps on them
- * are in `./decisions`.
- */
 export const BUILDS_SHOWN = 20;
-/** While a build waits or runs, the status page asks again this often (ms). */
 export const ACTIVE_REFRESH = 5_000;
 
 export const kgKeys = {
@@ -38,21 +31,14 @@ export const kgKeys = {
   decisions: (project: string) => ["kg", project, "decisions"] as const,
 };
 
-/**
- * How the node page asks for a neighbourhood: at most `group` direct neighbours of each (edge type, direction, kind)
- * group, the most connected first, and the whole of the groups whose keys are in `open`.
- */
 export type Grouping = { group: number; open: readonly string[] };
 
-/** The node page's grouping before the reader opens a group. */
 export const NODE_PAGE_GROUPING: Grouping = { group: GROUP_SHOWN, open: [] };
 
-/** The opened keys in one order, so the same set always makes the same query. */
 export function openKeys(grouping: Grouping): string[] {
   return [...new Set(grouping.open)].sort();
 }
 
-/** Whether anything of the project's builds is still moving: a job in the queue, or a build queued or running. */
 export function buildsActive(data: KgBuilds | undefined): boolean {
   if (!data) return false;
   return data.jobs.length > 0 || data.builds.some((build) => build.status === "queued" || build.status === "running");
@@ -71,10 +57,8 @@ export const kgBuildsQuery = (api: ApiSource, project: string) =>
     refetchInterval: (query) => (buildsActive(query.state.data) ? ACTIVE_REFRESH : false),
   });
 
-/** The anchor of the build history on the knowledge graph page. */
 export const BUILD_HISTORY_ID = "build-history";
 
-/** Which builds the history lists: all of the latest, or the latest failed ones (`?builds=failed`). */
 export type BuildFilter = "all" | "failed";
 
 export function parseBuildFilter(value: string | string[] | null | undefined): BuildFilter {
@@ -82,7 +66,6 @@ export function parseBuildFilter(value: string | string[] | null | undefined): B
   return text === "failed" ? "failed" : "all";
 }
 
-/** The project's latest failed builds, for the history's Failed view; the admin overview links there. */
 export const kgFailedBuildsQuery = (api: ApiSource, project: string) =>
   queryOptions({
     queryKey: kgKeys.failedBuilds(project),
@@ -102,7 +85,6 @@ export const kgGraphQuery = (api: ApiSource, project: string) =>
     staleTime: 60_000,
   });
 
-/** The search of the rail; with `graph`, only the nodes of that named graph's sources (`?graph=`). */
 export const kgSearchQuery = (api: ApiSource, project: string, query: string, kind: string, graph = "") =>
   queryOptions({
     queryKey: kgKeys.search(project, query, kind, graph),
@@ -118,7 +100,6 @@ export const kgSearchQuery = (api: ApiSource, project: string, query: string, ki
       ),
   });
 
-/** `default` and the named graphs of the project, the sources its newest build read, and whether the reader writes. */
 export const kgGraphsQuery = (api: ApiSource, project: string) =>
   queryOptions({
     queryKey: kgKeys.graphs(project),
@@ -133,10 +114,6 @@ export const kgNodeQuery = (api: ApiSource, project: string, id: string) =>
       call(api().GET("/v1/kg/{project}/node", { params: { path: { project }, query: { id } }, signal })),
   });
 
-/**
- * The neighbourhood of a node; with `grouping`, as the node page draws it. Opening a group asks again, and the view
- * of the same node and steps stays on screen until the answer comes; another node never shows the last one's.
- */
 export const kgNeighbourhoodQuery = (api: ApiSource, project: string, id: string, hops: Hops, grouping?: Grouping) =>
   queryOptions({
     queryKey: kgKeys.neighbourhood(project, id, hops, grouping),
@@ -154,14 +131,12 @@ export const kgNeighbourhoodQuery = (api: ApiSource, project: string, id: string
       query && query.queryKey[3] === id && query.queryKey[4] === hops ? previous : undefined,
   });
 
-/** How many visible edges join each kind of node to each other, by edge type. */
 export const kgShapeQuery = (api: ApiSource, project: string) =>
   queryOptions({
     queryKey: kgKeys.shape(project),
     queryFn: ({ signal }) => call(api().GET("/v1/kg/{project}/shape", { params: { path: { project } }, signal })),
   });
 
-/** The level-1 clusters and the links between them without their members: what the explorer's overview draws. */
 export const kgClusterSummaryQuery = (api: ApiSource, project: string) =>
   queryOptions({
     queryKey: kgKeys.clusterSummary(project),
@@ -170,7 +145,6 @@ export const kgClusterSummaryQuery = (api: ApiSource, project: string) =>
     staleTime: 60_000,
   });
 
-/** One cluster with its subclusters, members and neighbouring clusters. */
 export const kgClusterQuery = (api: ApiSource, project: string, id: string) =>
   queryOptions({
     queryKey: kgKeys.cluster(project, id),
@@ -178,7 +152,6 @@ export const kgClusterQuery = (api: ApiSource, project: string, id: string) =>
       call(api().GET("/v1/kg/{project}/cluster", { params: { path: { project }, query: { id } }, signal })),
   });
 
-/** A search query as the URL carries it: trimmed, at most what the API accepts. */
 export const MAX_QUERY = 200;
 export function cleanQuery(value: string | string[] | undefined): string {
   const text = Array.isArray(value) ? (value[0] ?? "") : (value ?? "");

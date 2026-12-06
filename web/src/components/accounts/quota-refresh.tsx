@@ -12,11 +12,6 @@ import { signInAgainOn401, useFailure } from "./hooks";
 import { type QuotaTarget, refreshQuota } from "./provider-queries";
 import { accountKeys } from "./queries";
 
-/**
- * Refresh of the usage of an account whose provider has a quota API (Z.ai's Coding Plan, Kimi Code): the hub reads its
- * quota from the provider now instead of at its next sync, and the bars show it. `agent` names the agent whose account
- * it is, on a project's pools.
- */
 export function QuotaRefresh({ account, agent }: { account: string; agent?: QuotaTarget["agent"] }) {
   const t = useTranslations("accounts.quotaRefresh");
   const failureOf = useFailure();

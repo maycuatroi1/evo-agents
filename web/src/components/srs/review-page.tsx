@@ -30,7 +30,6 @@ import { caseBlock } from "./use-case-model";
 import { type CaseAccess, UseCaseReviews } from "./use-case-reviews";
 import { ChecksCard } from "./version-rail";
 
-/** What approving the version would approve: every item changed since the version approved last. */
 function WhatChanges({ project, doc, version }: { project: string; doc: SrsDocument; version: SrsVersion }) {
   const t = useTranslations("srs.review");
   const approved = doc.approved_version;
@@ -79,8 +78,6 @@ function ReviewBody({ project, latest, version }: { project: string; latest: Srs
   const viewer = useSrsViewer(project);
   const config = useQuery({ ...srsConfigQuery(browserApi, project), retry: false });
   const detail = useHubQuery(srsDocumentQuery(browserApi, project, latest.slug, version.number === latest.latest_version ? null : version.number));
-  // @ba's review of the round holds approval while it is queued or running: the findings are read again until it ends,
-  // and once more as it ends, for what it recorded after the last read.
   const reviewing = reviewHolds(version.review_run);
   const findings = useQuery({ ...srsFindingsQuery(browserApi, project, latest.slug), retry: false, refetchInterval: reviewing ? REVIEW_REFRESH_MS : false });
   const { refetch: refetchFindings } = findings;
@@ -112,8 +109,6 @@ function ReviewBody({ project, latest, version }: { project: string; latest: Srs
         : block === "author"
           ? t("blocked.author", { versions: written.join(", "), since: approved ? `v${approved}` : t("firstVersion"), version: version.number })
           : t("blocked.reviewed", { version: version.number });
-  // A use case is reviewed again and again, each review replacing the person's last, so "reviewed" blocks nothing here;
-  // and the author rule is each use case's (who wrote a revision of it since its newest release), so each row says.
   const cases = block === "author" ? null : caseBlock(block);
   const access: CaseAccess =
     !viewer || (block === "author" && awaitingConfig)
@@ -223,14 +218,6 @@ function ReviewBody({ project, latest, version }: { project: string; latest: Srs
   );
 }
 
-/**
- * A version's review (/p/{project}/x/srs/documents/{slug}/versions/{number}): the approvals the policy asks for and who
- * gave them this round, the conflicts @ba found in the document (the Findings card, which readers see too), the
- * reviewer's form for a writer who may review it (nobody who wrote a version since the one approved last, admins
- * included, unless the project turned `self_approval` on), why another may not, what approving it approves, its
- * checks and its history. While @ba's review of the version's round is queued or running, the document is read again
- * every few seconds, so the page sees it end.
- */
 export function ReviewPage({ project, slug, number, initialError }: { project: string; slug: string; number: number; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("srs.review");
   const query = srsDocumentQuery(browserApi, project, slug, null);

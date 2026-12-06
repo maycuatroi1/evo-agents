@@ -2,7 +2,6 @@ import type { Route } from "next";
 
 import { projectHref } from "@/components/shell/nav";
 
-/** Where the plan pages live, below /p/{project}/plans. */
 export const PLANS_SEGMENT = "plans";
 
 export function plansHref(project: string): Route {

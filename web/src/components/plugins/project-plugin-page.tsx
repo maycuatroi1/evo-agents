@@ -39,7 +39,6 @@ function CardHead({ icon: Icon, title, description }: { icon: typeof Info; title
   );
 }
 
-/** What the plugin gets in the project: each field from the highest layer that sets it, and what does not fit. */
 function EffectiveCard({ project, plugin }: { project: string; plugin: ProjectPlugin }) {
   const t = useTranslations("plugins.effective");
   const state = useHubQuery(effectiveConfigQuery(browserApi, project, plugin.name));
@@ -90,7 +89,6 @@ function EffectiveCard({ project, plugin }: { project: string; plugin: ProjectPl
   );
 }
 
-/** The project's layer of the config: its form for an admin, what it sets for anyone else, and its versions. */
 function ProjectConfig({ project, plugin, admin }: { project: string; plugin: ProjectPlugin; admin: boolean }) {
   const t = useTranslations("plugins.project");
   const fields = useMemo(() => fieldsOf(plugin.config_schema as never), [plugin.config_schema]);
@@ -205,12 +203,6 @@ function DetailBody({ project, plugin }: { project: string; plugin: ProjectPlugi
   );
 }
 
-/**
- * A plugin in a project (/p/{project}/plugins/{name}; web/DESIGN.md, Plugins): its state there, what it asks for (and
- * what an upgrade added), the pages it adds, the project's layer of its config with its versions, and the config it
- * gets in the end with the layer each field comes from. An admin of the project enables, disables and configures it;
- * every other member reads.
- */
 export function ProjectPluginPage({ project, name, initialError }: { project: string; name: string; initialError: ApiErrorInfo | null }) {
   const state = useHubQuery(projectPluginQuery(browserApi, project, name), initialError);
   return (

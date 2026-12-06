@@ -15,9 +15,6 @@ import { MAX_SECRET_NAME_CHARS, type SecretSummary } from "./login-queries";
 import { addModel, type KeySource, modelChoices } from "./provider-model";
 import { MAX_MODELS, type ProviderProbe } from "./provider-queries";
 
-/** The parts of the provider form: where its key comes from, the result of a probe, and the models it serves. */
-
-/** The props every key field has: the field's id, the key's input and the problems the form found in them. */
 type KeyProps = {
   ids: string;
   source: KeySource;
@@ -32,10 +29,6 @@ type KeyProps = {
   onKeyInput: () => void;
 };
 
-/**
- * The key: pasted in a password field the page never fills and that has no name, read when the form is sent and
- * emptied then; or an env secret of the visitor's, whose value the hub copies and the page never sees.
- */
 export function KeyField({ ids, source, secret, secrets, keyRef, keyHint, keyProblem, secretProblem, onSource, onSecret, onKeyInput }: KeyProps) {
   const t = useTranslations("accounts.provider.form");
   const envSecrets = secrets.filter((item) => item.kind === "env");
@@ -70,7 +63,6 @@ export function KeyField({ ids, source, secret, secrets, keyRef, keyHint, keyPro
       {source === "paste" ? (
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${ids}-key`}>{t("keyValue")}</Label>
-          {/* No name attribute: the key is never part of a form submission the browser could make by itself. */}
           <Input
             ref={keyRef}
             id={`${ids}-key`}
@@ -123,7 +115,6 @@ export function KeyField({ ids, source, secret, secrets, keyRef, keyHint, keyPro
   );
 }
 
-/** What Test connection or Fetch models found: the endpoint answered, with how many models, or why it did not. */
 export function ProbeResult({ probe, failure }: { probe: ProviderProbe | null; failure: string | null }) {
   const t = useTranslations("accounts.provider.form");
   const ok = probe?.ok === true;
@@ -145,10 +136,6 @@ export function ProbeResult({ probe, failure }: { probe: ProviderProbe | null; f
   );
 }
 
-/**
- * The models the account serves: those picked, those Fetch models listed and the catalog's, as checkboxes under a
- * search, and a field to add one by its id. The gateway names each `<prefix>/<model>` for the runs that ask for it.
- */
 export function ModelsField({
   ids,
   picked,

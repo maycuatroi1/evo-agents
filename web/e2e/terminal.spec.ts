@@ -8,14 +8,6 @@ import { open } from "./support/plans";
 import { claimRun, dispatch, liveWorker, reportState, runOf, runPath, seedRunPlan, workerHeartbeat } from "./support/runs";
 import { ageSessions, fakeTerminal, startFakeTerminal, terminalCloseCode, watchCsp } from "./support/terminal";
 
-/**
- * The Terminal tab of a run's page against the real API and its relay (docs/workers.md, Terminal), in Chromium and in
- * Firefox. The stack plays the worker's end: once a browser waits it connects with the worker's token over a real
- * PTY, whose line discipline echoes what is typed and whose program answers each line and each resize (e2e/hub_stack.py,
- * FakeTerminal). The page opens the websocket on its own origin, so the web forwards it to the API as a reverse proxy
- * would, under connect-src 'self'; no page here logs a CSP violation. Only the owner of the run and of its worker sees
- * the tab, and the hub closes anyone else's socket with 4403.
- */
 test.skip(isDeployed, "drives a fake worker against the local stack");
 
 function main(page: Page) {
@@ -26,7 +18,6 @@ function panelOf(page: Page) {
   return main(page).getByTestId("terminal-panel");
 }
 
-/** A run of step 2 that `me` dispatched in interactive mode, held by their worker that allows the web terminal. */
 async function interactiveRun(me: Member) {
   const project = me.projects[0];
   await seedRunPlan(me, project);
@@ -61,7 +52,6 @@ test("the owner connects the terminal: keys echo through the worker's PTY, a res
   await expectNoSeriousViolations(page, "the Terminal tab before Connect");
   await panel.getByTestId("terminal-connect").click();
 
-  // The hub holds the browser until the worker's end connects; nothing typed goes anywhere meanwhile.
   await expect(panel.getByTestId("terminal-status")).toHaveText(`Waiting for ${live.worker.name}`);
   await expect(panel.getByTestId("terminal-message")).toContainText(`Waiting for ${live.worker.name} to connect its end`);
   await startFakeTerminal(run.id, live.token);
@@ -76,12 +66,10 @@ test("the owner connects the terminal: keys echo through the worker's PTY, a res
   }
   await page.emulateMedia({ colorScheme: "light" });
 
-  // Focus is in the terminal once it is live: the PTY echoes each key, and its program answers the line.
   await page.keyboard.type("hello");
   await expect(screen).toContainText("$ hello");
   await page.keyboard.press("Enter");
   await expect(screen).toContainText("echo: hello");
-  // The page's single keys are the agent's here: G then I, ?, D and / reach the PTY, and the page stays where it is.
   const here = page.url();
   await page.keyboard.type("gi?d/");
   await page.keyboard.press("Enter");
@@ -94,8 +82,6 @@ test("the owner connects the terminal: keys echo through the worker's PTY, a res
   await expect(screen).toContainText("echo: xin chào tiếng Việt");
   expect((await fakeTerminal(run.id)).lines).toEqual(["hello", "gi?d/", "xin chào tiếng Việt"]);
 
-  // A phone-wide window makes a narrower, taller terminal; the worker gets each new size as a resize frame, the last
-  // one being the size the page shows once the layout settles.
   await page.setViewportSize({ width: 600, height: 900 });
   const settled = async () => {
     const sizes = (await fakeTerminal(run.id)).sizes;
@@ -106,13 +92,11 @@ test("the owner connects the terminal: keys echo through the worker's PTY, a res
   };
   await expect.poll(settled, { timeout: 10_000 }).toBe(true);
 
-  // The Raw log tab keeps the session; back on the Terminal tab it is still live.
   await main(page).getByRole("tab", { name: "Raw log" }).click();
   await expect(main(page).getByTestId("log-lines")).toBeVisible();
   await main(page).getByRole("tab", { name: "Terminal" }).click();
   await expect(panel.getByTestId("terminal-status")).toHaveText("Connected");
 
-  // A second page of the same owner is refused while this one holds the terminal (4409), and says why.
   const second = await page.context().newPage();
   const secondViolations = await watchCsp(second);
   const secondPanel = await openTerminalTab(second, project, run.id);
@@ -149,7 +133,6 @@ test("someone other than the owner sees no Terminal tab, and the hub closes thei
   await open(page, runPath(project, run.id));
   await expect(main(page).getByRole("heading", { level: 1 })).toContainText(`Run #${run.id}`);
   await expect(main(page).getByTestId("trace")).toBeVisible();
-  // The Trace and the Raw log, and no Terminal tab.
   await expect(main(page).getByRole("tab")).toHaveCount(2);
   await expect(main(page).getByRole("tab", { name: "Terminal" })).toHaveCount(0);
   await expect(main(page).getByTestId("terminal-panel")).toHaveCount(0);

@@ -6,10 +6,6 @@ import { useTranslations } from "next-intl";
 
 import { type Run, runHref } from "./queries";
 
-/**
- * The timeline's lines that tie a run to its follow-up (`runs.service.follow_ups`): on a finished run, "Sent follow-up
- * to run #N"; on the follow-up, "Follow-up of run #M", in its session or started fresh. Each links the other run.
- */
 export function FollowUpLines({ run }: { run: Pick<Run, "project" | "resume_of_run_id" | "follow_up" | "follow_up_run_id"> }) {
   const t = useTranslations("runs.detail.followUp");
   const lines: { id: number; text: string; testId: string }[] = [];

@@ -1,20 +1,3 @@
-/*
- * The hub's service worker, at /sw.js with the scope of the whole web: it shows the hub's push notifications and opens
- * them, nothing else. It has no fetch handler and caches nothing, so every page loads as it would without it.
- *
- * - push: a payload as the hub's senders write it (evo_agents/hub/push_payload.py: title, body, url, tag, kind,
- *   project) becomes one notification. Its tag is the notification's, so a later push of the same notification
- *   replaces the earlier one. A push the worker cannot read still shows a notification, as browsers require.
- * - push of a decision: also sets the app badge (setAppBadge) and posts {type: "attention"} to the open tabs, which
- *   read their count again.
- * - notificationclick: focus the hub's tab already on that page, or the hub's first tab and take it there, or open a
- *   new one. Only a page of the web's own origin opens: a URL of another origin keeps its path on this one.
- * - pushsubscriptionchange: the browser replaced the subscription; subscribe again with the hub's VAPID key and send the
- *   new one to POST /v1/me/push/devices with the session's cookie and CSRF header, as the settings page does.
- *
- * The proxy (src/proxy.ts) leaves this file out of its matcher, so the browser fetches it without a session.
- * src/sw.test.ts runs it against a fake worker global.
- */
 "use strict";
 
 const FALLBACK_TITLE = "Evo Agent Hub";
@@ -30,7 +13,6 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
-/** The payload of a push as an object, or null when it is not the hub's JSON. */
 function readPayload(data) {
   if (!data) return null;
   try {
@@ -45,7 +27,6 @@ function text(value, fallback) {
   return typeof value === "string" && value.trim() ? value : fallback;
 }
 
-/** `url` as an absolute URL of this origin: a path, or a URL of another origin with its path kept here. */
 function ownUrl(url) {
   const origin = self.location.origin;
   try {
@@ -70,10 +51,6 @@ self.addEventListener("push", (event) => {
   event.waitUntil(Promise.all([self.registration.showNotification(title, options), noteDecision(payload)]));
 });
 
-/**
- * A push of a decision: raise the installed app's badge by one now, and tell the open tabs to read the count again,
- * which then sets the right number (the tab's hook owns it; a closed app keeps this one until its next visit).
- */
 async function noteDecision(payload) {
   if (payload.kind !== "decision") return;
   try {
@@ -87,7 +64,6 @@ async function noteDecision(payload) {
   }
 }
 
-/** Focus the hub's tab on `url`, or its first tab taken to `url`, or a new tab. */
 async function openPage(url) {
   const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
   const same = windows.find((client) => client.url === url);
@@ -111,7 +87,6 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil(openPage(ownUrl(data.url)));
 });
 
-/** The hub's VAPID key as bytes, from the old subscription when it says, else from GET /v1/push/config. */
 async function serverKey(old) {
   const known = old && old.options && old.options.applicationServerKey;
   if (known) return known;
@@ -124,7 +99,6 @@ async function serverKey(old) {
   return Uint8Array.from(atob(padded), (char) => char.charCodeAt(0));
 }
 
-/** Subscribe again and tell the hub; a visitor signed out of this browser (401) or a hub with push off stops here. */
 async function resubscribe(event) {
   const subscription =
     event.newSubscription ||

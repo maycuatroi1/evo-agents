@@ -36,20 +36,10 @@ import { useFinishSignIn, useSignInFlow } from "./sign-in-queries";
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Null to add a Claude account; an account to give it a new token, its name and bindings kept. */
   account: Account | null;
-  /** The visitor's accounts: a name among them gets a new token instead of a new account. */
   accounts: readonly Account[];
 };
 
-/**
- * Add Claude account and Renew token. The default is Claude's sign-in from the page: open claude.ai, approve, paste the
- * code it shows; the hub trades the code for the token of `claude setup-token` and keeps it (`sign-in-queries.ts`).
- * The other way is the token of `claude setup-token` run in a terminal, pasted in a password field the page never fills
- * and empties as the form is sent, with the `evo-agents hub account login` command that does the same without a paste.
- * A new account takes a name (one is suggested), the projects whose runs may take it and, folded, the workers or pools
- * it is kept to; a renewal keeps the name and the bindings. No token is ever in a state, a log or an address.
- */
 export function LoginDialog({ open, onOpenChange, account, accounts }: Props) {
   const write = useWriteToken();
   const finish = useFinishSignIn(browserApi);
@@ -185,7 +175,6 @@ function LoginFormBody({
     if (found === "nameOther") return tProblem(found, { name: form.name });
     return tProblem(found);
   };
-  /** The account the typed name already is becomes the one renewed: its bindings, the end day chosen, no new account. */
   const renewInstead = (existing: Account) => {
     setTarget(existing);
     setForm((current) => ({ ...renewForm(existing, now), expires: current.expires }));

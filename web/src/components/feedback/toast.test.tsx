@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { Route } from "next";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -26,14 +25,13 @@ describe("toasts", () => {
       });
     });
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(0); // Sonner adds a toast on the next tick
+      await vi.advanceTimersByTimeAsync(0);
     });
     const toast = screen.getByTestId("toast");
     expect(toast).toHaveAttribute("data-tone", "success");
     expect(toast).not.toHaveAttribute("role", "alert");
     expect(within(toast).getByTestId("toast-title")).toHaveTextContent("Đã dispatch run #13");
     expect(within(toast).getByRole("link", { name: "Mở run" })).toHaveAttribute("href", "/p/demo/runs/13");
-    // Sonner's list is a polite live region, named in the visitor's language.
     expect(toast.closest("section")).toHaveAttribute("aria-live", "polite");
     expect(toast.closest("section")?.getAttribute("aria-label")).toMatch(/^Thông báo/);
     await act(async () => {

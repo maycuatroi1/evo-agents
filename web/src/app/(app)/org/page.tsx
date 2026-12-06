@@ -13,7 +13,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-/** The org chart: units, seats, ceilings and effective levels, for every member signed in. */
 export default async function OrgRoute() {
   const api = await serverApi();
   const client = getQueryClient();

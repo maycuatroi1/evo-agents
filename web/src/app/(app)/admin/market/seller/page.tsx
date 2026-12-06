@@ -13,7 +13,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-/** The seller's orders, revenue, key and listings, for hub admins of a hub with the feature seller on. */
 export default async function SellerRoute() {
   const api = await serverApi();
   const client = getQueryClient();

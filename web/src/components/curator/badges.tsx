@@ -8,12 +8,6 @@ import { cn } from "@/lib/utils";
 
 import { isLens } from "./model";
 
-/**
- * The names a proposal carries, as tags (web/DESIGN.md, Shape: a kind is square-ish, a state is round): its tier, its
- * kind of change and the lens it was seen through. A tier is a fact the hub computed once, not a state that moves.
- */
-
-/** "Tier 2", with what the tier means as its tooltip and, for screen readers, in words. */
 export function TierTag({ tier, className }: { tier: number; className?: string }) {
   const t = useTranslations("curator.tier");
   const meaning = tier >= 0 && tier <= 3 ? t(`meaning.${tier as 0 | 1 | 2 | 3}`) : "";
@@ -26,7 +20,6 @@ export function TierTag({ tier, className }: { tier: number; className?: string 
   );
 }
 
-/** The kind of change, in words; a kind the web has no words for shows as the hub wrote it. */
 export function useKindText() {
   const t = useTranslations("curator.kinds");
   return (kind: string) => (t.has(kind as never) ? t(kind as never) : kind);
@@ -59,7 +52,6 @@ export function LensTag({ lens, className }: { lens: string; className?: string 
   );
 }
 
-/** "Review run": what tells the night's review from a run of a plan, on the run page. A kind, so a tag. */
 export function ReviewRunKindBadge({ className }: { className?: string }) {
   const t = useTranslations("curator");
   return (

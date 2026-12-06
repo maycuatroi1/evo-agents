@@ -12,7 +12,6 @@ import { FEEDBACK } from "./model";
 
 const LINK = "text-brand underline underline-offset-4 transition-colors hover:text-brand-hover";
 
-/** How the value check compares the metric's signals with the threshold, in one line ("mean over 30 days >= 0.4"). */
 function useCheckLine(): (card: CanvasTestCard) => string | null {
   const t = useTranslations("canvas.card");
   const format = useFormatter();
@@ -25,11 +24,6 @@ function useCheckLine(): (card: CanvasTestCard) => string | null {
   };
 }
 
-/**
- * A test card's facts: the hypothesis and the test, the metric linking to its signals (of the card's tenant), how the
- * value check reads it, at least how many samples, and the deadline, in amber when `overdue`. A claim's page and a
- * proposed new claim show it.
- */
 export function TestCardList({ project, card, overdue = false, className }: { project: string; card: CanvasTestCard; overdue?: boolean; className?: string }) {
   const t = useTranslations("canvas.card");
   const format = useFormatter();

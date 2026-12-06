@@ -22,7 +22,6 @@ import { LazyShareDialog, preloadShare } from "./share-lazy";
 
 const GRANTEE_ICONS = { user: User, unit: Building2, all: Users } as const;
 
-/** Whom a share is for: a member's login, a unit's slug, or every member. */
 function Grantee({ share }: { share: CredentialShare }) {
   const t = useTranslations("sharing.list");
   const Icon = GRANTEE_ICONS[share.grantee_kind];
@@ -36,7 +35,6 @@ function Grantee({ share }: { share: CredentialShare }) {
   );
 }
 
-/** The limits a share sets, in one line; none when it sets none. */
 function useLimits() {
   const t = useTranslations("sharing.list");
   const format = useFormatter();
@@ -112,11 +110,6 @@ function ShareRow({
   );
 }
 
-/**
- * The visitor's live shares of some secrets or accounts, newest first, each with whom it is for, its projects, its
- * limits and when it ends, and Revoke behind a confirmation; Share opens the dialog. Only what is unusual about a share
- * shows as a pill: it ends within a week, or what `extra` says of it (an account above the share's ceiling).
- */
 export function SharesSection({
   targets,
   shares,

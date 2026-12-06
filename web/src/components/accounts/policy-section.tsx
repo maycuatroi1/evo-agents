@@ -122,10 +122,6 @@ function PolicyTable({ rows, onEdit, onReset }: { rows: PolicyRow[]; onEdit: (ro
   );
 }
 
-/**
- * The visitor's rotation policy for each project their accounts are bound to: the defaults until they set one, Edit to
- * set it whole, Reset to drop it so the defaults hold again.
- */
 export function PolicySection({ rows }: { rows: PolicyRow[] }) {
   const t = useTranslations("accounts.policies");
   const failureOf = useFailure();

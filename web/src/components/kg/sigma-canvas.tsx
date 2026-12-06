@@ -18,43 +18,22 @@ import { chooseLabels, LABEL_SIZE, LABEL_WEIGHT } from "./canvas-labels";
 import { reduceEdge, reduceNode, type ViewState } from "./canvas-reducers";
 import NodeRingProgram from "./node-ring";
 
-/**
- * Every canvas of the knowledge graph: the explorer's scopes (explorer-canvas.tsx), a node's page (graph-canvas.tsx)
- * and the Entities view (entity-canvas.tsx) draw with this one, sigma.js 3 (WebGL) over a graphology graph whose nodes
- * and edges carry lib/kg/canvas-graph.ts's attributes. It needs a window and WebGL, so the canvases load it with
- * next/dynamic and no server rendering. One sigma per mount; a new graph takes the places the last one had, and the
- * view is laid out again (animated, unless the reader asks for less motion) when nodes come in or the layout changes.
- *
- * Pointer: a click selects (a relation too, where the view takes `onSelectEdge`), a double click activates, the wheel
- * zooms and a drag pans. Pointing at a node lights it, its neighbours and their relations, names them, and says what
- * the node is (`describe`); everything else dims. Keyboard, on the focused canvas: arrows step through `order`, Enter
- * activates the selection, Escape clears it, + and - zoom, 0 fits; a view adds its own keys. A canvas says nothing to a
- * screen reader: each view lists the same nodes and relations beside it and follows the same selection.
- */
 export type SigmaCanvasProps = {
   graph: CanvasGraph;
   theme: Theme;
   layout: CanvasLayout;
-  /** The node the radial and tree layouts start from. */
   root: string | null;
   selected: string | null;
-  /** A node a list beside the canvas points at; lit like the one under the pointer. */
   highlight?: string | null;
   selectedEdge?: string | null;
-  /** Name every relation, not only those of what is pointed at or selected. */
   allEdgeLabels?: boolean;
-  /** The ids the arrow keys step through, in the order a list beside the canvas reads them. */
   order: readonly string[];
-  /** A node to bring to the middle of the view, with a counter so asking twice moves twice. */
   centre?: { id: string; nonce: number } | null;
-  /** What the node under the pointer is, under its name ("File, 12 edges"). */
   describe?: (id: string) => string | null;
-  /** Keys of the view, beside the canvas's own. */
   keys?: Record<string, () => void>;
   label: string;
   describedBy: string;
   testId: string;
-  /** More data-* attributes of the canvas, for tests. */
   data?: Record<string, string | number>;
   onSelect: (id: string | null) => void;
   onActivate: (id: string) => void;

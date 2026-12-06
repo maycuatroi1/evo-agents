@@ -5,11 +5,6 @@ import { useFormatter, useTranslations } from "next-intl";
 
 import type { Handoff } from "@/lib/systems-work";
 
-/**
- * The hand-offs of one work, in the order made (web/DESIGN.md, Observe: work and timeline): who handed the turn to
- * whom and when, an ask the hub refused in `danger` with its reason, and one off the design marked in `attention`;
- * the heading counts them and those off the design.
- */
 export function WorkHandoffs({ handoffs, nameOf }: { handoffs: readonly Handoff[]; nameOf: (node: string) => string }) {
   const t = useTranslations("systems.observe.work.handoffs");
   const format = useFormatter();

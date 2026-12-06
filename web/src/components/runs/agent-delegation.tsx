@@ -14,13 +14,6 @@ import { Row, Who } from "./trace-row";
 import type { TraceContext } from "./trace-rows";
 import type { ToolCall } from "./trace-model";
 
-/**
- * Where the main agent hands work to subagents (trace-groups.ts): one card for the whole handing, a line per subagent
- * with its name, its type, the first lines of its brief, its report's first lines or what it does now, and a button
- * that opens its profile (agent-profile.tsx), where its brief, its own activity and its whole report are. The subagent's
- * own calls are not in the main agent's trace: they are its profile's Activity.
- */
-
 const STATUS_ICON: Record<TaskStatus, { icon: LucideIcon; tone: string }> = {
   running: { icon: LoaderCircle, tone: "animate-spin text-running motion-reduce:animate-none" },
   completed: { icon: CircleCheck, tone: "text-success" },
@@ -28,7 +21,6 @@ const STATUS_ICON: Record<TaskStatus, { icon: LucideIcon; tone: string }> = {
   stopped: { icon: CircleSlash, tone: "text-muted-foreground" },
 };
 
-/** A call's status as a task's, for a call no task names (the page passes the run's tasks). */
 function statusOfCall(tool: ToolCall): TaskStatus {
   if (tool.status === "failed") return "failed";
   if (tool.status === "completed") return "completed";
@@ -103,7 +95,6 @@ function DelegatedAgent({ tool, task, context }: { tool: ToolCall; task: RunTask
   );
 }
 
-/** The card of one handing of work: "Handed work to 2 sub-agents", then a line per subagent. */
 export function DelegationRow({ item, tasks, context }: { item: Delegation; tasks: readonly RunTask[]; context: TraceContext }) {
   const t = useTranslations("runs.detail.trace.delegation");
   return (

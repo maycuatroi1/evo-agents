@@ -7,12 +7,6 @@ import { open } from "./support/plans";
 import { claimRun, dispatch, liveWorker, RUN_PLAN, runPath, runsOf, say, seedRunPlan, startRun } from "./support/runs";
 import { toast } from "./support/toast";
 
-/**
- * Whether a page is current, and what a write did, against the real API: the top bar's LiveIndicator follows the runs
- * page's polling (Live, then Reconnecting and Offline while the browser cannot reach /v1, then Live again), a run's
- * event stream and the log's Pause (Paused, and Resume from the top bar), and Dispatch reports the run it queued in a
- * toast that links to it. Pages render in English.
- */
 test.skip(isDeployed, "blocks the hub API and dispatches runs on the local stack");
 
 const API = "**/v1/**";
@@ -26,7 +20,7 @@ test("the top bar says Live, then Offline while the hub cannot be reached, then 
   const me = await member([{ role: "writer", maxLevel: "internal" }]);
   const project = me.projects[0];
   await seedRunPlan(me, project);
-  await dispatch(me, project, ["2"]); // an active run: the page reads every 5 seconds
+  await dispatch(me, project, ["2"]);
   await open(page, `/p/${project}/runs`);
 
   const live = indicator(page);
@@ -34,19 +28,16 @@ test("the top bar says Live, then Offline while the hub cannot be reached, then 
   await expect(live.getByRole("status")).toHaveText("Updates: Live");
   await expect(live.getByTestId("live-detail")).toHaveText(/^updated (just now|\d+s ago)$/);
 
-  // The network drops: every read of the hub fails from now on.
   await page.route(API, (route) => route.abort("internetdisconnected"));
   await expect(live).toHaveAttribute("data-state", "reconnecting", { timeout: 15_000 });
   await expect(live.getByRole("status")).toHaveText("Updates: Reconnecting");
   await expect(live.getByTestId("live-detail")).toContainText("polling every 5s");
 
-  // Failing for 15 seconds: Offline, with the time of the last update and Retry now. The page keeps what it showed.
   await expect(live).toHaveAttribute("data-state", "offline", { timeout: 30_000 });
   await expect(live.getByRole("status")).toHaveText("Updates: Offline");
   await expect(live.getByTestId("live-detail")).toHaveText(/^last update \d+s ago$/);
   await expect(page.locator("#main").getByTestId("runs-summary")).toBeVisible();
 
-  // The network is back: Retry now reads at once, and the page is live again.
   await page.unroute(API);
   await live.getByTestId("live-retry").click();
   await expect(live).toHaveAttribute("data-state", "live");
@@ -97,7 +88,6 @@ test("Dispatch says in a toast which run it queued, with a link to it", async ({
   await expect(done).toBeVisible();
   await expect(done).toHaveAttribute("data-tone", "success");
   await expect(done).toContainText("It waits in the queue for a worker.");
-  // Toasts sit in Sonner's polite live region, bottom right.
   await expect(page.getByRole("region", { name: /^Notifications/ })).toHaveAttribute("aria-live", "polite");
   const box = await done.boundingBox();
   const viewport = page.viewportSize();
@@ -124,8 +114,6 @@ test("the runs list and a local session's page follow the session live, and the 
   await expect(row.getByTestId("run-where")).toHaveText(`laptop-binh, binh@work.example, plan ${RUN_PLAN}, step 2`);
   await expect(row.getByTestId("run-state")).toHaveText("Running");
 
-  // The state changes reach the list without a reload. The page opens on Running, and an idle session has a tab of
-  // its own: going idle takes the row off Running, and running again brings it back.
   const facets = main.getByTestId("runs-facets");
   await localState(me, project, run.id, { state: "idle" });
   await expect(row).toHaveCount(0, { timeout: 15_000 });
@@ -136,14 +124,12 @@ test("the runs list and a local session's page follow the session live, and the 
   await facets.getByRole("button", { name: /^Running/ }).click();
   await expect(row.getByTestId("run-state")).toHaveText("Running");
 
-  // Filter by kind, then by account.
   await main.getByTestId("runs-kinds").getByRole("button", { name: /Local sessions/ }).click();
   await expect(main.getByTestId("runs-table").locator("tbody tr")).toHaveCount(2);
   await main.getByTestId("runs-account").fill("binh@home.example");
   await expect(main.getByTestId("runs-table").locator("tbody tr")).toHaveCount(1);
   await expect(page).toHaveURL(/kind=local&account=binh%40home\.example/);
 
-  // The run's page follows the session's stream, and the session ending shows as Ended.
   await open(page, runPath(project, other.run.id));
   await expect(main.getByTestId("run-detail")).toHaveAttribute("data-state", "running");
   await localEvents(me, project, other.run.id, [say("Tidying the docs.")]);

@@ -9,8 +9,6 @@ import { runTiming } from "./model";
 import { isActiveState, type Run } from "./queries";
 import { useDuration } from "./run-cost-duration";
 
-/** The runs table's cells that read a run's clock, its start and duration; its cost cell is run-cost-duration.tsx's. */
-
 export function Timing({ run, part }: { run: Run; part: "started" | "duration" }) {
   const t = useTranslations("runs");
   const format = useFormatter();

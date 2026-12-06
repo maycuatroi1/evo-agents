@@ -29,10 +29,8 @@ import { DEFAULT_FACET, facetCount, filtersSearch, isFiltered, KIND_FILTERS, typ
 import { type RunsSummary, summarizeRuns } from "./runs-summary";
 import { RunsTable } from "./runs-table";
 
-/** The Dispatch dialog, whose code loads after the page: the runs page does not carry its form in its first load. */
 const DispatchDialog = dynamic(() => import("./dispatch-dialog").then((module) => module.DispatchDialog), { ssr: false });
 
-/** The filters in the URL, changed through the History API (Next.js syncs useSearchParams with it). */
 function useFilters(): [RunFilters, (next: RunFilters) => void] {
   const params = useSearchParams();
   const pathname = usePathname();
@@ -41,10 +39,6 @@ function useFilters(): [RunFilters, (next: RunFilters) => void] {
   return [filters, set];
 }
 
-/**
- * How many runs are running, queued, waiting for review and failed, in one strip; while none runs, waits or is parked,
- * one quiet line instead, with Dispatch for a writer.
- */
 function Summary({ summary, onDispatch }: { summary: RunsSummary; onDispatch: (() => void) | null }) {
   const t = useTranslations("runs.summary");
   const tRuns = useTranslations("runs");
@@ -237,10 +231,6 @@ function RunList({ project }: { project: string }) {
   );
 }
 
-/**
- * The runs of a project: how many are running, queued, waiting for review and failed; the list with its state facets
- * and search, refreshed every 5 seconds while a run is active; and, for a writer, the Dispatch dialog.
- */
 export function RunsPage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("runs");
   const canDispatch = useCanDispatch(project);

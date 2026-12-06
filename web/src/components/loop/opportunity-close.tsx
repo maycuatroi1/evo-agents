@@ -123,7 +123,6 @@ function CloseForm({ project, opportunity, onClose }: { project: string; opportu
   );
 }
 
-/** A writer closes an open opportunity as captured, missed or dropped, saying why; it stays, with its reason, and may be reopened. */
 export function CloseOpportunityDialog({ project, opportunity, open, onOpenChange }: { project: string; opportunity: ProjectOpportunity; open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -177,7 +176,6 @@ function ReopenForm({ project, opportunity, onClose }: { project: string; opport
   );
 }
 
-/** A writer reopens a closed opportunity: the same opportunity, open again, without the reason it was closed. */
 export function ReopenOpportunityDialog({ project, opportunity, open, onOpenChange }: { project: string; opportunity: ProjectOpportunity; open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

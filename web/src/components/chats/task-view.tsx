@@ -18,13 +18,6 @@ import { AskStatus } from "./work-ask";
 
 type Shared = Pick<ChatLineProps, "chat" | "me" | "onReact" | "reacting" | "under" | "highlight">;
 
-/**
- * A task on Home (web/DESIGN.md, Chat home, The task): its head (`TaskHead`) in place of the chat's head bar, then its
- * conversation. Each hand-off is a card (the brief to three lines with Read all, the agent's updates, the hand-offs it
- * opened inside, its result); the hub's lines that repeat a message fold into one row of notices; a pasted log longer
- * than six lines shows six until it is opened; the coordinator's last word is labelled Answer. The threads of the
- * hand-offs are read whole once the card names them.
- */
 export function TaskLine({ card, answer, ...props }: ChatLineProps & { card: WorkCard; answer?: (decision: WorkDecision) => ReactNode }) {
   const t = useTranslations("chatHome.task");
   const tMessages = useTranslations("chats.messages");
@@ -97,7 +90,6 @@ export function TaskLine({ card, answer, ...props }: ChatLineProps & { card: Wor
   );
 }
 
-/** A message of the task, or the hub's notices folded into one row that opens to them. */
 function Folded({ item, label, ...props }: Shared & { item: FoldedItem; label: string | null }) {
   const t = useTranslations("chatHome.task");
   const [open, setOpen] = useState(false);
@@ -119,7 +111,6 @@ function Folded({ item, label, ...props }: Shared & { item: FoldedItem; label: s
   );
 }
 
-/** A message, its label (Answer, Result) above it, a long pasted log cut to six lines until Show whole log. */
 function TaskMessage({ message, label, chat, me, onReact, reacting, under, highlight }: Shared & { message: GroupMessage; label: string | null }) {
   const t = useTranslations("chatHome.task");
   const [whole, setWhole] = useState(false);
@@ -145,10 +136,8 @@ function TaskMessage({ message, label, chat, me, onReact, reacting, under, highl
   );
 }
 
-/** A brief longer than this many characters may run past three lines: it gets Read all. */
 const LONG_BRIEF = 240;
 
-/** A hand-off: who asked whom and how it goes, the brief, the agent's updates, the hand-offs it opened, its result. */
 function DelegationCard({ node, ...props }: Shared & { node: Delegation }) {
   const t = useTranslations("chatHome.task");
   const tAsk = useTranslations("chats.work.ask");

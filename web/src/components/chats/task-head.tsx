@@ -26,18 +26,10 @@ import { AskStatus } from "./work-ask";
 import { Decisions, Figures } from "./work-card";
 import { WorkStatusPill } from "./work-look";
 
-/** Where the source line leads: the message that opened the task, marked in the direct chat it was asked in. */
 export function sourceHref(card: Pick<WorkCard, "chat_id" | "message_id">): Route {
   return `/chats/${card.chat_id}?message=${card.message_id}` as Route;
 }
 
-/**
- * The head of a task on Home (web/DESIGN.md, Chat home, The task), in place of a chat's head bar: a source line (the
- * system, when it started, a link to the message in the direct chat that opened it, and Details, which opens the
- * chat's members), the title as the page's heading, the state with what is left and Mark as handled while the work is
- * done short of its done-when, its time, runs, hop and cost, its goal and when it is done (Not met yet then), the
- * decisions asked of the visitor, and its team.
- */
 export function TaskHead({
   card,
   chat,

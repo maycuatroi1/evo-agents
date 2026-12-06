@@ -11,11 +11,6 @@ import { csrfHeaders } from "@/lib/api/csrf";
 
 import { useChatFailure, useMe } from "./hooks";
 
-/**
- * Under a refusal that the visitor has no worker taking the runs of `project`: one button for each worker of theirs
- * that is not revoked, which adds the project to it (PATCH /v1/workers/{id} with the projects it serves and this one).
- * The visitor then sends the message again; nothing here resends it.
- */
 export function BindWorker({ project }: { project: string }) {
   const t = useTranslations("chats.bind");
   const me = useMe();

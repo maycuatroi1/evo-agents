@@ -23,7 +23,6 @@ import { SprintSelect } from "./task-controls";
 
 type Save = (change: TaskEdit, done: string) => Promise<boolean>;
 
-/** A field of the card: its name over its value or control, the name naming the control. */
 function Field({ label, htmlFor, children, testId }: { label: string; htmlFor?: string; children: ReactNode; testId?: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5" data-testid={testId}>
@@ -39,7 +38,6 @@ function Field({ label, htmlFor, children, testId }: { label: string; htmlFor?: 
   );
 }
 
-/** The people in one slot of a task: each as a chip a writer removes, and a menu that adds a member to it. */
 function PeopleField({ slot, logins, people, writer, onChange, testId }: { slot: string; logins: string[]; people: readonly TaskPerson[]; writer: boolean; onChange: (logins: string[]) => void; testId: string }) {
   const t = useTranslations("tasks.details");
   const id = useId();
@@ -123,11 +121,6 @@ function ParentField({ project, task, writer, save }: { project: string; task: T
   );
 }
 
-/**
- * A task's details beside its page: type, priority, sprint, due date, parent, its assignees and its BA, QA and Dev,
- * and its visibility. A writer changes each where it stands, saved as it changes; people are members with a grant on
- * the project, as the hub takes no one else.
- */
 export function TaskDetails({ project, task, settings, people, sprints, writer }: { project: string; task: TaskDetail; settings: TasksSettings; people: readonly TaskPerson[]; sprints: readonly Sprint[]; writer: boolean }) {
   const t = useTranslations("tasks.details");
   const tPriority = useTranslations("tasks.priority");

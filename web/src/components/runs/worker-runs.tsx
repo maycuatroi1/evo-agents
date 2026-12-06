@@ -11,14 +11,8 @@ import { useViewer } from "./hooks";
 import { type Run, runsQuery } from "./queries";
 import { RunsTable } from "./runs-table";
 
-/** Runs listed on a worker's page, newest first across the projects it serves. */
 export const WORKER_RUNS = 10;
 
-/**
- * The latest runs a worker took, read from each project it serves (GET .../runs?worker_id=). Run ids grow across the
- * hub, so the newest come first when the projects' pages are merged by id. A project the visitor holds no grant on
- * (a hub admin reading another member's worker) answers 403 or 404; its runs are left out and the card says so.
- */
 export function WorkerRuns({ worker }: { worker: Worker }) {
   const t = useTranslations("workers.detail.runs");
   const format = useFormatter();

@@ -25,7 +25,6 @@ export type PolicyLinks = {
   compare: (from: number, to: number) => Route;
 };
 
-/** Every revision of the policy, the newest first: who wrote it, when, why, and the keys whose value it changed. */
 export function RevisionsPanel({ revisions, shown, links }: { revisions: readonly PolicyRevision[]; shown: number; links: PolicyLinks }) {
   const t = useTranslations("policy.history");
   const dotted = useDottedLabel();
@@ -89,10 +88,6 @@ export function RevisionsPanel({ revisions, shown, links }: { revisions: readonl
   );
 }
 
-/**
- * Two revisions side by side: the keys whose value differs, each before and after, as the two read now. Revision 0 is
- * the project before any policy, every repo off.
- */
 export function ComparePanel({
   project,
   revisions,

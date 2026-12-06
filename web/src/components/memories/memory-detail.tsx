@@ -32,13 +32,11 @@ import { RevisionHistory } from "./revision-history";
 type DetailProps = {
   scope: MemoryScope;
   id: number;
-  /** The revision in the URL (?revision=N), null for the current one. */
   revision: number | null;
   initialError: ApiErrorInfo | null;
   revisionsError: ApiErrorInfo | null;
 };
 
-/** A memory belongs to the page it is opened on: a project's under /p/{project}, a personal one under /memories. */
 function belongsTo(memory: Memory, scope: MemoryScope): boolean {
   if (scope.kind === "personal") return memory.scope === "personal";
   return memory.scope === "project" && memory.project === scope.project;
@@ -239,7 +237,6 @@ function OldRevision({
   );
 }
 
-/** The file, rendered (frontmatter apart, Markdown as HTML it builds itself) or as it is written. */
 function Content({ body }: { body: string }) {
   const t = useTranslations("memories.detail");
   const [raw, setRaw] = useState(false);

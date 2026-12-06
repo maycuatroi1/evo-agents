@@ -1,26 +1,5 @@
 import type { RunEvent } from "./queries";
 
-/**
- * A run's tokens and cost as the usage card shows them, from what the runtime reported: the run's `usage` once the
- * worker reported its end, else the `usage_update` events while it runs. Nothing is estimated: a cost the runtime did
- * not report is null, never a price times tokens.
- *
- * The three runtimes report differently (checked with real runs of their adapters, src/test/fixtures/trace):
- *
- * - Claude Code sends one `usage_update` per turn (the SDK's result message). Its tokens are the turn's own
- *   (`input_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens`, `output_tokens`, apart from each other;
- *   thinking is counted in output, `output_tokens_details.thinking_tokens`), so turns add up. Its cost
- *   (`cost.amount`) is the session's so far, so the latest one is the run's.
- * - opencode sends one per step (`step-finish`): `input`, `output`, `reasoning` and `cache.read`, `cache.write`, apart
- *   from each other, and the step's cost. Steps add up, tokens and cost alike.
- * - Codex sends the thread's total so far (`usage`, camelCase) with the last turn's beside it (`last`): the latest is
- *   the run's. Its `inputTokens` include `cachedInputTokens`, and `totalTokens` is input plus output, so reasoning is
- *   read as a part of output. It reports no cost.
- *
- * The run's own `usage` is the adapter's outcome: Claude Code's turns added up with the session's `total_cost_usd`,
- * opencode's steps added up (`cache_read`, `cache_write`, `cost`), Codex's total in snake_case.
- */
-
 export type Cost = { amount: number; currency: string };
 
 export type UsageFigures = {
@@ -32,7 +11,6 @@ export type UsageFigures = {
   cost: Cost | null;
 };
 
-/** The four parts of the bar, in the kit's order (chart-5, chart-1, chart-3, chart-4). */
 export const USAGE_PARTS = ["cacheRead", "input", "output", "reasoning"] as const;
 export type UsagePart = (typeof USAGE_PARTS)[number];
 
@@ -59,7 +37,6 @@ function shapeOf(record: Body): Shape | null {
   return null;
 }
 
-/** One report's tokens, in the card's parts, or null for a body of no known shape. */
 export function readTokens(record: unknown): Omit<UsageFigures, "cost"> | null {
   if (!isRecord(record)) return null;
   const shape = shapeOf(record);
@@ -104,7 +81,6 @@ function readCost(value: unknown, currency = "USD"): Cost | null {
   return null;
 }
 
-/** The run's `usage`, as the worker reported it with the run's end. */
 export function readRunUsage(usage: unknown): UsageFigures | null {
   const tokens = readTokens(usage);
   if (!tokens || !isRecord(usage)) return null;
@@ -123,7 +99,6 @@ function add(a: Omit<UsageFigures, "cost">, b: Omit<UsageFigures, "cost">): Omit
   };
 }
 
-/** The run's usage so far from its `usage_update` events: per turn or step added up, a running total taken as it is. */
 export function usageFromEvents(events: readonly Pick<RunEvent, "seq" | "kind" | "body">[]): UsageFigures | null {
   const reports = events.filter((event) => event.kind === "usage_update").sort((a, b) => a.seq - b.seq);
   let tokens = null as Omit<UsageFigures, "cost"> | null;
@@ -151,7 +126,6 @@ export function usageFromEvents(events: readonly Pick<RunEvent, "seq" | "kind" |
 
 export type RunUsage = { figures: UsageFigures; source: "run" | "events" } | null;
 
-/** What the card shows: the run's reported usage once it has one, else what its events add up to so far. */
 export function runUsage(run: { usage: unknown }, events: readonly Pick<RunEvent, "seq" | "kind" | "body">[]): RunUsage {
   const reported = readRunUsage(run.usage);
   if (reported) return { figures: reported, source: "run" };
@@ -159,12 +133,10 @@ export function runUsage(run: { usage: unknown }, events: readonly Pick<RunEvent
   return live ? { figures: live, source: "events" } : null;
 }
 
-/** Tokens in the bar: cache read, input, output and reasoning. Cache writes are said beside it. */
 export function totalTokens(figures: UsageFigures): number {
   return figures.cacheRead + figures.input + figures.output + figures.reasoning;
 }
 
-/** Each part's share of the total, in percent with one decimal; 0 for an empty total. */
 export function shares(figures: UsageFigures): Record<UsagePart, number> {
   const total = totalTokens(figures);
   const share = (value: number) => (total > 0 ? Math.round((value / total) * 1000) / 10 : 0);

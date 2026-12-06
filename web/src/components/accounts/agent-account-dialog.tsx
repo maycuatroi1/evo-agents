@@ -28,11 +28,6 @@ import type { Failure } from "./hooks";
 import { MAX_SECRET_BYTES, MAX_SECRET_NAME_CHARS } from "./login-queries";
 import { MAX_PRIORITY, MAX_WEIGHT } from "./queries";
 
-/**
- * Add, Edit and Renew of an agent's account, for an admin of its project. Add takes a name, a variable, the value, the
- * workers and an end; Edit its weight, priority, workers and end; Renew a new value and, if given, a new end. The value
- * sits in a password field the page never fills: the dialog reads it when it is sent, and closing it drops it.
- */
 export type AgentDialogKind = "add" | "edit" | "renew";
 
 type Props = {

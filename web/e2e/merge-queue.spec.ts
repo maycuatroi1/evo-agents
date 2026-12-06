@@ -7,15 +7,6 @@ import { GITHUB_REPO, gitlabRepos, mergeQueuePath, OTHER, REPO, seedMergeQueue, 
 import { open } from "./support/plans";
 import { toast } from "./support/toast";
 
-/**
- * The merge queue on GitLab and the autonomy policy on the web (plan gitlab-merge-queue, criterion a8), against the
- * real API with the queue the hub's job would leave (e2e/merge_seed.py): the queue page lists the merge requests that
- * wait, merge, are blocked and are followed after their merge, why each waits, its ledger, the breaker of each repo and
- * the audit samples waiting for an answer; an admin resets a breaker, answers a sample, approves a PROD release and asks
- * for a revert, there and from the Inbox; the policy page shows the policy, its revisions and a comparison of two, and
- * an admin writes the next revision through its form, which refuses what the hub would. A reader reads and changes
- * nothing.
- */
 test.skip(isDeployed, "seeds the merge queue through the local stack");
 
 function main(page: Page) {
@@ -41,7 +32,6 @@ test("an admin reads the queue, opens a merge request, approves its release, ans
   await expect(main(page).getByTestId("merge-queue-tab-queue")).toHaveAttribute("aria-current", "page");
   await expectNoSeriousViolations(page, "merge queue as an admin");
 
-  // Where each one stands: the blocked one says why, the filter keeps it alone and the URL says so.
   await main(page).getByTestId("merge-queue-groups").locator('[data-facet-value="blocked"]').click();
   await expect(page).toHaveURL(/state=blocked/);
   await expect(table.locator("tbody tr")).toHaveCount(1);
@@ -49,7 +39,6 @@ test("an admin reads the queue, opens a merge request, approves its release, ans
   await main(page).getByTestId("merge-queue-groups").locator('[data-facet-value=""]').click();
   await expect(table.locator("tbody tr")).toHaveCount(7);
 
-  // The merge request in its turn: rebased onto the target branch's head, both Judges, and its ledger.
   await table.getByTestId("merge-row-open").filter({ hasText: "Add the invoice export" }).click();
   await expect(page).toHaveURL(new RegExp(`mr=${seeded.requests["41"]}`));
   const sheet = page.getByTestId("merge-request-sheet");
@@ -64,13 +53,11 @@ test("an admin reads the queue, opens a merge request, approves its release, ans
   await sheet.getByTestId("merge-request-close").click();
   await expect(sheet).toBeHidden();
 
-  // Its PROD release waits for an admin, since the policy releases shop by hand.
   await open(page, `${mergeQueuePath(project)}?mr=${seeded.requests["40"]}`);
   await expect(sheet.getByTestId("merge-state")).toHaveText("Releasing");
   await sheet.getByTestId("merge-release").click();
   await expect(toast(page, "PROD release of !40 approved")).toBeVisible();
 
-  // A merge it followed is reverted on an admin's word, after a confirmation.
   await open(page, `${mergeQueuePath(project)}?mr=${seeded.requests["39"]}`);
   await sheet.getByTestId("merge-revert").click();
   await page.getByTestId("merge-revert-dialog-confirm").click();
@@ -78,7 +65,6 @@ test("an admin reads the queue, opens a merge request, approves its release, ans
   await expect(sheet.getByTestId("merge-state")).toHaveText("Reverting");
   await page.keyboard.press("Escape");
 
-  // The audit sample waiting for an answer, OK at once.
   const samples = main(page).getByTestId("samples");
   const waiting = samples.locator(`[data-sample-id="${seeded.sample}"]`);
   await expect(waiting).toHaveAttribute("data-result", "waiting");
@@ -87,7 +73,6 @@ test("an admin reads the queue, opens a merge request, approves its release, ans
   await expect(toast(page, "!39 shop: marked OK")).toBeVisible();
   await expect(waiting).toHaveAttribute("data-result", "ok");
 
-  // The tripped breaker, reset after a confirmation: its paused merge request waits for its turn again.
   await banner.getByTestId("breaker-reset").click();
   await expect(page.getByTestId("breaker-reset-dialog")).toBeVisible();
   await expectNoSeriousViolations(page, "reset breaker confirmation");
@@ -137,20 +122,17 @@ test("an admin writes the policy through its form, reads its revisions and compa
   await expect(view.locator(`[data-testid="policy-repo"][data-repo="${REPO}"]`)).toHaveAttribute("data-mode", "auto");
   await expect(view.locator(`[data-testid="policy-repo"][data-repo="${GITHUB_REPO}"]`)).toHaveAttribute("data-mode", "off");
   await expect(main(page).getByTestId("policy-revision")).toHaveCount(2);
-  // The comparison of the newest with the one before: what revision 2 changed.
   const changes = main(page).getByTestId("policy-compare").getByTestId("policy-change");
   await expect(changes).toHaveCount(3);
   await expect(main(page).getByTestId("policy-compare").locator('[data-key="repos.shop.prod_release"]')).toContainText("By hand");
   await expectNoSeriousViolations(page, "policy with its revisions and a comparison");
 
-  // An older revision, then back.
   await main(page).getByTestId("policy-revision-link").last().click();
   await expect(main(page).getByTestId("policy-old-revision")).toBeVisible();
   await expect(view).toHaveAttribute("data-revision", "1");
   await main(page).getByTestId("policy-show-newest").click();
   await expect(view).toHaveAttribute("data-revision", "2");
 
-  // The form refuses what the hub would, and auto on github.com is not offered.
   await main(page).getByTestId("policy-edit").click();
   await expect(page).toHaveURL(/edit=1/);
   const form = main(page).getByTestId("policy-form");
@@ -176,7 +158,7 @@ test("an admin writes the policy through its form, reads its revisions and compa
   await expect(view.locator(`[data-testid="policy-repo"][data-repo="${OTHER}"]`)).toHaveAttribute("data-mode", "auto");
   await expect(main(page).getByTestId("policy-provenance")).toContainText(`Revision 3 by ${me.login}`);
   await expect(main(page).getByTestId("policy-provenance")).toContainText("billing joins the queue");
-  await expect(changes).toHaveCount(3); // target_red_minutes, sample_rate, billing's mode
+  await expect(changes).toHaveCount(3);
 });
 
 test("an admin answers the queue's notices from the Inbox", async ({ page, member, admin }) => {

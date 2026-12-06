@@ -16,13 +16,11 @@ const CODE_SHOWN = 8;
 
 const CODE_ICONS: Record<string, LucideIcon> = { Directory: Folder, File: FileCode2, Symbol: Braces };
 
-/** The document at the line the quote starts on, where the link is a web page that takes a line anchor. */
 export function citationHref(citation: Pick<Citation, "uri" | "line">): string | null {
   if (!citation.uri || !isWebLink(citation.uri)) return null;
   return citation.line && !citation.uri.includes("#") ? `${citation.uri}#L${citation.line}` : citation.uri;
 }
 
-/** One code node an entity points to: where it is, why it is linked, how sure, and links to the code and its node page. */
 function CodeItem({ project, link }: { project: string; link: CodeLink }) {
   const t = useTranslations("kg.explorer.entities.inspector");
   const format = useFormatter();
@@ -76,7 +74,6 @@ function CodeItem({ project, link }: { project: string; link: CodeLink }) {
   );
 }
 
-/** The Directories, Files and Symbols the entity points to (implemented_by, refers_to), grouped by repo and package. */
 export function CodeLinks({ project, links, total }: { project: string; links: CodeLink[]; total: number }) {
   const t = useTranslations("kg.explorer.entities.inspector");
   const [all, setAll] = useState(false);

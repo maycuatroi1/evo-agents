@@ -14,11 +14,6 @@ import { Label } from "@/components/ui/label";
 import { useAddSource, useMarketFailure } from "./data";
 import { REPO_PATTERN, repoOf } from "./model";
 
-/**
- * Add a market, for hub admins: a GitHub repo, the branch or tag and the path of its plugin-market-v1 index, and for a
- * private repo a token the hub seals and never shows again. The hub reads the index at once; a market whose index does
- * not read is added with its error, which the table shows until a refresh reads it.
- */
 export function AddSourceDialog() {
   const t = useTranslations("market.admin.add");
   const id = useId();

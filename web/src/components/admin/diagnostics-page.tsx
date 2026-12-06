@@ -75,10 +75,6 @@ function TableCounts({ stats }: { stats: Record<string, number> }) {
   );
 }
 
-/**
- * /admin/diagnostics: the rows of every hub table from GET /v1/admin/stats, by their database names, with the area of
- * the hub each belongs to. For troubleshooting; what an admin acts on is on the overview, which links here.
- */
 export function AdminDiagnosticsPage({ initialError }: { initialError: ApiErrorInfo | null }) {
   const t = useTranslations("admin.diagnostics");
   const state = useHubQuery(adminStatsQuery(browserApi), initialError);

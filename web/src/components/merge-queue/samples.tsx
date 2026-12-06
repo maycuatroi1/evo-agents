@@ -22,7 +22,6 @@ function sampleName(sample: Pick<MergeSample, "iid" | "repo" | "queue_id">): str
   return sample.iid !== null ? `!${sample.iid} ${sample.repo}` : `#${sample.queue_id} ${sample.repo}`;
 }
 
-/** Faulty, with the admin's note: a dialog, since it counts against the Judge and may trip the repo's breaker. */
 function FaultyDialog({ project, sample, open, onOpenChange }: { project: string; sample: MergeSample; open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useTranslations("mergeQueue.sample");
   const ids = useId();
@@ -80,7 +79,6 @@ function FaultyDialog({ project, sample, open, onOpenChange }: { project: string
   );
 }
 
-/** OK at once, or Faulty through its dialog: an admin's answer to an audit sample. */
 export function SampleAnswer({ project, sample }: { project: string; sample: MergeSample }) {
   const t = useTranslations("mergeQueue.sample");
   const [faulty, setFaulty] = useState(false);
@@ -125,10 +123,6 @@ export function SampleAnswer({ project, sample }: { project: string; sample: Mer
   );
 }
 
-/**
- * The audit samples of the queue, those waiting for an answer first: the merge request drawn, a link to it on GitLab,
- * and for an admin OK or Faulty; an answered one says who answered, when, and their note.
- */
 export function SamplesPanel({ project, samples, admin }: { project: string; samples: readonly MergeSample[]; admin: boolean }) {
   const t = useTranslations("mergeQueue.sample");
   const waiting = samples.filter((sample) => sample.result === null).length;

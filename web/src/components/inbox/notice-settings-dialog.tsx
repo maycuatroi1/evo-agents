@@ -16,14 +16,6 @@ import { Switch } from "@/components/ui/switch";
 import { browserApi } from "@/lib/api/browser";
 import { type NotificationSettings, notificationKeys, notificationSettingsQuery, putNotificationSettings } from "@/lib/notification-queries";
 
-/**
- * Notices in the Inbox's header (docs/notifications.md, Notices): a `secondary` button that opens a dialog of the kinds
- * of notice a member may turn off (GET and PUT /v1/me/notification-settings), each a switch that applies once flipped,
- * with what it brings. Today that is `run_outputs`, the files an agent sends from a run the member dispatched; the
- * questions of their runs always come. Off, the hub sends that kind on no channel, the Inbox included. A change is a
- * toast; a refusal too, and the switch shows what the hub holds. Its footer leads to every notification setting
- * (`/settings/notifications`: push, devices, tiers, quiet hours), which shares the settings it holds.
- */
 type NoticeSetting = NotificationSettings["notices"][number];
 type NoticeKind = NoticeSetting["kind"];
 

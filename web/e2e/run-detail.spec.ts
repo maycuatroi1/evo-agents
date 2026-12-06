@@ -68,14 +68,6 @@ import {
 } from "./support/secrets";
 import { toast } from "./support/toast";
 
-/**
- * The run page against the real API, with the spec as the worker: it claims the run, reports its states and sends its
- * events, messages and diff the way the daemon does (docs/workers.md). The page follows the run's stream, so a line the
- * worker sends shows within 2 seconds; a stream that drops comes back with Last-Event-ID and repeats no line; a stream
- * that cannot be used gives way to reading events. The owner approves, cancels, takes over, hands back and messages
- * the agent; anyone else reads only. The owner alone sees the credentials the run got, never a value. A turn of a chat
- * session heads its page with the session's title, which turn it is and a link to each turn. Pages render in English.
- */
 test.skip(isDeployed, "runs a fake worker against the local stack");
 
 function main(page: Page) {
@@ -94,12 +86,10 @@ function traceOf(page: Page) {
   return main(page).getByTestId("trace");
 }
 
-/** The run's page on its Raw log tab, which the URL keeps. */
 function logPath(project: string, id: number) {
   return `${runPath(project, id)}?view=log`;
 }
 
-/** A run of step 2 that `me` dispatched, claimed by their worker, with the agent started. */
 async function runningRun(me: Member, steps = ["2"]) {
   const project = me.projects[0];
   await seedRunPlan(me, project);
@@ -160,7 +150,6 @@ test("the runs list leads to the run, whose log shows a new line within 2 second
     "data-state",
     "running",
   );
-  // A running run needs no phases and no words in its head: its status line is for screen readers.
   await expect(main(page).getByTestId("run-timeline")).toHaveCount(0);
   await expect(main(page).getByTestId("run-status-line")).toContainText(
     `Running for`,
@@ -176,13 +165,11 @@ test("the runs list leads to the run, whose log shows a new line within 2 second
     live.worker.name,
   );
 
-  // The Trace is the first tab: the agent's words, the tool call with its command, the moves and the verify line.
   const trace = traceOf(page);
   await expect(main(page).getByTestId("run-tab-trace")).toHaveAttribute(
     "aria-selected",
     "true",
   );
-  // The tab bar scrolls sideways only: nothing in it reaches below it, so no vertical scrollbar shows beside the tabs.
   const tabList = main(page).getByRole("tablist", { name: "Session view" });
   expect(
     await tabList.evaluate((list) => list.scrollHeight - list.clientHeight),
@@ -196,7 +183,6 @@ test("the runs list leads to the run, whose log shows a new line within 2 second
   await expect(trace.getByTestId("trace-message")).toHaveText(
     "Reading plan rollout.",
   );
-  // The tool call is a row named by what it does, its command under it; opened, the call runs with its clock.
   const group = trace.getByTestId("trace-group");
   await expect(group).toHaveAttribute("data-intent", "test");
   await expect(group).toHaveAttribute("data-running", "true");
@@ -224,7 +210,6 @@ test("the runs list leads to the run, whose log shows a new line within 2 second
   );
   await expect(trace.getByTestId("trace-typing")).toBeVisible();
 
-  // What the worker sends now shows within 2 seconds, without a reload.
   await sendEvents(live, run.id, [say("Moving the fake clock forward 301 s.")]);
   await expect(
     trace
@@ -232,7 +217,6 @@ test("the runs list leads to the run, whose log shows a new line within 2 second
       .filter({ hasText: "Moving the fake clock forward 301 s." }),
   ).toBeInViewport({ timeout: 2_000 });
 
-  // The Raw log, one tab over and kept in the URL, has every event as a line.
   await main(page).getByRole("tab", { name: "Raw log" }).click();
   await expect(page).toHaveURL(
     new RegExp(`${runPath(project, run.id)}\\?view=log$`),
@@ -253,7 +237,6 @@ test("the runs list leads to the run, whose log shows a new line within 2 second
     line(page, "Moving the fake clock forward 301 s."),
   ).toBeVisible();
 
-  // Filters by group and the search, which highlights what it found.
   const facets = main(page).getByTestId("log-facets");
   await facets.getByRole("button", { name: /^Tools/ }).click();
   await expect(log.getByTestId("log-line")).toHaveCount(1);
@@ -278,7 +261,6 @@ test("the runs list leads to the run, whose log shows a new line within 2 second
   await main(page).getByTestId("log-search").fill("");
   await expect(log.getByTestId("log-line")).toHaveCount(total + 1);
 
-  // Pause holds the display while the stream goes on; Resume shows what came meanwhile.
   await main(page).getByTestId("log-pause").click();
   await expect(main(page).getByTestId("log-pause")).toHaveAttribute(
     "aria-pressed",
@@ -292,7 +274,6 @@ test("the runs list leads to the run, whose log shows a new line within 2 second
   await main(page).getByTestId("log-pause").click();
   await expect(line(page, "Sent while the display was paused.")).toBeVisible();
 
-  // Follow keeps the newest line in view; scrolling up turns it off, and the button turns it on again.
   await log.scrollIntoViewIfNeeded();
   await sendEvents(
     live,
@@ -321,7 +302,6 @@ test("a dropped stream reconnects with Last-Event-ID and shows no line twice", a
   await sendEvents(live, run.id, [say("first"), say("second"), say("third")]);
   const before = await eventsOf(me, project, run.id);
 
-  // The headers a request goes out with, as Chromium sends them (EventSource adds Last-Event-ID below what routes see).
   const lastEventIds: (string | null)[] = [];
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Network.enable");
@@ -336,7 +316,6 @@ test("a dropped stream reconnects with Last-Event-ID and shows no line twice", a
       lastEventIds.push(headers["last-event-id"] ?? null);
   });
 
-  // The first connection carries every event so far, the last one twice, then drops; the next one reaches the hub.
   let fulfilled = 0;
   await page.route(
     `**/v1/projects/${project}/runs/${run.id}/stream**`,
@@ -451,7 +430,6 @@ test("a failed run shows its cause, a way into the triage thread and who could r
     "verify_failed",
   );
   await expect(triage.getByTestId("run-triage-guessed")).toHaveCount(0);
-  // The hub opens the thread when the project has a triage agent; with none, the page says so.
   await expect(
     triage
       .getByTestId("run-triage-thread")
@@ -495,7 +473,7 @@ test("Approve turns a run in review done, and the plan shows its step done", asy
   await expect(result.getByTestId("run-evidence")).toContainText(
     COMMIT.slice(0, 7),
   );
-  await expect(main(page).getByTestId("run-composer")).toHaveCount(0); // a run in review takes no messages
+  await expect(main(page).getByTestId("run-composer")).toHaveCount(0);
   await expect(main(page).getByTestId("run-takeover")).toHaveCount(0);
 
   await main(page).getByTestId("run-approve").click();
@@ -537,7 +515,6 @@ test("Cancel stops a queued run at once, and asks the worker to stop a running o
     "data-state",
     "queued",
   );
-  // A queued run's head shows its phases, and Cancel run is the last item of the menu of actions.
   await expect(
     main(page).locator('[data-testid="run-phase"][data-phase="queued"]'),
   ).toHaveAttribute("data-status", "current");
@@ -564,7 +541,7 @@ test("Cancel stops a queued run at once, and asks the worker to stop a running o
     "next heartbeat",
   );
   await expect(main(page).getByTestId("run-note-cancel")).toBeVisible();
-  await expect(main(page).getByTestId("run-actions-menu")).toHaveCount(0); // nothing is left to cancel
+  await expect(main(page).getByTestId("run-actions-menu")).toHaveCount(0);
   await expect(page.getByTestId("run-cancel")).toHaveCount(0);
   await expect(main(page).getByTestId("run-composer")).toHaveCount(0);
   expect(await runControl(live, run.id)).toMatchObject({
@@ -572,7 +549,6 @@ test("Cancel stops a queued run at once, and asks the worker to stop a running o
     cancel: true,
   });
 
-  // The worker stops the agent and reports it: the page follows through the stream.
   await reportState(live, run.id, { state: "cancelled" });
   await expect(main(page).getByTestId("run-detail")).toHaveAttribute(
     "data-state",
@@ -582,7 +558,7 @@ test("Cancel stops a queued run at once, and asks the worker to stop a running o
   await expect(main(page).getByTestId("run-status-line")).toContainText(
     "Cancelled after",
   );
-  await expect(main(page).getByTestId("run-timeline")).toHaveCount(0); // it ran: the status line says it
+  await expect(main(page).getByTestId("run-timeline")).toHaveCount(0);
   await expect(main(page).getByTestId("log-status")).toHaveAttribute(
     "data-status",
     "ended",
@@ -687,7 +663,7 @@ test("someone other than the owner reads the run but gets no message box, no Tak
   await sendEvents(live, run.id, [say("visible to every reader")]);
   const other = newAccount("colleague");
   await admin.grant(project, other.login, "writer", "internal");
-  await signOut(page); // of the hub and the fake GitHub
+  await signOut(page);
   await signInAs(other);
 
   await open(page, runPath(project, run.id));
@@ -699,7 +675,7 @@ test("someone other than the owner reads the run but gets no message box, no Tak
   );
   await expect(main(page).getByTestId("run-composer")).toHaveCount(0);
   await expect(main(page).getByTestId("run-takeover")).toHaveCount(0);
-  await expect(main(page).getByTestId("run-actions-menu")).toHaveCount(0); // no menu of actions, so no Cancel run
+  await expect(main(page).getByTestId("run-actions-menu")).toHaveCount(0);
   await expect(page.getByTestId("run-cancel")).toHaveCount(0);
   await openRunDetails(page, { all: true });
   await expect(main(page).getByTestId("run-worker")).toHaveText(
@@ -707,7 +683,7 @@ test("someone other than the owner reads the run but gets no message box, no Tak
   );
   await expect(
     main(page).getByTestId("run-worker").getByRole("link"),
-  ).toHaveCount(0); // another member's worker
+  ).toHaveCount(0);
 });
 
 test("the owner sees the credentials the run got, never a value, and nobody else sees them", async ({
@@ -732,10 +708,8 @@ test("the owner sees the credentials the run got, never a value, and nobody else
     projects: [project],
     value: git,
   });
-  // A run of an agent takes its Claude account from the agent's account pool alone: the owner's, in pool mine.
   await poolAccountsOf(me, project, ["claude-oauth"]);
   const { live, run } = await runningRun(me);
-  // The worker gets the values, as the daemon does right after its claim.
   const leased = await leaseCredentials(live, run.id);
   expect(
     Object.fromEntries(leased.leases.map((lease) => [lease.name, lease.value])),
@@ -743,7 +717,6 @@ test("the owner sees the credentials the run got, never a value, and nobody else
   const received = recordResponses(page);
 
   await open(page, runPath(project, run.id));
-  // The owner's Credentials are with the rest of the details, behind Show all details.
   await openRunDetails(page);
   await expect(main(page).getByTestId("run-credentials")).toHaveCount(0);
   await openRunDetails(page, { all: true });
@@ -773,7 +746,6 @@ test("the owner sees the credentials the run got, never a value, and nobody else
   );
   await expect(repo.getByTestId("run-lease-state")).toHaveText("Out");
 
-  // The run ends: the hub takes its leases back, and the page shows it without a reload.
   await reportState(live, run.id, {
     state: "failed",
     error: "the agent stopped",
@@ -799,7 +771,6 @@ test("the owner sees the credentials the run got, never a value, and nobody else
     ).toBe(false);
   }
 
-  // Another writer of the project reads the run, but not what it got.
   const other = newAccount("colleague");
   await admin.grant(project, other.login, "writer", "internal");
   await signOut(page);
@@ -815,7 +786,6 @@ test("the owner sees the credentials the run got, never a value, and nobody else
   );
 });
 
-/** A link out of the hub: its address, a new tab without opener or referrer, and a name that says it opens a tab. */
 async function expectExternal(link: Locator, href: string, text: string) {
   await expect(link).toHaveAttribute("href", href);
   await expect(link).toHaveAttribute("target", "_blank");
@@ -882,7 +852,6 @@ test("the repo and the commit lead to GitHub, and every address in the trace, th
 
   await open(page, runPath(project, run.id));
   await openRunDetails(page, { all: true });
-  // The repo of the project, registered with its GitHub origin, and the commit on it.
   const details = main(page).getByTestId("run-details");
   await expectExternal(
     details.getByTestId("run-repo-link"),
@@ -906,8 +875,6 @@ test("the repo and the commit lead to GitHub, and every address in the trace, th
     pr,
   );
 
-  // The trace: the agent's words and the command's output link the pull request; a javascript: line stays text. The
-  // failed call shows open under its row, which stays folded.
   const trace = traceOf(page);
   await expect(trace.getByTestId("trace-group")).toHaveAttribute(
     "data-intent",
@@ -930,7 +897,6 @@ test("the repo and the commit lead to GitHub, and every address in the trace, th
     main(page).locator('a[href^="javascript:"], a[href^="data:"]'),
   ).toHaveCount(0);
 
-  // The repo the git lease answered for links to its page; the Secrets page is a link in the card's head.
   const credentials = main(page).getByTestId("run-credentials");
   const lease = credentials
     .getByTestId("run-lease-item")
@@ -954,7 +920,6 @@ test("a plan run's repos and branches lead to their pages, a repo without an ori
   const project = me.projects[0];
   await seedPlanRunPlan(me, project);
   const { run } = await planRunUnderway(me, project, uniqueName("links"));
-  // Once the run is out, the project lists only api again: the harness repo has no origin for the page.
   await admin.registerProject(project);
 
   await open(page, runPath(project, run.id));
@@ -971,17 +936,14 @@ test("a plan run's repos and branches lead to their pages, a repo without an ori
     `https://github.com/example-org/api/tree/${PLAN_RUN_BRANCH}`,
     PLAN_RUN_BRANCH,
   );
-  // The harness repo is not one of the project's, so the page has no origin for it: its name and branch stay text.
   const harness = repos.locator("li").filter({ hasText: HARNESS_REPO });
   await expect(harness.getByTestId("run-repo-name")).toHaveText(HARNESS_REPO);
   await expect(harness.getByRole("link")).toHaveCount(0);
-  // The text of each repo is what it was: the words for screen readers live in the links' names.
   await expect(repos.locator("li")).toHaveText([
     `apion ${PLAN_RUN_BRANCH}`,
     `${HARNESS_REPO}on main`,
   ]);
 
-  // On a forge the page does not know, the repo still leads to its page, and its branch is text.
   await admin.registerProject(project, {
     repos: [
       {
@@ -1002,7 +964,6 @@ test("a plan run's repos and branches lead to their pages, a repo without an ori
   await expect(api.getByTestId("run-branch")).not.toHaveAttribute("href");
   await expect(api.getByRole("link")).toHaveCount(1);
 
-  // An origin the page cannot read as a web page (here a script) is never a link.
   await admin.registerProject(project, {
     repos: [
       {
@@ -1032,12 +993,10 @@ test("the run page says each thing once: no hint of when a card fills or who see
     "data-status",
     "live",
   );
-  // Details holds the details; Usage and Result, with nothing yet, are not drawn at all.
   await openRunDetails(page, { all: true });
   await expect(main(page).getByTestId("run-details")).toBeVisible();
   await expect(main(page).getByTestId("run-usage")).toHaveCount(0);
   await expect(main(page).getByTestId("run-result")).toHaveCount(0);
-  // Credentials: its head links the Secrets page, with no sentence of who sees the card.
   const credentials = main(page).getByTestId("run-credentials");
   await expect(credentials.getByTestId("run-credentials-empty")).toHaveText(
     "None yet.",
@@ -1045,7 +1004,6 @@ test("the run page says each thing once: no hint of when a card fills or who see
   await expect(
     credentials.getByRole("link", { name: "Secrets" }),
   ).toHaveAttribute("href", "/secrets");
-  // The composer's bar says what the run is, nothing about who sees the box.
   await expect(main(page).getByTestId("run-composer-hint")).toHaveText(
     `Headless run on ${live.worker.name}.`,
   );
@@ -1096,7 +1054,6 @@ test("a plan run's head names its plan once, as its id, then the step in progres
   );
   await expect(main(page)).not.toContainText("Every step not done yet");
 
-  // A plan whose title is its id: the head says the plan once too.
   const plain = "plain-plan";
   const api = bearerClient(await machineToken(me));
   await call(
@@ -1217,7 +1174,6 @@ test("past 2,000 lines the log renders only the rows in view", async ({
     timeout: 2_000,
   });
 
-  // A search that leaves fewer lines renders them all again.
   await main(page).getByTestId("log-search").fill("line number 20");
   await expect(main(page).getByTestId("log-count")).toHaveText(
     `62 of ${(total + 1).toLocaleString("en-US")} lines`,
@@ -1317,7 +1273,6 @@ test("the Trace groups each tool call with its result by what it did, opens a fa
 
   await open(page, runPath(project, run.id));
   const trace = traceOf(page);
-  // Each call is a row named by what it did: the edit, then the tests. Folded, only the failed call shows its line.
   const groups = trace.getByTestId("trace-group");
   await expect(groups).toHaveCount(2);
   await expect(groups.nth(0)).toHaveAttribute("data-intent", "edit");
@@ -1339,7 +1294,6 @@ test("the Trace groups each tool call with its result by what it did, opens a fa
   await groups.nth(0).getByTestId("trace-group-toggle").click();
   await expect(tools).toHaveCount(2);
 
-  // The edit: its file, its diff stat, folded; opened, its change as a diff.
   const edit = tools.nth(0);
   await expect(edit).toHaveAttribute("data-status", "completed");
   await expect(edit.getByTestId("trace-tool-arg")).toHaveText("src/queue.ts");
@@ -1350,7 +1304,6 @@ test("the Trace groups each tool call with its result by what it did, opens a fa
     "+   return lease(worker);",
   );
 
-  // The failed command is open on its exit code, its output cut at 20 lines until asked.
   const failed = tools.nth(1);
   await expect(failed).toHaveAttribute("open", "");
   await expect(failed.getByTestId("trace-exit")).toHaveText("exit 1");
@@ -1363,7 +1316,6 @@ test("the Trace groups each tool call with its result by what it did, opens a fa
     .click();
   await expect(result).toContainText("test_30 FAILED");
 
-  // The thinking folded over the agent's words, the plan as a checklist, the rate-limit event left to the Raw log.
   const thought = trace.getByTestId("trace-thought");
   await expect(thought).toContainText(/^Thought (briefly|for)/);
   await thought.getByText(/^Thought/).click();
@@ -1379,7 +1331,6 @@ test("the Trace groups each tool call with its result by what it did, opens a fa
   await expect(trace).not.toContainText("rate_limit_event");
   await expect(trace).not.toContainText("cache_read_input_tokens");
 
-  // The usage card adds up the report: the tokens in four parts, the cost as the runtime reported it.
   await openRunDetails(page);
   const usage = main(page).getByTestId("run-usage");
   await expect(usage.getByTestId("run-usage-total")).toHaveText("9,252");
@@ -1389,12 +1340,10 @@ test("the Trace groups each tool call with its result by what it did, opens a fa
   await expect(usage.getByRole("img")).toHaveAccessibleName(
     "Cache read 97.3 percent, input 0.1, output 2.6, reasoning 0",
   );
-  // The cost is said once, on its line; the note names the cache writes alone.
   await expect(usage.getByTestId("run-usage-note")).toHaveText(
     "Cache write 300.",
   );
 
-  // The tab is kept in the URL: the Raw log comes back on a reload, and the Trace takes the parameter away.
   await main(page).getByRole("tab", { name: "Raw log" }).click();
   await page.reload();
   await expect(main(page).getByTestId("run-tab-log")).toHaveAttribute(
@@ -1543,7 +1492,6 @@ test("a run waiting on something else shows what it waits for, asks nobody, and 
     "data-state",
     "waiting",
   );
-  // A neutral pill names what it waits for; nothing asks the visitor for an answer.
   await expect(main(page).getByTestId("run-wait-pill")).toContainText(
     "Waiting until",
   );
@@ -1587,7 +1535,6 @@ test("a run waiting on something else shows what it waits for, asks nobody, and 
     );
   }
 
-  // At 375 px nothing scrolls sideways, the buttons are 44 px tall, and under reduced motion nothing moves.
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.setViewportSize({ width: 375, height: 812 });
   await expect(card.getByTestId("wait-go-on")).toBeVisible();
@@ -1624,7 +1571,6 @@ test("a run waiting on something else shows what it waits for, asks nobody, and 
     reducedMotion: "no-preference",
   });
 
-  // Go on now asks first, with an optional note, then sends option now.
   await card.getByTestId("wait-go-on").click();
   const confirm = card.getByTestId("wait-confirm");
   await expect(confirm).toHaveAttribute("data-choice", "now");
@@ -1644,7 +1590,6 @@ test("past 500 items the Trace renders only the ones in view, follows the newest
 }) => {
   const me = await member([{ role: "writer", maxLevel: "internal" }]);
   const { project, live, run } = await runningRun(me);
-  // Reads and edits in turn: calls that do the same work in a row would be one row, so each call here is a row.
   await sendEvents(
     live,
     run.id,
@@ -1670,8 +1615,6 @@ test("past 500 items the Trace renders only the ones in view, follows the newest
     timeout: 15_000,
   });
   expect(await trace.getByTestId("trace-item").count()).toBeLessThan(120);
-  // Under reduced motion, as the tests run, nothing that declares no transition gets one: the list's height and its
-  // rows' places reach layout at once, so the end the trace scrolls to is the one the measured rows make.
   expect(
     await trace
       .locator("ol")
@@ -1682,7 +1625,6 @@ test("past 500 items the Trace renders only the ones in view, follows the newest
   await expect(
     trace.getByTestId("trace-group-detail").filter({ hasText: "file-520.ts" }),
   ).toBeInViewport();
-  // The rows rendered sit one under the other, each where the one before it ends, as in the plain list.
   const largestGap = () =>
     trace
       .getByTestId("trace-item")
@@ -1705,7 +1647,6 @@ test("past 500 items the Trace renders only the ones in view, follows the newest
     trace.getByTestId("trace-message").filter({ hasText: "the newest item" }),
   ).toBeInViewport({ timeout: 2_000 });
 
-  // Scrolled up, the trace stays where the person put it, and Jump to the latest takes them back.
   await trace.hover();
   await page.mouse.wheel(0, -3_000);
   await expect(trace).toHaveAttribute("data-follow", "false");
@@ -1714,7 +1655,7 @@ test("past 500 items the Trace renders only the ones in view, follows the newest
     trace
       .getByTestId("trace-message")
       .filter({ hasText: "arrived while reading" }),
-  ).toHaveCount(0); // not rendered: out of view
+  ).toHaveCount(0);
   await main(page).getByTestId("trace-latest").click();
   await expect(
     trace
@@ -1743,7 +1684,6 @@ test("from 1280 px the session and the side column scroll on their own, as tall 
     projects: [project],
     value: secretValue("git"),
   });
-  // A plan run of eleven steps that waits for its owner and got credentials: its side column is longer than the window.
   const { live, run } = await planRunUnderway(
     me,
     project,
@@ -1769,7 +1709,6 @@ test("from 1280 px the session and the side column scroll on their own, as tall 
   ]) {
     await page.setViewportSize(size);
     await open(page, runPath(project, run.id));
-    // Details opens the side column, with every detail and every step of the plan shown.
     await openRunDetails(page, { all: true });
     await openPlanStepFolds(aside);
     await expect(aside.getByTestId("run-decision")).toBeVisible();
@@ -1779,8 +1718,6 @@ test("from 1280 px the session and the side column scroll on their own, as tall 
       "Progress note 40",
     );
 
-    // Scrolled to the bottom of the page, the session card ends on the window's bottom gutter, with no space under its
-    // trace: the trace reaches down to the composer.
     await page.evaluate(() =>
       window.scrollTo(0, document.documentElement.scrollHeight),
     );
@@ -1801,7 +1738,6 @@ test("from 1280 px the session and the side column scroll on their own, as tall 
       `at ${size.width} px the trace reaches the composer`,
     ).toBeLessThanOrEqual(1);
 
-    // The side column scrolls inside itself; it is a named region that Tab reaches and the keys scroll.
     expect(
       await aside.evaluate(
         (element) => element.scrollHeight - element.clientHeight,
@@ -1829,8 +1765,6 @@ test("from 1280 px the session and the side column scroll on their own, as tall 
         ),
       )
       .toBe(true);
-    // At its end its last card, Details with the credentials in it, ends level with the session card, both in the
-    // window, and the page has not moved.
     await expect(
       aside.getByTestId("run-side").locator(":scope > section").last(),
     ).toHaveAttribute("data-testid", "run-details");
@@ -1840,7 +1774,6 @@ test("from 1280 px the session and the side column scroll on their own, as tall 
       `at ${size.width} px the two regions end level`,
     ).toBeLessThanOrEqual(1);
     expect(detailsBottom).toBeLessThanOrEqual(size.height);
-    // They start level too: the decision at the top of the side column, beside the session card's tabs.
     const sessionTop = (await session.boundingBox())!.y;
     await aside.evaluate((element) => element.scrollTo({ top: 0 }));
     expect(
@@ -1851,8 +1784,6 @@ test("from 1280 px the session and the side column scroll on their own, as tall 
     ).toBeLessThanOrEqual(1);
   }
 
-  // Below 1280 px one column, in the order of before: the decision, then the side cards, then the session card. The
-  // side column does not scroll there, so Tab does not stop on it.
   await page.setViewportSize({ width: 1024, height: 900 });
   await open(page, runPath(project, run.id));
   await openRunDetails(page, { all: true });
@@ -1881,7 +1812,6 @@ test("from 1280 px a decision above a closed side column leaves the session its 
     waiting: true,
   });
 
-  // A window too short for both: the decision keeps its height and the session its 30rem, one under the other.
   await page.setViewportSize({ width: 1280, height: 620 });
   await open(page, runPath(project, run.id));
   const decision = main(page).getByTestId("run-decisions");
@@ -1922,7 +1852,6 @@ test("a turn of a chat session heads its page with the session's title, which tu
   } = await chatSession(me, handle, live, asks);
   const session = `@${handle} in Release talk: @${handle} ${asks[0]}`;
 
-  // The latest turn: the session's title on top, "Turn 2 of 2" with its own words, and both turns by number.
   await open(page, runPath(project, second));
   const head = main(page).getByTestId("run-session");
   await expect(head.getByTestId("run-session-title")).toHaveText(session);
@@ -1938,14 +1867,12 @@ test("a turn of a chat session heads its page with the session's title, which tu
     `Turn 1: @${handle} ${asks[0]}`,
   );
 
-  // The first turn, one link away: its words are the session's, so the head says only which turn it is.
   await links.nth(0).click();
   await page.waitForURL(`**${runPath(project, first)}`);
   await expect(head.getByTestId("run-turn")).toHaveText("Turn 1 of 2");
   await expect(head.getByTestId("run-turn-text")).toHaveCount(0);
   await expect(links.nth(0)).toHaveAttribute("aria-current", "page");
 
-  // A session of one turn heads its page with its title alone.
   await agentAnswers(live, second, "Done.");
   await chatHeartbeat(live);
   const {
@@ -1959,7 +1886,7 @@ test("a turn of a chat session heads its page with the session's title, which tu
 });
 
 test.describe("in Vietnamese", () => {
-  test.use({ uiLocale: "vi" }); // the assertions below read the Vietnamese copy of messages/vi.json
+  test.use({ uiLocale: "vi" });
 
   test("the run page keeps the English terms and says the rest in Vietnamese", async ({
     page,
@@ -2027,7 +1954,6 @@ test("a local session's run page shows its machine, account, plan, step, log and
     "data-state",
     "waiting",
   );
-  // The head says where the session runs and what it waits for; its details are behind Details.
   await expect(view.getByTestId("run-header")).toContainText("laptop-binh");
   await expect(view.getByTestId("run-status-line")).toContainText(
     "Waiting for an answer",
@@ -2045,7 +1971,6 @@ test("a local session's run page shows its machine, account, plan, step, log and
     "Reading the queue module.",
   );
 
-  // What the session asked is the kit's decision card, with the answer form for its owner.
   const card = view.locator(`#run-decision-${decision}`);
   await expect(
     card.getByRole("heading", {
@@ -2059,7 +1984,6 @@ test("a local session's run page shows its machine, account, plan, step, log and
     "Fix the test",
   );
 
-  // No worker, no lease and no control of the hub over the session.
   for (const id of [
     "run-cancel",
     "run-takeover",
@@ -2077,14 +2001,11 @@ test("a local session's run page shows its machine, account, plan, step, log and
   );
 });
 
-// The Progress view: the run step by step, from the plan and the events the page holds.
-
 const PROGRESS_START = Math.floor((Date.now() - 40 * 60_000) / 60_000) * 60_000;
 
 const progressAt = (minute: number) =>
   new Date(PROGRESS_START + minute * 60_000).toISOString();
 
-/** A tool call or a system task event, at a minute of the run. */
 function progressEvents() {
   const toolCall = (id: string, title: string, rawInput: Record<string, unknown>) => ({
     kind: "tool_call",
@@ -2125,7 +2046,6 @@ function progressEvents() {
   ];
 }
 
-/** A plan run on step 2, whose step 1 is done and names a commit and a verify, with a diff uploaded. */
 async function progressRun(me: Member) {
   const project = me.projects[0];
   const id = "progress-plan";
@@ -2178,11 +2098,9 @@ test("progress view: the run step by step, newest first, with its figures, evide
   await expect(progress.getByTestId("run-so-far-text")).toContainText("Step 2");
   await expect(progress.getByTestId("run-so-far-text")).toContainText("1 commit");
 
-  // Every step is marked on the main agent's lane over the whole run.
   await expect(progress.getByTestId("agent-lanes-whole")).toBeVisible();
   await expect(progress.getByTestId("lane-step").first()).toHaveAttribute("data-step", "1");
 
-  // The running step first, then the done one; the rest are folded.
   const cards = progress.getByTestId("progress-step");
   await expect(cards).toHaveCount(2);
   await expect(cards.nth(0)).toHaveAttribute("data-step", "2");
@@ -2206,13 +2124,11 @@ test("progress view: the run step by step, newest first, with its figures, evide
   await expect(pending.getByTestId("progress-pending-step")).toHaveCount(2);
   await expect(pending).toContainText(PLAN_RUN_TITLES["3"]);
 
-  // The trace link leads to Live and the call that ended the step; the page keeps the URL of Live.
   await done.getByTestId("progress-trace").click();
   await expect(tabs.getByTestId("run-view-live")).toHaveAttribute("aria-current", "page");
   await expect(main(page).getByTestId("progress-view")).toHaveCount(0);
   await expect(page).not.toHaveURL(/view=progress/);
 
-  // The running card's link goes to Live as well, and Progress comes back through its tab.
   await tabs.getByTestId("run-view-progress").click();
   await expect(page).toHaveURL(/view=progress/);
   await progress.getByTestId("progress-step").first().getByTestId("progress-live").click();
@@ -2239,7 +2155,6 @@ test("progress view on a phone: one column, no sideways scroll, 44 px targets an
     ),
   ).toBeLessThanOrEqual(0);
 
-  // One column: every card is as wide as the first and none sits beside another.
   const boxes = await progress.getByTestId("progress-step").evaluateAll((nodes) =>
     nodes.map((node) => {
       const { left, width } = node.getBoundingClientRect();
@@ -2249,7 +2164,6 @@ test("progress view on a phone: one column, no sideways scroll, 44 px targets an
   expect(new Set(boxes.map((box) => box.left)).size).toBe(1);
   expect(new Set(boxes.map((box) => box.width)).size).toBe(1);
 
-  // Tabs and actions are 44 px.
   for (const target of [
     main(page).getByTestId("run-view-live"),
     main(page).getByTestId("run-view-progress"),
@@ -2263,7 +2177,6 @@ test("progress view on a phone: one column, no sideways scroll, 44 px targets an
     expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
 
-  // The box is pinned to the bottom of the window and says who the message goes to, wherever the page is scrolled.
   const composer = progress.getByTestId("progress-composer");
   for (const where of ["top", "bottom"] as const) {
     await page.evaluate((to) => window.scrollTo(0, to === "top" ? 0 : document.body.scrollHeight), where);

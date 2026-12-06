@@ -24,19 +24,8 @@ import { InsertContext } from "./composer-insert";
 import { MAX_MESSAGE_BYTES, type Run, runHref, runKeys, type RunChat, type RunMessage, sendRunMessage } from "./queries";
 import { utf8Bytes } from "./run-model";
 
-/** The byte count shows once a message passes this share of the limit. */
 const COUNT_FROM = 0.75;
 
-/**
- * The kit's Composer: the owner's box for messages to the run's agent, under the trace. One bordered box (the focus
- * ring on the box, not the field), the files attached over the textarea, the textarea without its own edge, and a bar
- * with Attach, what the run is ("Headless run on laptop") and Send with its key (Cmd or Ctrl with Enter). Files are
- * picked, dropped on the box or pasted into it (data/attachments.tsx), each uploaded at once; Send waits for them. The
- * hub keeps a message in the run's inbox and adds it to the log; the worker hands it to the agent at its next turn. A
- * blank message without files, or one over 8 KiB of UTF-8, is refused here with the reason, next to the box; a refusal
- * of the hub shows there too, and the files stay attached. While a subagent's profile is open (`to`, its name), the
- * box says the message goes to the main agent: a subagent takes no message of its own.
- */
 export function RunComposer({
   run,
   to = null,
@@ -45,9 +34,7 @@ export function RunComposer({
 }: {
   run: Pick<Run, "project" | "id"> & Partial<Pick<Run, "mode" | "worker" | "state">>;
   to?: string | null;
-  /** The box says in words that a message goes to the main agent (the Progress view, which shows no one else's profile). */
   toMainAgent?: boolean;
-  /** The run ended done or failed: the message queues its follow-up (Send follow-up), reopened or fresh. */
   followUp?: boolean;
 }) {
   if (followUp) return <FollowUpComposer run={run} />;
@@ -84,11 +71,6 @@ function AgentComposer({ run, to, toMainAgent }: { run: Pick<Run, "project" | "i
   );
 }
 
-/**
- * Send follow-up: the same Composer under a run that ended done or failed. The hub queues a run that goes on from it,
- * reopened in its session on its worker while that worker keeps the worktrees, else fresh with the run's evidence; the
- * box then says which, and links the new run.
- */
 function FollowUpComposer({ run }: { run: Pick<Run, "project" | "id"> }) {
   const t = useTranslations("runs.detail.followUp");
   const format = useFormatter();
@@ -131,10 +113,6 @@ function FollowUpComposer({ run }: { run: Pick<Run, "project" | "id"> }) {
   );
 }
 
-/**
- * The owner's reply in an author run's Chat tab: the same Composer, posting to the run that takes the chat's next
- * message (a parked run's reply queues the run that resumes it). Files dropped anywhere on the chat come here.
- */
 export function ChatReply({ project, chat }: { project: string; chat: RunChat }) {
   const t = useTranslations("runs.author.chat.reply");
   const format = useFormatter();
@@ -179,11 +157,9 @@ function MessageForm({
   runId: number;
   rows: number;
   className: string;
-  /** Read the project's runs again once a message went (an author run's chat moves on). */
   refresh?: boolean;
   testIds: TestIds;
   texts: Texts;
-  /** What the box says once the hub took the message, from its answer; `texts.sent` without it. */
   sentText?: (message: RunMessage) => ReactNode;
 }) {
   const tFiles = useTranslations("attachments");
@@ -291,7 +267,6 @@ function MessageForm({
           <p id={`${ids}-hint`} className="min-w-0 flex-1 basis-40 text-xs text-pretty text-fg-subtle" data-testid={testIds.hint}>
             {texts.hint}
           </p>
-          {/* Always in the page, so a sent message is announced. */}
           <span aria-live="polite" className="text-xs font-medium text-success empty:hidden" data-testid={testIds.sent}>
             {sent ? (
               <span className="inline-flex items-center gap-1.5">

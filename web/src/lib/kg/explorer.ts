@@ -2,28 +2,16 @@ import { displayName, kindTone, nodeLabel, type Tone } from "./graph";
 import { clusterColour, clusterIndex } from "./map";
 import type { ClusterDetail, ClusterLink, ClusterSummary, MapNode } from "./types";
 
-/**
- * The model of the knowledge graph explorer (`/p/{project}/kg`), without the canvas: what it draws at each scope, how a
- * scope reads in the URL, and how the neighbourhoods a reader expands merge into one working set.
- *
- * Three scopes, one canvas. The overview draws the level-1 clusters as circles sized by their members, joined by the
- * links between them; a cluster draws its parts (level-2 clusters) as discs, a part its members; a node draws itself
- * and its direct neighbours, and each neighbour the reader expands adds its own (./explorer-working.ts). Every scope
- * reads only what the hub sends the reader, so nothing here filters for visibility.
- */
-
 export type Scope = { kind: "overview" } | { kind: "cluster"; id: string } | { kind: "node"; id: string };
 
 export const OVERVIEW: Scope = { kind: "overview" };
 
-/** A key that names the scope, for React keys and for telling two scopes apart. */
 export function scopeKey(scope: Scope): string {
   return scope.kind === "overview" ? "overview" : `${scope.kind}:${scope.id}`;
 }
 
 type Params = { get(name: string): string | null };
 
-/** The scope a URL names: `?node=` before `?cluster=`; `?focus=`, which the map's links used to set, reads as a node. */
 export function parseScope(params: Params): Scope {
   const node = (params.get("node") ?? params.get("focus") ?? "").trim();
   if (node) return { kind: "node", id: node };
@@ -32,7 +20,6 @@ export function parseScope(params: Params): Scope {
   return OVERVIEW;
 }
 
-/** The search of `params` with `scope` in place of the one it named, keeping everything else (the query, the kind). */
 export function withScope(params: Params & { toString(): string }, scope: Scope): URLSearchParams {
   const next = new URLSearchParams(params.toString());
   for (const name of ["node", "cluster", "focus"]) next.delete(name);
@@ -40,25 +27,20 @@ export function withScope(params: Params & { toString(): string }, scope: Scope)
   return next;
 }
 
-/** What the inspector shows: a cluster or a node of the canvas. */
 export type Selection = { type: "cluster"; id: string } | { type: "node"; id: string } | null;
 
-/** One element of the canvas; `classes` say how it is drawn (./explorer-graph.ts). */
 export type ExplorerElement = {
   group: "nodes" | "edges";
   data: Record<string, string | number | boolean | undefined>;
   classes?: string[];
 };
 
-/** A drawable node's look: the kind's tone; the kind is in the label's tooltip, the rail and the inspector. */
 export type NodeLook = { tone: Tone };
 
 // -- Overview -----------------------------------------------------------------------------------------------------
 
-/** Each cluster keeps its heaviest links; the others show only while one of their clusters is hovered or selected. */
 export const STRONG_LINKS = 3;
 
-/** The diameter of a cluster's circle, by its members, on a square-root scale (px). */
 export function clusterDiameter(size: number, largest: number): number {
   const min = 22;
   const max = 92;
@@ -66,13 +48,11 @@ export function clusterDiameter(size: number, largest: number): number {
   return Math.round(min + (max - min) * Math.sqrt(Math.max(size, 0) / largest));
 }
 
-/** The width of a link, by its edges, on a log scale against the heaviest (px). */
 export function linkWidth(weight: number, heaviest: number): number {
   if (heaviest <= 1) return 1;
   return Math.round((0.75 + 6.25 * (Math.log(Math.max(weight, 1)) / Math.log(heaviest))) * 100) / 100;
 }
 
-/** The links each cluster keeps (its `per` heaviest), as the set of their "a b" keys. */
 export function strongLinks(links: readonly ClusterLink[], per = STRONG_LINKS): Set<string> {
   const byCluster = new Map<string, ClusterLink[]>();
   for (const link of links) {
@@ -89,7 +69,6 @@ export function linkKey(link: Pick<ClusterLink, "a" | "b">): string {
   return `${link.a} ${link.b}`;
 }
 
-/** The members of a cluster left once the hidden kinds are taken out. */
 export function shownSize(cluster: Pick<ClusterSummary, "kinds">, hidden: ReadonlySet<string>): number {
   return Object.entries(cluster.kinds).reduce((sum, [kind, count]) => sum + (hidden.has(kind) ? 0 : count), 0);
 }
@@ -133,7 +112,6 @@ export function overviewElements(
   return [...nodes, ...edges];
 }
 
-/** The clusters a cluster's links reach, heaviest first, from the overview's links. */
 export function linkedClusters(
   id: string,
   clusters: readonly ClusterSummary[],
@@ -151,10 +129,8 @@ export function linkedClusters(
 
 // -- Cluster ------------------------------------------------------------------------------------------------------
 
-/** The members a cluster draws at most, the most linked first; the inspector and the cluster page list them all. */
 export const CLUSTER_DRAWN = 600;
 
-/** The diameter of a node by its edges in the view, on a square-root scale (px). */
 export function nodeDiameter(degree: number, highest: number): number {
   const min = 12;
   const max = 30;
@@ -162,7 +138,6 @@ export function nodeDiameter(degree: number, highest: number): number {
   return Math.round(min + (max - min) * Math.sqrt(Math.max(degree, 0) / highest));
 }
 
-/** The members' weighted degree inside the cluster, from the detail's [index, index, weight] edges. */
 export function memberDegrees(detail: Pick<ClusterDetail, "members" | "edges">): number[] {
   const degree = new Array<number>(detail.members.length).fill(0);
   for (const [a, b, weight] of detail.edges) {
@@ -173,11 +148,6 @@ export function memberDegrees(detail: Pick<ClusterDetail, "members" | "edges">):
   return degree;
 }
 
-/**
- * What a cluster draws: its parts as circles joined by the edges between their members when it has parts (`parts`),
- * a part's members otherwise. A large cluster drawn member by member is a hairball, so the parts are a step of their
- * own, and a part opens into its members as a cluster of the overview opens into its parts.
- */
 export type ClusterDrawing = { elements: ExplorerElement[]; mode: "parts" | "members"; drawn: number; total: number };
 
 export function clusterElements(detail: ClusterDetail, hidden: ReadonlySet<string> = new Set()): ClusterDrawing {
@@ -263,14 +233,12 @@ function partElements(detail: ClusterDetail, hidden: ReadonlySet<string>): Clust
   return { elements: [...partNodes, ...looseNodes, ...edges], mode: "parts", drawn: parts.length, total: detail.members.length };
 }
 
-/** The members of a cluster by kind, most first. */
 export function kindsOfMembers(members: readonly Pick<MapNode, "kind">[]): { kind: string; count: number }[] {
   const counts = new Map<string, number>();
   for (const member of members) counts.set(member.kind, (counts.get(member.kind) ?? 0) + 1);
   return [...counts.entries()].map(([kind, count]) => ({ kind, count })).sort((a, b) => b.count - a.count || a.kind.localeCompare(b.kind));
 }
 
-/** The ids the keyboard steps through, in the order a list beside the canvas would read them. */
 export function stepOrder(elements: readonly ExplorerElement[]): string[] {
   return elements
     .filter((element) => element.group === "nodes" && !element.classes?.includes("kind-hidden"))

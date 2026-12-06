@@ -18,7 +18,6 @@ import { githubRepoUrl } from "./model";
 import { Relative } from "./parts";
 import { type ReleaseCheck, type ReleaseStatus, runHref } from "./queries";
 
-/** What a check run now found, as its toast says it: a cycle opened links to its first run. */
 function useCheckedNotice(project: string) {
   const t = useTranslations("releases.checked");
   return (check: ReleaseCheck) => {
@@ -40,7 +39,6 @@ function useCheckedNotice(project: string) {
   };
 }
 
-/** Run now, which checks through the gates of the daily check: busy while the hub reads GitHub. */
 function RunNow({ project }: { project: string }) {
   const t = useTranslations("releases");
   const mutation = useRunReleaseCheck(project);
@@ -62,7 +60,6 @@ function RunNow({ project }: { project: string }) {
   );
 }
 
-/** Pause, confirmed first since it cancels the release runs still queued, or Resume while paused, the primary button. */
 function PauseControl({ project, status }: { project: string; status: ReleaseStatus }) {
   const t = useTranslations("releases");
   const mutation = usePauseRelease(project);
@@ -132,7 +129,6 @@ function PauseControl({ project, status }: { project: string; status: ReleaseSta
   );
 }
 
-/** One line under the title: when the schedule checks and as whom, and the next check; or who paused it and when. */
 function Sub({ status }: { status: ReleaseStatus }) {
   const t = useTranslations("releases.sub");
   const schedule = status.schedule;
@@ -147,10 +143,6 @@ function Sub({ status }: { status: ReleaseStatus }) {
   return t.rich("daily", { repo: chip, at: schedule.at, timezone: schedule.timezone, owner: schedule.owner, next });
 }
 
-/**
- * The head of the Releases page: "Releases", a pill only while the schedule is paused, Run now and Pause or Resume for
- * an admin of the project, and one line under it that says when the schedule checks, or who paused it.
- */
 export function ReleaseHeader({ project, status }: { project: string; status: ReleaseStatus }) {
   const t = useTranslations("releases");
   const rights = useReleaseRights(project);

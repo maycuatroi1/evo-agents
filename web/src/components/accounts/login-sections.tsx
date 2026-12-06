@@ -15,10 +15,8 @@ import { MAX_SECRET_NAME_CHARS } from "./login-queries";
 import { ProviderLogo } from "./provider-logo";
 import type { Account } from "./queries";
 
-/** How the token reaches the hub: Claude's sign-in from this page (the default), or a token pasted from a terminal. */
 export type Method = "web" | "token";
 
-/** The two ways to connect, as a segmented control (a radio group): Sign in with Claude, or Paste a token. */
 export function MethodSwitch({ method, onChange }: { method: Method; onChange: (method: Method) => void }) {
   const t = useTranslations("accounts.login.method");
   return (
@@ -45,10 +43,6 @@ export function MethodSwitch({ method, onChange }: { method: Method; onChange: (
   );
 }
 
-/**
- * The workers or pools a new account is kept to, folded under one line that says what is picked ("Any of yours" when
- * nothing is): most accounts go to any worker of their owner, so the lists stay out of the way until asked for.
- */
 export function BindingsDisclosure({
   idPrefix,
   form,
@@ -95,11 +89,6 @@ export function BindingsDisclosure({
   );
 }
 
-/**
- * The token of `claude setup-token`, pasted: the steps, the password field (no name attribute, so no submission the
- * browser makes by itself carries it), the day it ends, and the `hub account login` command that does the same from a
- * terminal with nothing to paste.
- */
 export function TokenMethod({
   ids,
   tokenRef,
@@ -132,7 +121,6 @@ export function TokenMethod({
             <SetupSteps />
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={`${ids}-token`}>{t("token")}</Label>
-              {/* No name attribute: the token is never part of a form submission the browser could make by itself. */}
               <Input
                 ref={tokenRef}
                 id={`${ids}-token`}
@@ -185,7 +173,6 @@ export function TokenMethod({
   );
 }
 
-/** The projects whose runs may take a new account: those where the visitor is a writer, as checkboxes. */
 export function ProjectsPick({
   ids,
   state,
@@ -226,10 +213,6 @@ export function ProjectsPick({
   );
 }
 
-/**
- * A new account's name, suggested and editable. A name that is one of the visitor's Claude accounts already says so,
- * with a button that turns the Add into that account's renewal.
- */
 export function NameField({
   ids,
   value,

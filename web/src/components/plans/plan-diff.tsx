@@ -9,11 +9,6 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { type PlanDiff, type PlanDiffHunk, type PlanDiffLine, splitRows } from "@/lib/plans";
 import { cn } from "@/lib/utils";
 
-/**
- * Two revisions of a plan, line by line, as their git copies read. Every changed line says what happened in words
- * for screen readers ("added", "removed") and with a sign for the eye; the tint is the third cue, never the only
- * one. The unified view works at every width; the side-by-side view is offered from the md breakpoint up.
- */
 type Mode = "unified" | "split";
 
 const ROW_TONE: Record<PlanDiffLine["kind"], string> = {
@@ -183,7 +178,6 @@ export function DiffModeToggle({ mode, onChange }: { mode: Mode; onChange: (mode
   );
 }
 
-/** The hunks of a diff, unified or side by side, and the counts of lines added and removed. */
 export function DiffView({ diff }: { diff: PlanDiff }) {
   const t = useTranslations("plans.diff");
   const [mode, setMode] = useState<Mode>("unified");

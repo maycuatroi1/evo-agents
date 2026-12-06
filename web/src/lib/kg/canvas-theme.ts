@@ -1,10 +1,5 @@
 import type { Tone } from "./graph";
 
-/**
- * The colours and font the graph canvases draw with, read from the design tokens of the theme in use, so a canvas
- * follows the page's light or dark theme. Every canvas of the knowledge graph (the explorer's scopes, a node's page,
- * the Entities view) reads the same tokens.
- */
 export type Theme = {
   tones: Record<Tone, string>;
   foreground: string;
@@ -13,7 +8,6 @@ export type Theme = {
   brand: string;
   ring: string;
   font: string;
-  /** Hairlines and the line of an edge at rest. */
   border: string;
   sunken: string;
   subtle: string;

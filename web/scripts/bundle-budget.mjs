@@ -1,22 +1,3 @@
-// First Load JS budget of every route of the web.
-//
-// The First Load JS of a route is the gzip size of the chunks the production build lists for it: the root main files
-// of the build manifest plus the entry JS files of the route's page and layouts in its client reference manifest.
-// `next build` (Turbopack) writes that list to .next/diagnostics/route-bundle-stats.json, with sizes before gzip; this
-// script gzips each listed chunk (level 9, as gzip-size did for the size column Next used to print) and adds them up.
-//
-// bundle-budget.json holds one budget per route, in kB (1 kB = 1000 bytes). The script fails when a route is over its
-// budget, when the build has a route the file lacks, or when the file lists a route the build does not have. It also
-// fails when the file raises a budget or adds a route compared with the file on the base ref (origin/main by default)
-// and that entry does not say why in its own "reason". The routes of the tests' fixtures (a `page.fixture.tsx` under
-// src/app, in a build with EVO_WEB_FIXTURES=1 only, the one Playwright serves) have no budget and are left out.
-//
-//   node scripts/bundle-budget.mjs                  measure .next, check the budgets and the base ref's file
-//   node scripts/bundle-budget.mjs --base <ref>     the same, against <ref>; fails when <ref> cannot be read
-//   node scripts/bundle-budget.mjs --chunks <route> the route's chunks, largest first
-//   node scripts/bundle-budget.mjs --write          set every budget to what the build measures (keeps the reasons)
-//
-// Run it after `pnpm build`. CI runs it in the web-check job, on a production build without the fixtures.
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -31,7 +12,6 @@ const BUDGET_COMMENT =
   "First Load JS budget of each route in kB (gzip, 1 kB = 1000 bytes), checked by scripts/bundle-budget.mjs. " +
   "Raising a budget or adding a route needs a reason in that route's entry; lowering one needs none.";
 
-/** kB with one decimal, rounded up so a budget set from a measure holds that measure. */
 export function toKb(bytes) {
   return Math.ceil(bytes / 100) / 10;
 }
@@ -40,10 +20,6 @@ function formatKb(kb) {
   return `${kb.toFixed(1)} kB`;
 }
 
-/**
- * The routes of the build in `webDir` with their chunks and gzip sizes, largest route first. Throws when the build
- * left no route-bundle-stats.json or a chunk it lists is missing.
- */
 export function measureRoutes(webDir) {
   const statsPath = path.join(webDir, STATS_FILE);
   if (!existsSync(statsPath)) {
@@ -72,11 +48,6 @@ export function measureRoutes(webDir) {
     .sort((a, b) => b.bytes - a.bytes || a.route.localeCompare(b.route));
 }
 
-/**
- * The routes of the tests' fixtures in `webDir`: each `page.fixture.tsx` under src/app, its route groups and slots
- * dropped. next.config.ts builds them only with EVO_WEB_FIXTURES=1 (Playwright's build); a production build has none,
- * so they carry no budget.
- */
 export function fixtureRoutes(webDir) {
   const appDir = path.join(webDir, "src", "app");
   if (!existsSync(appDir)) return new Set();
@@ -92,7 +63,6 @@ export function fixtureRoutes(webDir) {
   return routes;
 }
 
-/** The budget file's routes, or throws with the reason the file is unusable. */
 export function parseBudgets(text, where) {
   let doc;
   try {
@@ -118,7 +88,6 @@ function chunksHint(route) {
   return `see its largest chunks with \`node scripts/bundle-budget.mjs --chunks '${route}'\``;
 }
 
-/** Problems of the measured routes against the budgets, one message each. */
 export function checkBudgets(measured, budgets) {
   const problems = [];
   const routes = new Set(measured.map((row) => row.route));
@@ -147,10 +116,6 @@ export function checkBudgets(measured, budgets) {
   return problems;
 }
 
-/**
- * Problems of the budgets compared with the base ref's: an entry that is new or higher needs a reason, and a raise
- * needs a reason other than the one the base already had.
- */
 export function checkRatchet(budgets, baseBudgets, baseRef) {
   const problems = [];
   for (const [route, entry] of Object.entries(budgets)) {
@@ -174,10 +139,6 @@ export function checkRatchet(budgets, baseBudgets, baseRef) {
   return problems;
 }
 
-/**
- * The base ref's budgets: null when the ref has no budget file (the file being checked is the first one), and throws
- * when the ref itself cannot be read.
- */
 export function readBaseBudgets(webDir, baseRef) {
   const git = (args) => execFileSync("git", args, { cwd: webDir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   try {
@@ -243,7 +204,6 @@ function parseArgs(argv) {
   return args;
 }
 
-/** Runs the command line in `webDir` and returns the exit code; writes to `out` and `err`. */
 export function main(argv, { webDir, out = console.log, err = console.error } = {}) {
   let args;
   try {

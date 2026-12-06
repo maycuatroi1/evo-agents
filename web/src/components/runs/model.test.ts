@@ -143,7 +143,7 @@ describe("filters", () => {
     expect(readFilters(params("state=active&q=%20queue%20&page=3"))).toEqual({ facet: "active", kind: null, account: "", q: "queue", page: 3 });
     expect(readFilters(params("kind=local&account=%20Ana@Example.com%20&kind=x"))).toMatchObject({ kind: "local", account: "Ana@Example.com" });
     expect(readFilters(params("kind=plan")).kind).toBeNull();
-    expect(readFilters(params("kind=judge&state=all"))).toMatchObject({ kind: "judge", facet: null }); // the Judges' runs
+    expect(readFilters(params("kind=judge&state=all"))).toMatchObject({ kind: "judge", facet: null });
     expect(readFilters(params("state=bogus&page=0"))).toEqual({ facet: "running", kind: null, account: "", q: "", page: 1 });
     expect(readFilters(params(`q=${"x".repeat(300)}&page=1.5`)).q).toHaveLength(200);
     expect(readFilters(params("page=999999")).page).toBe(1);
@@ -307,10 +307,8 @@ describe("workers for a dispatch", () => {
     expect(fitWorker(worker({ runtimes: {} }), request).problem).toEqual({ kind: "runtime", runtime: "any" });
     expect(fitWorker(worker(), { ...request, repos: ["api", "web"] }).problem).toEqual({ kind: "checkout", repos: ["web"] });
     expect(fitWorker(worker(), { ...request, repos: ["web", "api", "docs"] }).problem).toEqual({ kind: "checkout", repos: ["web", "docs"] });
-    // A daemon that clones the repos it lacks takes the runs whatever its checkouts.
     expect(fitWorker(worker({ features: ["clones_checkouts"] }), { ...request, repos: ["web", "docs"] })).toMatchObject({ fit: "now", problem: null });
     expect(fitWorker(worker({ features: ["clones_checkouts"], checkouts: {} }), request)).toMatchObject({ fit: "now", problem: null });
-    // A plan run with a session for each step goes only to a daemon that says it runs one.
     expect(fitWorker(worker(), { ...request, sessionPerStep: true }).problem).toEqual({ kind: "sessionPerStep" });
     expect(fitWorker(worker({ features: [] }), { ...request, sessionPerStep: true }).fit).toBe("no");
     expect(fitWorker(worker({ features: ["session_per_step"] }), { ...request, sessionPerStep: true })).toMatchObject({ fit: "now", problem: null });
@@ -347,7 +345,6 @@ describe("workers for a dispatch", () => {
     expect(pinRefused(dispatchOutlook(1, [draining], request, 2))).toBe(false);
     expect(pinRefused(dispatchOutlook(1, [offline], request, 3))).toBe(false);
     expect(pinRefused(dispatchOutlook(1, [free], request, 1))).toBe(false);
-    // Unpinned runs no worker can take wait in the queue for any worker that comes to fit.
     expect(pinRefused(dispatchOutlook(1, [free], { ...request, runtime: "opencode" }, null))).toBe(false);
   });
 });
@@ -373,7 +370,7 @@ describe("models", () => {
     expect(readModel("a\tb", "codex").problem).toBe("line");
     expect(readModel("m".repeat(200), "codex").problem).toBeNull();
     expect(readModel("m".repeat(201), "codex").problem).toBe("long");
-    expect(readModel("\u{1F600}".repeat(200), "codex").problem).toBeNull(); // characters, as the API counts them
+    expect(readModel("\u{1F600}".repeat(200), "codex").problem).toBeNull();
   });
 
   it("takes a provider's model with any runtime, as the gateway picks one, and no other model", () => {
@@ -449,7 +446,6 @@ describe("plan runs", () => {
     });
     expect(planRunLock(runs.slice(3), "rollout", 0)).toEqual({ kind: "noPending" });
     expect(planRunLock(runs.slice(3), "rollout", 1)).toBeNull();
-    // A system's trace that runs the plan locks it first, like a plan run.
     expect(planRunLock(runs.slice(3), "rollout", 1, { id: 77, system: "lumen-review", state: "running" })).toEqual({
       kind: "trace",
       id: 77,

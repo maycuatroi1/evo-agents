@@ -13,11 +13,6 @@ import { queryKeys } from "@/lib/queries";
 
 import { parseWorkerId, workerKeys, workerQuery } from "./queries";
 
-/**
- * A write to the workers API from the browser. Nothing changes on screen until the hub answers; success and failure
- * alike reload every worker query, so the page shows what the hub holds even after a 404 or 409 caused elsewhere
- * (the worker was revoked from another tab, or by a hub admin). A 401 sends the visitor to sign in.
- */
 export function useWorkerWrite<TArgs, TResult>(write: (api: ApiClient, args: TArgs) => Promise<TResult>) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -35,7 +30,6 @@ export function useWorkerWrite<TArgs, TResult>(write: (api: ApiClient, args: TAr
 
 type Overrides = Partial<Record<403 | 404 | 409 | 422 | 503, string>>;
 
-/** What to say when a workers write fails: the shared wording, with the workers' own texts for 403 to 503. */
 export function useWorkerFailure() {
   const failure = useWriteFailure();
   const t = useTranslations("workers.errors");
@@ -57,10 +51,6 @@ export function useWorkerFailure() {
   );
 }
 
-/**
- * The name of the worker a path part names, once its page has read it: the breadcrumb shows the name instead of
- * the id. It reads the cache only and never asks the hub itself.
- */
 export function useWorkerName(part: string | undefined): string | null {
   const id = part ? parseWorkerId(part) : null;
   const { data } = useQuery({ ...workerQuery(browserApi, id ?? 0), enabled: false });

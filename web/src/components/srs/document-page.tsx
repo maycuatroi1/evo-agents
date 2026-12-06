@@ -47,12 +47,6 @@ function ItemHead({ item, change, actions }: { item: SrsItem; change: SrsDiffIte
   );
 }
 
-/**
- * The three columns of the contents: the headings, the open item and the side column. A writer selects a passage of the
- * item to comment on, and the threads of the item and the items under it lead the side column, above the version's
- * facts, checks and the document's open threads. A use case's head says its revision and where its review stands, with
- * its review and, for a writer, Send.
- */
 function ReadGrid({
   project,
   latest,
@@ -213,12 +207,6 @@ function DocumentBody({ project, latest, asked }: { project: string; latest: Srs
   );
 }
 
-/**
- * A document's contents (/p/{project}/x/srs/documents/{slug}): the version approved last unless another is asked
- * (`v`), its headings as a tree beside the open item (`s`), each item drawn by its kind, a dot on what the version
- * changed since the approved one, and its facts, checks and open threads in the side column. A writer edits an item
- * of the latest version in place (`edit`), which saves the next version as a draft, and submits a draft for review.
- */
 export function DocumentPage({ project, slug, asked, initialError }: { project: string; slug: string; asked: Asked; initialError: ApiErrorInfo | null }) {
   const state = useHubQuery(srsDocumentQuery(browserApi, project, slug, null), initialError);
   return (

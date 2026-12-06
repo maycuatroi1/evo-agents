@@ -14,7 +14,6 @@ import { failedShown, githubTagUrl, hasTagDetail, safeUrl } from "./model";
 import { OutLink, Relative } from "./parts";
 import { type ReleaseCycle, type ReleaseCycleRun, type ReleaseTag, runHref } from "./queries";
 
-/** What a tag failed, under its row: the test ids (or failed jobs and steps), then what kept the hub from reading it. */
 function TagDetail({ tag }: { tag: ReleaseTag }) {
   const t = useTranslations("releases.tags");
   const { shown, more } = failedShown(tag);
@@ -43,7 +42,6 @@ function TagDetail({ tag }: { tag: ReleaseTag }) {
   );
 }
 
-/** The tags a cycle follows, in the order it began to, each with its CI, its workflow run and what failed. */
 export function TagsTable({ project, cycle, repo }: { project: string; cycle: ReleaseCycle; repo: string | null }) {
   const t = useTranslations("releases.tags");
   const phone = useIsMobile(); // a phone lists the tags as rows, so what failed follows the list
@@ -144,7 +142,6 @@ export function TagsTable({ project, cycle, repo }: { project: string; cycle: Re
   );
 }
 
-/** How the hub landed a run: tagged with its pull request, refused or failing with the reason, or waiting. */
 function Landing({ run }: { run: ReleaseCycleRun }) {
   const t = useTranslations("releases.runs");
   if (run.land_state === "tagged") {
@@ -170,7 +167,6 @@ function Landing({ run }: { run: ReleaseCycleRun }) {
   return <span className="text-fg-subtle">{t("notPushed")}</span>;
 }
 
-/** The runs of a cycle, oldest first: a cut, then the fixes of red tags, each with the version it pushed and how it landed. */
 export function RunsTable({ project, cycle }: { project: string; cycle: ReleaseCycle }) {
   const t = useTranslations("releases.runs");
   const money = useMoney();

@@ -12,7 +12,6 @@ import { AXIS_ICONS } from "./axis";
 const RUNTIME_KEYS = { "claude-code": true, opencode: true, codex: true } as const;
 type RuntimeKey = keyof typeof RUNTIME_KEYS;
 
-/** One allowlist item: a runtime by its name, anything else in mono as the allowlist names it. */
 function Item({ axis, value }: { axis: Axis; value: string }) {
   const tRuntime = useTranslations("runs.runtime");
   const text = axis === "runtime" && value in RUNTIME_KEYS ? tRuntime(value as RuntimeKey) : value;
@@ -26,11 +25,6 @@ function Item({ axis, value }: { axis: Axis; value: string }) {
   );
 }
 
-/**
- * The seven axes of an agent's permissions, read only: each axis with its icon, its name and what it governs, then
- * "Every ..." or the values its allowlist names; an empty allowlist says nothing is allowed, in the attention tone,
- * since a run under the agent then cannot use that axis at all.
- */
 export function AgentPermissions({ agent }: { agent: Agent }) {
   const t = useTranslations("agents.detail.permissions");
   const tAxis = useTranslations("agents.axes");

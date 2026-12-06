@@ -9,7 +9,6 @@ import { PALETTE } from "@/lib/agent-rules";
 import { AVATAR_MAX_BYTES, AVATAR_TYPES, avatarProblem, inkOn } from "@/lib/avatars";
 import { cn } from "@/lib/utils";
 
-/** A field of the agent form: its label, the control (given the ids to point at), a hint, and its error. */
 export function Field({
   label,
   optional,
@@ -52,18 +51,12 @@ export function FieldError({ id, text, testId = "agent-field-error" }: { id?: st
   );
 }
 
-/** The palette's colours in words, in its order, for the swatches' names. */
 const PALETTE_NAMES = ["blue", "violet", "pink", "red", "amber", "green", "cyan", "indigo"] as const;
 
 const SWATCH = "relative grid size-8 cursor-pointer place-items-center rounded-full max-md:size-11";
 const SWATCH_RING =
   "pointer-events-none absolute -inset-1 rounded-full border-2 border-transparent peer-checked:border-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring";
 
-/**
- * The agent's colour, behind its initial wherever it has no avatar: one of the hub's palette, a colour of the admin's
- * own, or (creating only, `value` null) the one the hub picks by the handle. The chosen swatch carries a check and a
- * ring, so the choice is not told by colour alone; each swatch is named for screen readers.
- */
 export function ColourField({ value, onChange, allowAuto, disabled }: { value: string | null; onChange: (value: string | null) => void; allowAuto: boolean; disabled?: boolean }) {
   const t = useTranslations("agents.form.colour");
   const name = useId();
@@ -115,10 +108,6 @@ export function ColourField({ value, onChange, allowAuto, disabled }: { value: s
   );
 }
 
-/**
- * A button that opens the file picker for an avatar: a PNG, JPEG or WebP image of at most 512 KiB, checked before it
- * is handed to `onPick`; what is wrong with another file is said under the button.
- */
 export function AvatarPicker({ label, onPick, disabled, busy, testId = "agent-avatar-pick" }: { label: string; onPick: (file: File) => void; disabled?: boolean; busy?: boolean; testId?: string }) {
   const t = useTranslations("agents.form.avatar");
   const input = useRef<HTMLInputElement>(null);

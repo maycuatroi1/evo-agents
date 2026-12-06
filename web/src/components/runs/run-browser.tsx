@@ -25,22 +25,11 @@ import type { RunControls } from "./run-model";
 import { type CloseKind, sessionHours, sessionTooOld } from "./terminal-model";
 import { useRunBrowser } from "./use-run-browser";
 
-/**
- * The Browser tab of a run started with a browser, for its dispatcher: the run's Chromium on the worker, live. The
- * agent drives it and the person watches and picks the tab watched; Take control (the run's takeover) gives it to the
- * person once the agent's turn ends, and Hand back returns it. The view connects while the tab is shown and the page
- * is in sight, and says something of the connection only when it is in trouble. Save and Done, which later steps add
- * (a login session's, a login decision's), sit beside Take control.
- */
-
-/** A page out of sight this long (ms) lets the view go; it connects again when the page is back. */
 const AWAY_MS = 30_000;
-/** Closes that are the hub or the network failing, said as errors; the rest are the view ending. */
 const ERROR_KINDS: ReadonlySet<CloseKind> = new Set(["lost", "unavailable", "protocol", "forbidden", "upgrade", "signIn", "shutdown"]);
 
 type Message = { tone: "info" | "error"; text: string; detail?: string; action?: ReactNode };
 
-/** Revoke the old web session, then sign in again from the sign-in page (best effort: the page asks either way). */
 async function signInAgain(): Promise<void> {
   try {
     const api = browserApi();
@@ -52,7 +41,6 @@ async function signInAgain(): Promise<void> {
   window.location.assign(LOGIN_PATH);
 }
 
-/** Whether the page has been out of sight for AWAY_MS. */
 function usePageAway(): boolean {
   const [away, setAway] = useState(false);
   useEffect(() => {
@@ -112,18 +100,12 @@ export function RunBrowserPanel({
   fill = false,
 }: {
   run: Pick<Run, "id" | "project" | "plan_id" | "state" | "worker" | "kind" | "finish_requested_at">;
-  /** A worker holds the run, so its browser is up. */
   open: boolean;
-  /** The Browser tab is the one shown. */
   active: boolean;
-  /** When the visitor's web session was created (whoami), for the 12-hour limit. */
   sessionCreatedAt: string | null;
   controls: Pick<RunControls, "takeover" | "handback">;
-  /** A login session's Save. */
   save?: ReactNode;
-  /** A login decision's Done. */
   done?: ReactNode;
-  /** From the xl breakpoint ("always": at every width), the screen takes the height the parent gives. */
   fill?: boolean | "always";
 }) {
   const t = useTranslations("runs.detail.browser");

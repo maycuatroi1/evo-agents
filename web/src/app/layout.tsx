@@ -9,18 +9,9 @@ import { brandingCss } from "@/lib/hub-settings";
 import { serverBranding } from "@/lib/hub-settings-server";
 import { mobileHint } from "@/lib/mobile-hint";
 
-// IBM Plex for the interface (Sans) and for data, logs and the terminal (Mono). Both carry the Vietnamese subset, so
-// the Vietnamese people write in plans, evidence and memories renders in the same faces as the English around it. The
-// files are in the repository (scripts/fonts.mjs), so a build never fetches them; plex.css sets --font-plex-sans and
-// --font-plex-mono, which globals.css reads.
 import "./fonts/plex.css";
 import "./globals.css";
 
-/**
- * The title and the favicon follow the hub's branding when it sets a name or a favicon (GET /v1/branding); without
- * one they are the web's own, public/icon.svg being the mark and public/apple-icon.png its tile for a phone's home
- * screen. A branded favicon drops the home screen tile too, so a branded hub never shows the evo-agents mark.
- */
 export async function generateMetadata(): Promise<Metadata> {
   const [t, branding] = await Promise.all([getTranslations("app"), serverBranding()]);
   const name = branding?.name ?? t("name");

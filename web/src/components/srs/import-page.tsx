@@ -203,11 +203,6 @@ function ImportForm({ project, documents, initialTarget }: { project: string; do
   );
 }
 
-/**
- * Markdown into a project's BA documents (/p/{project}/x/srs/import, the plugin's page without a menu item): a new
- * document, or the next version of one, whose headings follow the template. The hub's dry run previews what it holds
- * and what is wrong first; nothing is written until Import, which saves a draft. Importing takes the writer role.
- */
 export function ImportPage({ project, title, target, initialError }: { project: string; title: string; target: string | null; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("srs.import");
   const viewer = useSrsViewer(project);

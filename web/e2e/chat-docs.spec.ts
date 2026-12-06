@@ -11,17 +11,6 @@ import { sendOutputs } from "./support/outputs";
 import { open } from "./support/plans";
 import { runPath, seedRunPlan } from "./support/runs";
 
-/**
- * A text document of a chat read beside it (web/DESIGN.md, Chats; components/data/doc-panel.tsx), against the real
- * API: a file attached to a message has "Open NAME beside the chat" under it, which opens the panel beside the chat
- * from lg, the composer still in reach, and in a sheet on a phone. The same name sent again, by a person or by an
- * agent's run, is the document's next version: the open panel moves to it by itself, says so, and shows it Marked (the
- * words added in green, those removed in red and struck through) against the version shown; By line shows the lines.
- * Reloaded with the first version out of the page's messages, the document still opens Marked against it (the hub
- * lists every version). A YAML file of an author run's Chat tab opens in the same panel, By line. Close gives the
- * focus back to the button. With E2E_SCREENSHOT_DIR set it also takes review screenshots, light and dark. Pages render
- * in English.
- */
 test.skip(isDeployed, "uploads files through the local stack");
 
 const dir = process.env.E2E_SCREENSHOT_DIR;
@@ -30,14 +19,12 @@ const FIXED = "# Release plan\n\n- Freeze main on Monday.\n- Tag the release can
 const MOVED = "# Release plan\n\n- Freeze main on Tuesday.\n- Tag the release candidate.\n- Write the notes.\n";
 const DEPLOY = "name: web\nreplicas: 2\nimage: hub:0.53\n";
 const SCALED = "name: web\nreplicas: 3\nimage: hub:0.54\n";
-/** Messages a chat's page reads at first (`PAGE_SIZE` of chat-queries.ts): more push the first version out of it. */
 const PAGE = 50;
 
 function main(page: Page) {
   return page.locator("#main");
 }
 
-/** Sends a message with `plan.md` holding `text`, attached with the composer's attach button. */
 async function sendPlan(page: Page, text: string, body: string) {
   const composer = main(page).getByTestId("chat-composer");
   const chooser = page.waitForEvent("filechooser");
@@ -76,7 +63,6 @@ test("a Markdown file opens beside the chat, moves to the next version Marked, a
   await expect(panel).toBeFocused();
   await expect(panel.getByRole("heading", { name: "plan.md" })).toBeVisible();
   await expect(panel.getByTestId("doc-markdown")).toContainText("Tag the release candidate.");
-  // Beside the chat: the panel's left edge is right of the chat's.
   const chatBox = (await main(page).locator("section[aria-labelledby=chat-title]").boundingBox())!;
   const panelBox = (await panel.boundingBox())!;
   expect(panelBox.x).toBeGreaterThan(chatBox.x + chatBox.width - 1);
@@ -84,12 +70,10 @@ test("a Markdown file opens beside the chat, moves to the next version Marked, a
   await expect(panel.getByTestId("doc-mode-lines")).toHaveCount(0);
   await shoot(page, "read");
 
-  // A page of messages comes between the two versions (so a reload reads the second only), as the panel stays open.
   for (let index = 0; index < PAGE; index++) await sendByApi(me, chat.id, `Note ${index + 1}`);
   await expect(sent(page, `Note ${PAGE}`)).toHaveCount(1);
   await expect(panel.getByTestId("doc-markdown")).toContainText("Tag the release candidate.");
 
-  // The composer is in reach with the panel open: the fixed file under the same name is the next version, Marked.
   await sendPlan(page, FIXED, "Fixed the dates.");
   await expect(panel.getByTestId("doc-reloaded")).toContainText("sent a new version: reloaded, the changes show below.");
   await expect(panel).toHaveAttribute("data-mode", "tracked");
@@ -117,7 +101,6 @@ test("a Markdown file opens beside the chat, moves to the next version Marked, a
   await expect(panel).toHaveCount(0);
   await expect(button).toBeFocused();
 
-  // A page of messages after the first version pushed it out of what the page reads after a reload.
   await page.reload();
   await expect(sent(page, "Fixed the dates.")).toHaveCount(1);
   await expect(sent(page, "First draft of the plan.")).toHaveCount(0);
@@ -146,7 +129,6 @@ test("an agent sends back the file it fixed: the open panel moves to it, the wor
   const panel = main(page).getByTestId("doc-panel");
   await expect(panel.getByTestId("doc-markdown")).toContainText("Freeze main on Monday.");
 
-  // The agent's run sends the file back under its name (`evo-agents worker output`), then answers.
   await claimChatRun(live, runId);
   await takeInbox(live, runId);
   await sendOutputs(live, runId, [{ name: "plan.md", media_type: "text/markdown", data: Buffer.from(MOVED) }]);

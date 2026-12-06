@@ -4,11 +4,6 @@ import type { ApiClient } from "@/lib/api/client";
 import { csrfHeaders } from "@/lib/api/csrf";
 import { fromResponse, networkError } from "@/lib/api/errors";
 
-/**
- * The routes of the core plugin notes (tests/hub/core_notes.py): GET and POST /v1/x/notes/{project}/entries. A core
- * plugin's routes are in the hub's OpenAPI document when the hub's image carries the plugin; this one belongs to the
- * tests, so its two routes are typed here by hand.
- */
 export type Note = { body: string; author: string };
 export const MAX_NOTE_CHARS = 200; // NoteIn.body
 

@@ -49,10 +49,6 @@ function Part({ id, title, tasks, project, settings, login, empty }: { id: strin
   );
 }
 
-/**
- * The visitor's own tasks in a project (/p/{project}/x/tasks/mine): every task where they are an assignee or hold the
- * BA, QA or Dev slot, the open ones first, then those done or cancelled, with which slots are theirs.
- */
 export function MinePage({ project, title, initialError }: { project: string; title: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("tasks.mine");
   const viewer = useTasksViewer(project);

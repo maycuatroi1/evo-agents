@@ -23,14 +23,12 @@ const ACTIVE = "srs-comment-active";
 
 type Registry = { set: (name: string, value: unknown) => void; delete: (name: string) => void };
 
-/** The page's registry of CSS highlights, when the browser has one (``::highlight(srs-comment)`` in globals.css). */
 function registry(): { highlights: Registry; make: (ranges: Range[]) => unknown } | null {
   const css = typeof CSS === "undefined" ? null : (CSS as unknown as { highlights?: Registry });
   const Make = typeof window === "undefined" ? undefined : (window as unknown as { Highlight?: new (...ranges: Range[]) => unknown }).Highlight;
   return css?.highlights && Make ? { highlights: css.highlights, make: (ranges) => new Make(...ranges) } : null;
 }
 
-/** Where each thread's passage is in `container` now (null: not found), by the thread's id. */
 function located(container: HTMLElement | null, threads: PassageThread[]): Map<number, Range | null> {
   const found = new Map<number, Range | null>();
   if (!container) return found;
@@ -43,10 +41,6 @@ function located(container: HTMLElement | null, threads: PassageThread[]): Map<n
   return found;
 }
 
-/**
- * The selection of a reader inside `container` as a passage to comment on, and where to show the button that does
- * it: on a mouse up or a key up that leaves a selection inside it; cleared when the selection goes.
- */
 function usePicked(element: HTMLElement | null, mainKey: string, enabled: boolean) {
   const [picked, setPicked] = useState<{ passage: Picked; top: number; left: number } | null>(null);
   useEffect(() => {
@@ -97,13 +91,6 @@ function ReopenButton({ project, slug, id }: { project: string; slug: string; id
   );
 }
 
-/**
- * Comments on passages of an item: `attach` is the ref of the element that holds the item's text (which needs `relative`
- * positioning), `button` inside it, and `panel` beside it. The panel lists the threads of the item and the items under
- * it: each passage of an open thread highlighted where it is still found, one that is not marked "passage changed", the
- * thread named by `?c=` open and scrolled to. A writer selects text, presses Comment and writes the first comment;
- * anyone in the thread answers it, a writer resolves or reopens it. `@ba` in a comment asks @ba to answer.
- */
 export function usePassageComments({
   project,
   slug,

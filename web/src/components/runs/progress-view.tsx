@@ -14,10 +14,8 @@ import { isActiveState, type Run, type RunEvent } from "./queries";
 import { usePlanProgress } from "./run-plan-steps";
 import type { RunTask } from "./run-tasks";
 
-/** Steps not started that show as a line each, before the rest fold into a count. */
 const PENDING_SHOWN = 3;
 
-/** "Run so far": a short paragraph from the board's figures. It is built, not written by a model. */
 function RunSoFar({ board, tasks, working }: { board: ProgressBoard; tasks: readonly RunTask[]; working: boolean }) {
   const t = useTranslations("runs.detail.progress.so");
   const ids = useId();
@@ -42,7 +40,6 @@ function RunSoFar({ board, tasks, working }: { board: ProgressBoard; tasks: read
   );
 }
 
-/** Steps nobody started, folded into a few lines. */
 function Pending({ board }: { board: ProgressBoard }) {
   const t = useTranslations("runs.detail.progress");
   if (board.pending.length === 0) return null;
@@ -64,12 +61,6 @@ function Pending({ board }: { board: ProgressBoard }) {
   );
 }
 
-/**
- * The run step by step, newest first: a paragraph of what the run has done so far, the lanes of every agent over the
- * whole run with a tick where each step ended, a card for every step with something to show (the one the run works on
- * is the card of Step N so far), and the steps not started folded into a few lines. Built from the plan the page holds
- * and the run's events: no model call, no request of its own.
- */
 export function ProgressView({
   run,
   events,
@@ -91,7 +82,6 @@ export function ProgressView({
   onShowCall: (call: string) => void;
   onLive: () => void;
   stepHref: (key: string) => Route;
-  /** The box that messages the main agent, pinned to the bottom of the window under the cards; null when the visitor may not. */
   composer: ReactNode;
 }) {
   const t = useTranslations("runs.detail.progress");

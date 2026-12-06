@@ -1,10 +1,5 @@
 import type { components } from "@/lib/api/schema";
 
-/**
- * Plans as the web reads them. The API sends a plan's body as the YAML file reads (plan.schema.json, loosely: a
- * plan may carry keys the schema only warns about), so every field is narrowed here from `unknown` before a page
- * shows it. Nothing in this module changes a plan; the web only reads them.
- */
 type Schemas = components["schemas"];
 export type PlanSummary = Schemas["PlanSummary"];
 export type Plan = Schemas["Plan"];
@@ -14,13 +9,10 @@ export type PlanDiffHunk = Schemas["PlanDiffHunk"];
 export type PlanDiffLine = Schemas["PlanDiffLine"];
 export type PlanArea = PlanSummary["area"];
 
-/** `plans.PLAN_ID` of the API: anything else is not a plan. */
 export const PLAN_ID = /^[a-z0-9][a-z0-9-]{0,99}$/;
 
-/** The statuses of a step, in the order the board shows them (plan.schema.json's enum). */
 export const STEP_STATUSES = ["pending", "in_progress", "blocked", "done"] as const;
 export type StepStatus = (typeof STEP_STATUSES)[number];
-/** A step whose status is none of the four (a typo, or a value from an older plan) is grouped as "other". */
 export type StepGroup = StepStatus | "other";
 export const STEP_GROUPS: readonly StepGroup[] = [...STEP_STATUSES, "other"];
 
@@ -28,7 +20,6 @@ export const REPO_STATUSES = ["merged", "done", "in_progress", "pending", "not-n
 export type RepoStatus = (typeof REPO_STATUSES)[number];
 
 export type PlanStep = {
-  /** How plans name a step (evo-cli's `step_key`): its id, else its order, else its position. */
   key: string;
   index: number;
   title: string | null;
@@ -39,12 +30,9 @@ export type PlanStep = {
   evidence: string | null;
   doneAt: string | null;
   group: StepGroup;
-  /** The status as written, when it is not one of the four (or null when the step has none). */
   rawStatus: string | null;
   blocking: boolean | null;
-  /** The keys of the steps this one waits for, as text (5 and "5" are the same step). */
   dependsOn: string[];
-  /** Keys the page has no place for (why, scope, acceptance, ...), alphabetically (jsonb keeps no key order). */
   extra: [string, unknown][];
 };
 
@@ -71,11 +59,9 @@ export type PlanView = {
   createdAt: string | null;
   steps: PlanStep[];
   repos: PlanRepo[];
-  /** Every other top-level key (acceptance, risks, decisions, ...); the page puts them in order. */
   sections: [string, unknown][];
 };
 
-/** The sections of a plan the plan page lays out itself; the rest are shown as they are. */
 const SHOWN = new Set(["id", "title", "goal", "context", "status", "created_at", "steps", "repos", "hub"]);
 const STEP_SHOWN = new Set([
   "id",
@@ -98,7 +84,6 @@ export function isObject(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** A scalar as text: strings as they are, numbers and booleans written out, anything else null. */
 export function text(value: unknown): string | null {
   if (typeof value === "string") return value;
   if (typeof value === "number" || typeof value === "boolean") return String(value);
@@ -114,7 +99,6 @@ function isStepStatus(value: string | null): value is StepStatus {
   return value !== null && (STEP_STATUSES as readonly string[]).includes(value);
 }
 
-/** evo-cli's `step_key`: the id, else the order, else the position. */
 export function stepKey(step: unknown, index: number): string {
   if (isObject(step)) {
     for (const name of ["id", "order"]) {
@@ -208,10 +192,6 @@ export function countSteps(steps: readonly Pick<PlanStep, "group">[]): StepCount
   return counts;
 }
 
-/**
- * A plan's state for its pill (`StatusBadge` kind plan): completed by its area; active while a plan run holds it;
- * blocked when every step not done is blocked, so nothing moves until a person unblocks one; pending otherwise.
- */
 export function planState(
   area: PlanArea,
   counts: StepCounts | null,
@@ -223,24 +203,20 @@ export function planState(
   return "pending";
 }
 
-/** Whole percent of `done` out of `total`, rounded down so a plan shows 100 % only when every step is done. */
 export function percent(done: number, total: number): number {
   if (total <= 0) return 0;
   return Math.floor((done / total) * 100);
 }
 
-/** The steps that name `key` in their depends_on: what waits for this step. */
 export function dependents(steps: readonly PlanStep[], key: string): PlanStep[] {
   return steps.filter((step) => step.dependsOn.includes(key));
 }
 
-/** A step's name as people say it: "26" and its title. */
 export function stepLabel(step: Pick<PlanStep, "key" | "title" | "what">): string {
   const name = step.title ?? step.what?.split("\n")[0] ?? "";
   return name.length > 120 ? `${name.slice(0, 119)}…` : name;
 }
 
-/** Steps matching a search (id, title, repo, what) and a repo filter ("" for every repo). */
 export function filterSteps(steps: readonly PlanStep[], query: string, repo: string): PlanStep[] {
   const needle = query.trim().toLocaleLowerCase("vi");
   return steps.filter((step) => {
@@ -252,14 +228,12 @@ export function filterSteps(steps: readonly PlanStep[], query: string, repo: str
   });
 }
 
-/** The repos the steps name, sorted, for the board's filter. */
 export function stepRepos(steps: readonly PlanStep[]): string[] {
   return [...new Set(steps.map((step) => step.repo).filter((repo): repo is string => repo !== null))].sort();
 }
 
 // Revisions and their diff
 
-/** The pair of revisions to compare: the ones asked for when both exist, else the latest against the one before. */
 export function comparedPair(
   revisions: readonly Pick<PlanRevision, "revision">[],
   from: number | null,
@@ -272,13 +246,11 @@ export function comparedPair(
   return { from: numbers[numbers.length - 2], to: numbers[numbers.length - 1] };
 }
 
-/** The revision before `revision` among those the caller sees, or null for the first. */
 export function previousRevision(revisions: readonly Pick<PlanRevision, "revision">[], revision: number): number | null {
   const earlier = revisions.map((r) => r.revision).filter((r) => r < revision);
   return earlier.length ? Math.max(...earlier) : null;
 }
 
-/** A positive integer from a search parameter, else null. */
 export function revisionParam(value: string | string[] | undefined): number | null {
   const raw = Array.isArray(value) ? value[0] : value;
   if (!raw || !/^[1-9]\d{0,8}$/.test(raw)) return null;
@@ -289,8 +261,6 @@ export type SplitRow =
   | { kind: "context"; left: PlanDiffLine; right: PlanDiffLine }
   | { kind: "change"; left: PlanDiffLine | null; right: PlanDiffLine | null };
 
-/** A hunk as side-by-side rows: unchanged lines on both sides, each run of removed lines beside the added run
- * that follows it, paired line by line, with an empty cell where one run is longer. */
 export function splitRows(hunk: Pick<PlanDiffHunk, "lines">): SplitRow[] {
   const rows: SplitRow[] = [];
   let removed: PlanDiffLine[] = [];

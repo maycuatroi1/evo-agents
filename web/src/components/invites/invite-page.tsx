@@ -19,11 +19,9 @@ import { invitePreviewQuery, type InvitePreview } from "./queries";
 
 type Props = {
   token: string;
-  /** The hub's origin as the server saw the request; the browser's own replaces it once hydrated. */
   origin: string;
   hubName: string;
   logoUrl: string | null;
-  /** Whether the hub signs people in with GitHub now (GET /v1/auth/config). */
   loginReady: boolean;
   initialError: ApiErrorInfo | null;
   pairing: ReactNode;
@@ -31,7 +29,6 @@ type Props = {
 
 const subscribe = () => () => {};
 
-/** The hub's URL for the CLI: the web's origin, which serves /v1 too. */
 function useHubUrl(serverOrigin: string): string {
   return useSyncExternalStore(subscribe, () => window.location.origin, () => serverOrigin);
 }
@@ -103,10 +100,6 @@ function InviteSkeleton() {
   );
 }
 
-/**
- * The public page of an invite link, outside the shell: the person it invites has no session yet. It reads the link's
- * public preview, and shows the link as open (to sign in and accept), closed, or accepted with the Get started list.
- */
 export function InvitePage({ token, origin, hubName, logoUrl, loginReady, initialError, pairing }: Props) {
   const t = useTranslations("invite");
   const state = useHubQuery(invitePreviewQuery(browserApi, token), initialError);

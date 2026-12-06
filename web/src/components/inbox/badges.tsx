@@ -158,12 +158,10 @@ export const NOTICE_LOOK: Record<NoticeKind, { icon: LucideIcon }> = {
   tasks_assigned: { icon: ClipboardList },
 };
 
-/** Whether the web has a name and an icon for a kind of notice; a core plugin's own kind may have none. */
 export function isNoticeKind(kind: string): kind is NoticeKind {
   return Object.hasOwn(NOTICE_LOOK, kind);
 }
 
-/** What a notice is about, as the kit's tag: a kind is a name with square corners, never a round state pill. */
 export function NoticeKindBadge({ kind, className }: { kind: string; className?: string }) {
   const t = useTranslations("inbox.noticeKind");
   const Icon = isNoticeKind(kind) ? NOTICE_LOOK[kind].icon : Puzzle;
@@ -175,7 +173,6 @@ export function NoticeKindBadge({ kind, className }: { kind: string; className?:
   );
 }
 
-/** A decision as a notification: "Decision", with the icon the run pages use for a run that waits for one. */
 export function DecisionKindBadge({ className }: { className?: string }) {
   const t = useTranslations("inbox.kind");
   return (
@@ -186,8 +183,6 @@ export function DecisionKindBadge({ className }: { className?: string }) {
   );
 }
 
-/** The option the agent recommends, as the kit's brand tag "Agent's pick". */
-/** An option that says not yet: choosing it keeps the decision open, and the agent hears nothing. */
 export function WaitsTag({ className }: { className?: string }) {
   const t = useTranslations("inbox.decision");
   return (
@@ -206,7 +201,6 @@ export function AgentPickTag({ className }: { className?: string }) {
   );
 }
 
-/** The decision's state as the kit's pill: Waiting for you for the run's owner, Waiting for its owner for anyone else. */
 export function DecisionStatePill({ decision, access, size }: { decision: Decision; access: AnswerAccess; size?: "lg" }) {
   const t = useTranslations("inbox.decision");
   const label =

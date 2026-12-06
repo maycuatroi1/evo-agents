@@ -1,18 +1,7 @@
 import type { GraphEdge, GraphNode, Neighbourhood, NeighbourGroup, Relation } from "./types";
 
-/**
- * The graph view's model, independent of the canvas: the colour each kind of node is drawn in (every node is a disc;
- * the kind is in text beside it), the order nodes are stepped through by keyboard, and the neighbours of the selected
- * node that the table beside the canvas lists.
- */
-
-/** The chart tokens of DESIGN.md: 1 blue, 2 amber, 3 emerald, 4 violet, 5 slate. */
 export type Tone = 1 | 2 | 3 | 4 | 5;
 
-/**
- * Prose in blue, code in emerald, plans in violet, requirements, tickets and a canvas's claims in amber, the rest in
- * slate (a signal key among them, a measure from outside like a source). Every canvas and legend reads this one table.
- */
 const KIND_TONES: Record<string, Tone> = {
   Document: 1,
   Section: 1,
@@ -42,19 +31,12 @@ export function displayName(node: { id: string; name?: string | null }): string 
   return node.name && node.name.trim() ? node.name : node.id;
 }
 
-/** A label short enough to draw under a node. */
 export function shortLabel(text: string, max = 28): string {
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 }
 
-/** File names that say little alone: the label keeps their folder ("kg/page.tsx"). */
 const GENERIC_FILES = new Set(["page.tsx", "layout.tsx", "loading.tsx", "route.ts", "index.ts", "index.tsx", "__init__.py", "README.md"]);
 
-/**
- * The label the explorer draws for a node: a path's last part (its folder too when the file's name is generic), so a
- * view of one folder's files does not repeat the folder on every label; the whole name is in the tooltip and the
- * inspector. Anything else as it is, shortened.
- */
 export function nodeLabel(name: string): string {
   const parts = name.split("/").filter(Boolean);
   if (parts.length < 2) return shortLabel(name);
@@ -64,7 +46,6 @@ export function nodeLabel(name: string): string {
 
 const collator = new Intl.Collator("vi", { sensitivity: "base", numeric: true });
 
-/** The node itself first, then by step, kind and name: the order the keyboard walks and the table lists. */
 export function orderNodes(nodes: readonly GraphNode[]): GraphNode[] {
   return [...nodes].sort(
     (a, b) =>
@@ -83,10 +64,6 @@ export type NeighbourRow = {
   node: GraphNode;
 };
 
-/**
- * The edges of the view that touch `id`, each with the node at the other end: what the table beside the canvas
- * lists for the selected node. Sorted by edge type, then direction (outgoing first), then name.
- */
 export function neighboursOf(view: Pick<Neighbourhood, "nodes" | "edges">, id: string): NeighbourRow[] {
   const byId = new Map(view.nodes.map((node) => [node.id, node]));
   const rows: NeighbourRow[] = [];
@@ -105,12 +82,6 @@ export function neighboursOf(view: Pick<Neighbourhood, "nodes" | "edges">, id: s
   );
 }
 
-/**
- * The neighbours of `id` the table lists, in groups by edge type, direction and kind of the node at the other end.
- * For the node shown, the groups are the API's: each lists the neighbours the view holds, the most connected first,
- * and says how many more it has (`hidden`), which opening the group shows. For another node selected in the graph,
- * the groups are of the edges the view holds, and hide nothing.
- */
 export type RowGroup = Pick<NeighbourGroup, "key" | "rel" | "direction" | "kind" | "total"> & {
   rows: NeighbourRow[];
   hidden: number;
@@ -158,7 +129,6 @@ export function neighbourGroups(view: Pick<Neighbourhood, "focus" | "nodes" | "e
     );
 }
 
-/** The node after (or before) `current` in `ordered`, wrapping around. */
 export function step(ordered: readonly GraphNode[], current: string, delta: 1 | -1): string {
   if (ordered.length === 0) return current;
   const index = ordered.findIndex((node) => node.id === current);
@@ -166,7 +136,6 @@ export function step(ordered: readonly GraphNode[], current: string, delta: 1 | 
   return ordered[next].id;
 }
 
-/** Relations of a node, grouped by edge type and direction, in the order of `neighboursOf`. */
 export type RelationGroup = { key: string; rel: string; direction: Direction; relations: Relation[] };
 
 export function groupRelations(outgoing: readonly Relation[], incoming: readonly Relation[]): RelationGroup[] {
@@ -185,7 +154,6 @@ export function groupRelations(outgoing: readonly Relation[], incoming: readonly
   );
 }
 
-/** The kinds a view shows, in the order of `orderNodes`, for the legend. */
 export function kindsOf(nodes: readonly GraphNode[]): string[] {
   return [...new Set(nodes.map((node) => node.kind))].sort((a, b) => collator.compare(a, b));
 }

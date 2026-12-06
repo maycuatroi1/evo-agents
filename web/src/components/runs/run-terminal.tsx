@@ -24,14 +24,6 @@ const TerminalView = dynamic(() => import("./terminal-view"), {
   loading: () => <div className="hub-terminal" aria-busy="true" data-testid="terminal-loading" />,
 });
 
-/**
- * The Terminal tab of a run's page, for the run's owner on a worker of theirs that allows it (`terminalAccess`):
- * Connect opens the agent's TUI, which runs in tmux on the worker, through the hub. On a headless run the hub asks for
- * a takeover first, so the agent stops at the end of its turn and its session resumes in the terminal. The hub decides
- * again when the socket opens and says why when it closes it; a sign-in older than 12 hours asks to sign in again
- * before anything is tried.
- */
-
 type Shown = TerminalStatus | "loading";
 
 const STATUS_LOOK: Record<Shown, { icon: LucideIcon; variant: "secondary" | "info" | "warning" | "destructive"; spin?: boolean }> = {
@@ -45,10 +37,8 @@ const STATUS_LOOK: Record<Shown, { icon: LucideIcon; variant: "secondary" | "inf
 
 type Message = { tone: "info" | "error"; text: string; detail?: string };
 
-/** Closes that are the hub or the network failing, shown as errors; the rest are the session ending. */
 const ERROR_KINDS: ReadonlySet<CloseKind> = new Set(["lost", "unavailable", "protocol", "forbidden", "busy", "upgrade", "signIn"]);
 
-/** Revoke the old web session, then sign in again from the sign-in page (best effort: the page asks either way). */
 async function signInAgain(): Promise<void> {
   try {
     const api = browserApi();
@@ -68,13 +58,9 @@ export function RunTerminalPanel({
   fill = false,
 }: {
   run: Pick<Run, "id" | "project" | "state" | "mode" | "worker">;
-  /** The run's state lets a terminal open now. */
   open: boolean;
-  /** The Terminal tab is the one shown. */
   active: boolean;
-  /** When the visitor's web session was created (whoami), for the 12-hour limit. */
   sessionCreatedAt: string | null;
-  /** From the xl breakpoint, the screen takes the height the parent gives (the run page's session card). */
   fill?: boolean;
 }) {
   const t = useTranslations("runs.detail.terminal");
@@ -183,11 +169,6 @@ export function RunTerminalPanel({
     );
   }
 
-  // Filling the card from xl, the screen takes the height the bars leave, so the bars keep their height from the hello
-  // to the live terminal, and the worker gets no resize as the session starts: the sentence of where the TUI runs has a
-  // line of its own (the status and the action, whatever their words, share the first), the size has its place in the
-  // foot before it is known, and the message shown while the worker's end connects lies over the top of the still
-  // blank screen instead of above it.
   const overlay = fill && shown === "waiting";
 
   return (

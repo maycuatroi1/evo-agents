@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
 import { createTranslator, NextIntlClientProvider } from "next-intl";
 import type { ReactElement } from "react";
@@ -127,7 +126,7 @@ describe("what accepting does, by tier", () => {
     const asked = TIERS.map((tier) => t("answer.text.accept", { tier }));
     const done = TIERS.map((tier) => t("answer.doneText.accept", { tier }));
     for (const said of [next, asked, done]) {
-      expect(new Set(said).size, said.join(" | ")).toBe(3); // tier 0, tiers 1 and 2, tier 3
+      expect(new Set(said).size, said.join(" | ")).toBe(3);
       expect(said[1]).toBe(said[2]);
       for (const text of said) expect(text).not.toMatch(/[{}]/);
     }

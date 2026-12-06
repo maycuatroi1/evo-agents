@@ -32,10 +32,6 @@ export function memoriesHref(scope: MemoryScope): Route {
 
 export type MemoryRow = Memory & { rank?: number };
 
-/**
- * A list of memories as a table: each a link to its page, with its type, location, label and last change. For an
- * agent's memories (`agent`), also where each stands (active, stale, archived or promoted) and when the agent last read it.
- */
 export function MemoryTable({
   rows,
   scope,

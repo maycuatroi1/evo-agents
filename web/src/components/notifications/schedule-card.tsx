@@ -28,7 +28,6 @@ import { SettingsCard } from "./parts";
 
 const noSubscribe = () => () => {};
 
-/** The browser's own time zone once the page runs in it; null on the server, so both render the same form. */
 function useOwnZone(): string | null {
   return useSyncExternalStore(
     noSubscribe,
@@ -43,7 +42,6 @@ function useOwnZone(): string | null {
   );
 }
 
-/** The time zones this browser knows, offered as the field's suggestions; the hub checks the one saved. */
 function useZones(own: string | null): string[] {
   return useMemo(() => {
     if (own === null) return [];
@@ -80,7 +78,6 @@ function TimeField({
   problem: string | undefined;
   onChange: (value: string) => void;
   testId: string;
-  /** A field of its own, labelled as the form's other fields; else one of the two times of the quiet hours. */
   lead?: boolean;
 }) {
   return (
@@ -104,13 +101,6 @@ function TimeField({
   );
 }
 
-/**
- * Quiet hours, the time zone and the summary push, saved together: push of the interrupt tier waits for the end of the
- * quiet hours, a question's too, and the summary of Today comes once a day at its
- * time when the member was away. A time zone the member never chose starts as this browser's, said under the field,
- * and saving keeps it. Nothing goes out while a field is wrong; the hub's refusal (a time zone Postgres does not know)
- * shows above the buttons.
- */
 export function ScheduleCard({ settings, className }: { settings: NotificationSettings; className?: string }) {
   const t = useTranslations("notifications.schedule");
   const ids = useId();

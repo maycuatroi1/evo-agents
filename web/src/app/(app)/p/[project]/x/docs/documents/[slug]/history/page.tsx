@@ -17,7 +17,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("history", await documentParams(params)) };
 }
 
-/** Every version of a document, the newest first. */
 export default async function DocsHistoryRoute({ params }: Props) {
   const { project, slug } = await documentParams(params);
   const api = await serverApi();

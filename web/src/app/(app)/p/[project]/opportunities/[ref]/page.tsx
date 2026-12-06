@@ -24,7 +24,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("meta", { project, code: ref }) };
 }
 
-/** One opportunity of a project, with its revisions and its evidence and the Loop's work items that go from it, read on the server. */
 export default async function ProjectOpportunityPage({ params }: Props) {
   const { project, ref } = await names(params);
   const t = await getTranslations("states");

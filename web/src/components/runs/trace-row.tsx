@@ -7,8 +7,6 @@ import type { ReactNode } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 
-/** The rows of the kit's trace (agent-trace.tsx): an icon on the rail, a head, its time, a body under the head. */
-
 export function useTimes() {
   const format = useFormatter();
   // A phone's row is narrow: its times drop the seconds, which the tooltip keeps.
@@ -44,11 +42,6 @@ const ICON_LOOK: Record<Look, string> = {
   system: "text-fg-subtle",
 };
 
-/**
- * One event of the kit's trace: a 16 px icon in its look's colour, no frame and no rail (the rows' left edge is the
- * icons' column), a head, the time on the right, and a body under the head. A system line (a move, a note of the hub)
- * is a caption with no time: the timeline has the times of the moves.
- */
 export function Row({ icon: Icon, look, head, at, children, system = false }: { icon: LucideIcon; look: Look; head: ReactNode; at: string | null; children?: ReactNode; system?: boolean }) {
   return (
     <div className={cn("grid grid-cols-[16px_minmax(0,1fr)_auto] items-start gap-x-2.5 gap-y-1.5", system ? "py-1" : "py-2")}>

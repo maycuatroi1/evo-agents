@@ -11,31 +11,15 @@ import { agentHref } from "@/lib/agent-queries";
 import type { ChatAgent } from "@/lib/chats";
 import { cn } from "@/lib/utils";
 
-/** The tabs of the agent sheet: where its runs may go, and the accounts it owns. */
 export type AgentTab = "workers" | "accounts";
 export const AGENT_TABS: readonly AgentTab[] = ["workers", "accounts"];
 
-/**
- * An agent of the chat as its menu and sheet need it: who it is, and whether it is its project's default (which owns
- * no accounts) or deleted (which takes no new run, so nothing of it changes). A message's author knows no default.
- */
 export type AgentTarget = Pick<ChatAgent, "project" | "handle" | "name" | "color" | "icon_url" | "deleted"> & { is_default?: boolean };
 
-/** Opens the agent sheet on a tab; null where the page has no sheet (a message drawn elsewhere). */
 export const AgentActionsContext = createContext<((agent: AgentTarget, tab: AgentTab) => void) | null>(null);
 
-/**
- * The faces and names in a chat that open the menu: a round focus ring on a face, a rounded one on a name. A face is
- * named for what it opens; a name keeps its own text as its name, so a heading around it still reads as the name.
- */
 const TRIGGER = "cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card";
 
-/**
- * An agent's menu in a chat (web/DESIGN.md, Chats): pressing its face or its name, in the head, in the members or on a
- * message, opens who it is (its face, name, `@handle` and project), Agent page, and while it is not deleted Workers
- * and pools and Accounts, which open the agent sheet on that tab. Where the page has no sheet (`AgentActionsContext`
- * unset) the face or name is drawn as it was, with no button.
- */
 export function AgentMenu({
   agent,
   children,

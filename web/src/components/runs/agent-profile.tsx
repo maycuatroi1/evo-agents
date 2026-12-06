@@ -20,22 +20,13 @@ import { StepReportMessage } from "./trace-report-lazy";
 import { TermBlock } from "./trace-term";
 import type { LogStatus } from "./use-run-log";
 
-/**
- * A subagent's profile, in the place of the main agent's trace (`?agent=<task id>`, run-page-state.ts): its name, type,
- * status and figures, and three tabs. Brief is what the main agent asked of it, as Markdown, with the raw `Agent` call
- * behind a button; Activity is its own events, read by the trace's rules; Result is its whole final report, or, until
- * it has one, what its brief asks it to report. On a phone it fills the session's screen.
- */
-
 const PROSE = "max-w-[80ch] text-[15px] leading-6";
 
-/** The tab a profile opens on when the address names none: its report once it has one, else what it does, else its brief. */
 export function firstTab(task: RunTask, activity: number): AgentTab {
   if (task.result) return "result";
   return activity > 0 ? "activity" : "brief";
 }
 
-/** The `Agent` call that started the subagent, as its raw input, pretty JSON. */
 function rawCall(events: readonly RunEvent[], call: string | null): string | null {
   if (!call) return null;
   for (const event of events) {
@@ -137,7 +128,6 @@ export function AgentProfile({
   status: LogStatus;
   context: TraceContext;
   tasks: readonly RunTask[];
-  /** The tab the address names, or null for the profile's first. */
   tab: AgentTab | null;
   onTab: (tab: AgentTab) => void;
   onBack: () => void;
@@ -174,7 +164,6 @@ export function AgentProfile({
       data-tab={current}
     >
       <div className="flex min-w-0 flex-col gap-2">
-        {/* On a phone the screen's own back button steps back to the main agent. */}
         <Button type="button" variant="ghost" size="sm" className="-ml-2 self-start text-muted-foreground max-md:hidden" onClick={onBack} data-testid="agent-profile-back">
           <ArrowLeft aria-hidden="true" />
           {t("back")}

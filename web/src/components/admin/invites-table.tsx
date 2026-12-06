@@ -34,7 +34,6 @@ type Props = {
   onNotice: (notice: Notice) => void;
 };
 
-/** What a link gives: a role on a project up to a level, or one project of the accepter's own (and whether it was). */
 function Gives({ invite }: { invite: InviteRow }) {
   const t = useTranslations("admin.invites");
   if (invite.kind === "join") {
@@ -72,7 +71,6 @@ function Login({ login, empty }: { login: string | null; empty: string }) {
   );
 }
 
-/** Invite links, newest first, with their revoke action while the API would take it. */
 export function InvitesTable({ invites, caption, onNotice }: Props) {
   const t = useTranslations("admin.invites");
   const tRevoke = useTranslations("admin.invites.revokeDialog");

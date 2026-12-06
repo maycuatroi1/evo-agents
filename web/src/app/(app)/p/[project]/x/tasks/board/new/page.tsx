@@ -20,7 +20,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("new", { project: await projectParam(params) }) };
 }
 
-/** The form of a new task; `link` fills in a link (an SRS item's code), `sprint` the sprint. */
 export default async function NewTaskRoute({ params, searchParams }: Props) {
   const project = await projectParam(params);
   const query = await searchParams;

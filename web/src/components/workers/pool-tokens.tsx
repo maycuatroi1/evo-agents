@@ -21,11 +21,6 @@ import { expiringSoon } from "./pool-model";
 import { type JoinToken, poolTokensQuery, revokeJoinToken } from "./queries";
 import { SectionCard } from "./section-card";
 
-/**
- * A pool's join tokens, newest first, without the tokens themselves: when each ends, how many machines joined with it
- * and who made it. A token that still works shows no state; one about to end says so, and one that ended says how.
- * A token that still works may be revoked, so no more machine joins with it; the nodes that joined stay.
- */
 export function PoolTokens({ pool, onCreate }: { pool: string; onCreate: () => void }) {
   const t = useTranslations("workers.pools.tokens");
   const tokens = useQuery(poolTokensQuery(browserApi, pool));

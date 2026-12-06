@@ -11,14 +11,12 @@ import { LOGIN_PATH } from "@/lib/config";
 
 import { type AccountChange, type AccountPolicyWrite, accountKeys, changeAccount, deletePolicy, putPolicy } from "./queries";
 
-/** A write that failed, in the words the page shows: what happened, the hub's message and the request id. */
 export type Failure = { text: string; detail: string | null; requestId: string | null; status: number };
 
 export function signInAgainOn401(error: unknown) {
   if (isApiError(error) && error.kind === "unauthorized") window.location.assign(LOGIN_PATH);
 }
 
-/** Every write reloads the accounts and policies, whatever the hub answered, so the page shows what it holds. */
 function useSettled() {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: accountKeys.all });
@@ -51,10 +49,6 @@ export function useDeletePolicy() {
   });
 }
 
-/**
- * What to say when a write fails, by status; the hub's own message goes below as a detail. It never carries a value.
- * `overrides` gives a status words of the caller's own (the accounts of an agent say who may change them).
- */
 export function useFailure() {
   const t = useTranslations("accounts.errors");
   return useCallback(
@@ -80,7 +74,6 @@ export function useFailure() {
   );
 }
 
-/** A failed write inside a dialog, which stays open. */
 export function FailureBox({ failure, requestLabel }: { failure: Failure; requestLabel: string }) {
   return (
     <div

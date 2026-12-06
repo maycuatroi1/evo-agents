@@ -22,10 +22,6 @@ import { adminPluginHref } from "./queries";
 import { type StoreAction, usePluginFailure, useStoreAction } from "./data";
 import { ImageTag } from "./parts";
 
-/**
- * Whether `plugin` is a core plugin of the hub's image, which the store neither installs, upgrades nor removes. A
- * version of signature kind image says so; in the list, which has no versions, a core plugin installed by nobody.
- */
 export function isFromImage(plugin: Plugin, versions?: readonly { signature_kind: string }[]): boolean {
   if (versions) return versions.some((version) => version.signature_kind === "image");
   return plugin.tier === "core" && plugin.state !== "available" && plugin.installed_by === null;
@@ -35,13 +31,6 @@ type Asked = { action: StoreAction; version: string | null };
 
 const DONE = { install: "installed", upgrade: "upgraded", remove: "removed" } as const satisfies Record<StoreAction, string>;
 
-/**
- * Install, upgrade and remove a plugin of the store, for hub admins (web/DESIGN.md, Plugins). Install goes at once:
- * nothing runs until a project enables the plugin. Upgrade asks first, saying that projects keep what they granted and
- * that a permission the new version adds waits for each project's admin. Remove asks as every destructive action does:
- * projects lose the plugin's pages, routes and tools, and keep their grants and config for when it comes back. A core
- * plugin of the hub's image offers none of them; the image installs it. Each result is a toast.
- */
 export function StoreActions({
   plugin,
   fromImage,

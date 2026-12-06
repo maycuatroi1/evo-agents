@@ -23,11 +23,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("metaTitle", { id: decodeURIComponent(id), project: decodeURIComponent(project) }) };
 }
 
-/**
- * The diff a run's worker uploaded when the run ended (blob kind run-diff). The API signs a GET of the blob store; this
- * server reads it (diff-blob.ts) and the page renders it, so nothing in the browser talks to the store but the
- * download, which is a navigation.
- */
 export default async function RunDiffRoute({ params }: Props) {
   const { project: rawProject, id: rawId } = await params;
   const project = decodeURIComponent(rawProject);

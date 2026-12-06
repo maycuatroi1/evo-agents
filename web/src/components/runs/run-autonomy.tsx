@@ -27,11 +27,6 @@ function ClassLine({ klass, held }: { klass: string; held: Snapshot["classes"][s
   );
 }
 
-/**
- * The autonomy a run acts under (plan autonomy-levels): the person it acts for, the level the hub took when it queued
- * the run and the source that set it, the classes that are not auto (all twelve behind a disclosure), and the limits
- * on where it runs. A gate that made it stricter since is the one thing flagged.
- */
 export function RunAutonomy({ run }: { run: Run }) {
   const t = useTranslations("runs.detail.autonomy");
   const source = useAutonomySource(run.principal);

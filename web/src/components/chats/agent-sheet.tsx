@@ -13,25 +13,14 @@ import { agentHref } from "@/lib/agent-queries";
 
 import { AGENT_TABS, type AgentTab, type AgentTarget } from "./agent-menu";
 
-/**
- * What the page under src/app shows on each tab of the agent sheet, for the agent it is open on: the chat knows no
- * more of an agent than its face and name, so the page composes the agents' and the accounts' own views into it.
- */
 export type AgentPanels = Record<AgentTab, (agent: AgentTarget) => ReactNode>;
 
-/** Whether the agent is its project's default, which keeps every permission and owns no accounts. */
 export function isDefaultAgent(agent: AgentTarget): boolean {
   return agent.is_default ?? agent.handle === agent.project;
 }
 
 const ICONS = { workers: Server, accounts: UserRoundCog } as const;
 
-/**
- * The agent sheet of a chat (web/DESIGN.md, Chats), on the right, which the agent's menu opens on a tab: its face,
- * name, `@handle` and project with Agent page, then Workers and pools (where its runs may go) and Accounts (the
- * accounts it owns, which its runs take on the workers each is bound to), each drawn by the page (`panels`). The
- * project's default agent owns no accounts, and its tab says so.
- */
 export function AgentSheet({
   target,
   panels,

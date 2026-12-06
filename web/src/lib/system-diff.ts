@@ -1,10 +1,5 @@
 import type { Spec, SpecEdge, SpecNode } from "@/lib/systems";
 
-/**
- * The diff of an agent system that @builder proposes, drawn on the designer's canvas: every node and edge of the
- * proposed spec, and those of the saved spec it drops, each marked by what the proposal does to it. A node keeps the
- * proposed position, a dropped one its saved position.
- */
 export type Ghost = "added" | "removed" | "changed" | null;
 export type DiffNode = { node: SpecNode; ghost: Ghost };
 export type DiffEdge = { edge: SpecEdge; ghost: Ghost };
@@ -16,7 +11,6 @@ export type SpecDiff = {
 
 const edgeKey = (edge: SpecEdge) => `${edge.from}\u0000${edge.to}\u0000${edge.kind}`;
 
-/** Two nodes of one id differ when what they are or name differs; a move alone is no change. */
 function changed(saved: SpecNode, proposed: SpecNode): boolean {
   return (
     saved.kind !== proposed.kind ||

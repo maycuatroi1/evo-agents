@@ -51,14 +51,12 @@ function Section({ title, children, testId }: { title: string; children: ReactNo
   );
 }
 
-/** Why a merge request waits, is blocked or is undone, in the tone of where it stands. */
 function reasonTone(state: string): BannerTone {
   if (state === "blocked" || state === "paused") return "attention";
   if (state === "reverting" || state === "rolling_back") return "danger";
   return "neutral";
 }
 
-/** The Judges' verdicts, each dimension with its reason, and the risk the gate found. */
 function Verdicts({ request }: { request: QueuedMergeRequest }) {
   const t = useTranslations("mergeQueue.request");
   const judges = judgeVerdicts(request.verdict);
@@ -119,7 +117,6 @@ function Verdicts({ request }: { request: QueuedMergeRequest }) {
   );
 }
 
-/** Everything the hub keeps of a merge request of the queue, and what an admin may do to it now. */
 export function RequestDetail({ project, request, admin, hrefOf }: { project: string; request: QueuedMergeRequest; admin: boolean; hrefOf: (id: number) => Route }) {
   const t = useTranslations("mergeQueue.request");
   const url = forgeUrl(request.web_url);
@@ -220,10 +217,6 @@ export function RequestDetail({ project, request, admin, hrefOf }: { project: st
   );
 }
 
-/**
- * The merge request `?mr=ID` names, over the queue's list: from the right, the whole width of a phone and 576 px from
- * the sm breakpoint, its bar naming it beside a close button. Closing gives focus back to what opened it.
- */
 export function RequestSheet({
   project,
   request,
@@ -234,7 +227,6 @@ export function RequestSheet({
 }: {
   project: string;
   request: QueuedMergeRequest | null;
-  /** The URL names a merge request the list does not hold. */
   missing: number | null;
   admin: boolean;
   onClose: () => void;

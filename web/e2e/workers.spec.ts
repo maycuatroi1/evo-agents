@@ -18,14 +18,6 @@ import {
   workersOf,
 } from "./support/workers";
 
-/**
- * The workers pages against the real API: the list with its summary, facets, search and 10-second refresh; the
- * Register dialog from the form to the machine joining with its pairing code; a worker's page with its runtimes,
- * scope, checkouts and heartbeat strip; drain, resume and revoke behind a typed name; the owner's settings (name, slots
- * and labels); the owner's switch that keeps a worker to runs dispatched from the web; the evo-agents a worker runs, its
- * owner's version lock and the notes and pills that say only what went wrong with its updates; and a worker token on
- * the admin tokens page. Pages render in English, the default.
- */
 test.skip(isDeployed, "registers workers through the local stack");
 
 function row(page: Page, name: string) {
@@ -64,11 +56,11 @@ test("the list shows each worker's status, filters by status and search, and ref
   await expect(main.getByTestId("summary-idle").locator("dd").first()).toHaveText("1");
   await expect(main.getByTestId("summary-offline").locator("dd").first()).toHaveText("1");
   await expect(main.getByTestId("summary-free-slots")).toContainText("of 2 slots online");
-  await expect(main.getByTestId("workers-table").locator("tbody tr")).toHaveCount(3); // the revoked one is hidden
+  await expect(main.getByTestId("workers-table").locator("tbody tr")).toHaveCount(3);
   await expect(main.getByTestId("workers-list-summary")).toContainText("1 revoked worker is hidden");
   await expect(row(page, idle.name).getByTestId("worker-status")).toHaveText("Idle");
   await expect(row(page, idle.name)).toContainText("Claude Code");
-  await expect(row(page, idle.name)).not.toContainText("Codex CLI"); // reported, but missing on the machine
+  await expect(row(page, idle.name)).not.toContainText("Codex CLI");
   await expect(row(page, idle.name)).toContainText("0/2");
   await expect(row(page, offline.name).getByTestId("worker-status")).toHaveText("Offline");
   await expect(row(page, drained.name).getByTestId("worker-status")).toHaveText("Draining");
@@ -84,7 +76,7 @@ test("the list shows each worker's status, filters by status and search, and ref
   await expect(row(page, revoked.name).getByTestId("worker-status")).toHaveText("Revoked");
 
   await facets.getByRole("button", { name: /^All/ }).click();
-  await main.getByTestId("workers-search").fill("gpu"); // a label of the idle worker
+  await main.getByTestId("workers-search").fill("gpu");
   await expect(main.getByTestId("workers-table").locator("tbody tr")).toHaveCount(1);
   await expect(row(page, idle.name)).toBeVisible();
   await expect(page).toHaveURL(/\?view=workers&q=gpu$/);
@@ -94,7 +86,6 @@ test("the list shows each worker's status, filters by status and search, and ref
   await main.getByRole("button", { name: "Clear filters" }).click();
   await expect(main.getByTestId("workers-table").locator("tbody tr")).toHaveCount(3);
 
-  // The machine comes back: the list shows it within one refresh, without a reload.
   await heartbeat(offline.id);
   await expect(row(page, offline.name).getByTestId("worker-status")).toHaveText("Idle", { timeout: 15_000 });
   await expect(main.getByTestId("summary-idle").locator("dd").first()).toHaveText("2");
@@ -113,8 +104,8 @@ test("registering with a pairing code: the code counts down, and the dialog foll
   const dialog = page.getByTestId("register-dialog");
   await expect(dialog.getByRole("heading", { name: "Register a worker" })).toBeVisible();
   const choices = dialog.getByTestId("register-projects");
-  await expect(choices.getByRole("checkbox", { name: writable })).toBeChecked(); // the only one it can be
-  await expect(choices.getByRole("checkbox", { name: readOnly })).toHaveCount(0); // reader only: not offered
+  await expect(choices.getByRole("checkbox", { name: writable })).toBeChecked();
+  await expect(choices.getByRole("checkbox", { name: readOnly })).toHaveCount(0);
   await expect(dialog.getByTestId("register-warning")).toContainText("full permissions");
 
   await dialog.getByTestId("register-create").click();
@@ -135,11 +126,10 @@ test("registering with a pairing code: the code counts down, and the dialog foll
   expect(code).toMatch(/^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/);
   await expect(dialog.getByTestId("pairing-expires")).toHaveText(/^Expires in (10:00|9:[0-5]\d)$/);
   const first = await dialog.getByTestId("pairing-expires").textContent();
-  await expect(dialog.getByTestId("pairing-expires")).not.toHaveText(first ?? ""); // it ticks
+  await expect(dialog.getByTestId("pairing-expires")).not.toHaveText(first ?? "");
   await expect(dialog.getByTestId("pairing-join-command")).toContainText(`--code ${code}`);
   await expect(dialog.getByTestId("pairing-waiting")).toBeVisible();
 
-  // On the machine: evo-agents worker join --code ...
   const joined = await joinWithCode(code, `${name}.local`);
   expect(joined.status).toBe(201);
   const credential = (await joined.json()) as { token: string; worker: { id: number } };
@@ -155,7 +145,6 @@ test("registering with a pairing code: the code counts down, and the dialog foll
   await expect(page.locator("#main").getByTestId("worker-scope")).toContainText("macos");
   await expect(page.locator("#main").getByTestId("worker-offline")).toContainText("No heartbeat yet");
 
-  // The code was single use.
   expect((await joinWithCode(code)).status).toBe(403);
 });
 
@@ -163,7 +152,6 @@ test("a worker's page shows what its heartbeat reports, and drain, resume and re
   const me = await member([{ role: "writer", maxLevel: "internal" }]);
   const worker = await registerWorker(me, { name: uniqueName("desk"), projects: [me.projects[0]], slots: 2, labels: ["linux"] });
   await heartbeat(worker.id, { runtimes: RUNTIMES, checkouts: CHECKOUTS, secondsAgo: 5 });
-  // The strip draws the minutes the hub recorded for the worker's machine, which the stack's heartbeat does not write.
   await machineHistory(worker.id, { hours: 2, diskFrom: 120, diskTo: 118 });
 
   await page.goto(`/workers/${worker.id}`);
@@ -188,7 +176,6 @@ test("a worker's page shows what its heartbeat reports, and drain, resume and re
   await expect(strip.locator("[data-state]")).toHaveCount(96);
   await expect(main.getByTestId("worker-machine-link")).toHaveAttribute("href", /^\/workers\/machines\//);
 
-  // Drain: the name has to be typed.
   await main.getByTestId("worker-drain").click();
   const drain = page.getByTestId("drain-worker-dialog");
   await expect(drain.getByTestId("drain-worker-dialog-name")).toBeFocused();
@@ -202,12 +189,10 @@ test("a worker's page shows what its heartbeat reports, and drain, resume and re
   await expect(main.getByTestId("worker-draining")).toBeVisible();
   expect((await workersOf(me)).find((w) => w.id === worker.id)?.drained_at).not.toBeNull();
 
-  // Resume needs no name: it only lets the worker claim again.
   await main.getByTestId("worker-undrain").click();
   await expect(main.getByTestId("worker-status").first()).toHaveText("Idle");
   await expect(toast(page, `${worker.name} resumed`)).toContainText("It claims runs again.");
 
-  // Revoke: Escape leaves it alone; the typed name ends it.
   await main.getByTestId("worker-revoke").click();
   const revoke = page.getByTestId("revoke-worker-dialog");
   await expect(revoke).toContainText("This cannot be undone");
@@ -240,7 +225,6 @@ test("the owner keeps a worker to runs dispatched from the web, which a token ca
   await expect(main.getByTestId("worker-dispatch")).toHaveText(`${me.login} only, from the web`);
   expect(await dispatchFromOf()).toBe("web");
 
-  // The member's own machine token is refused, so a token that leaked cannot open the worker again.
   const api = bearerClient(await machineToken(me));
   const refused = await api.POST("/v1/workers/{worker_id}/dispatch-from", {
     params: { path: { worker_id: worker.id } },
@@ -250,16 +234,14 @@ test("the owner keeps a worker to runs dispatched from the web, which a token ca
   expect(refused.error?.message).toContain("web session only");
   expect(await dispatchFromOf()).toBe("web");
 
-  // A hub admin sees the setting, without the switch.
-  await signOut(page); // of the hub and the fake GitHub
+  await signOut(page);
   await signInAs(ADMIN_ACCOUNT);
   await page.goto(`/workers/${worker.id}`);
   await expect(main.getByTestId("worker-dispatch")).toHaveText(`${me.login} only, from the web`);
   await expect(main.getByTestId("worker-as-admin")).toBeVisible();
   await expect(main.getByTestId("worker-dispatch-from")).toHaveCount(0);
-  await expect(main.getByTestId("worker-settings")).toHaveCount(0); // the values show in Scope, without the form
+  await expect(main.getByTestId("worker-settings")).toHaveCount(0);
 
-  // The owner turns it off again, from its label.
   await signOut(page);
   await signInAs(me);
   await page.goto(`/workers/${worker.id}`);
@@ -272,8 +254,6 @@ test("the owner keeps a worker to runs dispatched from the web, which a token ca
 });
 
 test("the owner changes a worker's slots, labels, plugins and name, and the hub's refusals show at the form", async ({ page, member }) => {
-  // An admin of the project: the worker is a node of the pool of its default agent, which only an admin reads, and the
-  // form edits the worker's own labels once it knows the pool's.
   const me = await member([{ role: "admin", maxLevel: "internal" }]);
   const project = me.projects[0];
   await seedRunPlan(me, project);
@@ -281,7 +261,7 @@ test("the owner changes a worker's slots, labels, plugins and name, and the hub'
   const other = await registerWorker(me, { name: uniqueName("taken"), projects: [project] });
   await dispatch(me, project, READY_STEPS);
   expect(await claimRun(live)).not.toBeNull();
-  expect(await claimRun(live)).toBeNull(); // its one slot is taken
+  expect(await claimRun(live)).toBeNull();
 
   await page.goto(`/workers/${live.worker.id}`);
   const main = page.locator("#main");
@@ -296,16 +276,14 @@ test("the owner changes a worker's slots, labels, plugins and name, and the hub'
   await expect(slots).toHaveValue("1");
   await expect(main.getByTestId("worker-scope")).toContainText("1 of 1 in use");
   await expect(main.getByTestId("worker-runs")).toContainText("Holds 1 run now, no slot free.");
-  await expect(settings.getByTestId("worker-settings-save")).toBeDisabled(); // nothing changed yet
+  await expect(settings.getByTestId("worker-settings-save")).toBeDisabled();
 
-  // Out of range: said at the field, and nothing is sent.
   await slots.fill("17");
   await settings.getByTestId("worker-settings-save").click();
   await expect(settings).toContainText("Enter a whole number from 1 to 16.");
   await expect(slots).toHaveAttribute("aria-invalid", "true");
   await expect(slots).toBeFocused();
 
-  // A name another worker of mine has: the hub's 409 shows at the name field.
   await slots.fill("2");
   await name.fill(other.name);
   await settings.getByTestId("worker-settings-save").click();
@@ -313,12 +291,10 @@ test("the owner changes a worker's slots, labels, plugins and name, and the hub'
   await expect(name).toHaveAttribute("aria-invalid", "true");
   expect((await workersOf(me)).find((w) => w.id === live.worker.id)).toMatchObject({ name: live.worker.name, slots: 1 });
 
-  // Discard puts back what the hub holds.
   await settings.getByTestId("worker-settings-discard").click();
   await expect(name).toHaveValue(live.worker.name);
   await expect(settings.getByTestId("worker-settings-discard")).toHaveCount(0);
 
-  // A plugin id the hub does not take: said at the field, and nothing is sent.
   await plugins.fill("Sandbox");
   await settings.getByTestId("worker-settings-save").click();
   await expect(settings).toContainText("Not a plugin id: Sandbox.");
@@ -339,19 +315,17 @@ test("the owner changes a worker's slots, labels, plugins and name, and the hub'
   await expect(main.getByTestId("worker-runs")).toContainText("Holds 1 run now, 1 slot free.");
   await expect(slots).toHaveValue("2");
   await expect(settings.getByTestId("worker-settings-save")).toBeDisabled();
-  // Its own labels, then its pool's name, as a node of the pool of the project's default agent lists them.
   expect((await workersOf(me)).find((w) => w.id === live.worker.id)).toMatchObject({
     name: renamed,
     slots: 2,
     labels: ["gpu", "linux", `pool=agent-${project}`],
     plugins: ["sandbox"],
   });
-  expect(await claimRun(live)).not.toBeNull(); // the hub counts the held runs against the new slots
+  expect(await claimRun(live)).not.toBeNull();
 
-  // The list shows the new values.
   await page.goto("/workers?view=workers");
   await expect(row(page, renamed)).toContainText("2/2");
-  await page.locator("#main").getByTestId("workers-search").fill("linux"); // a new label
+  await page.locator("#main").getByTestId("workers-search").fill("linux");
   await expect(page.locator("#main").getByTestId("workers-table").locator("tbody tr")).toHaveCount(1);
   await expect(row(page, renamed)).toBeVisible();
 });
@@ -365,7 +339,7 @@ test("the owner adds and drops the projects a worker serves, and a project it st
   await seedRunPlan(me, first);
   const live = await liveWorker(me, first, uniqueName("serving"));
   await dispatch(me, first, READY_STEPS);
-  expect(await claimRun(live)).not.toBeNull(); // it holds a run of the first project
+  expect(await claimRun(live)).not.toBeNull();
   const projectsOf = async () => (await workersOf(me)).find((w) => w.id === live.worker.id)?.projects;
 
   await page.goto(`/workers/${live.worker.id}`);
@@ -377,8 +351,6 @@ test("the owner adds and drops the projects a worker serves, and a project it st
   await expect(firstBox).toBeChecked();
   await expect(secondBox).not.toBeChecked();
 
-  // None at all: said at the field, and nothing is sent. The box shows checked in the server's HTML, and a click before
-  // the page hydrates is undone by it: unchecking again keeps it unchecked, so retry until it stays so.
   await expect(async () => {
     await firstBox.uncheck({ timeout: 1_000 });
     await expect(firstBox).not.toBeChecked({ timeout: 1_000 });
@@ -386,7 +358,6 @@ test("the owner adds and drops the projects a worker serves, and a project it st
   await settings.getByTestId("worker-settings-save").click();
   await expect(settings).toContainText("Choose one project at least.");
 
-  // Dropping the project of the run it holds: the hub's 409 shows at the field, and nothing changes.
   await secondBox.check();
   await settings.getByTestId("worker-settings-save").click();
   await expect(settings).toContainText("The hub keeps the projects as they were");
@@ -418,7 +389,6 @@ test("a worker's page links the commit it runs, and its owner locks its version,
   await expect(commit).toHaveAttribute("href", `https://github.com/maycuatroi1/evo-agents/commit/${AGENT_COMMIT}`);
   await expect(commit).toHaveAttribute("target", "_blank");
   await expect(version.getByTestId("worker-updates")).toContainText("Runs the commit nightly points to.");
-  // Its updates go as they should, and nothing on the page says so.
   await expect(main.getByTestId(/^worker-update-/)).toHaveCount(0);
 
   const settings = main.getByTestId("worker-settings");
@@ -430,7 +400,6 @@ test("a worker's page links the commit it runs, and its owner locks its version,
   await expect(version.getByTestId("worker-updates")).toHaveText("Locked: it stays on this version until you unlock it in Settings.");
   expect(await lockedOf()).toBe(true);
 
-  // The hub refuses (here it cannot write): said under the switch, which stays as the hub holds it.
   const patchOf = `**/v1/workers/${worker.id}`;
   await page.route(patchOf, (route) =>
     route.request().method() === "PATCH"
@@ -444,9 +413,8 @@ test("a worker's page links the commit it runs, and its owner locks its version,
   await expect(toggle).toBeChecked();
   expect(await lockedOf()).toBe(true);
 
-  // The next flip reaches the hub, and the refusal goes.
   await page.unroute(patchOf);
-  await settings.getByTestId("worker-version-lock").getByText("Lock version").click(); // from its label
+  await settings.getByTestId("worker-version-lock").getByText("Lock version").click();
   await expect(toggle).not.toBeChecked();
   await expect(refused).toHaveCount(0);
   await expect(toast(page, `${worker.name} updates itself again`)).toContainText("installs nightly whenever it holds no run");
@@ -463,7 +431,6 @@ test("the list and a worker's page say only what went wrong with its updates", a
   const manual = await named("manual");
   const stuck = await named("stuck");
   const now = new Date().toISOString();
-  // A wait of two hours is usual, and an older daemon says nothing of updates: neither shows anything.
   await heartbeat(fine.id, { agentCommit: AGENT_COMMIT, selfUpdate: { state: "waiting", nightly_commit: NIGHTLY_COMMIT }, selfUpdateHours: 2 });
   await heartbeat(older.id);
   await heartbeat(failed.id, {
@@ -487,7 +454,7 @@ test("the list and a worker's page say only what went wrong with its updates", a
   await expect(main.getByTestId("worker-update-failed")).toContainText("Its last update to nightly failed on");
   await expect(main.getByTestId("worker-update-error")).toHaveText("uv tool install exited 2: no matching distribution");
   await expect(main.getByTestId("worker-updates")).toContainText("Waiting for an idle moment to install def5678");
-  await expect(main.getByTestId("worker-update-waiting")).toHaveCount(0); // its wait is short
+  await expect(main.getByTestId("worker-update-waiting")).toHaveCount(0);
 
   await page.goto(`/workers/${manual.id}`);
   await expect(main.getByTestId("worker-update-unsupported")).toContainText("not started by launchd or systemd");
@@ -500,7 +467,6 @@ test("the list and a worker's page say only what went wrong with its updates", a
   await page.goto(`/workers/${stuck.id}`);
   await expect(main.getByTestId("worker-update-waiting")).toContainText("drain it, then resume it once it shows the new commit");
 
-  // Its owner locks it to keep it where it is: the note and the pill go.
   await main.getByRole("switch", { name: "Lock version" }).click();
   await expect(main.getByTestId("worker-update-waiting")).toHaveCount(0);
   await page.goto("/workers?view=workers");
@@ -529,13 +495,11 @@ test("its owner asks a worker behind nightly to update now, sees what it waits f
   await expect(panel.getByTestId("update-now-status")).toHaveAttribute("data-phase", "asked");
   expect(await updateNowOf()).toMatchObject({ ended_at: null, outcome: null });
 
-  // Its daemon took the request and holds no run: the page says it updates once its install is idle.
   const requestedAt = (await updateNowOf())?.requested_at ?? "";
   await heartbeat(worker.id, { selfUpdate: { state: "waiting", nightly_commit: NIGHTLY_COMMIT, update_now: { requested_at: requestedAt, ended: null } } });
   await page.reload();
   await expect(panel.getByTestId("update-now-status")).toHaveAttribute("data-phase", "starting");
 
-  // The hub refuses the cancel (here it cannot write): said under the button, which stays as the hub holds it.
   const cancelOf = `**/v1/workers/${worker.id}/update-now/cancel`;
   await page.route(cancelOf, (route) => route.fulfill({ status: 503, json: { error: "service_unavailable", message: "the database is read-only" } }));
   const cancel = panel.getByRole("button", { name: "Cancel" });
@@ -552,7 +516,6 @@ test("its owner asks a worker behind nightly to update now, sees what it waits f
   await expect(panel.getByRole("button", { name: "Update now" })).toBeVisible();
   expect(await updateNowOf()).toMatchObject({ outcome: "cancelled" });
 
-  // Locked, the button is greyed with why.
   await main.getByRole("switch", { name: "Lock version" }).click();
   await expect(panel.getByTestId("update-now-hint")).toHaveAttribute("data-blocked", "locked");
   await expect(panel.getByRole("button", { name: "Update now" })).toHaveAttribute("aria-disabled", "true");
@@ -562,8 +525,6 @@ test("the Version card shows the commit nightly points to as the hub read it, in
   const me = await member([{ role: "writer", maxLevel: "internal" }]);
   const worker = await registerWorker(me, { name: uniqueName("reader"), projects: [me.projects[0]] });
   await heartbeat(worker.id, { agentCommit: NIGHTLY_COMMIT, selfUpdate: { state: "current", nightly_commit: NIGHTLY_COMMIT } });
-  // The hub's read is one row for the whole hub, so the specs running beside this one keep theirs: the answer is edited.
-  // The server renders the page from the hub's own answer, so the edited one shows from the browser's first refresh.
   test.slow();
   const REFRESH = { timeout: 15_000 };
   let readAt = new Date().toISOString();
@@ -578,7 +539,7 @@ test("the Version card shows the commit nightly points to as the hub read it, in
   const read = version.getByTestId("worker-hub-nightly");
   await expect(read.getByRole("link", { name: "def5678 on GitHub (opens in a new tab)" })).toBeVisible(REFRESH);
   await expect(read.getByTestId("worker-hub-nightly-stale")).toHaveCount(0);
-  await expect(version.getByTestId("update-now")).toHaveCount(0); // it runs nightly: nothing to offer
+  await expect(version.getByTestId("update-now")).toHaveCount(0);
 
   readAt = new Date(Date.now() - 25 * 60 * 1000).toISOString();
   await page.reload();
@@ -604,12 +565,12 @@ test("a worker token on the admin tokens page says so, and revoking it revokes t
   await expect(toast(page, /Token \d+ of .+ revoked/)).toBeVisible();
   expect((await workersOf(owner)).find((w) => w.id === worker.id)?.status).toBe("revoked");
 
-  await page.goto(`/workers/${worker.id}`); // a hub admin sees every worker, revoked ones included
+  await page.goto(`/workers/${worker.id}`);
   await expect(page.locator("#main").getByTestId("worker-revoked")).toBeVisible();
 });
 
 test.describe("in Vietnamese", () => {
-  test.use({ uiLocale: "vi" }); // the assertions below read the Vietnamese copy of messages/vi.json
+  test.use({ uiLocale: "vi" });
 
   test("the workers page keeps the English terms", async ({ page, member }) => {
     const me = await member([{ role: "writer", maxLevel: "internal" }]);
@@ -634,7 +595,6 @@ test("the owner shares a worker from its Sharing card, which a hub admin does no
   const main = page.locator("#main");
   const card = main.getByTestId("worker-sharing");
   await expect(card.getByRole("heading", { name: "Sharing" })).toBeVisible();
-  // Nothing is wrong with a worker shared with no unit: no pill, and its switch is free.
   await expect(card.getByTestId("worker-doctor-none")).toBeVisible();
   await expect(card.getByTestId("worker-doctor-high")).toHaveCount(0);
   await expect(card.getByTestId("worker-shared-locked")).toHaveCount(0);
@@ -660,7 +620,6 @@ test("its owner installs a browser on a worker from its page, sees it installing
   await heartbeat(worker.id, { runtimes: RUNTIMES, features: [] });
   const installOf = async () => (await workersOf(me)).find((w) => w.id === worker.id)?.browser_install;
 
-  // An older daemon cannot install from the hub: the button is greyed with what to do instead.
   await page.goto(`/workers/${worker.id}`);
   const line = page.locator("#main").getByTestId("worker-browser");
   await expect(line).toHaveAttribute("data-offer", "blocked");
@@ -681,7 +640,6 @@ test("its owner installs a browser on a worker from its page, sees it installing
   await expect(line.getByTestId("worker-browser-status")).toHaveCount(0);
   expect(await installOf()).toMatchObject({ outcome: "cancelled" });
 
-  // Its heartbeat reports Chromium: the line says which, with no button.
   const chromium = { chromium: "153.0.8010.12", display: "headless", max: 2, sandbox: true };
   await heartbeat(worker.id, { features: ["browser_install", "browser"], browser: chromium });
   await page.reload();

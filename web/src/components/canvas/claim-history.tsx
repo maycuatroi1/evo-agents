@@ -22,14 +22,12 @@ import { useCanvasWrite } from "./hooks";
 import { baselineHref } from "./links";
 import { conflictsOf } from "./model";
 
-/** What a rev was: an edit, an undo of rev n, a baseline's decision, the import, a proposal accepted. */
 function RevKind({ rev }: { rev: CanvasRev }) {
   const t = useTranslations("canvas.history");
   if (rev.change === "undo" && rev.undo_of) return <>{t("undoOf", { rev: rev.undo_of })}</>;
   return <>{t(`change.${rev.change}`)}</>;
 }
 
-/** Two revs side by side through the hub's diff (GET .../claims/{ref}/diff): what changed from one to the other. */
 function CompareRevs({ project, slug, claim }: { project: string; slug: string; claim: CanvasClaimDetail }) {
   const t = useTranslations("canvas.history");
   const ids = useId();
@@ -74,11 +72,6 @@ function CompareRevs({ project, slug, claim }: { project: string; slug: string; 
   );
 }
 
-/**
- * A claim's history, the newest rev first: what each rev changed, field by field, who wrote it (a person, an agent for
- * a member, the hub) and why. A writer undoes the current rev, which writes the rev before it again as a new rev, so an
- * undo can be undone too; a claim someone changed since the page loaded refuses it (409) and says who.
- */
 export function ClaimHistory({ project, slug, claim, writer }: { project: string; slug: string; claim: CanvasClaimDetail; writer: boolean }) {
   const t = useTranslations("canvas.history");
   const { busy, refused, run } = useCanvasWrite(project, slug);
@@ -139,7 +132,6 @@ export function ClaimHistory({ project, slug, claim, writer }: { project: string
   );
 }
 
-/** The baseline whose decision wrote a rev, named by its reason ("baseline 3: CL-1 accepted"). */
 function BaselineLink({ project, slug, reason }: { project: string; slug: string; reason: string }) {
   const found = /^baseline ([0-9]+):/.exec(reason);
   if (!found) return null;

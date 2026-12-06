@@ -19,20 +19,6 @@ import { InspectorPanel, InspectorSheet, useWideInspector } from "./step-graph-i
 import { StepEdge, type StepFlowEdge, type StepFlowNode, StepNode } from "./step-graph-parts";
 import { useSelectedStep } from "./step-view";
 
-/**
- * The Graph view of a plan's steps: the layout of lib/plan-graph drawn by React Flow, read only. A legend above the
- * canvas counts the steps by status and the Ready ones, says what solid and dashed lines mean and how many
- * dependencies are not drawn, with the zoom and fit buttons at its end. The canvas opens on the whole plan, never past
- * zoom 1, unless that would be too small to read: then at zoom 0.6 from the top row (openingViewport), Fit still showing
- * all of it. A drag pans, the wheel scrolls the page. Loaded on demand (step-graph-lazy.tsx).
- *
- * A click, Enter or Space on a step selects it (the URL's `step`): the steps outside its ancestors and descendants dim,
- * and the inspector shows it (step-graph-inspector.tsx). Tab reaches the steps; the arrows move between them, Up and
- * Down to the nearest step of the row above or below, Left and Right along the row; Esc closes the inspector and
- * leaves the focus on the step. A step the focus or the inspector moves to is brought into view, at once under
- * prefers-reduced-motion.
- */
-
 const NODE_TYPES = { step: StepNode };
 const EDGE_TYPES = { step: StepEdge };
 
@@ -68,7 +54,6 @@ function Graph({ project, planId, steps, acceptance, matching }: StepGraphProps)
     },
     [graph],
   );
-  /** Pans the canvas, keeping its zoom, so the step's box is inside it; nothing when it already is. */
   const reveal = useCallback(
     (key: string) => {
       const node = graph.nodes.find((n) => n.key === key);
@@ -88,7 +73,6 @@ function Graph({ project, planId, steps, acceptance, matching }: StepGraphProps)
   const open = (key: string | undefined) => {
     if (key) select(key);
   };
-  /** From the inspector: select the step, bring it into view, and keep the focus where a keyboard user can go on. */
   const jump = (key: string) => {
     open(key);
     reveal(key);
@@ -125,9 +109,6 @@ function Graph({ project, planId, steps, acceptance, matching }: StepGraphProps)
           position: { x: node.x, y: node.y },
           width: node.width,
           height: node.height,
-          // The handles are declared rather than measured: these nodes are rebuilt on every selection without
-          // `measured`, which drops the measured handles, and a line waits for them; under load the re-measure could
-          // be lost and the graph stayed without lines.
           handles: [
             { type: "target", position: Position.Top, x: node.width / 2, y: 0, width: 1, height: 1 },
             { type: "source", position: Position.Bottom, x: node.width / 2, y: node.height, width: 1, height: 1 },

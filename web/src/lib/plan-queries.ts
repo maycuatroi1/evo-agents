@@ -3,10 +3,6 @@ import { queryOptions } from "@tanstack/react-query";
 import { call } from "@/lib/api/client";
 import type { ApiSource } from "@/lib/queries";
 
-/**
- * The reads of a project's plans, as TanStack Query options shared by the server (prefetch) and the browser (see
- * `src/lib/queries.ts`). Every one is a GET: the web never writes a plan.
- */
 export const planKeys = {
   all: (project: string) => ["projects", project, "plans"] as const,
   one: (project: string, plan: string) => ["projects", project, "plans", plan] as const,

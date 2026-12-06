@@ -7,10 +7,6 @@ import { cn } from "@/lib/utils";
 
 import { useWorkDuration } from "./work-status";
 
-/**
- * Each kind of bar on the timeline: colour only for state (web/DESIGN.md, Colour), and a shape that tells them apart
- * without it: queued an empty dashed outline, parked a soft fill inside a solid edge, waiting a neutral fill.
- */
 const BAR_LOOK: Record<BarKind, string> = {
   queued: "border border-dashed border-neutral-solid bg-transparent",
   running: "bg-running",
@@ -21,7 +17,6 @@ const BAR_LOOK: Record<BarKind, string> = {
 };
 const LEGEND: readonly BarKind[] = ["queued", "running", "done", "failed", "parked", "waiting"];
 
-/** A decision that asks a person: a mark in `attention-solid` from the moment it was asked. */
 function Mark({ mark, left, label }: { mark: TimelineMark; left: number; label: string }) {
   return (
     <li className="absolute inset-y-0 w-0" style={{ left: `${left}%` }} data-testid="system-timeline-mark" data-decision={mark.decision_id} data-state={mark.state}>
@@ -50,12 +45,6 @@ function Key() {
   );
 }
 
-/**
- * The timeline of one work by agent (web/DESIGN.md, Observe: work and timeline): a lane per agent with a bar for each
- * stretch of its runs (queued, running, then done or failed once the run ended so, parked, waiting for an answer), a
- * mark where a decision asked a person, the time since the work started under it and the key. Each bar says what it is
- * and when to a screen reader. A bar still going runs on to now.
- */
 export function WorkTimeline({ timeline, now, names }: { timeline: TraceTimeline; now: number; names: ReadonlyMap<string, string> }) {
   const t = useTranslations("systems.observe.work.timeline");
   const format = useFormatter();

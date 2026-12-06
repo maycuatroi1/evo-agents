@@ -12,23 +12,16 @@ type Schemas = components["schemas"];
 export type Decision = Schemas["Decision"];
 export type DecisionList = Schemas["DecisionList"];
 
-/** Where the web shows a decision and its answer form, as the hub's notifications link to it (`decision_link`). */
 export function decisionHref(id: number): Route {
   return `/inbox?decision=${id}` as Route;
 }
 
-/** The id of a decision's card on its run's page, which the trace's "Asked you" links to. */
 export function decisionAnchor(id: number): string {
   return `run-decision-${id}`;
 }
 
-/** `MAX_OPEN_DECISIONS` of the API: a run's agent has at most 20 decisions open at once. */
 export const MAX_OPEN_DECISIONS = 20;
 
-/**
- * The open decisions of one run, newest first, all of them: the plan's banner links to the latest, and the run's page
- * shows each with its answer form.
- */
 export const openDecisionsQuery = (api: ApiSource, project: string, runId: number) =>
   queryOptions({
     queryKey: ["projects", project, "decisions", { run: runId, state: "open" }] as const,
@@ -41,10 +34,8 @@ export const openDecisionsQuery = (api: ApiSource, project: string, runId: numbe
       ),
   });
 
-/** The most decisions a run's chat reads of one run, `MAX_LIST` of the API's list. */
 const MAX_CHAT_DECISIONS = 200;
 
-/** Every decision of one run, in any state, newest first: an author run's chat shows them all. */
 export const runDecisionsQuery = (api: ApiSource, project: string, runId: number) =>
   queryOptions({
     queryKey: ["projects", project, "decisions", { run: runId }] as const,

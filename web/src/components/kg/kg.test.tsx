@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -187,7 +186,7 @@ describe("build status", () => {
     expect(note).toHaveAttribute("data-state", "pruned");
     expect(note).toHaveTextContent("Đã xoá");
     expect(note.querySelector("time")).toHaveAttribute("dateTime", "2026-10-05T03:31:00Z");
-    expect(screen.getByTestId("graph-content-hash")).toHaveTextContent("sha256:" + "ab".repeat(32)); // still described
+    expect(screen.getByTestId("graph-content-hash")).toHaveTextContent("sha256:" + "ab".repeat(32));
     again();
 
     renderVi(<GraphInUse graph={undefined} />);
@@ -197,14 +196,14 @@ describe("build status", () => {
 
   it("reads the newest build whose graph the tables hold, and the history shows every artifact's state", () => {
     const builds = [
-      succeeded(15, { graph_kept: false }), // succeeded, its graph not written to the tables yet
+      succeeded(15, { graph_kept: false }),
       succeeded(14, { artifact_sha256: null, artifact_size: null }),
       succeeded(13, { artifact_reused_from: 11 }),
       succeeded(12, { artifact_sha256: null, artifact_pruned_at: "2026-10-05T03:31:00Z" }),
       succeeded(11),
       { ...succeeded(10), status: "failed" as const, graph_kept: false, artifact_sha256: null, error: "boom" },
     ];
-    expect(latestSucceeded(builds)?.id).toBe(14); // a build without an artifact is read from the tables
+    expect(latestSucceeded(builds)?.id).toBe(14);
     expect(latestSucceeded(builds.slice(2, 4))?.id).toBe(13);
     renderVi(<BuildHistory builds={builds} now={null} />);
     const states = screen.getAllByTestId("build-artifact").map((cell) => cell.getAttribute("data-state"));
@@ -425,14 +424,14 @@ describe("knowledge graph overview", () => {
     const builds = [failed(6), failed(5), slow, hidden, { ...hidden, id: 2, status: "running" as const, finished_at: null }];
     const record = buildRecord(builds);
     expect(record).toMatchObject({ finished: 4, succeeded: 2, failed: 2 });
-    expect(record.runs).toEqual([57_000, 180_000]); // oldest first
+    expect(record.runs).toEqual([57_000, 180_000]);
     expect(median(record.runs)).toBe(118_500);
     expect(median([])).toBeNull();
 
     const { unmount } = renderVi(<BuildFigures builds={builds} visible={null} />);
     const cell = screen.getByTestId("summary-succeeded-value");
     expect(cell).toHaveTextContent("2trên 4");
-    expect(cell).not.toHaveClass("text-attention"); // half failed: not most
+    expect(cell).not.toHaveClass("text-attention");
     expect(screen.getByTestId("summary-build-time-value")).toHaveTextContent("1 phút 58 giây");
     unmount();
     renderVi(<BuildFigures builds={[failed(7), ...builds]} visible={null} />);

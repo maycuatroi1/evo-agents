@@ -5,20 +5,12 @@ import { Area, AreaChart, ReferenceLine, XAxis, YAxis } from "recharts";
 import { type ChartConfig, ChartContainer } from "@/components/ui/chart";
 import type { ChartPoint } from "@/lib/machine-page";
 
-/** A chart of the Health card: 110 px high, the width of its panel. */
 export const MACHINE_CHART_HEIGHT = 110;
 
 const CONFIG = { value: { label: "value", color: "var(--chart-1)" } } satisfies ChartConfig;
 
 export type ChartLine = { value: number; color: string; dashed?: boolean };
 
-/**
- * One series of a machine's Health card, drawn by Recharts through shadcn's chart (web/DESIGN.md, Charts and Machine
- * page): the measure in `chart-1` over a `brand-soft` area, `chart-grid` rules at the top and bottom of its scale, and
- * its thresholds as lines across. A bucket the hub has no sample of breaks the line. It is drawn for the eye only:
- * the panel names the value, the peak and the thresholds in words, so the chart is hidden from assistive technology.
- * Loaded on demand (`next/dynamic`), so Recharts is not in the page's first load.
- */
 export default function MachineChart({
   points,
   domain,

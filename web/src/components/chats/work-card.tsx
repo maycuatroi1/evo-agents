@@ -22,17 +22,10 @@ import { AskStatus } from "./work-ask";
 import { useWaitingLine, useWorkTime } from "./work-look";
 import { useOpenThread } from "./open-thread";
 
-/** Tailwind's md (48rem): from there the card opens with its details shown; below, folded to its figures. */
 const OPEN_QUERY = "(min-width: 48rem)";
 
 export type WorkCardState = { status: "pending" } | { status: "error"; error: ApiErrorInfo; retry: () => void } | { status: "success"; card: WorkCard };
 
-/**
- * The work card pinned over a work chat's messages (web/DESIGN.md, Work card): what the work waits for, its runs, cost,
- * deepest hop and time against its revision's limits, and, unfolded, its goal and when it is done, the sub-tasks (each
- * row opens the thread of the agent asked) and the decisions. `answer` draws the answer form of an open decision that
- * asks the visitor, so it is answered in the card. From 768 px the card opens unfolded, below it folded to its figures.
- */
 export function WorkPinned({ state, chatId, me, answer }: { state: WorkCardState; chatId: number; me: string | null; answer?: (decision: WorkDecision) => ReactNode }) {
   const t = useTranslations("chats.work.card");
   const wide = useMediaQuery(OPEN_QUERY);

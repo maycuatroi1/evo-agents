@@ -5,13 +5,6 @@ import type { components } from "@/lib/api/schema";
 import { call } from "@/lib/api/client";
 import type { ApiSource } from "@/lib/queries";
 
-/**
- * The reads of plugins that the shell makes too (docs/plugins.md): a project's plugins, for its members (GET
- * /v1/projects/{p}/plugins and .../plugins/{name}: what each asks for, whether the project enabled it, its pages),
- * which the menu and the guard of a plugin's pages read, the keys of every plugin query, and where a plugin's pages
- * are. The reads only the plugin pages make (the store, the layers of a config) are components/plugins/queries.ts,
- * so the shell's chunks do not carry them.
- */
 type Schemas = components["schemas"];
 export type Plugin = Schemas["Plugin"];
 export type PluginDetail = Schemas["PluginDetail"];
@@ -68,12 +61,9 @@ export function projectPluginHref(project: string, name: string): Route {
   return `${projectPluginsHref(project)}/${encodeURIComponent(name)}` as Route;
 }
 
-/** A plugin's page in a project: /p/<project>/x/<plugin>/<page>, framed or native. */
 export function pluginPageHref(project: string, plugin: string, page: string): Route {
   return `/p/${encodeURIComponent(project)}/x/${encodeURIComponent(plugin)}/${encodeURIComponent(page)}` as Route;
 }
 
-/** A plugin's id, as its manifest gives it (evo_agents.plugins.manifest.PLUGIN_ID). */
 export const PLUGIN_NAME = /^[a-z][a-z0-9-]{0,62}$/;
-/** A page's name (plugin.schema.json, $defs.page). */
 export const PAGE_NAME = /^[a-z][a-z0-9_-]{0,62}$/;

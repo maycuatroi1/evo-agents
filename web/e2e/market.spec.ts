@@ -13,20 +13,8 @@ import { expandInbox } from "./support/inbox";
 import { apiOf } from "./support/memories";
 import { toast } from "./support/toast";
 
-/**
- * Criteria a5 and a6 of plan plugin-market in the browser, against the real API (docs/market.md): a hub admin adds a
- * market, a GitHub repo with a plugin-market-v1 index; every member browses its plugins with search and industry and
- * category filters and reads a plugin's publisher, signing identity, permissions, version, price and status, a core
- * plugin of the image reading as in the image; a hub admin installs a free one from its GitHub release, asked first
- * to trust its new publisher, and upgrades it on a new release; a project's admin asks the hub admins for one, which
- * lands in their Inbox. GitHub is the stack's fake (hub_stack.py, market_seed.py): each test seeds a market and plugin
- * of its own, whose releases an Ed25519 key of the Python tests signs.
- *
- * The screens are checked with axe in light and dark, at 1440 and 375 px, and written to E2E_SCREENSHOT_DIR when set.
- */
 test.skip(isDeployed, "seeds markets and releases on the local stack's fake GitHub");
 
-/** How the hub names lumen's Ed25519 signer: the id of its key. */
 const LUMEN_IDENTITY = /ed25519:[0-9a-f]{16}/;
 
 type Seeded = { market: string; repo: string; plugin: string; name: string; signer: string };
@@ -41,7 +29,6 @@ async function stack<T>(route: string, body: unknown): Promise<T> {
   return (await response.json()) as T;
 }
 
-/** A market repo of its own on the fake GitHub, with a free plugin of lumen's released at 1.0.0. */
 async function seedMarket(): Promise<Seeded> {
   const tag = Math.random().toString(16).slice(2, 10);
   const seeded = { market: `northwind/market-${tag}`, repo: `lumen-labs/notes-${tag}`, plugin: `lumen-notes-${tag}`, name: `Lumen notes ${tag}` };
@@ -49,7 +36,6 @@ async function seedMarket(): Promise<Seeded> {
   return { ...seeded, signer };
 }
 
-/** Add the seeded market through the API, as `evo-agents hub market add` does; its source id. */
 async function addSource(seeded: Seeded): Promise<number> {
   const api = await apiOf(ADMIN_ACCOUNT);
   const source = await call(api.POST("/v1/market/sources", { body: { repo: seeded.market, ref: "main", path: "market.json", token: null } }));
@@ -77,7 +63,6 @@ test("a hub admin adds a market, members browse it, and the admin installs, upgr
   const seeded = await seedMarket();
   await signInAs(ADMIN_ACCOUNT);
 
-  // Add the market from the admin area, by its github.com address.
   await page.goto("/admin/market");
   await expect(page.getByTestId("admin-nav").getByRole("link", { name: "Market" })).toHaveAttribute("aria-current", "page");
   await main(page).getByTestId("market-source-add").click();
@@ -88,7 +73,6 @@ test("a hub admin adds a market, members browse it, and the admin installs, upgr
   const sourceRow = main(page).getByTestId("market-sources").locator("tr", { has: page.locator(`[data-source-repo="${seeded.market}"]`) });
   await expect(sourceRow).toContainText("Northwind market");
 
-  // Browse: search, then the industry and category filters, all kept in the address.
   await page.goto("/market");
   await expect(page.getByTestId("nav-market")).toHaveAttribute("aria-current", "page");
   const table = main(page).getByTestId("market-table");
@@ -109,7 +93,6 @@ test("a hub admin adds a market, members browse it, and the admin installs, upgr
   await expect(freeRow.getByTestId("market-status")).toHaveAttribute("data-status", "not_installed");
   await expect(freeRow.getByTestId("market-price")).toHaveText("Free");
 
-  // The plugin's page: its publisher and signer, permissions, version, price and status.
   await free.click();
   await expect(page).toHaveURL(new RegExp(`/market/\\d+/${seeded.plugin}$`));
   const source = Number(new URL(page.url()).pathname.split("/")[2]);
@@ -124,7 +107,6 @@ test("a hub admin adds a market, members browse it, and the admin installs, upgr
   await expect(detail.getByTestId("market-installed")).toContainText("None");
   await expect(detail.locator('[data-permission="runs:read"]')).toBeVisible();
 
-  // Install: the hub asks before trusting lumen's signer, then installs from the release.
   await detail.getByTestId("market-install").click();
   const trust = page.getByTestId("market-trust-dialog");
   await expect(trust).toContainText("Trust Lumen Labs?");
@@ -137,7 +119,6 @@ test("a hub admin adds a market, members browse it, and the admin installs, upgr
   await expect(detail.getByTestId("market-installed")).toContainText("1.0.0");
   await expect(detail.getByTestId("market-trusted")).toContainText("Trusted");
 
-  // A new release: a refresh reads it, and the upgrade installs it without asking again.
   await stack("/market/release", { repo: seeded.repo, plugin: seeded.plugin, name: seeded.name, version: "1.1.0" });
   await page.goto("/admin/market");
   await sourceRow.getByTestId("market-source-refresh").click();
@@ -149,7 +130,6 @@ test("a hub admin adds a market, members browse it, and the admin installs, upgr
   await expect(detail.getByTestId("market-status")).toHaveAttribute("data-status", "installed");
   await expect(detail.getByTestId("market-installed")).toContainText("1.1.0");
 
-  // A core plugin of the image reads as in it, and installs from nowhere; a paid one needs a license.
   await page.goto(`/market/${source}/notes`);
   await expect(detail.getByTestId("market-status")).toHaveAttribute("data-status", "in_image");
   await expect(detail.getByTestId("market-reason")).toBeVisible();
@@ -159,7 +139,6 @@ test("a hub admin adds a market, members browse it, and the admin installs, upgr
   await expect(detail.getByTestId("market-price")).toContainText("per hub a month");
   await expect(detail.getByTestId("market-license")).toBeVisible();
   await expect(detail.getByTestId("market-install")).toHaveCount(0);
-  // A hub admin buys it for some months: the dialog totals the order and says it trusts the new publisher.
   await detail.getByTestId("market-buy").click();
   const buying = page.getByTestId("market-buy-dialog");
   await buying.getByTestId("market-buy-months").fill("3");
@@ -168,7 +147,6 @@ test("a hub admin adds a market, members browse it, and the admin installs, upgr
   await expect(buying.getByTestId("market-buy-confirm")).toBeDisabled();
   await page.keyboard.press("Escape");
 
-  // Stop trusting lumen's signer, then remove the market. The hub has bought no plugin yet.
   await page.goto("/admin/market");
   await expect(main(page).getByTestId("market-licenses")).toContainText("The hub has bought no plugin.");
   const trusted = main(page).getByTestId("market-trusted").locator('[data-trusted-publisher="lumen"]');

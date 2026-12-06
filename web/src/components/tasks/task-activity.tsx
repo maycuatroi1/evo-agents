@@ -22,7 +22,6 @@ import { eventWords, type NamedField, pullName, statusOf } from "./model";
 
 const MAX_COMMENT = 20_000; // evo_agents.hub.tables.areas.tasks.MAX_COMMENT_CHARS
 
-/** A row of the history as a sentence, the project's names for statuses and the visitor's words for the rest. */
 function useEventSentence(settings: TasksSettings) {
   const t = useTranslations("tasks.history");
   const tField = useTranslations("tasks.field");
@@ -108,10 +107,6 @@ function CommentForm({ project, task }: { project: string; task: TaskDetail }) {
   );
 }
 
-/**
- * A task's history, oldest first: who changed what (or the hub, and why: a plan step turned done, an import's day),
- * then its comments, each in Markdown as people write it; a writer adds one.
- */
 export function TaskActivity({ project, task, settings, writer }: { project: string; task: TaskDetail; settings: TasksSettings; writer: boolean }) {
   const t = useTranslations("tasks.history");
   const tComments = useTranslations("tasks.comments");

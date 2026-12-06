@@ -13,11 +13,6 @@ import type { AgentAccount } from "./agent-queries";
 import { isClaudeAccount, resumable } from "./model";
 import { UsageLimits } from "./usage-limits";
 
-/**
- * The columns an agent's account shows on the agent's card and in the Agent accounts group of the Accounts page, with
- * the Accounts page's cells: its provider and variable, its state (a pill only when something is wrong), the workers
- * it is bound to, its runs, what they cost (a model account's only), the runs holding it; its usage under the row.
- */
 type Translate = ReturnType<typeof useTranslations<"accounts">>;
 
 export function agentFigureColumns<T extends AgentAccount>(t: Translate, now: number, shared: Set<string>) {
@@ -60,14 +55,12 @@ export function agentFigureColumns<T extends AgentAccount>(t: Translate, now: nu
   ]);
 }
 
-/** The variables two or more of `accounts` set: those rows say their weight and priority. */
 export function sharedAgentVariables(accounts: readonly AgentAccount[]): Set<string> {
   const seen = new Map<string, number>();
   for (const account of accounts) seen.set(account.env_var, (seen.get(account.env_var) ?? 0) + 1);
   return new Set([...seen].filter(([, count]) => count > 1).map(([variable]) => variable));
 }
 
-/** A model account's usage limits, or any account's a run reported, under its row. */
 export function agentUsage(account: AgentAccount, now: number) {
   return account.last_usage || (account.category === "model" && isClaudeAccount(account)) ? <UsageLimits account={account} pageNow={now} /> : null;
 }
@@ -79,7 +72,6 @@ export type AgentActions = {
   onDelete: (account: AgentAccount) => void;
 };
 
-/** Renew, Edit, Pause or Resume, and Delete of one of an agent's accounts, for an admin of its project. */
 export function AgentActionButtons({ account, onRenew, onEdit, onPause, onDelete }: { account: AgentAccount } & AgentActions) {
   const t = useTranslations("accounts");
   const paused = resumable(account);

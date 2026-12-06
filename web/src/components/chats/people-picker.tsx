@@ -13,33 +13,21 @@ import { cn } from "@/lib/utils";
 
 import { PersonAvatar } from "./faces";
 
-/** Rows the list draws at most; a search narrows the rest. */
 export const SHOW_AT_MOST = 100;
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-/** The hub's words as a sentence of their own: the first letter upper case. */
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** The login a search names when it is one (an `@` before it left out); null when it is not. */
 export function typedLogin(query: string): string | null {
   const value = query.trim().replace(/^@/, "");
   return LOGIN.test(value) ? value : null;
 }
 
-/** The candidates whose login holds `query`, ignoring case, in the hub's order; all of them for a blank search. */
 export function matching(people: readonly ChatCandidate[], query: string): ChatCandidate[] {
   const wanted = query.trim().replace(/^@/, "").toLowerCase();
   return wanted ? people.filter((person) => person.login.toLowerCase().includes(wanted)) : [...people];
 }
 
-/**
- * Search and pick people for a chat (web/DESIGN.md, Chats): a search field over the people the visitor shares a
- * project or a chat with (`GET /v1/chats/people`), each with their face and login. One who could not be in a chat with
- * `agents` says why, in the hub's words, and cannot be picked. A login typed that matches nobody listed is offered as it
- * is, for someone else who signed in to the hub; the hub says when nobody did. In New chat (`mode` pick) each row is a
- * checkbox of `picked`; in a chat's Members (`mode` add) a button that adds the person at once. Enter in the field
- * takes the login typed when it is listed, else the one row the search leaves, else the login typed as it is.
- */
 export function PeoplePicker({
   id,
   mode,
